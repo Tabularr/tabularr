@@ -172,11 +172,15 @@ class FfprobeClient
      * frames, as {@see keyframeTimes()} reads them. A time is counted from the stream's start, to the thousandth, and a packet with no
      * time is left out. An exact cut reads which frames need which from the order.
      *
-     * @return Result<array{start: float, fileStart: float, frame: float, packets: list<array{float, bool}>}>
+     * With `$from` null the packets are read from the first one the file holds, with no seek, which
+     * is the only read that lists the frames an MP4's edit list hides before its first picture, at
+     * times below zero, because a seek to the start passes over them. `places` gives the byte
+     * place and the size of each packet, in the same order, or null where FFprobe names none.
+     *
+     * @return Result<array{start: float, fileStart: float, frame: float, packets: list<array{float, bool}>, places: list<array{int, int}|null>}>
      */
-    public function videoPackets(string $path, float $from, float $to): Result
+    public function videoPackets(string $path, ?float $from, float $to): Result
     {
-        $from = max(0.0, $from);
         $stream = $this->videoStreamTiming($path);
         if ($stream->isFailure()) {
             return $stream;
@@ -190,9 +194,9 @@ class FfprobeClient
                 '-select_streams',
                 'v:0',
                 '-show_entries',
-                'packet=pts_time,dts_time,flags',
+                'packet=pts_time,dts_time,flags,pos,size',
                 '-read_intervals',
-                sprintf('%.3F%%%.3F', $start + $from, $start + $to),
+                ($from === null ? '' : sprintf('%.3F', $start + max(0.0, $from))) . sprintf('%%%.3F', $start + $to),
                 '-print_format',
                 'json',
                 $path,
@@ -212,6 +216,7 @@ class FfprobeClient
             return Result::invalidJsonFailure('ffprobe returned invalid packet data for: ' . LogText::path($path));
         }
         $packets = [];
+        $places = [];
         foreach ($decoded['packets'] as $packet) {
             if (!is_array($packet)) {
                 continue;
@@ -219,18 +224,47 @@ class FfprobeClient
             $time = $packet['pts_time'] ?? $packet['dts_time'] ?? null;
             if (is_numeric($time)) {
                 $packets[] = [round((float) $time - $start, 3), str_contains(Cast::toString($packet['flags'] ?? ''), 'K')];
+                $places[] = is_numeric($packet['pos'] ?? null) && is_numeric($packet['size'] ?? null) ? [(int) $packet['pos'], (int) $packet['size']] : null;
             }
         }
 
-        return Result::successWithArray(['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame, 'packets' => $packets], 'videoPackets', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame, 'packets' => $packets, 'places' => $places], 'videoPackets', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether $path hides the first frames of its first video stream, as an MP4 cut by a stream copy
+     * at no keyframe does with an edit list: the file holds the frames from the keyframe before its
+     * first picture, which a player decodes and does not show. FFprobe gives those packets times
+     * before the stream's own start, so the first packet alone tells.
+     *
+     * @return Result<bool>
+     */
+    public function hidesFirstFrames(string $path): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
+            ->with('-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+#1', '-show_entries', 'packet=pts_time:stream=start_time', '-print_format', 'json', $path);
+        $execResult = $this->execCommand->run($command, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
+        $stdout = $this->execCommand->stdout();
+        $this->execCommand->clearOutput();
+        if ($execResult->isFailure()) {
+            $this->resultHandler->log($execResult, __METHOD__);
+            return Result::commandFailure('ffprobe could not read the first packet of: ' . LogText::path($path));
+        }
+        /** @var array{streams?: array<int, array<string, mixed>>, packets?: array<int, array<string, mixed>>}|null $decoded */
+        $decoded = Json::decodeValue($stdout, $jsonError);
+        $first = is_array($decoded) ? $decoded['packets'][0]['pts_time'] ?? null : null;
+        $start = is_array($decoded) ? $decoded['streams'][0]['start_time'] ?? null : null;
+
+        return Result::successWithBool(is_numeric($first) && is_numeric($start) && (float) $first < (float) $start - 0.0005, 'hidesFirstFrames', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
      * The first video stream of $path as ffprobe reports it, with its side data, the side data of
-     * its first frame, and the start time of the whole file, which an exact cut reads to re-encode
-     * as the stream is set and to seek the other tracks.
+     * its first frame, the start time of the whole file, and how many streams it holds, which an
+     * exact cut reads to re-encode as the stream is set, to seek the other tracks, and to tell what
+     * the byte places of the packets say of a part's size.
      *
-     * @return Result<array{stream: array<string, mixed>, sideData: array<string, array<string, mixed>>, formatStart: float}>
+     * @return Result<array{stream: array<string, mixed>, sideData: array<string, array<string, mixed>>, formatStart: float, streamCount: int}>
      */
     public function videoFacts(string $path): Result
     {
@@ -264,6 +298,7 @@ class FfprobeClient
             'stream' => $stream,
             'sideData' => $sideData,
             'formatStart' => is_numeric($format['start_time'] ?? null) ? (float) $format['start_time'] : 0.0,
+            'streamCount' => Cast::toInt($format['nb_streams'] ?? 0),
         ], 'videoFacts', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

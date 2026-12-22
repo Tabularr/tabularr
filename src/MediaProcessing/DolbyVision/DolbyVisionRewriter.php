@@ -646,7 +646,9 @@ class DolbyVisionRewriter
         );
         $plain = self::PLAIN_SAMPLE_ENTRIES[strtolower($this->codecTag($source, $stream->videoIndex))] ?? null;
         $command = $command->withWhen($container !== DolbyVisionContainer::Matroska && $plain !== null, '-tag:v:' . $stream->videoIndex, (string) $plain);
-        $command = $command->with($output->getValue());
+        // The Dolby Vision record goes with the data the filter removes. The shared copy below keeps the
+        // record of a Dolby Vision source, unless the command says how strictly FFmpeg writes the MP4.
+        $command = $command->withWhen($container === DolbyVisionContainer::Mpeg4, '-strict', 'normal')->with($output->getValue());
         if ($container === DolbyVisionContainer::Mpeg4) {
             // An MP4's chapter text tracks are left out and its chapters written again, as every
             // MP4 stream copy of Tabularr does, because the MOV writer refuses such a track.

@@ -23,6 +23,7 @@ final readonly class SplitSource
      * @param list<SplitChapter> $chapters in order
      * @param array<int, list<string>> $statistics the tags of each stream that measure the whole file
      * @param int $attachments the attachments that are no picture, which the muxer copies
+     * @param bool $hidesFirstFrames whether the file's edit list hides the frames before its first picture
      * @param string $disposition the flags of the first stream that is copied, as FFmpeg names them
      */
     public function __construct(
@@ -34,6 +35,7 @@ final readonly class SplitSource
         public int $attachments,
         public string $disposition,
         public bool $isMp4,
+        public bool $hidesFirstFrames = false,
     ) {}
 
     /** Whether each part is written a second time, because the segment muxer cannot give it all. */

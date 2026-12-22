@@ -9,7 +9,8 @@ use App\Core\Process\CommandLine;
 
 /**
  * What an FFmpeg stream copy of or into an MP4, M4V, or MOV file needs beyond its own maps: the
- * chapter text streams left out and written again, and the track titles and languages kept.
+ * chapter text streams left out and written again, and the track titles, the languages, and the
+ * Dolby Vision record kept.
  */
 class Mp4StreamCopy
 {
@@ -17,6 +18,7 @@ class Mp4StreamCopy
         private readonly Mp4ChapterStreams $chapters,
         private readonly Mp4TrackTitles $titles,
         private readonly Mp4TrackLanguages $languages,
+        private readonly Mp4DolbyVision $dolbyVision,
     ) {}
 
     /**
@@ -33,7 +35,24 @@ class Mp4StreamCopy
             $prepared = $this->titles->prepare($prepared->getValue(), $sourcePath, $outputContainer, $newTitles);
         }
 
-        return $prepared->isFailure() ? $prepared : $this->languages->prepare($prepared->getValue(), $sourcePath, $outputContainer);
+        if ($prepared->isSuccess()) {
+            $prepared = $this->languages->prepare($prepared->getValue(), $sourcePath, $outputContainer);
+        }
+
+        return $prepared->isFailure() ? $prepared : $this->keepDolbyVision($prepared->getValue(), $sourcePath, $outputContainer);
+    }
+
+    /**
+     * The command with the source's Dolby Vision record kept and nothing else changed, for a writer
+     * that places the chapters, the titles, and the languages of its copy itself, as the subtitle
+     * track rewrite does from the tracks it planned. {@see prepare()} and {@see prepareSplit()} keep
+     * the record with the rest.
+     *
+     * @return Result<CommandLine>
+     */
+    public function keepDolbyVision(CommandLine $command, string $sourcePath, string $outputContainer): Result
+    {
+        return $this->dolbyVision->prepare($command, $sourcePath, $outputContainer);
     }
 
     /**
@@ -49,8 +68,8 @@ class Mp4StreamCopy
     }
 
     /**
-     * The command that splits a file, with its chapter text left out and its titles and languages
-     * kept, as {@see prepare()} keeps them, so a part of a MOV refuses a language QuickTime's table
+     * The command that splits a file, with its chapter text left out and its titles, languages,
+     * and Dolby Vision record kept, as {@see prepare()} keeps them, so a part of a MOV refuses a language QuickTime's table
      * lacks rather than lose it. The segment muxer writes no chapters.
      *
      * @return Result<CommandLine>
@@ -67,6 +86,8 @@ class Mp4StreamCopy
 
         $titled = $this->titles->prepare($prepared, $sourcePath, $outputContainer);
 
-        return $titled->isFailure() ? $titled : $this->languages->prepare($titled->getValue(), $sourcePath, $outputContainer);
+        $spoken = $titled->isFailure() ? $titled : $this->languages->prepare($titled->getValue(), $sourcePath, $outputContainer);
+
+        return $spoken->isFailure() ? $spoken : $this->keepDolbyVision($spoken->getValue(), $sourcePath, $outputContainer);
     }
 }

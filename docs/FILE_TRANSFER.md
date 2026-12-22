@@ -444,7 +444,12 @@ needs anyway.
   file of Add SRT Files from Image-Based Subtitles and the ASS cover of Cover Burned-in
   Subtitles are. An output that holds more than its source is sized by all it holds: a music tag
   task gives `$outputBytes` as the file plus the most bytes its edit adds, a cover or tags, and
-  an embedder gives `forSources()` the video and every file it adds. `RoomKind` sizes an output
+  an embedder gives `forSources()` the video and every file it adds. A task that writes pieces
+  beside its output and joins the output from them gives `$pieceBytes` too, the most bytes of
+  pieces that stand beside the output at once: an exact cut of Split Multi-Episode Files gives its
+  largest part, and an exact trim of Join Video Parts the stretches it keeps. The pieces are gone
+  when the output is installed, so only the folder the task writes in needs room for them.
+  `RoomKind` sizes an output
   by its kind, read from its extension: a video, an audio file, or a disc image keeps the margin,
   because media is what fills a disk, and a subtitle, a text file such as an NFO file, or a
   picture needs only its own size free, because such a file cannot fill a disk, so it is written on
