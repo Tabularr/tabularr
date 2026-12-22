@@ -115,7 +115,10 @@ class ExactCutter
         $places = [];
         $start = 0.0;
         foreach ($cuts as $cut) {
-            $read = $this->ffprobe->videoPackets($path, $cut - self::REACH_SECONDS, $cut + self::REACH_SECONDS)->log($this->resultHandler, __METHOD__);
+            // A cut near the start is read from the file's first packet with no seek, because a seek to the
+            // start of an MPEG transport stream lands past its first keyframe.
+            $from = $cut <= self::REACH_SECONDS ? null : $cut - self::REACH_SECONDS;
+            $read = $this->ffprobe->videoPackets($path, $from, $cut + self::REACH_SECONDS)->log($this->resultHandler, __METHOD__);
             if ($read->isFailure()) {
                 return $read;
             }

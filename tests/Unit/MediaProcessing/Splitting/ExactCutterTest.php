@@ -545,4 +545,16 @@ final class ExactCutterTest extends TestCase
 
         self::assertNotContains('-ss', $this->command('-head.ts'));
     }
+
+    /** A cut within 15 seconds of the start is planned from the file's first packet, because a seek to the start of a transport stream passes over its first keyframe. */
+    public function testACutNearTheStartIsPlannedFromTheFilesFirstPacket(): void
+    {
+        $first = [[0.0, true], [0.04, false], [1.32, false], [1.36, false], [2.0, true], [17.0, false]];
+        $plan = $this->cutter($this->hiding($first))->plan('/media/Show.ts', [1.3, 60.2]);
+
+        self::assertTrue($plan->isSuccess(), $plan->getMessage());
+        self::assertNull($plan->getValue()->refusal);
+        self::assertSame([1.32, 60.2], array_map(static fn(ExactCutPoint $point): float => $point->frame, $plan->getValue()->points));
+        self::assertSame(0.0, $plan->getValue()->points[0]->keyframeBefore);
+    }
 }
