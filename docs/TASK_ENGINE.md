@@ -1140,9 +1140,14 @@ up to `TASK_TERMINATE_STOP_WRITE_GRACE_MICROS` for it to end before they end its
 `deploy/windows/stop-service.ps1` sends the same to every task worker of the install before a stop of
 the service ends them, waiting up to five seconds. The Ctrl+Break reaches every process of the
 console, the worker's tools and its `cmd.exe` included, so the helper sends it only to a console
-that holds nothing but the worker, what it started, and what started it, and a run that a person
-started with `bin/run.php`, whose console holds that person's own programs, is ended at once as
-before. A Ctrl+C in that person's console reaches `BatchProgressBridge`'s handler, as SIGINT does on
+that holds nothing but the worker, what it started, and what started it. A run that a person
+started with `bin/run.php`, whose console holds that person's own programs, gets no Ctrl+Break:
+`BatchTaskCliExecutor` binds the run's `TaskDeadline` with `readsStopOf()`, which reads the Stop
+request and stores no deadline, so the run reads Cancel between two groups as a worker's run does,
+and `BatchProgressBridge::endCanceledByCancel()` then writes what it holds, marks the files it did
+not reach, and ends the job canceled with "Canceled by user (Cancel).", and the process returns.
+Cancel waits for such a run as long as it waits for a worker it asked, and ends what is left of the
+process after that. A Ctrl+C in that person's console reaches `BatchProgressBridge`'s handler, as SIGINT does on
 Linux, so the run writes what it holds and ends canceled. `WindowsConsoleStop::quietly()` keeps a
 stop waiting while a group is written, as the signal mask does in `RunStopWrites::quietly()` on
 Linux. A worker ends with `STATUS_CONTROL_C_EXIT`, the code a Ctrl+C gives, through
