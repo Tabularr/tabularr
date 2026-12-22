@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Core\Files\DiskOps;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -14,6 +15,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Paths\TitlePathResolver;
+use App\Tasks\Jobs\PlanEntryDraft;
 
 /**
  * Resolves a move, copy or rename selection of files and folders into plan entries, and
@@ -39,6 +41,9 @@ final class PathActionPlanBuilder
      * a music-library folder would otherwise emit tens of thousands of them into one dialog.
      */
     private const int PREVIEW_FILES_PER_GROUP = 200;
+
+    /** Entries the draft of a move of whole folders takes at a time, see {@see draftFolderEntries()}. */
+    private const int DRAFT_PAGE = 2_000;
 
     public function __construct(
         private readonly MediaFileScopeRepository $mediaFileScopeRepository,
@@ -828,12 +833,136 @@ final class PathActionPlanBuilder
         return '';
     }
 
-    /** @param list<string> $paths */
-    private function summarizePaths(array $paths): string
+    /**
+     * Writes the entries of a move or copy of whole folders into `$draft` a page at a time, each file
+     * under its new folder at the place it has below its old one, as {@see buildOperationEntries()}
+     * builds them in folder and title modes, and asks of each page what
+     * {@see destinationCollisionMessage()} asks of a plan held whole. It gives the refusal that message
+     * would give, or '' when the plan may go ahead, and the draft holds every entry, so a move of 200,000
+     * files never holds its plan whole. A failed read is {@see self::DATABASE_SILENT}.
+     *
+     * @param list<string> $folderRoots
+     * @return Result<string>
+     */
+    public function draftFolderEntries(array $folderRoots, string $destinationPath, PlanEntryDraft $draft): Result
+    {
+        $started = $draft->start();
+        if ($started->isFailure()) {
+            return self::databaseSilent($started);
+        }
+        $destination = rtrim($destinationPath, '/\\');
+        $moves = [];
+        foreach ($folderRoots as $folderPath) {
+            $moves[PathNormalizer::normalize($folderPath)] = PathNormalizer::join($destination, $this->folderBasename($folderPath));
+        }
+        // Longest first, so the first root that holds a file is the most specific one.
+        $roots = array_map('strval', array_keys($moves));
+        usort($roots, static fn(string $left, string $right): int => strlen($right) <=> strlen($left));
+
+        /** @var array{silent: array{int, list<string>}, existing: array{int, list<string>}, sameLocation: array{int, list<string>}} $found */
+        $found = ['silent' => [0, []], 'existing' => [0, []], 'sameLocation' => [0, []]];
+        /** @var list<array{media_file_id: int, path: string, new_path: string}> $page */
+        $page = [];
+        /** @var Result<mixed>|null $failure */
+        $failure = null;
+        $read = $this->mediaFileScopeRepository->streamLiveFilesByFolderPaths(
+            $roots,
+            function (int $id, string $path) use (&$page, &$found, &$failure, $roots, $moves, $draft): bool {
+                if ($id <= 0 || $path === '') {
+                    return true;
+                }
+                $root = $this->owningRoot($roots, $path);
+                $normPath = PathNormalizer::toUnix($path);
+                $newPath = str_starts_with($normPath, $root . '/')
+                    ? PathNormalizer::join($moves[$root], substr($normPath, strlen($root) + 1))
+                    // This is defensive, as in expandFoldersToEntries().
+                    : PathNormalizer::join($moves[$root], basename($path));
+                $page[] = ['media_file_id' => $id, 'path' => $path, 'new_path' => $newPath];
+                if (count($page) >= self::DRAFT_PAGE) {
+                    $failure = $this->draftPage($page, $found, $draft);
+                }
+
+                return $failure === null;
+            },
+        );
+        $failure ??= $this->draftPage($page, $found, $draft);
+        if (!$read || $failure !== null) {
+            return self::databaseSilent($failure ?? Result::databaseFailure('The files in the folders could not be read.')->withCategory(LogCategory::forClass(self::class)));
+        }
+
+        $shared = $draft->sharedDestinations(3);
+        $sharedCount = $shared->isFailure() ? $shared : $draft->sharedDestinationCount();
+        if ($sharedCount->isFailure()) {
+            return self::databaseSilent($sharedCount);
+        }
+        $message = match (true) {
+            $sharedCount->getValue() > 0 => "Cannot continue: multiple selected files would use the same destination path:\n" . $this->summarizePaths($shared->getValue(), $sharedCount->getValue()),
+            $found['silent'][0] > 0 => "Cannot continue: the drive that holds these destinations is not answering:\n" . $this->summarizePaths($found['silent'][1], $found['silent'][0]),
+            $found['existing'][0] > 0 => "Cannot continue: destination files already exist:\n" . $this->summarizePaths($found['existing'][1], $found['existing'][0]),
+            $found['sameLocation'][0] > 0 => "Cannot continue: selected files are already in that destination:\n" . $this->summarizePaths($found['sameLocation'][1], $found['sameLocation'][0]),
+            default => '',
+        };
+
+        return Result::successWithString($message, 'The entries of the plan are in the draft.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Writes one page of entries into the draft and counts what {@see collisionsOf()} finds of it in
+     * `$found`, with the first three paths of each kind, and empties the page. It gives the failure of
+     * the write, or null.
+     *
+     * @param list<array{media_file_id: int, path: string, new_path: string}> $page
+     * @param array{silent: array{int, list<string>}, existing: array{int, list<string>}, sameLocation: array{int, list<string>}} $found
+     * @return Result<mixed>|null
+     */
+    private function draftPage(array &$page, array &$found, PlanEntryDraft $draft): ?Result
+    {
+        if ($page === []) {
+            return null;
+        }
+        foreach ($this->collisionsOf($page) as $kind => $paths) {
+            $found[$kind] = [$found[$kind][0] + count($paths), array_slice([...$found[$kind][1], ...$paths], 0, 3)];
+        }
+        $added = $draft->add($page, static fn(array $entry): ?string => is_string($entry['new_path'] ?? null) ? $entry['new_path'] : null);
+        $page = [];
+
+        return $added->isFailure() ? $added : null;
+    }
+
+    /**
+     * The destinations of one page of entries that the disk already holds, that a drive does not answer
+     * about, and that are their file's own path, as {@see destinationCollisionMessage()} finds them.
+     *
+     * @param list<array{media_file_id: int, path: string, new_path: string}> $entries
+     * @return array{silent: list<string>, existing: list<string>, sameLocation: list<string>}
+     */
+    private function collisionsOf(array $entries): array
+    {
+        $found = ['silent' => [], 'existing' => [], 'sameLocation' => []];
+        $onDisk = $this->rootGuard->ask(array_map(static fn(array $entry): array => [DiskOps::STAT, $entry['new_path']], $entries));
+        foreach ($entries as $index => $entry) {
+            if (PathNormalizer::equalsOnDisk($entry['path'], $entry['new_path'])) {
+                $found['sameLocation'][] = $entry['new_path'];
+            } elseif (!array_key_exists($index, $onDisk)) {
+                $found['silent'][] = $entry['new_path'];
+            } elseif ($onDisk[$index] !== false) {
+                $found['existing'][] = $entry['new_path'];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The first three names of `$paths`, then how many more there are of `$total`.
+     *
+     * @param list<string> $paths
+     */
+    private function summarizePaths(array $paths, ?int $total = null): string
     {
         $shown = array_slice($paths, 0, 3);
         $summary = implode("\n", array_map(static fn(string $path): string => basename($path), $shown));
-        $remaining = count($paths) - count($shown);
+        $remaining = ($total ?? count($paths)) - count($shown);
 
         return $remaining > 0 ? $summary . "\nand " . $remaining . ' more.' : $summary;
     }

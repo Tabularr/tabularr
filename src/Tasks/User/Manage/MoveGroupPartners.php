@@ -39,15 +39,19 @@ final class MoveGroupPartners
      * name, without `$path` itself. A plan moves a group into one folder, so the folder this
      * file goes to is the drive each partner goes to.
      *
+     * A run that reads its plan in pages gives `$pathsIn`, which names the plan's files in one folder,
+     * so the plan is never held whole.
+     *
+     * @param (\Closure(string): list<string>)|null $pathsIn
      * @return list<array{string, string}>
      */
-    public function movesAlong(string $path, string $destinationDir, PlanInterface $plan): array
+    public function movesAlong(string $path, string $destinationDir, PlanInterface $plan, ?\Closure $pathsIn = null): array
     {
         if (!HostPlatform::current()->isWindows()) {
             return [];
         }
         $moves = [];
-        foreach ($this->partnersOf($path, $plan) as $partner) {
+        foreach ($this->partnersOf($path, $plan, $pathsIn) as $partner) {
             $moves[] = [$partner, PathNormalizer::join($destinationDir, basename($partner))];
         }
 
@@ -58,20 +62,25 @@ final class MoveGroupPartners
      * The plan's other files in the group of `$path`, or an empty list for a file that is in
      * no group.
      *
+     * @param (\Closure(string): list<string>)|null $pathsIn the plan's files in a folder, for a plan read in pages
      * @return list<string>
      */
-    public function partnersOf(string $path, PlanInterface $plan): array
+    public function partnersOf(string $path, PlanInterface $plan, ?\Closure $pathsIn = null): array
     {
         if ($this->heldPlan !== $plan) {
             $this->heldPlan = $plan;
             $this->byFolder = [];
             $this->groups = [];
-            foreach ($plan->targetPaths() as $target) {
+            foreach ($pathsIn === null ? $plan->targetPaths() : [] as $target) {
                 $this->byFolder[PathNormalizer::onDiskKey(dirname($target))][] = $target;
             }
         }
         $folder = PathNormalizer::onDiskKey(dirname($path));
-        $this->groups[$folder] ??= $this->groupsIn($this->byFolder[$folder] ?? []);
+        if ($pathsIn !== null && !isset($this->groups[$folder])) {
+            // Only the folder of the file is kept, so a plan read in pages holds one folder's groups.
+            $this->groups = [];
+        }
+        $this->groups[$folder] ??= $this->groupsIn($pathsIn !== null ? $pathsIn(dirname($path)) : ($this->byFolder[$folder] ?? []));
         $self = PathNormalizer::onDiskKey($path);
 
         return array_values(array_filter(

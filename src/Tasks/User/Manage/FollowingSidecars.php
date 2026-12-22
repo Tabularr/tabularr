@@ -60,6 +60,19 @@ final class FollowingSidecars
     }
 
     /**
+     * The sidecars that follow the video at `$videoPath`, as {@see plan()} finds them, where
+     * `$heldPaths` are the plan's files in the video's folder, which the plan moves itself. A run that
+     * reads its plan in pages names them, so it never holds every path of its plan.
+     *
+     * @param list<string> $heldPaths
+     * @return list<SidecarMove>
+     */
+    public function planHeld(string $videoPath, string $newVideoPath, array $heldPaths, bool $withFolders = false): array
+    {
+        return $this->planHolding($videoPath, $newVideoPath, SidecarFiles::heldKeys($heldPaths), $withFolders);
+    }
+
+    /**
      * The sidecars that follow a video that no plan names, as {@see plan()} finds them, so a task
      * that moves each video it is given on its own, as Move Episodes into Season Folders does, takes
      * the video's subtitles, pictures, and its folders in `Subs` and `.trickplay` along.

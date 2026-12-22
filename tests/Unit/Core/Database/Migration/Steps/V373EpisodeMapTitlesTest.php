@@ -20,7 +20,7 @@ use Tests\Support\Database\SourceJudgmentsOnTheSourceRows;
  *
  * A database of v371 keeps what the episode map works out on each provider row. The step moves every
  * value to `metadataprovider_episode_map_titles` as it is, drops the columns, and leaves the database
- * with the tables, indexes, triggers, and counts a fresh one of its day has, before V374 moved the ID
+ * with the tables, indexes, triggers, and counts a fresh one of its day has, before V375 moved the ID
  * conflicts and the NFO echoes, and a second run changes nothing.
  */
 final class V373EpisodeMapTitlesTest extends TestCase
@@ -44,7 +44,7 @@ final class V373EpisodeMapTitlesTest extends TestCase
         $this->logger = self::createStub(LoggerInterface::class);
         $this->ddl = new SchemaDdlOperations($main, $this->logger);
         (new CurrentSchema($main, $this->ddl))->create();
-        // The database V373 left, before V374 moved the ID conflicts and the NFO echoes.
+        // The database V373 left, before V375 moved the ID conflicts and the NFO echoes.
         SourceJudgmentsOnTheSourceRows::whole($this->db);
     }
 

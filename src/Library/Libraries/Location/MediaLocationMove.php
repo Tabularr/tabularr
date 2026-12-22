@@ -92,6 +92,23 @@ final readonly class MediaLocationMove
         return $this->rewrite($value);
     }
 
+    /**
+     * The key this move gives a stored path key, a path in the spelling {@see PathNormalizer::onDiskKey()}
+     * gives it, or null when the key lies outside the old prefix.
+     */
+    public function rewriteKey(string $key): ?string
+    {
+        $old = PathNormalizer::onDiskKey($this->oldPrefix);
+        if ($key === $old) {
+            return PathNormalizer::onDiskKey($this->newPrefix);
+        }
+        if ($old === '' || !str_starts_with($key, $old . '/')) {
+            return null;
+        }
+
+        return PathNormalizer::onDiskKey($this->newPrefix) . substr($key, strlen($old));
+    }
+
     /** Whether `$path` is the old prefix or lies under it. */
     public function covers(string $path): bool
     {

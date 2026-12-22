@@ -498,7 +498,7 @@ final class WebDefinitions
             FileMediaInfoController::class                    => autowire(),
             FileDialogController::class                       => autowire(),
             SelectionTrashController::class                   => autowire(),
-            PathActionController::class                       => autowire(),
+            PathActionController::class                       => autowire()->constructorParameter('planDraft', get(\App\Tasks\Jobs\PlanEntryDraft::class)),
             PathListController::class => autowire(),
             FolderPickerController::class                     => autowire(),
         ];

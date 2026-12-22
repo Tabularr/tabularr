@@ -79,6 +79,24 @@ final class EndedOutputTempsTest extends TestCase
         self::assertFileExists($lookalike);
     }
 
+    /**
+     * The output of a move into a share that stopped answering is on that share, so it is asked about
+     * only through the guard, from a child, and keeps its row for the next time rather than hold the
+     * background runner that ends the run until the share answers.
+     */
+    public function testAnOutputOnASilentShareKeepsItsRowAndIsAskedOnlyThroughTheGuard(): void
+    {
+        $share = '//nas882/media';
+        $output = $share . '/Show/Season 01/.tmp/Show - S01E01.3fa9c2d1.mkv';
+        $this->record($output, self::DEAD_PID);
+        $disk = new \Tests\Support\Files\InProcessDiskQuestions();
+
+        self::assertSame(0, $this->ended(guard: \Tests\Support\Files\ProbeGuardFactory::silentShare($share, $disk))->removeOutputsOf(self::DEAD_PID)->count());
+
+        self::assertSame([$output => self::DEAD_PID], self::assertSucceeded($this->registry->recordedBy(self::DEAD_PID)), 'The row stays for the next time.');
+        self::assertContains($share, $disk->asked);
+    }
+
     public function testTheFolderGoesWithTheLastOutput(): void
     {
         $tmp = $this->root . '/Movie (2020)/.tmp';
@@ -196,7 +214,7 @@ final class EndedOutputTempsTest extends TestCase
         self::assertFileExists($output);
     }
 
-    private function ended(?HeldOutputTemps $held = null, ?WriteVerdict $verdict = null): EndedOutputTemps
+    private function ended(?HeldOutputTemps $held = null, ?WriteVerdict $verdict = null, ?\App\Core\Files\UnreachableRootGuard $guard = null): EndedOutputTemps
     {
         if ($held === null) {
             $held = self::createStub(HeldOutputTemps::class);
@@ -206,7 +224,7 @@ final class EndedOutputTempsTest extends TestCase
         $policy->method('verdictFor')->willReturn($verdict ?? WriteVerdict::allowed());
         $logger = self::createStub(LoggerInterface::class);
 
-        return new EndedOutputTemps($this->registry, $held, $policy, FileTransferFactory::crossDevice(), new ResultHandler($logger), $logger);
+        return new EndedOutputTemps($this->registry, $held, $policy, FileTransferFactory::crossDevice(), new ResultHandler($logger), $logger, $guard ?? \Tests\Support\Files\ProbeGuardFactory::probesEverything());
     }
 
     private function file(string $path): string

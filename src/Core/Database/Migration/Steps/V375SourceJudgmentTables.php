@@ -15,7 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v373 to v374: moves two of Tabularr's judgments of what its sources gave off the sources' own
+ * v374 to v375: moves two of Tabularr's judgments of what its sources gave off the sources' own
  * tables, so each table of a source keeps only what the source gave. A media server row's
  * `echoes_nfo`, that the row repeats an NFO file Tabularr wrote, moves from `mediaserver_titles`,
  * `mediaserver_volumes`, and `mediaserver_entries` into {@see CurrentSchema::NFO_ECHO_TABLES}, one
@@ -34,7 +34,7 @@ use App\Core\Models\Result;
  * One transaction covers the step, so a failure changes nothing, and a second run finds the columns
  * gone and only makes the tables, the counts, and the trigger that exist already.
  */
-final class V374SourceJudgmentTables implements MigrationStep
+final class V375SourceJudgmentTables implements MigrationStep
 {
     /**
      * The tables this step counts, copied from {@see TableChangeCounts} when the step shipped, so a
@@ -55,7 +55,7 @@ final class V374SourceJudgmentTables implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 374;
+        return 375;
     }
 
     public function describe(): string

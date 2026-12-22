@@ -95,7 +95,7 @@ final class NfoSchema
     /**
      * The type of the `id_conflict` V226NfoIdConflict gave `nfo_titles`, whether a media manager, a media
      * server, a provider's record, or the folder names another id than the file, until
-     * V374SourceJudgmentTables moved it into {@see CurrentSchema::TITLE_ID_CONFLICTS}.
+     * V375SourceJudgmentTables moved it into {@see CurrentSchema::TITLE_ID_CONFLICTS}.
      */
     public const string ID_CONFLICT = 'INTEGER NOT NULL DEFAULT 0 CHECK (id_conflict IN (0, 1))';
 

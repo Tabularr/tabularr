@@ -16,7 +16,7 @@ final class V229NfoWriterTest extends LibraryMutationDatabaseTest
     {
         $this->exec('DROP INDEX idx_nfo_files_written');
         $this->exec('ALTER TABLE nfo_files DROP COLUMN written_sources_json');
-        // A fresh database keeps no `echoes_nfo`, which V374SourceJudgmentTables moved, so V229 meets none.
+        // A fresh database keeps no `echoes_nfo`, which V375SourceJudgmentTables moved, so V229 meets none.
         ChangeCountsBeforeV279::main($this->db);
         $this->exec('ALTER TABLE mediaserver_libraries DROP COLUMN reads_nfo');
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex')");

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V374SourceJudgmentTables;
+use App\Core\Database\Migration\Steps\V375SourceJudgmentTables;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -15,14 +15,14 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Database\SourceJudgmentsOnTheSourceRows;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V374SourceJudgmentTables.php
+ * Mirrors: src/Core/Database/Migration/Steps/V375SourceJudgmentTables.php
  *
- * A database of v373 keeps `echoes_nfo` on the media server rows and `id_conflict` on the provider
+ * A database of v374 keeps `echoes_nfo` on the media server rows and `id_conflict` on the provider
  * rows and the NFO files' rows. The step moves every set value into the tables of their own as it is,
  * drops the columns, and leaves the database with the tables, triggers, and counts a fresh one has,
  * and a second run changes nothing.
  */
-final class V374SourceJudgmentTablesTest extends TestCase
+final class V375SourceJudgmentTablesTest extends TestCase
 {
     private const string NOW = '2026-12-22 12:00:00';
 
@@ -47,14 +47,14 @@ final class V374SourceJudgmentTablesTest extends TestCase
         $this->db->close();
     }
 
-    public function testTheStepGivesADatabaseOfV373WhatAFreshOneHas(): void
+    public function testTheStepGivesADatabaseOfV374WhatAFreshOneHas(): void
     {
         $fresh = $this->objects();
         SourceJudgmentsOnTheSourceRows::whole($this->db);
         self::assertNotSame($fresh, $this->objects());
 
-        $step = new V374SourceJudgmentTables();
-        self::assertSame(374, $step->targetVersion());
+        $step = new V375SourceJudgmentTables();
+        self::assertSame(375, $step->targetVersion());
         self::assertTrue($step->apply($this->db, $this->ddl, $this->logger)->isSuccess());
         self::assertSame($fresh, $this->objects());
         self::assertTrue($step->apply($this->db, $this->ddl, $this->logger)->isSuccess(), 'A second run finds the columns gone.');
@@ -71,7 +71,7 @@ final class V374SourceJudgmentTablesTest extends TestCase
         $this->exec('UPDATE mediaserver_volumes SET echoes_nfo = 1 WHERE id = 1');
         $this->exec('UPDATE mediaserver_entries SET echoes_nfo = 1 WHERE id = 2');
 
-        self::assertTrue((new V374SourceJudgmentTables())->apply($this->db, $this->ddl, $this->logger)->isSuccess());
+        self::assertTrue((new V375SourceJudgmentTables())->apply($this->db, $this->ddl, $this->logger)->isSuccess());
 
         self::assertSame(
             [['media_title_id' => 1, 'connection_id' => 4], ['media_title_id' => 2, 'connection_id' => 0]],

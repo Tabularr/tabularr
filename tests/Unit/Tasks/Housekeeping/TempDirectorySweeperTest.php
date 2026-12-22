@@ -203,6 +203,7 @@ final class TempDirectorySweeperTest extends TestCase
                 \Tests\Support\FileTransferFactory::crossDevice(),
                 new ResultHandler(self::createStub(LoggerInterface::class)),
                 self::createStub(LoggerInterface::class),
+                \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
             ),
             self::createStub(LoggerInterface::class),
         ))->run();
@@ -439,7 +440,7 @@ final class TempDirectorySweeperTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('getTempDir')->willReturn($this->tempDir);
         $logger = self::createStub(LoggerInterface::class);
-        $sweeper = new TempDirectorySweeper($config, new DirectoryTools($logger), new EndedOutputTemps($registry, $this->held([]), $this->writePolicy(WriteVerdict::allowed()), \Tests\Support\FileTransferFactory::crossDevice(), new ResultHandler($logger), $logger), $logger);
+        $sweeper = new TempDirectorySweeper($config, new DirectoryTools($logger), new EndedOutputTemps($registry, $this->held([]), $this->writePolicy(WriteVerdict::allowed()), \Tests\Support\FileTransferFactory::crossDevice(), new ResultHandler($logger), $logger, \Tests\Support\Files\ProbeGuardFactory::probesEverything()), $logger);
 
         $result = $sweeper->run();
 
@@ -496,6 +497,7 @@ final class TempDirectorySweeperTest extends TestCase
                 \Tests\Support\FileTransferFactory::crossDevice(),
                 new ResultHandler(self::createStub(LoggerInterface::class)),
                 self::createStub(LoggerInterface::class),
+                \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
             ),
             self::createStub(LoggerInterface::class),
         );

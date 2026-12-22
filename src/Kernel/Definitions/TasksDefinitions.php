@@ -163,7 +163,8 @@ final class TasksDefinitions
             \App\Tasks\Execution\TaskLifecycleService::class  => autowire()
                 ->constructorParameter('trackEditLaunchPlanner', get(TrackEditLaunchPlanner::class))
                 ->constructorParameter('endedOutputs', get(EndedOutputTemps::class))
-                ->constructorParameter('foundFiles', get(\App\Tasks\Execution\DryRunFoundFiles::class)),
+                ->constructorParameter('foundFiles', get(\App\Tasks\Execution\DryRunFoundFiles::class))
+                ->constructorParameter('planDraft', get(\App\Tasks\Jobs\PlanEntryDraft::class)),
             // Cancel and the reconciler remove the unfinished outputs of a worker that ended, which
             // the parameter is optional for only so that a test of something else may leave it out.
             TaskJobLifecycleRepository::class                 => autowire()
@@ -202,7 +203,8 @@ final class TasksDefinitions
                 ->constructorParameter('titleTagTaskScope', get(\App\Library\TitleTags\TitleTagTaskScope::class))
                 ->constructorParameter('libraryChangeBroadcaster', get(\App\MediaServer\Notify\LibraryChangeBroadcaster::class))
                 ->constructorParameter('taskNeeds', get(\App\Tasks\Execution\TaskNeeds::class))
-                ->constructorParameter('taskFileHistory', get(\App\Tasks\Execution\History\TaskFileHistoryRepository::class)),
+                ->constructorParameter('taskFileHistory', get(\App\Tasks\Execution\History\TaskFileHistoryRepository::class))
+                ->constructorParameter('jobs', get(\App\Tasks\Jobs\TaskJobRepository::class)),
             SyncTitleTagsSystemTask::class                => autowire(),
             // Ask Connections to Rescan asks no media manager the run watch holds back, and PHP-DI
             // skips the optional parameter the tests leave out.

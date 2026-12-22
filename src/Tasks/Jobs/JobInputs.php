@@ -52,6 +52,17 @@ final class JobInputs
     }
 
     /**
+     * Hands each path of one run's list to `$onPath`, read from the database a path at a time.
+     *
+     * @param \Closure(string): void $onPath
+     * @return Result<int> how many paths it handed over
+     */
+    public function eachTargetPath(int $jobId, \Closure $onPath): Result
+    {
+        return $this->repository->eachTargetPath($jobId, $onPath)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * The stored plan of one run without its entries, as JSON text, or an empty text when it has none.
      * The first run asked reads them for every run of the read, as {@see targetPaths()} does.
      *

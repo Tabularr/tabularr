@@ -48,6 +48,28 @@ final class CurrentSchema
     )';
 
     /**
+     * The entries of each run's plan, one row each, while `job_inputs.plan_json` holds the rest of the
+     * plan. A run reads its entries a page at a time in the order of their path, and looks one up by its
+     * path, so neither the request that launches a move of 200,000 files nor its run holds the plan
+     * whole. `seq` is the entry's place in the plan, `path_key` the entry's path and `to_folder_key` the
+     * folder a move or a copy puts its file into, each in the spelling the run compares paths by on its
+     * computer, or null for a plan whose entries go to no folder. The rows go with their run.
+     */
+    public const array JOB_PLAN_ENTRIES = [
+        'CREATE TABLE IF NOT EXISTS job_plan_entries (
+        job_id        INTEGER NOT NULL,
+        seq           INTEGER NOT NULL,
+        path_key      TEXT    NOT NULL,
+        to_folder_key TEXT,
+        entry_json    TEXT    NOT NULL,
+        PRIMARY KEY (job_id, seq),
+        FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
+    ) WITHOUT ROWID',
+        'CREATE INDEX IF NOT EXISTS idx_job_plan_entries_path ON job_plan_entries(job_id, path_key)',
+        'CREATE INDEX IF NOT EXISTS idx_job_plan_entries_to_folder ON job_plan_entries(job_id, to_folder_key) WHERE to_folder_key IS NOT NULL',
+    ];
+
+    /**
      * The folders each running run takes files from or puts files into, which a library scan leaves until
      * the run is done with them. `folder_key` is the folder in the spelling every reader compares by,
      * `asked` says a library scan left the folder, and `released` that the run is done with it and the
@@ -974,6 +996,10 @@ final class CurrentSchema
         );
 
         $this->db->exec(self::JOB_INPUTS);
+        foreach (self::JOB_PLAN_ENTRIES as $sql) {
+            /* sql-identifier: JOB_PLAN_ENTRIES holds only literal DDL */
+            $this->db->exec($sql);
+        }
         foreach (self::JOB_HELD_FOLDERS as $sql) {
             /* sql-identifier: JOB_HELD_FOLDERS holds only literal DDL */
             $this->db->exec($sql);
@@ -1467,7 +1493,7 @@ final class CurrentSchema
             }
         }
         // Which media server rows repeat an NFO file Tabularr wrote, and which source of a title names
-        // other IDs than the others. See V374SourceJudgmentTables.
+        // other IDs than the others. See V375SourceJudgmentTables.
         foreach (self::sourceJudgmentStatements() as $sql) {
             /* sql-identifier: sourceJudgmentStatements() returns only literal DDL */
             $this->db->exec($sql);
@@ -4157,7 +4183,7 @@ SQL;
 
     /**
      * The tables whose rows may repeat an NFO file Tabularr wrote, to which V229NfoWriter gave
-     * `echoes_nfo` until V374SourceJudgmentTables moved it into {@see NFO_ECHO_TABLES}.
+     * `echoes_nfo` until V375SourceJudgmentTables moved it into {@see NFO_ECHO_TABLES}.
      */
     public const array MEDIASERVER_ECHO_TABLES = ['mediaserver_titles', 'mediaserver_volumes', 'mediaserver_entries'];
 
@@ -5204,7 +5230,7 @@ END',
      * confirmed per provider type, which a connection's deletion keeps.
      *
      * V174MetadataProviderTitles built the provider table from this list, with `id_conflict`, which
-     * the steps after it count until V374SourceJudgmentTables moves it into
+     * the steps after it count until V375SourceJudgmentTables moves it into
      * {@see TITLE_ID_CONFLICTS}, so the list keeps the column unless `$current` asks for the table a
      * fresh database holds.
      *
