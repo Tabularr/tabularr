@@ -7,6 +7,7 @@ namespace App\Tasks\Execution;
 use App\Core\Files\DiskOps;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -23,6 +24,9 @@ use App\Tasks\User\Convert\EditTracks;
 /**
  * Edit Options, which a dry run's Task Monitor offers: the Run Task dialog opens on the dry run's
  * task with its options, files and scope, a person changes an option, and a new dry run starts.
+ * A task that its own dialog starts, such as Set Episode Order in Media Servers, opens that dialog
+ * instead, which {@see DryRunEditDialog} names and {@see form()} answers as `dialog`, and that
+ * dialog starts the new run through its own button.
  *
  * {@see form()} answers what the dialog opens with, and {@see launch()} starts the new run
  * through {@see TaskLifecycleService::runWithEditedOptions()}. Both read the dry run's files and
@@ -51,9 +55,10 @@ class EditDryRunOptions
     ) {}
 
     /**
-     * Whether a run's Task Monitor offers Edit Options: a dry run of a task the Run Task dialog
-     * starts, while it waits, works, or has ended, but not while it is being stopped, because a
-     * person who stops a dry run has already chosen what happens to it.
+     * Whether a run's Task Monitor offers Edit Options: a dry run of a task Run Task or a dialog of
+     * its own starts, which {@see DryRunEditDialog::of()} answers, while it waits, works, or has
+     * ended, but not while it is being stopped, because a person who stops a dry run has already
+     * chosen what happens to it.
      */
     public static function isOffered(TaskJob $job, bool $dialogStartsTask): bool
     {
@@ -69,7 +74,7 @@ class EditDryRunOptions
      * `targets`, the scope line of a run that named none, the table view a view's task read,
      * Edit Tracks' presets, and the lines the dialog shows above the options.
      *
-     * @return Result<array{job_id: int, task_key: string, options: array<string, mixed>, targets: list<array{type: string, path: string, id?: int}>, scope: string, view_summary: string, preset_ids: list<string>, notices: list<array{message: string, type: string}>}>
+     * @return Result<array{job_id: int, task_key: string, dialog: string, options: array<string, mixed>, targets: list<array{type: string, path: string, id?: int}>, scope: string, view_summary: string, preset_ids: list<string>, notices: list<array{message: string, type: string}>}>
      */
     public function form(int $jobId): Result
     {
@@ -119,6 +124,7 @@ class EditDryRunOptions
         return Result::successWithArray([
             'job_id' => $job->id,
             'task_key' => $job->taskKey,
+            'dialog' => (DryRunEditDialog::of($definition->getClassName(), $definition->isTaskPickerEligible()) ?? DryRunEditDialog::RunTask)->value,
             'options' => $options,
             'targets' => $present,
             'scope' => self::scopeOf($job, $definition),
@@ -142,7 +148,12 @@ class EditDryRunOptions
         if ($edited->isFailure()) {
             return $edited;
         }
-        [$job] = $edited->getValue();
+        [$job, $definition] = $edited->getValue();
+        // A task its own dialog starts runs again from that dialog, through the dialog's own button.
+        if (DryRunEditDialog::of($definition->getClassName(), $definition->isTaskPickerEligible()) !== DryRunEditDialog::RunTask) {
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Run Task* does not start ') . LogText::name($definition->getLabel()) . ', so its dialog starts the new run.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
         $targets = $this->targetsOf($job)->log($this->resultHandler, __METHOD__);
         if ($targets->isFailure()) {
             return $targets;
@@ -173,12 +184,13 @@ class EditDryRunOptions
         }
         $job = $jobResult->getValue();
         $definition = $this->taskRegistry->get($job->taskKey);
-        if ($definition === null || !self::isOffered($job, $definition->isTaskPickerEligible())) {
+        $dialog = $definition === null ? null : DryRunEditDialog::of($definition->getClassName(), $definition->isTaskPickerEligible());
+        if ($definition === null || !self::isOffered($job, $dialog !== null)) {
             // A second tab's launch meets a dry run the first tab's launch is stopping, so the
             // refusal says which reason holds.
             $refusal = match (true) {
                 !$job->isDryRun() => 'Task run #' . $job->id . NameMark::fromStars(' is not a dry run, so it has no *Edit Options*.'),
-                $definition === null || !$definition->isTaskPickerEligible() => NameMark::fromStars('*Run Task* does not start ') . ($definition?->getLabel() ?? 'this task') . NameMark::fromStars(', so its dry run has no *Edit Options*.'),
+                $definition === null || $dialog === null => NameMark::fromStars('*Run Task* does not start ') . ($definition?->getLabel() ?? 'this task') . NameMark::fromStars(', so its dry run has no *Edit Options*.'),
                 default => 'Dry run #' . $job->id . ' is being stopped, so its options can be edited once it has stopped.',
             };
 

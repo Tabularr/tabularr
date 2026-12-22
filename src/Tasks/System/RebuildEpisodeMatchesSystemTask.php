@@ -124,13 +124,21 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
         }
         $this->tellPages($context, $changes, $merged);
 
+        $counts = self::counts($done, $changedMatches, $changedSeries);
         if ($stopped === 'limit') {
-            $limit = $this->deadline->runLimitFailure();
+            $limit = $this->deadline->runLimitStop(
+                'Rebuild Episode Matches',
+                $done === 0 ? '' : sprintf('it matched %s of %s again', CountFormatter::format($done), CountFormatter::withNoun($total, 'series', 'series')),
+                match (true) {
+                    $done === 0 => '',
+                    $changedMatches === 0 => 'No match changed.',
+                    default => sprintf('%s of %s changed.', CountFormatter::withNoun($changedMatches, 'match', 'matches'), CountFormatter::withNoun($changedSeries, 'series', 'series')),
+                },
+            );
             if ($limit !== null) {
                 return $limit;
             }
         }
-        $counts = self::counts($done, $changedMatches, $changedSeries);
         if ($stopped === 'canceled') {
             $reporter->emit('canceled', 100, sprintf(NameMark::fromStars('*Rebuild Episode Matches* was stopped after %s of %s: %s'), CountFormatter::format($done), CountFormatter::withNoun($total, 'series', 'series'), $counts), null, 'info');
 

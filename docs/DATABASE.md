@@ -819,6 +819,13 @@ of its own shows follows the Year field's own order in Metadata Priority, so the
 90,605 provider rows, 21,776 of them counted, the step took 1.7 seconds. METADATA_PROVIDERS.md "The
 episode map" has the rules of the table.
 
+`V374PlanEntriesAsRows` adds `job_plan_entries` and moves the entries of every stored plan out of
+`job_inputs.plan_json` into it, one row each, as TASK_ENGINE.md "Targets" describes. The runs
+move one at a time, each in a transaction of its own, and a plan's entries are read one row at a time,
+so a plan of 200,000 entries never passes whole through PHP. A step that is stopped partway leaves each
+run whole in one of the two places. A plan whose entries are no list keeps them, so its run says that it
+is damaged, and an empty list stays in the plan.
+
 ## A replaced file
 
 `MainDatabase` reopens in place when a restore replaced the file. `DatabaseEpoch` writes a

@@ -297,14 +297,25 @@ class TaskJobRepository
     }
 
     /**
-     * Gives run `$jobId` the plan it made when it started, see {@see JobInputRepository::replacePlan()}.
+     * Gives run `$jobId` the plan it made when it started, in one transaction, see
+     * {@see JobInputRepository::replacePlan()}.
      *
      * @param array<string, mixed> $plan
+     * @param (\Closure(array<string, mixed>): ?string)|null $folderOf
      * @return Result<int>
      */
-    public function replacePlan(int $jobId, array $plan): Result
+    public function replacePlan(int $jobId, array $plan, ?\Closure $folderOf = null): Result
     {
-        return $this->inputs->replacePlan($jobId, $plan);
+        return $this->transactionRunner->runSavepoint(fn(): Result => $this->inputs->replacePlan($jobId, $plan, $folderOf), 'replace plan');
+    }
+
+    /**
+     * The entries of the runs' plans, which a run whose task reads its plan in pages reads and writes
+     * through, see {@see JobPlanEntryRepository}.
+     */
+    public function planEntries(): JobPlanEntryRepository
+    {
+        return JobPlanEntryRepository::on($this->sqliteStatementRunner);
     }
 
     /**

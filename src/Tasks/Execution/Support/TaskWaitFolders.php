@@ -19,6 +19,8 @@ use App\Tasks\Jobs\TaskJob;
  * such a task walks it is then named. A job with no target whose worker is walking a library,
  * as a plain scan does, adds the library path the walk is in, as {@see ScanWalkRecord} holds it,
  * so a share cut while the walk is inside it is named too.
+ *
+ * The run's list is read a path at a time, see {@see TaskJob::eachTargetPath()}.
  */
 final class TaskWaitFolders
 {
@@ -32,7 +34,11 @@ final class TaskWaitFolders
     /** @return list<string> */
     public function forJob(TaskJob $job): array
     {
-        $folders = $this->targetWait->foldersToAsk($job->targetPaths);
+        // The list is handed over a path at a time, because a run's list can be as long as a move of
+        // 200,000 files, and the background runner that asks this has far less memory than that list.
+        $folders = $this->targetWait->foldersToAskOf(static function (\Closure $each) use ($job): void {
+            $job->eachTargetPath($each);
+        });
         if ($folders === []) {
             $walking = $this->walks->libraryPathOf($job->workerPid ?? 0, $job->workerStartMark);
             $folders = $walking === null ? [] : [$walking];

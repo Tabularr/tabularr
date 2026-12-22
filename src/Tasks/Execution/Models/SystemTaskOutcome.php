@@ -39,6 +39,9 @@ final readonly class SystemTaskOutcome implements TaskOutcome
      * @param OnlyConnectionOutages|null $onlyOutages The run's problem when it is only connections
      *        the run could not read, as
      *        {@see \App\Connections\Registry\ConnectionReach::onlyOutages()} answers it.
+     * @param bool $stoppedAtTimeLimit true for a run that its Time Limit Per Run ended and whose
+     *        next run goes on from the place it reached, which ends as Canceled rather than as
+     *        Failed, because nothing it did is lost and nothing is wrong.
      */
     public function __construct(
         public string $message,
@@ -47,12 +50,19 @@ final readonly class SystemTaskOutcome implements TaskOutcome
         public bool $news = false,
         public ?SystemTaskCount $count = null,
         public ?OnlyConnectionOutages $onlyOutages = null,
+        public bool $stoppedAtTimeLimit = false,
     ) {}
 
     /** @inheritDoc */
     public function terminalStatus(): string
     {
-        return ($this->withErrors ? JobLifecycle::CompletedWithErrors : JobLifecycle::Completed)->value;
+        $status = match (true) {
+            $this->stoppedAtTimeLimit => JobLifecycle::Canceled,
+            $this->withErrors         => JobLifecycle::CompletedWithErrors,
+            default                   => JobLifecycle::Completed,
+        };
+
+        return $status->value;
     }
 
     /** @inheritDoc */

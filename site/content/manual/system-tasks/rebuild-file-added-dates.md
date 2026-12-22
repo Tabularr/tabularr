@@ -50,7 +50,7 @@ It needs only the library. It contacts no connection.
 
 <!-- task:options a37d48ec -->
 
-Its one option is the time limit. A run that stops at its time limit keeps every date it changed, and the next run dates the rest.
+Its one option is the time limit. A run that stops at its time limit keeps every date it changed, and the next run dates the rest. It ends as *Canceled*, and its line says how many dates changed.
 
 ## What it skips
 

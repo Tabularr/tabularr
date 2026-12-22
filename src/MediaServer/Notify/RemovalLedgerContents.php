@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Notify;
 
-use App\Core\Process\WindowsLongPath;
+use App\Core\Files\DiskOps;
+use App\Core\Files\UnreachableRootGuard;
 
 /** What a {@see RemovalLedger} says. */
 final readonly class RemovalLedgerContents
@@ -35,27 +36,66 @@ final readonly class RemovalLedgerContents
     ) {}
 
     /**
+     * The folders a look at what the run owed reads: each folder a title left or went to, the folder of each
+     * file a batch wrote down, and the folder of each file the run removed, each once.
+     *
+     * @return list<string>
+     */
+    public function folders(): array
+    {
+        $folders = [];
+        foreach ($this->untoldMoves as $move) {
+            $folders[$move['from']] = true;
+            $folders[$move['to']] = true;
+        }
+        foreach ($this->plannedFiles as $files) {
+            foreach ($files as [$old, $new]) {
+                $folders[dirname($old)] = true;
+                $folders[dirname($new)] = true;
+            }
+        }
+        foreach ([...$this->untold, ...$this->told] as $file) {
+            $folders[dirname($file)] = true;
+        }
+        unset($folders['']);
+
+        return array_map('strval', array_keys($folders));
+    }
+
+    /**
      * The same without the moves written down ahead of a batch that no file of went, because the run was
      * stopped before it reached them, so nothing is asked about a title it did not change. A file that left
      * its old path or is at its new one counts as gone, which a file that got another name at its new
      * folder does too.
+     *
+     * Each file is asked about through `$guard`, as a request asks a share, so the background runner that
+     * asks this never waits on a share that does not answer. Null when one of them got no answer, so the
+     * caller looks at the run again later rather than guess which titles it changed.
      */
-    public function withMovesMade(): self
+    public function withMovesMade(UnreachableRootGuard $guard): ?self
     {
         if ($this->plannedFiles === []) {
             return $this;
         }
-        $made = array_values(array_filter($this->untoldMoves, function (array $move): bool {
+        $questions = [];
+        foreach ($this->plannedFiles as $files) {
+            foreach ($files as [$old, $new]) {
+                $questions[] = [DiskOps::STAT, $old];
+                $questions[] = [DiskOps::STAT, $new];
+            }
+        }
+        $answers = $guard->ask($questions);
+        if (count($answers) < count($questions)) {
+            return null;
+        }
+        $there = [];
+        foreach ($questions as $index => [, $path]) {
+            $there[$path] = $answers[$index] !== false;
+        }
+        $made = array_values(array_filter($this->untoldMoves, function (array $move) use ($there): bool {
             $files = $this->plannedFiles[$move['from'] . "\0" . $move['to']] ?? null;
 
-            return $files === null || array_any($files, static function (array $file): bool {
-                $old = WindowsLongPath::forPhp($file[0]);
-                $new = WindowsLongPath::forPhp($file[1]);
-                clearstatcache(true, $old);
-                clearstatcache(true, $new);
-
-                return !file_exists($old) || file_exists($new);
-            });
+            return $files === null || array_any($files, static fn(array $file): bool => !$there[$file[0]] || $there[$file[1]]);
         }));
 
         return new self($this->untold, $this->told, $this->held, $this->sent, $made, $this->rescannedElsewhere, [], $this->untoldChanges);

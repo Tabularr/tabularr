@@ -86,7 +86,7 @@ $unfinished = $notReached + $canceledWhileWorking;
 // A run's stored unit counts hold the units it did not finish among the skipped ones, so they come
 // off before the skipped units count as done.
 $doneByJob = $job !== null ? $job->resultEvaluated + $job->resultFailed + $job->resultSkipped - ($byUnit ? $unfinished : 0) : 0;
-$doneByTabs = $tabCount(TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged, TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked, TaskMonitorTab::Failed) - $unfinished;
+$doneByTabs = $tabCount(TaskMonitorTab::Changed, TaskMonitorTab::Related, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged, TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked, TaskMonitorTab::Failed) - $unfinished;
 $done = min($total, max(0, $doneByJob, $doneByTabs));
 $scopeFileCount = $job !== null && !$byUnit ? $job->scopeFileCount : 0;
 if ($profile !== TaskResultProfile::System) {
@@ -122,7 +122,7 @@ $liveCounts = $isActive && $job !== null && !$byUnit;
 // eligible files. The unfilled track is what is still to come.
 $segments = [];
 $denominator = max(1, $total);
-foreach ([TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged, TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked, TaskMonitorTab::Failed] as $segmentTab) {
+foreach ([TaskMonitorTab::Changed, TaskMonitorTab::Related, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged, TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked, TaskMonitorTab::Failed] as $segmentTab) {
     $count = ($tabCounts[$segmentTab->value] ?? 0) - ($segmentTab === TaskMonitorTab::Skipped ? $unfinished : 0);
     if ($count > 0) {
         $segments[] = ['class' => 'tm-outcome--' . $segmentTab->value, 'percent' => round($count / $denominator * 100, 3)];

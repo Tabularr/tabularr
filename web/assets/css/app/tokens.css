@@ -426,6 +426,8 @@
     --task-result-matched: var(--info);
     --task-result-would-change: oklch(from var(--accent) calc(l + var(--muted-l-sign) * 0.20) calc(c * 0.80) h);
     --task-result-unchanged: var(--neutral);
+    /* A finder's file it lists beside what it found, between found and passed. */
+    --task-result-related: color-mix(in oklab, var(--task-result-changed) 40%, var(--task-result-unchanged));
     --task-result-not-matched: var(--neutral);
     --task-result-checked: var(--success);
     --task-result-skipped: var(--neutral);

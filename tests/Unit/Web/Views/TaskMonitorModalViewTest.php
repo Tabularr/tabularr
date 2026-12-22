@@ -203,6 +203,19 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringContainsString('aria-label="35 of 100 files done"', $html);
     }
 
+    /** A finder's related files are files the run finished, so a running run counts them as done. */
+    public function testARunningFinderCountsItsRelatedFilesAsDone(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
+            'jobId' => 42,
+            'job' => $this->job('running', counts: ['result_total' => 100]),
+            'definition' => ['result_profile' => 'finder'],
+            'tabCounts' => ['all' => 100, 'changed' => 2, 'related' => 8, 'unchanged' => 20],
+        ]);
+
+        self::assertStringContainsString('aria-label="30 of 100 files done"', $html);
+    }
+
     public function testSystemTasksUseTheNarrowMonitorWidth(): void
     {
         $html = $this->render('completed', false, ['label' => 'Scan library', 'scope' => 'system']);

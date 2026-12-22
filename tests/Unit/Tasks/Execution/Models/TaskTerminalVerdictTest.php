@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution\Models;
 
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
 use PHPUnit\Framework\TestCase;
@@ -22,6 +23,20 @@ final class TaskTerminalVerdictTest extends TestCase
         self::assertSame('Task completed.', $verdict->message);
         self::assertFalse($verdict->needsAttention);
         self::assertNull($verdict->storedMessage());
+        self::assertSame('info', $verdict->progressLevel());
+    }
+
+    /**
+     * A system task's run that its time limit stopped, and that the next run goes on from, ends as
+     * Canceled with its line and needs no attention, because nothing it did is lost.
+     */
+    public function testARunStoppedAtItsTimeLimitIsCanceledAndNeedsNoAttention(): void
+    {
+        $verdict = TaskTerminalVerdict::fromOutcome(new SystemTaskOutcome('Save Posters stopped at its time limit of 30 minutes, and the next run goes on from there.', stoppedAtTimeLimit: true));
+
+        self::assertSame('canceled', $verdict->status);
+        self::assertSame('Save Posters stopped at its time limit of 30 minutes, and the next run goes on from there.', $verdict->message);
+        self::assertFalse($verdict->needsAttention);
         self::assertSame('info', $verdict->progressLevel());
     }
 

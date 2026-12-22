@@ -116,6 +116,34 @@ final class TaskStallDutyTest extends TestCase
         );
     }
 
+    /**
+     * The runner reads the folders of a quiet run's list a path at a time, so a list as long as a move
+     * of 200,000 files never passes whole through its memory. Beside such a move the runner stopped at
+     * each start with its 128 MB used up in the decode of the run's list.
+     */
+    public function testTheFoldersOfALongListAreReadWithoutHoldingTheList(): void
+    {
+        $targets = [];
+        for ($i = 0; $i < 200_000; $i++) {
+            $targets[] = sprintf('%s/Series %04d (2001)/Season %02d/Series %04d (2001) - S%02dE%02d - An Episode Title Here.mkv', self::SERIES, intdiv($i, 250), intdiv($i % 250, 25) + 1, intdiv($i, 250), intdiv($i % 250, 25) + 1, $i % 25 + 1);
+        }
+        $first = $targets[0];
+        $id = $this->seedRunning(quietSeconds: 10, targets: $targets);
+        unset($targets);
+        $this->poller->hold(self::SERIES, 4.0);
+        $duty = $this->duty();
+        gc_collect_cycles();
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+
+        self::assertSucceeded($duty->tick());
+
+        $grew = memory_get_peak_usage() - $before;
+        self::assertSame([[self::SERIES, $first]], array_column($this->poller->calls, 'paths'), 'The list is asked about through the library folder that holds it and its first file.');
+        self::assertSame('Waiting for ' . self::SERIES . ' to answer, silent for 4 seconds.', $this->row($id)['latest_log_line']);
+        self::assertLessThan(4 * 1024 * 1024, $grew, 'The tick held ' . intdiv($grew, 1024 * 1024) . ' MB, which grows with the list.');
+    }
+
     /** Clean Up Tabularr Data names no target, and its trash folders are what a silent share holds it on. */
     public function testAQuietFileCleanupOnASilentTrashSaysItWaitsForTheTrash(): void
     {

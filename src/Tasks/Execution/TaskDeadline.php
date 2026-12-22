@@ -6,11 +6,14 @@ namespace App\Tasks\Execution;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandDeadline;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TimeLimit;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use Override;
@@ -250,6 +253,43 @@ class TaskDeadline implements CommandDeadline
             return null;
         }
         return Result::runtimeFailure($this->stopReason(TimeLimit::PerRun))->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The end of a system task's run that reached its Time Limit Per Run, for a task whose next run
+     * goes on from the place this one reached, or null while time is left. The run ends as Canceled
+     * with a line that says what it did and that the next run goes on, such as "Rebuild File Added
+     * Dates stopped at its time limit of 30 minutes after the File Added date of 153,110 files
+     * changed, and the next run goes on from there.", because nothing it did is lost. A task whose
+     * next run starts over ends with {@see runLimitFailure()} instead.
+     *
+     * @param string $taskLabel The task's name, as Run Task shows it.
+     * @param string $after What the run did, after "after", such as "it saved 12 posters", or ''
+     *     for a line that says nothing of it.
+     * @param string $more Sentences that follow the line, such as what the run did that `$after`
+     *     cannot say, or ''.
+     * @phpstan-impure Elapsed time changes between reads.
+     * @return Result<SystemTaskOutcome>|null
+     */
+    public function runLimitStop(string $taskLabel, string $after = '', string $more = ''): ?Result
+    {
+        if (!$this->runLimitReached()) {
+            return null;
+        }
+        $line = trim(self::runLimitLine($taskLabel, $this->runLimit, $after) . ' ' . $more);
+        $outcome = new SystemTaskOutcome($line, stoppedAtTimeLimit: true);
+
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The line of a run its time limit of `$seconds` stopped, whose next run goes on from there,
+     * with what it did after "after" when `$after` says it.
+     */
+    public static function runLimitLine(string $taskLabel, int $seconds, string $after = ''): string
+    {
+        return NameMark::fromStars('*' . $taskLabel . '*') . ' stopped at its time limit of ' . DurationFormatter::words($seconds)
+            . ($after === '' ? '' : ' after ' . $after) . ', and the next run goes on from there.';
     }
 
     /** The same stop sentence is used by files, system tasks and the backstop. */

@@ -57,7 +57,7 @@ It needs nothing. It asks the connections your titles come from.
 
 <!-- task:options a858a242 -->
 
-Its one option is the time limit. A run that stops at its time limit is followed by another one, which saves the rest.
+Its one option is the time limit. A run that stops at its time limit is followed by another one, which saves the rest. It ends as *Canceled*, and its line says how many posters it saved.
 
 ## What it skips
 

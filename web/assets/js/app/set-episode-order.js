@@ -41,6 +41,7 @@ import {requestJson} from "app/json-request";
 import {followJob} from "app/restore-job";
 import {spinnerHtml} from "app/spinner";
 import {toast} from "app/toast";
+import {DRY_RUN_EDIT_EVENT} from "app/dom";
 
 const MOUNT = "#task-log-modal-anchor";
 const MODAL = "set-episode-order-modal";
@@ -327,18 +328,30 @@ async function listedNow(titles) {
 }
 
 /**
- * Opens a dialog for series or for a Metadata Matches group.
+ * Opens a dialog for series or for a Metadata Matches group. Edit Options on a dry run names the
+ * media server by its row id in `connectionRow`, the order of each series in `wishes`, as
+ * "123=order:tvdbDvd", and whether Preserve Watch History starts checked in `preserve`.
  *
- * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[]}} options
+ * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[], connectionRow?: number, wishes?: string[], preserve?: boolean}} options
  * @returns {Promise<void>} settled once the dialog is drawn or could not be opened
  */
-export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = []}) {
+export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = [], connectionRow = 0, wishes = [], preserve = true}) {
     if (!window.htmx) {
         return Promise.resolve();
     }
     reading++;
     openedFor = wish;
+    /** @type {Record<string, string>} */
     const values = {mode, titles: titles.join(","), group, wish, connection};
+    if (connectionRow > 0) {
+        values.connection_row = String(connectionRow);
+    }
+    if (wishes.length > 0) {
+        values.wishes = wishes.join(",");
+    }
+    if (!preserve) {
+        values.preserve = "0";
+    }
     return Promise.resolve(/** @type {any} */ (window.htmx).ajax("POST", "/partials/set-episode-order", {
         target: MOUNT,
         swap: "innerHTML",
@@ -1362,6 +1375,35 @@ function reopen(root, overrides = {}) {
         ...overrides,
     });
 }
+
+/**
+ * Edit Options on a dry run of Set Episode Order in Media Servers: the dialog opens on the dry run's
+ * media server and series, each in the order it was to follow and checked, with Preserve Watch
+ * History as the dry run had it. Opening it changes nothing, because only its own buttons start a run.
+ *
+ * @param {import("app/dom").DialogEdit} edit
+ */
+function openForDryRun(edit) {
+    const series = (Array.isArray(edit.options.series) ? edit.options.series : []).map(String).filter((pair) => pair.includes("="));
+    const titles = series.map((pair) => pair.split("=")[0]);
+    const kinds = new Set(series.map((pair) => pair.split("=")[1]));
+    const rows = Array.isArray(edit.options.connection_ids) ? edit.options.connection_ids : [];
+    void openEpisodeOrder({
+        mode: kinds.size === 1 && (kinds.has("pin") || kinds.has("undo")) ? [...kinds][0] : "set",
+        titles,
+        checked: titles,
+        connectionRow: Number(rows[0] ?? 0),
+        wishes: series,
+        preserve: edit.options.save_first !== false,
+    });
+}
+
+document.addEventListener(DRY_RUN_EDIT_EVENT, (event) => {
+    const edit = /** @type {CustomEvent} */ (event).detail;
+    if (edit?.dialog === "set-episode-order") {
+        openForDryRun(edit);
+    }
+});
 
 // A card, a panel, or a menu drawn again while a run goes on shows that run on its buttons too.
 document.addEventListener("htmx:afterSettle", () => {
