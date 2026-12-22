@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Controllers;
 
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Process\CommandRunner;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ToolInputFormats;
@@ -104,7 +107,7 @@ final class FileSubtitleControllerTest extends TestCase
         @rmdir(dirname($this->lib));
     }
 
-    private function controller(?ToolPathResolver $toolPaths = null): FileSubtitleController
+    private function controller(?ToolPathResolver $toolPaths = null, ?LoggerInterface $readerLogger = null): FileSubtitleController
     {
         $logger = self::createStub(LoggerInterface::class);
 
@@ -128,7 +131,7 @@ final class FileSubtitleControllerTest extends TestCase
             $locator,
             $this->playbackSubjects($locator, self::createStub(MediaInfoRepository::class), $this->stagedPath, $this->stagedRow, $this->trashCopyPath),
             $this->stagedRows(),
-            $toolPaths ?? ToolPaths::offPath(),
+            EmbeddedSubtitleReaderFactory::with(self::createStub(CommandRunner::class), $readerLogger ?? $logger, toolPaths: $toolPaths ?? ToolPaths::offPath()),
             new EmbeddedTextCache($this->embeddedTextStore, $this->launcher(), $resultHandler, $logger),
             EmbeddedTextCueReaderFactory::real(),
             new \App\Core\Utils\ResultHandler($logger),
@@ -472,6 +475,24 @@ private
         self::assertSame('0:s:2', self::argumentAfter($argv, '-map'));
         self::assertSame('copy', self::argumentAfter($argv, '-c:s'));
         self::assertSame($muxer, self::argumentAfter($argv, '-f'));
+    }
+
+    /** The viewer's stream is the command the reader builds, whose log line says ffmpeg reads the whole file. */
+    public function testTheStreamComesFromTheReader(): void
+    {
+        $path = $this->lib . '/movie.mkv';
+        file_put_contents($path, 'x');
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->file(5, $path, 'mkv')));
+        $this->libraryRepository->method('listPathStrings')->willReturn(Result::successWithArray([$this->lib]));
+        $logger = new SpyLogger();
+
+        $response = $this->controller($this->argumentEcho(), $logger)->embeddedSubtitle($this->get(5, ['track' => '2', 'format' => 'sup']));
+
+        self::assertSame(200, $response->getStatusCode());
+        $message = $logger->entries[0]['message'] ?? '';
+        self::assertIsString($message);
+        self::assertStringContainsString('Streaming subtitle 3 of', $message);
+        self::assertStringContainsString('as sup with ffmpeg over the whole file', $message);
     }
 
     /**

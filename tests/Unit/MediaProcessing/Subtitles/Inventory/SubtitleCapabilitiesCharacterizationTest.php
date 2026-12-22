@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Inventory;
 
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -180,7 +181,7 @@ final class SubtitleCapabilitiesCharacterizationTest extends TestCase
         $runner->method('run')->willReturn(Result::success());
         $runner->method('output')->willReturn((string) json_encode(['tracks' => $rows]));
         $logger = self::createStub(LoggerInterface::class);
-        $extractor = new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), new ResultHandler($logger), $logger, self::sourceProbe(), new \App\MediaProcessing\Subtitles\Timing\SubtitleRetimer(), PageReadsFactory::none());
+        $extractor = new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), new ResultHandler($logger), $logger, self::sourceProbe(), new \App\MediaProcessing\Subtitles\Timing\SubtitleRetimer(), PageReadsFactory::none(), EmbeddedSubtitleReaderFactory::with($runner, $logger));
         /** @var Result<list<array{track: EmbeddedTextTrack, tool: string, codec: string}>> $result */
         $result = (new ReflectionMethod(EmbeddedTextExtractor::class, 'planMatroska'))->invoke($extractor, '/media/Video.mkv');
         self::assertTrue($result->isSuccess());

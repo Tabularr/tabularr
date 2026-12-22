@@ -24,16 +24,6 @@ use App\Core\Utils\CountFormatter;
  */
 final class MatroskaKeyframeFrames
 {
-    private const int ID_CLUSTER = 0x1F43B675;
-    private const int ID_CLUSTER_TIMESTAMP = 0xE7;
-    private const int ID_SIMPLE_BLOCK = 0xA3;
-    private const int ID_BLOCK_GROUP = 0xA0;
-    private const int ID_BLOCK = 0xA1;
-    private const int ID_REFERENCE_BLOCK = 0xFB;
-
-    private const int SIMPLE_BLOCK_KEYFRAME = 0x80;
-    private const int BLOCK_LACING = 0x06;
-
     /** The bytes one header read asks for, enough for an element header and a block header. */
     private const int HEADER_BYTES = 32;
 
@@ -158,17 +148,17 @@ final class MatroskaKeyframeFrames
                 break;
             }
             if ($header['size'] === null) {
-                if ($header['id'] === self::ID_CLUSTER) {
+                if ($header['id'] === MatroskaBlock::ID_CLUSTER) {
                     return self::unreadable();
                 }
                 break;
             }
             $dataStart = $position + $header['length'];
             if ($header['size'] > $fileBytes - $dataStart) {
-                return self::pastTheEnd($header['id'] === self::ID_CLUSTER ? 'A Cluster' : 'An element', $position);
+                return self::pastTheEnd($header['id'] === MatroskaBlock::ID_CLUSTER ? 'A Cluster' : 'An element', $position);
             }
             $elementEnd = $dataStart + $header['size'];
-            if ($header['id'] === self::ID_CLUSTER) {
+            if ($header['id'] === MatroskaBlock::ID_CLUSTER) {
                 $stopped = false;
                 $walked = $this->walkCluster($window, $dataStart, $elementEnd, $fileBytes, $index->trackNumber, $maxClusterTicks, $sink, $elements, $stopped, $searchTicks, $firstClusterTicks);
                 if ($walked !== null) {
@@ -231,7 +221,7 @@ final class MatroskaKeyframeFrames
                 return self::unreadable();
             }
             $block = null;
-            if ($child['id'] === self::ID_CLUSTER_TIMESTAMP) {
+            if ($child['id'] === MatroskaBlock::ID_CLUSTER_TIMESTAMP) {
                 $payload = $child['size'] > 8 ? '' : $window->read($dataStart, $child['size']);
                 if ($payload === null) {
                     return self::readFailure($dataStart);
@@ -246,19 +236,19 @@ final class MatroskaKeyframeFrames
 
                     return null;
                 }
-            } elseif ($child['id'] === self::ID_SIMPLE_BLOCK) {
+            } elseif ($child['id'] === MatroskaBlock::ID_SIMPLE_BLOCK) {
                 $block = self::blockHeader(substr($head, $child['length']), $child['size']);
                 if ($block !== null) {
-                    $block['keyframe'] = ($block['flags'] & self::SIMPLE_BLOCK_KEYFRAME) !== 0;
+                    $block['keyframe'] = ($block['flags'] & MatroskaBlock::SIMPLE_BLOCK_KEYFRAME) !== 0;
                 }
-            } elseif ($child['id'] === self::ID_BLOCK_GROUP) {
+            } elseif ($child['id'] === MatroskaBlock::ID_BLOCK_GROUP) {
                 $block = $this->groupBlock($window, $dataStart, $childEnd, $elements);
                 if ($block instanceof Result) {
                     return $block;
                 }
             }
             if ($block !== null && $block['track'] === $track) {
-                if ($clusterTicks === null || ($block['flags'] & self::BLOCK_LACING) !== 0) {
+                if ($clusterTicks === null || ($block['flags'] & MatroskaBlock::LACING) !== 0) {
                     return self::unreadable();
                 }
                 if ($sink($clusterTicks + $block['offset'], $block['bytes'], $block['keyframe'])) {
@@ -295,9 +285,9 @@ final class MatroskaKeyframeFrames
             if ($inner === null || $inner['size'] === null || $inner['size'] > $end - $position - $inner['length']) {
                 return self::unreadable();
             }
-            if ($inner['id'] === self::ID_BLOCK) {
+            if ($inner['id'] === MatroskaBlock::ID_BLOCK) {
                 $block = self::blockHeader(substr($head, $inner['length']), $inner['size']);
-            } elseif ($inner['id'] === self::ID_REFERENCE_BLOCK) {
+            } elseif ($inner['id'] === MatroskaBlock::ID_REFERENCE_BLOCK) {
                 $references = true;
             }
             $position += $inner['length'] + $inner['size'];
@@ -311,26 +301,19 @@ final class MatroskaKeyframeFrames
     }
 
     /**
-     * Decodes a block's track, relative timestamp, flags and frame size from its first bytes.
+     * The block a payload starts with, which is no keyframe until its flags or its group say so.
      *
      * @return array{track: int, offset: int, bytes: int, flags: int, keyframe: bool}|null
      */
     private static function blockHeader(string $head, int $size): ?array
     {
-        $track = EbmlReader::vintAt($head, 0, false);
-        if ($track === null || $track['value'] === null || strlen($head) < $track['next'] + 3 || $size < $track['next'] + 3) {
-            return null;
-        }
-        $offset = (ord($head[$track['next']]) << 8) | ord($head[$track['next'] + 1]);
-        if ($offset >= 0x8000) {
-            $offset -= 0x10000;
-        }
+        $block = MatroskaBlock::header($head, $size);
 
-        return [
-            'track'    => $track['value'],
-            'offset'   => $offset,
-            'bytes'    => $size - $track['next'] - 3,
-            'flags'    => ord($head[$track['next'] + 2]),
+        return $block === null ? null : [
+            'track'    => $block['track'],
+            'offset'   => $block['offset'],
+            'bytes'    => $block['bytes'],
+            'flags'    => $block['flags'],
             'keyframe' => false,
         ];
     }

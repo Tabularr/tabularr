@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use App\Core\Files\PageReadEnd;
 use App\Core\Files\PageReads;
 use App\Core\Logging\LoggerInterface;
@@ -102,6 +103,26 @@ final class EmbeddedTextExtractorTest extends TestCase
         ], $result->getValue());
         self::assertSame('[[1000,2000]]', file_get_contents($out . 't4.timing.json'));
         self::assertSame(self::PGS_STREAM, file_get_contents($out . 't4.sup'));
+    }
+
+    /**
+     * An MKV's PGS track is read through the reader, which takes it by the index of the lab guest's
+     * fixture, so mkvextract never runs and the stream is what mkvextract wrote of it.
+     */
+    public function testAMatroskaPgsTrackIsReadThroughTheReaderByItsIndex(): void
+    {
+        $video = __DIR__ . '/../../../../../Fixtures/EmbeddedSubtitles/fixture.mkv';
+        $this->mkvmergeJson = $this->mkvmergeTracks([
+            ['id' => 0, 'type' => 'video', 'codec_id' => 'V_MPEG4/ISO/AVC', 'uid' => '1'],
+            ['id' => 1, 'type' => 'audio', 'codec_id' => 'A_AAC', 'uid' => '2'],
+            ['id' => 2, 'type' => 'subtitles', 'codec_id' => 'S_HDMV/PGS', 'uid' => '3'],
+        ]);
+
+        $result = $this->extractor(maxImageBytes: 1 << 24)->extract($video, $this->output);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([['mkvmerge', '-J', $video]], $this->commands);
+        self::assertSame(file_get_contents(dirname($video) . '/t2.sup'), file_get_contents($this->output . DIRECTORY_SEPARATOR . 't2.sup'));
     }
 
     /**
@@ -336,9 +357,10 @@ final class EmbeddedTextExtractorTest extends TestCase
     private function extractor(int $maxImageBytes = 1 << 20, int $maxBytes = 1 << 30, string $start = '0.000000'): EmbeddedTextExtractor
     {
         $logger = self::createStub(LoggerInterface::class);
+        $runner = $this->runner();
 
         return new EmbeddedTextExtractor(
-            $this->runner(),
+            $runner,
             $this->ffprobe(),
             new PgsTimingReader(),
             ToolPaths::offPath(),
@@ -347,6 +369,7 @@ final class EmbeddedTextExtractorTest extends TestCase
             self::sourceProbe('{"format":{"start_time":"' . $start . '"},"streams":[{"codec_type":"video","codec_name":"h264"}]}'),
             new SubtitleRetimer(),
             $this->pageReads ?? PageReadsFactory::none(),
+            EmbeddedSubtitleReaderFactory::with($runner, $logger),
             $maxImageBytes,
             $maxBytes,
         );

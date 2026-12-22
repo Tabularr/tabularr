@@ -18,6 +18,7 @@ use Tests\Support\PageReadsFactory;
 use Tests\Support\Streaming\AnswersSourceProbes;
 use Tests\Support\TempPathProviderFactory;
 use Tests\Support\ToolPaths;
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 
 /**
  * A {@see SubtitleTrackText} whose tools give set texts: each subtitle track of every video is a
@@ -81,12 +82,13 @@ trait ReadsSubtitleTracks
         $logger = FileTransferFactory::silentLogger();
         $handler = new ResultHandler($logger);
 
+        $reader = EmbeddedSubtitleReaderFactory::with($runner, $logger);
+
         return new SubtitleTrackText(
-            $runner,
-            ToolPaths::offPath(),
+            $reader,
             $handler,
             $probe,
-            new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), $handler, $logger, $probe, new SubtitleRetimer(), PageReadsFactory::none()),
+            new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), $handler, $logger, $probe, new SubtitleRetimer(), PageReadsFactory::none(), $reader),
             TempPathProviderFactory::under($folder),
         );
     }

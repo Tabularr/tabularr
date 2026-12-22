@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Extraction;
 
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
@@ -45,7 +46,7 @@ final class SubtitleExtractorUsingMkvMergeTest extends TestCase
             $this->resultHandler,
             $this->subtitleHelper,
             $this->execCommand,
-            ToolPaths::offPath(),
+            EmbeddedSubtitleReaderFactory::with($this->execCommand),
         );
     }
 
@@ -373,6 +374,31 @@ final class SubtitleExtractorUsingMkvMergeTest extends TestCase
             ->willReturn(Result::success());
 
         $this->assertTrue($this->extractor->extractSubtitles($taskRunFile, new SubtitleTrackCollection([$this->createTrack(2, 'S_TEXT/UTF8', '/tmp/film_track2.srt')]))->isSuccess());
+    }
+
+    /**
+     * The track is read through the reader, which takes it by the MKV's index, so mkvextract never
+     * runs and the file is what mkvextract wrote on the lab guest.
+     */
+    public function testAnMkvTrackIsReadThroughTheReaderByItsIndex(): void
+    {
+        $fixtures = __DIR__ . '/../../../../Fixtures/EmbeddedSubtitles/';
+        $folder = sys_get_temp_dir() . '/reader-' . bin2hex(random_bytes(4));
+        mkdir($folder);
+        $file = $folder . '/track2.sup';
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn($fixtures . 'fixture.mkv');
+        $this->execCommand->expects($this->never())->method('run');
+
+        try {
+            $result = $this->extractor->extractSubtitles($taskRunFile, new SubtitleTrackCollection([$this->createTrack(2, 'S_HDMV/PGS', $file)]));
+
+            $this->assertTrue($result->isSuccess(), $result->getMessage());
+            $this->assertSame(file_get_contents($fixtures . 't2.sup'), file_get_contents($file));
+        } finally {
+            @unlink($file);
+            @rmdir($folder);
+        }
     }
 
     private function createTrack(int $id, string $codecId, string $subtitlePath, string $language = ''): SubtitleTrack

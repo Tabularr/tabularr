@@ -24,6 +24,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\MkvMergeIdentifyProblem;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedSubtitleReader;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
@@ -36,8 +37,9 @@ use App\Streaming\SourceProbe;
  * Extracts every subtitle track of one video in one read of the file.
  *
  * It follows the tool choice of {@see \App\MediaProcessing\Subtitles\SubtitlesWorkflow}, so a
- * preview reads the bytes a task would process: mkvextract for an `.mkv`, with ffmpeg for the
- * WebVTT codec mkvextract refuses, and ffmpeg for every other container. PGS tracks are
+ * preview reads the bytes a task would process: what mkvextract writes for an `.mkv`, which
+ * {@see EmbeddedSubtitleReader} reads by the MKV's index where it holds every block, with ffmpeg for
+ * the WebVTT codec mkvextract refuses, and ffmpeg for every other container. PGS tracks are
  * read for their timing, and the stream is kept for the player when it is small enough.
  * Codecs with neither text nor readable timing are listed without a file.
  *
@@ -81,6 +83,7 @@ class EmbeddedTextExtractor
         private readonly SourceProbe      $sourceProbe,
         private readonly SubtitleRetimer  $retimer,
         private readonly PageReads        $pageReads,
+        private readonly EmbeddedSubtitleReader $reader,
         private readonly int              $maxImageBytes = SettingsRegistry::EMBEDDED_TEXT_CACHE_MAX_IMAGE_TRACK_BYTES,
         private readonly int              $maxBytes = SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_MAX_BYTES,
     ) {}
@@ -104,7 +107,7 @@ class EmbeddedTextExtractor
         $plan = $planned->getValue();
         $this->logger->debug('Extracting ' . CountFormatter::withNoun(count($plan), 'subtitle track', 'subtitle tracks') . ' from ' . LogText::path($videoPath), LogCategory::forClass(self::class));
 
-        $ran = $isMatroska ? $this->runMatroska($videoPath, $outputDirectory, $plan, $shift) : $this->runFfmpeg($videoPath, $outputDirectory, $plan);
+        $ran = $isMatroska ? $this->runMatroska($videoPath, $outputDirectory, $plan, $shift) : $this->runFfmpeg($videoPath, $outputDirectory, $plan, [], 'it is not a Matroska file');
         if ($ran->isFailure()) {
             return self::failed($ran->getMessage(), $ran)->withCategory(LogCategory::forClass(self::class));
         }
@@ -263,12 +266,17 @@ class EmbeddedTextExtractor
     {
         $mkvextract = array_values(array_filter($plan, static fn(array $step): bool => $step['tool'] === 'mkvextract'));
         if ($mkvextract !== []) {
-            $command = $this->toolPaths->commandLine(ExternalTool::MkvExtract)->with('tracks', $videoPath);
+            $files = [];
             foreach ($mkvextract as $step) {
-                $command = $command->with($step['track']->streamOrder . ':' . $outputDirectory . DIRECTORY_SEPARATOR . $step['track']->fileName);
+                $files[$step['track']->streamOrder] = $outputDirectory . DIRECTORY_SEPARATOR . $step['track']->fileName;
             }
 
-            $result = $this->runInto($videoPath, $outputDirectory, $command);
+            $result = $this->reader->extractMatroskaTracks(
+                $videoPath,
+                $files,
+                fn(CommandLine $command): Result => $this->runInto($videoPath, $outputDirectory, $command),
+                $this->maxBytes,
+            );
             if ($result->isFailure()) {
                 $result->log($this->resultHandler, __METHOD__);
 
@@ -282,7 +290,13 @@ class EmbeddedTextExtractor
 
         $ffmpeg = array_values(array_filter($plan, static fn(array $step): bool => $step['tool'] === 'ffmpeg'));
 
-        return $ffmpeg === [] ? Result::success() : $this->runFfmpeg($videoPath, $outputDirectory, $ffmpeg, $shift === 0.0 ? ['-copyts'] : ['-copyts', '-start_at_zero']);
+        return $ffmpeg === [] ? Result::success() : $this->runFfmpeg(
+            $videoPath,
+            $outputDirectory,
+            $ffmpeg,
+            $shift === 0.0 ? ['-copyts'] : ['-copyts', '-start_at_zero'],
+            'mkvextract does not write the WebVTT codec ffmpeg puts in an MKV, nor a PGS track on a clock that starts far from 0',
+        );
     }
 
     /**
@@ -366,29 +380,28 @@ class EmbeddedTextExtractor
      *
      * @param list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}> $plan
      * @param list<string> $clock The options that say which clock the times are on.
+     * @param string $because Why ffmpeg reads these tracks, a clause that follows "because".
      * @return Result<null>
      */
-    private function runFfmpeg(string $videoPath, string $outputDirectory, array $plan, array $clock = []): Result
+    private function runFfmpeg(string $videoPath, string $outputDirectory, array $plan, array $clock, string $because): Result
     {
         $steps = array_values(array_filter($plan, static fn(array $step): bool => $step['tool'] === 'ffmpeg'));
         if ($steps === []) {
             return Result::success();
         }
 
-        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-nostdin', '-v', 'error', '-y', ...$clock)
-            ->with('-i', $videoPath);
+        $outputs = [];
         foreach ($steps as $step) {
-            $command = $command->with(
-                '-map',
-                '0:' . $step['index'],
-                '-c:s',
-                $step['codec'],
-                $outputDirectory . DIRECTORY_SEPARATOR . $step['track']->fileName,
-            );
+            $outputs[] = ['map' => '0:' . $step['index'], 'codec' => $step['codec'], 'file' => $outputDirectory . DIRECTORY_SEPARATOR . $step['track']->fileName];
         }
 
-        $result = $this->runInto($videoPath, $outputDirectory, $command);
+        $result = $this->reader->extractWithFfmpeg(
+            $videoPath,
+            ['-nostdin', '-v', 'error', '-y', ...$clock],
+            $outputs,
+            $because,
+            fn(CommandLine $command): Result => $this->runInto($videoPath, $outputDirectory, $command),
+        );
         if ($result->isFailure()) {
             $result->log($this->resultHandler, __METHOD__);
 

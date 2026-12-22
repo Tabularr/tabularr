@@ -11,8 +11,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
-use App\Core\Process\ExternalTool;
-use App\Core\Process\ToolPathResolver;
 use App\Core\Process\UnreadInput;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
@@ -28,8 +26,9 @@ use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
  * PGS track as a `.sup` file, a VobSub track as an `.idx` file and the `.sub` file beside it, and a
  * DVB track as a transport stream of that track alone.
  *
- * An MKV's PGS and VobSub tracks come out with mkvextract and another container's PGS tracks with
- * FFmpeg, as every task extracts them. FFmpeg writes no VobSub file, so a VobSub track of another
+ * Every track is read through {@see EmbeddedSubtitleReader}. An MKV's PGS and VobSub tracks come out
+ * as mkvextract writes them, a PGS track by the MKV's index where it holds every block, and another
+ * container's PGS tracks with FFmpeg, as every task extracts them. FFmpeg writes no VobSub file, so a VobSub track of another
  * container, such as an MP4 or a DVD's VOB file, is first copied alone into an MKV in the temp
  * folder, mkvextract writes its two files from there, and the MKV is deleted. mkvextract writes no
  * DVB track, so FFmpeg copies a DVB track of any container, an MKV included, into a transport
@@ -51,7 +50,7 @@ class PictureSubtitleExtractor
         private readonly SubtitleExtractorUsingMkvMerge $mkvExtractor,
         private readonly SubtitleExtractorUsingFfmpeg $ffmpegExtractor,
         private readonly CommandRunner $runner,
-        private readonly ToolPathResolver $toolPaths,
+        private readonly EmbeddedSubtitleReader $reader,
         private readonly TaskRunFileFactory $taskRunFileFactory,
         private readonly SubtitleHelper $subtitleHelper,
         private readonly ResultHandler $resultHandler,
@@ -110,21 +109,18 @@ class PictureSubtitleExtractor
             }
         }
         foreach ($dvb as $track) {
-            $path = $track->getSubtitleFile()->getRealPath();
-            $result = $this->run($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with(
-                '-y',
-                '-i',
+            $result = $this->failedWith('FFmpeg could not copy the DVB subtitle track', $this->reader->extractWithFfmpeg(
                 $taskRunFile->getRealPath(),
-                '-map',
-                '0:' . ($matroska ? '' : 's:') . $track->getId(),
-                '-c:s',
-                'copy',
-                '-mpegts_copyts',
-                '1',
-                '-f',
-                'mpegts',
-                $path,
-            ), 'FFmpeg could not copy the DVB subtitle track');
+                ['-y'],
+                [[
+                    'map' => '0:' . ($matroska ? '' : 's:') . $track->getId(),
+                    'codec' => 'copy',
+                    'options' => ['-mpegts_copyts', '1', '-f', 'mpegts'],
+                    'file' => $track->getSubtitleFile()->getRealPath(),
+                ]],
+                'mkvextract writes no DVB track',
+                $this->run(...),
+            ));
             if ($result->isFailure()) {
                 return $this->failed($taskRunFile, $tracks, $result);
             }
@@ -147,26 +143,18 @@ class PictureSubtitleExtractor
         $mkv = dirname($idx) . '/' . FittedFileName::fit('', pathinfo($idx, PATHINFO_FILENAME), '.remux.mkv');
         $this->temps->recordWritten($mkv, $taskRunFile->getRealPath());
         try {
-            $copied = $this->run($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with(
-                '-y',
-                '-i',
+            $copied = $this->failedWith('FFmpeg could not copy the VobSub track into an MKV', $this->reader->extractWithFfmpeg(
                 $taskRunFile->getRealPath(),
-                '-map',
-                '0:s:' . $track->getId(),
-                '-c:s',
-                'copy',
-                '-f',
-                'matroska',
-                $mkv,
-            ), 'FFmpeg could not copy the VobSub track into an MKV');
+                ['-y'],
+                [['map' => '0:s:' . $track->getId(), 'codec' => 'copy', 'options' => ['-f', 'matroska'], 'file' => $mkv]],
+                'FFmpeg writes no VobSub file',
+                $this->run(...),
+            ));
             if ($copied->isFailure()) {
                 return $copied;
             }
 
-            return $this->run(
-                $this->toolPaths->commandLine(ExternalTool::MkvExtract)->with('tracks', $mkv, '0:' . $idx),
-                'mkvextract could not write the VobSub track',
-            );
+            return $this->failedWith('mkvextract could not write the VobSub track', $this->reader->extractMatroskaTracks($mkv, [0 => $idx], $this->run(...)));
         } finally {
             if (is_file(WindowsLongPath::forPhp($mkv))) {
                 @unlink(WindowsLongPath::forPhp($mkv));
@@ -232,17 +220,31 @@ class PictureSubtitleExtractor
         return $files;
     }
 
-    /** @return Result<null> */
-    private function run(CommandLine $command, string $failure): Result
+    /**
+     * Runs a tool the reader asks for, a failure when it fails or leaves input unread.
+     *
+     * @return Result<null>
+     */
+    private function run(CommandLine $command): Result
     {
         $result = $this->runner->run($command)->log($this->resultHandler, __METHOD__);
         $result = $result->isFailure() ? $result : UnreadInput::failure($this->runner->output()) ?? $result;
-        if ($result->isFailure()) {
-            // The cause carries the tool's own message, which a run's row prints under this line.
-            return Result::commandFailure($failure)->withCause($result);
-        }
 
-        return Result::success();
+        return $result->isFailure() ? $result : Result::success();
+    }
+
+    /**
+     * A failure that says what could not be done, with the tool's own message under it, which a run's
+     * row prints under this line.
+     *
+     * @param Result<null> $result
+     * @return Result<null>
+     */
+    private function failedWith(string $failure, Result $result): Result
+    {
+        $result = $result->log($this->resultHandler, __METHOD__);
+
+        return $result->isFailure() ? Result::commandFailure($failure)->withCause($result) : Result::success();
     }
 
     /**
