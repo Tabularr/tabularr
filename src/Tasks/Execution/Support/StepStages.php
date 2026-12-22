@@ -25,6 +25,14 @@ final class StepStages
     /** @var array{title: string, columns: list<string>, rows: list<list<string>>, more: int}|array{} */
     private array $failedList = [];
 
+    /** How many items the running step listed as failed, which {@see done()} reads. */
+    private int $failedNow = 0;
+
+    /** What the running step counted last: how many it went through, and of how many. */
+    private int $counted = 0;
+
+    private int $countedOf = 0;
+
     /** @param list<string> $labels */
     private function __construct(array $labels)
     {
@@ -52,11 +60,26 @@ final class StepStages
     /** The step that runs has counted so far, and what it is at. */
     public function advance(int $done, int $total, string $note = ''): void
     {
+        $this->counted = $done;
+        $this->countedOf = $total;
         $this->stages->advance(self::key($this->step), $done, $total, $note);
     }
 
+    /**
+     * Ends a step that did its work. A step that listed failures through {@see listFailed()} ends
+     * with errors instead, because a check mark says every part of the work was done, and its count
+     * then says how many of the items it went through did not fail.
+     */
     public function done(string $note = ''): void
     {
+        if ($this->failedNow > 0) {
+            if ($this->countedOf > 0) {
+                $this->stages->advance(self::key($this->step), max(0, $this->counted - $this->failedNow), $this->countedOf);
+            }
+            $this->doneWithErrors($note);
+
+            return;
+        }
         $this->stages->complete(self::key($this->step), $note);
         $this->next();
     }
@@ -91,13 +114,14 @@ final class StepStages
     /**
      * Lists what the run could not do, a row each with a cell for each of `$columns`, under the
      * steps, such as each watch mark a server did not keep. The first {@see FAILED_ROWS} rows are
-     * kept and the rest counted.
+     * kept and the rest counted. The rows are failures of the step that runs, so it ends with errors.
      *
      * @param list<string> $columns
      * @param list<list<string>> $rows
      */
     public function listFailed(string $title, array $columns, array $rows): void
     {
+        $this->failedNow = count($rows);
         $this->failedList = $rows === [] ? [] : [
             'title'   => $title,
             'columns' => $columns,
@@ -114,6 +138,9 @@ final class StepStages
     private function next(): void
     {
         $this->step++;
+        $this->failedNow = 0;
+        $this->counted = 0;
+        $this->countedOf = 0;
         $this->stages->activate(self::key($this->step));
     }
 
