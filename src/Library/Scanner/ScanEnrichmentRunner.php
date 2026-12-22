@@ -2595,6 +2595,7 @@ class ScanEnrichmentRunner
             $stats['gone'],
         ), LogChannel::LIBRARY_SCAN);
         $state->stats()->addMediaInfoFailures($stats['failed']);
+        $this->progress->recordProblems(ScanPhase::mediaInfo(), $stats['failed'], false);
         $state->stats()->addMediaInfoGone($stats['gone']);
         $state->stats()->addEnrichmentOutcome(new EnrichmentOutcome(
             ScanPhase::mediaInfo(),
@@ -2994,6 +2995,8 @@ class ScanEnrichmentRunner
         // indexed and has no media info is a hole in the library with no symptom, and the verbose
         // line above is read only by someone already debugging.
         $state->stats()->addMediaInfoFailures($mediainfoStats['failed']);
+        // A read that failed ends the MediaInfo step with errors, because its check mark says every file was read.
+        $this->progress->recordProblems(ScanPhase::mediaInfo(), $mediainfoStats['failed'], false);
         $state->stats()->addMediaInfoGone($mediainfoStats['gone']);
         $shares->report($this->logger, LogChannel::LIBRARY_SCAN, false);
         // A noted video this phase queued and could not read is owed to a later scan, because
@@ -3250,13 +3253,18 @@ class ScanEnrichmentRunner
     }
 
     /**
-     * Adds one pass's outcome to the run's, and on a recheck the titles it corrected to its row of
+     * Adds one pass's outcome to the run's, notes on its row what it could not do, and on a recheck the titles it corrected to its row of
      * the task monitor, with the ones it could not check and whether its source stopped answering,
      * so a person sees each source come back clean, with what it mended, or short of its titles.
      */
     private function addOutcome(EnrichmentOutcome $outcome): void
     {
         $this->stats->addEnrichmentOutcome($outcome);
+        // A pass that could not do some of its work, or whose source stopped answering, ends its
+        // row with errors on every scan, because a check mark says every check ran without a problem.
+        if ($outcome->failed > 0 || $outcome->unreadPages > 0 || $outcome->endedBy !== null) {
+            $this->progress->recordProblems($outcome->phase, $outcome->failed + $outcome->unreadPages, $outcome->endedBy !== null);
+        }
         if ($this->recheck && $outcome->changed !== null && $outcome->phase !== ScanPhase::mediaInfo()) {
             $this->progress->recordCorrected($outcome->phase, $outcome->changed, $outcome->refreshed + $outcome->failed, $outcome->failed, $outcome->endedBy !== null);
         }

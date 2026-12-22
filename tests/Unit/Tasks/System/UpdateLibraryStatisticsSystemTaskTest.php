@@ -346,6 +346,50 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         self::assertSame(['library-7' => StageState::Partial, 'library-8' => StageState::Done], $states);
     }
 
+    /**
+     * A run in which a library's statistics could not be read or saved ends with errors and names
+     * that library, because the Media page keeps the figures it had, and a run that reads as done
+     * would say they are new. A run for that one library says so the same way.
+     */
+    public function testARunWhoseLibraryWasNotUpdatedEndsWithErrorsAndNamesIt(): void
+    {
+        $service = self::createStub(LibraryStatisticsService::class);
+        $service->method('statisticsLibraryIds')->willReturn([7, 8]);
+        $service->method('computeAndSave')->willReturnCallback(static function (?int $libraryId, ?\Closure $onProgress): array {
+            if ($libraryId !== null) {
+                $onProgress?->__invoke(1, 1, $libraryId, false);
+
+                return [];
+            }
+            $onProgress?->__invoke(1, 2, 7, false);
+            $onProgress?->__invoke(2, 2, 8, true);
+
+            return ['title_count' => 1, 'file_count' => 2];
+        });
+        $libraries = self::createStub(LibraryRepository::class);
+        $libraries->method('loadNameMap')->willReturn([7 => 'Movies', 8 => 'Anime']);
+        $task = new UpdateLibraryStatisticsSystemTask(
+            $service,
+            self::createStub(LoggerInterface::class),
+            $this->publisher(),
+            $libraries,
+            deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+        );
+
+        $all = $task->execute($this->context(), $this->reporter())->getValue();
+        $one = $task->execute($this->context(7), $this->reporter())->getValue();
+
+        self::assertInstanceOf(SystemTaskOutcome::class, $all);
+        self::assertTrue($all->withErrors);
+        self::assertSame(
+            'Updated the statistics of all libraries, with 2 files. The statistics of the library Movies could not be updated, so the Media page keeps the figures it had for it. 1 title counted.',
+            $all->terminalMessage(),
+        );
+        self::assertInstanceOf(SystemTaskOutcome::class, $one);
+        self::assertTrue($one->withErrors);
+        self::assertStringContainsString('The statistics of the library Movies could not be updated', $one->terminalMessage());
+    }
+
     /** The rows are named from the libraries table, not numbered. */
     public function testEachStageIsLabeledWithItsLibraryName(): void
     {

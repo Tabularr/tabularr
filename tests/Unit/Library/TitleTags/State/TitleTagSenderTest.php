@@ -6,6 +6,8 @@ namespace Tests\Unit\Library\TitleTags\State;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\RowCast;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagSender;
@@ -375,12 +377,12 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
 
         $this->gateway->readBackHolds = null;
-        self::assertSucceeded($sender->readUnreadServers());
+        self::assertSame(['read' => 0, 'waiting' => 1], self::assertSucceeded($sender->readUnreadServers()), 'the connection whose read failed waits, and is counted');
         self::assertSame([['n' => 2]], $this->rows('SELECT COUNT(*) AS n FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL'), 'a read-back that fails reads nothing');
 
         $this->gateway->readBacks = [];
         $this->gateway->readBackHolds = ['rk-10' => false, 'rk-11' => false];
-        self::assertSame(2, self::assertSucceeded($sender->readUnreadServers()));
+        self::assertSame(2, self::readCount($sender->readUnreadServers()));
 
         self::assertSame([['rk-10', 'rk-11']], $this->gateway->readBacks);
         self::assertSame([['n' => 0]], $this->rows('SELECT COUNT(*) AS n FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL'));
@@ -391,7 +393,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         $this->exec("UPDATE mediaserver_titles SET labels_json = '[\"Kids\"]' WHERE remote_id = 'rk-11'");
         self::assertSucceeded($this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->reads->record(2, [11], true));
         self::assertContains(['media_title_id' => 11], $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1 ORDER BY media_title_id'), 'the label added in Plex is an addition');
-        self::assertSame(0, self::assertSucceeded($sender->readUnreadServers()), 'nothing is left unread');
+        self::assertSame(0, self::readCount($sender->readUnreadServers()), 'nothing is left unread');
     }
 
     /**
@@ -406,7 +408,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         $this->gateway->readBackHolds = array_fill_keys(array_map(static fn(int $id): string => 'rk-' . $id, range(100, 699)), false);
         $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
 
-        self::assertSame(600, self::assertSucceeded($sender->readUnreadServers()));
+        self::assertSame(600, self::readCount($sender->readUnreadServers()));
 
         self::assertSame([300, 300, 300, 300], array_map(count(...), $this->gateway->readBacks), 'two links, two sections, one read each');
         self::assertSame([['n' => 0]], $this->rows('SELECT COUNT(*) AS n FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL'));
@@ -424,7 +426,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
 
         // Asked once for the connection and once before each section: the second section is not read.
         $asked = 0;
-        self::assertSame(2, self::assertSucceeded($sender->readUnreadServers(null, static function () use (&$asked): bool {
+        self::assertSame(2, self::readCount($sender->readUnreadServers(null, static function () use (&$asked): bool {
             return $asked++ < 2;
         })));
         self::assertSame(
@@ -432,7 +434,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
             $this->rows('SELECT media_title_id FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL ORDER BY media_title_id'),
         );
 
-        self::assertSame(2, self::assertSucceeded($sender->readUnreadServers()));
+        self::assertSame(2, self::readCount($sender->readUnreadServers()));
         self::assertSame([['n' => 0]], $this->rows('SELECT COUNT(*) AS n FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL'));
     }
 
@@ -449,7 +451,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         $this->gateway->readBackHolds = ['rk-100' => true];
         $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
 
-        self::assertSame(1, self::assertSucceeded($sender->readUnreadServers()));
+        self::assertSame(1, self::readCount($sender->readUnreadServers()));
         self::assertSame([['labels_json' => '["Kids"]']], $this->rows("SELECT labels_json FROM mediaserver_titles WHERE remote_id = 'rk-100'"), 'the satellite holds the label as Plex names it');
 
         $this->exec("UPDATE tag_mapping_titles SET send_operation = 'remove', send_state = 'waiting', available_at = '2000-01-01' WHERE mapping_id = 3 AND media_title_id = 100");
@@ -557,6 +559,19 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         $this->gateway->holdsByItem = null;
         $this->gateway->confirms = false;
         $this->gateway->readBackHolds = ['rk-11' => true];
+    }
+
+    /**
+     * The titles a first read read, from its answer, which also counts the connections whose read waits.
+     *
+     * @param Result<array{read: int, waiting: int}> $read
+     */
+    private static function readCount(Result $read): int
+    {
+        $value = self::assertSucceeded($read);
+        self::assertIsArray($value);
+
+        return Cast::toInt($value['read'] ?? null);
     }
 
     /**

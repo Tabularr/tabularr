@@ -698,6 +698,32 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame('Sonarr, Sonarr 4K', $stages[2]->note);
     }
 
+    /**
+     * Record connected tags ends with errors when the first read of a media server since the update
+     * failed and waits for the next run, because a check mark says every connection's tags were
+     * recorded. Plex is linked here, but no Plex connection can be reached, so its read waits.
+     */
+    public function testTheRecordStepEndsWithErrorsWhenAServersFirstReadWaits(): void
+    {
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'plex', 'Plex', 'plex')"));
+        self::assertTrue($this->db->exec("INSERT INTO tag_mappings (direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at)
+            VALUES ('bidirectional', 2, 'Kids', 'Kids', 1, '2026-01-01', '2026-01-01')"));
+        self::assertTrue($this->db->exec('INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES (2, 10, \'rk-10\', NULL)'));
+
+        $stages = $this->stagesAfter($this->context(refreshRemote: false));
+
+        self::assertSame('inbound', $stages[3]->key);
+        self::assertSame(StageState::Partial, $stages[3]->state);
+    }
+
+    /** Record connected tags keeps its check mark when every server's first read since the update was read. */
+    public function testTheRecordStepIsDoneWhenNothingWaits(): void
+    {
+        $stages = $this->stagesAfter($this->context(refreshRemote: false));
+
+        self::assertSame(StageState::Done, $stages[3]->state);
+    }
+
     /** Auto Tagging ends with errors when a rule was not applied, and counts the rules that were. */
     public function testTheRulesStepEndsWithErrorsWhenARuleWasNotApplied(): void
     {
