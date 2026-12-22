@@ -11,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DateFormatter;
 use App\MetadataProvider\MetadataProviderFailure;
 use App\MetadataProvider\MetadataProviderPass;
 use App\MetadataProvider\MetadataProviderTitles;
@@ -162,7 +163,7 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         $pages = max(1, Cast::toInt($first->getValue()['total_pages'] ?? null));
         if ($pages > $limit) {
             return self::failure(
-                sprintf('TMDB lists %s pages of %s changes on %s, past the %s pages it serves.', number_format($pages), $kind->value, $day, number_format($limit)),
+                sprintf('TMDB lists %s pages of %s changes on %s, past the %s pages it serves.', number_format($pages), $kind->value, DateFormatter::storedDay($day), number_format($limit)),
                 MetadataProviderFailure::FeedDayUnlisted,
                 LogLevel::Debug,
             );
@@ -176,7 +177,7 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         foreach ($this->client->getMany($credential, $rest, $pass) as $page => $answer) {
             if ($answer->getFailureReason() === MetadataProviderFailure::FeedDayUnlisted) {
                 return self::failure(
-                    sprintf('TMDB listed %s pages of %s changes on %s and refused page %d.', number_format($pages), $kind->value, $day, $page),
+                    sprintf('TMDB listed %s pages of %s changes on %s and refused page %d.', number_format($pages), $kind->value, DateFormatter::storedDay($day), $page),
                     MetadataProviderFailure::FeedDayUnlisted,
                     LogLevel::Debug,
                 );

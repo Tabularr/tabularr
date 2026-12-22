@@ -366,7 +366,7 @@ class MetadataProviderTitleSync
         // The days a kind could not be listed in full, each with what the provider said of it.
         $unlisted = [];
         for ($day = $from; $day <= $today; $day = $day->modify('+1 day')) {
-            $progress->note('reading the list of changes for ' . self::dayText($day->format('Y-m-d')));
+            $progress->note('reading the list of changes for ' . DateFormatter::storedDay($day->format('Y-m-d')));
             $context->stats->feedDays++;
             foreach ([MediaKind::Movie, MediaKind::Series] as $kind) {
                 $changed = $this->changedTitles($context, $titles, $kind, $day->format('Y-m-d'));
@@ -1434,7 +1434,7 @@ class MetadataProviderTitleSync
         $ids = array_diff_key($held->getValue(), $force);
         $provider = $context->connection->name;
         $titlesAsked = $kind === MediaKind::Series ? CountFormatter::withNoun(count($ids), 'series', 'series') : CountFormatter::withNoun(count($ids), 'movie', 'movies');
-        $tooMany = $provider . ' listed too many ' . $kind->value . ' changes on ' . self::dayText($day) . ' to read them all';
+        $tooMany = $provider . ' listed too many ' . $kind->value . ' changes on ' . DateFormatter::storedDay($day) . ' to read them all';
         // An empty list sends nothing, and says whether the provider keeps a change list per title.
         $asks = $titles->changedOnDay($context->connection, $kind, [], $day, $context->pass) !== null;
         $this->logger->warning(
@@ -1449,7 +1449,9 @@ class MetadataProviderTitleSync
             return ['changed' => [], 'unknown' => array_keys($ids)];
         }
 
-        $note = $tooMany . ', so each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' is checked for that day';
+        // The line leads with what the run does and its count, because the Task Dashboard's row
+        // shows two lines of it, and the warning above gives the reason in the run's log.
+        $note = 'Checking each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' for ' . DateFormatter::storedDay($day);
         // The line says why before the first answer, because a chunk of titles takes seconds to ask.
         self::lineChanges($progress);
         self::checkLine($progress, $note, 0, count($ids), $kind);
@@ -1498,15 +1500,6 @@ class MetadataProviderTitleSync
         if ($progress instanceof LineChangeListener) {
             $progress->writeNextLine();
         }
-    }
-
-    /**
-     * A UTC day, `Y-m-d`, as a person reads it in a stored line, such as "Dec 20, 2026", in one
-     * form whatever the date setting, because the line is read later than it is written.
-     */
-    private static function dayText(string $day): string
-    {
-        return new DateFormatter(DateFormatter::FORMAT_LOCALE, 'UTC', 'en-US')->day($day);
     }
 
     /**

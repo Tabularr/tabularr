@@ -88,10 +88,12 @@ final class TvdbTitlesTest extends TestCase
     {
         $http = new ScriptedHttpClient([]);
 
-        $result = $this->titles($http)->changedIds($this->connection(), MediaKind::Series, gmdate('Y-m-d', strtotime('-120 days')), new MetadataProviderPass());
+        $day = gmdate('Y-m-d', strtotime('-120 days'));
+        $result = $this->titles($http)->changedIds($this->connection(), MediaKind::Series, $day, new MetadataProviderPass());
 
         self::assertTrue($result->isFailure());
         self::assertSame(MetadataProviderFailure::FeedDayUnlisted, $result->getFailureReason());
+        self::assertSame('TVDB keeps updates for 90 days, so ' . gmdate('M j, Y', (int) strtotime($day . ' UTC')) . ' cannot be read.', $result->getMessage());
         self::assertSame([], $http->sent);
     }
 

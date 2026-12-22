@@ -77,7 +77,7 @@ TVDB lists about 15,000 changed episodes, 3,000 series, and 300 movies on a typi
 
 ### A day too long to list
 
-TMDB serves up to 1,000 pages of one day's list. On a day it lists more, as it did on December 20, 2026, with 1,704 pages of movie changes, Tabularr cannot read that day's list in full, so it asks each of your movies whether it changed on that day, one request a movie, and fetches again only the movies that did and the movies whose answer failed. Your series are not asked about a day only TMDB's movie list was too long for. While it asks, the task's line says that TMDB listed too many movie changes on that day to read them all, and the task log keeps a warning with the day's number of pages.
+TMDB serves up to 1,000 pages of one day's list. On a day it lists more, as it did on December 20, 2026, with 1,704 pages of movie changes, Tabularr cannot read that day's list in full, so it asks each of your movies whether it changed on that day, one request a movie, and fetches again only the movies that did and the movies whose answer failed. Your series are not asked about a day only TMDB's movie list was too long for. While it asks, the task's line says it is checking each movie for that day and how many of them it has asked, such as "Checking each movie for Dec 20, 2026: 0 of 43 movies", and the task log keeps a warning that says TMDB listed too many movie changes on that day, with the day's number of pages.
 
 TVDB cannot be asked about one title, so on a day its list is too long, every title of that kind is fetched again.
 

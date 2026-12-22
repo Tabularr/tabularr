@@ -165,6 +165,16 @@ class DateFormatter
     }
 
     /**
+     * A UTC day, `YYYY-MM-DD`, as a person reads it in a stored line or a log line, such as
+     * "Dec 20, 2026", in one form whatever the date setting, because the line is read later than
+     * it is written and every part of one line names the day the same way.
+     */
+    public static function storedDay(string $ymd): string
+    {
+        return new self(self::FORMAT_LOCALE, 'UTC', 'en-US')->day($ymd);
+    }
+
+    /**
      * A calendar day, such as the day an episode airs, in the date format of Settings: ISO
      * writes `2026-12-03`, Local Format writes the locale's date with no time, such as
      * "Dec 3, 2026", and Relative counts the days from today, such as "tomorrow" or "in 4 days".
