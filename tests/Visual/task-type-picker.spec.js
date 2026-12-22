@@ -5,6 +5,15 @@ test.beforeEach(async ({page}, testInfo) => {
     await applyStableStyle(page, testInfo);
 });
 
+/** Opens a type's page of a task picker and checks that its subtitle counts the tasks its card counted. */
+async function openTaskType(page, picker, type, name, subtitle) {
+    const card = page.locator(`${picker} .kind-card[data-kind="${type}"]`);
+    const count = (await card.locator(".kind-card__count").textContent() ?? "").trim();
+    expect(Number(count)).toBeGreaterThan(1);
+    await card.click();
+    await expect(page.locator(subtitle)).toHaveText(`${name} ${count} tasks`);
+}
+
 /**
  * Add Schedule asks the task type, then the task, then opens its form, and the search
  * finds a task in any type.
@@ -22,8 +31,7 @@ test("the schedule dialog asks the task type, then the task, then the form", asy
     await imagesLoaded(dialog);
     await expect(dialog).toHaveScreenshot("schedule-dialog-types.png");
 
-    await page.locator('#schedule-kind-picker .kind-card[data-kind="convert"]').click();
-    await expect(page.locator("#schedule-modal-subtitle")).toHaveText("Convert 2 tasks");
+    await openTaskType(page, "#schedule-kind-picker", "convert", "Convert", "#schedule-modal-subtitle");
     await pointerAway();
     await imagesLoaded(dialog);
     await expect(dialog).toHaveScreenshot("schedule-dialog-tasks.png");
@@ -52,8 +60,7 @@ test("new preset asks the task type, then the task", async ({page}, testInfo) =>
     const dialog = page.locator("#task-preset-new-modal .modal-content");
 
     await page.locator('[data-action="task-presets.new"]').click();
-    await page.locator('#task-preset-new-picker .kind-card[data-kind="fix"]').click();
-    await expect(page.locator("#task-preset-new-subtitle")).toHaveText("Fix 5 tasks");
+    await openTaskType(page, "#task-preset-new-picker", "fix", "Fix", "#task-preset-new-subtitle");
     await page.mouse.move(0, 0);
     await imagesLoaded(dialog);
     await expect(dialog).toHaveScreenshot("new-preset-dialog-tasks.png");

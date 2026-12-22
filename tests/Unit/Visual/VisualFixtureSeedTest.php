@@ -21,6 +21,7 @@ use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\Library\Statistics\LibraryStatisticsCalculator;
 use App\Library\Statistics\LibraryStatisticsService;
+use App\MediaInfo\MediaInfoDerivation;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
 use Tests\Support\ProvidesDefaultExtensionGroups;
@@ -102,6 +103,25 @@ final class VisualFixtureSeedTest extends TestCase
             0,
             (int) $database->querySingle('SELECT COUNT(1) FROM libraries WHERE deleted_at IS NOT NULL'),
             'The fixture library must be seeded live, or every Media Table snapshot is of an empty table.',
+        );
+    }
+
+    /**
+     * A row whose values were worked out by an older version of the rules waits to be worked out
+     * again, and the Media Table draws a waiting value faded, so an unstamped seed photographs
+     * durations and counts as a person sees them only in the moments after an update.
+     */
+    public function testSeededMediaInfoWaitsForNoRead(): void
+    {
+        $database = $this->migrateFreshSchema();
+        $database->enableExceptions(true);
+        $database->exec(VisualFixtureSeed::insertSql());
+
+        self::assertSame(
+            0,
+            (int) $database->querySingle(
+                'SELECT COUNT(1) FROM mediainfo_general_tracks WHERE derivation_version <> ' . MediaInfoDerivation::VERSION,
+            ),
         );
     }
 
