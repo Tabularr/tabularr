@@ -30,8 +30,8 @@ use App\Tools\Provisioning\OcrModelSet;
  * recording's DVB, and for each track the Tesseract model it is read with, or an
  * {@see ImageBasedTrackGap} that says why it cannot be read. The task names each gap with a skip
  * reason of its own, and it reads the pictures through {@see PictureSubtitleExtractor} and
- * {@see \App\MediaProcessing\Subtitles\Ocr\PictureSubtitleOcr}, as Convert Embedded Image-Based
- * Subtitles to SRT Files does.
+ * {@see \App\MediaProcessing\Subtitles\Ocr\PictureSubtitleOcr}, as Add SRT Files from Image-Based
+ * Subtitles does.
  */
 class ImageBasedTrackReader
 {

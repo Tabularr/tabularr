@@ -12,8 +12,8 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 
 /**
- * The reasons Convert ASS Subtitles to SRT Tracks, Convert VTT Subtitles to SRT Tracks, and Add SRT Track from ASS or
- * VTT give for a video they leave as it was. They read the tracks, select them and convert them
+ * The reasons Convert ASS Subtitles to SRT Tracks, Convert VTT Subtitles to SRT Tracks, and Add SRT
+ * Tracks from ASS or VTT Subtitles give for a video they leave as it was. They read the tracks, select them and convert them
  * through the same workflow, so they leave a video for the same reasons, in the same words.
  */
 trait SkipsVideosTheConversionLeft

@@ -3024,9 +3024,8 @@ to a script too, except that a script cannot declare `stagesOutput`.
    is not installed, on the task's row while the task stays launchable, and a run whose every file
    needs one stops before its first file with one sentence that names it and where to install it,
    which `TaskNeeds` and `RunStartNeeds` decide, each step right after the causes it mends. A task
-   whose files need a model for only some of their tracks, as Convert Embedded Image-Based
-   Subtitles to SRT Files and Add SRT Tracks from Image-Based Subtitles need a Tesseract model per
-   language, implements `ChecksFileNeedsInterface`, which reads the stored tracks of each file
+   whose files need a model for only some of their tracks, as the four tasks that read image-based
+   subtitles need a Tesseract model per language, implements `ChecksFileNeedsInterface`, which reads the stored tracks of each file
    through `ImageBasedModelNeeds`, and `TasksThatReadWithTesseractCheckTheirModelsTest` holds every
    task that needs Tesseract to it. `TaskManualPagesTest` fails a task page that names a
    tool its task declares neither way. Declare `stagesOutput` when the task produces a file
