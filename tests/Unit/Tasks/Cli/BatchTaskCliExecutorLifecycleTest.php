@@ -111,8 +111,9 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
     #[DataProvider('summaries')]
     public function testTheProcessStepSaysWhetherFilesOfTheRunFailed(TaskRunSummary $summary, string $status, string $message, string $sentence, bool $dryRun, bool $isFailureCount): void
     {
-        $this->executor($summary)->execute('test-task', ['dry_run' => $dryRun]);
+        $result = $this->executor($summary)->execute('test-task', ['dry_run' => $dryRun]);
 
+        self::assertSame($status === 'completed', $result->isSuccess(), $result->getMessage());
         $written = $this->stagesWritten[0] ?? null;
         self::assertIsString($written);
         $problem = null;
@@ -121,6 +122,25 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
             $states[$stage->key] = $stage->state->value;
         }
         self::assertSame($summary->failed > 0 ? 'partial' : 'done', $states['process'] ?? null);
+    }
+
+    /**
+     * A console run whose Cancel was pressed reads it between two groups, as a run of a worker
+     * does, and ends canceled after it writes what it holds and marks the files it did not reach,
+     * as after a Ctrl+C, and the process returns rather than being ended, so Cancel on Windows
+     * never has to end it.
+     */
+    public function testAConsoleRunWhoseCancelWasAskedEndsCanceled(): void
+    {
+        $result = $this->executor(new TaskRunSummary(7, 3, 0, 0, 3), cancelAsked: true)->execute('test-task');
+
+        self::assertFalse($result->isFailure(), $result->getMessage());
+        self::assertSame('Job #9 was canceled.', $result->getMessage());
+        self::assertSame([9], $this->observed['runs']);
+        self::assertSame([[9, 'canceled']], $this->observed['swept']);
+        self::assertSame([[9, 'canceled', 'Canceled by user (Cancel).', null, false]], $this->observed['finished']);
+        self::assertSame([9, 'canceled', 0, 'CLI task canceled by user.'], $this->observed['progress'][count($this->observed['progress']) - 1] ?? null);
+        self::assertSame($this->outputLevel, ob_get_level(), 'The run gave back the output it captured.');
     }
 
     /** Supplies successful, partial failure, and dry run summaries.
@@ -244,7 +264,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
         self::assertSame([9, 'completed', 100, 'Completed: 14 files checked, 4 not rescanned.'], $this->observed['progress'][count($this->observed['progress']) - 1] ?? null);
     }
 
-    private function executor(TaskRunSummary $summary, ?RuntimeException $error = null, ?ProcessorInterface $processor = null, ?TaskDefinition $definition = null): BatchTaskCliExecutor
+    private function executor(TaskRunSummary $summary, ?RuntimeException $error = null, ?ProcessorInterface $processor = null, ?TaskDefinition $definition = null, bool $cancelAsked = false): BatchTaskCliExecutor
     {
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
@@ -271,6 +291,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
         foreach (['markRunning', 'updateWorkerPid'] as $method) {
             $repo->method($method)->willReturn(Result::successWithInt(1));
         }
+        $repo->method('isCancelRequested')->willReturn(Result::successWithBool($cancelAsked));
         // How far the run got, which a failed run's closing event carries.
         $repo->method('storedPercent')->willReturn(37);
         foreach (['markFinished' => 'finished', 'updateResultCounts' => 'counts', 'updateProgress' => 'progress', 'finalizeUnresolvedJobFiles' => 'swept'] as $method => $key) {
@@ -335,6 +356,8 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
             $this->jobSettings(),
             new \App\Tasks\Execution\WorkerMemoryLimit(self::createStub(\App\Core\Logging\LoggerInterface::class), new \App\Core\Diagnostics\HostResources('', '')),
             self::createStub(\App\MediaServer\Notify\LibraryChangeBroadcaster::class),
+            deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            jobs: $repo,
         );
     }
 

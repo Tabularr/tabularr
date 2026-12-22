@@ -23,9 +23,11 @@ use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
 use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\TaskOptionApplier;
+use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskJobLifecycle;
 use App\Tasks\Execution\TaskNeeds;
 use App\Tasks\Execution\WorkerMemoryLimit;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Scripts\ScriptTaskLoader;
 
 /**
@@ -52,6 +54,13 @@ final class BatchTaskCliExecutor
         private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
         /** What the run checks before its first file, of the tools and models its files need, as a run from the queue does. */
         private readonly ?TaskNeeds $taskNeeds = null,
+        /**
+         * The clock and Stop request the run's files are worked through by, which a run this
+         * process owns binds to read its Cancel between two groups, as a run of a task worker does.
+         * It and `$jobs` are optional only so that a test of something else may leave them out.
+         */
+        private readonly ?TaskDeadline $deadline = null,
+        private readonly ?TaskJobLifecycleRepository $jobs = null,
     ) {}
 
     /**
@@ -167,6 +176,14 @@ final class BatchTaskCliExecutor
             );
         }
 
+        // A run this process owns reads its Cancel between two groups, as a run of a task worker
+        // does, because Cancel on Windows sends no Ctrl+Break to a person's console, whose other
+        // programs would take it too. The run then ends canceled below, after the group it held.
+        $readsCancel = $ownsTaskJob && $taskJobId !== null && $this->deadline !== null && $this->jobs !== null;
+        if ($readsCancel) {
+            $this->deadline?->readsStopOf($taskJobId, $this->jobs, $this->resultHandler);
+        }
+
         // Run the BatchProcessor.
         try {
             $this->batchProcessorFactory
@@ -179,6 +196,11 @@ final class BatchTaskCliExecutor
             if ($stages !== null) {
                 $this->libraryChangeBroadcaster->setUpdateObserver(null);
             }
+        }
+        $canceled = $readsCancel && $this->deadline?->stopAsked() === true;
+        $this->deadline?->releaseJob();
+        if ($canceled && $taskJobId !== null) {
+            return $this->endCanceled($taskJobId, $taskKey);
         }
 
         // Browser row mutations are published per batch from typed mutation facts during
@@ -235,6 +257,23 @@ final class BatchTaskCliExecutor
         return $verdict->reportsFailure()
             ? Result::runtimeFailure($verdict->message, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class))
             : Result::success('Batch task completed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Ends a run whose Cancel it read between two groups as a Ctrl+C ends it: the run's log is
+     * kept, the results it holds are written, the files it did not reach are marked, and the job
+     * ends canceled. The command line then exits as after a run that ended.
+     *
+     * @return Result<null>
+     */
+    private function endCanceled(int $taskJobId, string $taskKey): Result
+    {
+        $this->finalizer->finalize($taskJobId, $taskKey)->log($this->resultHandler, __METHOD__);
+        $this->progressBridge->endCanceledByCancel();
+        $this->taskJobLifecycle->endLiveLog($taskJobId);
+        $this->progressBridge->teardown();
+
+        return Result::noOp(sprintf('Job #%d was canceled.', $taskJobId), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

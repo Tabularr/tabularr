@@ -60,10 +60,20 @@ class TaskDeadline implements CommandDeadline
     /** Binds persistence to the worker's current job. */
     public function bindJob(int $jobId, TaskJobLifecycleRepository $repository, ResultHandler $handler): void
     {
-        $this->releaseJob();
+        $this->readsStopOf($jobId, $repository, $handler);
         $this->persist = static function (?int $at, ?string $reason) use ($jobId, $repository, $handler): bool {
             return $repository->updateDeadline($jobId, $at, $reason)->log($handler, __METHOD__)->isSuccess();
         };
+    }
+
+    /**
+     * Binds only the read of the job's Stop request, for a run a person started in a console,
+     * which reads Cancel between two groups as a worker's run does. It stores no deadline on the
+     * job, because the duty that ends a worker past its deadline is for a task worker.
+     */
+    public function readsStopOf(int $jobId, TaskJobLifecycleRepository $repository, ResultHandler $handler): void
+    {
+        $this->releaseJob();
         $this->readStop = static function () use ($jobId, $repository, $handler): bool {
             $asked = $repository->isCancelRequested($jobId)->log($handler, __METHOD__);
 

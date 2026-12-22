@@ -51,6 +51,26 @@ final class TaskDeadlineTest extends TestCase
         self::assertFalse($deadline->stopAsked());
     }
 
+    /**
+     * A run a person started in a console reads its Stop request as a worker's run does, and
+     * stores no deadline on its job, because nothing ends a console run at a deadline it stored.
+     */
+    public function testAConsoleRunReadsItsStopRequestAndStoresNoDeadline(): void
+    {
+        $repository = $this->createMock(TaskJobLifecycleRepository::class);
+        $repository->expects(self::never())->method('updateDeadline');
+        $repository->method('isCancelRequested')->willReturn(Result::successWithBool(true));
+        $deadline = new TaskDeadline(new SettableMonotonicClock());
+
+        $deadline->readsStopOf(7, $repository, new ResultHandler(self::createStub(LoggerInterface::class)));
+        $deadline->beginBatchRun(60, 10);
+        $deadline->beginFile();
+
+        self::assertTrue($deadline->stopAsked());
+        $deadline->releaseJob();
+        self::assertFalse($deadline->stopAsked());
+    }
+
     public function testARunWithoutAJobIsNeverAskedToStop(): void
     {
         self::assertFalse((new TaskDeadline(new SettableMonotonicClock()))->stopAsked());
