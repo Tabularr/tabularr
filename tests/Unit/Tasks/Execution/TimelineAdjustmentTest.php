@@ -268,8 +268,8 @@ final class TimelineAdjustmentTest extends TestCase
 
         self::assertNull($read['exact_refusal']);
         self::assertSame([[1348.0, 1348.0], [1348.04, 1348.04], [1348.08, 1348.04], [1352.0, 1352.0]], $read['reencoded_from']);
-        // Each place up to the last frame is cut exactly.
-        self::assertSame([[1334.999, 1352.0, null, null]], $read['exact_places']);
+        // Each place up to the last frame is cut exactly, and past it the run finds no frame to cut at.
+        self::assertSame([[1334.999, 1352.0, null, null], [1352.0, 1365.0, 'because no keyframe lies within 15 seconds after the cut at {cut}', null]], $read['exact_places']);
     }
 
     /** A place the read around a mark cannot tell is read from twice as far, and a mark near the start from the file's first packet, as the run reads it. */
