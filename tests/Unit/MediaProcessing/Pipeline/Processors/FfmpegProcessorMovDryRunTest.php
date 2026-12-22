@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Pipeline\Processors;
 
 use App\Core\Files\OutputTempPathProvider;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
@@ -48,6 +50,8 @@ final class FfmpegProcessorMovDryRunTest extends TestCase
 
     private int $runs = 0;
 
+    private SpyLogger $logger;
+
     private function processor(): FfmpegProcessor
     {
         $probe = self::createStub(FfprobeClient::class);
@@ -68,7 +72,14 @@ final class FfmpegProcessorMovDryRunTest extends TestCase
         );
         $installer = self::createStub(FileInstaller::class);
         $installer->method('planNewVersionPath')->willReturn(Result::success());
-        $logger = new SpyLogger();
+        // The chapters and the titles hand the command on as it is, so the languages are what is asked.
+        $chapters = self::createStub(Mp4ChapterStreams::class);
+        $chapters->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+        $titles = self::createStub(Mp4TrackTitles::class);
+        $titles->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+        $verifier = self::createStub(TrackEditOutputVerifier::class);
+        $verifier->method('attachedPictures')->willReturn(Result::successWithArray([]));
+        $logger = $this->logger = new SpyLogger();
         $processor = new FfmpegProcessor(
             $logger,
             new ResultHandler($logger),
@@ -78,8 +89,8 @@ final class FfmpegProcessorMovDryRunTest extends TestCase
             $exec,
             self::createStub(SubtitleContainerAnalyzer::class),
             ToolPaths::offPath(),
-            self::createStub(TrackEditOutputVerifier::class),
-            streamCopy: new Mp4StreamCopy(self::createStub(Mp4ChapterStreams::class), self::createStub(Mp4TrackTitles::class), new Mp4TrackLanguages(new LanguageUtils(), $probe)),
+            $verifier,
+            streamCopy: new Mp4StreamCopy($chapters, $titles, new Mp4TrackLanguages(new LanguageUtils(), $probe)),
         );
         $processor->setIsDryRun(true);
         $processor->setPreserveContainer(true);
@@ -129,6 +140,24 @@ final class FfmpegProcessorMovDryRunTest extends TestCase
         self::assertNotNull(self::refusal($processor->remux(self::file('mov'))));
         self::assertNotNull(self::refusal($processor->updateTrackTitles(self::file('mov'), [['streamType' => 'g', 'newTitle' => 'Movie']])));
         self::assertSame(0, $this->runs);
+    }
+
+    /**
+     * The real run's copy of the MOV is refused before FFmpeg runs, and the refusal and each failure
+     * that wraps it are logged at Info, because the file is skipped on purpose, so no line becomes an
+     * error on the Events page.
+     */
+    public function testARealRunOfTheCopyLogsTheRefusalAtInfo(): void
+    {
+        $processor = $this->processor();
+        $processor->setIsDryRun(false);
+
+        $result = $processor->applyTrackEdits(self::file('mov'), ['-map', '0', '-disposition:a:0', 'default']);
+
+        self::assertNotNull(self::refusal($result));
+        self::assertSame(LogLevel::Info, $result->getLogLevel());
+        self::assertSame(0, $this->runs);
+        self::assertSame([], array_values(array_filter($this->logger->entries, static fn(array $entry): bool => in_array($entry['level'], [LogLevel::Error, LogLevel::Warning], true))), 'no line above Info');
     }
 
     /** An MP4 keeps every language, so its dry run reads nothing. */

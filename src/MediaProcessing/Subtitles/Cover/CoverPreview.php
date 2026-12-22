@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cover;
 
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -46,7 +47,7 @@ final readonly class CoverPreview
      */
     public function fromText(string $text, string $name, array $options): Result
     {
-        if (strtolower(pathinfo($name, PATHINFO_EXTENSION)) !== 'srt') {
+        if (strtolower(FileExtension::of($name)) !== 'srt') {
             return Result::invalidFileExtensionFailure('The subtitle must be an SRT file.')->withCategory(LogCategory::forClass(self::class));
         }
 

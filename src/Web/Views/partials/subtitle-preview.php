@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Core\Files\FileExtension;
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\DataTable;
@@ -99,7 +100,7 @@ $state = $preview['state'] ?? 'missing';
                             data-tooltip="This subtitle has no file to download" aria-label="Download"><?= Icon::Download->html() ?></button>
 <?php endif; ?>
                     <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="preview.open"
-                            data-file-id="<?= (int) $preview['videoId'] ?>" data-ext="<?= ViewEscape::escape(pathinfo($preview['videoFileName'], PATHINFO_EXTENSION)) ?>"
+                            data-file-id="<?= (int) $preview['videoId'] ?>" data-ext="<?= ViewEscape::escape(FileExtension::of($preview['videoFileName'])) ?>"
                             data-label="<?= ViewEscape::escape($preview['videoFileName']) ?>"
                             data-tooltip="Open the video in the player" aria-label="Open the video in the player"><?= Icon::OpenInPlayer->html() ?></button>
                 </span>

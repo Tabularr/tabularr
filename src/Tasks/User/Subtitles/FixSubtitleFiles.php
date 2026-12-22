@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Subtitles;
 
 use App\Config\Config;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputRoom;
 use App\Core\Files\OutputTempPathProvider;
@@ -344,9 +345,9 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
                 ->log($this->resultHandler, __METHOD__);
         }
 
-        $format = SubtitleFormat::fromExtension(pathinfo($realPath, PATHINFO_EXTENSION));
+        $format = SubtitleFormat::fromExtension(FileExtension::of($realPath));
         if ($format !== SubtitleFormat::Srt && $format !== SubtitleFormat::WebVtt) {
-            $name = $format === SubtitleFormat::Other ? strtoupper(pathinfo($realPath, PATHINFO_EXTENSION)) : $format->label();
+            $name = $format === SubtitleFormat::Other ? strtoupper(FileExtension::of($realPath)) : $format->label();
 
             return ItemResult::skippedReason(TaskSkip::of(self::NOT_SRT_OR_WEBVTT, format: $name === '' ? 'subtitle' : $name))->withCategory(LogChannel::SUBFIXER);
         }

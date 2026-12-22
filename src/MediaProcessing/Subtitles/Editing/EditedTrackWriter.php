@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Editing;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputTempPathProvider;
-use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -52,7 +52,7 @@ final readonly class EditedTrackWriter
     public function write(string $video, string $outputFor, array $tracks, bool $dryRun): Result
     {
         $written = new WrittenTracks();
-        $oneAtATime = OneCueAtATime::isShownBy(TempDirectoryNames::extensionOf($video));
+        $oneAtATime = OneCueAtATime::isShownBy(FileExtension::of($video));
         foreach ($tracks as $track) {
             if (!SubtitleFormat::fromExtension($track->format)->canEdit()) {
                 $written = $written->withUnwritable($track);

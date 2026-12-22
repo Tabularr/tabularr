@@ -169,7 +169,10 @@ class EditEmbeddedSubtitles extends AbstractBatchProcessor implements ClosingNot
         try {
             $report = EditedTracksReport::of($written, $dryRun);
             if ($dryRun) {
-                return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
+                // A MOV the rewrite would skip for a language its table lacks is skipped here too.
+                $refused = $this->rewriter->checkInADryRun($taskRunFile)->log($this->resultHandler, __METHOD__);
+
+                return $refused->isFailure() ? $refused : Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
             }
             $rewritten = $this->rewriter->rewrite($taskRunFile, $written->rewrites)->log($this->resultHandler, __METHOD__);
             if ($rewritten->isFailure()) {

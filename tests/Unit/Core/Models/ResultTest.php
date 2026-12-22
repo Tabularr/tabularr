@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Models;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
+use App\Core\Models\SkipReason;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use PHPUnit\Framework\TestCase;
 
@@ -275,6 +276,25 @@ final class ResultTest extends TestCase
     // log() returns self (fluent)
     // -------------------------------------------------------------------------
 
+    /**
+     * A failure that wraps a refusal a run expects, at any depth, is logged at Info, because the file
+     * is skipped on purpose, while a failure that wraps any other failure keeps its own level.
+     */
+    public function testAFailureThatWrapsASkipIsLoggedAtInfo(): void
+    {
+        $refusal = Result::invalidArgumentFailure('A MOV file cannot hold the language code "fil".', LogLevel::Info, SkipsTheFile::Refused);
+        $wrapped = Result::commandFailure('Track edit failed')->withCause($refusal);
+        $twice = Result::commandFailure('Could not remove the audio tracks', LogLevel::Warning)->withCause($wrapped);
+        $other = Result::commandFailure('Could not remove the audio tracks')->withCause(Result::commandFailure('FFmpeg exited with code 1'));
+        $quiet = Result::commandFailure('Asked by a dry run', LogLevel::Debug)->withCause($refusal);
+
+        self::assertTrue($wrapped->isFailure() && $twice->isFailure() && $other->isFailure() && $quiet->isFailure());
+        self::assertSame(LogLevel::Info, $wrapped->getLogLevel());
+        self::assertSame(LogLevel::Info, $twice->getLogLevel());
+        self::assertSame(LogLevel::Error, $other->getLogLevel());
+        self::assertSame(LogLevel::Debug, $quiet->getLogLevel());
+    }
+
     public function testLogReturnsSelf(): void
     {
         $handler = self::createStub(\App\Core\Utils\ResultHandler::class);
@@ -338,4 +358,10 @@ final class ResultTest extends TestCase
     {
         return Result::noOp('nothing');
     }
+}
+
+/** A reason a run skips a file on purpose, for {@see ResultTest::testAFailureThatWrapsASkipIsLoggedAtInfo()}. */
+enum SkipsTheFile implements SkipReason
+{
+    case Refused;
 }

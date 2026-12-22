@@ -10,6 +10,7 @@ use App\Connections\Servarr\Clients\ServarrItemClient;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Repositories\MediaManagerArtistFolderRepository;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -88,7 +89,7 @@ class LidarrUpdateProcessor
             return false;
         }
 
-        $folder = is_dir($normalized) || pathinfo($normalized, PATHINFO_EXTENSION) === ''
+        $folder = is_dir($normalized) || FileExtension::of($normalized) === ''
             ? $normalized
             : PathNormalizer::normalize(dirname($normalized));
 

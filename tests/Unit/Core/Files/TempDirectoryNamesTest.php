@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Files;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FittedFileName;
 use App\Core\Files\NameLengthUnit;
 use App\Core\Files\TempDirectoryNames;
@@ -240,14 +241,14 @@ final class TempDirectoryNamesTest extends TestCase
 
         self::assertSame($expected, $name);
         self::assertTrue(TempDirectoryNames::isWaitingName($name));
-        self::assertSame(ltrim(strrchr($rest, '.') ?: '', '.'), TempDirectoryNames::extensionOf('/media/Movies/.tmp/' . $name));
+        self::assertSame(ltrim(strrchr($rest, '.') ?: '', '.'), FileExtension::of('/media/Movies/.tmp/' . $name));
     }
 
     /** A file that waits under the name an earlier version gave it is read by its last extension. */
     public function testANameAnEarlierVersionGaveIsReadAsItIs(): void
     {
         self::assertFalse(TempDirectoryNames::isWaitingName('.Movie.a1b2c3d4.mkv'));
-        self::assertSame('mkv', TempDirectoryNames::extensionOf('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv'));
+        self::assertSame('mkv', FileExtension::of('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv'));
         self::assertSame('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv', TempDirectoryNames::withoutWaitingEnding('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv'));
         self::assertSame('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv.chapters.xml.tabularr-part', TempDirectoryNames::besideWaiting('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv', '.chapters.xml'));
     }

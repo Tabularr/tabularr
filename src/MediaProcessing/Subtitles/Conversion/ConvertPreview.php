@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Conversion;
 
+use App\Core\Files\FileExtension;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -44,11 +45,11 @@ final readonly class ConvertPreview
     public function fromText(string $text, string $name, string $target, array $styleOptions = []): Result
     {
         $target = strtolower($target);
-        if (!self::converts(pathinfo($name, PATHINFO_EXTENSION), $target)) {
+        if (!self::converts(FileExtension::of($name), $target)) {
             return Result::invalidArgumentFailure('This subtitle format conversion is not supported.');
         }
         // An SSA is read, converted, and described by the ASS rules.
-        $source = SubtitleFormat::fromExtension(pathinfo($name, PATHINFO_EXTENSION))->parsedAs();
+        $source = SubtitleFormat::fromExtension(FileExtension::of($name))->parsedAs();
         if (strlen($text) <= 4) {
             return Result::parsingFailure('The subtitle is empty.');
         }

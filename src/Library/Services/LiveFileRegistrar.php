@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Services;
 
 use App\Config\Model\MediaKind;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
@@ -625,7 +626,7 @@ class LiveFileRegistrar
         $fileSize = $stat !== false ? (int) ($stat['size'] ?? 0) : 0;
         $fileMtime = $stat !== false ? (int) ($stat['mtime'] ?? time()) : 0;
         $filename = basename($filePath);
-        $extension = strtolower((string) pathinfo($filename, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($filename));
 
         $scanned = new ScannedFile(
             $filePath,

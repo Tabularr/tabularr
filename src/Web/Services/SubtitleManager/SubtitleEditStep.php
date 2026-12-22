@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -109,7 +109,7 @@ final readonly class SubtitleEditStep
             'reason' => '',
             'videoId' => $video === null ? 0 : $video->videoId,
             'format' => $source === null ? '' : $source->format->sidecarExtension(),
-            'oneCueAtATime' => $source !== null && !$source->isExternal() && OneCueAtATime::isShownBy(TempDirectoryNames::extensionOf($source->path)),
+            'oneCueAtATime' => $source !== null && !$source->isExternal() && OneCueAtATime::isShownBy(FileExtension::of($source->path)),
             // The waveform draws the video's audio track in this language where it has one.
             'language' => $source->languageCode ?? '',
             // A waveform read the strip waits for says how far it got, and when it ended, here.

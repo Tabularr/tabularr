@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Controllers;
 
+use App\Core\Files\FileExtension;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -511,7 +512,7 @@ final class FileController
                 default => new Problem(ErrorCode::InternalError, 'The file could not be opened. The log names the request ID.'),
             });
         }
-        $extension = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : (string) pathinfo($file->filePath, PATHINFO_EXTENSION), '.'));
+        $extension = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : FileExtension::of($file->filePath), '.'));
 
         return V1Responder::file($request, $located, MimeTypes::forExtension($extension), $file->filename);
     }

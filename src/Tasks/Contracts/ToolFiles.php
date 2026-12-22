@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Contracts;
 
+use App\Core\Files\FileExtension;
+
 /**
  * The `toolsFor` keys several tasks share, each naming the files a tool is for.
  *
@@ -36,7 +38,7 @@ final class ToolFiles
      */
     public static function holds(string $key, string $path): ?bool
     {
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($path));
 
         return match ($key) {
             self::MKV         => $extension === 'mkv',

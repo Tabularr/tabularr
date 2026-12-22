@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Editing;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -188,7 +189,7 @@ final readonly class SubtitleCueEditor
     /** How the format of a file of this name keeps its cues' own lines. */
     private static function formatOf(string $name): CueFileFormat
     {
-        return match (SubtitleFormat::fromExtension(pathinfo($name, PATHINFO_EXTENSION))) {
+        return match (SubtitleFormat::fromExtension(FileExtension::of($name))) {
             SubtitleFormat::WebVtt => new WebVttCueFormat(),
             SubtitleFormat::Ass, SubtitleFormat::Ssa => new EventCueFormat(),
             default => new SrtCueFormat(),
@@ -202,7 +203,7 @@ final readonly class SubtitleCueEditor
      */
     private function cuesOf(string $text, string $name): Result
     {
-        if (!self::canEdit(pathinfo($name, PATHINFO_EXTENSION))) {
+        if (!self::canEdit(FileExtension::of($name))) {
             return Result::invalidFileExtensionFailure('The subtitle must be an SRT, ASS, SSA, or WebVTT file.');
         }
         $decoded = $this->normalizer->normalizeWithReasons($text, $name);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Joining;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileRead;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputTempPathProvider;
@@ -472,7 +473,7 @@ class PartJoiner
         if (!is_array($identified['chapters'] ?? null) || $identified['chapters'] === []) {
             return Result::successWithArray([], '', LogLevel::Debug);
         }
-        if (in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::MATROSKA_EXTENSIONS, true)) {
+        if (in_array(strtolower(FileExtension::of($path)), self::MATROSKA_EXTENSIONS, true)) {
             $xml = $this->chapterXmlOf($path, $temp)->log($this->resultHandler, __METHOD__);
 
             return $xml->isFailure() ? $xml : Result::successWithArray(JoinedChapters::fromXml($xml->getValue()), '', LogLevel::Debug);

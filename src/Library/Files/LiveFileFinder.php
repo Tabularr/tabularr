@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Files;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -254,8 +255,8 @@ final readonly class LiveFileFinder
     /** Whether one file can stand for the other: two videos or songs, or two files of one extension. */
     private static function isSameKind(string $path, string $other): bool
     {
-        $was = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        $is = strtolower(pathinfo($other, PATHINFO_EXTENSION));
+        $was = strtolower(FileExtension::of($path));
+        $is = strtolower(FileExtension::of($other));
 
         return $was === $is || (FileTypeService::isPrimaryMediaExtension($was) && FileTypeService::isPrimaryMediaExtension($is));
     }

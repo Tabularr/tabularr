@@ -95,10 +95,9 @@ class TrackRemovalWriter
             ->log($this->resultHandler, __METHOD__);
         $this->ffmpegProcessor->setIsDryRun(false);
         if ($checked->isFailure()) {
-            // A refusal is the reason the file is skipped, as in a real run, and no error.
-            $level = MovLanguageRefusal::in($checked) !== null ? LogLevel::Info : LogLevel::Error;
-
-            return Result::commandFailure('Could not remove the ' . $kind . ' tracks', $level)->withCause($checked)->withCategory(LogCategory::forClass(self::class));
+            // A refusal is the reason the file is skipped, as in a real run, so its cause keeps the
+            // failure at Info, as it does every failure that wraps it.
+            return Result::commandFailure('Could not remove the ' . $kind . ' tracks')->withCause($checked)->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success();

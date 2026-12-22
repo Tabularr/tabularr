@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -84,7 +85,7 @@ final class TrackPresetResultService
         if ($file === null || $file->deletedAt !== null) {
             return Result::fileNotFoundFailure('This file is no longer in the library.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
-        $container = strtolower(pathinfo($file->filePath, PATHINFO_EXTENSION));
+        $container = strtolower(FileExtension::of($file->filePath));
         if (!in_array($container, self::CONTAINERS, true) && !TrackEditConversion::isUnsupportedVideo($file->filePath)) {
             return Result::invalidFileExtensionFailure(SubtitleApplyGates::TRACK_EDIT_CONTAINER, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }

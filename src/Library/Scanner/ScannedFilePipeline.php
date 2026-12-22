@@ -11,6 +11,7 @@ use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Core\Files\ConfiguredMounts;
 use App\Core\Files\DiskOps;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FilesystemLink;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderListing;
@@ -918,7 +919,7 @@ class ScannedFilePipeline
      */
     private static function carriesMedia(string $filePath): bool
     {
-        $extension = pathinfo($filePath, PATHINFO_EXTENSION);
+        $extension = FileExtension::of($filePath);
 
         return $extension === '' || FileTypeService::isPrimaryMediaExtension($extension);
     }
@@ -1044,7 +1045,7 @@ class ScannedFilePipeline
                 $state->unseePath($filePath);
                 $state->queueLiveInsert($restoredId);
                 if ($hasTitle) {
-                    $restoredCategory = ScanPhase::changedFileCategory(pathinfo($filePath, PATHINFO_EXTENSION));
+                    $restoredCategory = ScanPhase::changedFileCategory(FileExtension::of($filePath));
                     if (ScanPhase::mediaManagersRead($restoredCategory)) {
                         $this->oweMediaManagerRead($restoredTitlePath, $state);
                     }
@@ -3333,7 +3334,7 @@ class ScannedFilePipeline
             $entries->entryNumbers,
             $now,
             $state,
-            pathinfo($filePath, PATHINFO_EXTENSION),
+            FileExtension::of($filePath),
             $entries->absoluteNumbers,
             $fileRow->mediaItemId > 0 ? $restoredId : null,
         );

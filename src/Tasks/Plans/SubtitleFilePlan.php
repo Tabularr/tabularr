@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Plans;
 
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogChannel;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -148,7 +149,7 @@ final readonly class SubtitleFilePlan implements PlanInterface
         return !PathNormalizer::holdsASeparator($name)
             && !str_starts_with($name, '.')
             && pathinfo($name, PATHINFO_FILENAME) !== ''
-            && strcasecmp(pathinfo($name, PATHINFO_EXTENSION), pathinfo($path, PATHINFO_EXTENSION)) === 0;
+            && strcasecmp(FileExtension::of($name), FileExtension::of($path)) === 0;
     }
 
     #[\Override]

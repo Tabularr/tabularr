@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Process;
 
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 
 /**
  * The formats ffmpeg and ffprobe may read a file as, given to every run of either.
@@ -95,7 +95,7 @@ final class ToolInputFormats
     private static function listFor(string $input): string
     {
         // ffmpeg reads a lone image as a sequence of one.
-        return in_array(strtolower(TempDirectoryNames::extensionOf($input)), self::SUBTITLE_EXTENSIONS, true)
+        return in_array(strtolower(FileExtension::of($input)), self::SUBTITLE_EXTENSIONS, true)
             ? self::SUBTITLES
             : self::MEDIA . ',image2';
     }

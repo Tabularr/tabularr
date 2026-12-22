@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Extraction;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FittedFileName;
 use App\Core\Files\OutputRoom;
 use App\Core\Files\OutputTempPathProvider;
-use App\Core\Files\TempDirectoryNames;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -213,7 +213,7 @@ class PictureSubtitleExtractor
         foreach ($tracks as $track) {
             $path = $track->getSubtitleFile()->getRealPath();
             $files[] = $path;
-            if (strtolower(TempDirectoryNames::extensionOf($path)) === 'idx') {
+            if (strtolower(FileExtension::of($path)) === 'idx') {
                 $files[] = substr($path, 0, -4) . '.sub';
             }
         }

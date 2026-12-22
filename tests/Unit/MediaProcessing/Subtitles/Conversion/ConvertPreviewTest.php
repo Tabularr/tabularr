@@ -54,6 +54,20 @@ final class ConvertPreviewTest extends TestCase
     }
 
     /**
+     * View and Edit Subtitles converts a staged output and a trash copy by the format before the
+     * ending their waiting or trashed name adds.
+     */
+    public function testAStagedOrTrashedFileConvertsAsItsOwnFormat(): void
+    {
+        foreach (['/media/Show/.tmp/.Show.a1b2c3d4.en.ass.tabularr-part', '/media/.trash/Show/Show.en.ass.trashed'] as $name) {
+            $result = self::preview()->fromText(self::ASS, $name, 'srt');
+
+            self::assertTrue($result->isSuccess(), $name . ': ' . $result->getMessage());
+            self::assertStringContainsString('00:00:40,120', $result->getValue()['afterText'], $name);
+        }
+    }
+
+    /**
      * An SRT or WebVTT source is converted with every text correction, as the conversion
      * tasks read it, and a cue changed by a correction alone is listed as corrected.
      */

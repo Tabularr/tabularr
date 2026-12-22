@@ -742,6 +742,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The video player grows with your browser window.** The video player's window takes the
+  largest size at which the whole picture fits the window, at the video's own shape, and follows the
+  window when you resize it, so on a 4K screen a 16:9 video fills about 3,280 pixels of its width
+  where the player stopped at 1,200, with no black band below the picture. The audio player keeps
+  its size.
+- **Performance — Image-based subtitles read one cue at a time are read faster.** With the task
+  concurrency setting at 1, Tesseract reads with one thread, as each Tesseract does when several run
+  side by side, because its threads over every core read slower. On a test machine with 2 cores, 400
+  cues took 10.5 seconds where they took 35.7, with the same memory and the same text.
+
 - **Tasks — A run stopped at its time limit, and a canceled run, count every file they went
   through.** Check Files Against Checksums over files with no checksum ended "Stopped after 15
   seconds, the time limit per run, with 0 of 20,000 files done." after it went through 6,853 files,
@@ -1778,6 +1788,21 @@ All notable changes to this project are documented here. The format follows
   sample is now no copy of the episode, so the episode keeps its line and the sample gets none. A
   sample whose length MediaInfo has not read yet is still counted as a video of its episode, and
   the episode matches are built again after the update.
+- **Tasks — A file waiting in Staged Files and a copy in the trash open as the file they are.** Edit
+  Cues opens a staged SRT, ASS, SSA, or WebVTT file, where it said "The subtitle must be an SRT, ASS,
+  SSA, or WebVTT file.", because a file that waits ends in `.tabularr-part` after its own extension.
+  Every place that reads what a file is, for its format, its player, its preview, its icon, and its
+  category, reads the extension before that ending and before the `.trashed` of a trash copy.
+- **Tasks — A subtitle task skips a MOV whose rewrite would lose a language, and says why.** When a
+  MOV holds a track in a language QuickTime's own list does not hold, such as Filipino, a dry run of
+  a task that cleans, fixes, retimes, edits, converts, or adds the subtitle tracks inside it said the
+  file would change, and the real run wrote the whole copy and then failed. Both now skip the file with
+  "A MOV file cannot hold the language code "fil". Convert this video to MKV first", and the file
+  stays as it was.
+- **Tasks — A MOV skipped for its language adds no error to the Events page.** The skip is logged as
+  information at every step that reports it, as it is in a dry run, and a failure for any other reason
+  keeps its level.
+
 - **Library — A step of a library scan whose source could not check every title or file ends with
   errors.** When Read MediaInfo could not read some files, or Sonarr, Radarr, Lidarr, a media server,
   or a metadata provider could not be read for some titles or stopped answering, the step's row in the

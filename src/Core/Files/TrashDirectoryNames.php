@@ -6,7 +6,10 @@ namespace App\Core\Files;
 
 use App\Core\Utils\PathNormalizer;
 
-/** Names trash directories and keeps archived files outside media extension lists. */
+/**
+ * Names trash directories and keeps archived files outside media extension lists. A trash copy's own
+ * extension is read with {@see FileExtension::of()}.
+ */
 final class TrashDirectoryNames
 {
     public const string DIRECTORY = '.trash';
@@ -41,10 +44,5 @@ final class TrashDirectoryNames
     public static function withoutSuffix(string $name): string
     {
         return str_ends_with($name, self::SUFFIX) ? substr($name, 0, -strlen(self::SUFFIX)) : $name;
-    }
-
-    public static function extensionOf(string $path): string
-    {
-        return strtolower(pathinfo(self::withoutSuffix($path), PATHINFO_EXTENSION));
     }
 }

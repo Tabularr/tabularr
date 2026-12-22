@@ -230,7 +230,10 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
             return ItemResult::skipped(TaskSkip::fromNotes(self::NONE_READABLE, $notes), 'No image-based subtitle track was read.');
         }
         if ($this->runOptions->isDryRun()) {
-            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($this->report($planned, [], $notes, true))->build());
+            // A MOV the rewrite would skip for a language its table lacks is skipped here too.
+            $refused = $this->trackRewriter->checkInADryRun($taskRunFile)->log($this->resultHandler, __METHOD__);
+
+            return $refused->isFailure() ? $refused : Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($this->report($planned, [], $notes, true))->build());
         }
 
         $chosenTracks = new SubtitleTrackCollection(array_map(static fn(array $entry): SubtitleTrack => $entry['track'], $planned));

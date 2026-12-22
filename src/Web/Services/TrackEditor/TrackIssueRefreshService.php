@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services\TrackEditor;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
@@ -74,7 +75,7 @@ final class TrackIssueRefreshService
                 $metadata,
                 $entry->mediaFileId,
                 $file->filePath,
-                strtolower(pathinfo($file->filePath, PATHINFO_EXTENSION)),
+                strtolower(FileExtension::of($file->filePath)),
                 $file->originalLanguage,
             )->log($this->resultHandler, __METHOD__);
             if ($snapshot->isFailure()) {

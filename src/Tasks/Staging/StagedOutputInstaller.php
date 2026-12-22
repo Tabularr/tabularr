@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
@@ -595,7 +596,7 @@ class StagedOutputInstaller
      */
     private function installReplacement(StagedFile $file, TaskRunFile $original): Result
     {
-        $extension = strtolower(pathinfo($file->finalPath, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($file->finalPath));
         $forcedExtension = $extension !== '' && $extension !== strtolower($original->getExtension()) ? $extension : null;
 
         $installed = $this->fileInstaller->installHeldVersion($original, $file->tempPath, $forcedExtension)

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Config\SettingsRegistry;
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -184,7 +184,7 @@ final class SubtitlePreviewController
         }
         $path = $this->receivedStaging->pathFor($file);
         $text = @file_get_contents($path);
-        $extension = strtolower(pathinfo($file->name, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($file->name));
         $cues = $text === false ? null : $this->cueLoader->fromText($text, $extension, $file->name)->log($this->resultHandler, __METHOD__);
         $content = $cues?->isSuccess()
             ? SubtitlePreviewContent::ready($cues->getValue(), $path, null, $file->size)
@@ -257,7 +257,7 @@ final class SubtitlePreviewController
             pathinfo($located->video->fileName(), PATHINFO_FILENAME),
             (string) ($source->streamOrder ?? 0),
             $source->languageCode !== '' ? $source->languageCode : 'und',
-            strtolower(TempDirectoryNames::extensionOf($file->path)),
+            strtolower(FileExtension::of($file->path)),
         ]);
     }
 

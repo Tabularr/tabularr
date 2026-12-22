@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\DolbyVision;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\ProducedFile;
 use App\Core\Logging\LogCategory;
@@ -595,7 +596,7 @@ class DolbyVisionRewriter
         $command = $command->with('-map_metadata', '0', '-map_chapters', '0', '-c', 'copy')
             ->withWhen($keepsDolbyVision, '-strict', 'unofficial', '-tag:v:0', 'dvh1')
             ->with($output->getValue());
-        $prepared = $this->mp4StreamCopy->prepare($command, $source, pathinfo($source, PATHINFO_EXTENSION))->log($this->resultHandler, __METHOD__);
+        $prepared = $this->mp4StreamCopy->prepare($command, $source, FileExtension::of($source))->log($this->resultHandler, __METHOD__);
         if ($prepared->isFailure()) {
             return Result::commandFailure('Could not read the chapter tracks of the MP4')->withCause($prepared);
         }
@@ -643,7 +644,7 @@ class DolbyVisionRewriter
         if ($container === DolbyVisionContainer::Mpeg4) {
             // An MP4's chapter text tracks are left out and its chapters written again, as every
             // MP4 stream copy of Tabularr does, because the MOV writer refuses such a track.
-            $prepared = $this->mp4StreamCopy->prepare($command, $source, pathinfo($source, PATHINFO_EXTENSION))->log($this->resultHandler, __METHOD__);
+            $prepared = $this->mp4StreamCopy->prepare($command, $source, FileExtension::of($source))->log($this->resultHandler, __METHOD__);
             if ($prepared->isFailure()) {
                 return Result::commandFailure('Could not read the chapter tracks of the MP4')->withCause($prepared);
             }

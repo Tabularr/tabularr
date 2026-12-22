@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -222,7 +223,7 @@ class ConvertToMp4 extends AbstractBatchProcessor implements ScheduleOptionGuard
         //
         // include_extensions is the escape hatch. Listing 'mp4' there makes the remux a
         // deliberate request, to rebuild the container, and it is honored.
-        if (strtolower(pathinfo($originalPath, PATHINFO_EXTENSION)) === self::TARGET_EXTENSION
+        if (strtolower(FileExtension::of($originalPath)) === self::TARGET_EXTENSION
             && !$this->targetExtensionExplicitlyIncluded()) {
             return ItemResult::skippedReason(TaskSkip::of(self::ALREADY_TARGET))->withCategory(LogCategory::forClass(self::class));
         }

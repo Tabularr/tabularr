@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\WritePolicy;
 use App\Core\Files\WriteRefusal;
@@ -358,7 +359,7 @@ class MediaGridRows
         $rowId = Cast::toInt($row['id']);
         $filePath = Cast::toString($row['file_path'] ?? '');
         $filename = Cast::toString($row['filename'] ?? basename($filePath));
-        $extension = Cast::toString($row['file_extension'] ?? pathinfo($filename, PATHINFO_EXTENSION));
+        $extension = Cast::toString($row['file_extension'] ?? FileExtension::of($filename));
         $exists = (bool) ($row['exists'] ?? true);
         $stale = $exists && (bool) ($row['stale'] ?? false);
         $refusal = $filePath !== '' ? $this->writePolicy->verdictFor($filePath)->refusal : null;

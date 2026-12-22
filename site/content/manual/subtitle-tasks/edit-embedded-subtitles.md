@@ -60,6 +60,8 @@ The task takes no options of its own, because the *Edit* step holds every change
 
 <!-- task:skips b6201732 -->
 
+A MOV video with a track in a language that QuickTime's own list of languages does not hold, such as Filipino, is skipped with that reason in a dry run and in a real run, because the rewritten video would lose the language. Run {task:4c0462e8} on it first.
+
 A skipped video keeps every track as it was.
 
 ## What overrides it

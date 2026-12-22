@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Worker;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileRead;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Platform\HostPlatform;
@@ -100,7 +101,7 @@ final class MediaFileReferences
                 return 'Its size could not be read.';
             }
             $reader = new self($handle, $stat['size']);
-            $reason = $reader->reasonInFile(strtolower(pathinfo($path, PATHINFO_EXTENSION)));
+            $reason = $reader->reasonInFile(strtolower(FileExtension::of($path)));
 
             return $reader->unreadable === null ? $reason : 'It could not be read: ' . $reader->unreadable;
         } finally {

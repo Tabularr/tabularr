@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\FileExtension;
 use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
 use App\Web\Presenters\OptionName;
@@ -14,7 +15,7 @@ $name = ViewEscape::escape((string) ($analysis['name'] ?? ''));
 $nameLanguage = (string) ($analysis['name_language'] ?? '');
 $textLanguage = ($analysis['text_language_reliable'] ?? false) === true ? (string) ($analysis['text_language'] ?? '') : '';
 $language = ViewEscape::escape($nameLanguage !== '' ? $nameLanguage : ($textLanguage !== '' ? $textLanguage : '??'));
-$format = strtoupper((string) pathinfo((string) ($analysis['name'] ?? ''), PATHINFO_EXTENSION));
+$format = strtoupper(FileExtension::of((string) ($analysis['name'] ?? '')));
 $cueCount = ViewEscape::escape(CountFormatter::format((int) ($analysis['cue_count'] ?? 0)));
 $flags = [];
 foreach (['forced' => 'Forced', 'hearing_impaired' => 'SDH', 'commentary' => 'Commentary', 'default' => 'Default'] as $key => $label) {

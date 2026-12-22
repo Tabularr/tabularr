@@ -6,6 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -413,7 +414,7 @@ class MediaTreeController
             $path = dirname($path);
         } elseif (
             $pathIsFile === false
-            && pathinfo($path, PATHINFO_EXTENSION) !== ''
+            && FileExtension::of($path) !== ''
             // A release-named folder carries an extension too, so this is what tells
             // `Show.S01E01.1080p` from a file. It runs only for a path that is not a file
             // and does carry one, and a root the guard skipped keeps the path as asked.

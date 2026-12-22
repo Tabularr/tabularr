@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Fixing;
 
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -76,15 +77,16 @@ final readonly class FixPreview
      */
     public function fromText(string $text, string $name, array $taskOptions = [], bool $noOverlaps = false, ?CueHolds $holds = null): Result
     {
-        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($name));
         if ($extension !== 'srt' && $extension !== 'vtt') {
             return Result::invalidFileExtensionFailure(self::NOT_SRT_OR_WEBVTT)->withCategory(LogCategory::forClass(self::class));
         }
         // The clean and the fixer read SRT, so a WebVTT file is read as an SRT copy of its cues, under
-        // its own name with the extension of the copy, which keeps the language the name claims.
+        // its own name with the extension of the copy, which keeps the language the name claims. A file
+        // that waits or a trash copy is named without the ending its name adds after the extension.
         $webVtt = $extension === 'vtt' ? WebVttWriteBack::of(SubtitleLayout::asUtf8($text), true) : null;
         $source = $webVtt?->cuesAsSrt() ?? $text;
-        $runName = $webVtt === null ? $name : substr($name, 0, -strlen($extension)) . 'srt';
+        $runName = $webVtt === null ? $name : substr(FileExtension::realName($name), 0, -strlen($extension)) . 'srt';
 
         $read = $this->cueLoader->fromText($source, 'srt', $runName);
         if ($read->isFailure()) {

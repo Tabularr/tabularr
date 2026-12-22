@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\MusicTags;
 
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -36,7 +37,7 @@ class MusicTagFiles
         }
         $head = (string) fread($in, MusicTagFormat::HEAD_BYTES);
         fclose($in);
-        $format = MusicTagFormat::detect($head, pathinfo($path, PATHINFO_EXTENSION));
+        $format = MusicTagFormat::detect($head, FileExtension::of($path));
 
         return Result::successWithNullableObject($format, MusicTagFormat::class, '', LogLevel::Debug);
     }

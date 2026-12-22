@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Ocr;
 
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -224,7 +224,7 @@ class PictureSubtitleOcr
     /** Whether the file is a DVB track's transport stream, as {@see \App\MediaProcessing\Subtitles\Extraction\PictureSubtitleExtractor} writes it. */
     private static function isDvb(string $path): bool
     {
-        return strtolower(TempDirectoryNames::extensionOf($path)) === 'ts';
+        return strtolower(FileExtension::of($path)) === 'ts';
     }
 
     /**
@@ -239,7 +239,7 @@ class PictureSubtitleOcr
         if ($bytes === false) {
             return Result::fileSystemFailure('Could not read the extracted image-based subtitle.')->withCategory(LogCategory::forClass(self::class));
         }
-        if (strtolower(TempDirectoryNames::extensionOf($path)) === 'idx') {
+        if (strtolower(FileExtension::of($path)) === 'idx') {
             $sub = @file_get_contents(WindowsLongPath::forPhp(substr($path, 0, -3) . 'sub'));
             if ($sub === false) {
                 return Result::fileSystemFailure('Could not read the extracted image-based subtitle.')->withCategory(LogCategory::forClass(self::class));

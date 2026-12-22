@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\Model\MediaKind;
+use App\Core\Files\FileExtension;
 use App\Core\Utils\BitrateFormatter;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
@@ -269,7 +270,7 @@ final readonly class MediaComparisonTable
             'service' => $file->service,
             'edition' => $file->edition,
             'release_group' => $file->extra !== '' ? $file->extra : $file->releaseGroup,
-            'container' => strtoupper(pathinfo($file->filename, PATHINFO_EXTENSION)),
+            'container' => strtoupper(FileExtension::of($file->filename)),
             'modified' => $file->mtime > 0 ? ($dates?->styled('date', $file->mtime) ?? '') : '',
             'filename' => $file->filename,
             default => '',

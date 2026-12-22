@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Manage;
 
 use App\Config\Config;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -205,7 +206,7 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
     public function processItem(TaskRunFile $taskRunFile): Result
     {
         $realPath = PathNormalizer::normalize($taskRunFile->getRealPath());
-        $extension = strtolower(pathinfo($realPath, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($realPath));
         $why = FileReportDetail::text('A file a release brought, of a kind no player or media manager reads');
         if (SidecarFiles::isVideo(basename($realPath))) {
             $sample = $this->sampleRefusal($taskRunFile, $realPath);

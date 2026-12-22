@@ -6,6 +6,7 @@ namespace App\Library\Artwork;
 
 use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderListing;
@@ -81,7 +82,7 @@ final readonly class ArtworkExporter
                 $targets[] = PathNormalizer::join($titlePath, $name);
             } else {
                 foreach ($files as $path) {
-                    if (FileTypeService::getCategory(pathinfo($path, PATHINFO_EXTENSION)) !== FileTypeService::CATEGORY_VIDEO) {
+                    if (FileTypeService::getCategory(FileExtension::of($path)) !== FileTypeService::CATEGORY_VIDEO) {
                         continue;
                     }
                     // Only the film takes an artwork set. An extra and a disc's own clips do not.

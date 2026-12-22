@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution;
 
 use App\Config\Cli\FinishedOutput;
+use App\Core\Files\FileExtension;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -94,7 +95,7 @@ class TimelineAdjustment
                 'source' => 'staged',
                 'staged_id' => $row->id,
                 'file_name' => PathNormalizer::baseName($row->files[$output]->finalPath),
-                'play' => ['file_id' => 0, 'staged_id' => $row->id, 'index' => $output, 'ext' => strtolower(pathinfo($row->files[$output]->finalPath, PATHINFO_EXTENSION))],
+                'play' => ['file_id' => 0, 'staged_id' => $row->id, 'index' => $output, 'ext' => strtolower(FileExtension::of($row->files[$output]->finalPath))],
             ], 'Read the timeline of the staged output.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $inTrash = $this->originalInTrash($row);
@@ -103,7 +104,7 @@ class TimelineAdjustment
             'source' => 'staged',
             'staged_id' => $row->id,
             'file_name' => PathNormalizer::baseName($row->sourcePath),
-            'play' => ['file_id' => $inTrash === null ? $row->mediaFileId : 0, 'staged_id' => $row->id, 'index' => $inTrash, 'ext' => strtolower(pathinfo($row->sourcePath, PATHINFO_EXTENSION))],
+            'play' => ['file_id' => $inTrash === null ? $row->mediaFileId : 0, 'staged_id' => $row->id, 'index' => $inTrash, 'ext' => strtolower(FileExtension::of($row->sourcePath))],
         ], 'Read the timeline of the staged output.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -144,7 +145,7 @@ class TimelineAdjustment
             'job_id' => $jobId,
             'media_file_id' => $mediaFileId,
             'file_name' => PathNormalizer::baseName($path),
-            'play' => ['file_id' => $mediaFileId, 'staged_id' => 0, 'index' => null, 'ext' => strtolower(pathinfo($path, PATHINFO_EXTENSION))],
+            'play' => ['file_id' => $mediaFileId, 'staged_id' => 0, 'index' => null, 'ext' => strtolower(FileExtension::of($path))],
         ], 'Read the timeline of the skipped file.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

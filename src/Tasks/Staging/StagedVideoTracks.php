@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
-use App\Core\Files\TempDirectoryNames;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\PathNormalizer;
@@ -75,7 +75,7 @@ final readonly class StagedVideoTracks implements WaitingVideoTracks
     public static function copyOf(StagedOutput $row): ?StagedFile
     {
         foreach ($row->files as $file) {
-            if ($file->role->holdsTemp() && FileTypeService::isPrimaryMediaExtension(TempDirectoryNames::extensionOf($file->tempPath))) {
+            if ($file->role->holdsTemp() && FileTypeService::isPrimaryMediaExtension(FileExtension::of($file->tempPath))) {
                 return $file;
             }
         }

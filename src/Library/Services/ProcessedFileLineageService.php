@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -191,7 +192,7 @@ class ProcessedFileLineageService
         // source, as the audio track Extract Audio writes beside its video, is another physical file
         // of the same episodes, so it has a line of its own that holds what the source's line holds. See
         // docs/MEDIA_IDENTITY.md "A side file has a line of its own" and "A line per file".
-        $line = FileTypeService::isPrimaryMediaExtension(strtolower(pathinfo($newPath, PATHINFO_EXTENSION)))
+        $line = FileTypeService::isPrimaryMediaExtension(strtolower(FileExtension::of($newPath)))
             ? $this->mediaIdentityRepository->lineForAddedMediaFile($sourceMediaFileId, $newPath, $now)->log($this->resultHandler, __METHOD__)
             : $this->mediaIdentityRepository->lineForAddedSideFile($sourceMediaFileId, $newPath, $now)->log($this->resultHandler, __METHOD__);
         if ($line->isFailure()) {

@@ -121,6 +121,7 @@ final class ConvertVttToSrtTest extends TestCase
         });
         $rewriter = self::createStub(\App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter::class);
         $rewriter->method('supports')->willReturn(true);
+        $rewriter->method('checkInADryRun')->willReturn(Result::success());
         $rewrites = 0;
         $rewriter->method('rewrite')->willReturnCallback(static function () use ($output, &$rewrites): Result {
             $rewrites++;

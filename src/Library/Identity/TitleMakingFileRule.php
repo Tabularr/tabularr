@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Identity;
 
 use App\Config\Model\MediaKind;
+use App\Core\Files\FileExtension;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Extensions\AudioVideoExtensions;
 use App\Library\Paths\MediaTypeClassifier;
@@ -50,7 +51,7 @@ class TitleMakingFileRule
     {
         return $this->makesTitle(
             $this->mediaTypeClassifier->getMediaKind($filePath),
-            (string) pathinfo($filePath, PATHINFO_EXTENSION),
+            FileExtension::of($filePath),
             $filePath,
             $titlePath,
         );

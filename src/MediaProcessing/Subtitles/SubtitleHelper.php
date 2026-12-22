@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles;
 
 use App\Config\Cli\RunOptions;
+use App\Core\Files\FileExtension;
 use App\Core\Files\PhpErrorMessage;
-use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -206,7 +206,7 @@ class SubtitleHelper
         foreach (($tracks ?? []) as $track) {
             $path = $track->getSubtitleFile()->getRealPath();
             $this->deleteTempFile($path);
-            if (strtolower(TempDirectoryNames::extensionOf($path)) === 'idx') {
+            if (strtolower(FileExtension::of($path)) === 'idx') {
                 $this->deleteTempFile(preg_replace('/\.idx$/', '.sub', $path) ?? '');
             }
         }

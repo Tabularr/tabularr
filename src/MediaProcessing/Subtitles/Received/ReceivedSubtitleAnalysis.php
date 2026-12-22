@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Received;
 
 use App\Core\Files\DiskOps;
+use App\Core\Files\FileExtension;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -42,7 +43,7 @@ final readonly class ReceivedSubtitleAnalysis
         if ($contents === false) {
             return Result::fileSystemFailure('The received subtitle could not be read.');
         }
-        $parsed = $this->cueLoader->fromText($contents, pathinfo($file->name, PATHINFO_EXTENSION), $file->name)
+        $parsed = $this->cueLoader->fromText($contents, FileExtension::of($file->name), $file->name)
             ->log($this->resultHandler, __METHOD__);
         if ($parsed->isFailure()) {
             return $parsed;
@@ -117,7 +118,7 @@ final readonly class ReceivedSubtitleAnalysis
             $hearingImpaired,
             $commentary,
             $default,
-            strtolower(pathinfo($receivedName, PATHINFO_EXTENSION)),
+            strtolower(FileExtension::of($receivedName)),
         );
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Splitting;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderListing;
@@ -138,7 +139,7 @@ class SplitSubtitleCutter
     /** Whether the name is a subtitle's, by its extension. */
     private static function isSubtitle(string $name): bool
     {
-        return FileTypeService::getCategory(strtolower(pathinfo($name, PATHINFO_EXTENSION))) === FileTypeService::CATEGORY_SUBTITLE;
+        return FileTypeService::getCategory(strtolower(FileExtension::of($name))) === FileTypeService::CATEGORY_SUBTITLE;
     }
 
     /** Whether the name carries an episode number, such as `S01E03` or `1x03`. */
@@ -161,7 +162,7 @@ class SplitSubtitleCutter
      */
     private static function file(string $folder, string $name, array $folderNames, string $suffix, ?string $subsFolder): SplitSubtitleFile
     {
-        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($name));
         $partnerName = match ($extension) {
             'idx' => self::sibling($name, 'sub', $folderNames),
             'sub' => self::sibling($name, 'idx', $folderNames),
@@ -298,7 +299,7 @@ class SplitSubtitleCutter
      */
     private function cutFile(SplitSubtitleFile $file, array $segments): Result
     {
-        $extension = strtolower(pathinfo($file->path, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($file->path));
         $bytes = SubtitleBytes::read($file->path);
         $partnerBytes = $file->partner === null ? '' : SubtitleBytes::read($file->partner);
         if ($bytes === false || $partnerBytes === false) {
@@ -344,7 +345,7 @@ class SplitSubtitleCutter
      */
     private function writePiece(SplitSubtitleFile $file, string $bytes, SplitSegment $segment): Result
     {
-        $temp = $this->outputTemps->forSource($file->path, strtolower(pathinfo($file->path, PATHINFO_EXTENSION)), outputBytes: strlen($bytes))->log($this->resultHandler, __METHOD__);
+        $temp = $this->outputTemps->forSource($file->path, strtolower(FileExtension::of($file->path)), outputBytes: strlen($bytes))->log($this->resultHandler, __METHOD__);
         if ($temp->isFailure()) {
             return $temp;
         }
