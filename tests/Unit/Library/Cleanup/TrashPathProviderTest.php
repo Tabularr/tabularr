@@ -431,8 +431,8 @@ final class TrashPathProviderTest extends TestCase
 
         self::assertNotNull($this->moves);
         $copy = $title . '/Season 01/a.ORIGINAL.srt.trashed';
-        $this->moves->owe($copy, '/tmp/a.srt', '/tv/Show (2020)/Season 01/a.mkv');
-        $this->moves->owe($title . '/other.srt.trashed', '/tmp/b.srt', '/tv/Show (2020)/Season 01/b.mkv');
+        self::assertTrue($this->moves->owe($copy, '/tmp/a.srt', '/tv/Show (2020)/Season 01/a.mkv')->isSuccess());
+        self::assertTrue($this->moves->owe($title . '/other.srt.trashed', '/tmp/b.srt', '/tv/Show (2020)/Season 01/b.mkv')->isSuccess());
 
         self::assertTrue($trashPathProvider->takeBackCopy('CleanEmbeddedSubtitles/Show (2020)/Season 01/a.ORIGINAL.srt.trashed'));
 

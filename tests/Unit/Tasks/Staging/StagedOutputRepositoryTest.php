@@ -195,7 +195,7 @@ final class StagedOutputRepositoryTest extends TestCase
         self::assertFalse($repository->mayWaitAt('/tv/other.mkv', ''));
 
         $unread = $this->createPartialMock(StagedOutputRepository::class, ['taskKeysWaitingAt']);
-        $unread->method('taskKeysWaitingAt')->willReturn(\App\Core\Models\Result::databaseFailure('refused'));
+        $unread->expects($this->once())->method('taskKeysWaitingAt')->willReturn(\App\Core\Models\Result::databaseFailure('refused'));
         self::assertTrue($unread->mayWaitAt('/tv/other.mkv', 'another'), 'An output that cannot be ruled out keeps the copies it needs.');
     }
 

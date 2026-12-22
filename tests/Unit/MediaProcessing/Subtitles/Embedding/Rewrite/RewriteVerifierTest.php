@@ -206,7 +206,7 @@ final class RewriteVerifierTest extends TestCase
         $this->assertStringContainsString('track 1 has language eng where the plan has und', $gained->getMessage());
         // FFmpeg writes `und` as no language, so a track planned as `und` and read back with none is as planned.
         $blank = $this->verifyLayouts(F::parse(F::withStream($before, 1, 'tags', 'language', 'ger'), ffprobe: true), $und, F::parse(F::withStream($after, 1, 'tags', 'language', null), ffprobe: true));
-        $this->assertStringNotContainsString('track 1 has language', $blank->getMessage());
+        $this->assertTrue($blank->isSuccess(), $blank->getMessage());
     }
 
     /** In Matroska a track with no language is English, so a lost `und` still fails there. */
