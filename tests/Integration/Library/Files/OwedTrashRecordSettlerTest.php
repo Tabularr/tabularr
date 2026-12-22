@@ -6,6 +6,7 @@ namespace Tests\Integration\Library\Files;
 
 use App\Config\Config;
 use App\Config\Model\LibraryPath;
+use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -31,7 +32,8 @@ use Tests\Support\TrashLocationsFactory;
 
 /**
  * A move into the trash whose run ended before any ledger recorded it is recorded from the
- * disk, so Settings, Trash lists the file and Restore can put it back (S3). Nothing is deleted.
+ * disk, so Settings, Trash lists the file and Restore can put it back (S3). Nothing is deleted but the
+ * copy of a subtitle track whose video the run left as it was.
  */
 final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
 {
@@ -459,23 +461,129 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         );
     }
 
+    /**
+     * A run stopped after it kept copies of a video's subtitle tracks, before it changed the video,
+     * leaves copies of a change that never happened, so they are deleted with their empty folders and
+     * the Trash page lists none.
+     */
+    public function testACopyOfATrackWhoseVideoStayedAsItWasIsDeleted(): void
+    {
+        [$video, $copy] = $this->trackCopy();
+
+        self::assertSame(OwedTrashSettlement::TakenBack, $this->settle());
+
+        self::assertFileDoesNotExist($copy);
+        self::assertDirectoryDoesNotExist($this->trash . '/MoveToTrash');
+        self::assertDirectoryExists($this->trash);
+        self::assertSame('the video', file_get_contents($video));
+        self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
+        self::assertSame([], $this->rows('SELECT trash_path FROM task_trash_copies'));
+    }
+
+    /** The run changed the video before it was stopped, so the copy is of a change that happened. */
+    public function testACopyOfATrackWhoseVideoChangedIsRecorded(): void
+    {
+        [$video, $copy] = $this->trackCopy();
+        file_put_contents($video, 'the video with its new track');
+
+        self::assertSame(OwedTrashSettlement::RecordedCopy, $this->settle());
+
+        self::assertFileExists($copy);
+        self::assertSame([['role' => 'original_subtitle', 'trash_path' => $copy]], $this->rows('SELECT role, trash_path FROM task_trash_copies'));
+    }
+
+    /** A new version that waits in Staged Files is a change a person decides, so its copies stay. */
+    public function testACopyOfATrackWhoseNewVersionWaitsIsRecorded(): void
+    {
+        [, $copy] = $this->trackCopy();
+
+        self::assertSame(OwedTrashSettlement::RecordedCopy, $this->settle(newVersionWaits: true));
+
+        self::assertFileExists($copy);
+    }
+
+    /** A record of an earlier version names no video, and its copy is recorded as it was then. */
+    public function testACopyOfATrackWithNoVideoInItsRecordIsRecorded(): void
+    {
+        [, $copy] = $this->trackCopy(stamped: false);
+
+        self::assertSame(OwedTrashSettlement::RecordedCopy, $this->settle());
+
+        self::assertFileExists($copy);
+    }
+
+    /**
+     * A run stopped inside its install left the original in the trash and nothing at its name. The
+     * original goes back, which leaves the video as it was, so the copies of its tracks go too,
+     * although the copy's record comes first. The original's own record is gone when its turn comes.
+     */
+    public function testACopyOfATrackGoesWhenTheOriginalOfAStoppedInstallGoesBack(): void
+    {
+        [$video, $copy] = $this->trackCopy();
+        $original = $this->trash . '/MoveToTrash/Show/Season 01/e1.mkv.trashed';
+        $this->owe($original, $video, $video, new TrashRecordHint(role: TrashCopyRole::REPLACED, originalPath: $video));
+        rename($video, $original);
+
+        self::assertSame(OwedTrashSettlement::TakenBack, $this->settle());
+
+        self::assertSame('the video', file_get_contents($video));
+        self::assertFileDoesNotExist($copy);
+        self::assertFileDoesNotExist($original);
+        self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
+    }
+
+    /** A video that is gone for another reason says nothing of the change, so the copy may be all that is left of it. */
+    public function testACopyOfATrackWhoseVideoIsGoneIsRecorded(): void
+    {
+        [$video, $copy] = $this->trackCopy();
+        unlink($video);
+
+        self::assertSame(OwedTrashSettlement::RecordedCopy, $this->settle());
+
+        self::assertFileExists($copy);
+    }
+
+    /** A library that does not answer hides the video, so the copy waits. */
+    public function testACopyOfATrackWaitsWhileTheVideosLibraryDoesNotAnswer(): void
+    {
+        [, $copy] = $this->trackCopy();
+        rename($this->library, $this->library . '-away');
+
+        self::assertSame(OwedTrashSettlement::Waiting, $this->settle());
+
+        self::assertFileExists($copy);
+        self::assertCount(1, $this->rows('SELECT id FROM owed_trash_records'));
+    }
+
+    /** @return array{0: string, 1: string} The video and the copy of its track in the trash. */
+    private function trackCopy(bool $stamped = true): array
+    {
+        $video = $this->library . '/Show/Season 01/e1.mkv';
+        $copy = $this->trash . '/MoveToTrash/Show/Season 01/e1.4.ORIGINAL.srt.trashed';
+        file_put_contents($video, 'the video');
+        file_put_contents($copy, 'the track');
+        $this->owe($copy, dirname($this->library) . '/tmp/e1.4.srt', $video, new TrashRecordHint(role: TrashCopyRole::ORIGINAL_SUBTITLE, jobId: 7, videoBefore: $stamped ? FileStamp::of($video) : null));
+
+        return [$video, $copy];
+    }
+
     private function owe(string $copy, string $source, ?string $anchor = null, ?TrashRecordHint $hint = null): void
     {
         $hint ??= new TrashRecordHint(jobId: 7);
         if ($hint->jobId === 0) {
-            $hint = new TrashRecordHint($hint->role, $hint->mediaFileId, $hint->originalPath, $hint->heldTitlePath, 7, $hint->taskKey);
+            $hint = new TrashRecordHint($hint->role, $hint->mediaFileId, $hint->originalPath, $hint->heldTitlePath, 7, $hint->taskKey, $hint->takenBy, $hint->videoBefore);
         }
         self::assertSucceeded($this->records->owe($copy, $source, $anchor ?? $source, $hint));
     }
 
-    private function settle(): OwedTrashSettlement
+    private function settle(bool $newVersionWaits = false): OwedTrashSettlement
     {
         $page = self::assertSucceeded($this->records->after(0));
         self::assertNotSame([], $page);
         $record = $page[0];
         self::assertInstanceOf(OwedTrashRecord::class, $record);
 
-        return self::assertSucceeded($this->settler()->settle($record, 'cb0081ea'));
+        return self::assertSucceeded($this->settler()->settle($record, 'cb0081ea', $newVersionWaits));
     }
 
     private function settler(): OwedTrashRecordSettler

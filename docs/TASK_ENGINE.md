@@ -2183,7 +2183,9 @@ dialog with that item checked.
 
 Trim at the Joins opens the Timeline dialog on the joined file that waits, which it plays and
 reads keyframes from, with a line at each join from the timeline's `joins`, no mark set, and a Keep
-box on each stretch the marks bound. Apply sends each stretch left unchecked, in the output's own
+box on each stretch the marks bound. The `joins` count from the start of the file, as the chapters
+do, and the dialog's times from the start of the video, so the dialog reads the video's start as it
+opens and draws each join that much earlier. Apply sends each stretch left unchecked, in the output's own
 time, and `TimelineAdjustment` moves it to the time of the parts joined whole past the stretches
 the output already lost, from the timeline's `kept`, joins it with those, from its `trims`, and
 runs the join again with the output's parts and every stretch in the `ChosenItemsPlan` entry's

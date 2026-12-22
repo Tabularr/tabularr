@@ -296,6 +296,7 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
         // video is embedded first and installed below, once the run knows whether it is unsure.
         $cleaningOptions = SubtitleCleaningTaskOption::optionsFrom($this->taskRunOptions);
         $installsAfter = $this->waitsWhenUnsure();
+        $copiesBefore = $taskRunFile->trashFileCount();
         $result = $this->subtitlesWorkflow->extractCleanEmbed(
             $taskRunFile,
             $tracks,
@@ -317,7 +318,7 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
                 ThresholdRemovalWords::clause($outcome->thresholdRemovals, $cleaningOptions->purgeThreshold),
                 'the cleaned file waits',
             );
-            $installed = $this->subtitlesWorkflow->finalize($taskRunFile, $tracks, $outcome->embeddedFile)->log($this->resultHandler, __METHOD__);
+            $installed = $this->subtitlesWorkflow->finalize($taskRunFile, $tracks, $outcome->embeddedFile, $copiesBefore)->log($this->resultHandler, __METHOD__);
             if ($installed->isFailure()) {
                 return Result::commandFailure('Could not clean the subtitles')->withCause($installed);
             }

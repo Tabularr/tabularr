@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Core\Files\FileStamp;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\NameMark;
@@ -197,7 +198,68 @@ final class RecordTrashMovesTest extends TestCase
         self::assertTrue($duty->tick()->isNoOp());
     }
 
-    /** A Staged Files table that names no trash path. */
+    /**
+     * The copies of subtitle tracks a stopped run kept for a video it never changed are deleted, and
+     * the task says so apart from the files it recorded. The settler is told of a new version that
+     * waits in Staged Files, whose copies stay, and a table that cannot be read counts as one.
+     */
+    public function testTheTaskSaysWhichCopiesOfTracksItDeletedAndAsksForAWaitingVersion(): void
+    {
+        $video = new FileStamp(10, 20);
+        $records = [
+            self::record(1, jobId: 5, status: 'canceled', task: 'cb0081ea', video: $video),
+            self::record(2, jobId: 5, status: 'canceled', task: 'cb0081ea', video: $video),
+            self::record(3, jobId: 6, status: 'canceled', task: 'cb0081ea', video: $video),
+            self::record(4, jobId: 7, status: 'canceled', task: 'cb0081ea', video: $video),
+            self::record(5, jobId: 8, status: 'canceled', task: 'cb0081ea', video: $video),
+            self::record(6, jobId: 9, status: 'canceled', task: 'cb0081ea'),
+        ];
+        $staged = self::createStub(StagedOutputRepository::class);
+        $staged->method('heldTrashPathKeys')->willReturn(Result::successWithArray([]));
+        $staged->method('mayWaitAt')->willReturnCallback(static fn(string $path): bool => $path === '/tv/4');
+        $waits = [];
+        $settler = self::createStub(OwedTrashRecordSettler::class);
+        $settler->method('settle')->willReturnCallback(static function (OwedTrashRecord $record, string $task, bool $newVersionWaits) use (&$waits): Result {
+            $waits[$record->id] = $newVersionWaits;
+
+            return Result::successWithObject($newVersionWaits ? OwedTrashSettlement::RecordedCopy : OwedTrashSettlement::TakenBack);
+        });
+        $task = new RecordTrashMovesSystemTask(
+            $this->records(array_slice($records, 0, 4)),
+            new OwedTrashRecordOwners(static fn(int $pid): bool => true, static fn(int $pid): string => 'linux:mine'),
+            $settler,
+            new TaskRegistry(),
+            new TaskDeadline(new SettableMonotonicClock()),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            $staged,
+        );
+
+        $outcome = $task->execute(new TaskExecutionContext(9, TaskKeys::of(RecordTrashMovesSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class))->getValue();
+
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'Move to Trash #5 ended before it changed a video, so the 2 copies of subtitle tracks it had put in the trash were deleted. '
+            . 'Move to Trash #6 ended before it changed a video, so the copy of a subtitle track it had put in the trash was deleted. '
+            . NameMark::fromStars('Move to Trash #7 ended before it recorded 1 file it had moved to the trash. It is recorded now, so *Trash* lists it and *Restore* can put it back.'),
+            $outcome->message,
+        );
+        self::assertTrue($outcome->notable);
+        self::assertSame([1 => false, 2 => false, 3 => false, 4 => true], $waits);
+        $waits = [];
+
+        $stub = self::createStub(OwedTrashRecords::class);
+        $stub->method('ofFile')->willReturn(Result::successWithArray(array_slice($records, 3)));
+        new OwedTrashMovesOfFileRecorder(
+            $stub,
+            new OwedTrashRecordOwners(static fn(int $pid): bool => true, static fn(int $pid): string => 'linux:mine'),
+            $settler,
+            $staged,
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+        )->record(42);
+
+        self::assertSame([4 => true, 5 => false, 6 => false], $waits);
+    }
+
     /**
      * A restore records the owed moves of the file it restores as the task would: each move of
      * that file whose run ended, and none whose run still goes, so a restore in the seconds before
@@ -280,7 +342,8 @@ final class RecordTrashMovesTest extends TestCase
         ?string $held = null,
         string $start = 'linux:mine',
         string $createdAt = '2026-11-25 10:00:00',
+        ?FileStamp $video = null,
     ): OwedTrashRecord {
-        return new OwedTrashRecord($id, '/trash/' . $id, '/tv/' . $id, '/tv/' . $id, '', 0, null, $held, $jobId, '', 4242, $start, $createdAt, $status, $task);
+        return new OwedTrashRecord($id, '/trash/' . $id, '/tv/' . $id, '/tv/' . $id, '', 0, null, $held, $jobId, '', 4242, $start, $createdAt, $status, $task, $video);
     }
 }

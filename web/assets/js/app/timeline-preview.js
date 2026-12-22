@@ -84,6 +84,8 @@ export function createTimelinePreview(host, play, startSeconds, events) {
     let sent = /** @type {number|null} */ (null);
     /** How far after the start of the file its video starts, in seconds. */
     let videoStart = 0;
+    /** Whether the person moved the preview since the dialog last sent it somewhere. */
+    let moved = false;
     /** The length of one frame, in seconds, or 0 while it is not known. */
     let frameSeconds = 0;
 
@@ -174,6 +176,7 @@ export function createTimelinePreview(host, play, startSeconds, events) {
         // The player puts the video where the preview opens by itself, which is no seek of the person's.
         asked = wanted;
         video.addEventListener("play", () => {
+            moved = true;
             stopFrameRead();
         });
         // The playhead stops where the picture stopped, which the last time update while it played is short of.
@@ -187,6 +190,7 @@ export function createTimelinePreview(host, play, startSeconds, events) {
             // The player can end one seek twice, as it puts the video where it opens, so a seek that
             // ends where the dialog last sent it is the dialog's too.
             if (asked === null && (sent === null || Math.abs(video.currentTime - sent) > 0.002)) {
+                moved = true;
                 events.onTime(fromPlayer(video.currentTime));
             }
             asked = null;
@@ -205,6 +209,7 @@ export function createTimelinePreview(host, play, startSeconds, events) {
         /** @param {number} seconds */
         seek(seconds) {
             wanted = Math.max(0, seconds);
+            moved = false;
             if (player) {
                 asked = wanted;
                 sent = toPlayer(wanted);
@@ -213,7 +218,8 @@ export function createTimelinePreview(host, play, startSeconds, events) {
         },
         /**
          * Sets how far after the start of the file its video starts and the length of one of its
-         * frames, and puts the preview where the dialog wants it by them.
+         * frames, and puts the preview where the dialog wants it by them. A preview the person moved
+         * in the meantime stays on its picture, and the dialog is told its time again.
          * @param {number} seconds
          * @param {number} frame
          */
@@ -225,6 +231,10 @@ export function createTimelinePreview(host, play, startSeconds, events) {
             }
             videoStart = start;
             frameSeconds = length;
+            if (player && moved) {
+                events.onTime(fromPlayer(player.video.currentTime));
+                return;
+            }
             if (player) {
                 asked = wanted;
                 sent = toPlayer(wanted);

@@ -31,7 +31,8 @@ use Override;
  * Record Trash Moves: records each file a run left in the trash when it ended before it could,
  * so Settings, Trash lists it and Restore can put it back. A Delete Title run that ended before
  * it removed a title from its media manager gets that title's files put back, so the files, the
- * media manager, and the list exclusion agree that nothing of the title was deleted.
+ * media manager, and the list exclusion agree that nothing of the title was deleted. A copy of a
+ * subtitle track that a run kept before it changed the video is deleted when the change never came.
  *
  * The background runner queues it, and {@see OwedTrashRecordSettler} decides each file from the
  * disk. A record whose run is still going is left for a later run of this task.
@@ -85,7 +86,7 @@ final class RecordTrashMovesSystemTask implements ExecutableTask
                 if (!$owners->isOver($record, $now) || isset($held->getValue()[PathNormalizer::onDiskKey($record->trashPath)])) {
                     continue;
                 }
-                $settled = $this->settler->settle($record, $record->runTaskKey)->log($this->resultHandler, __METHOD__);
+                $settled = $this->settler->settle($record, $record->runTaskKey, $record->videoBefore !== null && $this->stagedOutputs->mayWaitAt($record->anchorPath, $record->runTaskKey))->log($this->resultHandler, __METHOD__);
                 if ($settled->isFailure()) {
                     $problems[] = ReaderMessage::of($settled);
                     continue;
@@ -136,6 +137,7 @@ final class RecordTrashMovesSystemTask implements ExecutableTask
         $name = $jobId > 0 ? $label . ' #' . $jobId : $label;
         $recorded = ($run['counts'][OwedTrashSettlement::RecordedFile->value] ?? 0) + ($run['counts'][OwedTrashSettlement::RecordedCopy->value] ?? 0);
         $waiting = $run['counts'][OwedTrashSettlement::Waiting->value] ?? 0;
+        $takenBack = $run['counts'][OwedTrashSettlement::TakenBack->value] ?? 0;
         $sentences = [];
         foreach ($run['titles'] as $title => $files) {
             $sentences[] = sprintf(
@@ -153,6 +155,15 @@ final class RecordTrashMovesSystemTask implements ExecutableTask
                 $recorded === 1 ? 'It is' : 'They are',
                 $recorded === 1 ? 'it' : 'them',
                 $recorded === 1 ? 'it' : 'them',
+            );
+        }
+        if ($takenBack > 0) {
+            $sentences[] = sprintf(
+                $takenBack === 1
+                    ? '%s ended before it changed a video, so the copy of a subtitle track it had put in the trash was deleted.'
+                    : '%s ended before it changed a video, so the %s copies of subtitle tracks it had put in the trash were deleted.',
+                $name,
+                CountFormatter::format($takenBack),
             );
         }
         if ($waiting > 0) {

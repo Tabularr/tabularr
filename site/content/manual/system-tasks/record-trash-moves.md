@@ -18,7 +18,7 @@ You do not start it. It shows on the {page:Tasks} within a minute after a task t
 
 ## What it does
 
-A task notes each move into the trash before the file moves, and records the file in the trash once it is there. A task that is stopped between the two cannot record it. This task finds those files and records them, so [the trash](../tasks/trash.md) lists each one and *Restore* can put it back. That includes the NFO files that {task:cb0081ea} and {task:b03d51b3} take to the trash with a file, which their run records itself when it is not stopped, so restoring that file brings them back. It deletes no file.
+A task notes each move into the trash before the file moves, and records the file in the trash once it is there. A task that is stopped between the two cannot record it. This task finds those files and records them, so [the trash](../tasks/trash.md) lists each one and *Restore* can put it back. That includes the NFO files that {task:cb0081ea} and {task:b03d51b3} take to the trash with a file, which their run records itself when it is not stopped, so restoring that file brings them back. The only files it deletes are copies of subtitle tracks that a stopped task made for a change it never finished.
 
 ## How it works
 
@@ -30,7 +30,8 @@ A task notes each move into the trash before the file moves, and records the fil
 4. A file that a task's edit or a restore moved aside, to put a new version in its place, goes back when the new version never arrived, so the library is as it was and the next run does the work again. Once the new version is in place, the old one is listed as *Replaced file*.
 5. A file that left its place in the library is recorded as moved to the trash, as the task would have done.
 6. A file that a row in [Staged Files](../tasks/staged-files.md) names, because a join or a split stopped while it put its output in place, is left alone, because *Accept* of that row finishes the move and *Reject* puts the file back.
-7. Any other copy is listed as a backup copy, with the place it came from.
+7. A copy of a subtitle track that a task took out of a video is deleted when the task was stopped before it changed that video, because the video still holds the track. When the task had changed the video, or its new version waits in [Staged Files](../tasks/staged-files.md), the copy is listed.
+8. Any other copy is listed as a backup copy, with the place it came from.
 
 <!-- fold Why does a stopped task leave files to record? -->
 A task that is stopped ends at once, in the middle of whatever it does. The note written before each move is what lets Tabularr find a file the task never got to record. The note is on the disk before the file moves, so a power cut finds it too. A drive or share that does not answer when this task runs is left for its next run, because a missing file there says nothing.
@@ -71,4 +72,5 @@ A task stopped while it copied a file to a trash on another drive can leave the 
 ```text title="Closing line"
 Move to Trash #412 ended before it recorded 407 files it had moved to the trash. They are recorded now, so Trash lists them and Restore can put them back.
 Delete Title #413 ended before it removed "Show (2020)" from its media manager, so the 12 files it had moved to the trash went back. Nothing of the title was deleted, and no list exclusion was added.
+Clean Embedded Subtitles #414 ended before it changed a video, so the 2 copies of subtitle tracks it had put in the trash were deleted.
 ```

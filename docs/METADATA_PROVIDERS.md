@@ -345,6 +345,11 @@ titles in the reference library on 2026-11-17.
   TMDB refuses with `status_code` 22, is a day TMDB cannot list in full, which TMDB's movie list
   for 2026-12-20 was, with 1,704 pages. TMDB has raised its limit before, so the setting's
   docblock says how to check it, and it is the one value to change when TMDB raises it again.
+- A day that has not ended is left alone when the provider cannot list it. A title fetched during
+  that day does not hold what changes later in it, so every refresh of the day would fetch each
+  movie and ask each series again, 24 times over at one refresh an hour. The refresh says at Info that the
+  day has not ended, and the feed's mark stays at the day's start, so the first refresh after
+  midnight UTC reads the day again and asks about it once.
 - The days a provider cannot list in full for one kind cost only the titles of that kind fetched
   before the last of those days ended and not fetched already by the refresh, and each such title
   costs one request a window however many such days the gap holds.
@@ -356,7 +361,10 @@ titles in the reference library on 2026-11-17.
   and the series whose answer failed, because a series' fetch is that request, one more for each 20
   seasons (`TmdbEpisodeMapper::SEASON_APPEND_CAP`), and one for each episode group it reads. A
   window starts at the first such day left and ends at the last such day within 14 days of it, and
-  a series found changed, or whose answer failed, is asked no more. A title's list counts its end
+  a series found changed, or whose answer failed, is asked no more. Both kinds of series fetch
+  their episode orders again too, because the days then count as read and no later refresh asks
+  about them. A pass that ends between two windows, at a Stop or a rate limit, leaves the days
+  unread, and the next refresh asks again from the first window. A title's list counts its end
   date out, unlike a day's list, so a window is asked to the day after its last day: on 2026-12-22
   four movies TMDB's list of 2026-12-21 named answered no change with that day as both ends, and
   their changes of that day from 2026-12-21 to 2026-12-22. TMDB takes 14 days, end counted out, and

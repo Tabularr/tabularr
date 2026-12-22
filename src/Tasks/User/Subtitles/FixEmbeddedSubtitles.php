@@ -247,6 +247,7 @@ class FixEmbeddedSubtitles extends AbstractBatchProcessor
         // whether a clean removed a cue at exactly the Removal Score Threshold, as Clean Embedded
         // Subtitles does, so the same cleaner holds the same cue whichever task ran it.
         $installsAfter = $this->waitsWhenUnsure();
+        $copiesBefore = $taskRunFile->trashFileCount();
         $thresholdRemovals = [];
         $threshold = 0;
         $result = $this->subtitlesWorkflow->extractFixEmbed(
@@ -288,7 +289,7 @@ class FixEmbeddedSubtitles extends AbstractBatchProcessor
                 ThresholdRemovalWords::clause($thresholdRemovals, $threshold),
                 'the fixed file waits',
             );
-            $installed = $this->subtitlesWorkflow->finalize($taskRunFile, $tracks, $outcome->embeddedFile)->log($this->resultHandler, __METHOD__);
+            $installed = $this->subtitlesWorkflow->finalize($taskRunFile, $tracks, $outcome->embeddedFile, $copiesBefore)->log($this->resultHandler, __METHOD__);
             if ($installed->isFailure()) {
                 return Result::commandFailure('Could not fix the subtitles')->withCause($installed);
             }
