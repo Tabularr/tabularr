@@ -1,0 +1,30 @@
+{
+    "product": "themoviedb",
+    "case": "changes-movie-past-last-page",
+    "product_version": "3",
+    "recorded_at": "2026-12-22T10:08:28+00:00",
+    "why": "A page past the last page TMDB serves of a day's list answers 400 with status_code 22, which makes the day one Tabularr cannot list in full.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/movie/changes?start_date=2026-12-21&end_date=2026-12-21&page=1001",
+        "query": {
+            "start_date": "2026-12-21",
+            "end_date": "2026-12-21",
+            "page": "1001"
+        }
+    },
+    "response": {
+        "status": 400,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Tue, 22 Dec 2026 10:08:28 GMT"
+        },
+        "body": {
+            "success": false,
+            "status_code": 22,
+            "status_message": "Invalid page: Pages start at 1 and max at 500. They are expected to be an integer."
+        }
+    }
+}

@@ -195,7 +195,7 @@ final readonly class TmdbTitles implements MetadataProviderTitles
     public function changedOnDay(Connection $connection, MediaKind $kind, array $providerIds, string $day, MetadataProviderPass $pass): array
     {
         $segment = TmdbTitleMapper::segment($kind);
-        $window = self::dayWindow($day);
+        $window = self::titleDayWindow($day);
         $out = [];
         $sends = [];
         foreach ($providerIds as $key => $id) {
@@ -229,6 +229,24 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         }
 
         return ['start_date' => $day, 'end_date' => $day];
+    }
+
+    /**
+     * The query that asks a title's own change list for one UTC day, `Y-m-d`, or null for a text that
+     * is no day. A title's change list counts its end date out, unlike a day's list of changes, which
+     * counts it in, so the day is asked up to the next day: asked with itself as both ends, a movie
+     * TMDB's list of the day named answers no change.
+     *
+     * @return array{start_date: string, end_date: string}|null
+     */
+    private static function titleDayWindow(string $day): ?array
+    {
+        $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $day, new \DateTimeZone('UTC'));
+        if ($start === false || $start->format('Y-m-d') !== $day) {
+            return null;
+        }
+
+        return ['start_date' => $day, 'end_date' => $start->modify('+1 day')->format('Y-m-d')];
     }
 
     /** @return Result<never> */

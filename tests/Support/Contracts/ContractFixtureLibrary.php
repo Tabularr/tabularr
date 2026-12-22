@@ -108,7 +108,9 @@ final class ContractFixtureLibrary
         'themoviedb' => [
             'authentication',
             'authentication-401',
+            'change-movie-title',
             'changes-movie',
+            'changes-movie-past-last-page',
             'changes-series',
             'find-imdb-movie',
             'find-miss',

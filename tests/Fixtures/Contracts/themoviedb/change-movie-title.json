@@ -1,0 +1,130 @@
+{
+    "product": "themoviedb",
+    "case": "change-movie-title",
+    "product_version": "3",
+    "recorded_at": "2026-12-22T10:09:17+00:00",
+    "why": "One movie's own change list for a day, which a day too long to list asks of each movie, asked up to the next day because a title's list counts its end date out: the changes of that day, each with its key and items.",
+    "trimmed": {
+        "/changes/0/items": 95,
+        "/changes/1/items": 9
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/movie/1368337/changes?start_date=2026-12-21&end_date=2026-12-22",
+        "query": {
+            "start_date": "2026-12-21",
+            "end_date": "2026-12-22"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Tue, 22 Dec 2026 10:08:46 GMT"
+        },
+        "body": {
+            "changes": [
+                {
+                    "key": "images",
+                    "items": [
+                        {
+                            "id": "6b286c0cee5b447473bde7a7",
+                            "action": "deleted",
+                            "time": "2026-12-21 00:00:12 UTC",
+                            "iso_639_1": "en",
+                            "iso_3166_1": "US",
+                            "original_value": {
+                                "poster": {
+                                    "file_path": "/9F7ey4E8y3rqs31KKhoEvAXZMLi.jpg"
+                                }
+                            }
+                        },
+                        {
+                            "id": "6b286c1fe5c66c841bc93eb6",
+                            "action": "deleted",
+                            "time": "2026-12-21 00:00:31 UTC",
+                            "iso_639_1": "en",
+                            "iso_3166_1": "US",
+                            "original_value": {
+                                "poster": {
+                                    "file_path": "/xZ8hwCspB39zxZ9hif4HCaCVCuJ.jpg"
+                                }
+                            }
+                        },
+                        {
+                            "id": "6b286c252145175e4dbde6dc",
+                            "action": "deleted",
+                            "time": "2026-12-21 00:00:37 UTC",
+                            "iso_639_1": "en",
+                            "iso_3166_1": "US",
+                            "original_value": {
+                                "poster": {
+                                    "file_path": "/lcBbpBfa4Sv2iA1kFJFpelTKE9G.jpg"
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "key": "videos",
+                    "items": [
+                        {
+                            "id": "6b294afbb95fcdb88574a5eb",
+                            "action": "added",
+                            "time": "2026-12-21 15:51:23 UTC",
+                            "iso_639_1": "en",
+                            "iso_3166_1": "US",
+                            "value": {
+                                "id": "6b294afbb95fcdb88574a5ea",
+                                "name": "\"I want to play it like a rat.\" 🐀 Tom Holland and Robert Pattinson reflect on filming #TheOdyssey.",
+                                "key": "WcytlBEUUes",
+                                "size": 1080,
+                                "site": "YouTube",
+                                "type": "Featurette"
+                            }
+                        },
+                        {
+                            "id": "6b294b06e997d33fb2c96b72",
+                            "action": "updated",
+                            "time": "2026-12-21 15:51:34 UTC",
+                            "iso_639_1": "en",
+                            "iso_3166_1": "US",
+                            "value": {
+                                "id": "6b294afbb95fcdb88574a5ea",
+                                "name": "\"I want to play it like a rat.\" Tom Holland and Robert Pattinson reflect on filming The Odyssey.",
+                                "key": "WcytlBEUUes",
+                                "size": 1080,
+                                "site": "YouTube",
+                                "type": "Featurette"
+                            },
+                            "original_value": {
+                                "id": "6b294afbb95fcdb88574a5ea",
+                                "name": "\"I want to play it like a rat.\" 🐀 Tom Holland and Robert Pattinson reflect on filming #TheOdyssey.",
+                                "key": "WcytlBEUUes",
+                                "size": 1080,
+                                "site": "YouTube",
+                                "type": "Featurette"
+                            }
+                        },
+                        {
+                            "id": "6b295124fbcc13d650c96ee0",
+                            "action": "added",
+                            "time": "2026-12-21 16:17:40 UTC",
+                            "iso_639_1": "en",
+                            "iso_3166_1": "US",
+                            "value": {
+                                "id": "6b295124fbcc13d650c96edf",
+                                "name": "Meet the next generation of UK projectionists. The Odyssey is back in IMAX in the UK now #TheOdyssey",
+                                "key": "Awp8sy8tW4I",
+                                "size": 1080,
+                                "site": "YouTube",
+                                "type": "Featurette"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}
