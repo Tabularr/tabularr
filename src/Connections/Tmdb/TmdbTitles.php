@@ -31,9 +31,6 @@ use App\MetadataProvider\Models\MetadataProviderLocale;
  */
 final readonly class TmdbTitles implements MetadataProviderTitles
 {
-    /** The most days TMDB takes in one ask of a title's own change list. */
-    public const int TITLE_CHANGE_WINDOW_DAYS = 14;
-
     public function __construct(private TmdbClient $client) {}
 
     public function types(): array
@@ -195,7 +192,7 @@ final readonly class TmdbTitles implements MetadataProviderTitles
     }
 
     /**
-     * A series is asked over up to {@see TITLE_CHANGE_WINDOW_DAYS} days, because its fetch is a
+     * A series is asked over up to {@see SettingsRegistry::TMDB_TITLE_CHANGE_WINDOW_DAYS} days, because its fetch is a
      * request with everything appended, one more for each 20 seasons, and one for each episode
      * group it reads, so a series that did not change costs one request rather than those. A
      * movie's fetch is one request with everything appended, as an ask is, so a movie is fetched
@@ -203,7 +200,7 @@ final readonly class TmdbTitles implements MetadataProviderTitles
      */
     public function titleChangeWindowDays(MediaKind $kind): ?int
     {
-        return $kind === MediaKind::Series ? self::TITLE_CHANGE_WINDOW_DAYS : null;
+        return $kind === MediaKind::Series ? SettingsRegistry::TMDB_TITLE_CHANGE_WINDOW_DAYS : null;
     }
 
     /** One request a title, to the title's own change list over the days. */
@@ -265,7 +262,7 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         }
         $end = $last->modify('+1 day');
         $days = intdiv($end->getTimestamp() - $first->getTimestamp(), 86400);
-        if ($days < 1 || $days > self::TITLE_CHANGE_WINDOW_DAYS) {
+        if ($days < 1 || $days > SettingsRegistry::TMDB_TITLE_CHANGE_WINDOW_DAYS) {
             return null;
         }
 

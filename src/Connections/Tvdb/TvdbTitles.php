@@ -243,11 +243,11 @@ final readonly class TvdbTitles implements MetadataProviderTitles
         return null;
     }
 
-    /** TheTVDB keeps no change list per title, so every title's answer is a failure. */
+    /** TVDB keeps no change list per title, so every title's answer is a failure. */
     public function changedBetween(Connection $connection, MediaKind $kind, array $providerIds, string $firstDay, string $lastDay, MetadataProviderPass $pass): array
     {
         return array_map(
-            static fn(string $id): Result => self::failure('TheTVDB keeps no change list for ' . $kind->value . ' "' . $id . '".', MetadataProviderFailure::NotFound, LogLevel::Debug),
+            static fn(string $id): Result => self::failure('TVDB keeps no change list for ' . $kind->value . ' "' . $id . '".', MetadataProviderFailure::NotFound, LogLevel::Debug),
             $providerIds,
         );
     }

@@ -187,6 +187,6 @@ final class RewriteVerifier
             return $code($written->isoLanguage) === $code($planned->source->isoLanguage);
         }
 
-        return in_array($code($planned->properties->language), [$code($written->properties->language), $code($written->isoLanguage)], true);
+        return in_array($code($planned->properties->language ?? ''), [$code($written->properties->language ?? ''), $code($written->isoLanguage)], true);
     }
 }

@@ -1489,7 +1489,8 @@ class MetadataProviderTitleSync
         $unknown = [];
         $done = 0;
         $context->stats->unlistedDayChecks += $total;
-        for ($round = 0; $windows !== [] && !$context->pass->isOver(); $round++) {
+        // A pass that ended stops at the next chunk, which every round with a title left has.
+        for ($round = 0; $windows !== []; $round++) {
             // This round's ask of each title still undecided, grouped by its window.
             $asks = [];
             foreach ($windows as $titleId => $titleWindows) {
