@@ -37,6 +37,18 @@ class Mp4StreamCopy
     }
 
     /**
+     * The refusal {@see prepare()} would give the copy for a language a MOV cannot hold, asked
+     * before anything is written, as a dry run asks it. See {@see Mp4TrackLanguages::checkBeforeTheCopy()}.
+     *
+     * @param \Closure(list<array<string, mixed>>): Result<CommandLine> $command the copy's command, built from the source's tracks
+     * @return Result<null>
+     */
+    public function checkBeforeTheCopy(string $sourcePath, string $outputContainer, \Closure $command): Result
+    {
+        return $this->languages->checkBeforeTheCopy($sourcePath, $outputContainer, $command);
+    }
+
+    /**
      * The command that splits a file, with its chapter text left out and its titles kept. The
      * segment muxer writes no chapters.
      *

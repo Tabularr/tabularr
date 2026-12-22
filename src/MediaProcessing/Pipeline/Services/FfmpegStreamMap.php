@@ -88,6 +88,25 @@ final class FfmpegStreamMap
     }
 
     /**
+     * The stream indexes of the cover art among tracks as ffprobe reports them.
+     *
+     * @param list<array<string, mixed>> $streams
+     * @return list<int>
+     */
+    public static function coverIndexes(array $streams): array
+    {
+        $indexes = [];
+        foreach ($streams as $stream) {
+            $index = Cast::toInt($stream['index'] ?? -1, -1);
+            if ($index >= 0 && self::isCover($stream)) {
+                $indexes[] = $index;
+            }
+        }
+
+        return $indexes;
+    }
+
+    /**
      * Places output options after the last input, so the command's own come after them.
      *
      * @param list<string> $arguments

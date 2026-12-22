@@ -30,14 +30,8 @@ class TrackEditOutputVerifier
         if ($probe->isFailure()) {
             return $probe;
         }
-        $indexes = [];
-        foreach ($probe->getValue() as $stream) {
-            if (FfmpegStreamMap::isCover($stream)) {
-                $indexes[] = Cast::toInt($stream['index'] ?? -1, -1);
-            }
-        }
         /** @var Result<list<int>> $result */
-        $result = Result::successWithArray(array_values(array_filter($indexes, static fn(int $index): bool => $index >= 0)));
+        $result = Result::successWithArray(FfmpegStreamMap::coverIndexes($probe->getValue()));
         return $result;
     }
 

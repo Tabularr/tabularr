@@ -13,6 +13,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Pipeline\Services\TrackRemovalWriter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -150,5 +151,28 @@ final class TrackRemovalWriterTest extends TestCase
         $result = $writer->remove(new TaskRunFile('/library/Movie.' . $container), $kind, [0, $order]);
         self::assertTrue($result->isInvalidMetadataFailure());
         self::assertStringContainsString('stream order', $result->getMessage());
+    }
+
+    /**
+     * A dry run asks the copy of a MOV whether it would lose a language, as a dry run of the copy,
+     * and writes nothing, while an MKV, an MP4, and an M4V keep every language and are asked nothing.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith(['mov', true])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['mp4', false])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['mkv', false])]
+    public function testADryRunAsksOnlyTheCopyOfAMov(string $extension, bool $asked): void
+    {
+        $file = new TaskRunFile('/library/Movie.' . $extension);
+        $refusal = Result::invalidArgumentFailure(MovLanguageRefusal::sentence('the language Zulu'), \App\Core\Models\LogLevel::Info, MovLanguageRefusal::NotHeld);
+        $ffmpeg = $this->createMock(FfmpegProcessor::class);
+        $ffmpeg->expects($asked ? self::once() : self::never())->method('applyTrackEdits')
+            ->with($file, ['-map', '0', '-map', '-0:2'])->willReturn(Result::commandFailure($refusal->getMessage())->withCause($refusal));
+        $commands = $this->createMock(CommandRunner::class);
+        $commands->expects(self::never())->method('run');
+        $writer = new TrackRemovalWriter(new ResultHandler(new SpyLogger()), self::createStub(FileInstaller::class), self::createStub(OutputTempPathProvider::class), $commands, ToolPaths::offPath(), $ffmpeg, self::createStub(RunOptions::class), UnreadSourceFactory::reading());
+
+        $checked = $writer->checkInADryRun($file, 'audio', [2]);
+
+        self::assertSame($asked ? 'A MOV file cannot hold the language Zulu. Convert this video to MKV first' : null, MovLanguageRefusal::in($checked)?->getMessage());
     }
 }
