@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -148,7 +149,7 @@ class SubtitleContentFactsService
                 $this->logger->verbose(NameMark::fromStars('*New Subtitles* found ') . LogText::path($path) . ' changed since it was listed, so its facts wait for the source to list it again.', LogCategory::forClass(self::class));
                 continue;
             }
-            $facts = $this->remember($contentHash, $bytes->getValue(), pathinfo($path, PATHINFO_EXTENSION));
+            $facts = $this->remember($contentHash, $bytes->getValue(), TempDirectoryNames::extensionOf($path));
             if ($aliased) {
                 $this->repository->save($hash, $this->reader->rulesKey(), $facts, time())->log($this->resultHandler, __METHOD__);
                 $this->forgetOtherVersions($hash);

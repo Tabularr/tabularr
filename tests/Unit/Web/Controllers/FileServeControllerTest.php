@@ -505,10 +505,13 @@ final class FileServeControllerTest extends TestCase
 
     // serveTrashCompanion(): the basename-traversal guard
 
-    /** Play serves a staged output the row names, and a row that is gone is a 404. */
+    /**
+     * Play serves a staged output the row names, as the type its own extension names before the waiting
+     * ending, and a row that is gone is a 404.
+     */
     public function testAStagedOutputIsServedByRowAndIndex(): void
     {
-        $path = $this->createTemporaryDirectory('staged-serve') . '/part.mkv';
+        $path = $this->createTemporaryDirectory('staged-serve') . '/.part.a1b2c3d4.mkv.tabularr-part';
         file_put_contents($path, 'matroska bytes');
         $locator = self::createStub(StagedOutputLocator::class);
         $locator->method('playablePath')->willReturnMap([[7, 0, $path], [7, 1, null]]);
@@ -528,6 +531,7 @@ final class FileServeControllerTest extends TestCase
         $gone = $controller->serveStagedOutput(new Request('GET', '/ui/staged/7/outputs/1/serve', [], [], [], ['id' => 7, 'index' => 1]));
 
         self::assertSame(200, $served->getStatusCode());
+        self::assertSame('video/x-matroska', $served->getHeaders()['Content-Type'] ?? null);
         $this->assertApiError($gone, 404, 'not_found');
     }
 
