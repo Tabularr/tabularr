@@ -222,11 +222,15 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         // A media server's items that no read answered since the update are read first, because
         // its sync reads an item again only when the item changed there. The read stops between
         // library sections at a Stop or the time limit, and the next run reads the rest.
+        // A server whose first read failed waits for the next run, and the step ends with errors,
+        // because a check mark says every connection's tags were recorded.
+        $recordFailed = false;
         if (!$dryRun) {
-            $this->sender->readUnreadServers(
+            $unread = $this->sender->readUnreadServers(
                 $connectionIds,
                 fn(): bool => !$this->deadline->runLimitReached() && !$this->deadline->stopAsked(),
             )->log($this->resultHandler, __METHOD__);
+            $recordFailed = $unread->isFailure() || $unread->getValue()['waiting'] > 0;
         }
         $mappingSync = $dryRun ? null : $this->titleTagIntegrationSync->readTags(null, null, $connectionIds);
         if ($mappingSync !== null && $mappingSync->isFailure()) {
@@ -236,7 +240,11 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             $sentences[] = ReaderMessage::of($mappingSync);
             $settled = $this->sender->settleSent($connectionIds);
             $settled->log($this->resultHandler, __METHOD__);
-            $stages->complete('inbound');
+            if ($recordFailed || $settled->isFailure()) {
+                $stages->completeWithErrors('inbound', '');
+            } else {
+                $stages->complete('inbound');
+            }
         }
 
         $stopped = $this->deadline->runLimitFailure();

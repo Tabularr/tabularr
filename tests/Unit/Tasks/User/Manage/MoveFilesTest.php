@@ -957,7 +957,7 @@ final class MoveFilesTest extends TestCase
         $source = PathNormalizer::normalize($this->tmp . '/library');
         $moved = PathNormalizer::normalize($this->tmp . '/moved');
         $entries = [];
-        foreach (['S01E01', 'S01E02', 'S01E03'] as $i => $episode) {
+        foreach (['S01E01', 'S01E02', 'S01E03', 'S01E04'] as $i => $episode) {
             $relative = '/Show (2001)/Season 01/Show - ' . $episode . '.mkv';
             $entries[] = ['media_file_id' => $i + 1, 'path' => $source . $relative, 'new_path' => $moved . $relative];
             @mkdir(dirname($moved . $relative), 0777, true);
@@ -974,15 +974,18 @@ final class MoveFilesTest extends TestCase
             $title = $moved . '/Show (2001)';
             $answers = [
                 'moved' => $changes->brought($title . '/Season 01/Show - S01E02.mkv', $title),
+                // The folder's files fall on two pages of two, and the plan answers for a file of the second.
+                'moved on the second page' => $changes->brought($title . '/Season 01/Show - S01E04.mkv', $title),
                 'there before' => $changes->brought($there, $title),
                 'not moved' => $changes->brought($notMoved, $title),
+                'folders' => count(array_filter($changes->changedFolders(), static fn(string $folder): bool => str_ends_with($folder, '/moved/Show (2001)/Season 01'))),
             ];
         });
 
         $this->task(broadcaster: $broadcaster)->afterRun();
         $db->close();
 
-        self::assertSame(['moved' => true, 'there before' => false, 'not moved' => false], $answers);
+        self::assertSame(['moved' => true, 'moved on the second page' => true, 'there before' => false, 'not moved' => false, 'folders' => 1], $answers);
     }
 
     /**

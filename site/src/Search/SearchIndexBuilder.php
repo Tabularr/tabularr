@@ -15,8 +15,9 @@ use Site\Menu\MenuPage;
  * Builds the search index from the rendered pages, the API reference and the changelog.
  *
  * A written page gives one record for its title and the text before its first `##` heading,
- * which on a task's page also holds the task's search terms, words the page need not hold that
- * Run Task's search matches too, such as OCR, one record for each `##` section, and one for each fold, whose text its section leaves out so
+ * which on a task's page also matches the task's search terms, words the page need not hold that
+ * Run Task's search matches too, such as OCR, though the text a result shows leaves them out,
+ * one record for each `##` section, and one for each fold, whose text its section leaves out so
  * a match links to the fold and opens it. An operation gives one record, and so does each shown
  * changelog entry. A record keeps its text without markup and its folded words.
  *
@@ -103,7 +104,7 @@ final readonly class SearchIndexBuilder
 
         $parts   = preg_split('~(?=<h2\b)~', $html) ?: [$html];
         $intro   = array_shift($parts);
-        $records = [self::record($page->section, $groupTitle, $page->title, $page->url(), $page->description . ' ' . self::plainText($intro) . ' ' . $terms)];
+        $records = [self::record($page->section, $groupTitle, $page->title, $page->url(), $page->description . ' ' . self::plainText($intro), $terms)];
 
         foreach ($parts as $part) {
             if (preg_match('~^<h2\b[^>]*\bid="([^"]*)"[^>]*>(.*?)</h2>(.*)$~s', $part, $m) !== 1) {
@@ -135,10 +136,11 @@ final readonly class SearchIndexBuilder
     /**
      * @return RecordArray
      */
-    private static function record(string $section, string $place, string $title, string $url, string $text): array
+    private static function record(string $section, string $place, string $title, string $url, string $text, string $terms = ''): array
     {
         $text = trim($text);
 
+        // The terms are matched but not shown, because a result shows its text as the page's own words.
         return [
             'section'  => $section,
             'place'    => $place,
@@ -146,7 +148,7 @@ final readonly class SearchIndexBuilder
             'url'      => $url,
             'text'     => $text,
             'titleKey' => Words::key($title),
-            'textKey'  => Words::key($text),
+            'textKey'  => Words::key(trim($text . ' ' . $terms)),
         ];
     }
 }

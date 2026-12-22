@@ -368,6 +368,10 @@ every metadata provider's `Every` pass, and the `recheck` gate.
   checklist says the same beside its counter, as in "no title checked, 12 could not be checked,
   and the rest were not checked", because the counter of a pass that stopped still reaches its
   total and "none corrected" beside it would read as a source that checked every title.
+- A step whose source could not check some titles or files, or stopped answering, ends done with
+  errors on every scan, not with the check mark, because the check mark says every check ran
+  without a problem: `ScanEnrichmentRunner::addOutcome()` hands each pass's failures to
+  `ScanProgressReporter::recordProblems()`, and the MediaInfo step's failed reads go the same way.
 - Scan & Update keeps its `Missing` provider pass and its NFO walk by size and modified time,
   because the daily refresh and the walk keep those current for the common case at a fraction of
   the cost. Its media manager and media server passes compare before they write as Deep Scan &
