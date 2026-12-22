@@ -84,6 +84,34 @@ final class FindUnrecordedTrashSystemTaskTest extends TestCase
         self::assertSame('Stopped after 1 minute, the time limit per run.', $listed->getMessage());
     }
 
+    /**
+     * A recording run whose time limit passes while it lists the copies, as a trash of many files
+     * makes it, still records one before it stops, so its next run goes on from a place it reached,
+     * and a time limit shorter than the listing does not end every run with nothing recorded.
+     */
+    public function testARecordingRunWhoseLimitPassesWhileItListsStillRecordsAFile(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $deadline = new TaskDeadline($clock);
+        $deadline->beginSystemRun(60);
+        $finder = self::createStub(UnrecordedTrashFinder::class);
+        $finder->method('roots')->willReturn(['roots' => ['/tv/.trash'], 'silent' => []]);
+        $finder->method('unrecordedUnder')->willReturnCallback(static function () use ($clock): Result {
+            $clock->advance(61);
+
+            return Result::successWithArray(['/tv/.trash/a.mkv.trashed', '/tv/.trash/b.mkv.trashed']);
+        });
+        $finder->method('record')->willReturn(Result::successWithBool(false));
+        $task = new FindUnrecordedTrashSystemTask($finder, $deadline, new ResultHandler(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class));
+
+        $recorded = $task->execute(new TaskExecutionContext(9, TaskKeys::of(FindUnrecordedTrashSystemTask::class), ['found_files' => 'record'], [], null), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($recorded->isSuccess(), $recorded->getMessage());
+        $outcome = $recorded->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(NameMark::fromStars('*Find Unrecorded Trash Files* stopped at its time limit of 1 minute after it recorded 1 file, and the next run goes on from there.'), $outcome->terminalMessage());
+    }
+
     public function testAnUnknownChoiceIsRefusedBeforeAnythingIsLookedAt(): void
     {
         $task = new FindUnrecordedTrashSystemTask(self::createStub(UnrecordedTrashFinder::class), new TaskDeadline(new SettableMonotonicClock()), new ResultHandler(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class));
