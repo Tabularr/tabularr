@@ -479,15 +479,15 @@ final class ExactCutterTest extends TestCase
 
     /**
      * An H.264 file with a cut at 60.2 seconds, whose edit list hides frames when `$first` names the
-     * packets read from its first one.
+     * packets read from its first one, unless `$hides` says it hides none.
      *
      * @param list<array{float, bool}> $first
      */
-    private function hiding(array $first): FfprobeClient
+    private function hiding(array $first, ?bool $hides = null): FfprobeClient
     {
         $ffprobe = self::createStub(FfprobeClient::class);
         $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High', 'pix_fmt' => 'yuv420p'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2]));
-        $ffprobe->method('hidesFirstFrames')->willReturn(Result::successWithBool($first !== []));
+        $ffprobe->method('hidesFirstFrames')->willReturn(Result::successWithBool($hides ?? $first !== []));
         $ffprobe->method('videoPackets')->willReturnCallback(static fn(string $path, ?float $from): Result => Result::successWithArray([
             'start' => 0.0,
             'fileStart' => 0.0,
@@ -550,7 +550,7 @@ final class ExactCutterTest extends TestCase
     public function testACutNearTheStartIsPlannedFromTheFilesFirstPacket(): void
     {
         $first = [[0.0, true], [0.04, false], [1.32, false], [1.36, false], [2.0, true], [17.0, false]];
-        $plan = $this->cutter($this->hiding($first))->plan('/media/Show.ts', [1.3, 60.2]);
+        $plan = $this->cutter($this->hiding($first, false))->plan('/media/Show.ts', [1.3, 60.2]);
 
         self::assertTrue($plan->isSuccess(), $plan->getMessage());
         self::assertNull($plan->getValue()->refusal);
