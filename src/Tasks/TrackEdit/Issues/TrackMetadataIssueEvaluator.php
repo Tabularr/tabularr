@@ -8,6 +8,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
 use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
+use App\Tasks\Plans\TrackEditPlan;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackFlagState;
@@ -177,6 +178,14 @@ final class TrackMetadataIssueEvaluator
         $sources = [];
         foreach ($projection->source->tracks as $track) {
             $sources[$track->streamOrder] = $track;
+        }
+        // A language the dialog sets that has no language tag's form is one Tabularr does not know,
+        // which the launch refuses, so it is a problem of its own track rather than a refused check.
+        foreach ($projection->tracks as $track) {
+            $tag = trim($track->languageTag());
+            if ($tag !== '' && $tag !== ($sources[$track->streamOrder] ?? null)?->languageTag() && !TrackEditPlan::isLanguageTag($tag)) {
+                $issues[] = $this->issue(TrackIssueCode::LanguageNotKnown, $id, [$track], $labels, 'Tabularr does not know the language "' . $tag . '". Enter a language code, such as en or eng, or choose one with the Pick language button.');
+            }
         }
         $written = array_map(static fn(TrackSnapshot $track): array => [
             'kind' => $track->streamKind->value,

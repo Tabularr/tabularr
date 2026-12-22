@@ -103,6 +103,25 @@ final class TrackIssueAnalysisDatabaseTest extends ControllerDatabaseTest
         self::assertStringNotContainsString('forced_cue_ratio', $response->getBody());
     }
 
+    /**
+     * A language Tabularr does not know, typed into a track of the dialog, is a problem of that
+     * track, so the dialog's checks keep running and name it, rather than the whole check answering
+     * 400 and the dialog saying its checks are unavailable. Apply cannot start such an edit, because
+     * the launch refuses it, so the problem is an error.
+     */
+    public function testALanguageTabularrDoesNotKnowIsAProblemOfItsOwn(): void
+    {
+        $response = $this->service(TrackEditorController::class)->editTracksIssues(new Request('POST', '/', body: [
+            'issue_request' => json_encode(['revision' => 3, 'plan' => $this->plan('frzu')], JSON_THROW_ON_ERROR),
+        ]));
+        $report = $this->service(TrackIssueRefreshService::class)->evaluate($this->plan('frzu'))->getValue();
+        $unknown = array_values(array_filter($report->issues, static fn($issue): bool => $issue->code->value === 'language_not_known'));
+
+        self::assertSame([200, 1, 'Tabularr does not know the language "frzu". Enter a language code, such as en or eng, or choose one with the Pick language button.', 'error'], [
+            $response->getStatusCode(), count($unknown), $unknown[0]->message ?? null, ($unknown[0] ?? null)?->code->severity()->value,
+        ]);
+    }
+
     public function testAnalyzeValidatesEverySourceBeforeStartingAnyExtraction(): void
     {
         $plan = $this->plan();
