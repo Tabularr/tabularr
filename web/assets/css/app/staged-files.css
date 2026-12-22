@@ -875,35 +875,40 @@
 
 /*
  * A black screen or a nearly black screen on the stretch strip carries its name inside its box: on
- * one line where the box is wide enough, on two where it is narrower, and none where neither fits.
- * The box is the container, so its own width decides at every window width, and the thresholds are
- * in the label's own em: the width of its longest line at that size, measured in the browser at
- * 12 pixels as "Black Screen" 6.0em, "Screen" 3.2em, "Nearly Black Screen" 9.3em, and "Nearly
- * Black" 5.9em, with 0.3em of room on each side.
+ * one line where the label has room, on two where it has less, and none where neither fits. The
+ * label is the whole box, or the wider side of it where the selected mark's line runs through the
+ * box, so the line never crosses the name. The label is the container, so its own width decides at
+ * every window width, and the thresholds are in the label's own em: the width of its longest line at
+ * that size, measured in the browser at 12 pixels as "Black Screen" 6.0em, "Screen" 3.2em, "Nearly
+ * Black Screen" 9.3em, and "Nearly Black" 5.9em, with 0.1em of room on each side, so a 3.2 second
+ * black screen cut at its middle holds "Black" and "Screen" beside the line in the dialog's
+ * narrowest layout.
  */
 .tla-stretch :is(.tla-black, .tla-faint) {
-    container: tla-box / inline-size;
     font-size: var(--text-caption);
 }
 
 .tla-box-label {
+    position: absolute;
+    inset: 0;
+    container: tla-box / inline-size;
+}
+
+.tla-box-label__text {
     display: none;
 }
 
-.tla-box-label > span {
+.tla-box-label__text > span {
     white-space: nowrap;
 }
 
-.tla-black .tla-box-label {
+.tla-black .tla-box-label__text,
+.tla-faint .tla-box-label__text {
     color: var(--bg-deeper);
 }
 
-.tla-faint .tla-box-label {
-    color: var(--bg-deeper);
-}
-
-@container tla-box (width >= 3.8em) {
-    .tla-black .tla-box-label {
+@container tla-box (width >= 3.4em) {
+    .tla-black .tla-box-label__text {
         position: absolute;
         inset: 0;
         display: flex;
@@ -916,15 +921,15 @@
     }
 }
 
-@container tla-box (width >= 6.7em) {
-    .tla-black .tla-box-label {
+@container tla-box (width >= 6.2em) {
+    .tla-black .tla-box-label__text {
         flex-direction: row;
         gap: 0.3em;
     }
 }
 
-@container tla-box (width >= 6.5em) {
-    .tla-faint .tla-box-label {
+@container tla-box (width >= 6.1em) {
+    .tla-faint .tla-box-label__text {
         position: absolute;
         inset: 0;
         display: flex;
@@ -937,8 +942,8 @@
     }
 }
 
-@container tla-box (width >= 10em) {
-    .tla-faint .tla-box-label {
+@container tla-box (width >= 9.5em) {
+    .tla-faint .tla-box-label__text {
         flex-direction: row;
         gap: 0.3em;
     }

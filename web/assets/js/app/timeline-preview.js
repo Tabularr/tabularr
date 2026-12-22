@@ -10,6 +10,19 @@
  * dialog's playhead, and a seek the dialog asks for moves the seek bar, so the two follow each other.
  * Destroying it ends its stream, as closing the full player does.
  *
+ * The dialog counts its times from the start of the video stream, as the split does, while the
+ * browser counts from the start of the file, which is the earliest start of any of its tracks. In a
+ * file whose video starts after its sound, such as an MP4 whose video starts 21 milliseconds late,
+ * the same time would show the frame before the part's first, so the preview adds how far after the
+ * file's start the video starts, which the keyframes' answer gives, to every time it is sent to and
+ * takes it off every time it hands back. A browser shows the frame whose time span holds the time it
+ * is sent to, while the split starts a part on the first frame at or after its cut, counting a frame
+ * that starts half a thousandth before the cut as at it. So the preview is sent one frame less 0.55
+ * thousandths of a second past the time, which lies in that first frame wherever the time falls
+ * within a frame, by the length of a frame the keyframes' answer gives too. In such an MP4 cut at
+ * 1:00.22 the preview showed frame 1505 by the video's start alone, and the part starts on frame
+ * 1506, at 1:00.24.
+ *
  * A stream that copies the video can only start a segment at a keyframe, so a seek may show a frame
  * other than the one asked for. After each seek the preview reads the time of the frame it shows and
  * hands it to the dialog, which tells the person when that frame is far from the playhead.
@@ -67,6 +80,20 @@ export function createTimelinePreview(host, play, startSeconds, events) {
     let frameCall = 0;
     /** The time of a seek the dialog asked for and the player has not finished, which is no seek of the person's. */
     let asked = /** @type {number|null} */ (null);
+    /** The browser's time the dialog last sent the preview to, where a seek the player ends again is the dialog's too. */
+    let sent = /** @type {number|null} */ (null);
+    /** How far after the start of the file its video starts, in seconds. */
+    let videoStart = 0;
+    /** The length of one frame, in seconds, or 0 while it is not known. */
+    let frameSeconds = 0;
+
+    /**
+     * @param {number} seconds a time of the dialog's, from the start of the video
+     * @returns {number} the browser's time inside the first frame at or after it
+     */
+    const toPlayer = (seconds) => Math.max(0, Math.round((seconds + videoStart + (frameSeconds > 0 ? frameSeconds - 0.00055 : 0)) * 1e6) / 1e6);
+    /** @param {number} seconds a time of the browser's @returns {number} the dialog's time of it, to the microsecond */
+    const fromPlayer = (seconds) => Math.round((seconds - videoStart) * 1e6) / 1e6;
 
     /** Stops waiting for the frame of an earlier seek, so its answer never lands on a later one. */
     const stopFrameRead = () => {
@@ -91,7 +118,7 @@ export function createTimelinePreview(host, play, startSeconds, events) {
             }
             told = true;
             stopFrameRead();
-            events.onShown(seconds, kind);
+            events.onShown(fromPlayer(seconds), kind);
         };
         // The frame's own time comes with the next frame the browser draws, which a seek makes
         // it draw. A browser that does not say falls back to where the video stands.
@@ -131,6 +158,7 @@ export function createTimelinePreview(host, play, startSeconds, events) {
         const fileId = source.staged ? null : Number(info?.media_file_id ?? source.fileId);
         const fileBase = source.staged ? source.fileBase : `/ui/files/${fileId}`;
         kind = playback.canDirectPlay ? "direct" : (playback.videoCodecParam === "" ? "copy" : "encode");
+        sent = toPlayer(wanted);
         player = mountVideoPlayer(host, {
             mediaFileId: fileId,
             fileBase,
@@ -138,7 +166,7 @@ export function createTimelinePreview(host, play, startSeconds, events) {
             canDirectPlay: playback.canDirectPlay,
             videoCodecParam: playback.videoCodecParam,
             audioIndex: playback.audioIndex,
-            startSeconds: wanted,
+            startSeconds: sent,
             subtitles: [],
             autoplay: false,
         });
@@ -150,14 +178,16 @@ export function createTimelinePreview(host, play, startSeconds, events) {
         });
         // The playhead stops where the picture stopped, which the last time update while it played is short of.
         video.addEventListener("pause", () => {
-            events.onTime(video.currentTime);
+            events.onTime(fromPlayer(video.currentTime));
         });
         // A seek the person makes on the player's own seek bar moves the playhead there. One the dialog
         // asked for leaves the playhead where the dialog put it, which a stream that copies the video can
         // show a keyframe away from.
         video.addEventListener("seeked", () => {
-            if (asked === null) {
-                events.onTime(video.currentTime);
+            // The player can end one seek twice, as it puts the video where it opens, so a seek that
+            // ends where the dialog last sent it is the dialog's too.
+            if (asked === null && (sent === null || Math.abs(video.currentTime - sent) > 0.002)) {
+                events.onTime(fromPlayer(video.currentTime));
             }
             asked = null;
             readShownFrame();
@@ -165,7 +195,7 @@ export function createTimelinePreview(host, play, startSeconds, events) {
         video.addEventListener("loadeddata", readShownFrame, {once: true});
         player.onTimeUpdate((seconds) => {
             if (player?.isPlaying()) {
-                events.onTime(seconds);
+                events.onTime(fromPlayer(seconds));
             }
         });
     };
@@ -177,7 +207,28 @@ export function createTimelinePreview(host, play, startSeconds, events) {
             wanted = Math.max(0, seconds);
             if (player) {
                 asked = wanted;
-                player.seek(wanted);
+                sent = toPlayer(wanted);
+                player.seek(sent);
+            }
+        },
+        /**
+         * Sets how far after the start of the file its video starts and the length of one of its
+         * frames, and puts the preview where the dialog wants it by them.
+         * @param {number} seconds
+         * @param {number} frame
+         */
+        setVideoStart(seconds, frame) {
+            const start = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+            const length = Number.isFinite(frame) && frame > 0 ? frame : 0;
+            if (start === videoStart && length === frameSeconds) {
+                return;
+            }
+            videoStart = start;
+            frameSeconds = length;
+            if (player) {
+                asked = wanted;
+                sent = toPlayer(wanted);
+                player.seek(sent);
             }
         },
         /** Ends the preview's stream and takes the player away. It runs once. */

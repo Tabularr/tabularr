@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Splitting;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TransferOptions;
@@ -72,7 +73,7 @@ class ExactCutter
             return $facts;
         }
         ['stream' => $stream, 'sideData' => $sideData, 'formatStart' => $formatStart] = $facts->getValue();
-        $refusal = ExactCutEncoder::refusal($stream) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''));
+        $refusal = ExactCutEncoder::refusal($stream, $sideData) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
         if ($refusal !== null) {
             return Result::successWithObject(ExactCutPlan::refused($refusal), '', LogLevel::Debug);
         }
@@ -107,9 +108,9 @@ class ExactCutter
         if ($facts->isFailure()) {
             return null;
         }
-        $stream = $facts->getValue()['stream'];
+        ['stream' => $stream, 'sideData' => $sideData] = $facts->getValue();
 
-        return ExactCutEncoder::refusal($stream) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''));
+        return ExactCutEncoder::refusal($stream, $sideData) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
     }
 
     /**
@@ -213,6 +214,16 @@ class ExactCutter
         if (Cast::toString($plan->stream['codec_tag_string'] ?? '') === 'hvc1') {
             $command = $command->with('-tag:v', 'hvc1');
         }
+        // The pieces keep Dolby Vision's metadata in every frame, but a transport stream drops the
+        // configuration record a player reads to show Dolby Vision, so the dovi_rpu filter writes it
+        // again from the stream, leaving each frame's metadata as it is, and FFmpeg writes it into an
+        // MP4 only when told to, as a lab guest measured.
+        if (ExactCutEncoder::dolbyVisionProfile($plan->sideData) !== null) {
+            $command = $command->with('-bsf:v', 'dovi_rpu=compression=none');
+            if (in_array(strtolower(FileExtension::of($output)), ['mp4', 'm4v', 'mov'], true)) {
+                $command = $command->with('-strict', 'unofficial');
+            }
+        }
 
         // The part ends at the next cut, measured on the output's own times, which start at the cut.
         // An input's length counted from a seek with the times kept was not kept to: a part between
@@ -227,13 +238,14 @@ class ExactCutter
     /**
      * Why the FFmpeg Tabularr runs cannot cut exactly, as the end of a sentence, or null when it
      * can: it needs the `noise` and `setts` bitstream filters, the `concatf` protocol, and the
-     * encoder of the file's codec. The answer is kept for the FFmpeg it came from.
+     * encoder of the file's codec, and for Dolby Vision, with `$dolbyVision`, a libx265 that writes
+     * it and the `dovi_rpu` filter, as FFmpeg 7.1 has. The answer is kept for the FFmpeg it came from.
      */
-    private function unsupported(string $codec): ?string
+    private function unsupported(string $codec, bool $dolbyVision = false): ?string
     {
         $encoder = $codec === 'hevc' ? 'libx265' : 'libx264';
         $probe = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-hide_banner');
-        $key = $probe->render() . ' ' . $encoder;
+        $key = $probe->render() . ' ' . $encoder . ($dolbyVision ? ' dolby-vision' : '');
         if (!array_key_exists($key, $this->support)) {
             $have = static function (string $output, string $name): bool {
                 return preg_match('/^\s*(?:[A-Z.]{6}\s+)?' . preg_quote($name, '/') . '\b/m', $output) === 1;
@@ -244,6 +256,8 @@ class ExactCutter
             $this->support[$key] = match (true) {
                 !$have($bsfs, 'noise') || !$have($bsfs, 'setts') || !$have($protocols, 'concatf') => 'because the FFmpeg Tabularr runs cannot join re-encoded video to copied video, which FFmpeg 7.1 can',
                 !$have($encoders, $encoder) => sprintf('because the FFmpeg Tabularr runs has no %s encoder, %s', ExactCutEncoder::CODECS[$codec] ?? $codec, $encoder),
+                $dolbyVision && (!$have($bsfs, 'dovi_rpu') || !str_contains($this->listed($probe->with('-h', 'encoder=' . $encoder)), '-dolbyvision'))
+                    => 'because the FFmpeg Tabularr runs cannot keep the Dolby Vision metadata of this file in the seconds it re-encodes, which FFmpeg 7.1 can',
                 default => null,
             };
         }

@@ -67,4 +67,62 @@ final class ExactCutEncoderTest extends TestCase
             ExactCutEncoder::refusal(['codec_name' => 'hevc', 'profile' => 'Rext']),
         );
     }
+
+    /**
+     * Dolby Vision profile 8 has an HDR10, SDR, or HLG picture beneath its metadata, which libx265
+     * re-encodes with the metadata of each frame when FFmpeg is told to, and x265 takes Dolby Vision
+     * only with a buffer and a rate set, here the most the stream's level allows on the Main tier.
+     */
+    public function testDolbyVisionProfile8IsReencodedWithTheMetadataOfEachFrameAndTheLevelsBuffer(): void
+    {
+        $stream = ['codec_name' => 'hevc', 'profile' => 'Main 10', 'level' => 153, 'pix_fmt' => 'yuv420p10le'];
+
+        $arguments = ExactCutEncoder::arguments($stream, self::dolbyVision(8, 1), 55);
+
+        self::assertNull(ExactCutEncoder::refusal($stream, self::dolbyVision(8, 1)));
+        self::assertSame('1', $arguments[array_search('-dolbyvision', $arguments, true) + 1]);
+        self::assertStringContainsString(':vbv-maxrate=40000:vbv-bufsize=40000', $arguments[array_search('-x265-params', $arguments, true) + 1]);
+        self::assertNotContains('-dolbyvision', ExactCutEncoder::arguments($stream, [], 55));
+    }
+
+    /**
+     * A profile 5 file has no HDR10 picture beneath its metadata, so a profile FFmpeg cannot set for
+     * the re-encode would show those seconds in the wrong colors, and a profile 7 file has an
+     * enhancement layer a re-encode of the base layer cannot hold, so each keeps the keyframe cut.
+     * HDR10+ metadata reaches the re-encode by no option of FFmpeg 7.1, so its file keeps it too.
+     */
+    public function testDolbyVisionProfile5And7AndHdr10PlusKeepTheCutACopyMakesAndSayWhy(): void
+    {
+        $stream = ['codec_name' => 'hevc', 'profile' => 'Main 10'];
+
+        self::assertSame(
+            'because the video of this file is Dolby Vision profile 5, whose colors ' . NameMark::of('Exact Cuts') . ' cannot keep in the seconds it re-encodes',
+            ExactCutEncoder::refusal($stream, self::dolbyVision(5, 0)),
+        );
+        self::assertSame(
+            'because the video of this file is Dolby Vision profile 7, whose enhancement layer ' . NameMark::of('Exact Cuts') . ' cannot keep in the seconds it re-encodes',
+            ExactCutEncoder::refusal($stream, self::dolbyVision(7, 6, true)),
+        );
+        self::assertSame(
+            'because the video of this file is Dolby Vision profile 4, which ' . NameMark::of('Exact Cuts') . ' does not re-encode',
+            ExactCutEncoder::refusal($stream, self::dolbyVision(4, 2)),
+        );
+        self::assertSame(
+            'because ' . NameMark::of('Exact Cuts') . ' cannot keep the HDR10+ metadata of this file in the seconds it re-encodes',
+            ExactCutEncoder::refusal($stream, ['HDR Dynamic Metadata SMPTE2094-40 (HDR10+)' => ['side_data_type' => 'HDR Dynamic Metadata SMPTE2094-40 (HDR10+)', 'application version' => 1]]),
+        );
+    }
+
+    /**
+     * The Dolby Vision configuration record as ffprobe reports it in a stream's side data.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private static function dolbyVision(int $profile, int $compatibility, bool $enhancementLayer = false): array
+    {
+        return ['DOVI configuration record' => [
+            'side_data_type' => 'DOVI configuration record', 'dv_profile' => $profile, 'dv_level' => 6, 'rpu_present_flag' => 1,
+            'el_present_flag' => $enhancementLayer ? 1 : 0, 'bl_present_flag' => 1, 'dv_bl_signal_compatibility_id' => $compatibility,
+        ]];
+    }
 }

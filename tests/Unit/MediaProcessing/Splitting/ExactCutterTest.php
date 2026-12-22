@@ -9,6 +9,7 @@ use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Splitting\ExactCutEncoder;
 use App\MediaProcessing\Splitting\ExactCutPlan;
 use App\MediaProcessing\Splitting\ExactCutPoint;
 use App\MediaProcessing\Splitting\ExactCutter;
@@ -142,6 +143,62 @@ final class ExactCutterTest extends TestCase
 
         $this->listing = "noise\nsetts\n concatf\n V....D libx264 H.264\n V....D libx265 H.265\n";
         self::assertNull($this->cutter($ffprobe)->refusal('/media/Show.mkv'));
+    }
+
+    /**
+     * A part of a Dolby Vision file takes its video from transport stream pieces, which keep the
+     * metadata in every frame and drop the configuration record a player reads to show Dolby Vision,
+     * as a lab guest measured, so FFmpeg's dovi_rpu filter writes the record again, with each frame's
+     * metadata as it is, and an MP4 is written with the box that holds it, which FFmpeg writes only
+     * when told to.
+     */
+    public function testAPartOfADolbyVisionFileGetsItsConfigurationRecordBack(): void
+    {
+        $plan = new ExactCutPlan(
+            ['index' => 0, 'codec_name' => 'hevc', 'profile' => 'Main 10', 'codec_tag_string' => 'hvc1'],
+            [ExactCutEncoder::DOLBY_VISION => ['dv_profile' => 8, 'dv_bl_signal_compatibility_id' => 1]],
+            0.0,
+            0.0,
+            [new ExactCutPoint(60.24, 62.4, 54, 60.24, 0)],
+        );
+        $streams = [['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'audio']];
+
+        $mkv = $this->cutter()->partCommand('/media/Show.mkv', $plan, 0, null, $streams, '/tmp/pieces.txt', '/tmp/part.mkv')->argv();
+        $mp4 = $this->cutter()->partCommand('/media/Show.mp4', $plan, 0, null, $streams, '/tmp/pieces.txt', '/tmp/.part.mp4.tabularr-part')->argv();
+        $plain = $this->cutter()->partCommand('/media/Show.mkv', $this->plan(), 0, null, $streams, '/tmp/pieces.txt', '/tmp/part.mkv')->argv();
+
+        self::assertSame('dovi_rpu=compression=none', $mkv[array_search('-bsf:v', $mkv, true) + 1]);
+        self::assertNotContains('-strict', $mkv);
+        self::assertSame('unofficial', $mp4[array_search('-strict', $mp4, true) + 1]);
+        self::assertNotContains('-bsf:v', $plain);
+    }
+
+    /**
+     * A Dolby Vision file needs an FFmpeg whose libx265 writes Dolby Vision and which has the
+     * dovi_rpu filter, and a profile 5 file keeps the keyframe cut whatever the FFmpeg.
+     */
+    public function testADolbyVisionFileNeedsAnFfmpegThatKeepsItsMetadata(): void
+    {
+        $ffprobe = self::createStub(FfprobeClient::class);
+        $sideData = [ExactCutEncoder::DOLBY_VISION => ['dv_profile' => 8, 'dv_bl_signal_compatibility_id' => 1]];
+        $ffprobe->method('videoFacts')->willReturnCallback(static function () use (&$sideData): Result {
+            return Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main 10'], 'sideData' => $sideData, 'formatStart' => 0.0]);
+        });
+        $this->listing = "noise\nsetts\n concatf\n V....D libx265 H.265\n";
+        self::assertSame(
+            'because the FFmpeg Tabularr runs cannot keep the Dolby Vision metadata of this file in the seconds it re-encodes, which FFmpeg 7.1 can',
+            $this->cutter($ffprobe)->refusal('/media/Show.mkv'),
+        );
+
+        $this->listing = "noise\nsetts\ndovi_rpu\n concatf\n V....D libx265 H.265\n  -dolbyvision       <boolean>    E..V....... Enable Dolby Vision RPU coding (default auto)\n";
+        self::assertNull($this->cutter($ffprobe)->refusal('/media/Show.mkv'));
+
+        $sideData = [ExactCutEncoder::DOLBY_VISION => ['dv_profile' => 5, 'dv_bl_signal_compatibility_id' => 0]];
+        self::assertStringContainsString('Dolby Vision profile 5', (string) $this->cutter($ffprobe)->refusal('/media/Show.mkv'));
+        // The split's own plan reads the side data the same way, so a profile 5 file is planned on keyframes.
+        $planned = $this->cutter($ffprobe)->plan('/media/Show.mkv', [60.2]);
+        self::assertTrue($planned->isSuccess());
+        self::assertStringContainsString('Dolby Vision profile 5', (string) $planned->getValue()->refusal);
     }
 
     /** @return list<string> The command whose output ends in `$ending`. */

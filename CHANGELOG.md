@@ -121,6 +121,13 @@ All notable changes to this project are documented here. The format follows
   a cut snaps to a keyframe, and the callout says where a snap moved it. A legend under the strips
   names each mark with a sample of it, and the preview plays with the player's own controls inside
   the video, whose seek bar follows the blue playhead.
+- **Tasks — Exact Cuts keeps Dolby Vision in the seconds it re-encodes.** In a Dolby Vision profile
+  8 file, whose metadata lies over an HDR10, SDR, or HLG picture, each re-encoded frame keeps the
+  Dolby Vision metadata of the frame it replaces, and each part keeps the Dolby Vision record a
+  player reads, which a part of such a file lost before, so the whole part played as plain HDR10. A
+  profile 5 file, which has no HDR10 picture beneath its metadata, a profile 7 file, whose
+  enhancement layer a re-encode cannot hold, and a file with HDR10+ metadata, which FFmpeg passes
+  to no encoder, are cut on keyframes, with the reason on their row.
 
 - **UI — Set Episode Order for one series has Dry Run.** The dialog that a series' card
   under Episode Matching opens, and the one Edit Options opens again from a dry run of one series,
@@ -1796,6 +1803,22 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — Trim at the Joins keeps a stretch that starts after the joined file's last keyframe.**
+  With Exact Cuts off, a stretch kept that starts after the last keyframe now starts on that
+  keyframe, which keeps a little more, because a copy can only start on a keyframe and none follows
+  the mark. The run used to fail its own length check and leave the join as it was, or, when the
+  stretch was shorter than its tolerance, leave the stretch out. A stretch kept that ends after the
+  last keyframe runs on to the end of the file, and the joined file's row says which stretch moved.
+- **UI — The timeline dialog's preview shows the first picture of the part.** In Adjust Cuts, Choose
+  Where to Cut, and Trim at the Joins, the preview at a cut showed the frame before the part's first,
+  because the browser shows the frame that holds the time it is sent to and counts from the start of
+  the file, while the dialog counts from the start of the video, as in an MP4 whose video starts 21
+  milliseconds after its sound. It now goes to the first frame at or after the time, counted from the
+  start of the video.
+- **UI — The name of a black screen stands beside the cut on the stretch strip.** A cut inside a black
+  screen, as the split puts it by default, ran its line through the "Black Screen" written in the box.
+  The name now takes the wider side of the box, on one line or two as that side has room.
 
 - **Tasks — A canceled run whose every file was skipped counts the files it went through.** Cancel
   ends a task worker by its signal, which writes the tally the run held, but a skipped file never

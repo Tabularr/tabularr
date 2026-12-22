@@ -317,6 +317,8 @@ final class PartJoinerTest extends TestCase
         $ffprobe->method('chapters')->willReturn(Result::successWithArray([['start' => 0.0, 'title' => 'From ffprobe']]));
         $ffprobe->method('streamData')->willReturn(Result::successWithArray([['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'audio']]));
         $ffprobe->method('keyframeTimes')->willReturn(Result::successWithArray(['times' => [0.0, 4.0, 8.0, 12.0], 'frame' => 0.04]));
+        // The packets from the keyframe before a time, in decoding order, which name the last keyframe before it.
+        $ffprobe->method('videoPackets')->willReturn(Result::successWithArray(['start' => 0.0, 'frame' => 0.04, 'packets' => [[8.0, true], [12.0, true], [12.12, false], [12.04, false]]]));
         $tracks = self::createStub(MkvSourceTracks::class);
         $tracks->method('options')->willReturnCallback(fn(): Result => $this->tracksCanBeRead ? Result::successWithArray($this->options) : Result::commandFailure('unreadable'));
         $tracks->method('labeled')->willReturnCallback(fn(string $path, array $identified): Result => $this->tracksCanBeRead ? Result::successWithArray($identified) : Result::commandFailure('unreadable'));
@@ -416,6 +418,52 @@ final class PartJoinerTest extends TestCase
         self::assertStringContainsString('-stretch1.mkv', $append[0][7]);
         self::assertFalse(in_array('--split', array_merge(...$this->commands), true), 'mkvmerge cut nothing on keyframes');
         self::assertFileDoesNotExist($joined->tempPath);
+    }
+
+    /**
+     * A stretch kept that starts after the joined file's last keyframe starts on that keyframe, which
+     * keeps a little more, because mkvmerge starts a part only on a keyframe and none follows the mark.
+     * The trim then passes its own length check, and the join's row says where the stretch starts.
+     */
+    public function testAStretchKeptAfterTheLastKeyframeStartsOnTheLastKeyframeBeforeIt(): void
+    {
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+        $this->lengths['output'] = 14.05;
+
+        $result = $this->joiner()->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[5000, 13300]]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([[0.0, 8.0], [12.0, 18.05]], $result->getValue()->kept);
+        $split = array_values(array_filter($this->commands, static fn(array $arguments): bool => in_array('--split', $arguments, true)));
+        self::assertSame('parts:0ms-8000ms,+12000ms-18050ms', $split[0][3] ?? '');
+        self::assertSame('The stretch kept from 0:13.3 starts 1.3 seconds earlier, on the last keyframe before it, because no keyframe follows it.', $result->getValue()->trimNote);
+    }
+
+    /**
+     * A stretch kept that ends after the last keyframe runs on to the end of the file, as mkvmerge cuts
+     * it, so a stretch kept after it is part of the same one and the stretch between them stays.
+     */
+    public function testAStretchKeptThatEndsAfterTheLastKeyframeRunsToTheEnd(): void
+    {
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+        $this->lengths['output'] = 18.05;
+
+        $result = $this->joiner()->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[1000, 2000], [13300, 15000]]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([[0.0, 4.0], [4.0, 18.05]], $result->getValue()->kept);
+        self::assertSame('The stretch kept up to 0:13.3 runs on to the end of the file, because no keyframe follows it.', $result->getValue()->trimNote);
+
+        // The last stretch kept runs on to the end too, where mkvmerge ends it, when the stretch cut out
+        // after it starts after the last keyframe.
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+        $result = $this->joiner()->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[13300, 18050]]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([[0.0, 18.05]], $result->getValue()->kept);
     }
 
     /** A file Exact Cuts does not cut is cut on keyframes as without it, and the join says why. */
