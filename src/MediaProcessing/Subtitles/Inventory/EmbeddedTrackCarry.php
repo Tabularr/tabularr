@@ -12,11 +12,10 @@ use App\MediaInfo\Models\MediaInfoText;
  * tracks of both versions, how the video changed, and what the task reports it did.
  *
  * Every new track that holds an old one, as {@see EmbeddedTrackLineage} pairs them, keeps its
- * check when the task kept the timing, unless the task retimed it. A retime puts it back on the
- * list, a sync in Edit Subtitles included, because only a person marks a track as checked. A cut
- * or a video from outside puts every paired track back on the list. A new track that no old
- * track explains takes the check of the file it came from, as {@see sidecarsOf()} finds it, and
- * is otherwise a new subtitle. See docs/SUBTITLE_MANAGER.md "Checked subtitle tracks".
+ * state after Tabularr's own work, a retime and a cut included, and a video from outside puts every
+ * paired track that was checked back on the list. A new track that no old track explains takes the
+ * state of the file it came from, as {@see sidecarsOf()} finds it, and is otherwise a track the
+ * page never held. See docs/SUBTITLE_MANAGER.md "Checked subtitle tracks".
  */
 final class EmbeddedTrackCarry
 {
@@ -76,6 +75,21 @@ final class EmbeddedTrackCarry
         $pairs = EmbeddedTrackLineage::pair($before, $after);
 
         return array_values(array_filter(array_keys($before), static fn(int $index): bool => !isset($pairs[$index])));
+    }
+
+    /**
+     * The path of the embedded file each of the last tracks came from, when the old video's tracks
+     * are unknown. A new track the page holds a row of is one the video had before, so it is never
+     * one of them.
+     *
+     * @param array<int, MediaInfoText> $after
+     * @param array<int, int> $pairs each new track's index that a row of the page follows
+     * @param list<EmbeddedSidecar> $sidecars
+     * @return array<int, string>
+     */
+    public static function embeddedLast(array $after, array $pairs, array $sidecars): array
+    {
+        return $sidecars === [] ? [] : self::sidecarsOf(array_slice($after, -count($sidecars), null, true), $pairs, $sidecars);
     }
 
     /**

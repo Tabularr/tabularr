@@ -152,11 +152,13 @@ Each part's piece goes where the original's subtitle was. A subtitle in a `Subs`
 | MicroDVD (`.sub` with no `.idx` beside it), and any other format | It cannot move the times of the format, so it treats the file like the original video: the file goes to the trash whole with the original, and no part gets it. The split waits in *Staged Files* for a check whatever *Finished Output* says, and the row says which file goes and why. |
 | A text file with none of the cue times above | It goes to the trash whole too, and the split waits for a check. |
 
-Each part's subtitle file arrives on the {page:NewSubtitles} page the way the original's row stood:
+Each part's subtitle file stands on the {page:NewSubtitles} page the way the original's row stood:
 
-- A subtitle you marked as checked waits for a check again, because its cue times moved.
+- A subtitle that waited for a check waits in each part, and one you marked as checked is checked in each part.
 - An ignored subtitle stays ignored.
-- A subtitle the page never listed is listed as new when its language is one you list.
+- A subtitle the page never listed stays off it. The subtitle tracks inside the parts follow the same rules.
+
+*Staged Files* is where you check that the subtitles were cut right, before you accept the split.
 
 ### Undo
 

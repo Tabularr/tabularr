@@ -778,6 +778,16 @@ All notable changes to this project are documented here. The format follows
   the screen when the panel above it closes. A teal line runs down the left side of the open row and
   its panel, and a gap below the panel shows where it ends, so you see which file a panel is about.
   A checked row keeps its own look while it is open.
+- **UI — New Subtitles lists only the subtitles that arrive from outside Tabularr.** A split listed
+  the subtitle track inside each part with the alert Video cut, though List Embedded Subtitles was
+  off, and an extracted subtitle, a subtitle file a task wrote, and a track a task added were listed
+  too. Nothing Tabularr itself writes or changes joins the page now, whatever its settings say, and
+  you check that work in Staged Files or in Edit Subtitles. A subtitle that waits still waits after
+  Tabularr splits, joins, syncs, fixes, or embeds it, one you marked as checked stays checked, and an
+  ignored one stays ignored, so the alerts Video cut and Timing changed are gone. Only a change from
+  outside Tabularr puts a checked subtitle back. The page and its count in the top bar also leave out
+  the subtitles an earlier version listed that were only Tabularr's own work, where the database can
+  tell, and a subtitle your own script task brings says From a script.
 - **Performance — Days TMDB cannot list cost one request a title, not one a day.** When TMDB lists
   too many changes on a day to read them all, Get Recent Changes from Metadata Providers fetches each
   of your movies again once, because a movie costs TMDB one request either way, and asks each series

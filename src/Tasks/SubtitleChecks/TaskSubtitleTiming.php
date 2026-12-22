@@ -8,35 +8,35 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleRewrite;
 use App\MediaProcessing\Subtitles\Checks\VideoRewrite;
 
 /**
- * What each task that writes files does to the timing of the videos and subtitle files it
- * rewrites, which decides whether a subtitle check carries to the new file.
+ * What each built-in task that writes files does to the timing of the videos it rewrites, which
+ * decides whether the subtitles of the video are read again, and which tasks are Tabularr's own.
  *
- * A task is named by its class's short name. A task on neither list, such as a script task,
- * is taken to change the timing, so its subtitles wait for a check again, because a person
- * asked to look again loses a minute and a check kept wrongly hides a subtitle out of sync.
- * `TaskSubtitleTimingTest` holds every built-in task that writes files to one side.
+ * A task is named by its class's short name. A task on neither list is a person's script task,
+ * whose files come from outside Tabularr, so what it writes is listed on New Subtitles and what it
+ * changes puts a checked subtitle back. `TaskSubtitleTimingTest` holds every built-in task that
+ * writes files to one side, so none is taken for a script.
  */
 final class TaskSubtitleTiming
 {
     /**
-     * The tasks that keep the timing of everything they rewrite: a remux, a header edit, a
-     * conversion that copies the streams, a change of tracks or names, and a cleaning that
-     * only removes lines or changes their text.
+     * The tasks that keep the timing of every video they rewrite: a remux, a header edit, a
+     * conversion that copies the streams, a change of tracks or names, and every task that writes
+     * subtitles, whatever it does to their lines.
      *
      * @var list<string>
      */
     public const array TIMING_KEPT = [
         'AcceptStagedOutput', 'AddAc3TrackFromDtsOrTrueHd', 'AddBlankForcedSubtitleTracks', 'AddSrtTrackFromAssOrVtt', 'AddSrtTrackFromImageBasedSubtitles', 'AddStereoAacTrack', 'MarkCommentaryTracks', 'SetUndeterminedAudioLanguages', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles',
         'ConvertAssToSrt', 'ConvertDolbyVisionProfile7To81', 'AddSrtFilesFromImageBasedSubtitles', 'ConvertImageBasedSubtitlesToSrtFiles', 'ConvertImageBasedSubtitlesToSrtTracks', 'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CopyFiles',
-        'CoverBurnedInSubtitles', 'DeleteTitle', 'EditEmbeddedSubtitles', 'EditSubtitleTracksInStagedFiles', 'EditTracks', 'EmbedCoverArtInMusicFiles', 'EmbedSubtitles', 'ExportArtwork', 'ExtractAudio',
-        'ExtractSubtitles', 'ExtractVideo', 'FixAssSubtitlePlayback', 'FixEmbeddedSubtitles', 'FixIncompatibleAac',
+        'CoverBurnedInSubtitles', 'DeleteTitle', 'EditEmbeddedSubtitles', 'EditSubtitleFiles', 'EditSubtitleTracksInStagedFiles', 'EditTracks', 'EmbedCoverArtInMusicFiles', 'EmbedSubtitles', 'ExportArtwork', 'ExtractAudio',
+        'ExtractSubtitles', 'ExtractVideo', 'FixAssSubtitlePlayback', 'FixEmbeddedSubtitles', 'FixIncompatibleAac', 'FixSubtitleFiles',
         'FixIsStreamable', 'ImportFiles', 'MoveEpisodesIntoSeasonFolders', 'MoveFiles', 'MoveToTrash', 'NameTracksFromMediaInfo', 'RebuildFrameCountMetadata',
         'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt', 'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks', 'RemoveDolbyVisionLayer',
         'RemoveEmptyTitleFolders', 'RemoveImageTracks', 'RemoveNonEnglishAudio', 'RemoveNonEnglishSubtitles', 'RemovePlexmatchFiles', 'RemoveReleaseLeftoverFiles',
         'RemoveSubtitleTracks', 'RenameFiles', 'RenameFilesInMediaManager', 'RenameFromMediaInfo', 'RenameFromTemplate',
         'RenameSubtitles', 'RenameTemporaryEpisodeNames', 'RenameTitleFoldersFromTemplate', 'RenameToEpisodeOrder', 'RepairDurationMismatch',
         'RepairUnreadableContainers', 'Remux', 'SetFileTitlesFromMediaTitles', 'SetLanguagesOfUndeterminedSubtitleFiles',
-        'SetLanguagesOfUndeterminedSubtitleTracks', 'ShortenFilenames', 'StripSpecialCharacters', 'SyncEmbeddedSubtitles',
+        'SetLanguagesOfUndeterminedSubtitleTracks', 'ShortenFilenames', 'StripSpecialCharacters', 'SyncEmbeddedSubtitles', 'SyncSubtitleFiles',
         'SyncTitleFolderName', 'TrimSubtitlesToVideoDuration', 'UploadFiles', 'UploadSubtitles', 'WriteNfoFiles',
         'WritePlexmatchFiles', 'WriteReplayGainTags',
     ];
@@ -49,27 +49,28 @@ final class TaskSubtitleTiming
      */
     public const array VIDEO_TIMING_CHANGED = ['FixAudioDelay', 'JoinVideoParts', 'SplitMultiEpisodeFile'];
 
-    /**
-     * The tasks that change the timing of the cues of a subtitle file.
-     *
-     * @var list<string>
-     */
-    public const array SUBTITLE_TIMING_CHANGED = ['EditSubtitleFiles', 'FixSubtitleFiles', 'SyncSubtitleFiles'];
-
     /** What the task does to a video it rewrites. */
     public static function video(string $taskClass): VideoRewrite
     {
-        return in_array(self::shortName($taskClass), self::TIMING_KEPT, true) ? VideoRewrite::TimingKept : VideoRewrite::Cut;
+        return match (true) {
+            self::isScript($taskClass) => VideoRewrite::ByScript,
+            in_array(self::shortName($taskClass), self::VIDEO_TIMING_CHANGED, true) => VideoRewrite::Cut,
+            default => VideoRewrite::TimingKept,
+        };
     }
 
-    /**
-     * What the task does to a subtitle file it rewrites. A timing change started from Edit
-     * Subtitles changes the timing as one from the Task Picker does, so the subtitle waits for a
-     * person to mark it as checked, because the sync may be the first of several fixes it needs.
-     */
+    /** Who wrote a new version of a subtitle file, Tabularr itself or a person's script task. */
     public static function subtitle(string $taskClass): SubtitleRewrite
     {
-        return in_array(self::shortName($taskClass), self::TIMING_KEPT, true) ? SubtitleRewrite::TimingKept : SubtitleRewrite::TimingChanged;
+        return self::isScript($taskClass) ? SubtitleRewrite::ByScript : SubtitleRewrite::ByTabularr;
+    }
+
+    /** Whether the task is a person's script task, whose files come from outside Tabularr. */
+    public static function isScript(string $taskClass): bool
+    {
+        $short = self::shortName($taskClass);
+
+        return !in_array($short, self::TIMING_KEPT, true) && !in_array($short, self::VIDEO_TIMING_CHANGED, true);
     }
 
     /** The class's name without its namespace, which names a task in these lists. */

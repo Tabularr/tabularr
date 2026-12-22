@@ -19,7 +19,7 @@ It is the task behind *Delete and Blacklist* and *Ask Bazarr to Sync* on the [Ne
 
 *Delete and Blacklist* has Bazarr delete the subtitle file, keep the subtitle on its blacklist so it is never downloaded again, and search for another subtitle for the video. The row leaves the page once Bazarr deleted the file, and the subtitle Bazarr finds next arrives on the page as any download does.
 
-*Ask Bazarr to Sync* has Bazarr line the subtitle up with the sound of its video, as Bazarr's own sync does after a download when that is turned on. Bazarr sends Tabularr no call when a sync ends, so Tabularr keeps the subtitle as it was, waits for the sync, and compares the two itself. The row then says what the sync moved, such as "Bazarr's sync moved it 1.3 seconds later", and its *Compare* button shows every line before and after. The subtitle waits on the page again, because its timing changed.
+*Ask Bazarr to Sync* has Bazarr line the subtitle up with the sound of its video, as Bazarr's own sync does after a download when that is turned on. Bazarr sends Tabularr no call when a sync ends, so Tabularr keeps the subtitle as it was, waits for the sync, and compares the two itself. The row then says what the sync moved, such as "Bazarr's sync moved it 1.3 seconds later", and its *Compare* button shows every line before and after. The subtitle keeps the state it had, so one that waited still waits.
 
 ## How it works
 

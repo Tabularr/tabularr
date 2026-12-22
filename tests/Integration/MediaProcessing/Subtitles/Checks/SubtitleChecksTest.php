@@ -387,8 +387,8 @@ final class SubtitleChecksTest extends TestCase
         self::assertSame(0, $this->waiting());
     }
 
-    /** A task that cuts one version of a film leaves the checked subtitle of the other version alone. */
-    public function testACutOfOneVersionLeavesTheSubtitleOfTheOtherChecked(): void
+    /** A task that cuts one version of a film carries the check of its subtitle, and has the subtitle of the other version alone. */
+    public function testACutOfOneVersionCarriesTheCheckOfItsSubtitleAlone(): void
     {
         $this->video('Film (2001) - 1080p.mkv', 'the film in 1080p');
         $this->markRow($this->arrive($this->subtitle('Film (2001) - 1080p.en.srt', self::cues('Hello'))));
@@ -396,10 +396,11 @@ final class SubtitleChecksTest extends TestCase
         $this->markRow($this->arrive($this->subtitle('Film (2001) - 2160p.en.srt', self::cues('Hello again'))));
 
         $cut = $this->replaceAtPath($second, 'the film in 2160p, cut');
-        $reopened = self::assertSucceeded($this->checks()->videoRewritten($second, $cut, VideoRewrite::Cut));
+        $carried = self::assertSucceeded($this->checks()->videoRewritten($second, $cut, VideoRewrite::Cut));
 
-        self::assertSame(1, $reopened);
-        self::assertSame(['checked', 'video_cut'], [$this->rows()[0][4], $this->rows()[1][3]], 'The subtitle of the 1080p version keeps its check.');
+        self::assertSame(1, $carried);
+        self::assertSame(['checked', 'checked'], [$this->rows()[0][4], $this->rows()[1][4]]);
+        self::assertSame(['marked', 'marked', 'carried'], array_column($this->checksStored(), 3), 'Only the subtitle of the cut version has a check on the new video.');
     }
 
     /**
@@ -517,11 +518,11 @@ final class SubtitleChecksTest extends TestCase
         $this->itemId = $other;
 
         $retimed = $this->replaceAtPath($subtitle, self::cues('Hello', '00:00:05,000'));
-        $arrival = self::assertSucceeded($this->checks()->subtitleRewritten($subtitle, $retimed, SubtitleRewrite::TimingChanged));
+        $arrival = self::assertSucceeded($this->checks()->subtitleRewritten($subtitle, $retimed, SubtitleRewrite::ByTabularr));
 
         self::assertInstanceOf(SubtitleArrival::class, $arrival);
         self::assertCount(1, $this->rows());
-        self::assertSame([$retimed, 'timing_changed', null], [$this->rows()[0][0], $this->rows()[0][3], $this->rows()[0][4]]);
+        self::assertSame([$retimed, 'new', 'checked'], [$this->rows()[0][0], $this->rows()[0][3], $this->rows()[0][4]]);
     }
 
     public function testAVideoReplacedFromOutsidePutsTheSubtitleBackUntilItIsStillInSync(): void
@@ -557,49 +558,76 @@ final class SubtitleChecksTest extends TestCase
         self::assertSame(['marked', 'carried'], array_column($this->checksStored(), 3));
     }
 
-    public function testATaskThatCutsTheVideoPutsTheSubtitleBackOnTheList(): void
+    /** A cut is Tabularr's own work, so a checked subtitle stays checked, and a scan that finds the cut video later leaves it. */
+    public function testATaskThatCutsTheVideoKeepsTheCheck(): void
     {
         $video = $this->video('Show - S01E01.mkv', 'video one');
         $this->markRow($this->arrive($this->subtitle('Show - S01E01.en.srt', self::cues('Hello'))));
 
         $cut = $this->replaceAtPath($video, 'a shorter cut');
-        $reopened = self::assertSucceeded($this->checks()->videoRewritten($video, $cut, VideoRewrite::Cut));
+        self::assertSucceeded($this->checks()->videoRewritten($video, $cut, VideoRewrite::Cut));
+        self::assertSame(0, self::assertSucceeded($this->checks()->videoArrived($cut)));
 
-        self::assertSame(1, $reopened);
-        self::assertSame(NewSubtitleReason::VideoCut->value, $this->rows()[0][3]);
+        self::assertSame(['new', 'checked'], array_slice($this->rows()[0], 3));
+        self::assertSame(0, $this->waiting());
+    }
+
+    /** A video a person's script task made came from outside Tabularr, so its checked subtitle waits again. */
+    public function testAVideoAScriptMadePutsTheCheckedSubtitleBack(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        $this->markRow($this->arrive($this->subtitle('Show - S01E01.en.srt', self::cues('Hello'))));
+
+        $made = $this->replaceAtPath($video, 'a video a script made');
+        self::assertSame(1, self::assertSucceeded($this->checks()->videoRewritten($video, $made, VideoRewrite::ByScript)));
+
+        self::assertSame(['video_changed', null], array_slice($this->rows()[0], 3));
     }
 
     /**
-     * A split cuts a checked multi-episode subtitle into one subtitle per part, and sends the
-     * original to the trash with the video. Each part's subtitle takes the original's row and
-     * waits for the cut, because nobody has watched it on its part, and the original's row
+     * A split cuts a multi-episode subtitle into one subtitle per part, and sends the original to
+     * the trash with the video. Each part's subtitle takes the original's row with its state, so
+     * the parts of a checked one are checked and those of a waiting one wait, and the original's row
      * leaves the page with its file.
      */
-    public function testEachPartOfACutCheckedSubtitleWaitsForTheCut(): void
+    #[DataProvider('checkedOrWaiting')]
+    public function testEachPartOfACutSubtitleTakesTheStateOfTheOriginal(bool $checked): void
     {
         $this->video('Show - S01E01-E02.mkv', 'both episodes');
         $original = $this->subtitle('Show - S01E01-E02.en.srt', self::cues('Hello') . self::cue(2, 'Goodbye'));
-        $this->markRow($this->arrive($original));
+        $listed = $this->arrive($original);
+        if ($checked) {
+            $this->markRow($listed);
+        }
+        $state = $checked ? 'checked' : null;
+        $kind = $checked ? SubtitleArrivalKind::Followed : SubtitleArrivalKind::Waiting;
         $first = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
         $second = $this->subtitle('Show - S01E02.en.srt', self::cue(1, 'Goodbye'));
         $this->softDelete($original, DeleteReason::CONSUMED);
 
         $arrivals = [
-            self::assertSucceeded($this->checks()->subtitleCut($original, $first)),
-            self::assertSucceeded($this->checks()->subtitleCut($original, $second)),
+            self::assertSucceeded($this->checks()->subtitleMadeFrom([$original], $first)),
+            self::assertSucceeded($this->checks()->subtitleMadeFrom([$original], $second)),
         ];
 
-        self::assertSame([SubtitleArrivalKind::Waiting, SubtitleArrivalKind::Waiting], array_map(static fn(SubtitleArrival $arrival): SubtitleArrivalKind => $arrival->kind, $arrivals));
+        self::assertSame([$kind, $kind], array_map(static fn(SubtitleArrival $arrival): SubtitleArrivalKind => $arrival->kind, $arrivals));
         self::assertSame([
-            [$original, null, 'scan', 'new', 'checked'],
-            [$first, null, 'scan', 'video_cut', null],
-            [$second, null, 'scan', 'video_cut', null],
+            [$original, null, 'scan', 'new', $state],
+            [$first, null, 'scan', 'new', $state],
+            [$second, null, 'scan', 'new', $state],
         ], $this->rows());
-        self::assertSame(2, $this->waiting(), 'The original\'s row leaves the list with its file.');
-        $again = self::assertSucceeded($this->checks()->subtitleCut($original, $first));
+        self::assertSame($checked ? 0 : 2, $this->waiting(), 'The original\'s row leaves the list with its file.');
+        $again = self::assertSucceeded($this->checks()->subtitleMadeFrom([$original], $first));
         self::assertInstanceOf(SubtitleArrival::class, $again);
         self::assertSame(SubtitleArrivalKind::Followed, $again->kind, 'A part the page holds keeps its row.');
         self::assertCount(3, $this->rows());
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function checkedOrWaiting(): iterable
+    {
+        yield 'a checked original' => [true];
+        yield 'an original that waits' => [false];
     }
 
     public function testThePartsOfAnIgnoredSubtitleStayIgnored(): void
@@ -609,27 +637,107 @@ final class SubtitleChecksTest extends TestCase
         $this->ignore(NewSubtitleSelection::ids([(int) $this->arrive($original)->newSubtitleId]));
         $part = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
 
-        $arrival = self::assertSucceeded($this->checks()->subtitleCut($original, $part));
+        $arrival = self::assertSucceeded($this->checks()->subtitleMadeFrom([$original], $part));
 
         self::assertInstanceOf(SubtitleArrival::class, $arrival);
         self::assertFalse($arrival->waits());
         self::assertSame(NewSubtitleStatus::Ignored, $this->statusOf((int) $arrival->newSubtitleId));
     }
 
-    /** The page never listed the original, so each part, which a task wrote and nobody watched, is listed as new. */
-    public function testThePartsOfASubtitleThePageNeverListedAreListedAsNew(): void
+    /** The page never listed the original, so its parts stay off it, because Tabularr's own work never joins the page. */
+    public function testThePartsOfASubtitleThePageNeverListedStayOffThePage(): void
     {
         $this->video('Show - S01E01-E02.mkv', 'both episodes');
         $original = $this->subtitle('Show - S01E01-E02.en.srt', self::cues('Hello'));
-        $english = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
-        $german = $this->subtitle('Show - S01E01.de.srt', self::cues('Hallo'));
+        $part = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
 
-        self::assertSucceeded($this->checks()->subtitleCut($original, $english));
-        $left = self::assertSucceeded($this->checks()->subtitleCut($original, $german));
+        $arrival = self::assertSucceeded($this->checks()->subtitleMadeFrom([$original], $part));
 
-        self::assertSame([[$english, null, 'task', 'new', null]], $this->rows());
-        self::assertInstanceOf(SubtitleArrival::class, $left);
-        self::assertSame(SubtitleArrivalKind::LeftOut, $left->kind, 'German is not a language the settings list.');
+        self::assertInstanceOf(SubtitleArrival::class, $arrival);
+        self::assertSame(SubtitleArrivalKind::Earlier, $arrival->kind);
+        self::assertSame([], $this->rows());
+    }
+
+    /** A joined subtitle waits when the subtitle of any part waits, because nobody has checked that part of it. */
+    public function testAJoinedSubtitleWaitsWhenAnyPartWaitsAndIsCheckedWhenEveryPartIs(): void
+    {
+        $first = $this->video('Film - cd1.mkv', 'part one');
+        $second = $this->video('Film - cd2.mkv', 'part two');
+        $firstEnglish = $this->subtitle('Film - cd1.en.srt', self::cues('Hello'));
+        $secondEnglish = $this->subtitle('Film - cd2.en.srt', self::cues('Goodbye'));
+        $firstSdh = $this->subtitle('Film - cd1.en.sdh.srt', self::cues('Hello [door]'));
+        $secondSdh = $this->subtitle('Film - cd2.en.sdh.srt', self::cues('Goodbye [door]'));
+        $unlisted = [$this->subtitle('Film - cd1.en.forced.srt', self::cues('Sign')), $this->subtitle('Film - cd2.en.forced.srt', self::cues('Other sign'))];
+        $this->markRow($this->arrive($firstEnglish));
+        $this->arrive($secondEnglish);
+        $this->markRow($this->arrive($firstSdh));
+        $this->markRow($this->arrive($secondSdh));
+        $parts = [$first, $second, $firstEnglish, $secondEnglish, $firstSdh, $secondSdh, ...$unlisted];
+        foreach ($parts as $part) {
+            $this->softDelete($part, DeleteReason::JOINED);
+        }
+        $joined = $this->video('Film.mkv', 'both parts');
+        $english = $this->subtitle('Film.en.srt', self::cues('Hello') . self::cue(2, 'Goodbye'));
+        $sdh = $this->subtitle('Film.en.sdh.srt', self::cues('Hello [door]') . self::cue(2, 'Goodbye [door]'));
+        $forced = $this->subtitle('Film.en.forced.srt', self::cues('Sign') . self::cue(2, 'Other sign'));
+
+        self::assertSucceeded($this->checks()->subtitlesJoined($joined, $parts, [$english, $sdh, $forced]));
+
+        self::assertSame([[$english, null, 'scan', 'new', null], [$sdh, null, 'scan', 'new', 'checked']], array_slice($this->rows(), 4), 'The forced one, which the page never listed, stays off it.');
+        self::assertSame(0, self::assertSucceeded($this->checks()->videoArrived($joined)), 'A scan that finds the joined video later leaves the check.');
+    }
+
+    /** A subtitle written again as another file, whose original went to the trash, takes the original's row. */
+    public function testASubtitleWrittenAgainAsAnotherFileTakesTheRowOfTheFirst(): void
+    {
+        $this->video('Show - S01E01.mkv', 'video one');
+        $original = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
+        $this->arrive($original);
+        $cover = $this->subtitle('Show - S01E01.en.ass', 'a cover script');
+        $this->softDelete($original, DeleteReason::TRASHED);
+
+        self::assertSucceeded($this->checks()->fileSplit($original, [$cover], VideoRewrite::TimingKept));
+
+        self::assertSame([$cover, null, 'scan', 'new', null], $this->rows()[1]);
+        self::assertSame(1, $this->waiting());
+    }
+
+    /** A move is Tabularr's own work, so a subtitle the page never listed stays off it under its new title, and a listed one takes its row along, even while List New Subtitles is off. */
+    public function testAMovedSubtitleTakesItsRowAlongAndAddsNone(): void
+    {
+        $this->video('Show - S01E01.mkv', 'video one');
+        $listed = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
+        $this->arrive($listed);
+        $unlisted = $this->subtitle('Show - S01E01.en.sdh.srt', self::cues('Hello [door]'));
+        $this->itemId = $this->itemOfAnotherTitle();
+        $this->listing = false;
+
+        $moved = $this->renameFile($listed, 'Other - S01E01.en.srt', DeleteReason::MOVED);
+        self::assertSucceeded($this->checks()->subtitleFollowed($moved, $listed));
+        $other = $this->renameFile($unlisted, 'Other - S01E01.en.sdh.srt', DeleteReason::MOVED);
+        self::assertSucceeded($this->checks()->subtitleFollowed($other, $unlisted));
+
+        self::assertSame([[$moved, null, 'scan', 'new', null]], $this->rows());
+    }
+
+    /**
+     * A task wrote a subtitle where one the page listed had been, and the page never listed the new
+     * one, so a scan that finds it with another date alone leaves it off. New bytes from outside
+     * at the same path do arrive.
+     */
+    public function testAScanThatFindsATasksSubtitleWithAnotherDateLeavesItOff(): void
+    {
+        $this->video('Show - S01E01.mkv', 'video one');
+        $outside = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
+        $this->arrive($outside);
+        $extracted = $this->replaceAtPath($outside, self::cues('Extracted'));
+
+        $dated = $this->replaceAtPath($extracted, self::cues('Extracted'));
+        self::assertSame(SubtitleArrivalKind::Earlier, $this->arrive($dated)->kind);
+        self::assertSame(0, $this->waiting());
+
+        $downloaded = $this->replaceAtPath($dated, self::cues('Downloaded'));
+        self::assertSame(SubtitleArrivalKind::Waiting, $this->arrive($downloaded, NewSubtitleSource::Bazarr)->kind);
     }
 
     public function testACleaningThatKeepsTheTimingKeepsTheCheck(): void
@@ -639,7 +747,7 @@ final class SubtitleChecksTest extends TestCase
         $this->markRow($this->arrive($subtitle));
 
         $cleaned = $this->replaceAtPath($subtitle, self::cues('Hello'));
-        $arrival = self::assertSucceeded($this->checks()->subtitleRewritten($subtitle, $cleaned, SubtitleRewrite::TimingKept));
+        $arrival = self::assertSucceeded($this->checks()->subtitleRewritten($subtitle, $cleaned, SubtitleRewrite::ByTabularr));
         self::assertInstanceOf(SubtitleArrival::class, $arrival);
         $again = $this->arrive($cleaned);
 
@@ -649,18 +757,19 @@ final class SubtitleChecksTest extends TestCase
         self::assertSame(['marked', 'carried'], array_column($this->checksStored(), 3));
     }
 
-    public function testATaskThatChangesTheTimingPutsTheSubtitleBackOnTheList(): void
+    /** A person's script task is outside Tabularr, so a checked subtitle it wrote again waits as a replaced file does. */
+    public function testASubtitleAScriptWroteAgainWaitsAgain(): void
     {
         $this->video('Show - S01E01.mkv', 'video one');
         $subtitle = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
         $this->markRow($this->arrive($subtitle));
 
         $synced = $this->replaceAtPath($subtitle, self::cues('Hello', '00:00:02,000'));
-        $arrival = self::assertSucceeded($this->checks()->subtitleRewritten($subtitle, $synced, SubtitleRewrite::TimingChanged));
+        $arrival = self::assertSucceeded($this->checks()->subtitleRewritten($subtitle, $synced, SubtitleRewrite::ByScript));
 
         self::assertInstanceOf(SubtitleArrival::class, $arrival);
         self::assertSame(SubtitleArrivalKind::Waiting, $arrival->kind);
-        self::assertSame([[$synced, null, 'scan', 'timing_changed', null]], $this->rows());
+        self::assertSame([[$synced, null, 'scan', 'subtitle_replaced', null]], $this->rows());
     }
 
     /**
@@ -683,7 +792,8 @@ final class SubtitleChecksTest extends TestCase
         self::assertSame(SubtitleContentHash::ofBytes(self::cues('Hello', '00:00:03,000')), RowCast::string($this->db()->querySingle('SELECT subtitle_hash FROM media_new_subtitles')));
     }
 
-    public function testASyncFromEditSubtitlesPutsACheckedSubtitleBackAsATimingChange(): void
+    /** A sync is Tabularr's own work, so a subtitle a person checked stays checked, on the content the sync wrote. */
+    public function testASyncFromEditSubtitlesKeepsACheckedSubtitleChecked(): void
     {
         $this->video('Show - S01E01.mkv', 'video one');
         $subtitle = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
@@ -692,9 +802,9 @@ final class SubtitleChecksTest extends TestCase
         $synced = $this->replaceAtPath($subtitle, self::cues('Hello', '00:00:03,000'));
         self::assertSucceeded($this->checks()->fileRewritten($subtitle, $synced, VideoRewrite::TimingKept, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class)));
 
-        self::assertSame(1, $this->waiting());
-        self::assertSame([[$synced, null, 'scan', 'timing_changed', null]], $this->rows());
-        self::assertSame(['marked'], array_column($this->checksStored(), 3), 'The check of the content before the sync is the only one.');
+        self::assertSame(0, $this->waiting());
+        self::assertSame([[$synced, null, 'scan', 'new', 'checked']], $this->rows());
+        self::assertSame(['marked', 'carried'], array_column($this->checksStored(), 3));
     }
 
     /** A check that a timing saved in Edit Subtitles stored still counts, because a person's action made it. */
@@ -726,7 +836,7 @@ final class SubtitleChecksTest extends TestCase
         $synced = $this->replaceAtPath($subtitle, self::cues('Hello', '00:00:03,000'));
         self::assertSucceeded($this->checks()->fileRewritten($subtitle, $synced, VideoRewrite::TimingKept, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class)));
         $retimed = $this->replaceAtPath($synced, self::cues('Hello', '00:00:04,000'));
-        self::assertSucceeded($this->checks()->subtitleRewritten($synced, $retimed, SubtitleRewrite::TimingChanged));
+        self::assertSucceeded($this->checks()->subtitleRewritten($synced, $retimed, SubtitleRewrite::ByTabularr));
 
         self::assertSame([], $this->rows(), 'Neither the sync nor the retime adds the subtitle.');
         self::assertSame([], $this->checksStored());
@@ -795,17 +905,6 @@ final class SubtitleChecksTest extends TestCase
         self::assertSame(SubtitleArrivalKind::Waiting, $first->kind);
         self::assertSame(SubtitleArrivalKind::Followed, $second->kind);
         self::assertSame(1, $this->waiting());
-    }
-
-    public function testATrackArrivesWithTheReasonItsCallerGives(): void
-    {
-        $video = $this->video('Show - S01E01.mkv', 'video one');
-
-        $arrival = self::assertSucceeded($this->checks()->trackArrived($video, 2, 'track-key', NewSubtitleSource::Task, NewSubtitleReason::TimingChanged));
-
-        self::assertInstanceOf(SubtitleArrival::class, $arrival);
-        self::assertSame(SubtitleArrivalKind::Waiting, $arrival->kind);
-        self::assertSame([[$video, 2, 'task', 'timing_changed', null]], $this->rows());
     }
 
     public function testTheTracksOfARenamedVideoFollowItWithTheirState(): void
@@ -900,9 +999,7 @@ final class SubtitleChecksTest extends TestCase
         self::assertTrue($this->db()->exec("UPDATE media_new_subtitles SET listed_at = '2026-12-01 10:00:00'"));
 
         $cut = $this->replaceAtPath($video, 'a shorter cut');
-        $reopened = self::assertSucceeded($this->checks()->videoRewritten($video, $cut, VideoRewrite::Cut));
-
-        self::assertSame(0, $reopened, 'Only a checked subtitle that waits again counts.');
+        self::assertSame(0, self::assertSucceeded($this->checks()->videoRewritten($video, $cut, VideoRewrite::Cut)), 'No check carries, because none was made.');
         self::assertSame(NewSubtitleStatus::Waiting, $this->statusOf($waiting));
         self::assertSame(
             [$waiting => ['new', true], $ignored => ['new', false]],

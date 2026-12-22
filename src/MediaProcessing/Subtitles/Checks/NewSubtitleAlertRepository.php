@@ -29,15 +29,26 @@ use App\Core\Utils\RowCast;
  */
 class NewSubtitleAlertRepository
 {
+    /** The condition that the page's row `n` waits again, by a reason other than New, which shows Video Changed. */
+    private const string WAITS_AGAIN = "n.reason_kind IN ('video_changed', 'subtitle_replaced')";
+
+    /**
+     * The end of the condition that kept kinds hold for the page's row `n`. An install of
+     * 0.2.0-beta kept Video Changed for a row with the reason `video_cut` or `timing_changed`,
+     * which reads as New now, so those kinds hold no more and the row is read once again.
+     */
+    private const string FOR_ITS_REASON = '& :alerts_video_changed) = 0 OR ' . self::WAITS_AGAIN . ')';
+
     /**
      * The kinds of alert of the page's row `n`, as bits: the kept kinds while they hold, and
      * otherwise Not Read, with Video Changed when the row waits again, which its reason says
      * without a read.
      */
-    public const string ALERT_KINDS = "coalesce(
+    public const string ALERT_KINDS = 'coalesce(
             (SELECT a.alert_kinds FROM runtime.cache_new_subtitle_alerts a
-              WHERE a.new_subtitle_id = n.id AND a.subtitle_hash = n.subtitle_hash AND a.listed_at = n.listed_at),
-            :alerts_not_read | CASE WHEN n.reason_kind <> 'new' THEN :alerts_video_changed ELSE 0 END)";
+              WHERE a.new_subtitle_id = n.id AND a.subtitle_hash = n.subtitle_hash AND a.listed_at = n.listed_at
+                AND ((a.alert_kinds ' . self::FOR_ITS_REASON . '),
+            :alerts_not_read | CASE WHEN ' . self::WAITS_AGAIN . ' THEN :alerts_video_changed ELSE 0 END)';
 
     /**
      * The join of the kept kinds of the page's row `n`, for a statement that reads the kinds of
@@ -46,11 +57,12 @@ class NewSubtitleAlertRepository
      * nine counts read each kept row nine times through it, and through this join once.
      */
     public const string KEPT_KINDS_JOIN = 'LEFT JOIN runtime.cache_new_subtitle_alerts ak
-               ON ak.new_subtitle_id = n.id AND ak.subtitle_hash = n.subtitle_hash AND ak.listed_at = n.listed_at';
+               ON ak.new_subtitle_id = n.id AND ak.subtitle_hash = n.subtitle_hash AND ak.listed_at = n.listed_at
+              AND ((ak.alert_kinds ' . self::FOR_ITS_REASON;
 
     /** The kinds of alert of the page's row `n` over {@see KEPT_KINDS_JOIN}, as {@see ALERT_KINDS} reads them. */
-    public const string JOINED_ALERT_KINDS = "coalesce(ak.alert_kinds,
-            :alerts_not_read | CASE WHEN n.reason_kind <> 'new' THEN :alerts_video_changed ELSE 0 END)";
+    public const string JOINED_ALERT_KINDS = 'coalesce(ak.alert_kinds,
+            :alerts_not_read | CASE WHEN ' . self::WAITS_AGAIN . ' THEN :alerts_video_changed ELSE 0 END)';
 
     /**
      * What the stored rules key of a row that is still owed a read starts with, such as one that
@@ -131,6 +143,7 @@ class NewSubtitleAlertRepository
         $scope = SubtitleCheckRepository::scope($settings);
         $bindings = $scope->bindings;
         $bindings[':rules_key'] = [$rulesKey, SQLITE3_TEXT];
+        $bindings[':alerts_video_changed'] = [NewSubtitleAlertKind::VideoChanged->bit(), SQLITE3_INTEGER];
         $bindings[':before'] = [$beforeId, SQLITE3_INTEGER];
         $bindings[':limit'] = [$limit, SQLITE3_INTEGER];
 
@@ -157,6 +170,7 @@ class NewSubtitleAlertRepository
         $scope = SubtitleCheckRepository::scope($settings);
         $bindings = $scope->bindings;
         $bindings[':rules_key'] = [$rulesKey, SQLITE3_TEXT];
+        $bindings[':alerts_video_changed'] = [NewSubtitleAlertKind::VideoChanged->bit(), SQLITE3_INTEGER];
         $found = $this->runner->fetchScalarInt(
             'SELECT EXISTS (SELECT 1 FROM media_new_subtitles n
                JOIN media_files mf ON mf.id = n.media_file_id AND mf.deleted_at IS NULL
@@ -180,6 +194,7 @@ class NewSubtitleAlertRepository
         $scope = SubtitleCheckRepository::scope($settings);
         $bindings = $scope->bindings;
         $bindings[':rules_key'] = [$rulesKey, SQLITE3_TEXT];
+        $bindings[':alerts_video_changed'] = [NewSubtitleAlertKind::VideoChanged->bit(), SQLITE3_INTEGER];
 
         return $this->runner->fetchScalarInt(
             'SELECT COUNT(*) FROM media_new_subtitles n
@@ -246,7 +261,8 @@ class NewSubtitleAlertRepository
 
     /** The condition that the kinds of the page's row `n` are not kept under `:rules_key`. */
     private const string NOT_KEPT = 'NOT EXISTS (SELECT 1 FROM runtime.cache_new_subtitle_alerts a
-                 WHERE a.new_subtitle_id = n.id AND a.subtitle_hash = n.subtitle_hash AND a.listed_at = n.listed_at AND a.rules_key = :rules_key)';
+                 WHERE a.new_subtitle_id = n.id AND a.subtitle_hash = n.subtitle_hash AND a.listed_at = n.listed_at AND a.rules_key = :rules_key
+                   AND ((a.alert_kinds ' . self::FOR_ITS_REASON . ')';
 
     private static function category(): string
     {

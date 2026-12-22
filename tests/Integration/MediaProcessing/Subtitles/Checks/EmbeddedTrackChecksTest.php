@@ -171,10 +171,10 @@ final class EmbeddedTrackChecksTest extends TestCase
     }
 
     /**
-     * A retime is a timing change Tabularr made, whether a task run or a sync in Edit Subtitles
-     * asked for it, so a checked track waits again until a person marks it.
+     * A retime is Tabularr's own work, whether a task run or a sync in Edit Subtitles asked for it,
+     * so a checked track stays checked under its new content and a waiting one waits.
      */
-    public function testARetimePutsACheckedTrackBackWhereverItWasAskedFor(): void
+    public function testARetimeKeepsTheStateOfEachTrack(): void
     {
         $video = $this->video('Show - S01E01.mkv', 'video one');
         self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
@@ -185,11 +185,11 @@ final class EmbeddedTrackChecksTest extends TestCase
         $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1001')->withRetimed('uid:1002');
         self::assertSucceeded($this->tracks()->videoRewritten($video, $synced, VideoChange::KeptTiming, self::pilot(), self::pilot(), $facts));
 
-        self::assertSame([[$synced, 2, 'embedded', 'timing_changed', null], [$synced, 3, 'embedded', 'timing_changed', null], [$synced, 4, 'embedded', 'new', null]], $this->liveRows());
-        self::assertSame('marked', $this->lastCheckKind(), 'Only a person marks a track as checked.');
+        self::assertSame([[$synced, 2, 'embedded', 'new', 'checked'], [$synced, 3, 'embedded', 'new', 'checked'], [$synced, 4, 'embedded', 'new', null]], $this->liveRows());
+        self::assertSame(['track:' . $synced . ':uid:1001', 'track:' . $synced . ':uid:1002', 'track:' . $video . ':uid:1003'], $this->keys(), 'A retimed track is new content, so its alerts are read again.');
     }
 
-    public function testACutPutsEveryCheckedTrackBack(): void
+    public function testACutKeepsTheStateOfEachTrack(): void
     {
         $video = $this->video('Show - S01E01.mkv', 'video one');
         self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
@@ -198,7 +198,7 @@ final class EmbeddedTrackChecksTest extends TestCase
         $cut = $this->replaceAtPath($video, 'video one, the intro cut');
         self::assertSucceeded($this->tracks()->videoRewritten($video, $cut, VideoChange::Cut, self::pilot(), self::remuxedPilot(), new EmbeddedTrackFacts()));
 
-        self::assertSame([[$cut, 2, 'embedded', 'video_cut', null], [$cut, 3, 'embedded', 'new', null], [$cut, 4, 'embedded', 'new', null]], $this->liveRows());
+        self::assertSame([[$cut, 2, 'embedded', 'new', 'checked'], [$cut, 3, 'embedded', 'new', null], [$cut, 4, 'embedded', 'new', null]], $this->liveRows());
     }
 
     public function testARemovedTrackLeavesTheListWithItsVideo(): void
@@ -259,7 +259,7 @@ final class EmbeddedTrackChecksTest extends TestCase
         self::assertSame([], $this->liveRows());
     }
 
-    /** While embedded subtitles are listed, a retimed track the page never held stays off too, and a held one waits again (testARetimePutsACheckedTrackBackWhereverItWasAskedFor). */
+    /** While embedded subtitles are listed, a retimed track the page never held stays off too, and a held one keeps its state (testARetimeKeepsTheStateOfEachTrack). */
     public function testWhileEmbeddedSubtitlesAreListedARetimedTrackThePageNeverHeldStaysOff(): void
     {
         $video = $this->video('Show - S01E01.mkv', 'video one');
@@ -271,7 +271,8 @@ final class EmbeddedTrackChecksTest extends TestCase
         self::assertSame([], $this->liveRows());
     }
 
-    public function testWhileEmbeddedSubtitlesAreNotListedACutPutsEveryTrackOnTheList(): void
+    /** A cut lists no track the page never held, as after a split while the switch is off. */
+    public function testWhileEmbeddedSubtitlesAreNotListedACutListsNoTrack(): void
     {
         $this->listEmbedded = false;
         $video = $this->video('Show - S01E01.mkv', 'video one');
@@ -279,7 +280,7 @@ final class EmbeddedTrackChecksTest extends TestCase
         $cut = $this->replaceAtPath($video, 'video one, the intro cut');
         self::assertSucceeded($this->tracks()->videoRewritten($video, $cut, VideoChange::Cut, self::pilot(), self::remuxedPilot(), new EmbeddedTrackFacts()));
 
-        self::assertSame([[$cut, 2, 'task', 'video_cut', null], [$cut, 3, 'task', 'video_cut', null], [$cut, 4, 'task', 'video_cut', null]], $this->liveRows());
+        self::assertSame([], $this->rows());
     }
 
     public function testWhileEmbeddedSubtitlesAreNotListedAnEmbeddedFileThatWaitsKeepsWaitingInItsTrack(): void
@@ -332,7 +333,7 @@ final class EmbeddedTrackChecksTest extends TestCase
         self::assertSucceeded($this->tracks()->videoRewritten($video, $synced, VideoChange::KeptTiming, self::pilot(), [...self::pilot(), self::text(5, 'de', 'German', 7, '9')], $facts));
         self::assertSame(0, self::assertSucceeded($this->tracks()->videoFound($other, [self::text(2, 'en', 'English', null, '5')])));
 
-        self::assertSame([[$synced, 2, 'embedded', 'new', null], [$synced, 3, 'embedded', 'timing_changed', null], [$synced, 4, 'embedded', 'new', null]], $this->liveRows());
+        self::assertSame([[$synced, 2, 'embedded', 'new', null], [$synced, 3, 'embedded', 'new', 'checked'], [$synced, 4, 'embedded', 'new', null]], $this->liveRows());
     }
 
     public function testListingALibraryListsItsTracksOnlyWhileEmbeddedSubtitlesAreListed(): void
@@ -431,14 +432,74 @@ Hello
         );
     }
 
-    public function testWhileEmbeddedSubtitlesAreListedACutListsATrackThePageNeverHeld(): void
+    /** Whatever the switch says, a cut and a track a task added put no track on the page. */
+    public function testWhileEmbeddedSubtitlesAreListedTabularrsOwnWorkListsNoTrack(): void
     {
         $video = $this->video('Show - S01E01.mkv', 'video one');
 
         $cut = $this->replaceAtPath($video, 'video one, the intro cut');
         self::assertSucceeded($this->tracks()->videoRewritten($video, $cut, VideoChange::Cut, self::pilot(), self::remuxedPilot(), new EmbeddedTrackFacts()));
 
-        self::assertSame([[$cut, 2, 'task', 'video_cut', null], [$cut, 3, 'task', 'video_cut', null], [$cut, 4, 'task', 'video_cut', null]], $this->liveRows(), 'Tabularr changed the timing of every track, so each needs a check.');
+        $added = $this->replaceAtPath($cut, 'video one with an SRT track beside its pictures');
+        self::assertSucceeded($this->tracks()->videoRewritten($cut, $added, VideoChange::KeptTiming, self::pilot(), [...self::pilot(), self::text(5, 'en', 'English SRT', 7, '9')], new EmbeddedTrackFacts()));
+
+        self::assertSame([], $this->rows());
+    }
+
+    /** A person's script task is outside Tabularr, so a track of the video it made arrives as one a scan finds, and a checked one waits again. */
+    public function testAVideoAScriptMadeListsItsTracksAsAScanDoes(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, [self::text(2, 'en', 'English', 12, '1001')]));
+        $this->markTrack($video, 2);
+
+        $made = $this->replaceAtPath($video, 'video one from a script');
+        $tracks = [self::text(2, 'en', 'English', 12, '1001'), self::text(3, 'fr', 'Francais', 12, '7')];
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $made, VideoChange::Outside, null, $tracks, new EmbeddedTrackFacts()));
+        self::assertSame([[$made, 2, 'embedded', 'video_changed', null], [$made, 3, 'embedded', 'new', null]], $this->liveRows());
+
+        $this->listEmbedded = false;
+        $again = $this->replaceAtPath($made, 'video one from a script, with German');
+        self::assertSucceeded($this->tracks()->videoRewritten($made, $again, VideoChange::Outside, null, [...$tracks, self::text(4, 'de', 'German', 12, '8')], new EmbeddedTrackFacts()));
+        self::assertCount(2, $this->liveRows(), 'While List Embedded Subtitles is off, no track arrives.');
+    }
+
+    /** A joined track waits when the track of any part waits, and keeps the first part's check otherwise. */
+    public function testAJoinedTrackWaitsWhenTheTrackOfALaterPartWaits(): void
+    {
+        $first = $this->video('Film - cd1.mkv', 'part one');
+        $second = $this->video('Film - cd2.mkv', 'part two');
+        self::assertSucceeded($this->tracks()->videoFound($first, array_slice(self::pilot(), 0, 2)));
+        self::assertSucceeded($this->tracks()->videoFound($second, self::pilot()));
+        $this->markTrack($first, 2);
+        $this->markTrack($first, 3);
+        $this->markTrack($second, 3);
+        $this->softDelete($first, DeleteReason::JOINED);
+        $this->softDelete($second, DeleteReason::JOINED);
+        $joined = $this->video('Film.mkv', 'both parts');
+
+        self::assertSucceeded($this->tracks()->videoRewritten($first, $joined, VideoChange::Cut, null, self::remuxedPilot(), new EmbeddedTrackFacts()));
+        self::assertSame(3, self::assertSucceeded($this->tracks()->partJoined($second, $joined, self::remuxedPilot())));
+
+        self::assertSame([[$joined, 2, 'embedded', 'new', null], [$joined, 3, 'embedded', 'new', 'checked'], [$joined, 4, 'embedded', 'new', null]], $this->liveRows());
+    }
+
+    /** While MediaInfo History keeps nothing, an embedded file that waits is found among the last tracks of the video. */
+    public function testWithoutTheOldTracksAnEmbeddedFileKeepsItsStateInTheLastTrack(): void
+    {
+        $this->listEmbedded = false;
+        $video = $this->video('Show - S01E02.mkv', 'video two');
+        $bytes = "1\n00:00:01,000 --> 00:00:02,000\nEins\n";
+        $german = $this->file('Show - S01E02.de.srt', $bytes);
+        $this->db()->exec('UPDATE media_files SET library_id = ' . $this->libraryId);
+        self::assertSame(1, $this->listLibrary()->listed(), 'A row listed from a whole library knows its content by its edges alone.');
+
+        $muxed = $this->replaceAtPath($video, 'video two with German inside');
+        $this->softDelete($german, DeleteReason::TRASHED);
+        $facts = (new EmbeddedTrackFacts())->withSidecar(new EmbeddedSidecar($this->tempDir . '/Show - S01E02.de.srt', 'de', null, SubtitleContentHash::ofBytes($bytes)));
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $muxed, VideoChange::KeptTiming, null, [self::text(2, 'en', 'English', 10, '79'), self::text(3, 'de', 'German', 1, '17')], $facts));
+
+        self::assertSame([[$muxed, 3, 'library', 'new', null]], $this->liveRows());
     }
 
     public function testWithoutTheOldTracksATrackAtTheSameNumberKeepsItsPlaceAndNothingNewIsListed(): void
@@ -508,10 +569,10 @@ Hello
 
     /**
      * A split has no record of the old video's tracks, because the original goes to the trash
-     * with no later version, so the cut is told from the task alone: the track the page held
-     * waits again in the first part, and the same track of the second part is listed too.
+     * with no later version, so the cut is told from the task alone: each part takes the rows of
+     * the original with their state, and a Restore of the original finds its own rows as they were.
      */
-    public function testACutWithoutTheOldTracksPutsACheckedTrackBackAndListsTheSecondPart(): void
+    public function testEachPartOfASplitTakesTheRowsOfTheOriginal(): void
     {
         $video = $this->video('Show - S01E01-E02.mkv', 'two episodes');
         self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
@@ -520,18 +581,20 @@ Hello
         $this->softDelete($video, DeleteReason::TRASHED);
         $first = $this->video('Show - S01E01.mkv', 'episode one');
         $second = $this->video('Show - S01E02.mkv', 'episode two');
-        self::assertSucceeded($this->tracks()->videoRewritten($video, $first, VideoChange::Cut, null, self::remuxedPilot(), new EmbeddedTrackFacts()));
-        self::assertSucceeded($this->tracks()->videoRewritten($video, $second, VideoChange::Cut, null, self::remuxedPilot(), new EmbeddedTrackFacts()));
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $first, VideoChange::Cut, null, self::remuxedPilot(), new EmbeddedTrackFacts(), true));
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $second, VideoChange::Cut, null, self::remuxedPilot(), new EmbeddedTrackFacts(), true));
 
         self::assertSame([
-            [$first, 2, 'embedded', 'new', null], [$first, 3, 'embedded', 'video_cut', null], [$first, 4, 'embedded', 'new', null],
-            [$second, 2, 'task', 'video_cut', null], [$second, 3, 'task', 'video_cut', null], [$second, 4, 'task', 'video_cut', null],
+            [$first, 2, 'embedded', 'new', null], [$first, 3, 'embedded', 'new', 'checked'], [$first, 4, 'embedded', 'new', null],
+            [$second, 2, 'embedded', 'new', null], [$second, 3, 'embedded', 'new', 'checked'], [$second, 4, 'embedded', 'new', null],
         ], $this->liveRows());
-        self::assertSame(6, $this->waiting());
+        self::assertSame(4, $this->waiting());
+        self::assertTrue($this->db()->exec("UPDATE media_files SET deleted_at = NULL WHERE id = {$video}"));
+        self::assertSame([[$video, 2, 'embedded', 'new', null], [$video, 3, 'embedded', 'new', 'checked'], [$video, 4, 'embedded', 'new', null]], array_slice($this->liveRows(), 0, 3));
     }
 
-    /** While MediaInfo history keeps nothing, a retime is still told from what the task recorded. */
-    public function testARetimeWithoutTheOldTracksPutsTheCheckedTrackBack(): void
+    /** While MediaInfo history keeps nothing, a retime is still told from what the task recorded, so the track takes a new key and keeps its check. */
+    public function testARetimeWithoutTheOldTracksKeepsTheStateOfEachTrack(): void
     {
         $video = $this->video('Show - S01E01.mkv', 'video one');
         self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
@@ -541,22 +604,8 @@ Hello
         $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1002');
         self::assertSucceeded($this->tracks()->videoRewritten($video, $retimed, VideoChange::KeptTiming, null, self::remuxedPilot(), $facts));
 
-        self::assertSame([[$retimed, 2, 'embedded', 'new', null], [$retimed, 3, 'embedded', 'timing_changed', null], [$retimed, 4, 'embedded', 'new', null]], $this->liveRows());
-    }
-
-    /** A sync in Edit Subtitles without the old tracks puts the checked track back, as any retime does. */
-    public function testASyncFromEditSubtitlesWithoutTheOldTracksPutsTheCheckedTrackBack(): void
-    {
-        $video = $this->video('Show - S01E01.mkv', 'video one');
-        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
-        $this->markTrack($video, 3);
-
-        $retimed = $this->replaceAtPath($video, 'video one, French a second later');
-        $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1002');
-        self::assertSucceeded($this->tracks()->videoRewritten($video, $retimed, VideoChange::KeptTiming, null, self::remuxedPilot(), $facts));
-
-        self::assertSame([[$retimed, 2, 'embedded', 'new', null], [$retimed, 3, 'embedded', 'timing_changed', null], [$retimed, 4, 'embedded', 'new', null]], $this->liveRows());
-        self::assertSame(3, $this->waiting());
+        self::assertSame([[$retimed, 2, 'embedded', 'new', null], [$retimed, 3, 'embedded', 'new', 'checked'], [$retimed, 4, 'embedded', 'new', null]], $this->liveRows());
+        self::assertSame('track:' . $retimed . ':uid:1002', $this->keys()[1]);
     }
 
     /**
