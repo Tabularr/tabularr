@@ -56,9 +56,7 @@ final class NewSubtitleRowTextTest extends TestCase
         self::assertSame('', NewSubtitleRowText::reasonSentence(NewSubtitleReason::New));
         self::assertSame('Video changed', NewSubtitleRowText::reasonLabel(NewSubtitleReason::VideoChanged));
         self::assertSame('The video changed since you checked this subtitle.', NewSubtitleRowText::reasonSentence(NewSubtitleReason::VideoChanged));
-        self::assertSame('Video cut', NewSubtitleRowText::reasonLabel(NewSubtitleReason::VideoCut));
         self::assertSame('File replaced', NewSubtitleRowText::reasonLabel(NewSubtitleReason::SubtitleReplaced));
-        self::assertSame('Timing changed', NewSubtitleRowText::reasonLabel(NewSubtitleReason::TimingChanged));
     }
 
     /** @return iterable<string, array{?string, ?int, string}> */

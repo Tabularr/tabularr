@@ -52,6 +52,8 @@ help:
 
 A subtitle can be out of sync with its video, so that each line shows up a little early or a little late. Watching a few minutes of the video with the subtitle tells you whether it is in sync. {page:NewSubtitles} remembers which subtitles you have already checked that way, so you never have to check one twice, and you don't have to embed a subtitle in its video just to remember that you checked it.
 
+The page is for the subtitles that arrive from outside Tabularr: one Bazarr downloaded, one you or another program put beside a video, and one you uploaded. What Tabularr itself writes or changes never joins it, such as the subtitles of the parts of a split, an extracted or converted subtitle, or a track that a task added to a video. You check that work in [Staged Files](../tasks/staged-files.md) before you accept it, or in *Edit Subtitles*.
+
 <!-- fold What is a subtitle file? -->
 A subtitle file holds the lines of a video's dialogue with the time each line shows up, such as `Show - S01E01.en.srt` beside `Show - S01E01.mkv`. A video can also carry subtitles inside it as tracks. Sonarr, Radarr, and Bazarr name a subtitle file after its video, with its language before the extension.
 <!-- /fold -->
@@ -109,11 +111,11 @@ The heading of each group names the movie, or the show and its season, so each r
 
 | The row says | The subtitle |
 |---|---|
-| From a scan | Was found by a library scan, such as one Sonarr or Radarr started by adding the file |
+| From a scan | Was found by a library scan, such as one Sonarr or Radarr started by adding the file, or by a task that reached the file before a scan did |
 | From Bazarr | Was downloaded by Bazarr, which told Tabularr through its trigger. With a Bazarr connection, a second line names the provider the subtitle came from and Bazarr's score for it |
-| Uploaded | Was uploaded in *Edit Subtitles* or with {task:8dd9d4f9} |
-| Extracted | Was written by {task:df956d14} |
-| From a task | Was written by another task, such as a conversion of a subtitle to another format |
+| Uploaded | Was uploaded in *Edit Subtitles* or with {task:8dd9d4f9}, or was brought in with {task:70f261a3} |
+| From a script | Was written by a [script task](../tasks/script-tasks.md) of your own |
+| Extracted, or From a task | Was listed by version 0.2.0-beta, which also listed what some tasks of Tabularr wrote. No subtitle is listed that way now, and the page leaves out every one of them that nobody checked and that Tabularr can tell was its own work |
 | Already in the library | Was listed by *List Existing Subtitles* |
 | Checked in *Edit Subtitles* | Was added to the page as checked by a timing change you saved in *Edit Subtitles*. A timing change leaves a subtitle waiting now, so only a subtitle the page listed that way earlier shows it |
 
@@ -128,7 +130,7 @@ Pressing an alert opens *Edit Subtitles* on the subtitle, already on the step th
 | *Text errors* | *Fix*, with only the options that repair text errors turned on |
 | Reads as French, French, no tag, or *No language tag* | *Label*, with the subtitle's language set to French |
 | *May be forced* | *Label*, with the subtitle's role set to *Forced* |
-| Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, Speed 25 to 23.976, *Video changed*, *Video cut*, *Timing changed* | *Basic Sync*, with the offset or the speed filled in when the alert names one |
+| Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, Speed 25 to 23.976, *Video changed* | *Basic Sync*, with the offset or the speed filled in when the alert names one |
 
 An alert you can press is a button, with the corners of the buttons beside it and the color of its alert. An alert that no step fixes, such as *Not read yet*, *Timing check waiting*, *No cues*, *File replaced*, or *Lines missing* with its length, is a plain label with rounded ends, and pressing it does nothing, so *Review* opens *Edit Subtitles* on the subtitle as usual.
 
@@ -155,7 +157,7 @@ An alert you can press is a button, with the corners of the buttons beside it an
 | Read failed | Tabularr could not read the subtitle track from its video, and the tooltip says when *New Subtitles* reads it again, which it does once 5 minutes have passed since the read failed |
 | Cues unreadable | Tabularr could not read the subtitle's lines, and the tooltip says why |
 | Video not measured | Tabularr does not know the video's length yet |
-| "Video changed", "Video cut", "File replaced", or "Timing changed" | A subtitle you checked waits again, and the tooltip says what happened, as [When a checked subtitle waits again](#when-a-checked-subtitle-waits-again) describes |
+| "Video changed" or "File replaced" | A subtitle you checked waits again, and the tooltip says what happened, as [When a checked subtitle waits again](#when-a-checked-subtitle-waits-again) describes |
 
 <!-- fold Why does a track inside a video say Not read yet? -->
 For a subtitle track inside a video, MediaInfo reports how long the track runs from its first line to the end of its last line, but not where its first line starts. When that length is under half the video's, Tabularr reads the track's own lines before it says where they stop, because the first line may come late in the video. Reading a track means reading the whole video once, so the row says *Not read yet* while Tabularr reads it in the background, and it changes by itself when the reading is done. *Edit Subtitles* reads the same copy, so opening the track there afterwards is quick.
@@ -188,7 +190,7 @@ The *Alerts* filter groups the subtitles by the kind of alert they show, so you 
 | *May Be Forced* | *May be forced* |
 | *Lines Missing* | Lines missing 4 min, or any other length |
 | *No Language Tag* | French, no tag, or another language, the note that gives a language to a subtitle whose name has none |
-| *Video Changed* | *Video changed*, *Video cut*, *File replaced*, or *Timing changed* |
+| *Video Changed* | *Video changed* or *File replaced* |
 | *Not Read* | *Not read yet*, *Read failed*, *Timing check waiting*, *Timing check running*, *No cues*, *Cues unreadable*, or *Video not measured*, and every subtitle Tabularr has not read yet |
 | *No Alerts* | The green check, which only a subtitle that every check found right shows |
 
@@ -346,7 +348,7 @@ A subtitle someone uploaded in Bazarr, whose line says "Uploaded in Bazarr", cam
 - On the row, beside a timing alert that opens *Basic Sync*.
 - In the strip of *Edit Subtitles*, on every subtitle file that offers the requests, an upload included.
 
-A forced subtitle never offers it, because a sync with the whole sound of the video can pull its few lines out of place. Bazarr sends Tabularr no call when a sync ends, so Tabularr compares the subtitle before and after the sync itself. The row then says what the sync moved, such as "Bazarr's sync moved it 1.3 seconds later.", and its *Compare* button opens the subtitle before the sync beside the subtitle after it, line by line. The subtitle waits on the page again, because its timing changed.
+A forced subtitle never offers it, because a sync with the whole sound of the video can pull its few lines out of place. Bazarr sends Tabularr no call when a sync ends, so Tabularr compares the subtitle before and after the sync itself. The row then says what the sync moved, such as "Bazarr's sync moved it 1.3 seconds later.", and its *Compare* button opens the subtitle before the sync beside the subtitle after it, line by line. The subtitle keeps the state it had, so one that waited still waits.
 
 A request Bazarr could not do raises a red toast on every open Tabularr page that names the subtitle and says why, such as "Bazarr's history lists no download of the English subtitle file ending in .en.srt of Copper Valley (2019), so Bazarr has nothing to blacklist.", so the toasts of two requests that failed together are told apart. When it was the only subtitle you asked about, the line above the list goes away rather than say it again. The row then shows the alert *Not blacklisted* or *Not synced*, whose tooltip says why in the same words without the subtitle's name, and offers both buttons again.
 
@@ -361,18 +363,17 @@ The row names the Bazarr connection by the name you gave it on {page:Settings.Co
 
 ## When a checked subtitle waits again
 
-A check is kept when you rename or move the subtitle or its video, because the files are the same. It is also kept through what Tabularr itself does to them:
+A check is kept when you rename or move the subtitle or its video, because the files are the same. It is also kept through everything Tabularr itself does to them, and only a change from outside Tabularr puts a checked subtitle back:
 
 | What happens | The check |
 |---|---|
 | A task that keeps the video's timing, such as {task:c89a360c}, a remux, or a conversion that keeps the frame rate, writes a new video | Moves to the new video |
-| {task:4b48ea81} removes lines such as ads and changes no timing | Is kept |
-| {task:5819ec84}, {task:0dd0c39e}, or {task:0add3a7e} changes the video's timing | The subtitle waits again: "A task cut, split, or joined the video since you checked this subtitle." |
-| {task:0dd0c39e} cuts a subtitle file beside the video for each part | Each part's subtitle waits again with the same sentence. A part of an ignored subtitle stays ignored, and a part of a subtitle the page never listed is listed as new when its language is one you list |
-| {task:e4fe9391}, {task:b3fc5052}, or {task:dca621c0} changes the subtitle's timing, also when you sync it with *Basic Sync* or *Sync to Audio* in *Edit Subtitles* | The subtitle waits again: "A task changed the timing of this subtitle since you checked it." |
-| The video is replaced from outside Tabularr, such as an upgrade by Sonarr or a remux in another program | The subtitle waits again: "The video changed since you checked this subtitle." |
+| {task:4b48ea81}, {task:e4fe9391}, {task:b3fc5052}, or {task:dca621c0} changes the subtitle, also when you sync it with *Basic Sync* or *Sync to Audio* in *Edit Subtitles* | Is kept |
+| {task:5819ec84}, {task:0dd0c39e}, or {task:0add3a7e} changes the video's timing | Moves to the new video, and to each part of a split |
+| {task:0dd0c39e} cuts a subtitle file beside the video for each part, or {task:5819ec84} joins the subtitle files of the parts | Moves to the new subtitle. A joined subtitle waits when the subtitle of any part waited |
+| The video is replaced from outside Tabularr, such as an upgrade by Sonarr, a remux in another program, or a script task of your own | The subtitle waits again: "The video changed since you checked this subtitle." |
 | The subtitle file is replaced from outside Tabularr, such as a better one from Bazarr | The subtitle waits again: "The subtitle file was replaced since you checked it." |
 
-A subtitle that still waits keeps waiting after any of these. Its row then shows the subtitle as it is after the change, with its alerts read again, so after a sync you can still fix whatever else it needs. When its video is replaced from outside Tabularr or cut by a Tabularr task, its alerts are read again against the new video, and an alert about the old video, such as one from a check against its audio, goes. A change of timing that Tabularr makes adds no subtitle to the page that it did not list before, because the page lists the subtitles that arrive and those changed from outside Tabularr, so syncing a subtitle that is not on the page leaves it off. Only you mark a subtitle as checked, with the *Checked* button, with the *Mark as Checked* button in the bar at the bottom of the page, or with the task [Mark New Subtitles as Checked](/manual/system-tasks/mark-new-subtitles-as-checked).
+A subtitle that still waits keeps waiting after any of these, and an ignored one stays ignored. The row of a subtitle that waits then shows the subtitle as it is after the change, with its alerts read again, so after a sync you can still fix whatever else it needs. When its video is replaced from outside Tabularr or cut by a Tabularr task, its alerts are read again against the new video, and an alert about the old video, such as one from a check against its audio, goes. Nothing Tabularr does to a subtitle adds one to the page that it did not list before, so syncing, splitting, or converting a subtitle that is not on the page leaves it off. Only you mark a subtitle as checked, with the *Checked* button, with the *Mark as Checked* button in the bar at the bottom of the page, or with the task [Mark New Subtitles as Checked](/manual/system-tasks/mark-new-subtitles-as-checked).
 
 A video from another release can have another intro or another frame rate at the same length, so a replaced video puts every checked subtitle of it back on the list. Its rows offer *Still Fits the Video* in place of *Checked*: play the subtitle with the new video, and choose *Still Fits the Video* when it still fits.

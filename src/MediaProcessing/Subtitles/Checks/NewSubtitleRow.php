@@ -68,6 +68,15 @@ final readonly class NewSubtitleRow
     }
 
     /**
+     * The row with its state and its check, listed from now on, as when Tabularr cut the video of a
+     * checked subtitle, so the alerts kept for it from before no longer hold and it is read again.
+     */
+    public function readAgain(string $now): self
+    {
+        return new self($this->mediaItemId, $this->mediaFileId, $this->trackNumber, $this->subtitleHash, $this->source, $this->reason, $now, $this->checkedAt, $this->checkId, $this->language, $this->ignoredAt);
+    }
+
+    /**
      * The row back on the list from now on, for this reason. A row that already waits keeps the
      * reason it waits for, because nobody has checked it since, and an ignored row stays ignored.
      * A `$source` that wrote new content takes the row with the time it wrote it, because the

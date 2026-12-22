@@ -45,7 +45,7 @@ final class NewSubtitleAlertPlansTest extends TestCase
         $plan = $this->plansOfWhatRuns(fn(): bool => $this->service(SubtitleCheckRepository::class)
             ->alertCounts(new NewSubtitleSettings(true, ['EN'], true, true), NewSubtitleFilter::fromInput(['status' => 'waiting']))->isSuccess());
 
-        self::assertStringNotContainsString('CORRELATED SCALAR SUBQUERY', $plan);
+        self::assertStringNotContainsString('SEARCH a USING', $plan, 'The kept kinds are read through the join, never through the filter\'s subquery.');
         self::assertMatchesRegularExpression('/SEARCH ak USING INTEGER PRIMARY KEY/', $plan);
     }
 

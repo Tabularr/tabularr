@@ -200,7 +200,7 @@ With one subtitle file checked, *Basic Sync* compares its timing with a subtitle
 3. Set *Video* to *Small* or *Large* to watch the subtitle with its new timing, and click a cue to play the video from its new start.
 4. Apply. The same offset and speed apply to every subtitle checked on the left, files and tracks alike.
 
-A cue that the change would move to before the video starts is removed, and its row says so. A track inside a video that would lose every cue is left as it is, and the list on the left says so. A file is synced by {task:e4fe9391} and an SRT track inside a video by {task:b3fc5052}, and both keep the original as the other actions do. A synced subtitle keeps waiting on {page:NewSubtitles} until you mark it as checked.
+A cue that the change would move to before the video starts is removed, and its row says so. A track inside a video that would lose every cue is left as it is, and the list on the left says so. A file is synced by {task:e4fe9391} and an SRT track inside a video by {task:b3fc5052}, and both keep the original as the other actions do. A synced subtitle that waits on {page:NewSubtitles} keeps waiting until you mark it as checked, and one you had checked stays checked.
 
 ### Sync to Audio
 

@@ -30,6 +30,7 @@ use App\MetadataProvider\Support\ShownTitleIdentity;
  * Every read of the page's rows keeps only the rows the New Subtitles settings list, which
  * {@see self::scope()} spells, so a language taken out of Languages to List leaves the page and
  * the top bar's count at once, and its rows come back with their states when it is added again.
+ * Every read leaves out the rows {@see self::MADE_BY_TABULARR} names, which 0.2.0-beta listed.
  */
 class SubtitleCheckRepository
 {
@@ -82,6 +83,63 @@ class SubtitleCheckRepository
               WHERE mf.library_id = :library AND mf.deleted_at IS NULL AND mf.media_item_id IS NOT NULL
                 AND lower(mf.file_extension) IN (SELECT value FROM json_each(:extensions))
                 AND tt.stream_order IS NOT NULL";
+
+    /**
+     * The keys of the tasks that write a subtitle file beside the one they read, whose `added` event
+     * in `media_file_events` says that Tabularr made the file: Accept Staged Output, Add SRT Files
+     * from Image-Based Subtitles, Convert Subtitles, Copy Files, Cover Burned-In Subtitles, Join
+     * Video Parts, and Split Multi-Episode Files. A script task stages nothing, so what Accept
+     * Staged Output added is always Tabularr's.
+     */
+    public const array WRITERS_OF_SUBTITLE_FILES = ['484d8c6c', '38fe7369', 'a5f62764', '24498c2a', '47b73511', '5819ec84', '0dd0c39e'];
+
+    /**
+     * The condition of a row `n` that waits only because Tabularr's own work put it on the page,
+     * which 0.2.0-beta did and nothing does now. Every read of the page leaves such a row out, so it
+     * is as if the page never held it, and a subtitle that arrives at the same file later takes it.
+     *
+     * A row is told apart by what it and the records of its file hold:
+     *
+     * - A subtitle Extract Subtitles wrote, unless its video was replaced from outside since a
+     *   person checked it.
+     * - A track inside a video a task made, by its source, when it was listed after the video it was
+     *   first listed in came, because a track that was a subtitle file before it was embedded keeps
+     *   the earlier time of the file. A track of a cut video stays when the title holds another
+     *   track that arrived from outside, or a subtitle file a run was the first to see, because it
+     *   can be a part of that one. A track of a video a script task made stays too.
+     * - A subtitle file a task wrote beside another, by the `added` event of its file, when it was
+     *   listed as the file came. One cut from a subtitle that waited keeps that one's earlier time.
+     *
+     * A row a person checked or ignored always stays. So does a waiting row nothing tells apart: a
+     * subtitle file a task wrote and another task rewrote since, a track a task retimed after a
+     * person checked it, and a file a run was the first to see, which arrived from outside.
+     */
+    public const string MADE_BY_TABULARR = "(n.checked_at IS NULL AND n.ignored_at IS NULL AND n.source_kind IN ('extraction', 'task') AND CASE
+            WHEN n.source_kind = 'extraction' THEN n.reason_kind <> 'video_changed'
+            WHEN n.track_number IS NOT NULL THEN n.reason_kind IN ('new', 'video_cut')
+                AND n.listed_at >= (SELECT v.created_at FROM media_files v WHERE v.id = CAST(substr(n.subtitle_hash, 7) AS INTEGER))
+                AND NOT EXISTS (SELECT 1 FROM media_file_events e JOIN script_tasks s ON s.task_key = e.task_key WHERE e.new_media_file_id = CAST(substr(n.subtitle_hash, 7) AS INTEGER))
+                AND (n.reason_kind = 'new' OR NOT EXISTS (
+                    SELECT 1 FROM media_items own JOIN media_items other ON other.media_title_id = own.media_title_id
+                      JOIN media_new_subtitles o ON o.media_item_id = other.id
+                     WHERE own.id = n.media_item_id
+                       AND CASE WHEN o.track_number IS NULL THEN o.source_kind = 'task'
+                           AND NOT EXISTS (SELECT 1 FROM media_file_events w WHERE w.new_media_file_id = o.media_file_id AND w.kind = 'added' AND w.task_key IN ('484d8c6c', '38fe7369', 'a5f62764', '24498c2a', '47b73511', '5819ec84', '0dd0c39e'))
+                       ELSE o.source_kind NOT IN ('task', 'extraction') END))
+            ELSE n.reason_kind = 'new' AND EXISTS (
+                SELECT 1 FROM media_files f JOIN media_file_events e ON e.new_media_file_id = f.id
+                 WHERE f.id = n.media_file_id AND e.kind = 'added' AND e.task_key IN ('484d8c6c', '38fe7369', 'a5f62764', '24498c2a', '47b73511', '5819ec84', '0dd0c39e')
+                   AND n.listed_at BETWEEN f.created_at AND datetime(f.created_at, '+10 minutes'))
+        END)";
+
+    /** The condition of a row the page holds, which every read of the rows of `n` carries. */
+    public const string ON_THE_PAGE = self::MADE_BY_TABULARR . ' IS NOT TRUE';
+
+    /** What a listing of existing subtitles does where a row of the file and track is there: it takes a row that is not on the page. */
+    private const string TAKES_THE_ROW = 'ON CONFLICT (media_file_id, ifnull(track_number, -1)) DO UPDATE SET
+                        media_item_id = excluded.media_item_id, subtitle_hash = excluded.subtitle_hash, source_kind = excluded.source_kind,
+                        reason_kind = excluded.reason_kind, listed_at = excluded.listed_at, language = excluded.language
+                     WHERE ' . self::MADE_BY_TABULARR;
 
     private const string CHECK_COLUMNS = 'id, media_item_id, subtitle_kind, subtitle_hash, video_edge_hash, video_size, check_kind, checked_at';
 
@@ -196,7 +254,7 @@ class SubtitleCheckRepository
     {
         $rows = $this->runner->fetchAll(
             'SELECT ' . self::NEW_SUBTITLE_COLUMNS . ' FROM media_new_subtitles n JOIN media_files mf ON mf.id = n.media_file_id
-              WHERE n.media_item_id = :item ORDER BY n.id',
+              WHERE n.media_item_id = :item AND ' . self::ON_THE_PAGE . ' ORDER BY n.id',
             [':item' => [$mediaItemId, SQLITE3_INTEGER]],
             'Read the new subtitles of a media item',
             self::category(),
@@ -243,7 +301,7 @@ class SubtitleCheckRepository
     {
         $rows = $this->runner->fetchAll(
             'SELECT ' . self::NEW_SUBTITLE_COLUMNS . ' FROM media_new_subtitles n JOIN media_files mf ON mf.id = n.media_file_id
-              WHERE n.media_file_id = :file ORDER BY n.id',
+              WHERE n.media_file_id = :file AND ' . self::ON_THE_PAGE . ' ORDER BY n.id',
             [':file' => [$mediaFileId, SQLITE3_INTEGER]],
             'Read the new subtitles of a file',
             self::category(),
@@ -269,7 +327,7 @@ class SubtitleCheckRepository
         }
         $rows = $this->runner->fetchAll(
             'SELECT ' . self::NEW_SUBTITLE_COLUMNS . ' FROM media_new_subtitles n JOIN media_files mf ON mf.id = n.media_file_id
-              WHERE n.id IN (SELECT value FROM json_each(:ids)) ORDER BY n.id',
+              WHERE n.id IN (SELECT value FROM json_each(:ids)) AND ' . self::ON_THE_PAGE . ' ORDER BY n.id',
             [':ids' => [$list, SQLITE3_TEXT]],
             'Read new subtitles by ID',
             self::category(),
@@ -312,6 +370,29 @@ class SubtitleCheckRepository
                 ':path' => [$file->path, SQLITE3_TEXT],
             ],
             'Find an earlier version of a subtitle file',
+            self::category(),
+        );
+    }
+
+    /**
+     * The `media_files` id of the version before this file at its path when that version held the
+     * same bytes, or 0 when it held others or there is none, so a file whose date alone changed is
+     * told from one that was replaced.
+     *
+     * @return Result<int>
+     */
+    public function previousVersionAtPath(CheckedFile $file): Result
+    {
+        return $this->runner->fetchScalarInt(
+            'SELECT COALESCE((SELECT CASE WHEN p.file_size = :size AND p.edge_hash IS :edge THEN p.id ELSE 0 END
+                                FROM media_files p WHERE p.file_path = :path AND p.id < :id ORDER BY p.id DESC LIMIT 1), 0)',
+            [
+                ':size' => [$file->size, SQLITE3_INTEGER],
+                ':edge' => [$file->edgeHash, $file->edgeHash === null ? SQLITE3_NULL : SQLITE3_BLOB],
+                ':path' => [$file->path, SQLITE3_TEXT],
+                ':id' => [$file->id, SQLITE3_INTEGER],
+            ],
+            'Find the version before a subtitle file at its path',
             self::category(),
         );
     }
@@ -513,7 +594,8 @@ class SubtitleCheckRepository
 
     /**
      * Adds these rows to the page, leaving out any file and track it holds already, and
-     * returns how many it added.
+     * returns how many it added. A row {@see MADE_BY_TABULARR} names is not on the page, so the new
+     * row takes its place.
      *
      * @param list<NewSubtitleRow> $rows
      * @return Result<int>
@@ -524,10 +606,10 @@ class SubtitleCheckRepository
             $added = 0;
             foreach ($rows as $row) {
                 $inserted = $this->runner->execute(
-                    'INSERT INTO media_new_subtitles
+                    'INSERT INTO media_new_subtitles AS n
                         (media_item_id, media_file_id, track_number, subtitle_hash, source_kind, reason_kind, listed_at, checked_at, media_subtitle_check_id, language, ignored_at)
                      VALUES (:item, :file, :track, :hash, :source, :reason, :listed_at, :checked_at, :check_id, :language, :ignored_at)
-                     ON CONFLICT (media_file_id, ifnull(track_number, -1)) DO NOTHING',
+                     ' . self::TAKES_THE_ROW,
                     self::rowBindings($row),
                     'List an existing subtitle',
                     self::category(),
@@ -866,7 +948,9 @@ class SubtitleCheckRepository
     }
 
     /**
-     * Ends the ignoring of the rows a selection holds, which then wait for a check.
+     * Ends the ignoring of the rows a selection holds, which then wait for a check. A row whose
+     * source is Tabularr's own work takes the source of a subtitle that was already in the library,
+     * because a person puts it on the page now, and {@see MADE_BY_TABULARR} would leave it out.
      *
      * @return Result<int> How many rows wait now that were ignored.
      */
@@ -876,8 +960,9 @@ class SubtitleCheckRepository
         $bindings = $where->bindings;
 
         return $this->runner->execute(
-            'UPDATE media_new_subtitles SET ignored_at = NULL, checked_at = NULL, media_subtitle_check_id = NULL
-              WHERE ignored_at IS NOT NULL AND id IN (SELECT n.id ' . self::PAGE_ROWS . ' WHERE ' . $where->sql . ')',
+            "UPDATE media_new_subtitles SET ignored_at = NULL, checked_at = NULL, media_subtitle_check_id = NULL,
+                    source_kind = CASE WHEN source_kind IN ('extraction', 'task') THEN 'library' ELSE source_kind END
+              WHERE ignored_at IS NOT NULL AND id IN (SELECT n.id " . self::PAGE_ROWS . ' WHERE ' . $where->sql . ')',
             $bindings,
             'Stop ignoring new subtitles',
             self::category(),
@@ -905,7 +990,7 @@ class SubtitleCheckRepository
                JOIN media_items i ON i.id = n.media_item_id
                JOIN media_titles t ON t.id = i.media_title_id
                ' . self::EPISODE_JOINS . self::TRACK_JOIN . '
-              WHERE n.media_file_id IN (SELECT value FROM json_each(:ids))
+              WHERE n.media_file_id IN (SELECT value FROM json_each(:ids)) AND ' . self::ON_THE_PAGE . '
               ORDER BY n.id',
             [':ids' => [$list, SQLITE3_TEXT]],
             NameMark::fromStars('Read the new subtitles of the files *Edit Subtitles* shows'),
@@ -940,7 +1025,7 @@ class SubtitleCheckRepository
                JOIN media_items i ON i.id = n.media_item_id
                JOIN media_titles t ON t.id = i.media_title_id
                ' . self::EPISODE_JOINS . self::TRACK_JOIN . '
-              WHERE n.media_item_id IN (SELECT v.media_item_id FROM media_files v WHERE v.id IN (SELECT value FROM json_each(:ids)))
+              WHERE n.media_item_id IN (SELECT v.media_item_id FROM media_files v WHERE v.id IN (SELECT value FROM json_each(:ids))) AND ' . self::ON_THE_PAGE . '
               ORDER BY n.id',
             [':ids' => [$list, SQLITE3_TEXT]],
             'Read the new subtitles of the videos a check against the audio settled',
@@ -973,7 +1058,7 @@ class SubtitleCheckRepository
                JOIN media_items i ON i.id = n.media_item_id
                JOIN media_titles t ON t.id = i.media_title_id
                ' . self::EPISODE_JOINS . self::TRACK_JOIN . '
-              WHERE n.id IN (SELECT value FROM json_each(:ids))
+              WHERE n.id IN (SELECT value FROM json_each(:ids)) AND ' . self::ON_THE_PAGE . '
               ORDER BY n.id',
             [':ids' => [$list, SQLITE3_TEXT]],
             'Read new subtitles to draw',
@@ -1112,7 +1197,7 @@ class SubtitleCheckRepository
                FROM media_files mf
               WHERE mf.library_id = :library AND mf.deleted_at IS NULL AND mf.media_item_id IS NOT NULL AND mf.id > :after
                 AND lower(mf.file_extension) IN (SELECT value FROM json_each(:extensions))
-                AND NOT EXISTS (SELECT 1 FROM media_new_subtitles n WHERE n.media_file_id = mf.id AND n.track_number IS NULL)
+                AND NOT EXISTS (SELECT 1 FROM media_new_subtitles n WHERE n.media_file_id = mf.id AND n.track_number IS NULL AND " . self::ON_THE_PAGE . ")
               ORDER BY mf.id LIMIT :limit",
             [
                 ':prefix' => [SubtitleChecks::EDGE_KEY_PREFIX, SQLITE3_TEXT],
@@ -1172,12 +1257,12 @@ class SubtitleCheckRepository
         }
 
         return $this->runner->execute(
-            'INSERT INTO media_new_subtitles (media_item_id, media_file_id, track_number, subtitle_hash, source_kind, reason_kind, listed_at, language)
+            'INSERT INTO media_new_subtitles AS n (media_item_id, media_file_id, track_number, subtitle_hash, source_kind, reason_kind, listed_at, language)
              SELECT media_item_id, id, stream_order, track_key, :source, :reason, :now, language
                FROM (' . self::LIBRARY_TRACKS . ')
               WHERE (language IS NULL AND :no_language = 1) OR language IN (SELECT value FROM json_each(:languages))
               ORDER BY id, stream_order, track_id
-             ON CONFLICT (media_file_id, ifnull(track_number, -1)) DO NOTHING',
+             ' . self::TAKES_THE_ROW,
             [
                 ':source' => [NewSubtitleSource::Library->value, SQLITE3_TEXT],
                 ':reason' => [NewSubtitleReason::New->value, SQLITE3_TEXT],
@@ -1209,7 +1294,7 @@ class SubtitleCheckRepository
         $rows = $this->runner->fetchAll(
             'SELECT /* bulk-read-allow: one row of two sums */ COALESCE(SUM(language IS NOT NULL), 0) AS in_language, COALESCE(SUM(language IS NULL), 0) AS no_language
                FROM (' . self::LIBRARY_TRACKS . ') tracks
-              WHERE NOT EXISTS (SELECT 1 FROM media_new_subtitles n WHERE n.media_file_id = tracks.id AND n.track_number = tracks.stream_order)',
+              WHERE NOT EXISTS (SELECT 1 FROM media_new_subtitles n WHERE n.media_file_id = tracks.id AND n.track_number = tracks.stream_order AND ' . self::ON_THE_PAGE . ')',
             [
                 ':library' => [$libraryId, SQLITE3_INTEGER],
                 ':extensions' => [$list, SQLITE3_TEXT],
@@ -1246,15 +1331,16 @@ class SubtitleCheckRepository
     /**
      * The condition the settings put on every row of the page: a subtitle in one of Languages
      * to List, or with no language while List Subtitles with No Language is on. List Embedded
-     * Subtitles is no part of it, because it decides which tracks arrive, and a track that
-     * arrives while it is off, such as one whose timing Tabularr changed, belongs on the page.
+     * Subtitles is no part of it, because it decides which tracks arrive, and a track that was a
+     * subtitle file the page listed before Tabularr embedded it belongs on the page while it is off.
+     * The rows Tabularr's own work put on the page are left out, as {@see MADE_BY_TABULARR} says.
      */
     public static function scope(NewSubtitleSettings $settings): SqlFragment
     {
         $languages = SubtitleLanguageList::holdsOneOf('n.language', ':scope_languages', array_values($settings->languages));
 
         return new SqlFragment(
-            '((n.language IS NULL AND :scope_no_language = 1) OR ' . $languages->sql . ')',
+            '((n.language IS NULL AND :scope_no_language = 1) OR ' . $languages->sql . ') AND ' . self::ON_THE_PAGE,
             [':scope_no_language' => [$settings->listNoLanguage ? 1 : 0, SQLITE3_INTEGER], ...$languages->bindings],
         );
     }

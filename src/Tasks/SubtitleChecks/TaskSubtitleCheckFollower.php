@@ -14,29 +14,32 @@ use App\Tasks\Batch\Results\MediaMutationKind;
 use App\Tasks\Triggers\Trigger;
 
 /**
- * Carries or drops the subtitle checks of the files a task's batch changed, from the mutation
- * facts {@see \App\Tasks\Batch\Processors\OutputFileReconciler} recorded, so each rule is applied
+ * Follows the files a task's batch changed on the New Subtitles page, from the mutation facts
+ * {@see \App\Tasks\Batch\Processors\OutputFileReconciler} recorded, so each rule is applied
  * where the task wrote the file, before a scan can find it.
  *
- * A new version of a video or a subtitle file follows {@see TaskSubtitleTiming}. A file a task
- * moved or renamed keeps its row, a subtitle a task added joins the New Subtitles page, a
- * video split into parts puts its subtitles back on the list, and a part's subtitle cut from the
- * multi-episode subtitle takes that subtitle's row. A file another task made, which
- * Accept Staged Output installs, follows the task that made it. Every step is best effort, so a
- * failure is logged and never stops the task. A batch that changed a file the New Subtitles page
+ * The page lists the subtitles that arrive from outside Tabularr, so nothing a task of Tabularr's
+ * writes joins it, and a subtitle it holds keeps its state through the task's work: a new version,
+ * a moved or renamed file, a part a split cut, and a subtitle a join joined each take the row of the
+ * subtitle they were made from. Three kinds of files a task handles do come from outside and are
+ * listed: a file a person uploaded or imported, a file a person's own script task brought, and a
+ * file no scan had found before the run. A file another task made, which Accept Staged Output
+ * installs, follows the task that made it. Every step is best effort, so a failure is logged and
+ * never stops the task. A batch that changed a file the New Subtitles page
  * holds a subtitle of, or a file of the same media item, tells the open pages once, after its last
- * fact, because a file it trashed or rewrote can change what waits. See docs/SUBTITLE_MANAGER.md "Subtitle checks".
+ * fact, because a file it trashed or rewrote can change what waits. See docs/SUBTITLE_MANAGER.md
+ * "What New Subtitles is for".
  */
 class TaskSubtitleCheckFollower
 {
     /** The item value Accept Staged Output sets to the class of the task that made what it installs. */
     public const string MADE_BY_ITEM_KEY = '__subtitle_checks_made_by';
 
-    /** The tasks whose added subtitles came from a track inside the video. */
-    private const array EXTRACTIONS = ['ExtractSubtitles'];
-
-    /** The tasks whose added subtitles a person uploaded. */
+    /** The tasks whose added subtitles a person uploaded, or imported from a folder outside the library. */
     private const array UPLOADS = ['UploadSubtitles', 'UploadFiles', 'ImportFiles'];
+
+    /** The tasks that rename a subtitle and add it as a new file when the library had no record of it. */
+    private const array RENAMES = ['RenameSubtitles', 'SetLanguagesOfUndeterminedSubtitleFiles'];
 
     public function __construct(
         private readonly SubtitleChecks $checks,
@@ -53,19 +56,26 @@ class TaskSubtitleCheckFollower
     {
         foreach ($facts as $fact) {
             $source = $fact->sourceMediaFileId;
-            $class = $source !== null ? ($madeBy[$source] ?? $taskClass) : $taskClass;
-            $new = $fact->newMediaFileIds;
+            $class = $madeBy[$source ?? $fact->madeFromMediaFileId ?? 0] ?? $taskClass;
+            $new = array_values($fact->newMediaFileIds);
             match ($fact->kind) {
                 MediaMutationKind::ContentReplaced, MediaMutationKind::Renamed => $source === null || $new === [] ? null
                     : $this->checks->fileRewritten($source, $new[0], TaskSubtitleTiming::video($class), TaskSubtitleTiming::subtitle($class))
                         ->log($this->resultHandler, __METHOD__),
-                MediaMutationKind::Moved => $this->arrived($new, $class, $source),
-                MediaMutationKind::SidecarAdded => $this->arrived($new, $class),
-                MediaMutationKind::IndependentAdded => $source === null ? $this->arrived($new, $class) : $this->cut($source, $new),
+                MediaMutationKind::Moved => $this->followed($new, $source),
+                MediaMutationKind::SidecarAdded => $this->added($new, $class, true),
+                MediaMutationKind::IndependentAdded => $source === null
+                    ? $this->added($new, $class, $fact->madeFromMediaFileId !== null)
+                    : $this->madeFrom($source, $new),
                 MediaMutationKind::SplitIntoIndependent => $source === null || $new === [] ? null
-                    : $this->checks->videoRewritten($source, $new[0], VideoRewrite::Cut)->log($this->resultHandler, __METHOD__),
+                    : $this->checks->fileSplit($source, $new, TaskSubtitleTiming::video($class))->log($this->resultHandler, __METHOD__),
                 MediaMutationKind::Trashed, MediaMutationKind::AuxConsumed => null,
             };
+        }
+        foreach (JoinedVideo::among($taskClass, $facts, $madeBy) as $join) {
+            if ($join->sidecarIds !== []) {
+                $this->checks->subtitlesJoined($join->joinedId, [$join->firstPartId, ...$join->consumedIds], $join->sidecarIds)->log($this->resultHandler, __METHOD__);
+            }
         }
         if ($facts !== [] && $this->mayChangeThePages($facts)) {
             $this->notifier->changed();
@@ -100,12 +110,13 @@ class TaskSubtitleCheckFollower
      * Tabularr, so a subtitle among them is listed whichever run registered it. Bazarr calls its
      * hook after writing a subtitle, so the file a Bazarr-triggered run registers is the subtitle
      * Bazarr downloaded, which arrives with the Bazarr source, and any other run's arrives with
-     * the Task source. The pages hear of it at once, because the task may change nothing and
-     * record no fact, and a subtitle Bazarr downloaded that waits raises the toast of the download.
+     * the Scan source, because the run found the file as a scan would have. The pages hear of it at
+     * once, because the task may change nothing and record no fact, and a subtitle Bazarr downloaded
+     * that waits raises the toast of the download.
      */
     public function inputRegistered(int $mediaFileId, string $triggerSource): void
     {
-        $source = $triggerSource === Trigger::SOURCE_BAZARR ? NewSubtitleSource::Bazarr : NewSubtitleSource::Task;
+        $source = $triggerSource === Trigger::SOURCE_BAZARR ? NewSubtitleSource::Bazarr : NewSubtitleSource::Scan;
         $arrival = $this->checks->subtitleArrived($mediaFileId, $source)->log($this->resultHandler, __METHOD__);
         if ($arrival->isFailure() || !$arrival->getValue()->raisesToast()) {
             return;
@@ -120,31 +131,52 @@ class TaskSubtitleCheckFollower
     /**
      * Gives each subtitle a task cut from another the row of the one it was cut from.
      *
-     * @param int[] $mediaFileIds
+     * @param list<int> $mediaFileIds
      */
-    private function cut(int $fromId, array $mediaFileIds): null
+    private function madeFrom(int $fromId, array $mediaFileIds): null
     {
         foreach ($mediaFileIds as $id) {
-            $this->checks->subtitleCut($fromId, $id)->log($this->resultHandler, __METHOD__);
+            $this->checks->subtitleMadeFrom([$fromId], $id)->log($this->resultHandler, __METHOD__);
         }
 
         return null;
     }
 
     /**
-     * @param int[] $mediaFileIds
-     * @param int|null $movedFromId the file a moved file was moved from, whose row follows it
+     * Has the row of each file Tabularr moved follow it.
+     *
+     * @param list<int> $mediaFileIds
      */
-    private function arrived(array $mediaFileIds, string $taskClass, ?int $movedFromId = null): null
+    private function followed(array $mediaFileIds, ?int $fromId): null
+    {
+        foreach ($mediaFileIds as $id) {
+            $this->checks->subtitleFollowed($id, $fromId)->log($this->resultHandler, __METHOD__);
+        }
+
+        return null;
+    }
+
+    /**
+     * Reports the files a task added when they come from outside Tabularr, and lists none a task of
+     * Tabularr's made. A file added with no file it was made from is one a move brought back into
+     * the library, whose row follows it, or one a rename was the first to see, which arrives.
+     *
+     * @param list<int> $mediaFileIds
+     */
+    private function added(array $mediaFileIds, string $taskClass, bool $madeFromAFile): null
     {
         $short = TaskSubtitleTiming::shortName($taskClass);
         $source = match (true) {
-            in_array($short, self::EXTRACTIONS, true) => NewSubtitleSource::Extraction,
             in_array($short, self::UPLOADS, true) => NewSubtitleSource::Upload,
-            default => NewSubtitleSource::Task,
+            TaskSubtitleTiming::isScript($taskClass) => NewSubtitleSource::Script,
+            !$madeFromAFile && in_array($short, self::RENAMES, true) => NewSubtitleSource::Scan,
+            default => null,
         };
+        if ($source === null) {
+            return $madeFromAFile ? null : $this->followed($mediaFileIds, null);
+        }
         foreach ($mediaFileIds as $id) {
-            $this->checks->subtitleArrived($id, $source, $movedFromId)->log($this->resultHandler, __METHOD__);
+            $this->checks->subtitleArrived($id, $source)->log($this->resultHandler, __METHOD__);
         }
 
         return null;

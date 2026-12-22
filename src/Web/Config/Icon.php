@@ -1989,7 +1989,7 @@ enum Icon: string
             NewSubtitleSource::Scan, NewSubtitleSource::Embedded => self::SubtitleFromScan,
             NewSubtitleSource::Upload => self::SubtitleFromUpload,
             NewSubtitleSource::Extraction => self::SubtitleFromExtraction,
-            NewSubtitleSource::Task => self::Tasks,
+            NewSubtitleSource::Task, NewSubtitleSource::Script => self::Tasks,
             NewSubtitleSource::Library => self::ListExistingSubtitles,
             NewSubtitleSource::Checked => self::SubtitleMarkChecked,
         };
