@@ -1444,7 +1444,7 @@ would wait out its reads with nothing read and end with a notice that the server
 listed the file. A path unchecked after its rows were recorded leaves rows like this.
 
 Every media server connection records follow-up reads, and neither the dialog nor config.json
-turns them off. `MediaServerOwedReads::canRead()` states the eligibility table by Scan
+turns them off. `ReadableMediaServers::canRead()` states the eligibility table by Scan
 Requests, folder monitoring, and change origin.
 
 ### A server that is not watching waits on its library's next scan
@@ -1724,7 +1724,8 @@ number of files that server did not list, and records the server's answer.
 A read counts only when it read every page of its connection. `MediaServerOwedReads::settle()`
 takes the connections whose pass read in full, from `readKeysOf()`, and a row of any other
 connection did not get its read. Such a timed row keeps its read count and is due again after
-its own age, between one minute and an hour. A library row stays as it was. An outage therefore
+its own age, between one minute and an hour, and its detail says `unanswered` until a read answers, so an
+Episode Matching card shows its count of that server meanwhile. A library row stays as it was. An outage therefore
 spends none of a file's reads.
 
 Every row ends by `SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS`, 14 days from when

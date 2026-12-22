@@ -230,9 +230,10 @@ class WrongEpisodeReview
     /**
      * What the Order tab's notice says of a series, or '' when no server shows it wrong.
      *
+     * @param list<int> $except The connections to say nothing of, whose newest read is older than a change.
      * @return Result<string>
      */
-    public function noticeFor(int $titleId): Result
+    public function noticeFor(int $titleId, array $except = []): Result
     {
         $read = $this->shown->page($this->kinds(), -1, 0, $titleId);
         if ($read->isFailure()) {
@@ -241,6 +242,9 @@ class WrongEpisodeReview
         $lines = [];
         $byServer = [];
         foreach ($read->getValue() as $row) {
+            if (in_array($row->connectionId, $except, true)) {
+                continue;
+            }
             $byServer[$row->connectionName][$row->kind->value] = ($byServer[$row->connectionName][$row->kind->value] ?? 0) + 1;
         }
         foreach ($byServer as $server => $counts) {

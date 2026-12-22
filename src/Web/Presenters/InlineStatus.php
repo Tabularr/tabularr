@@ -29,6 +29,7 @@ final readonly class InlineStatus
      * @param 'div'|'span'|'p'           $tag        The element, `span` or `p` inside a line of text.
      * @param bool                       $twoLines   At most two lines of the message, for a row among
      *                                               many whose tooltip holds the whole text.
+     * @param bool                       $busy       Whether the line says work that goes on, which the app's turning busy icon leads.
      */
     public static function html(
         string $message,
@@ -40,6 +41,7 @@ final readonly class InlineStatus
         string $extra = '',
         string $tag = 'div',
         bool $twoLines = false,
+        bool $busy = false,
     ): string {
         $modifier = $message === '' ? '' : $tone->modifier();
         $fade = $fade && $message !== '';
@@ -49,7 +51,7 @@ final readonly class InlineStatus
             . ($fade ? ' inline-status--fade' : '')
             . ($twoLines ? ' inline-status--two-lines' : '')
             . ($extra === '' ? '' : ' ' . $extra);
-        $icon ??= $tone->icon();
+        $icon ??= $busy ? Icon::BusySpinner : $tone->icon();
 
         $html = '<' . ViewEscape::escape($tag) . ' class="' . ViewEscape::escape($classes) . '"';
         foreach ($attributes as $name => $value) {
@@ -61,7 +63,7 @@ final readonly class InlineStatus
         }
 
         return $html . '>'
-            . ($icon === null ? '' : $icon->html('inline-status__icon'))
+            . ($icon === null ? '' : $icon->html(($busy ? 'fa-spin ' : '') . 'inline-status__icon'))
             . '<span class="inline-status__text">' . OptionName::marked($message) . '</span></' . ViewEscape::escape($tag) . '>';
     }
 

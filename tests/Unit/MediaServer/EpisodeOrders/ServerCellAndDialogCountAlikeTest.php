@@ -266,7 +266,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         $config = self::createStub(Config::class);
         $config->method('settingBool')->willReturn(false);
         $repository = new ShownEpisodeRepository($this->main, $this->logger, $this->factory, $this->providers());
-        self::assertTrue((new EpisodeGuard($repository, $config))->check([1])->isSuccess());
+        self::assertTrue((new EpisodeGuard($repository, $config, new \App\Library\Owed\RenamedFileReads($this->main, $this->logger, $this->factory)))->check([1])->isSuccess());
 
         return self::counts(EpisodeServerShows::of(self::assertSucceeded($repository->seriesOnServers([1]))[1][0], false, $service));
     }

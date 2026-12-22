@@ -25,6 +25,9 @@ final readonly class ShownEpisode
      * @param list<string> $dates The episode's known dates.
      * @param int $entryId The episode's media_entries row.
      * @param bool $titleNamed Whether the file's own name names the episode, where Sonarr's names another.
+     * @param int $titleId The series.
+     * @param int $connectionId The media server's connection.
+     * @param string $markedAt When the stored mark was set, '' without one.
      */
     public function __construct(
         public int $rowId,
@@ -37,6 +40,9 @@ final readonly class ShownEpisode
         public ?ShownEpisodeKind $stored,
         public int $entryId = 0,
         public bool $titleNamed = false,
+        public int $titleId = 0,
+        public int $connectionId = 0,
+        public string $markedAt = '',
     ) {}
 
     /**

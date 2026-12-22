@@ -38,6 +38,7 @@ use App\MediaServer\Plexmatch\PlexmatchNoLineRepository;
 use App\MediaServer\Plexmatch\PlexmatchReaders;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Plexmatch\PlexmatchState;
+use App\MediaServer\Sync\RenamedSeriesReads;
 use App\MetadataProvider\EpisodeMap\EpisodeCopy;
 use App\MetadataProvider\EpisodeMap\EpisodeFiles;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
@@ -118,6 +119,8 @@ class EpisodeOrderReview
         private readonly KeptOrderRepository $keptOrders,
         private readonly OrderFollowUpRepository $followUps,
         private readonly DateFormatterFactory $dates,
+        private readonly SeriesRuns $runs,
+        private readonly RenamedSeriesReads $renamedReads,
     ) {}
 
     /**
@@ -142,6 +145,44 @@ class EpisodeOrderReview
         }
 
         return $applying;
+    }
+
+    /**
+     * When Tabularr reads each of these series again on each media server that has not listed files
+     * of it that were renamed, as the card says it, by title and then by the connection's row id. A
+     * run that still renames the files, or a library scan that still works, records its reads at its
+     * end, so until then the card says the read follows the run.
+     *
+     * @param array<int, string> $folders The series' folders, by title ID.
+     * @return array<int, array<int, string>>
+     */
+    public function renamedReads(array $folders): array
+    {
+        $zone = $this->dates->create()->timezone();
+        $at = [];
+        foreach ($this->renamedReads->nextReads(array_keys($folders)) as $titleId => $byConnection) {
+            foreach ($byConnection as $connectionId => $dueAt) {
+                $at[$titleId][$connectionId] = EpisodeServerShows::readAgainAt($dueAt, $zone, time());
+            }
+        }
+        foreach ([[$this->runs->renamingSince($folders), true, 'after the run that renames them ends'], [$this->runs->scanningSince($folders), false, 'before the library scan that runs now ends, or soon after it']] as [$since, $appChange, $words]) {
+            foreach ($this->renamedReads->duringRuns($since, $appChange) as $titleId => $connectionIds) {
+                foreach ($connectionIds as $connectionId) {
+                    $at[$titleId][$connectionId] ??= $words;
+                }
+            }
+        }
+
+        return $at;
+    }
+
+    /** {@see renamedReads()} of one series on one server, '' where its count holds. */
+    public function renamedReadAt(int $titleId, int $connectionId): string
+    {
+        $title = $this->renames->title($titleId)->log($this->resultHandler, __METHOD__);
+        $folder = $title->isSuccess() ? $title->getValue()['titlePath'] ?? '' : '';
+
+        return $folder === '' ? '' : $this->renamedReads([$titleId => $folder])[$titleId][$connectionId] ?? '';
     }
 
     /**
@@ -427,6 +468,9 @@ class EpisodeOrderReview
             // The files to choose the episodes of only add the card's Choose Episodes button, so a failed read draws the cards without it.
             $toChoose = $this->map->waitingUnmanaged($ids)->log($this->resultHandler, __METHOD__);
             $applying = $this->applyingOrders($ids);
+            $folders = array_combine($ids, array_map(static fn(array $row): string => RowCast::string($row['title_path'] ?? null), $chunk));
+            $renamed = $this->renamedReads($folders);
+            $runs = $this->runs->of($folders);
             $posters = $this->artworkUrls->posters($ids);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
@@ -438,7 +482,7 @@ class EpisodeOrderReview
                     $of['files'],
                     $of['listed'],
                     $failures[$titleId] ?? [],
-                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $applying[$titleId][$server['connectionId']] ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
+                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $applying[$titleId][$server['connectionId']] ?? '', $renamed[$titleId][$server['connectionId']] ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
                     $manager === '' ? '' : ConnectionTypes::find($manager)->label ?? $manager,
                     $nextEpisodes->isSuccess() ? $nextEpisodes->getValue()[$titleId] ?? null : null,
                     array_map(static fn(array $file): string => $file['path'], $unnumbered[$titleId] ?? []),
@@ -454,7 +498,7 @@ class EpisodeOrderReview
                     $toChoose->isSuccess() ? $toChoose->getValue()[$titleId] ?? [] : [],
                     $posters[$titleId] ?? '',
                 );
-                $built = $rows[array_key_last($rows)];
+                $built = $rows[array_key_last($rows)] = $rows[array_key_last($rows)]->withRuns($runs[$titleId] ?? []);
                 $named = $this->namedInTabularr($built);
                 if ($named > 0) {
                     $rows[array_key_last($rows)] = $built->withNamedInTabularr($named);

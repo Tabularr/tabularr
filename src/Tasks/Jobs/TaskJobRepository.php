@@ -1150,6 +1150,30 @@ class TaskJobRepository
     }
 
     /**
+     * Every run of these tasks that has not ended and does not wait for a start time, the first
+     * queued in front and with no limit, because the page that asks shows each run a series is part
+     * of, and a limit would leave one out while many others wait.
+     *
+     * @param list<string> $taskKeys
+     * @return Result<list<TaskJob>>
+     */
+    public function listDueNowOf(array $taskKeys): Result
+    {
+        if ($taskKeys === []) {
+            return Result::successWithArray([], 'No task asked about.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $keys = SqlFragment::inList('task_key', $taskKeys, new SqlPlaceholderAllocator());
+
+        /* sql-identifier: lifecycle values come from JobLifecycle enum cases, the wait condition from StartTimeWait, and the keys are a bound list */
+        return $this->fetchJobs(
+            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" INDEXED BY idx_jobs_status WHERE status IN (' . self::activeStatusList() . ') AND '
+                . StartTimeWait::dueSql() . ' AND ' . $keys->sql . ' ORDER BY id',
+            $keys->bindings,
+            'listDueNowOf',
+        );
+    }
+
+    /**
      * Whether the newest run of a task that has ended failed. A task with no ended run has not
      * failed.
      *

@@ -1849,8 +1849,8 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   `EpisodeOrderReaches::plexmatchFacts()` reads from the stored lists of each Plex server, so the
   button stands only where the task would write a file. While a Plex server is still applying the
   order Set Episode Order set, the panel of that order says Not yet with the reason
-  (`EpisodeOrderReaches::applyingPlex()`), because the count Tabularr holds is the one from before the
-  change. The files panel is Not possible while a
+  (`EpisodeOrderReaches::updatingPlex()`), because the count Tabularr holds is the one from before the
+  change, and the same holds while it has not listed renamed files of the series. The files panel is Not possible while a
   media manager manages the series, because the manager would rename the files back, and until the
   order is set in Tabularr, because a rename gives the files the numbers of the order Tabularr uses.
   A manager manages a series while its `mediamanager_titles` row holds the manager's ID of it. A row
@@ -1982,6 +1982,31 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   when the dialog says the run ended, so its live update and its task's end draw nothing of them
   there and each card is fetched once. Episode: Set by You says the
   same of each order a person set, from `PersonOrderChoice::fetchState()`.
+- A card and the Order tab name each run that renames files of the series, or writes or removes its
+  `.plexmatch` files, and has not ended, such as "Rename Files in Media Manager is running for this
+  series." `SeriesRuns` reads the runs from their own records on every draw, by the folder and files a
+  run was started on, so a redraw, a reload, and a second open page keep the line, and it leaves out a
+  preview and a run whose start time is still ahead. The line carries the run's ID in
+  `data-card-run`, and `app/review-matches-refill` draws the card again when that run ends, however it
+  ends, and leaves the end of every other run alone. A start from the card or its dialogs, which are
+  Reorder Files, Rename in Sonarr, Rename Files to Episode Order, and the two `.plexmatch` tasks, puts
+  the line on the card with its answer, and `SeriesRuns::announce()` names the run and the series in the
+  live update `run_id`, so a card in another tab gets the line too.
+- A server's cell says Updating after files of the series were renamed, `EpisodeServerShows::renamed()`,
+  because the names in the last read of the server are the old ones. `RenamedFileReads` finds the files:
+  a rename closes a file's row and writes the next one of its line in the same second, whoever renamed
+  the file, and the file counts while a timed read of it is owed, as
+  [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) says of `media-server-read`, and the server lists
+  it nowhere. A row whose last read got no answer, one that waits on the server's own library scans, and
+  one on a connection no timed read can confirm hold back nothing, so the cell gives its count, and it
+  never says Updating once the last timed read has run. While a run renames the files or a scan finds
+  them renamed, the reads are not recorded yet, and `RenamedSeriesReads::duringRuns()` has the cell say
+  that the read follows that run. The server's line in the warning and its panel say no count either,
+  and `EpisodeGuard` sets no mark on the series there and takes off one set since the rename, so the
+  series stays in the half of Media Server: No Match it was in and no notification names it.
+  `RenamedSeriesEnds` judges the series again as each read is settled and names it in the live update
+  `server_reads`, which draws the cards that hold `data-reads-waiting` and no other. The dialog the cell
+  opens reads the server itself, and the cell takes that read's count unless files are missing in it.
 - The result of a Set in Tabularr is a toast beside the Undo in the Tabularr panel rather than a
   line on the card. In Plex says only whether Plex offers the
   order, Offered or Not offered, and a TheTVDB row that Plex lists says Not updated, because

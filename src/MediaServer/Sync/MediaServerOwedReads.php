@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace App\MediaServer\Sync;
 
 use App\Config\SettingsRegistry;
-use App\Connections\Registry\Connection;
-use App\Connections\Registry\ConnectionRegistry;
-use App\Connections\Registry\FolderWatchStatus;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -20,14 +17,12 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryPathCache;
 use App\Library\Scanner\ScanFence;
-use App\MediaServer\FolderWatchStatusStore;
 use App\MediaServer\MediaServerHeldFolders;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Notify\MediaServerNotifier;
 use App\MediaServer\Notify\ServerFolderReadWait;
 use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\MediaServer\Repositories\MediaServerTitleAbsenceRepository;
-use App\MediaServer\Repositories\MediaServerUnmatchedSyncRepository;
 use App\MediaServer\Support\MediaServerPathPolicy;
 use App\MediaServer\Support\MediaServerScanTime;
 use App\MediaServer\Support\MediaServerSyncStats;
@@ -49,25 +44,24 @@ use App\MediaServer\Support\MediaServerSyncStats;
  * @phpstan-import-type MovedLibraryWait from MediaServerOwedReadRepository
  * @phpstan-import-type LibraryWaitFile from MediaServerOwedReadRepository
  * @phpstan-import-type MediaServerLibraryMark from MediaServerSyncPipeline
- * @phpstan-type ReadableServer = array{service: MediaServerService, label: string, key: string, scanRequests: ScanRequests, watchStatus: FolderWatchStatus, connection: Connection}
+ * @phpstan-import-type ReadableServer from ReadableMediaServers
  * @phpstan-type CoveredFile = array{media_file_id: int, file_path: string, title_path: string, library_id: ?int, file_mtime: int}
  */
 class MediaServerOwedReads
 {
     public function __construct(
         private readonly MediaServerOwedReadRepository  $repository,
-        private readonly MediaServerUnmatchedSyncRepository    $unmatchedSyncs,
-        private readonly ConnectionRegistry                $connectionRegistry,
+        private readonly ReadableMediaServers $readable,
         private readonly LibraryPathCache                  $libraryPathCache,
         private readonly ResultHandler                     $resultHandler,
         private readonly LoggerInterface                   $logger,
-        private readonly FolderWatchStatusStore             $folderWatchStatus,
         private readonly MediaServerNotifier               $notifier,
         private readonly MediaServerHeldFolders            $heldFolders,
         private readonly MediaServerSync                   $sync,
         private readonly MediaServerLibraryFills           $libraryFills,
         private readonly MediaServerTitleAbsenceRepository $absences,
         private readonly ServerFolderReadWait $folderReadWait,
+        private readonly RenamedSeriesEnds $renamedSeries,
     ) {}
 
     /**
@@ -146,7 +140,7 @@ class MediaServerOwedReads
             $due !== null && $due->isSuccess() ? $due->getValue() : [],
             static fn(array $row): bool => $fence->holds($row['title_path']),
         ));
-        $services = $clockRows === [] && $leftOut === [] ? [] : $this->readableServicesById();
+        $services = $clockRows === [] && $leftOut === [] ? [] : $this->readable->byId();
         $leftOutIds = array_keys(array_filter(
             $services,
             static fn(array $server): bool => in_array($server['service'], $leftOut, true),
@@ -170,13 +164,13 @@ class MediaServerOwedReads
             return $held === [] ? MediaServerOwedReadBatch::empty() : new MediaServerOwedReadBatch([], [], DbClock::now(), [], $held);
         }
 
-        $services = $services === [] ? $this->readableServicesById() : $services;
+        $services = $services === [] ? $this->readable->byId() : $services;
         $paths = [];
         $titles = [];
         $files = [];
         foreach ($clockRows as $row) {
             $server = $services[$row['connection_id']] ?? null;
-            if ($server !== null && self::canRead($server['scanRequests'], $server['watchStatus'], $row['app_change'])) {
+            if ($server !== null && ReadableMediaServers::canRead($server['scanRequests'], $server['watchStatus'], $row['app_change'])) {
                 $paths[$server['service']->value][$server['key']][$row['title_path']] = true;
                 $titles[$row['title_path']] = true;
                 $files[$row['media_file_id']] = true;
@@ -227,7 +221,7 @@ class MediaServerOwedReads
         if ($namedByConnection === [] || ($batch->libraryRows === [] && $batch->heldLibraryRows === [])) {
             return $batch;
         }
-        $services = $this->readableServicesById();
+        $services = $this->readable->byId();
         /** @var array<int, array<string, true>> $named connection id => the normalized title folders its feed named */
         $named = [];
         foreach ($services as $id => $server) {
@@ -262,7 +256,7 @@ class MediaServerOwedReads
             $server = $services[$connectionId];
             $titles = [];
             foreach ($batch->rows as $row) {
-                if ($row['connection_id'] === $connectionId && self::canRead($server['scanRequests'], $server['watchStatus'], $row['app_change'])) {
+                if ($row['connection_id'] === $connectionId && ReadableMediaServers::canRead($server['scanRequests'], $server['watchStatus'], $row['app_change'])) {
                     $titles[$row['title_path']] = true;
                 }
             }
@@ -299,7 +293,7 @@ class MediaServerOwedReads
         if ($rows->isFailure() || $rows->getValue() === []) {
             return;
         }
-        $tied = $this->tieSpentReadsToLibraryScans($rows->getValue(), $this->readableServicesById());
+        $tied = $this->tieSpentReadsToLibraryScans($rows->getValue(), $this->readable->byId());
         $this->logger->verbose(sprintf(
             '%s had had every timed read Tabularr now gives a file a media server has not listed, so %s on a library scan.',
             CountFormatter::withNoun(count($rows->getValue()), 'waiting file', 'waiting files'),
@@ -339,18 +333,27 @@ class MediaServerOwedReads
      *
      * A title the read found on a server that lists none of its waiting files is first sent
      * one scan request, see {@see rescanTitlesListingNoWaitingFile()}. The rows that waited on
-     * a scan are settled by {@see settleLibraryWaits()}.
+     * a scan are settled by {@see settleLibraryWaits()}. A series whose files were renamed is then
+     * judged and drawn again, see {@see RenamedSeriesEnds}.
      *
      * @param list<string> $readKeys
      */
     public function settle(MediaServerOwedReadBatch $batch, array $readKeys): void
+    {
+        $renamed = $this->renamedSeries->seriesOf(array_values(array_unique(array_column($batch->rows, 'media_file_id'))));
+        $this->settleRows($batch, $readKeys);
+        $this->renamedSeries->settled($renamed);
+    }
+
+    /** @param list<string> $readKeys */
+    private function settleRows(MediaServerOwedReadBatch $batch, array $readKeys): void
     {
         $this->tieRowsPastTheirReads();
         if ($batch->rows === [] && $batch->libraryRows === [] && $batch->unreadLibraryRows === []) {
             return;
         }
 
-        $services = $this->readableServicesById();
+        $services = $this->readable->byId();
         $read = array_fill_keys($readKeys, true);
         // A row the change feed left unread counts the server's scan whatever the read did.
         $libraryRows = $batch->unreadLibraryRows;
@@ -383,7 +386,7 @@ class MediaServerOwedReads
             $bound[$row['connection_id']] ??= FolderRoots::of($policy->pathsFor($row['connection_id']));
             $server = $services[$row['connection_id']] ?? null;
             if ($server === null
-                || !self::canRead($server['scanRequests'], $server['watchStatus'], $row['app_change'])
+                || !ReadableMediaServers::canRead($server['scanRequests'], $server['watchStatus'], $row['app_change'])
                 || !$bound[$row['connection_id']]->holds($row['title_path'])) {
                 $unserved[] = $row;
             } elseif (isset($read[$server['key']])) {
@@ -434,7 +437,7 @@ class MediaServerOwedReads
      * owes. A file in a library the server fills for the first time is recorded only while the
      * server may not have scanned it, see
      * {@see filesTheServerHasNotScanned()}. A server no timed read can confirm, see
-     * {@see canRead()}, records each miss waiting on the scan of the library that holds it.
+     * {@see ReadableMediaServers::canRead()}, records each miss waiting on the scan of the library that holds it.
      * `$onlyConnectionId` limits the record to that connection.
      *
      * @param list<int> $changedFileIds
@@ -453,7 +456,7 @@ class MediaServerOwedReads
             return 0;
         }
         $now = DbClock::now();
-        $readable = $this->readableServicesById();
+        $readable = $this->readable->byId();
         // A server that waits before it reads the folder a library scan names is read after it,
         // so the read does not find the file unlisted and ask again, which Emby counts as a new
         // request and starts its wait over for.
@@ -508,7 +511,7 @@ class MediaServerOwedReads
             if ($covered === []) {
                 continue;
             }
-            if (!self::canRead($server['scanRequests'], $server['watchStatus'], $appChange)) {
+            if (!ReadableMediaServers::canRead($server['scanRequests'], $server['watchStatus'], $appChange)) {
                 $written += $this->recordLibraryWaits($connectionId, $server, $covered, $readMarks(), $now, $appChange, $fileIds, $late);
                 continue;
             }
@@ -539,6 +542,7 @@ class MediaServerOwedReads
 
         if ($written > 0) {
             $this->logger->verbose(self::notListedLine(count($fileIds), $written, $firstReadAt), LogCategory::forClass(self::class));
+            $this->renamedSeries->recorded(array_keys($fileIds));
         }
 
         return $written;
@@ -556,21 +560,21 @@ class MediaServerOwedReads
         if ($any->isFailure() || !$any->getValue()) {
             return null;
         }
-        $services = $this->readableServicesById();
+        $services = $this->readable->byId();
         if ($services === []) {
             return null;
         }
         // A timed read confirms every row of a server asked to scan every change or watching
         // its folders, and only the rows for Tabularr's own changes of one asked to scan those,
-        // as canRead() says. The plan is read as aggregates over those rows, because the
+        // as ReadableMediaServers::canRead() says. The plan is read as aggregates over those rows, because the
         // follow-up duty asks every 15 seconds in the background runner, and a first scan of a
         // large library leaves a row for every file a server has not listed yet.
         $anyIds = [];
         $appOnlyIds = [];
         foreach ($services as $connectionId => $server) {
-            if (self::canRead($server['scanRequests'], $server['watchStatus'], false)) {
+            if (ReadableMediaServers::canRead($server['scanRequests'], $server['watchStatus'], false)) {
                 $anyIds[] = $connectionId;
-            } elseif (self::canRead($server['scanRequests'], $server['watchStatus'], true)) {
+            } elseif (ReadableMediaServers::canRead($server['scanRequests'], $server['watchStatus'], true)) {
                 $appOnlyIds[] = $connectionId;
             }
         }
@@ -859,7 +863,7 @@ class MediaServerOwedReads
             return [[], []];
         }
 
-        $services = $this->readableServicesById();
+        $services = $this->readable->byId();
         // Library paths that cannot be read end no wait, so every row waits as it was.
         $policy = $this->libraryPathPolicy(__METHOD__);
         if ($policy === null) {
@@ -1285,72 +1289,6 @@ class MediaServerOwedReads
         }
 
         return ['each' => $each, 'by connection' => $byConnection];
-    }
-
-    /**
-     * Every enabled media-server connection the no-match check does not hold, by its
-     * `connections`-table id.
-     *
-     * @return array<int, ReadableServer>
-     */
-    private function readableServicesById(): array
-    {
-        $held = $this->unmatchedSyncs->listMisses()->log($this->resultHandler, __METHOD__);
-        $heldKeys = $held->isSuccess() ? $held->getValue() : [];
-
-        $watchStatuses = $this->folderWatchStatus->statuses();
-        $serviceByKey = [];
-        foreach (MediaServerService::cases() as $service) {
-            foreach ($this->connectionRegistry->getEnabledConnections($service->value) as $connection) {
-                if (!isset($heldKeys[$connection->id])) {
-                    $serviceByKey[$connection->id] = [
-                        'service'      => $service,
-                        'label'        => $connection->name,
-                        'key'          => $connection->id,
-                        'scanRequests' => $connection->scanRequests,
-                        'watchStatus'  => $watchStatuses[$connection->id] ?? FolderWatchStatus::Unknown,
-                        'connection'   => $connection,
-                    ];
-                }
-            }
-        }
-        if ($serviceByKey === []) {
-            return [];
-        }
-
-        $ids = $this->repository->connectionIds(array_map(strval(...), array_keys($serviceByKey)))->log($this->resultHandler, __METHOD__);
-        if ($ids->isFailure()) {
-            return [];
-        }
-        $services = [];
-        foreach ($ids->getValue() as $configKey => $connectionId) {
-            $service = $serviceByKey[$configKey] ?? null;
-            if ($service !== null) {
-                $services[$connectionId] = $service;
-            }
-        }
-
-        return $services;
-    }
-
-    /**
-     * Reads a miss only when the server can learn about that change.
-     * | Scan requests | Folder watch | App origin | Discovery origin |
-     * |---|---|---|---|
-     * | Off | Yes, Some, Unknown | Yes | Yes |
-     * | Off | No | No | No |
-     * | This App's Changes | Yes, Some, Unknown | Yes | Yes |
-     * | This App's Changes | No | Yes | No |
-     * | All Changes | Yes, Some, No, Unknown | Yes | Yes |
-     * The no-match check excludes the connection before this rule.
-     * An unasked server that does not watch lists a discovered change only after its next
-     * library scan, so the miss waits on that scan rather than on the clock.
-     */
-    private static function canRead(ScanRequests $requests, FolderWatchStatus $watch, bool $appChange): bool
-    {
-        return $requests === ScanRequests::All
-            || $watch !== FolderWatchStatus::No
-            || ($appChange && $requests === ScanRequests::App);
     }
 
     /**

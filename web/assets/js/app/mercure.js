@@ -79,7 +79,8 @@ function runEndedWithFailures(parsed) {
 
 /**
  * The body event a run's end raises, however it ended, after which a page that waits on a task,
- * such as a card whose episode order is being fetched or set, draws itself again.
+ * such as a card whose episode order is being fetched or set, draws itself again. Its detail names
+ * the run as `jobId`, so a page that waits for one run leaves the end of every other alone.
  */
 const RUN_ENDED_EVENT = "task-run-ended";
 
@@ -267,7 +268,7 @@ function initMercureHook() {
                     }
                 }
                 if (runEnded(parsed)) {
-                    document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true}));
+                    document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true, detail: {jobId: Number(parsed?.task_job_id) || 0}}));
                 }
                 if (runEndedWithFailures(parsed)) {
                     document.body.dispatchEvent(new CustomEvent("health-may-have-changed", {bubbles: true}));
@@ -488,11 +489,13 @@ function initMercureHook() {
     // each title the decision took off, which only this event names. A run of Set Episode Order in
     // Plex asks with `redraw` that a view showing one of the series it set be drawn again instead, and
     // with `applying` that even the tab that started the run draw it, while the server applies the order.
+    // With `server_reads` only the cards that say Updating after a rename are drawn, and `run_id` names
+    // a run that was started on a series, which a card that shows it already does not draw again for.
     listen(EV.PROVIDER_MATCHES_CHANGED, (event) => {
         const data = parseSseData(event);
         if (data) {
             const titleIds = Array.isArray(data.title_ids) ? data.title_ids.filter((id) => Number.isInteger(id)) : [];
-            document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds, redraw: data.redraw === true, applying: data.applying === true}}));
+            document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds, redraw: data.redraw === true, applying: data.applying === true, serverReads: data.server_reads === true, runId: Number(data.run_id) || 0}}));
         }
     });
 

@@ -272,8 +272,8 @@ final class EpisodeOrderReaches
             return $warn !== '' ? $reach->withWarn($warn) : $reach;
         };
         if ($server->line === $card && $server->state === '') {
-            // A server still applying the order has no count yet, so it says Set until a read finds every file right.
-            if ($shows !== null && $shows->allCorrect() && !$shows->applying()) {
+            // A server whose cell says Updating has no count yet, so it says Set until a read finds every file right.
+            if ($shows !== null && $shows->allCorrect() && !$shows->updating()) {
                 // One of TVDB's orders gets nothing new in Plex, so the panel of the order Plex shows says so too.
                 return $panel(EpisodeOrderReach::DONE, $tvdb ? EpisodeOrderLine::tvdbShownNote($dates) : '');
             }
@@ -359,7 +359,7 @@ final class EpisodeOrderReaches
         $type = $server->typeLabel !== '' ? $server->typeLabel : $server->name;
         $panel = static fn(string $state, string $why = '', ?EpisodeOrderPanelAction $action = null, string $wish = ''): EpisodeOrderReach => new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish, connection: $server->connectionKey, typeLabel: $type);
         if ($server->line === $card && $server->state === '') {
-            return $shows !== null && $shows->allCorrect() && !$shows->applying() ? $panel(EpisodeOrderReach::DONE) : self::inUse($server, $shows, $panel, null);
+            return $shows !== null && $shows->allCorrect() && !$shows->updating() ? $panel(EpisodeOrderReach::DONE) : self::inUse($server, $shows, $panel, null);
         }
         if ($server->state === EpisodeOrderUser::WAITING) {
             return $panel(EpisodeOrderReach::WORKING, $server->line === $card ? 'Tabularr sets this order in ' . $type . '.' : $server->name . ' is being set to another order.');
@@ -462,9 +462,9 @@ final class EpisodeOrderReaches
         if ($score === null || $sure === 0 || $score->other === 0) {
             return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr is not sure of the episode in any file at another number yet.');
         }
-        $applying = self::applyingPlex($row);
-        if ($applying !== '') {
-            return $panel(EpisodeOrderReach::NOT_YET, $applying);
+        $updating = self::updatingPlex($row);
+        if ($updating !== '') {
+            return $panel(EpisodeOrderReach::NOT_YET, $updating);
         }
         $others = array_values(array_unique(array_map(static fn(EpisodeServerShows $server): string => $server->name, array_filter($row->servers, static fn(EpisodeServerShows $server): bool => !$server->readsHints))));
         // The table counts the files on disk, so the sentence counts only the ones Tabularr is sure of, which it does not show.
@@ -477,13 +477,18 @@ final class EpisodeOrderReaches
      * Why the .plexmatch panel of the order Plex shows waits while a Plex server is still applying
      * that order after Set Episode Order set it, '' once none is. The files are then moving and the
      * count Tabularr holds is the one from before the change, which the cell no longer shows, so
-     * neither says which files need a hint.
+     * neither says which files need a hint. A Plex server that has not listed renamed files of the
+     * series yet makes the panel wait too, because its count is the one from before the rename.
      */
-    private static function applyingPlex(EpisodeOrderReviewRow $row): string
+    private static function updatingPlex(EpisodeOrderReviewRow $row): string
     {
-        $applying = array_find($row->servers, static fn(EpisodeServerShows $server): bool => $server->readsHints && $server->applying());
+        $updating = array_find($row->servers, static fn(EpisodeServerShows $server): bool => $server->readsHints && $server->updating());
 
-        return $applying === null ? '' : $applying->name . ' is still applying this order, so Tabularr cannot tell yet which files it shows wrong.';
+        return match (true) {
+            $updating === null    => '',
+            $updating->applying() => $updating->name . ' is still applying this order, so Tabularr cannot tell yet which files it shows wrong.',
+            default               => 'Files of this series were renamed, and Tabularr has not found them in ' . $updating->name . ' yet, so it cannot tell which files ' . $updating->name . ' shows wrong.',
+        };
     }
 
     /**
@@ -492,14 +497,14 @@ final class EpisodeOrderReaches
      * the panel speaks of the card's order alone. Where Plex shows it, the panel is Not needed while
      * Plex shows every file right, and otherwise offers Write Files where no library reads NFO files,
      * with the hints for exactly the files Plex shows wrong. While Plex is still applying the order,
-     * both wait, {@see applyingPlex()}.
+     * both wait, {@see updatingPlex()}.
      *
      * @param \Closure(string, string, ?EpisodeOrderPanelAction=): EpisodeOrderReach $panel
      */
     private static function plexmatchFits(EpisodeOrderReviewRow $row, int $card, PlexmatchFacts $facts, \Closure $panel): EpisodeOrderReach
     {
         $plex = array_filter(self::servers($row), static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER);
-        $applying = self::applyingPlex($row);
+        $updating = self::updatingPlex($row);
         // The In Plex cell counts the files Plex shows wrong, so the sentence leaves the count out.
         $hints = 'The hints tell Plex the episode of each file it shows wrong.';
 
@@ -507,7 +512,7 @@ final class EpisodeOrderReaches
             $facts->ordersDiffer => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::LIBRARIES_DIFFER),
             array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->orderUnread) => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::ORDER_UNREAD),
             array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->line !== $card) => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::NOT_SHOWN),
-            $applying !== '' => $panel(EpisodeOrderReach::NOT_YET, $applying),
+            $updating !== '' => $panel(EpisodeOrderReach::NOT_YET, $updating),
             $facts->shownWrong === 0 => $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.'),
             $facts->readsNfo => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::READS_NFO),
             default => $panel(EpisodeOrderReach::ACTION, $hints, EpisodeOrderPanelAction::WritePlexmatch)->withOff($row->plexmatchOff),

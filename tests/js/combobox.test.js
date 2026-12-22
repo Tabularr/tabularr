@@ -1662,6 +1662,55 @@ describe('initComboboxAuto()', () => {
         expect(document.querySelector('#one input[name="choice[7]"]').value).toBe('2');
     });
 
+    /**
+     * A-BLANK-LIST-OPENS-AT-THE-FILES-EPISODE: a blank list of Reorder Files opened at the first
+     * special, so a person scrolled past every episode before the one the file is on.
+     */
+    it('opens a blank list at the option openAt names, which the arrows start from and Enter does not take', () => {
+        const options = Array.from({ length: 30 }, (_, index) => ({ value: String(index), label: `Episode ${index}` }));
+        const build = (/** @type {object} */ config) => {
+            document.body.innerHTML = `<div id="blank" data-combo='${JSON.stringify({ name: 'choice[7]', searchable: true, options, ...config })}'></div>`;
+            initComboboxAuto();
+            const slot = document.getElementById('blank');
+            const field = slot.querySelector('.combobox-input');
+            const search = slot.querySelector('.combobox-search');
+            const press = (/** @type {string} */ key) => search.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+            const type = (/** @type {string} */ text) => {
+                search.value = text;
+                search.dispatchEvent(new Event('input', { bubbles: true }));
+            };
+            return { field, press, type, value: () => slot.querySelector('input[name="choice[7]"]').value, lit: () => slot.querySelector('.is-highlighted')?.getAttribute('data-value') ?? null, open: () => field.getAttribute('aria-expanded') === 'true' };
+        };
+
+        const blank = build({ value: '', openAt: '13' });
+        blank.field.click();
+        expect([blank.open(), blank.lit()]).toEqual([true, null]);
+        blank.press('Enter');
+        expect([blank.open(), blank.value()], 'Enter right after the list opens sets nothing.').toEqual([true, '']);
+        blank.press('ArrowDown');
+        expect(blank.lit(), 'The first arrow lands on the episode.').toBe('13');
+        blank.press('ArrowUp');
+        expect(blank.lit()).toBe('12');
+        blank.type('Episode 2');
+        expect(blank.lit(), 'A search highlights its first match, as today.').toBe('2');
+        blank.type('');
+        expect(blank.lit(), 'Clearing it goes back to the episode.').toBeNull();
+        blank.press('ArrowUp');
+        blank.press('Enter');
+        expect([blank.open(), blank.value()]).toEqual([false, '13']);
+
+        const left = build({ value: '', openAt: '13' });
+        left.field.click();
+        left.field.click();
+        expect([left.open(), left.value(), left.field.value], 'Closing the list leaves it blank.').toEqual([false, '', '']);
+
+        for (const [config, lit] of [[{ value: '5', openAt: '13' }, '5'], [{ value: '', openAt: '' }, '0'], [{ value: '' }, '0']]) {
+            const other = build(config);
+            other.field.click();
+            expect(other.lit()).toBe(lit);
+        }
+    });
+
     it('passes ariaLabel through to the text input', () => {
         const named = JSON.stringify({ options: [{ value: 'a', label: 'A' }], icon: 'fa-solid fa-gear', ariaLabel: 'Search types' });
         document.body.innerHTML = `<div id="named-slot" data-combo='${named}'></div>`;

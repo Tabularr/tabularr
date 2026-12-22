@@ -31,6 +31,8 @@ final readonly class EpisodeServerShows
      * @param string $applyingAt When Tabularr reads the series again while the server does not show
      *                           the order Set Episode Order set yet, such as "at 10:42 AM", '' when it does.
      *                           Its counts then say nothing, so none is shown, see {@see applying()}.
+     * @param string $renamedAt When Tabularr reads the series again after files of it were renamed, such
+     *                          as "at 10:42 AM", '' once the server lists them, see {@see renamed()}.
      */
     public function __construct(
         public int $connectionId,
@@ -45,6 +47,7 @@ final readonly class EpisodeServerShows
         public int $unknown = 0,
         public int $notHeld = 0,
         public string $applyingAt = '',
+        public string $renamedAt = '',
     ) {}
 
     /**
@@ -66,6 +69,39 @@ final readonly class EpisodeServerShows
     public function applying(): bool
     {
         return $this->applyingAt !== '';
+    }
+
+    /** The same count while Tabularr has not found the renamed files of the series on the server yet, with when it reads the series again. */
+    public function withRenamed(string $at): self
+    {
+        return clone($this, ['renamedAt' => $at]);
+    }
+
+    /**
+     * Whether files of the series were renamed and the server has not listed them under their new
+     * names yet, while Tabularr is about to read it again. Its counts are of the last read, which
+     * knew the old names, so the card's cell and the server's line in the card's warning show none.
+     */
+    public function renamed(): bool
+    {
+        return $this->renamedAt !== '';
+    }
+
+    /** Whether the server's counts say nothing until Tabularr reads it again, {@see applying()} or {@see renamed()}. */
+    public function updating(): bool
+    {
+        return $this->applying() || $this->renamed();
+    }
+
+    /**
+     * Why the server's cell says Updating and when Tabularr reads the series again, with the
+     * server's name, which the cell's tooltip and the server's line on the card say.
+     */
+    public function updatingSentence(): string
+    {
+        return $this->applying()
+            ? $this->name . ' ' . $this->applyingSentence()
+            : 'Files of this series were renamed, and Tabularr has not found them in ' . $this->name . ' yet. Tabularr reads this series again ' . $this->renamedAt;
     }
 
     /** What the server shows while it is still applying a new order, after its name. */
@@ -126,10 +162,11 @@ final readonly class EpisodeServerShows
      * @param bool $readsHints Whether the server reads the .plexmatch files Tabularr writes.
      * @param string $typeLabel The name of the server's type, such as Jellyfin.
      * @param string $applyingAt See the constructor.
+     * @param string $renamedAt See the constructor.
      */
-    public static function of(array $row, bool $readsHints, string $typeLabel, string $applyingAt = ''): self
+    public static function of(array $row, bool $readsHints, string $typeLabel, string $applyingAt = '', string $renamedAt = ''): self
     {
-        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, $row['unknown'] ?? 0, $row['notHeld'] ?? 0, $applyingAt);
+        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, $row['unknown'] ?? 0, $row['notHeld'] ?? 0, $applyingAt, $renamedAt);
     }
 
     /**

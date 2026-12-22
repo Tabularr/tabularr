@@ -13,7 +13,9 @@ use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\Library\Libraries\LibraryPathCache;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
+use App\Library\Owed\RenamedFileReads;
 use App\Library\Rename\OwedNameTradeRepository;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\TitleTags\State\TitleTagChange;
@@ -29,6 +31,7 @@ use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\Plexmatch\PlexmatchNoLineRepository;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
+use App\MediaServer\Repositories\MediaServerUnmatchedSyncRepository;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\MetadataProvider\EpisodeMap\AirDateFilePlacer;
 use App\Nfo\Source\NfoSource;
@@ -224,6 +227,43 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
             self::assertStringContainsString('USING INDEX idx_media_files_path_range (file_path>? AND file_path<?)', $plan, $sql);
             self::assertStringNotContainsString('idx_media_files_deleted_at', $plan, $sql);
         }
+    }
+
+    /**
+     * 926-EPISODE-MATCHING-CARD-FOLLOWS-A-RENAME: every page of Episode Matching cards asks which of its
+     * series wait for a media server to list renamed files. It reads the files of those series alone,
+     * and each file's earlier rows and owed reads through their keys, never the ledger of a first scan.
+     */
+    public function testTheAwaitedReadsOfAPagesSeriesSeekTheirFiles(): void
+    {
+        $reads = $this->service(RenamedFileReads::class);
+        $awaited = $this->plansOfWhatRuns(static fn(): bool => $reads->awaited([7, 9])->isSuccess());
+        $unrecorded = $this->plansOfWhatRuns(static fn(): bool => $reads->notRecordedYet([7, 9], [2])->isSuccess());
+        $titles = $this->plansOfWhatRuns(static fn(): bool => $reads->titlesOf([7, 9])->isSuccess());
+
+        foreach ([$awaited, $unrecorded, $titles] as $plans) {
+            $plan = $this->naming($plans, 'media_files');
+            self::assertMatchesRegularExpression('~SEARCH old .*\(media_item_id=\?~', $plan);
+            self::assertDoesNotMatchRegularExpression('~SCAN (?:mi|mf|old|p|f)\b~', $plan);
+        }
+        self::assertStringContainsString('USING INDEX idx_scan_owed_work_items_subject (reason=? AND subject_id=?)', $this->naming($awaited, 'scan_owed_work_items'));
+        self::assertMatchesRegularExpression('~SEARCH mi .*\(media_title_id=\?\)~', $this->naming($awaited, 'media_items'));
+    }
+
+    /** The library paths are few and are read whole, and the media servers of each path are found through its key. */
+    public function testTheMediaServersOfEachLibraryPathSeekTheirPath(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(LibraryPathCache::class)->getAll()->isSuccess());
+
+        self::assertMatchesRegularExpression('~SEARCH lpms .*\\(library_path_id=\\?~', $this->naming($plans, 'library_path_media_servers'));
+    }
+
+    /** The servers the no-match check holds are read whole, in the order of their key, from a table with a row per connection. */
+    public function testTheServersTheNoMatchCheckHoldsAreReadInTheOrderOfTheirKey(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaServerUnmatchedSyncRepository::class)->listMisses()->isSuccess());
+
+        self::assertStringNotContainsString('TEMP B-TREE', $this->naming($plans, 'mediaserver_unmatched_syncs'));
     }
 
     public function testTheServerItemsOfATitleSeekTheIndexOfTheirTitle(): void

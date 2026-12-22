@@ -370,6 +370,100 @@ describe("review-matches-refill", () => {
         expect(urls).toEqual(["/partials/title/7/episode-order-card"], "The card says Updating while the run reads the series.");
     });
 
+    /**
+     * EPISODE-MATCHING-CARD-FOLLOWS-A-RENAME: the live run of 2026-12-22. The dialog's answer put
+     * the run's line on the card, another task ended first and the card was drawn, which took the
+     * line away, so nothing drew the card when the rename ended, and nothing drew it when the media
+     * servers were read again. The server draws the line and the Updating cell from its own records.
+     */
+    it("follows a rename from the dialog's answer to the end of the servers' reads, and draws the card once for each end", () => {
+        page("/partials/metadata-matches/refresh?view=orders&group=switch", "/metadata-matches/episodes?view=orders&group=switch");
+        const box = /** @type {HTMLElement} */ (document.getElementById("review-matches"));
+        const run = `<div data-card-run="41">Rename Files in Media Manager is running for this series.</div>`;
+        box.innerHTML = `
+            <article data-match-target data-match-title="17" data-episode-card hx-vals='{"card_order":"themoviedb|aired:"}'>${run}<p>12 files are named for other episodes.</p></article>
+            <article data-match-target data-match-title="8" data-episode-card hx-vals='{"card_order":""}'><span data-reads-waiting></span></article>
+            <article data-match-target data-match-title="9" data-episode-card hx-vals='{"card_order":""}'>Nine</article>`;
+        const seven = /** @type {HTMLElement} */ (box.querySelector("[data-match-title='17']"));
+        /** @type {string[]} */
+        const urls = [];
+        let answer = run;
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = {
+            ajax(_verb, url, options) {
+                urls.push(url);
+                options.target.innerHTML = answer;
+                return Promise.resolve();
+            },
+        };
+        const taken = () => urls.splice(0);
+        const ends = (/** @type {number} */ jobId) => document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true, detail: {jobId}}));
+        const read = (/** @type {number[]} */ titleIds) => document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds, redraw: true, serverReads: true}}));
+
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [17], redraw: true, runId: 41}}));
+        expect(taken(), "The card names the run already.").toEqual([]);
+        ends(40);
+        expect(taken(), "The end of another run draws nothing of this card.").toEqual([]);
+
+        answer = `<span data-reads-waiting></span> Updating`;
+        ends(41);
+        expect(taken()).toEqual(["/partials/title/17/episode-order-card"]);
+        expect(seven.textContent).toContain("Updating");
+        ends(42);
+        expect(taken(), "The task that read the servers draws nothing by its own end.").toEqual([]);
+
+        answer = "All correct";
+        read([17, 9]);
+        expect(taken(), "Only the card that waits for the reads is fetched, once.").toEqual(["/partials/title/17/episode-order-card"]);
+        expect(seven.textContent).toBe("All correct");
+        read([17]);
+        expect(taken()).toEqual([]);
+    });
+
+    it("draws an open card of another tab when a run is started on its series, and each waiting card when live updates open", () => {
+        page("/partials/metadata-matches/refresh?view=orders&group=switch", "/metadata-matches/episodes?view=orders&group=switch");
+        document.getElementById("review-matches").innerHTML = `
+            <article data-match-target data-match-title="17" data-episode-card hx-vals='{}'></article>
+            <article data-match-target data-match-title="8" data-episode-card hx-vals='{}'><div data-card-run="5"></div></article>`;
+        /** @type {string[]} */
+        const urls = [];
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = {ajax: (_verb, url) => (urls.push(url), Promise.resolve())};
+
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [17], redraw: true, runId: 41}}));
+        expect(urls).toEqual(["/partials/title/17/episode-order-card"]);
+
+        urls.length = 0;
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+        expect(urls, "A run that ended before the page was live told it nothing.").toEqual(["/partials/title/8/episode-order-card"]);
+    });
+
+    it("draws the Order tab of a series again on the same starts and ends as its card", () => {
+        /** @type {string[]} */
+        const urls = [];
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = {ajax: (_verb, url) => (urls.push(url), Promise.resolve())};
+        const taken = () => urls.splice(0);
+        const changed = (/** @type {object} */ detail) => document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [17], redraw: true, ...detail}}));
+        const ends = (/** @type {number} */ jobId) => document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true, detail: {jobId}}));
+        const tab = ["/partials/title/17/episode-orders"];
+
+        document.body.innerHTML = `<div data-episode-orders-tab="17">All correct</div>`;
+        changed({serverReads: true});
+        expect(taken(), "A tab that waits for no read draws nothing.").toEqual([]);
+        changed({runId: 5});
+        expect(taken()).toEqual(tab);
+
+        document.body.innerHTML = `<div data-episode-orders-tab="17"><div data-card-run="5"></div><span data-reads-waiting></span></div>`;
+        ends(4);
+        expect(taken()).toEqual([]);
+        ends(5);
+        expect(taken()).toEqual(tab);
+        changed({serverReads: true});
+        expect(taken()).toEqual(tab);
+
+        document.body.innerHTML = `<div data-episode-orders-tab="17" hx-trigger="task-run-ended from:body"><div data-card-run="5"></div></div>`;
+        ends(5);
+        expect(taken(), "A tab that draws itself again at every task's end is left to that.").toEqual([]);
+    });
+
     it("leaves the card a decision is sent from to its answer, which the decision's own live update can reach first", () => {
         document.body.innerHTML = `
             <div class="pm-view" id="review-matches">
