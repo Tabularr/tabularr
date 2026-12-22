@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Splitting;
 
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
@@ -33,6 +34,9 @@ final class ExactCutterTest extends TestCase
 
     /** @var list<array{string, string, int, string}> */
     private array $merged = [];
+
+    /** How many commands a time limit ends before they start. */
+    private int $stopped = 0;
 
     /** The time FFprobe reads of the first packet of the copied piece, the keyframe at 62.4 seconds in the file's own times, 10 seconds later. */
     private string $firstPacket = '72.421000,';
@@ -336,6 +340,21 @@ final class ExactCutterTest extends TestCase
         self::assertStringContainsString('Dolby Vision profile 5', (string) $planned->getValue()->refusal);
     }
 
+    /** A time limit that ended the question is no FFmpeg without the filters, so the next file is asked about again and cut exactly. */
+    public function testAQuestionATimeLimitEndedIsAskedAgain(): void
+    {
+        $ffprobe = self::createStub(FfprobeClient::class);
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2]));
+        $cutter = $this->cutter($ffprobe);
+        $this->stopped = 3;
+
+        self::assertNull($cutter->refusal('/media/First.mkv'));
+        self::assertNull($cutter->refusal('/media/Second.mkv'));
+        self::assertCount(6, $this->ran, 'the second file asked again');
+        self::assertNull($cutter->refusal('/media/Third.mkv'));
+        self::assertCount(6, $this->ran, 'an answer is kept');
+    }
+
     /** @return list<string> The command whose output ends in `$ending`. */
     private function command(string $ending): array
     {
@@ -354,6 +373,11 @@ final class ExactCutterTest extends TestCase
         $runner->method('run')->willReturnCallback(function (CommandLine $command) use (&$last): Result {
             $argv = $command->argv();
             $this->ran[] = $argv;
+            if ($this->stopped > 0) {
+                $this->stopped--;
+
+                return Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit);
+            }
             $last = in_array('-show_entries', $argv, true) ? $this->firstPacket : $this->listing;
             $output = (string) end($argv);
             if (str_ends_with($output, '.tabularr-part') && !str_ends_with($output, '.txt.tabularr-part')) {

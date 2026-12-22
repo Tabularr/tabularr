@@ -11,6 +11,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
@@ -480,6 +481,8 @@ class ExactCutter
      * can: it needs the `noise` and `setts` bitstream filters, the `concatf` protocol, and the
      * encoder of the file's codec, and for Dolby Vision, with `$dolbyVision`, a libx265 that writes
      * it and the `dovi_rpu` filter, as FFmpeg 7.1 has. The answer is kept for the FFmpeg it came from.
+     * A time limit or a Stop that ends the question gives no answer about FFmpeg, so none is kept, and
+     * the file's next command says what stopped it.
      */
     private function unsupported(string $codec, bool $dolbyVision = false): ?string
     {
@@ -493,10 +496,14 @@ class ExactCutter
             $bsfs = $this->listing($probe->with('-bsfs'));
             $protocols = $this->listing($probe->with('-protocols'));
             $encoders = $this->listing($probe->with('-encoders'));
+            $options = $dolbyVision ? $this->listing($probe->with('-h', 'encoder=' . $encoder)) : '';
+            if ($bsfs === null || $protocols === null || $encoders === null || $options === null) {
+                return null;
+            }
             $this->support[$key] = match (true) {
                 !$have($bsfs, 'noise') || !$have($bsfs, 'setts') || !$have($protocols, 'concatf') => 'because the FFmpeg Tabularr runs cannot join re-encoded video to copied video, which FFmpeg 7.1 can',
                 !$have($encoders, $encoder) => sprintf('because the FFmpeg Tabularr runs has no %s encoder, %s', ExactCutEncoder::CODECS[$codec] ?? $codec, $encoder),
-                $dolbyVision && (!$have($bsfs, 'dovi_rpu') || !str_contains($this->listing($probe->with('-h', 'encoder=' . $encoder)), '-dolbyvision'))
+                $dolbyVision && (!$have($bsfs, 'dovi_rpu') || !str_contains($options, '-dolbyvision'))
                     => 'because the FFmpeg Tabularr runs cannot keep the Dolby Vision metadata of this file in the seconds it re-encodes, which FFmpeg 7.1 can',
                 default => null,
             };
@@ -505,12 +512,15 @@ class ExactCutter
         return $this->support[$key];
     }
 
-    /** What an FFmpeg listing command prints, or "" when it does not run. */
-    private function listing(CommandLine $command): string
+    /** What an FFmpeg listing command prints, "" when it does not run, or null when a time limit or a Stop ended it. */
+    private function listing(CommandLine $command): ?string
     {
         $ran = $this->runner->run($command, logDebug: false)->log($this->resultHandler, __METHOD__);
+        if ($ran->isSuccess()) {
+            return $this->runner->stdout();
+        }
 
-        return $ran->isSuccess() ? $this->runner->stdout() : '';
+        return WorkStops::in($ran) === null ? '' : null;
     }
 
     /**

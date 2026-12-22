@@ -22,7 +22,8 @@ final class MatroskaTracks
     /** The language with its region, such as `es-419`, which the older field cannot hold. */
     public const int ID_LANGUAGE_BCP47 = 0x22B59D;
     public const int ID_ENABLED = 0xB9;
-    public const int ID_DEFAULT_TRACK = 0x88;
+    /** Matroska's FlagDefault, for a track a player takes unless the person chooses another. */
+    public const int ID_PLAYED_UNLESS_CHOSEN = 0x88;
     public const int ID_FORCED = 0x55AA;
     public const int ID_HEARING_IMPAIRED = 0x55AB;
     public const int ID_VISUAL_IMPAIRED = 0x55AC;
