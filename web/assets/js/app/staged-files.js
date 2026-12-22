@@ -7,6 +7,10 @@
  * a sort, a page, a page size and a live refresh all fetch the same way. The selection covers the rows on the page and
  * is pruned to them after every swap.
  *
+ * One row is open at a time, on its Outputs or its Changes, so a person always sees which file a panel
+ * is about. Opening a panel closes the one of the row open before, and the row pressed stays where it
+ * is on the screen.
+ *
  * The page is patched in place rather than replaced, because a run stages files while the
  * person works on it. A row still shown stays the same element, so its focus and what plays
  * from it carry on, and its open panel and the open run menu are drawn again after the patch,
@@ -38,11 +42,11 @@ import {parsePayload} from "app/json-payload";
 const SEARCH_DELAY_MS = 250;
 
 /**
- * The rows selected, and the panel each row has open, by row id.
+ * The rows selected, by row id, and the row that is open with its panel, or null while none is.
  *
- * @type {{selected: Set<string>, open: Map<string, string>}}
+ * @type {{selected: Set<string>, open: {id: string, panel: string}|null}}
  */
-const state = {selected: new Set(), open: new Map()};
+const state = {selected: new Set(), open: null};
 
 /** @type {number | null} */
 let searchTimer = null;
@@ -297,8 +301,26 @@ function drawPanel(row, name) {
 }
 
 /**
- * Opens one of a row's panels and closes the other. A second click closes it. Changes is
- * fetched the first time it opens. The class `is-loaded` marks the fetch, because a live
+ * Runs `change` and scrolls the page by as much as it moved `element`, so the element stays where it
+ * is on the screen. The page cannot scroll above its top, so an element near the top still moves up
+ * when what stood above it closes.
+ *
+ * @param {HTMLElement} element
+ * @param {() => void} change
+ */
+function keepInPlace(element, change) {
+    const before = element.getBoundingClientRect().top;
+    change();
+    const moved = element.getBoundingClientRect().top - before;
+    const scroller = element.closest(".app-layout");
+    if (moved !== 0 && scroller !== null) {
+        scroller.scrollTop += moved;
+    }
+}
+
+/**
+ * Opens one of a row's panels and closes the panel open before, on this row or another. A second
+ * click closes it. Changes is fetched the first time it opens. The class `is-loaded` marks the fetch, because a live
  * refresh keeps the classes of what it fetched and compares every other attribute.
  *
  * @param {HTMLElement} button
@@ -310,12 +332,11 @@ function togglePanel(button) {
     }
     const id = String(row.dataset.id || "");
     const name = button.getAttribute("aria-expanded") !== "true" ? String(button.dataset.panel || "") : "";
-    if (name === "") {
-        state.open.delete(id);
-    } else {
-        state.open.set(id, name);
-    }
-    drawPanel(row, name);
+    state.open = name === "" ? null : {id, panel: name};
+    keepInPlace(button, () => {
+        rows().filter((other) => other !== row && other.classList.contains("is-open")).forEach((other) => drawPanel(other, ""));
+        drawPanel(row, name);
+    });
     if (name === "changes") {
         const inner = row.querySelector("[data-changes-url]");
         if (inner instanceof HTMLElement && !inner.classList.contains("is-loaded") && window.htmx) {
@@ -512,16 +533,18 @@ function selectedIds() {
 }
 
 /**
- * Keeps the selection and the open panels to the rows on the page and draws them, and keeps the
+ * Keeps the selection and the open panel to the rows on the page and draws them, and keeps the
  * run menu open when it was, on load and after each swap.
  */
 function installStagedFiles() {
     const shown = rows();
     const ids = new Set(shown.map((row) => String(row.dataset.id || "")));
     state.selected = new Set([...state.selected].filter((id) => ids.has(id)));
-    state.open = new Map([...state.open].filter(([id]) => ids.has(id)));
+    if (state.open !== null && !ids.has(state.open.id)) {
+        state.open = null;
+    }
     shown.forEach((row) => {
-        const name = state.open.get(String(row.dataset.id || "")) ?? "";
+        const name = state.open?.id === String(row.dataset.id || "") ? state.open.panel : "";
         if (name !== "" || row.classList.contains("is-open")) {
             drawPanel(row, name);
         }

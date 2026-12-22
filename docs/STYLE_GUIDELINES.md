@@ -707,6 +707,10 @@ role offers gets a component token in `tokens.css`, never a mix in its own style
   Columns never take it, because they hide no rows. The edge is a 1px highlight line with no
   word beside it, a deliberate exception to the rule below, because the shorter list under it
   carries the meaning.
+- `--reencoded` colors the diagonal lines over what Exact Cuts re-encodes on the strip of Adjust Cuts,
+  Choose Where to Cut, and Trim at the Joins, and their sample in the legend. It is the purple of the
+  series, because the strip's cut is yellow, its playhead and chapter marks blue, its keyframes gray,
+  and the keyframe a part starts on teal.
 - `--playhead`, `--playhead-bg`, and `--playhead-content` mark where the video is in Edit Subtitles:
   the line on the waveform of Edit Cues with the number and the box of the cue being spoken, the row
   of the cue being spoken in the preview panel, and the line of Sync to Audio the video plays from.

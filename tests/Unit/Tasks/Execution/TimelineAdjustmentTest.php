@@ -254,13 +254,32 @@ final class TimelineAdjustmentTest extends TestCase
     /** The keyframes near a mark come with why the file keeps the cuts a copy makes, which the dialog's callout says. */
     public function testTheKeyframesSayWhyAFileKeepsTheCutsACopyMakes(): void
     {
-        $ffprobe = self::createStub(FfprobeClient::class);
-        $ffprobe->method('keyframeTimes')->willReturn(Result::successWithArray(['times' => [1348.0, 1352.0], 'frame' => 0.04]));
         $refusal = 'because the video of this file is interlaced, which Exact Cuts does not re-encode';
 
-        $read = self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: \Tests\Support\ExactCutterFactory::refusing($refusal), ffprobe: $ffprobe)->keyframes(4, 0, 1350.0));
+        $read = self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: \Tests\Support\ExactCutterFactory::refusing($refusal), ffprobe: $this->packetReader())->keyframes(4, 0, 1350.0));
 
-        self::assertSame(['times' => [1348.0, 1352.0], 'frame' => 0.04, 'exact_refusal' => $refusal], $read);
+        self::assertSame(['times' => [1348.0, 1352.0], 'frame' => 0.04, 'video_start' => 0.5, 'exact_refusal' => $refusal, 'reencoded_from' => []], $read);
+    }
+
+    /** One read of the packets also says how far back an exact cut at each frame re-encodes, so the dialog asks nothing more as a cut moves. */
+    public function testTheKeyframesSayWhichFramesBeforeACutAreReencodedFromTheSameRead(): void
+    {
+        $read = self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class), ffprobe: $this->packetReader())->keyframes(4, 0, 1350.0));
+
+        self::assertNull($read['exact_refusal']);
+        self::assertSame([[1348.0, 1348.0], [1348.04, 1348.04], [1348.08, 1348.04], [1352.0, 1352.0]], $read['reencoded_from']);
+    }
+
+    /** Reads, once, a keyframe out of reach, a keyframe, a frame decoded before the one shown before it, and a keyframe. */
+    private function packetReader(): FfprobeClient
+    {
+        $ffprobe = $this->createMock(FfprobeClient::class);
+        $ffprobe->expects(self::once())->method('videoPackets')->with(self::anything(), 1335.0, 1365.0)->willReturn(Result::successWithArray([
+            'start' => 0.5, 'fileStart' => 0.0, 'frame' => 0.04,
+            'packets' => [[1334.0, true], [1348.0, true], [1348.08, false], [1348.04, false], [1352.0, true]],
+        ]));
+
+        return $ffprobe;
     }
 
     public function testATaskWithoutATimelineIsRefused(): void

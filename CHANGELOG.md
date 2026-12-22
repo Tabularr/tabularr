@@ -115,9 +115,12 @@ All notable changes to this project are documented here. The format follows
   its row. The row says how many seconds each cut re-encoded. Join Video Parts' Trim at the Joins
   cuts at its marks the same way, with the same option.
 - **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins say how a part starts.** Each has an
-  Exact Cuts switch that starts as the run had the option and that Apply sends, and a callout under
-  the strips that says where the part after the selected cut starts and why: exactly at the cut, with
-  the seconds re-encoded, or on a keyframe, because a copy can only start there. With Exact Cuts off,
+  Exact Cuts switch beside the legend that starts as the run had the option and that Apply sends, and
+  a callout below that says where the part after the selected cut starts and why: exactly at the cut,
+  with the seconds re-encoded said first, or on a keyframe, because a copy can only start there. Purple
+  diagonal lines on the strip of the selected cut mark what is re-encoded, from the cut to the next
+  keyframe with the few frames before the cut that need it, and Trim at the Joins marks only what the
+  Keep boxes leave to re-encode at the mark. With Exact Cuts off,
   a cut snaps to a keyframe, and the callout says where a snap moved it. A legend under the strips
   names each mark with a sample of it, and the preview plays with the player's own controls inside
   the video, whose seek bar follows the blue playhead.
@@ -766,6 +769,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Staged Files opens one row at a time, and its panel is drawn as part of the row.** Outputs
+  or Changes on a row closes the panel open on another, and the row you pressed stays where it is on
+  the screen when the panel above it closes. A teal line runs down the left side of the open row and
+  its panel, and a gap below the panel shows where it ends, so you see which file a panel is about.
+  A checked row keeps its own look while it is open.
 - **Performance — Days TMDB cannot list cost one request a title, not one a day.** When TMDB lists
   too many changes on a day to read them all, Get Recent Changes from Metadata Providers fetches each
   of your movies again once, because a movie costs TMDB one request either way, and asks each series
