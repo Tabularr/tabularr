@@ -618,6 +618,58 @@ final class TaskLifecycleServiceTest extends TestCase
     }
 
     /**
+     * Cancel asks a task worker on Windows to write the results its run holds before it ends the
+     * worker, as SIGUSR1 does on Linux, with a Ctrl+Break of the hidden console the worker runs in.
+     * The worker here starts as Tabularr starts one, through the same spawn, and holds a group of
+     * results that it writes in its handler of the stop. Without the Ctrl+Break the worker was
+     * ended at once and the group was lost.
+     */
+    #[\PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily('Windows')]
+    public function testCancelLetsAWindowsWorkerWriteWhatItHoldsBeforeItEnds(): void
+    {
+        $directory = $this->createTemporaryDirectory('windows-worker-stop');
+        $worker = $directory . '/worker.php';
+        file_put_contents($worker, <<<'PHP'
+            <?php
+            [, $root, $records] = $argv;
+            require $root . '/vendor/autoload.php';
+            $probe = new class('holdsAGroup') extends \PHPUnit\Framework\TestCase {
+                public function holdsAGroup(string $records): void
+                {
+                    $writes = new \App\Tasks\Batch\Progress\RunStopWrites(new \Tests\Support\Logging\SpyLogger(), self::createStub(\App\Core\Database\MainConnection::class));
+                    (new \App\Tasks\Execution\RunStopSignal($writes, new \Tests\Support\Logging\SpyLogger()))->install();
+                    $writes->hold(static function () use ($records): void {
+                        file_put_contents($records . '/held.txt', 'written');
+                    });
+                    file_put_contents($records . '/worker.pid', (string) getmypid());
+                    for ($i = 0; $i < 600; $i++) {
+                        usleep(100_000);
+                    }
+                }
+            };
+            $probe->holdsAGroup($records);
+            PHP);
+        $command = '"' . PHP_BINARY . '" "' . $worker . '" "' . dirname(__DIR__, 4) . '" "' . $directory . '"';
+        self::assertTrue(\App\Tasks\Execution\TaskWorkerLauncher::spawnOnWindows($command, $directory . '/worker.log', [])->isSuccess());
+        $pid = 0;
+        for ($attempt = 0; $attempt < 300 && $pid === 0; $attempt++) {
+            usleep(100_000);
+            $pid = (int) @file_get_contents($directory . '/worker.pid');
+        }
+        self::assertGreaterThan(0, $pid, 'The worker did not start: ' . @file_get_contents($directory . '/worker.log'));
+        try {
+            $identity = \App\Core\Process\ProcessIdentity::of($pid);
+
+            self::assertTrue($this->service()->terminateProcess($identity));
+
+            self::assertSame('written', @file_get_contents($directory . '/held.txt'), 'The worker was ended before it wrote the results it held.');
+            self::assertSame(\App\Core\Process\ProcessPresence::Gone, $identity->presence());
+        } finally {
+            \App\Core\Process\WindowsProcessTree::terminate($pid);
+        }
+    }
+
+    /**
      * A stop of a run whose worker is already gone frees the worker's place as well, so it
      * starts the runs that wait. A queued run held no place, so its cancel starts nothing.
      */

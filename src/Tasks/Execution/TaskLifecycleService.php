@@ -15,6 +15,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
 use App\Core\Process\SessionMembers;
+use App\Core\Process\WindowsConsoleStop;
 use App\Core\Process\WindowsProcessTree;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -889,7 +890,7 @@ class TaskLifecycleService
         // that is the run's own, and a second Cancel ends the run.
         $presence = self::presenceOf($worker);
         if ($presence === ProcessPresence::Running) {
-            $terminated = $this->terminateProcess($worker);
+            $terminated = $this->terminateProcess($worker, $job->startedOnTheCommandLine());
             $this->logger->debug('cancel: jobId=' . $jobId . ' terminated=' . ($terminated ? '1' : '0'), LogCategory::forClass(self::class));
             $presence = $worker->presence();
         } elseif ($presence === ProcessPresence::Gone && in_array($currentStatus, ['starting', 'running'], true)) {
@@ -1039,10 +1040,15 @@ class TaskLifecycleService
      * A worker that is ended runs no cleanup of its own, so once it is gone the saved rounds of
      * every scan whose process is gone are deleted here, as {@see forgetLaneStatesOfEndedScans()}
      * says. Cancel and a run's time limit both end a worker through this method.
+     *
+     * On Windows a worker is first asked to stop with a Ctrl+Break of its console, which it takes
+     * as a worker on Linux takes the stop signal, unless `$onTheCommandLine` says the run's process
+     * is one a person started in a console of their own, whose other programs would take the
+     * Ctrl+Break too, so that process is ended as before.
      */
-    public function terminateProcess(ProcessIdentity $worker): bool
+    public function terminateProcess(ProcessIdentity $worker, bool $onTheCommandLine = false): bool
     {
-        $ended = $this->signalWorker($worker);
+        $ended = $this->signalWorker($worker, $onTheCommandLine);
         if ($ended) {
             $this->forgetLaneStatesOfEndedScans();
         }
@@ -1065,7 +1071,7 @@ class TaskLifecycleService
     }
 
     /** Signals the worker and its processes, which {@see terminateProcess()} describes. */
-    private function signalWorker(ProcessIdentity $worker): bool
+    private function signalWorker(ProcessIdentity $worker, bool $onTheCommandLine): bool
     {
         $pid = $worker->pid;
         if ($pid < 1 || $pid === getmypid()) {
@@ -1092,6 +1098,11 @@ class TaskLifecycleService
         }
 
         if (HostPlatform::current()->isWindows()) {
+            if (!$onTheCommandLine && $this->askedToStopOnWindows($worker)) {
+                $this->logger->debug('terminateProcess: pid=' . $pid . ' wrote what it held and ended after the Ctrl+Break', LogCategory::forClass(self::class));
+
+                return true;
+            }
             $ended = WindowsProcessTree::terminate($pid);
             $this->logger->debug('terminateProcess: Windows process tree pid=' . $pid . ($ended ? ' ended' : ' did not end'), LogCategory::forClass(self::class));
             if (!$ended) {
@@ -1155,6 +1166,32 @@ class TaskLifecycleService
         }
 
         return false;
+    }
+
+    /**
+     * Sends the worker a Ctrl+Break through {@see WindowsConsoleStop::ask()}, waits up to
+     * {@see SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS} for it to end, as
+     * {@see askedToStop()} does on Linux, and says whether it ended. The worker's processes are
+     * listed before it is asked, and those still running once it ended are ended after it, because
+     * a tool that took the Ctrl+Break and went on would run on with no worker to read it.
+     */
+    private function askedToStopOnWindows(ProcessIdentity $worker): bool
+    {
+        $tree = WindowsProcessTree::listed($worker->pid);
+        if ($tree === null || !WindowsConsoleStop::ask($worker->pid)) {
+            return false;
+        }
+        $waited = 0;
+        while ($worker->presence() !== ProcessPresence::Gone) {
+            if ($waited >= SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS) {
+                return false;
+            }
+            usleep(SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS);
+            $waited += SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS;
+        }
+        WindowsProcessTree::terminateListed($tree);
+
+        return true;
     }
 
     /** The POSIX half of {@see terminateProcess()}, which signals the worker and its process group. */

@@ -9,6 +9,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
+use App\Core\Process\WindowsConsoleStop;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
@@ -29,7 +30,8 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 /**
  * CLI-path {@see BatchProgressListener}. It mirrors BatchProcessor progress into the `jobs`
  * table and Mercure, and owns the CLI-only concerns of terminal output capture and the handling of
- * SIGINT, SIGTERM, and the stop signal that the page's Cancel sends ({@see RunStopSignal}).
+ * SIGINT, SIGTERM, and the stop signal that the page's Cancel sends ({@see RunStopSignal}), which
+ * on Windows are a Ctrl+C and a Ctrl+Break of the console ({@see WindowsConsoleStop}).
  *
  * BatchProcessor holds this object as an injected {@see BatchProgressListener}, so no
  * global state leaks across runs. {@see register()} installs the process-level parts that
@@ -189,6 +191,10 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->rawOutput = '';
         $this->rawOutputCapped = false;
 
+        if ($this->signalHandler !== null && WindowsConsoleStop::takesStops()) {
+            WindowsConsoleStop::stopTaking();
+            $this->signalHandler = null;
+        }
         if ($this->signalHandler !== null && function_exists('pcntl_signal')) {
             pcntl_signal(SIGINT, SIG_DFL);
             pcntl_signal(SIGTERM, SIG_DFL);
@@ -662,19 +668,13 @@ final class BatchProgressBridge implements BatchProgressListener
         string $taskKey,
         array  $targetPaths,
     ): void {
-        if (!function_exists('pcntl_signal') || !function_exists('pcntl_async_signals')) {
-            return;
-        }
-
-        pcntl_async_signals(true);
-
         $taskJobLifecycleRepository = $this->taskJobLifecycleRepository;
         $mercurePublisher = $this->mercurePublisher;
         $resultHandler = $this->resultHandler;
         $logger = $this->logger;
         $runStopWrites = $this->runStopWrites;
 
-        $this->signalHandler = $handler = function (int $signo) use (
+        $cancelRun = function (string $sigName) use (
             $runStopWrites,
             $taskJobId,
             $taskKey,
@@ -684,11 +684,6 @@ final class BatchProgressBridge implements BatchProgressListener
             $resultHandler,
             $logger,
         ): void {
-            $sigName = match ($signo) {
-                SIGINT => 'SIGINT (Ctrl+C)',
-                SIGTERM => 'SIGTERM',
-                default => 'SIGUSR1 (Cancel)',
-            };
             $logger->info('The task is being canceled after a stop signal.', LogChannel::CLI);
             $logger->debug(sprintf('Stop signal: %s. Task run: %d.', LogText::name($sigName), $taskJobId), LogChannel::CLI);
 
@@ -726,6 +721,31 @@ final class BatchProgressBridge implements BatchProgressListener
             $logger->info(sprintf('Job #%d was canceled. Exiting.', $taskJobId), LogChannel::CLI);
 
             exit(130);
+        };
+
+        // Windows has no signals, so a Ctrl+C of the console runs the handler of SIGINT, and the
+        // Ctrl+Break that Cancel and a stop of the service send runs the one of their signals.
+        $windowsHandler = static function (bool $ctrlC) use ($cancelRun): void {
+            $cancelRun($ctrlC ? 'Ctrl+C' : 'Ctrl+Break (Cancel or a stop of the service)');
+        };
+        if (WindowsConsoleStop::onStop($windowsHandler)) {
+            $this->signalHandler = $windowsHandler;
+            $this->logger->debug(sprintf('Console stop handler registered for task job %d.', $taskJobId), LogChannel::CLI);
+
+            return;
+        }
+        if (!function_exists('pcntl_signal') || !function_exists('pcntl_async_signals')) {
+            return;
+        }
+
+        pcntl_async_signals(true);
+
+        $this->signalHandler = $handler = static function (int $signo) use ($cancelRun): void {
+            $cancelRun(match ($signo) {
+                SIGINT => 'SIGINT (Ctrl+C)',
+                SIGTERM => 'SIGTERM',
+                default => 'SIGUSR1 (Cancel)',
+            });
         };
 
         pcntl_signal(SIGINT, $handler);
