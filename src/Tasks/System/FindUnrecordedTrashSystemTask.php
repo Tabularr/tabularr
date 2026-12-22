@@ -82,12 +82,10 @@ final readonly class FindUnrecordedTrashSystemTask implements ExecutableTask
         // A run that records or deletes reads its time limit only once it handled a file, because
         // listing a large trash can take longer than the limit, and a run that stopped before its
         // first file would leave its next run at the same place.
-        $stop = function () use ($reporter, $choice, &$handled): bool {
-            return $reporter->isCancelRequested()
-                || (($choice === self::LIST || $handled > 0) && $this->deadline->runLimitFailure() !== null);
-        };
+        $stop = fn(int $handledSoFar): bool => $reporter->isCancelRequested()
+            || (($choice === self::LIST || $handledSoFar > 0) && $this->deadline->runLimitFailure() !== null);
         foreach ($roots['roots'] as $root) {
-            if ($stop()) {
+            if ($stop($handled)) {
                 break;
             }
             $files = $this->finder->unrecordedUnder($root)->log($this->resultHandler, __METHOD__);
@@ -96,7 +94,7 @@ final readonly class FindUnrecordedTrashSystemTask implements ExecutableTask
                 continue;
             }
             foreach ($files->getValue() as $path) {
-                if ($stop()) {
+                if ($stop($handled)) {
                     break 2;
                 }
                 $found++;
