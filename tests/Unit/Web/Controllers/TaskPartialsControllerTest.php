@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\History\BlockedFileCounts;
@@ -1235,8 +1236,39 @@ final class TaskPartialsControllerTest extends TestCase
         self::assertFalse($data['terminal']);
         self::assertFalse($data['ended']);
         self::assertSame('Processing file 3/57: a.mkv', $data['progress']);
-        self::assertIsInt($data['lastLineAge']);
+        self::assertIsInt($data['lastActiveAge']);
         self::assertFileDoesNotExist($this->liveDirectory . '/job-5.watch');
+    }
+
+    /**
+     * A run that writes only debug lines, which reach no file, and moves its card's line still
+     * reads as working, because its age is the newest of its live file, the mark every line it
+     * logs leaves, and its row's last write.
+     */
+    public function testLogTailAgesTheRunByItsNewestSignOfWork(): void
+    {
+        $hoursAgo = time() - 3 * 3600;
+        file_put_contents($this->liveDirectory . '/job-5.log', "old\n");
+        touch($this->liveDirectory . '/job-5.log', $hoursAgo);
+        $updatedAt = '';
+        $this->taskJobRepository->method('getById')->willReturnCallback(static function () use (&$updatedAt): Result {
+            return Result::successWithObject(self::assertSucceeded(TaskJob::fromRow(['id' => 5, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'running', 'latest_log_line' => 'Updating TMDB data', 'updated_at' => $updatedAt])));
+        });
+        $tail = function (string $rowWrittenAt) use (&$updatedAt): int {
+            $updatedAt = $rowWrittenAt;
+            $response = $this->controller->taskLogTail(new Request('GET', '/ui/tasks/5/log-tail', query: ['offset' => 0], routeParams: ['id' => 5]));
+            self::assertSame(200, $response->getStatusCode());
+
+            return Cast::toInt(self::responseData($response)['lastActiveAge'] ?? null);
+        };
+
+        self::assertGreaterThanOrEqual(3 * 3600, $tail(gmdate('Y-m-d H:i:s', $hoursAgo)), 'A run with no sign of work for three hours says so.');
+
+        touch($this->liveDirectory . '/job-5.active', time() - 2);
+        self::assertLessThan(60, $tail(gmdate('Y-m-d H:i:s', $hoursAgo)), 'A debug line two seconds ago is a sign of work.');
+
+        touch($this->liveDirectory . '/job-5.active', $hoursAgo);
+        self::assertLessThan(60, $tail(gmdate('Y-m-d H:i:s', time() - 5)), 'A change to the card\'s line five seconds ago is a sign of work.');
     }
 
     public function testMissingLiveFileWaitsForFirstOutput(): void

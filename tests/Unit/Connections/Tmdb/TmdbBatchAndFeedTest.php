@@ -112,32 +112,98 @@ final class TmdbBatchAndFeedTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(['1', '2', '3', '4'], $result->getValue());
-        self::assertStringContainsString('/tv/changes?start_date=2026-11-12&end_date=2026-11-13&page=1', $http->sent[0]['url']);
+        self::assertStringContainsString('/tv/changes?start_date=2026-11-12&end_date=2026-11-12&page=1', $http->sent[0]['url'], 'TMDB counts the end date in, so a day is asked with itself as both ends.');
         self::assertStringContainsString('page=3', $http->sent[2]['url']);
     }
 
     public function testTheOldestDayARefreshReadsIsAskedAsOneDay(): void
     {
         $day = gmdate('Y-m-d', strtotime('-' . SettingsRegistry::METADATA_PROVIDER_CHANGE_FEED_WINDOW_DAYS . ' days'));
-        $next = gmdate('Y-m-d', (int) strtotime($day . ' 00:00 UTC') + 86400);
         $http = TmdbFixtures::client([self::page(['550'], 1)]);
 
         $result = $this->titles($http)->changedIds($this->connection(), MediaKind::Movie, $day, new MetadataProviderPass());
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(['550'], $result->getValue());
-        self::assertStringContainsString('/movie/changes?start_date=' . $day . '&end_date=' . $next . '&page=1', $http->sent[0]['url'], 'TMDB takes a range of 14 days at most, so each day is its own read.');
+        self::assertStringContainsString('/movie/changes?start_date=' . $day . '&end_date=' . $day . '&page=1', $http->sent[0]['url'], 'TMDB takes a range of 14 days at most, so each day is its own read.');
     }
 
-    public function testADayPastThePageCapIsRefusedAfterItsFirstPage(): void
+    public function testADayPastThePageLimitIsRefusedAfterItsFirstPage(): void
     {
-        $http = TmdbFixtures::client([self::page(['1'], TmdbTitles::CHANGE_FEED_PAGE_CAP + 1)]);
+        $http = TmdbFixtures::client([self::page(['1'], SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT + 1)]);
 
         $result = $this->titles($http)->changedIds($this->connection(), MediaKind::Movie, '2026-11-12', new MetadataProviderPass());
 
         self::assertTrue($result->isFailure());
         self::assertSame(MetadataProviderFailure::FeedDayUnlisted, $result->getFailureReason());
         self::assertCount(1, $http->sent);
+    }
+
+    /** A day of as many pages as TMDB serves is read whole, its last page included. */
+    public function testADayOfAsManyPagesAsTheLimitIsReadToItsLastPage(): void
+    {
+        $limit = SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT;
+        $pages = [];
+        for ($page = 1; $page <= $limit; $page++) {
+            $pages[] = self::page([(string) $page], $limit);
+        }
+        $http = TmdbFixtures::client($pages);
+
+        $result = $this->titles($http)->changedIds($this->connection(), MediaKind::Movie, '2026-12-20', new MetadataProviderPass());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertCount($limit, $result->getValue());
+        self::assertCount($limit, $http->sent);
+        self::assertStringContainsString('&page=' . $limit, $http->sent[$limit - 1]['url']);
+    }
+
+    /** A page TMDB listed and then refuses as past its limit makes the day one Tabularr cannot list in full. */
+    public function testAPageTmdbRefusesMakesADayItCannotListInFull(): void
+    {
+        $refused = [
+            'ok' => false, 'status' => 400, 'error' => null, 'errno' => 0, 'content_type' => 'application/json',
+            'body' => '{"success":false,"status_code":22,"status_message":"Invalid page: Pages start at 1 and max at 1000. They are expected to be an integer."}',
+            'headers' => ['content-type' => 'application/json'],
+        ];
+        $http = TmdbFixtures::client([self::page(['1'], 2), $refused]);
+
+        $result = $this->titles($http)->changedIds($this->connection(), MediaKind::Movie, '2026-12-20', new MetadataProviderPass());
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(MetadataProviderFailure::FeedDayUnlisted, $result->getFailureReason(), $result->getMessage());
+    }
+
+    /** A title's own change list is asked for the day alone, one request a title, and says whether the title changed that day. */
+    public function testEachTitleIsAskedWhetherItChangedOnTheDay(): void
+    {
+        $changed = [
+            'ok' => true, 'status' => 200, 'error' => null, 'errno' => 0, 'content_type' => 'application/json',
+            'body' => '{"changes":[{"key":"overview","items":[{"id":"a","action":"updated","time":"2026-12-20 04:11:00 UTC"}]}]}',
+            'headers' => ['content-type' => 'application/json'],
+        ];
+        $unchanged = ['body' => '{"changes":[]}'] + $changed;
+        $gone = ['ok' => false, 'status' => 404, 'body' => '{"success":false,"status_code":34}'] + $changed;
+        $http = TmdbFixtures::client([$changed, $unchanged, $gone]);
+
+        $answers = $this->titles($http)->changedOnDay($this->connection(), MediaKind::Movie, [7 => '550', 8 => '551', 9 => '552'], '2026-12-20', new MetadataProviderPass());
+
+        self::assertNotNull($answers);
+        self::assertSame([7, 8, 9], array_keys($answers));
+        self::assertTrue($answers[7]->getValue());
+        self::assertFalse($answers[8]->getValue());
+        self::assertSame(MetadataProviderFailure::NotFound, $answers[9]->getFailureReason());
+        self::assertStringContainsString('/movie/550/changes?start_date=2026-12-20&end_date=2026-12-20', $http->sent[0]['url']);
+        self::assertCount(3, $http->sent);
+    }
+
+    public function testASeriesIsAskedAtItsOwnChangeList(): void
+    {
+        $http = TmdbFixtures::client([['ok' => true, 'status' => 200, 'error' => null, 'errno' => 0, 'content_type' => 'application/json', 'body' => '{"changes":[]}', 'headers' => []]]);
+
+        $answers = $this->titles($http)->changedOnDay($this->connection(), MediaKind::Series, [1 => '1399'], '2026-12-20', new MetadataProviderPass());
+
+        self::assertFalse(($answers ?? [])[1]->getValue());
+        self::assertStringContainsString('/tv/1399/changes?start_date=2026-12-20&end_date=2026-12-20', $http->sent[0]['url']);
     }
 
     public function testAProviderThatAnswersOnlyServerErrorsIsAskedNoMoreAfterTheLimit(): void

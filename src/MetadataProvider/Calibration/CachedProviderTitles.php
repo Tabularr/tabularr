@@ -184,6 +184,12 @@ final class CachedProviderTitles implements MetadataProviderTitles
         return self::notRecorded('changes|' . $kind->value . '|' . $day);
     }
 
+    /** A calibration reads no change list, so every title's answer is one it holds no record of. */
+    public function changedOnDay(Connection $connection, MediaKind $kind, array $providerIds, string $day, MetadataProviderPass $pass): array
+    {
+        return array_map(static fn(string $id): Result => self::notRecorded('title-changes|' . $kind->value . '|' . $id . '|' . $day), $providerIds);
+    }
+
     /**
      * @param list<string>|array<int, string> $keys
      * @return array<string, string>

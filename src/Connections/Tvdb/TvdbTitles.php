@@ -233,6 +233,15 @@ final readonly class TvdbTitles implements MetadataProviderTitles
         return Result::successWithArray(array_map(strval(...), array_keys($ids)), '', LogLevel::Debug);
     }
 
+    /**
+     * TheTVDB keeps no change list per title, so a day its updates cannot list in full fetches
+     * every title of that kind fetched before the day ended.
+     */
+    public function changedOnDay(Connection $connection, MediaKind $kind, array $providerIds, string $day, MetadataProviderPass $pass): ?array
+    {
+        return null;
+    }
+
     /** @return Result<never> */
     private static function failure(string $message, MetadataProviderFailure $reason, LogLevel $level = LogLevel::Warning): Result
     {

@@ -94,6 +94,18 @@ final class FakeMetadataProviderTitles implements MetadataProviderTitles
     /** @var list<string> each feed read `kind:day` */
     public array $feedReads = [];
 
+    /**
+     * @var array<string, bool|MetadataProviderFailure> keyed `kind:id:day`, the answer a title's own
+     *      change list gives for that day, false when unset
+     */
+    public array $dayChanges = [];
+
+    /** Whether the provider keeps a change list per title, as TMDB does and TheTVDB does not. */
+    public bool $keepsTitleChanges = true;
+
+    /** @var list<string> each title asked about a day, `kind:id:day` */
+    public array $dayChecks = [];
+
     public ?MetadataProviderLocale $locale = null;
 
     /** The provider's own id scheme, TMDB unless a test stands in for TheTVDB. */
@@ -204,6 +216,29 @@ final class FakeMetadataProviderTitles implements MetadataProviderTitles
         return $ids === null
             ? self::failure(MetadataProviderFailure::FeedDayUnlisted)
             : Result::successWithArray($ids, '', LogLevel::Debug);
+    }
+
+    public function changedOnDay(Connection $connection, MediaKind $kind, array $providerIds, string $day, MetadataProviderPass $pass): ?array
+    {
+        if (!$this->keepsTitleChanges) {
+            return null;
+        }
+        $out = [];
+        foreach ($providerIds as $index => $id) {
+            if ($pass->isOver()) {
+                $out[$index] = self::failure(MetadataProviderFailure::PassEnded);
+                continue;
+            }
+            $key = $kind->value . ':' . $id . ':' . $day;
+            $this->dayChecks[] = $key;
+            $answer = $this->dayChanges[$key] ?? false;
+            self::recordOnPass($pass, [], $answer instanceof MetadataProviderFailure ? $answer : null);
+            $out[$index] = $answer instanceof MetadataProviderFailure
+                ? self::failure($answer)
+                : Result::successWithBool($answer, '', LogLevel::Debug);
+        }
+
+        return $out;
     }
 
     /**

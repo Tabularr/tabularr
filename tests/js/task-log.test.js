@@ -283,13 +283,13 @@ describe('live detail and status', () => {
         expect(shown().match(/Waiting for the file lock/g)).toHaveLength(2);
     });
 
-    it('shows the progress line and the age of the last line', async () => {
+    it('shows the progress line and how long ago the run last showed it was working', async () => {
         vi.useFakeTimers();
         render();
-        globalThis.fetch = vi.fn().mockResolvedValue(answer({chunk: '', progress: 'Processing file 3/57: a.mkv', lastLineAge: 125}));
+        globalThis.fetch = vi.fn().mockResolvedValue(answer({chunk: '', progress: 'Processing file 3/57: a.mkv', lastActiveAge: 125}));
         mountTaskLog();
         await settled();
-        expect(document.getElementById('task-log-progress').textContent).toBe('Processing file 3/57: a.mkv Last line 2 min ago');
+        expect(document.getElementById('task-log-progress').textContent).toBe('Processing file 3/57: a.mkv Last active 2 min ago');
     });
 
     it('says an age in its largest whole unit', () => {

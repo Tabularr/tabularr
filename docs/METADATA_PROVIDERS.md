@@ -321,6 +321,7 @@ titles in the reference library on 2026-11-17.
 | Set | Why |
 |---|---|
 | The held titles the change feed names since every held title was covered | The provider changed them |
+| The held titles of one kind that changed on a day the provider cannot list in full for that kind | The day's list cannot name them |
 | Every title fetched before the feed's window, when coverage is older than the window | The feed cannot prove them unchanged |
 | Every title past `METADATA_PROVIDER_REFETCH_AGE_DAYS`, 150 | TMDB's six-month limit on keeping its data |
 | The day's slice of the oldest titles within 60 days of that limit | No day refetches the whole library |
@@ -333,8 +334,26 @@ titles in the reference library on 2026-11-17.
   fetched, because each title holds the provider's data as it stood then.
 - The window is `METADATA_PROVIDER_CHANGE_FEED_WINDOW_DAYS`, 60. TheTVDB answers `/updates` 89
   days back, and TMDB's day reads of `/changes` reach back at least to 2020, so both read the window whole.
-  A refresh 60 days late reads 61 days, about 13,400 TMDB pages and 1,900 TheTVDB pages, where a
-  refetch of the reference library takes about 57,000 and 55,000 requests.
+  A refresh 60 days late reads 61 days, fewer than 13,400 TMDB pages and about 1,900 TheTVDB pages,
+  where a refetch of the reference library takes about 57,000 and 55,000 requests.
+- TMDB counts a list's end date in, so `TmdbTitles` asks for a day with that day as both its
+  `start_date` and its `end_date`, and each day is read once and costs only its own pages. A
+  window that ended on the next day read two days in every read and read each day twice: on
+  2026-12-19 it listed 1,780 pages of movie changes where the day alone listed 238.
+- TMDB serves `SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT`, 1,000, pages of one list, and a
+  refresh reads every page of a day up to it. A day whose page 1 names more pages, or whose page
+  TMDB refuses with `status_code` 22, is a day TMDB cannot list in full, which TMDB's movie list
+  for 2026-12-20 was, with 1,704 pages. TMDB has raised its limit before, so the setting's
+  docblock says how to check it, and it is the one value to change when TMDB raises it again.
+- A day a provider cannot list in full for one kind costs only the titles of that kind fetched
+  before the day ended and not fetched already by the refresh. TMDB asks each of them about the
+  day at its own change list, `/movie/{id}/changes` or `/tv/{id}/changes` with the day as both
+  ends, one request a title, and fetches in full only the titles that changed that day and the
+  titles whose answer failed. A series' list names the changes of its seasons and episodes too.
+  TheTVDB keeps no change list per title, so a day its updates cannot list in full fetches every
+  title of that kind fetched before the day ended, and no title of the other kind. The run's line
+  says which day could not be listed and that each title of its kind is checked for it, and the
+  task log keeps one warning with the day's pages and the titles it asks.
 - Only a refresh that finishes marks the feed, at its start or at the first day it could not
   read. A forced pass over every library that runs to its end marks it too, and one its scan
   stops does not. A plain scan and Scan & Update never do, because they fetch only what is
@@ -684,7 +703,9 @@ A day whose read failed for any reason but "too large to list" stays unread: the
 its feed as covered only through that day's start, so the next refresh reads the day again. An
 adapter says "too large to list" with the failure reason `FeedDayUnlisted`, and with no other one,
 because a page answered with a 500 or with no JSON is a read that failed, and treating it as a day
-too large to list fetched the whole library again.
+too large to list fetched the whole library again. TMDB's answer to a page past the last page it
+serves, `status_code` 22, is "too large to list", because the page exists in the list and TMDB
+will not serve it.
 
 ## What the connection monitor sends
 

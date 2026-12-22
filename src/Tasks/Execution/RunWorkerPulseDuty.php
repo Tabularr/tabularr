@@ -109,7 +109,7 @@ final class RunWorkerPulseDuty implements BackgroundDuty
             $pulsed[] = $run->jobId;
             $presence = $presenceOf($run->worker);
             $stopped = $presence === ProcessPresence::Running && $stoppedOf($run->worker->pid);
-            $pulse = RunWorkerPulse::read($run->jobId, $presence, $this->lastActiveAt($run->jobId, $run->updatedAt), $now, $stopped);
+            $pulse = RunWorkerPulse::read($run->jobId, $presence, $this->liveLog->lastActiveAt($run->jobId, $run->updatedAt), $now, $stopped);
             $this->publisher->publishTaskWorker(TaskWorkerEvent::make($pulse->jobId, $pulse->state, $pulse->quietSeconds))
                 ->log($this->handler, __METHOD__);
         }
@@ -140,14 +140,4 @@ final class RunWorkerPulseDuty implements BackgroundDuty
 
     #[Override]
     public function shutdown(): void {}
-
-    /** The later of when the run last wrote its row and when a process of it last logged a line, or 0 when neither can be read. */
-    private function lastActiveAt(int $jobId, string $updatedAt): int
-    {
-        $file = $this->liveLog->activeFile($jobId);
-        clearstatcache(true, $file);
-        $logged = @filemtime($file);
-
-        return max($updatedAt !== '' ? (DbClock::parse($updatedAt) ?? 0) : 0, $logged === false ? 0 : $logged);
-    }
 }

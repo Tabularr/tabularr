@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Contracts;
 
 use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\DetailsKept;
 use App\Connections\Tmdb\TmdbAddress;
@@ -224,7 +225,7 @@ final class TmdbContractTest extends TestCase
 
             self::assertNotSame([], TmdbTitleMapper::changedIds($body), $case);
             self::assertGreaterThan(1, Cast::toInt($body['total_pages'] ?? null), $case);
-            self::assertLessThanOrEqual(TmdbTitles::CHANGE_FEED_PAGE_CAP, Cast::toInt($body['total_pages'] ?? null), $case);
+            self::assertLessThanOrEqual(SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT, Cast::toInt($body['total_pages'] ?? null), $case);
         }
     }
 

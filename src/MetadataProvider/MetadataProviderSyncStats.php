@@ -60,6 +60,16 @@ final class MetadataProviderSyncStats
 
     public int $feedTitles = 0;
 
+    /**
+     * Titles a refresh asked about a day the provider could not list in full, one request each, and
+     * the ones of those it refetched, because they changed that day or gave no answer. From a
+     * provider that keeps no change list per title, every title of the day's kind is refetched
+     * unasked and counts only among the refetched.
+     */
+    public int $unlistedDayChecks = 0;
+
+    public int $unlistedDayTitles = 0;
+
     /** Titles a refresh refetched because their data passed the age limit or a gap in the feed. */
     public int $staleTitles = 0;
 
@@ -242,6 +252,7 @@ final class MetadataProviderSyncStats
                 'feedDays' => $this->feedDays, 'feedTitles' => $this->feedTitles, 'staleTitles' => $this->staleTitles,
                 'agedTitles' => $this->agedTitles, 'askedOtherwise' => $this->askedOtherwise,
                 'factTitles' => $this->factTitles, 'refetched' => $this->refetched, 'reanchored' => $this->reanchored,
+                'unlistedDayChecks' => $this->unlistedDayChecks, 'unlistedDayTitles' => $this->unlistedDayTitles,
             ],
             'seen' => array_keys($this->seen),
             'written' => array_keys($this->written),
@@ -289,6 +300,8 @@ final class MetadataProviderSyncStats
         $stats->agedTitles = $count('agedTitles');
         $stats->askedOtherwise = $count('askedOtherwise');
         $stats->factTitles = $count('factTitles');
+        $stats->unlistedDayChecks = $count('unlistedDayChecks');
+        $stats->unlistedDayTitles = $count('unlistedDayTitles');
         $stats->refetched = $count('refetched');
         $stats->reanchored = $count('reanchored');
         $stats->seen = array_fill_keys(Cast::toPositiveIntList($saved['seen'] ?? []), true);
@@ -366,6 +379,11 @@ final class MetadataProviderSyncStats
                 $this->askedOtherwise,
                 $this->factTitles,
             );
+        }
+        if ($this->unlistedDayTitles > 0 || $this->unlistedDayChecks > 0) {
+            $line .= $this->unlistedDayChecks > 0
+                ? sprintf(' Days too long to list: %s checked for the day, %d of them fetched again because they changed or gave no answer.', CountFormatter::withNoun($this->unlistedDayChecks, 'title', 'titles'), $this->unlistedDayTitles)
+                : sprintf(' Days too long to list: %s fetched again.', CountFormatter::withNoun($this->unlistedDayTitles, 'title', 'titles'));
         }
 
         return $this->endedBy === null ? $line : $line . ' The pass ended early: ' . $this->endMessage;
