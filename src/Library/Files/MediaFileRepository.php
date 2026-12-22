@@ -256,6 +256,29 @@ class MediaFileRepository
     }
 
     /**
+     * The id, line, and title of the live row at `$path`, in the form
+     * {@see MediaFileLifecycleRepository::insertMediaFile()} stores, or null when no live row lists the
+     * path. It is the one seek on the live path index a new file's insert makes first, so a file that
+     * a task and a library scan both write lands once. A file without a title has a null line and
+     * title. A read the database did not answer is a failure.
+     *
+     * @return Result<array{media_file_id: int, media_item_id: int|null, media_title_id: int|null}|null>
+     */
+    public function liveRowOfPath(string $path): Result
+    {
+        /** @var Result<array{media_file_id: int, media_item_id: int|null, media_title_id: int|null}|null> */
+        return $this->sqliteStatementRunner->fetchOne(
+            'SELECT mf.id AS media_file_id, mf.media_item_id, mi.media_title_id
+               FROM media_files mf
+               LEFT JOIN media_items mi ON mi.id = mf.media_item_id
+              WHERE mf.deleted_at IS NULL AND mf.file_path = :file_path',
+            [':file_path' => [PathNormalizer::normalize($path), SQLITE3_TEXT]],
+            'liveRowOfPath',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * The live row at `$path`, in the form {@see MediaFileLifecycleRepository::insertMediaFile()}
      * stores, so a task's own spelling finds the row its move just wrote. A file without a title
      * is found too, with a null `media_item_id` and `title_path`. Null means no live row lists the
