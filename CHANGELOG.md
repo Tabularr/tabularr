@@ -6,29 +6,58 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0-beta] - 2026-12-22
+
+0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside
+the video, and installs its own updates on the Mac and on Linux. It is a minor version because it
+adds features and changes the database. The new tasks are:
+
+- For subtitles: Add SRT Files from Image-Based Subtitles, Add SRT Tracks from Image-Based Subtitles,
+  Convert Image-Based Subtitles to SRT Files, Convert Image-Based Subtitles to SRT Tracks, Add SRT
+  Tracks from ASS or VTT Subtitles, Edit Subtitle Files, Edit Embedded Subtitles, Edit Subtitle Tracks
+  in Staged Files, Set Languages of Undetermined Subtitle Files, and Set Languages of Undetermined
+  Subtitle Tracks.
+- For audio: Add AC3 Track from DTS or TrueHD, Add Stereo AAC Track, Mark Commentary Tracks, and Set
+  Languages of Undetermined Audio Tracks.
+- For video: Convert Dolby Vision Profile 7 to 8.1, Remove Dolby Vision Layer, Name Tracks from
+  MediaInfo, and Set File Titles from Media Titles.
+- For music: Write ReplayGain Tags and Embed Cover Art in Music Files.
+- To find problems: Find Duplicate Episode Files, Find Duplicate Movie Files, Find Interlaced Videos,
+  Find Low Bitrate for Resolution, Record File Checksums, and Check Files Against Checksums.
+- For folders and leftover files: Rename Title Folders from Template, Move Episodes into Season
+  Folders, Remove Empty Title Folders, and Remove Release Leftover Files.
+- For Tabularr itself: Compress Update Backups, Finish Stopped Renames, Rebuild File Added Dates, and
+  Save Posters.
+
 ### Before You Update
 
-- **Tasks — Five subtitle tasks have new names, and a script that starts one by its handle uses the
-  new one.** Convert Embedded Image-Based Subtitles to SRT Files is now Add SRT Files from
-  Image-Based Subtitles, Add SRT Track from Image-Based Subtitles is Add SRT Tracks from Image-Based
-  Subtitles, Add SRT Track from ASS or VTT is Add SRT Tracks from ASS or VTT Subtitles, Convert
-  Embedded ASS to SRT is Convert ASS Subtitles to SRT Tracks, and Convert Embedded VTT to SRT is
-  Convert VTT Subtitles to SRT Tracks. Each does what it did and keeps its key, so your presets,
-  schedules, triggers, and API calls that name its key need nothing. A command line or a script that
-  starts one by its handle, such as `--run convert-embedded-ass-to-srt`, uses the new handle, such
-  as `convert-ass-subtitles-to-srt-tracks`.
-- **Tasks — The image-based subtitle tasks and Extract Audio read only English tracks by default.**
-  A new run of Add SRT Files from Image-Based Subtitles, Add SRT Tracks from Image-Based Subtitles,
-  or Extract Audio works on English tracks, `en` and `enm`, rather than on every language, and so
-  do the two new Convert tasks. Your presets, schedules, and triggers of these tasks keep doing what
-  they did. A script that starts one of them through the API without naming Track Languages to
-  Convert or Track Languages to Extract gets English, and one that wants every language sends an
-  empty list.
-- **Tasks — A script task that starts FFmpeg itself names the format of its output.** The path Tabularr
-  gives a script's output ends in `.tabularr-part` after the output's own extension, such as
-  `.Movie.a1b2c3d4.mkv.tabularr-part`, so no media server reads the file while it waits. A script that
-  runs FFmpeg or mkvmerge through `CommandRunner` needs no change. A script that starts FFmpeg in
-  another way adds the format, such as `-f matroska`, because FFmpeg chooses it by the last extension.
+- **Deploy — Install 0.3 the way you installed 0.2, and later versions install from the Updates
+  card.** Install Update for the Mac app and the Linux packages comes inside this version, so it
+  cannot install this version for you. Install the new package on Linux, or put the new app in place
+  of the old one on a Mac, once more. From then on, Install Update on Settings → Status does it. On
+  Windows, Install Update downloads this version already, and a Windows service that runs with
+  administrator rights installs it too.
+- **Performance — The update keeps Tabularr closed for about two and a half minutes on a library of
+  700,000 files.** On such a library and a computer with 4 cores and 6 GB of memory, the first page
+  opened 144 seconds after the update started. 116 of them went to the backup that the update makes
+  first. Leave the computer on until the pages open again.
+- **Tasks — Two subtitle tasks have new names, and a script that starts one by its handle uses the
+  new one.** Convert Embedded ASS to SRT is now Convert ASS Subtitles to SRT Tracks, and Convert
+  Embedded VTT to SRT is now Convert VTT Subtitles to SRT Tracks. Your presets, schedules, triggers,
+  and API calls that name a task by its key need nothing. A command line or a script that starts one
+  by its handle, such as `--run convert-embedded-ass-to-srt`, uses the new handle, such as
+  `convert-ass-subtitles-to-srt-tracks`.
+- **Tasks — Extract Audio extracts only English tracks by default.** A new run of Extract Audio
+  works on English tracks, `en` and `enm`, rather than on every language. Your presets, schedules,
+  and triggers of it keep doing what they did. A script that starts it through the API without
+  naming Track Languages to Extract gets English, and one that wants every language sends an empty
+  list.
+- **Tasks — A script task that starts FFmpeg itself names the format of its output.** The path
+  Tabularr gives a script's output ends in `.tabularr-part` after the output's own extension, such
+  as `.Movie.a1b2c3d4.mkv.tabularr-part`, so no media server reads the file while it waits. A script
+  that runs FFmpeg or mkvmerge through `CommandRunner` needs no change. A script that starts FFmpeg
+  in another way adds the format, such as `-f matroska`, because FFmpeg chooses it by the last
+  extension.
 - **Tasks — Auto-accept Output is now Finished Output, and the API and the command line take its new
   values.** A launch, a preset, a schedule, or a trigger sent through the API names the option
   `finished_output` with `install`, `always-wait`, or `wait-when-unsure`, and the command line takes
@@ -42,4588 +71,1966 @@ All notable changes to this project are documented here. The format follows
   pages as before.
 - **API — `tasks.queued` in the system summary no longer counts a task set to start later.** A run
   that waits for a start time set on it, such as a scheduled task that starts at midnight, is
-  counted in `tasks.queued` of `GET /api/v1/system/summary` only once that time comes, so a Homarr,
-  Dashy, or Homepage tile that shows the field no longer says a task waits all day. A run that waits
-  for another run to finish is counted as before.
+  counted in `tasks.queued` of `GET /api/v1/system/summary` only once that time comes. A Homarr,
+  Dashy, or Homepage tile that shows the field therefore shows fewer waiting tasks.
 - **Library — Metadata Matches no longer lists moved titles.** The Title: Moved view, Keep as One
-  Title, and Keep Both are gone, because a scan merges a title whose folder moved by itself. A pair
-  that waited on Title: Moved is merged by the first scan after the update when its old title lost
-  its files in the last 7 days and the files are at the new folder, and an older one stays two
-  titles. A pair you kept apart with Keep Both is never merged.
+  Title, and Keep Both are gone, because a library scan now merges a title whose folder moved by
+  itself. The first scan after the update merges a pair that waited there when its files moved in
+  the last 7 days, and an older pair stays two titles. A pair you kept apart with Keep Both is never
+  merged.
 - **Tasks — Seven tasks no longer do extra work by default.** A new run of Check Actual Subtitle
-  Language copies no flagged track to the trash, Convert Embedded ASS to SRT and Convert Embedded
-  VTT to SRT clean nothing, Fix Embedded Subtitles and Fix Subtitle Files neither clean nor remove
-  advertisements, Remove Words from Track Titles leaves the title of the file itself, and Replace
+  Language copies no flagged track to the trash, the two tasks that convert ASS and VTT tracks clean
+  nothing, and Fix Embedded Subtitles and Fix Subtitle Files neither clean nor remove
+  advertisements. Remove Words from Track Titles leaves the title of the file itself, and Replace
   Special Characters in Filenames keeps accented letters. Your presets, schedules, and triggers of
-  these tasks keep doing what they did, and so do a run waiting in the queue during the update and
-  Retry or Run for Real of a run from before it.
-  A schedule or trigger without a preset gets one that turns the extra work on. A settings file or
-  a preset JSON exported before the update is imported the same way, while one exported after it
-  cannot be imported by an earlier version. A script that starts one of these tasks through the API
-  without naming the option gets the new default.
+  these tasks keep doing what they did. A script that starts one of them through the API without
+  naming the option gets the new default.
 - **Processing — Saved language lists at an English default gain `enm`.** The update adds `enm`
   beside `en` to every preset, schedule, and waiting run whose language list was exactly the old
-  default of a task that keeps or works on English tracks, Subtitle Languages to Clean of every task
-  that cleans subtitles included, and every other list stays as it was. A subtitle file named
-  `.enm.srt` and an embedded subtitle tagged `enm` now count as Middle English rather than as
-  undetermined, so a Subtitle Languages to Clean list of your own that holds `und` but not `enm` no
-  longer cleans them: add `enm` to such a list to keep cleaning them.
-
-- **Connections — After the update, the tags in Tabularr decide the tags of each linked connection.**
-  The update keeps every title's tags as they are. The first Sync Title Tags after it reads every
-  tag linked to Plex, Jellyfin, or Emby on every title there, which takes a minute or two on a
-  library of 50,000 titles, and then gives each linked connection the tags each title has here,
-  unless its link only pulls: a tag the connection lacks is added there, and a tag it holds that
-  the title does not have here is taken off there. On a large library this is a few dozen tags. A tag you add or remove in a
-  connection reaches Tabularr only through a sync, so if you changed tags in a connection since it
-  last synced, run Get Latest from Plex, Jellyfin, or Emby for a media server, and then Sync Title
-  Tags, before you update.
-- **Settings — config.json no longer holds your libraries and connections.** Tabularr keeps them in
-  its database, and the first start after the update moves them out of config.json by itself, so
-  config.json keeps only the settings of this machine, such as the database folder. After every
-  change of a library or a connection, Tabularr writes a copy of them to
-  `libraries-and-connections.json` in the data folder, which a new database reads when you start a
-  new one or lose the old one. A change you make by hand to either file changes nothing, so make
-  every change on the Settings → Libraries and Settings → Connections pages. If moving them would
-  have taken more files out of the Media table than the bulk deletion guard allows, Tabularr keeps
-  the libraries it had, saves config.json as it was in `config.before-one-store.json`, and says so on
-  the Settings → Status page.
+  default of its task, and every other list stays as it was. A subtitle tagged or named `enm` now
+  counts as Middle English rather than as undetermined. So if a Subtitle Languages to Clean list of
+  your own holds `und` but not `enm`, add `enm` to it to keep cleaning such subtitles.
+- **Connections — After the update, the tags in Tabularr decide the tags of each linked
+  connection.** The first Sync Title Tags after the update gives each linked connection the tags
+  each title has in Tabularr, unless its link only pulls. A tag the connection lacks is added there,
+  and a tag it holds that the title does not have here is taken off there. If you changed tags in a
+  connection since it last synced, bring them here before you update: run Get Latest from Plex,
+  Jellyfin, or Emby for a media server, and then Sync Title Tags.
+- **Settings — The database holds your libraries and connections, and config.json no longer does.**
+  The first start after the update moves them there by itself. Tabularr also writes a copy of them
+  to `libraries-and-connections.json` in the data folder, which a new database reads if you lose the
+  old one. A change you make by hand to either file changes nothing, so make every change on the
+  Settings → Libraries and Settings → Connections pages. If the move would take many files out of
+  the Media table, Tabularr keeps the libraries it had and says so on the Settings → Status page.
 - **Connections — Unlinking a connection tag and deleting a rule leave the titles their tags.**
   Before the update, unlinking took off the tags the link had brought in, and deleting an Auto
-  Tagging rule took off the tags it had given. Now the titles keep them, so remove the tag from
-  the titles when you want it gone.
-
+  Tagging rule took off the tags it had given. Now the titles keep them, so remove the tag from the
+  titles when you want it gone.
 - **Processing — Split Multi-Episode Files splits files it left whole before.** It now also cuts at
   a nearly black screen and at a scene change during a silence, and such a cut can lie inside an
-  episode. At Finished Output's default for this task, Always Wait, the parts wait in Staged Files as
-  before. If a preset of yours, or a script that calls the API, runs this task with Install, set it
-  to Wait When Unsure to check these parts before they replace the original.
-- **Settings — Tabularr needs at least 1 GB of memory, and Settings, Status says so on a server with
-  less.** With 512 MB of memory, a first library scan of 2,000 videos runs out of memory and fails. A
-  server or container with less than 1 GB, which the pages called enough before, shows the warning
-  "Less memory than Tabularr needs" after the update. Give it 1 GB, or 2 GB to be comfortable.
+  episode. At Finished Output's default for this task, Always Wait, the parts wait in Staged Files
+  as before. If a preset of yours, or a script that calls the API, runs this task with Install, set
+  it to Wait When Unsure to check these parts before they replace the original.
+- **Settings — Tabularr needs at least 1 GB of memory, and Settings → Status says so on a server
+  with less.** With 512 MB of memory, a first library scan of 2,000 videos runs out of memory and
+  fails. A server or container with less than 1 GB, which the pages called enough before, shows the
+  warning "Less memory than Tabularr needs" after the update. Give it 1 GB, or 2 GB to be
+  comfortable.
 
 ### Added
 
-- **Tasks — Split Multi-Episode Files cuts each part exactly at its cut.** A part copied without
-  re-encoding can only start on a keyframe, so a part used to start up to several seconds from its
-  cut, inside the next episode or the end of the last. The new Exact Cuts option, on by default,
-  starts each part on the frame at its cut and ends the part before on the frame before it, and
-  re-encodes only the few seconds from each cut to the next keyframe, with the video's own codec,
-  profile, level, pixel format, colors, and HDR10 metadata. It cuts H.264 and H.265 video, and a
-  file of another codec, or with interlaced video, is cut on keyframes as before, with the reason on
-  its row. The row says how many seconds each cut re-encoded. Join Video Parts' Trim at the Joins
-  cuts at its marks the same way, with the same option.
-- **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins say how a part starts.** Each has an
-  Exact Cuts switch that starts as the run had the option and that Apply sends, and a callout under
-  the strips that says where the part after the selected cut starts and why: exactly at the cut, with
-  the seconds re-encoded, or on a keyframe, because a copy can only start there. With Exact Cuts off,
-  a cut snaps to a keyframe, and the callout says where a snap moved it. A legend under the strips
-  names each mark with a sample of it, and the preview plays with the player's own controls inside
-  the video, whose seek bar follows the blue playhead.
-- **Tasks — Exact Cuts keeps Dolby Vision in the seconds it re-encodes.** In a Dolby Vision profile
-  8 file, whose metadata lies over an HDR10, SDR, or HLG picture, each re-encoded frame keeps the
-  Dolby Vision metadata of the frame it replaces, and each part keeps the Dolby Vision record a
-  player reads, which a part of such a file lost before, so the whole part played as plain HDR10. A
-  profile 5 file, which has no HDR10 picture beneath its metadata, a profile 7 file, whose
-  enhancement layer a re-encode cannot hold, and a file with HDR10+ metadata, which FFmpeg passes
-  to no encoder, are cut on keyframes, with the reason on their row.
-
-- **UI — Set Episode Order for one series has Dry Run.** The dialog that a series' card
-  under Episode Matching opens, and the one Edit Options opens again from a dry run of one series,
-  has Dry Run beside Set Order, as the dialog for several series has. It compares the series with the
-  order you chose, writes the result to the task's log, and changes nothing.
-
-- **Tasks — Convert Image-Based Subtitles to SRT Files and Convert Image-Based Subtitles to SRT
-  Tracks leave no image-based track behind.** Convert Image-Based Subtitles to SRT Files writes the
-  SRT files as Add SRT Files from Image-Based Subtitles does, and when you accept them in Staged
-  Files, it removes the image-based tracks they were read from, with the video's original in the
-  trash. Reject leaves the video as it was. Convert Image-Based Subtitles to SRT Tracks puts each SRT
-  track in the place of the image-based track it was read from, in the copy of the video that waits
-  in Staged Files. A task named Convert leaves no original behind, and a task named Add keeps it.
-
+- **Tasks — Split Multi-Episode Files cuts each part exactly at its cut.** A part could start only
+  on a keyframe, up to several seconds from its cut, inside the next episode or the end of the last.
+  With the new Exact Cuts option, on by default, each part starts on the frame at its cut, and only
+  the few seconds up to the next keyframe are re-encoded. It works for H.264 and H.265 video, and it
+  keeps HDR10 and Dolby Vision profile 8. Any other video is cut on keyframes as before, and the
+  file's row says why.
+- **UI — Set Episode Order for one series has Dry Run.** The dialog that a series' card under
+  Episode Matching opens has Dry Run beside Set Order. It compares the series with the order you
+  chose, writes the result to the task's log, and changes nothing.
 - **Tasks — Run Task labels a task that removes or replaces tracks, or removes files, in red.**
-  Removes Tracks sits beside the effect of a task whose run can leave a video without some of its
-  tracks, such as Remove Subtitle Tracks and Edit Tracks, Replaces Tracks beside that of a Convert
-  task that puts SRT tracks or SRT files in the place of the subtitle tracks it takes out, and
-  Removes Files beside that of a task whose
-  run can take files out of the library with nothing in their place, such as Move to Trash, Join
-  Video Parts, and Convert to MKV. Each tooltip says what happens. The Irreversible label is red now
-  too.
-
+  Removes Tracks, Replaces Tracks, and Removes Files stand beside the effect of a task that can do
+  so, such as Remove Subtitle Tracks, a Convert task, or Move to Trash. Each tooltip says what
+  happens. The Irreversible label is red now too.
 - **Tasks — Run Task's search finds a task by words its name does not hold.** A search for OCR finds
   the tasks that read image-based subtitles, demux finds Extract Audio and Extract Subtitles, and
   hardsub finds Cover Burned-in Subtitles. The task lists of Schedules, Triggers, and Task Presets
   and the website's search find them the same way.
-
 - **UI — Edit Options reopens the dialog that starts a dry run's task, and the Delete dialog has a
-  Dry Run switch.** A dry run of Set Episode Order in Media Servers, Restore Watch History, Move to
+  Dry Run button.** A dry run of Set Episode Order in Media Servers, Restore Watch History, Move to
   Trash, or Delete Title offers Edit Options in its Task Monitor, which opens the task's own dialog
-  on the dry run's choices: the media server, the series and the order each was to follow, and
-  Preserve Watch History; the save, its accounts, titles, and Clear Marks Not in the Save, on any
-  page; or the files or titles with the Delete dialog's choices. Nothing runs until you press the
-  dialog's button. The Delete dialog's new Dry Run switch, off by default, lists what would go to
-  the trash and moves nothing, and opens the dry run's Task Monitor.
-
+  with the dry run's choices. Nothing runs until you press the dialog's button. The Delete dialog's
+  new Dry Run button lists what would go to the trash and changes nothing.
 - **Library — A file named by its air date finds its episode in a series Sonarr doesn't manage.** A
-  daily series' file such as `Show - 2024-03-06 - Title.mkv` goes on the episode that TVDB or TMDB lists
-  on that date, in the episode order Tabularr numbers the series by, so it gets that episode's title and
-  air date and Rename from Template names it like any other file. When two or more episodes aired on that
-  date and the episode title after the date doesn't tell which, Tabularr is not sure which episode the
-  file holds, so its match is marked Review, and you choose its episode in Choose Episodes. Files already in your library go on their episodes in the
-  background after the update, while Rebuild Episode Matches runs.
-- **UI — Four columns say what a file holds, and find files by it.** They are in Calc: File,
-  and each is a filter, a sort, and a column of a style too. Episodes in File counts the episodes or
-  tracks one file holds, so Episodes in File > 1 finds every file that holds more than one episode,
-  with the subtitles beside it. File Versions counts the versions a file has had, the current one
-  included, so 1 means it was never replaced. Part Number says which part a file is when an episode
-  or a movie is split into several files. Belongs to Video shows the file name of the video that a
-  subtitle, an NFO file, or an image is named after. Point at one of them in the column list or at
-  its header to read what it counts and when it is empty.
-- **Processing — Edit Subtitles edits the subtitle tracks inside a video.** The Edit step opens an
-  SRT, ASS, SSA, or WebVTT track of an MKV, MP4, M4V, or MOV video, and saving writes your cues into
-  the track with the new Edit Embedded Subtitles. The track keeps its name, language, flags, and
-  place, every other track, attachment, and chapter stays as it was, and the original video goes to
-  the trash or stays in place while the new one waits in Staged Files, as Finished Output says. One
-  save writes every track you edited in one pass, and files, tracks, and waiting copies can be saved
-  together. When a save fails or is stopped, Edit shows your edits again the next time you open the
-  subtitle. A subtitle with no text left is not saved, because Move to Trash is what removes one.
-- **Processing — Edit Subtitles edits WebVTT and SSA subtitles.** The Edit step opens them as files
-  beside a video, as tracks inside one, and where they wait in Staged Files. A subtitle keeps its
-  format, and everything you did not change stays as it was, such as the styles, the notes, and each
-  cue's position. An ampersand, a less-than sign, an arrow, or an empty line you type into a WebVTT
-  cue shows in the player as you typed it. While an edit of an ASS or SSA subtitle is not saved yet,
-  the video beside the cues shows it with the subtitle's styles, as the saved file will.
+  daily series' file such as `Show - 2024-03-06 - Title.mkv` goes on the episode that TVDB or TMDB
+  lists on that date, so it gets that episode's title, and Rename from Template names it like any
+  other file. When several episodes aired on that date and the title does not tell which, its match
+  is marked Review, and you choose the episode in Choose Episodes. The update places the files
+  already in your library in the background.
+- **UI — Four columns say what a file holds, and find files by it.** Episodes in File counts the
+  episodes or tracks one file holds, so a filter for more than 1 finds every file that holds
+  several. File Versions counts the versions a file has had, the current one included. Part Number
+  says which part a file is when an episode or a movie is split into several files, and Belongs to
+  Video names the video that a subtitle, an NFO file, or an image goes with. Each is in Calc: File,
+  and each works as a filter, a sort, and a column.
+- **Processing — Edit Subtitles edits the subtitle tracks inside a video, and WebVTT and SSA
+  subtitles too.** The Edit step opens an SRT, ASS, SSA, or WebVTT track of an MKV, MP4, M4V, or MOV
+  video, and saving writes your cues into the track. The track keeps its name, language, flags, and
+  place, and everything else in the video stays as it was. A track in a video that still waits in
+  Staged Files can be edited there, before you accept it. A subtitle keeps its format, its styles,
+  and each cue's position.
 - **Processing — A subtitle track in a copy that waits in Staged Files is edited before you accept
   it.** Edit on the track's row in Staged Files, or in the Files menu of its run in the task
-  monitor, opens Edit Subtitles at the Edit step with the track's cues as the run left them. Saving
-  writes your cues into the waiting copy with the new Edit Subtitle Tracks in Staged Files, so the
-  row then holds the edited copy, Accept places it, and Reject deletes it, while the video in your
-  library stays as it is until you accept. The other steps of Edit Subtitles say they work on the
-  track once you accept the output. A video whose clock starts far from 0, such as one cut out of a
-  longer recording, shows the track's cues on the clock the player and the waveform show, as its
-  library file does, its Compare beside the track it was made from shows each cue at one time, and
-  saving moves no cue you left.
+  monitor, opens the track's cues in Edit Subtitles. Saving writes them into the waiting copy, and
+  the video in your library stays as it is until you accept.
 - **Tasks — Every task that writes subtitle tracks into a video lists them for View, Compare, and
-  Edit.** Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, Clean, Fix, Sync, and Trim
-  Embedded Subtitles, Remove ASS Tags from Embedded SRT, Fix ASS Subtitle Playback, and Add Blank
-  Forced Subtitle Tracks now name each track they wrote in Staged Files and in the task monitor's
-  Files menu, as the Add SRT Track tasks do. Compare shows a rewritten track beside the same track
-  of the video the run read, while that video or its copy in the trash is there.
-- **Tasks — A subtitle file that waits in Staged Files is compared from the task monitor.** The
-  Files menu of a run of Clean, Fix, or Retime Subtitle Files, or of Remove ASS Tags from SRT Files,
-  offers Compare Before and After for a subtitle file that waits, which shows the same diff as the
-  file's Changes panel in Staged Files.
-- **Library — Rename Title Folders from Template and Rename Title Folders to Match Media Manager keep
-  watch history.** Their new Keep Watch History option starts on, as in Rename Files to Episode
-  Order. Before the first folder moves, the watched state, play count, and position of every
-  account on each media server that shows a series of the run are saved, and Restore Watch History
-  After Renames puts each mark back on its own episode once the server lists the new folder, because
-  Jellyfin and Emby take a series whose folder was renamed as a new series with no marks. Movies keep
-  their marks without a save.
-
-- **Tasks — Add SRT Track from ASS or VTT adds an SRT track and keeps the original.** It converts
-  each ASS or VTT subtitle track inside an MKV or MP4 to SRT, as Convert Embedded ASS to SRT and
-  Convert Embedded VTT to SRT do, and adds the SRT track right after it, with its language and a
-  title that says it was converted, so a TV that shows only SRT and a player that draws ASS both
-  have a subtitle. The new track is not the Default unless Use as Default Track is on, and a second
-  run adds nothing twice. The two Convert tasks keep replacing the track.
-- **Tasks — Add SRT Track from Image-Based Subtitles puts the text of a PGS, VobSub, or DVB track
-  inside the video.** It reads each image-based track as text with Tesseract, as Convert Embedded
-  Image-Based Subtitles to SRT Files does, and adds it as an SRT track beside the image-based track,
-  which stays. The new video always waits in Staged Files for you to check the new tracks, and it
-  takes the video's disk space a second time until you accept or reject it.
-- **UI — A subtitle track a task wrote into a video has View, Compare, and Edit.** The Files menu of
-  the Task Monitor and the Outputs panel of Staged Files list each SRT track the two Add SRT Track
-  tasks wrote. View shows its text, and Compare shows it beside the ASS or VTT track it was made
-  from. Edit opens Edit Subtitles on the video once it is in your library, and says so while the
-  video waits.
+  Edit.** Staged Files and the task monitor's Files menu name each track such a task wrote. View
+  shows its text, Compare shows it beside the track it was made from, and Edit opens it in Edit
+  Subtitles. A subtitle file that waits in Staged Files is compared from the task monitor in the
+  same way.
+- **Library — Rename Title Folders from Template and Rename Title Folders to Match Media Manager
+  keep watch history.** Their new Keep Watch History option starts on, as in Rename Files to Episode
+  Order. Jellyfin and Emby take a series whose folder was renamed as a new series with no watch
+  marks, so Tabularr saves the marks of every account before the first folder moves and puts them
+  back once the server lists the new folder.
+- **Tasks — Add SRT Tracks from ASS or VTT Subtitles adds an SRT track and keeps the original.** It
+  converts each ASS or VTT track inside an MKV or MP4 to SRT and adds the SRT track right after it,
+  so a TV that shows only SRT and a player that draws ASS both have a subtitle. The new track is not
+  the Default unless Use as Default Track is on, and a second run adds nothing twice.
 - **Tasks — Run Task names a tool or a model a task needs that is not installed, and a run that
-  would be blocked on every file stops at its start.** A task's row in Run Task names a tool or a
-  model it needs that cannot run here, with where to install it, as it names a connection with no
-  API key: Convert Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined
-  Subtitle Tracks name the Tesseract English model, and Set Languages of Undetermined Audio Tracks
-  names the speech language model. A run in which every file needs what is missing stops before its
-  first file with one sentence that says what is missing and where to install it, and a run in which
-  some files need it runs the rest, whose reasons name it.
-- **Tasks — A canceled run offers Run Again, and blocked files offer Retry Blocked.** A canceled run
-  runs the whole task again on the same files and options from the Task Monitor's footer and from its
-  row on the Tasks page. A run with blocked files, canceled or finished, offers Retry Blocked with
-  their count beside Retry Failed and Retry Deferred, and a blocked file's row offers Retry, so files
-  a missing model blocked run again once the model is installed.
+  would be blocked on every file stops at its start.** A task's row in Run Task names what is
+  missing and where to install it, such as the Tesseract English model or the speech language model.
+  A run in which every file needs what is missing stops before its first file with one sentence that
+  says so, and a run in which only some files need it works on the rest.
+- **Tasks — A canceled run offers Run Again, and blocked files offer Retry Blocked.** Run Again, in
+  the Task Monitor and on the run's row, runs the whole task again on the same files and options.
+  Retry Blocked runs only the blocked files again, such as the files a missing language model
+  blocked, once you have installed it.
 - **Backup — Settings → Backups lists the files Tabularr set aside, each with Delete.** Going back
-  to an older version, and a restore or a new database chosen when Tabularr stops at its database,
-  move the replaced library database, `runtime.db`, or `config.json` aside under a `.set-aside-`
-  name rather than delete it. Under the backups, a list now shows each such file with its date and
-  its size, its `-wal`, `-shm`, and journal files counted with it, and Delete asks first and
-  deletes only that file and its own `-wal`, `-shm`, and journal files. Tabularr still never deletes
-  one itself. The list is a section of its own, Set-Aside Files, which On This Page names, and the
-  page has it only while there are such files.
-- **Deploy — Install Update installs a new release on the Mac app and the Linux packages.** The
-  .deb, the .rpm, and the Arch Linux package install a small updater that runs as root only when
-  Tabularr asks it to. It reads the signed release list itself, installs only the newest release on
-  the channel and only when it is newer, from the package repository where the system has it turned
-  on and otherwise from the checked package file, with apt, dnf, zypper, or pacman, and refuses
-  while `updates.feed_url` in config.json is `off`. Removing the package removes what it made. The
-  Mac app downloads the disk image, checks that Tabularr's developer signed the app in it and that
-  Apple notarized it, replaces itself in one step, so a Mac that restarts in the middle keeps a
-  whole app, and opens the new version, wherever you moved the app and whatever you named it. A
-  Windows service whose account is not an administrator, such as the one Windows gives a new
-  service, asks the Tabularr tray icon of a person signed in to Windows to check the installer
-  against the signed release list and start it after Windows asks them, one person at a time and
-  only a person at the computer's screen or connected to it, and when nobody does, it says what each
-  person answered and names the checked file. Docker, Podman, and Homebrew keep their commands, and
-  the Podman guide says how Podman can update Tabularr by itself.
+  to an older version, or restoring a backup when the database does not open, moves the database or
+  `config.json` you had aside rather than deleting it. A list under the backups now shows each such
+  file with its date and its size. Delete asks first, and Tabularr never deletes one itself.
+- **Deploy — Install Update installs a new release on the Mac app and the Linux packages.** On
+  Linux, the .deb, the .rpm, and the Arch Linux package install a small updater that checks the
+  signed release list and installs only a newer release. The Mac app downloads the new version,
+  checks its signature and Apple's notarization, and comes back the way it was. On Windows, a
+  Tabularr service that has no administrator rights now asks a person signed in to the computer to
+  allow the update. Docker, Podman, and Homebrew keep their own commands.
 - **Deploy — The Updates card lists what the versions you skip ask before you update.** When a
   version between yours and the new release has a Before You Update entry in its release notes, the
-  card lists its title above the install button, oldest version first, and the confirmation asks
-  you to read it.
+  card lists its title above the install button, oldest version first, and the confirmation asks you
+  to read it.
 - **Deploy — An update keeps config.json as it was beside its backup.** Before an update changes
   anything, Tabularr keeps a copy of config.json in the backup folder, beside the backup of the
-  database, with the same name and `.config.json` at its end, and removes the copy with that backup.
-  An older version stops partway through its install when it finds a config.json that a newer
-  version wrote. Installing an older .deb now sets the newer config.json aside and puts that copy
-  back by itself, and the manual's Go Back to an Older Version gives the commands that put it back
-  first for every other kind of install.
-
-- **Deploy — An update that fails at the same step three times stops and says how to go back.**
-  The Updating the Database page no longer tries the same step again and again. After the third try
-  it says that the update stopped, at which step, and what went wrong, names the version that last
-  opened the database with the command or steps that install it again on this kind of install, and
-  names the backup from before the update that the older version then offers to restore. A Try
-  Again button gives the update three more tries once the cause is gone, such as a full disk. The
-  failure and the stop are each a row on the Events page.
+  database. Installing an older .deb puts that copy back by itself, and the manual's Go Back to an
+  Older Version gives the commands for every other kind of install.
+- **Deploy — An update that fails at the same step three times stops and says how to go back.** The
+  Updating the Database page no longer tries the same step again and again. After the third try it
+  says at which step the update stopped, what went wrong, and how to install the version you had
+  again. A Try Again button gives the update three more tries once the cause is gone, such as a full
+  disk.
 - **Deploy — The update log gives each step's time and memory.** Each step of a database update
-  writes how long it took and the most memory it used beside the memory PHP lets the update use,
-  and a step that uses more than half of it leaves a warning on the Events page while the update
-  goes on. When PHP stops an update for running out of memory or time, the log, the Events page,
-  and the Updating the Database page name the step and say so in words.
-- **Backup — Restore Backup shows its progress, and closing the page does not stop it.** On the
-  page an older version shows for data a newer version changed, and on the page shown when the
-  database does not open, Restore Backup now restores in the background and turns the page into a
-  list of the steps, copying the backup, checking the copy, setting the other database aside, and
-  bringing the backup up to date, with a bar that shows how much of the backup is copied. The app
-  opens by itself when the restore is done. A second press or a second browser starts no second
-  restore, and a restore that fails says so on the page with what to do.
-- **Security — The recovery code field gives the command that reads the code.** In a browser on
-  another computer, the page that restores a backup gives, under the Recovery Code field, the
-  command that reads the code on this install, with its real path and a Copy button: `sudo cat` on
-  Linux, a PowerShell command on Windows, the path on a Mac, and `docker exec` or `podman exec` in a
-  container.
-
-- **Library — An OptimFROG file has its length, channels, sample rate, and bit depth.** A library
-  scan reads them from the file's own header, with its tags and ReplayGain, because MediaInfo and
-  FFprobe read nothing from an OptimFROG file, so the Media Table shows its format, bitrate,
-  length, and channels as it does for any other music file.
-
-- **Tasks — Undo takes back Move Episodes into Season Folders, Set Languages of Undetermined Subtitle
-  Files, Rename Subtitle Files, Rename from MediaInfo, and Replace Special Characters in Filenames.**
-  A run of each offers Undo on its row of the Tasks page and in its task monitor. Undo Move puts each
-  episode and its subtitles back in its series folder and removes a season folder it leaves empty
-  only when the run made that folder, and Undo Rename gives each file its previous name back. Each
-  asks Plex, Jellyfin, and Emby for a library scan of the title, never a metadata refresh, when the
-  run asked them.
-
-- **Tasks — Undo takes back Move Files, Import Files when it moved the files, and Shorten Long Paths
-  for Windows.** A run of each offers Undo on its row of the Tasks page and in its task monitor. Undo
-  Move moves each file back to the folder it came from, in another title folder or another library
-  too, with the same checks a move takes, and removes a folder it leaves empty only when the run made
-  that folder. Undo Rename gives each shortened file its earlier name back wherever the drive can hold
-  that name, and for each file it leaves, the run's result names the name and says why, such as a name
-  longer than the 255 bytes a file name on a network share can hold. Each Undo asks Plex, Jellyfin,
-  and Emby for library scans of the title folders it changed, never a metadata refresh, when the run
-  asked them.
-
+  writes how long it took and the most memory it used. When an update runs out of memory or time,
+  the log, the Events page, and the Updating the Database page name the step and say so in words.
+- **Backup — Restore Backup shows its progress, and closing the page does not stop it.** Restore
+  Backup on the pages Tabularr shows when it cannot open its database now works in the background
+  and shows each step, with a bar for the copy. The app opens by itself when the restore is done,
+  and a restore that fails says what to do.
+- **Security — The recovery code field gives the command that reads the code.** On another computer,
+  the page that restores a backup gives, under the Recovery Code field, the command that reads the
+  code on this install, with its real path and a Copy button.
+- **Library — An OptimFROG file has its length, channels, sample rate, and bit depth.** MediaInfo
+  reads nothing from an OptimFROG file, so a library scan now reads them from the file itself, with
+  its tags, and the Media Table shows them as it does for any other music file.
+- **Tasks — Undo takes back eight more tasks.** They are Move Files, Import Files when it moved the
+  files, Move Episodes into Season Folders, Shorten Long Paths for Windows, Rename Subtitle Files,
+  Rename from MediaInfo, Replace Special Characters in Filenames, and Set Languages of Undetermined
+  Subtitle Files. Undo is on the run's row of the Tasks page and in its task monitor. Undo Move puts
+  each file back in the folder it came from, and Undo Rename gives each file its earlier name back.
+  A file it leaves is named with the reason.
 - **Processing — Split Multi-Episode Files says when a file may hold fewer episodes than its name
-  gives.** When the file runs much shorter than the runtimes Tabularr stores for its episodes, and
-  also about as long as fewer of the series' files that hold one episode each, the file's row says
-  how many episodes it may hold. The sentence changes no cut.
-- **Tasks — Convert Embedded Image-Based Subtitles to SRT Files.** The task reads the PGS subtitle
-  tracks of a Blu-ray copy, the VobSub subtitle tracks of a DVD copy, and the DVB subtitle tracks
-  of a TV recording with Tesseract and writes each as an SRT file beside the video, in English,
-  Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean.
-  A DVB track is read in any container, such as a transport stream or an MKV file, and a VobSub
-  track of an MP4 file is first copied alone into an MKV file in the temp folder. A DVB page that a
-  broadcast sends again or fades through its colors is one cue, and the first pages of a recording,
-  which name colors the broadcast sent before the recording began, are read in the colors the track
-  sends later. It repairs a music note that Tesseract read as another sign in every language, Io
-  read as lo in Italian, and a hyphen read as a dash in a DVB track, and English text takes every
-  repair of letters OCR misreads that Fix Subtitles makes, such as yOu for you and Dont for
-  Don't, and three more that only text read from a picture gets. A line
-  between asterisks, as German subtitles write a sound, stays as it is, and Greek read with the
-  accents of the polytonic form is written in the monotonic form Greek subtitles use. Every file
-  waits in Staged Files, because Tesseract misreads some cues, and Open in Edit Subtitles on its
-  row corrects it in the Edit step before you accept it. The text has no italics, and a VobSub track of a VOB or an MPG
-  file is left with its reason, because such a file holds neither its language nor its colors.
+  gives.** When a file runs much shorter than its episodes should, and about as long as fewer of
+  them, its row says how many episodes it may hold. The sentence changes no cut.
+- **Tasks — Four new tasks read image-based subtitles as text.** Tabularr reads the PGS subtitles of
+  a Blu-ray copy, the VobSub subtitles of a DVD copy, and the DVB subtitles of a TV recording with
+  Tesseract, in twelve languages. Add SRT Files from Image-Based Subtitles writes each as an SRT
+  file beside the video, and Add SRT Tracks from Image-Based Subtitles adds it as a track inside the
+  video. Convert Image-Based Subtitles to SRT Files and Convert Image-Based Subtitles to SRT Tracks
+  do the same and remove the image-based tracks. Every result waits in Staged Files, because
+  Tesseract misreads some cues, and you can correct it in Edit Subtitles.
 - **Settings — Tesseract and its language models are on Settings → Media Tools.** Install beside
   Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
-  models of the other eleven languages, each at a pinned version whose checksum Tabularr checks.
-  After a download that stopped partway, the line says how many of them are installed, such as 5 of
-  11 installed, and Install downloads the rest. The
-  Debian and RPM packages recommend Tesseract, the Arch package lists it as optional, and the
-  container image includes it. On Windows and macOS the page says how to install it, and the
-  install guide of each system gives its command with the other media tools.
-- **Tasks — Set Languages of Undetermined Subtitle Tracks reads the language of a picture
-  subtitle.** Once Tesseract and its models are installed, a PGS, VobSub, or DVB track that is
-  tagged undetermined is read on a sample of its cues and tagged by the rule a text track is. A
-  track whose cues hold another language in more than a third of them keeps its tag, such as a dual
-  subtitle or one whose cues take turns in two languages, while a track with a few cues of another
-  language, such as a song, is set.
-- **Tasks — Set Languages of Undetermined Audio Tracks hears which language a track speaks, with
-  the speech language model you install on Settings → Media Tools.** The model is sherpa-onnx with
-  Silero VAD and OpenAI's Whisper, about 200 MB, and Tabularr installs it on Windows, Linux, and
-  macOS only when you press its Install. The task then listens to the speech of each undetermined
-  track, never its opening music, and a language it hears confirms the track, the title's original
-  language or another, such as a dub's. A track where what it hears and the media manager, the
-  file name, or the track's title name different languages is left and listed with both. Without
-  the model the task works as before, and its run says once that installing it confirms more
-  tracks. The Docker image now carries bzip2, which unpacks the model's download.
-
+  models of eleven more languages. The Debian and RPM packages recommend Tesseract, the Arch package
+  lists it as optional, and the container image includes it. On Windows and macOS the page says how
+  to install it.
+- **Tasks — Set Languages of Undetermined Audio Tracks gives an undetermined audio track its
+  language.** It sets the title's original language when Sonarr or Radarr confirms it. With the
+  speech language model, about 200 MB, which you install on Settings → Media Tools, the task also
+  listens to the speech of each track and sets the language it hears, such as a dub's. A track whose
+  signs name different languages is left and listed with each.
 - **Tasks — Settings, Subtitles holds Strings to Keep and Strings to Remove for every subtitle
   clean.** A cue that holds a string you save there is kept, or removed, by every task that cleans
-  subtitles and by the Clean step of Edit Subtitles, in every run, together with the strings the
-  run lists itself. Always Keep and Always Remove in Edit Subtitles now add a cue's text there,
-  where they added it to the step's Clean Options of that one run before.
+  subtitles and by the Clean step of Edit Subtitles. Always Keep and Always Remove in Edit Subtitles
+  now add a cue's text to these lists.
 - **Tasks — Convert Dolby Vision Profile 7 to 8.1 and Remove Dolby Vision Layer.** Convert Dolby
   Vision Profile 7 to 8.1 rewrites the Dolby Vision of a UHD Blu-ray copy as profile 8.1, which most
-  televisions, streaming boxes, and Plex, Jellyfin, and Emby players play as Dolby Vision, and
-  leaves out the enhancement layer profile 8.1 has no place for. Remove Dolby Vision Layer takes
-  the Dolby Vision data out and keeps the HDR10, HLG, or SDR picture under it, for players that show
-  Dolby Vision badly, and leaves a profile 5 file as it is, because its colors are wrong without
-  the data. Both copy every picture as it is, in MKV, MP4, M4V, and MOV files, and keep the other
-  tracks and the chapters. By default a file whose enhancement layer either task drops, a full one
-  for the conversion and any profile 7 one for the removal, waits in Staged Files for you to accept.
-- **Settings — Media Tools installs dovi_tool on Windows, Linux, and macOS.** Convert Dolby Vision
-  Profile 7 to 8.1 needs dovi_tool, which no package manager carries, so the Media Tools page of
-  Settings offers it with an Install button on every system, and the container image includes it.
+  televisions, streaming boxes, and media players play. Remove Dolby Vision Layer takes the Dolby
+  Vision data out and keeps the HDR10, HLG, or SDR picture under it, for players that show Dolby
+  Vision badly. Neither re-encodes the video, and a file that would lose its enhancement layer waits
+  in Staged Files by default. Both use dovi_tool, which the Media Tools page of Settings installs.
 - **Processing — Add Stereo AAC Track and Add AC3 Track from DTS or TrueHD add a track that more
   players and sound systems play.** Add Stereo AAC Track adds a stereo AAC track made from a video's
-  main audio track, for TVs, phones, and browsers that cannot play the main track's format or
-  channels, and Add AC3 Track from DTS or TrueHD adds an AC3 track made from a main DTS or TrueHD
-  track, for TVs and soundbars that cannot pass those formats to the speakers. Every other track is
-  kept as it is, a file that already has such a track keeps its tracks, and Choose New Tracks on a
-  file that waits in Staged Files runs the task again with the source tracks you check.
-- **Processing — Mark Commentary Tracks sets the commentary flag on commentary audio tracks.** A track
-  whose title names a commentary, such as "Director's Commentary", is marked, so a player never picks
-  it as the main audio. The Default track, the only audio track, and a title such as "No
+  main audio track, for TVs, phones, and browsers that cannot play the main track. Add AC3 Track
+  from DTS or TrueHD adds an AC3 track, for TVs and soundbars that cannot pass those formats to the
+  speakers. Every other track is kept as it is.
+- **Processing — Mark Commentary Tracks sets the commentary flag on commentary audio tracks.** A
+  track whose title names a commentary, such as "Director's Commentary", is marked, so a player
+  never picks it as the main audio. The Default track, the only audio track, and a title such as "No
   Commentary" are left and listed with the reason.
-- **Processing — Set Languages of Undetermined Audio Tracks gives an undetermined track the title's
-  original language when Sonarr or Radarr confirms it.** Every other undetermined track is listed with
-  the language Tabularr found and why it was left, and Allow Unconfirmed Languages, after a dry run,
-  sets a language nothing confirms.
 - **Tasks — Trim at the Joins cuts a stretch out of a joined file that waits in Staged Files.** The
-  button, beside Choose Parts in the row's Outputs, opens a timeline of the joined file with a blue
-  line at each join, where the next part starts. Add a mark on each side of a stretch, such as a
-  recap or credits that one part repeats, clear its Keep box, and Apply runs Join Video Parts again
-  without it, cutting the same stretch out of the joined subtitles and moving the chapters after it
-  earlier. Nothing finds the stretch for you. The new file waits in Staged Files or is installed at
-  once, as you choose beside Apply. Choose Parts runs the join again with no stretch cut out, so on
-  a join you trimmed it names the stretches beside Apply before you go on.
-- **Tasks — Open in Edit Tracks adjusts an Edit Tracks output that waits in Staged Files.** The
-  button in the row's Outputs opens the Edit Tracks dialog on the original video with the presets
-  of the run and the edits the new file holds, and Apply Edits runs Edit Tracks again, so the new
-  file waits in Staged Files in place of the one that waited, which goes to the trash once the new
-  one exists.
-- **Tasks — Wait When Unsure holds a clean that removed a cue at the threshold, and a weak sync
-  against the audio.** Clean Subtitle Files and Clean Embedded Subtitles, and Fix Subtitle Files and
-  Fix Embedded Subtitles with Subtitle Cleaning on, hold an output whose cleaner removed a cue with a
-  score of exactly the Removal Score Threshold, and the row names the cue by its time and its words. Retime Subtitle Files and Retime Embedded Subtitles hold a sync
-  Against the Audio whose match the Sync to Audio step calls Fairly sure, and the row says how much
-  better the lines fit the place Tabularr found than anywhere else.
+  button, in the row's Outputs, opens a timeline of the joined file with a line at each join. Add a
+  mark on each side of a stretch, such as a recap or credits that one part repeats, clear its Keep
+  box, and Apply joins the parts again without it. The subtitles and the chapters move to match.
 - **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files are new.** Write ReplayGain
-  Tags measures each song, and each album as a whole, with FFmpeg as ReplayGain 2.0 measures them,
-  and writes the track and album gains and peaks in FLAC, Ogg Vorbis, Opus, MP3, M4A, WavPack,
-  Monkey's Audio, Musepack, TAK, WAV, AIFF, and WMA files, so a player plays every song and every
-  album at the same loudness. Embed Cover Art in Music Files writes each album's cover into each of
-  its music files, from the image in the album folder or from the artwork sources, scaled down to
-  the size you choose, so players and devices that read no image beside the music still show it.
-  Both sit under Metadata in Run Task, copy the audio byte for byte, keep every other tag, and can
-  wait in Staged Files.
+  Tags measures each song and each album and writes the result into the music files, so a player
+  plays them all at the same loudness. Embed Cover Art in Music Files writes each album's cover into
+  its music files, for players and devices that read no image beside the music. Both keep the audio
+  and every other tag as they are.
 - **Tasks — Remove Release Leftover Files moves the files a release brought that nothing reads to
-  the trash.** It takes a release's `.txt`, `.url`, `.exe`, `.lnk`, `.nzb`, `.torrent`, `.sfv`,
-  `.md5`, and `.par2` files, and a sample video no longer than Longest Sample, 5 minutes unless you
-  change it, that no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby lists. An NFO file, a subtitle,
-  a picture, an audio file, a disc image, a playlist, and a file named after a video or a song beside
-  it always stay, because a player or a media manager reads them. You start it yourself, a schedule
-  or a trigger cannot, and a dry run lists each file with a check box first.
-- **Tasks — Remove Empty Title Folders removes series, season, and movie folders that hold no file.**
-  A folder that holds only the files Windows, macOS, or a NAS writes by itself, such as `Thumbs.db`,
-  `.DS_Store`, or `@eaDir`, counts as empty, and any other file keeps it. A folder changed in the last
-  two minutes stays while Skip Files in Use is on. Each media server gets a library scan of the folder
-  that held a removed one, and Sonarr and Radarr are not asked, because a rescan of a title whose
-  folder is gone makes the folder again while their Create Empty Folders setting is on. The task
-  monitor counts the folders as folders, as in "3 of 3 folders" and "Run for Real on 2 Folders".
-- **Tasks — Move Episodes into Season Folders moves each episode that sits loose in its series folder
-  into the folder of its season.** The episode keeps its file name and takes its subtitles and other
-  sidecars along. The folder the series already has for the season is used whatever its spelling, a
-  series Sonarr manages gets a new folder by the Season Folder Format, which follows Sonarr's own, and
-  a series Sonarr keeps with Use Season Folders off stays as it is. Sonarr rescans the series and each
-  media server gets a library scan of the series folder, never a metadata refresh. A disc image, an
-  ISO or IMG file that Sonarr holds as an episode file, moves with its sidecars as a video does.
+  the trash.** It takes files such as `.txt`, `.url`, `.exe`, `.nzb`, and `.par2`, and a sample
+  video no longer than five minutes that no media manager or media server lists. NFO files,
+  subtitles, pictures, music, disc images, and playlists always stay. You start it yourself, never a
+  schedule or a trigger, and a dry run lists each file with a check box first.
+- **Tasks — Remove Empty Title Folders removes series, season, and movie folders that hold no
+  file.** A folder that holds only files Windows, macOS, or a NAS writes by itself, such as
+  `Thumbs.db` or `.DS_Store`, counts as empty, and any other file keeps it. Each media server gets a
+  library scan of the folder that held a removed one.
+- **Tasks — Move Episodes into Season Folders moves each episode that sits loose in its series
+  folder into the folder of its season.** The episode keeps its file name and takes its subtitles
+  along. The season folder the series already has is used, and a new one is named by your Season
+  Folder Format. A series that Sonarr keeps without season folders stays as it is.
 - **Tasks — Record File Checksums and Check Files Against Checksums find files damaged without a
   word.** Record File Checksums reads every byte of each video, audio, disc, and subtitle file and
-  records its checksum with its size and modified time. Check Files Against Checksums reads each file
-  again and lists it as Damaged when its bytes changed while its size and modified time stayed the
-  same, which a failing disk, a bad cable, or faulty memory does and a program's write almost never
-  does. A file
-  a program changed, such as an upgrade by Sonarr, is listed as Changed without being read, and its
-  row offers Record File Checksums to record it again. A file only a task of Tabularr rewrote since,
-  such as Remux, is left with "Rewritten by", the task, and the date, and counted apart. A renamed or
-  moved file keeps its checksum. Read Speed Limit leaves a player its share of the disk, and Check
-  Again After lets runs with a time limit work through a large library over several nights.
+  records its checksum. Check Files Against Checksums reads each file again and lists it as Damaged
+  when its content changed while its size and modified time did not, which a failing disk or faulty
+  memory does. A file a program changed is listed as Changed, and a renamed or moved file keeps its
+  checksum. Both can work through a large library over several nights.
 - **Tasks — Four new tasks set the languages of undetermined subtitles and the titles of tracks and
-  files.** Set Languages of Undetermined Subtitle Files renames a subtitle file whose name names no
-  language with the language its text reads as, such as `Show - S01E04.srt` to
-  `Show - S01E04.en.srt`. Set Languages of Undetermined Subtitle Tracks tags each text subtitle track
-  of an MKV, MP4, or M4V that is tagged undetermined with the language its text reads as. Both write
-  a language only when the text reads clearly as one, and list a subtitle they are not sure of, and
-  an image-based subtitle such as PGS, so you choose its language in Edit Subtitles or Edit Tracks. Name
-  Tracks from MediaInfo titles the audio and subtitle tracks from what MediaInfo reads, such as
-  English 5.1 DTS-HD MA and English SDH, from templates you can change. Set File Titles from Media
-  Titles sets the title stored inside a video file, which often holds a release name, to its episode
-  or movie title, or clears it.
-
+  files.** Set Languages of Undetermined Subtitle Files adds the language to the name of a subtitle
+  file that names none, and Set Languages of Undetermined Subtitle Tracks tags a track inside a
+  video, an image-based one too once Tesseract is installed. Both write a language only when the
+  text reads clearly as one, and list the rest for you to choose. Name Tracks from MediaInfo titles
+  the audio and subtitle tracks, such as English 5.1 DTS-HD MA. Set File Titles from Media Titles
+  replaces the release name often stored inside a video with its episode or movie title.
 - **Tasks — Cover Burned-in Subtitles can wait in Staged Files.** With Finished Output at Always
-  Wait, the cover waits beside the subtitle and no file changes until you accept it. Accept puts
-  the cover at its name, moves an earlier cover to the trash, and with Keep Original Subtitle off
-  moves the subtitle there too, and Reject leaves every file as it was. Accept refuses when a file
-  came to the cover's name, or the earlier cover changed or is gone, since the cover was staged, and
-  says which of the three happened. Open in Edit
-  Subtitles, in the row's Outputs, opens the Cover step on the subtitle with the run's options.
-- **Tasks — Find Low Bitrate for Resolution, Find Interlaced Videos, Find Duplicate Episode Files, and
-  Find Duplicate Movie Files.** Find Low Bitrate for Resolution lists videos whose bitrate is under the
-  lowest bitrate set for their resolution, with figures from Apple's streaming guidance for H.264 and a
-  smaller share of them for HEVC, AV1, and VP9, which you can change in its options. A video track's
-  bitrate far from the file's overall bitrate less its audio, as MediaInfo gives a short clip or a
-  file whose statistics tags FFmpeg copied from another file, gives way to the file's. Find Interlaced
-  Videos lists videos that MediaInfo reads as interlaced, or as partly interlaced, and counts AV1, VP9, and VP8,
-  which have no interlaced form, as progressive. MediaInfo gives no HEVC video a scan type, so a run of it
-  over a library says how many HEVC videos it could not check. Find Duplicate
-  Episode Files and Find Duplicate Movie Files list the files of an episode or a film that another file
-  holds too in the same picture, and leave out a copy at another resolution, in HDR beside SDR, or of
-  another edition, such as a director's cut, because you keep those on purpose.
-- **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
-  Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
-  Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task
-  removed with the reason, and runs the task again keeping the tracks you check. Changes on such a
-  row offers Keep This Track beside each removed track. Choose Parts, on a join, runs Join Video
-  Parts again with the parts you check in the order you set. Open in Edit Subtitles, on Clean
-  Embedded Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, and Retime
-  Embedded Subtitles, opens Edit Subtitles on the original, on the task's step with the options of
-  the run, and its Apply replaces the output that waits. A run again that fails, is stopped, or
-  skips the file leaves the old output as it was.
-- **Tasks — Wait When Unsure holds a join with a very short part, an audio delay one reader sees,
-  and an MP4 that loses a subtitle or its styling.** Join Video Parts holds a join when one part is
-  a fifth of the longest part or shorter, Fix Audio Sync Delay holds a fix when only one of mkvmerge
-  and MediaInfo reads a track's delay, and Convert to MP4 holds an MP4 that leaves out a subtitle it
-  cannot hold or keeps the words of an ASS or SSA subtitle without its styling. Each says why in
-  Staged Files.
+  Wait, the cover waits beside the subtitle, and no file changes until you accept it. Open in Edit
+  Subtitles, in the row's Outputs, opens the Cover step with the run's options.
+- **Tasks — Four new tasks find low bitrates, interlaced videos, and duplicate files.** Find Low
+  Bitrate for Resolution lists videos whose bitrate is under the lowest you set for their
+  resolution. Find Interlaced Videos lists videos that MediaInfo reads as interlaced. Find Duplicate
+  Episode Files and Find Duplicate Movie Files list the files of an episode or a film that you hold
+  more than once, and leave out a copy at another resolution, in HDR, or of another edition, because
+  you keep those on purpose.
+- **Tasks — A file that waits in Staged Files can be adjusted before you accept it.** Keep Tracks
+  lists each track a task removed and keeps the ones you check. Choose Parts joins the parts you
+  check in the order you set, Open in Edit Subtitles opens the subtitle on the task's own step, and
+  Open in Edit Tracks opens the track editor with the run's edits. Each runs the task again and
+  replaces the file that waits only once the new one exists.
 - **Tasks — Adjust Cuts moves, adds, or removes the cuts of a split that waits in Staged Files.**
-  The button in the row's Outputs opens a timeline of the original with the cuts, each cut's search
-  window with the black screens and chapter marks found in it, and the keyframes near the selected
-  cut, which show where each part really starts. Drag a cut, step it by a frame, a second, or five
-  seconds with the keys, move it to a black screen, a chapter mark, or a keyframe with a click, play
-  five seconds on each side of it, and choose the episode each part becomes. Apply splits the file
-  again with your cuts, and the new parts wait in Staged Files or are installed at once, as you
-  choose beside Apply. The parts that wait now go to the trash only once the new parts exist.
+  The button in the row's Outputs opens a timeline of the original with the cuts, the black screens,
+  and the chapter marks. Drag a cut, step it by a frame or a second, or move it to a black screen,
+  and a small preview shows the picture the next part starts on. You also choose the episode each
+  part becomes. Apply splits the file again with your cuts.
 - **Tasks — Choose Where to Cut sets the cuts of a file Split Multi-Episode Files skipped.** A file
-  that it leaves whole because it finds no break offers it on its row in the task monitor, and the
-  right-click menu of such a video, or of one whose split waits in Staged Files, offers the same
-  timeline under Edit as Episode Cuts.
+  that the task leaves whole because it finds no break offers it on its row in the task monitor. The
+  right-click menu of a video offers the same timeline under Edit as Episode Cuts.
 - **Tasks — Run Again with Other Options runs a staged file's task again.** The button in a Staged
-  Files row's Outputs opens Run Task on the original with the options of the run that staged it,
-  and the bar at the bottom offers it for several files of one task. The new output replaces the one
-  that waits only once it exists, so a run that fails, is stopped, or skips the file leaves the old
-  one as it was.
-- **Processing — Edit Subtitles lets you change a cleaned or fixed subtitle by hand, and edit
-  its cues in a step of their own.** In the Fix step, Undo on a change leaves that one change out,
-  and the preview runs again without it. In the Clean and Fix steps, the pencil on a cue edits its
-  text in place, such as cutting an advertisement out of a cue and keeping its line of dialogue,
-  and the run writes the cue as you left it. Always Keep and Always Remove add a cue's text to
-  Strings to Keep or Strings to Remove in the step's options. The new Edit button opens a table of
-  an SRT or ASS file's cues beside the video, where you change a cue's text and times, split,
-  merge, insert, and delete cues, find and replace text, shift cues, and undo and redo, and Save
-  writes the file with Edit Subtitle Files and keeps the original in the trash. The chips above a
-  Clean or Fix result follow the word Show, each with an eye that is open while its cues show.
-  Closing the dialog while a step holds edits you have not applied asks first, with Discard Edits
-  and Keep Editing, and Esc in a text box only leaves the box. A save writes a file only while its
-  size and modified time are what the dialog read, so a second save a moment after the first is
-  written at once, and a file another program changed is left as it is, with a message that names
-  it and tells you to open it again.
-- **UI — The Edit step of Edit Subtitles measures each cue, selects rows by a click, and sets a
-  cue's start and end from the video.** Three new columns show how long each cue shows, the gap to
-  the next cue, and the cue's reading speed in characters a second, each tinted past the limits of
-  Netflix's subtitle guide, and they change as you type. The columns stand together at the
-  left, and a row reaches the right edge of the table. A click anywhere on a row selects it, Ctrl and Shift add a row or a range as in the other
-  tables of Edit Subtitles, and a selected row is a checked row. A double-click on a row plays the
-  video from the cue's start. Set In and Set Out, or Alt+I and Alt+O, set the start or the end of the
-  selected cue to the video's time, in place of the button beside each time. The up and down arrow
-  keys in a time change the hours, minutes, seconds, or milliseconds the cursor is on, and the left
-  and right arrow keys move the cursor between them. Download downloads the file as it was last saved, a file that waits in
-  Staged Files included.
+  Files row's Outputs opens Run Task on the original with the options of the run that staged it. The
+  new output replaces the one that waits only once it exists, so a run that fails leaves the old one
+  as it was.
+- **Processing — Edit Subtitles lets you change a cleaned or fixed subtitle by hand, and edit its
+  cues in a step of their own.** In the Fix step, Undo on a change leaves that one change out, and
+  in the Clean and Fix steps the pencil on a cue edits its text in place. The new Edit step opens a
+  table of the cues beside the video, where you change text and times, split, merge, insert, and
+  delete cues, find and replace text, and undo and redo. Save keeps the original in the trash.
+  Closing the dialog, or going back to the list, asks first while a step holds edits you have not
+  applied.
+- **UI — The Edit step of Edit Subtitles measures each cue and sets its times from the video.**
+  Three columns show how long each cue shows, the gap to the next cue, and its reading speed, each
+  tinted when it passes the limits of Netflix's subtitle guide. Set In and Set Out give the selected
+  cue the video's time. The arrow keys change the hours, minutes, seconds, or milliseconds the
+  cursor is on, by ten with Shift held.
 - **UI — The Edit step of Edit Subtitles draws the sound of the video, with a box for each cue to
-  drag.** Show Waveform draws the waveform above the cues, and a box for each cue at its times. Drag
-  an edge of a box to change the cue's start or end, or its middle to move the cue, and the cue's
-  row follows as you drag, with each drag one change for Undo. A subtitle with cues that overlap
-  has a second row for them, so both stay whole. Scroll the strip, zoom it from 3 to 60 seconds, or
-  drag the frame on the line under it, and click the sound to move the video there. A box dragged
-  past the edge of the strip scrolls it, faster the further out the pointer is. The waveform draws nothing for sound more than 42 dB below full scale and rises faster
-  near the top, so speech stands out over music. The first time for a video, Tabularr reads its
-  sound, which takes a few seconds for an episode, and keeps it under Audio Reading Retention and
-  Most Space for Audio Readings.
-- **UI — The waveform and the cues of Edit Cues follow the video while it plays.** The blue line stays
-  at the center of the waveform, the table keeps the cue being spoken at its center, and that cue has
-  a blue mark on its number and on its box. Scroll the waveform or the table to look at another place,
-  and they follow again when you press Play or move the video. A click on a row brings its box into
-  view on the waveform, and a click on a box brings its row into view in the table. The new Auto
-  Scroll switch turns the scrolling off, and Tabularr remembers it. The buttons of Edit Cues stand
-  in named groups beside the video, so the waveform and the table have more of the dialog's height.
-- **UI — Shift with the up or down arrow key changes a cue's time by ten in Edit Cues.** In the Start
-  or the End of a cue, the arrow keys alone still change the hours, minutes, seconds, or milliseconds
-  the cursor is on by one. A tip above the table says so until you hide it.
-
-- **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
-  run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
-  run would change, failed on, or put off, and judges each one again first, so a dry run over a
-  whole library no longer has every file read again for a few changes. A check box beside each file
-  the dry run would change leaves that file out of the run when you uncheck it. Run for Real still
-  runs on everything the dry run ran on and checks it all again.
-- **Processing — Edit Tracks edits an AVI, a MOV, or a WebM by converting it to MKV.** The Edit
-  Tracks dialog lists the tracks of these videos and edits them like any other. While the list holds
-  one, the check Convert Unsupported Videos to MKV says which formats it is for. With the check on,
-  Apply Edits converts each such video you edited, with its edits, in one run, and without it, Apply
-  Edits asks first. The video and the audio are not encoded again, a video with no edit stays as it
-  is, and the original goes to the trash. An MP4 takes the same way when it cannot hold the edit,
-  because the edit leaves it without a Default track. Run Task has the same option for Edit Tracks
-  under Advanced, off by default. A preset keeps it under Advanced below the rules in the Tracks
-  Preset Builder, so a schedule or a trigger can convert and edit in one run. A WMV, an ASF, or a DV
-  video cannot be converted to MKV, so Tabularr does not offer it and says so.
-- **Processing — Edit Subtitles embeds into an M4V, a MOV, an AVI, or a WebM.** Embed into the Video
-  was refused for these formats, and for an image-based subtitle and an MP4. It now asks whether to
-  convert the video to MKV, says which formats and how many videos that is, and says what happens to
-  the originals. Going back changes nothing. An MP4 that takes its subtitle as it is stays an MP4 in
-  the same run. Label and Move to Trash ask the same for a subtitle track inside a MOV, an AVI, or a
-  WebM.
+  drag.** Show Waveform draws the waveform above the cues. Drag an edge of a box to change the cue's
+  start or end, or its middle to move the cue. The waveform and the table follow the video while it
+  plays, and the Auto Scroll switch turns that off.
+- **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry run
+  that found files offers Run for Real on 5 Files, which runs the task only on the files the dry run
+  would change, failed on, or put off. Clear the check box beside a file to leave it out. Run for
+  Real still runs on everything the dry run ran on and checks it all again.
+- **Processing — Edit Tracks edits a MOV, and an AVI or a WebM by converting it to MKV.** A MOV
+  stays a MOV and keeps the title, the language, and the Default flag you set. An AVI or a WebM, and
+  a MOV or an MP4 that cannot hold the edit, becomes an MKV while Convert Unsupported Videos to MKV
+  is on, and the dialog asks first while it is off. The video and the audio are not encoded again,
+  and the original goes to the trash.
+- **Processing — Edit Subtitles embeds into an M4V, a MOV, an AVI, or a WebM.** Edit Subtitles used
+  to refuse these formats, and an image-based subtitle in an MP4. An M4V now takes a text subtitle
+  as it is, and for the others Edit Subtitles asks whether to convert the video to MKV and says what
+  happens to the originals. Label and Move to Trash ask the same for a subtitle track inside a MOV,
+  an AVI, or a WebM.
 - **MediaInfo — A track tagged `ice` is Icelandic.** Tabularr showed such a track as an unknown
-  language, and a language option with Icelandic in it did not cover the track. In a file name, `ice`
-  is still read as the word, so `Black.Ice.srt` is not an Icelandic subtitle.
+  language, and a language option with Icelandic in it did not cover the track. In a file name,
+  `ice` is still read as the word, so `Black.Ice.srt` is not an Icelandic subtitle.
 - **Tasks — Save Posters saves the posters of new titles before you open a page.** After a library
-  scan or a Get Latest run, Tabularr starts the new system task Save Posters, which saves the
-  poster of each title the run fetched, the newest title first, so Recently Added finds its posters
-  saved. Its row on the Tasks page says how many it saved of how many, and you can stop it there.
-  The scan does not wait for it. After a scan you started it begins within seconds, and after one
-  that Tabularr started by itself in its first five minutes, it waits until those are over. It saves
-  posters while there is free room in the 2 GB Tabularr keeps for artwork. When that room is full, the
-  1,000 newest titles still get their posters saved, and older pictures are dropped for them: first
-  the saved posters nobody has opened, then the pictures looked at longest ago. The saved posters of
-  the 1,000 newest titles are never dropped before you have opened them. Any other poster loads when
-  a page first shows it.
+  scan or a Get Latest run, the new system task Save Posters saves the poster of each new title, the
+  newest first, so Recently Added shows them at once. The scan does not wait for it, and you can
+  stop it on the Tasks page. When the 2 GB that Tabularr keeps for artwork is full, the pictures
+  looked at longest ago make room for the 1,000 newest titles.
 - **UI — New Subtitles can list the newest first.** A Sort menu beside the status menu orders the
   titles by Title, as before, or by Newest First, which lists the title with the newest subtitle
-  first. The subtitles of one title stay together in either order. The browser remembers the choice,
-  every page of the list follows it, and Review of several subtitles opens them in the order the
-  page lists them, so Checked goes to the next subtitle of the list.
+  first. The browser remembers the choice.
 - **Library — An album shows its own cover art.** An album that no Lidarr or media server gives a
   cover now shows the `cover.jpg` or `folder.jpg` image in its folder, or else the cover embedded in
-  its first music file that has one, on every page that shows the album, in place of a letter. The
-  cover is read once and kept by Tabularr, and nothing is written into the album folder. When the
-  album's share does not answer, pages do not wait for it: a cover shown before stays, and the
-  others appear once the share answers again. The Events page warns once about a damaged music file,
-  and once in all, not once for each album, when FFmpeg is not installed. Write Artwork Files writes
-  an embedded cover as the album's cover file, and never copies a cover image the folder already
-  holds. Behind the library's name, a music library now shows the background of one of its albums'
-  artists, where it stretched the album's cover across the band, and a library whose titles have no
-  background or banner, as a music library whose albums have only covers, shows one of its recently
-  added covers, blurred, in place of the placeholder picture.
-- **Library — A title whose folder moved merges by itself, and Title History shows what happened
-  to each title.** When a show or film is moved to another drive, which copies its files and then
-  deletes the old ones, the next scan makes the title at the old folder and the title at the new
-  folder one title, with your tags, matches, choices, and each file's history. Tabularr merges only
-  when every video and audio file that left with the move has a copy at the new folder that arrived
-  at most 7 days before the old file was deleted, or when Sonarr, Radarr, or Lidarr lists the title
-  there, so deleting one of two copies you keep on purpose merges nothing, and nothing merges while
-  a drive or share is away. An episode you deleted more than 7 days before the move does not stop
-  the merge, and a show that had lost most of its files by then merges only into one with the same
-  ID or folder name.
-  Title History, beside History on a title folder's menu and on a file's View menu, lists each
-  folder move, merge, and choice you made on the title, newest first, and Split Apart on a merge
-  gives both titles back as they were.
-- **Library — Reorder Files puts each file of a series on the episode it really is and renames
-  it in one step.** After TVDB changes the order of a season, the old file names, shuffled, are
-  often the right titles, and renaming the files as Sonarr has them would give each a wrong title.
-  A series' card under Episode Matching says how many files are named for other episodes, beside
-  Rename in Sonarr for a series Sonarr manages and in a notice of its own for a series no media
-  manager manages, and Reorder Files stands beside it. The dialog shows each file as a tile, with the
-  episode it is on now beside the list of the episode it is set to, opens with every file on the
-  episode it is on now, and marks each file whose name gives the title of another episode. Auto
-  Match by Title sets each file to the episode whose title its file name gives, and leaves a file
-  blank where no one episode has that title, and the button stays off while a file is blank. For a
-  series Sonarr manages, Sonarr moves every file to the episode you set in one step, the way its
-  Manage Episodes does, so no file is lost, and then renames them by its own naming settings, or
-  keeps their file names while Rename Episodes is unchecked in Sonarr. For a series no media manager
-  manages, Tabularr renames the files to the episodes you set, and their subtitles follow. Two files
-  set to one episode are never renamed without asking, whether Sonarr manages the series or not:
-  you keep them as the episode's parts, named ` - part1` and ` - part2` so Plex shows them as one
-  episode, join them into one file, or choose again. When the tools a join needs are missing, the
-  dialog says that the parts stay two files and which tools to set. Every file of an episode is
-  listed, and a later part moves with the first. When a scan, Sonarr, or another tab changed the
-  files after the dialog opened, its button moves nothing and the dialog shows the files as they
-  are now. For a series no media manager manages, the episodes you set are kept only with the
-  rename queued. The Rename in Sonarr dialog gains Open in Sonarr, and a file named
-  as one part of an episode, such as ` - part1`, keeps its part ending through Rename Files in Media
-  Manager, Rename Temporary Episode Titles, and Rename in Sonarr, and no longer counts as named for
-  another episode because of it.
+  its first music file. Nothing is written into the album folder. Write Artwork Files writes an
+  embedded cover as the album's cover file. A music library also shows the background of one of its
+  artists behind the library's name.
+- **Library — A title whose folder moved merges by itself, and Title History shows what happened to
+  each title.** When a show or film is moved to another drive, the next scan makes the title at the
+  old folder and the title at the new folder one title, with your tags, matches, choices, and each
+  file's history. A second copy you keep on purpose is never merged, and nothing merges while a
+  drive or share is away. Title History, on a title folder's menu, lists each folder move, merge,
+  and choice you made on the title. Split Apart on a merge gives both titles back as they were.
+- **Library — Reorder Files puts each file of a series on the episode it really is and renames it in
+  one step.** After TVDB changes the order of a season, the old file names, shuffled, are often the
+  right titles. Reorder Files, on a series' card under Episode Matching, shows each file beside the
+  episode it is on, and Auto Match by Title sets each file to the episode whose title its file name
+  gives. Sonarr moves and renames the files of a series it manages, and Tabularr renames the rest,
+  with their subtitles. Two files set to one episode are kept as two parts, joined, or chosen again,
+  as you say.
 - **UI — A library in Setup can hold more than one folder, and a library you added can be edited.**
-  The Add Library dialog of Setup's Libraries step has Add Another Folder under the Folder box,
-  and each folder has its own box, folder picker, file count, and Remove. A library you added there
-  has Edit beside Remove, which opens the same dialog filled in, so a wrong media type no longer
-  means removing the library and adding it again, and its card lists every folder it holds.
-- **UI — Each title in Title Matching links to it in Sonarr, Radarr, or Lidarr.** A title that one
-  of them holds has the manager's name with its colored dot on the line under the title, before
-  the TMDB, TVDB, and IMDb IDs, and a click opens the title there in a new tab.
-- **Tasks — Rebuild File Added Dates.** When a Plex, Jellyfin, or Emby server is turned on or off,
-  deleted, marked missing, or brought back, this system task gives each of its files the File Added
-  date of the media servers still turned on. Tabularr starts it by itself, before Rebuild Title
-  Metadata for the server's titles, and a run that stops goes on from where it stopped. You can also
-  start it from Run Task. A run that Tabularr starts by itself in the first five minutes after it
-  starts waits until then, and the Tasks page shows when it starts, but turning a server on or off,
-  a restore, or a settings import starts that run at once.
-
-- **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
-  tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12,
-  2026", and the History section of Edit Title Tags lists the title's tag changes, newest first,
-  each saying what changed, where, and by whom, such as "The tag “4K” was removed by you in
-  Tabularr." This library lists every tag that is on for the title, and you can remove any of them.
-
-- **Tasks — Edit Options in a dry run's Task Monitor.** When a dry run's list is not what you
-  wanted, Edit Options… opens Run Task on the same task, with the dry run's options, files, and
-  folders and Dry Run on, on the page you are on, so you change an option and start a new dry run.
-  The new dry run has its own row and its own Run for Real, and the first one stays as it was. A
-  file or folder gone since the dry run is left out, and Run Task says how many. A file on a drive
-  or network share that does not answer is left out too, and Run Task says so rather than call it
-  gone. Reset All there keeps Dry Run on, resets the form alone, and keeps the options Run Task
-  remembers from your last run, and Dry Run goes back to the first dry run's task monitor with Edit
-  Options… in focus. Edit Tracks chooses the presets the dry run used again, and a dry run a
-  schedule, a trigger, or a script started has Edit Options too.
+  The Add Library dialog of Setup's Libraries step has Add Another Folder under the Folder box. A
+  library you added there has Edit beside Remove, so a wrong media type no longer means adding it
+  again.
+- **UI — Each title in Title Matching links to it in Sonarr, Radarr, or Lidarr.** The name of the
+  app that holds a title stands on the line under the title, and a click opens the title there in a
+  new tab.
+- **Tasks — Rebuild File Added Dates gives files their dates again when a media server changes.**
+  When a Plex, Jellyfin, or Emby server is turned on or off or is deleted, this system task gives
+  each of its files the File Added date of the media servers still turned on. Tabularr starts it by
+  itself, a run that stops goes on from where it stopped, and you can start it from Run Task.
+- **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each tag's
+  tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12, 2026". The
+  History section of Edit Title Tags lists the title's tag changes, newest first, each saying what
+  changed, where, and by whom.
+- **Tasks — Edit Options changes a dry run's options and runs it again.** When a dry run's list is
+  not what you wanted, Edit Options in its Task Monitor opens Run Task on the same task, with the
+  dry run's options, files, and folders. You change an option and start a new dry run, and the first
+  one stays as it was. A file or folder that is gone or on a drive that does not answer is left out,
+  and Run Task says how many.
 - **Library — Rename Title Folders from Template renames the folders of series and movies that
-  Sonarr or Radarr does not manage.** It gives each series folder the name of the Series Folder
-  Format and each movie folder the name of the Movie Folder Format, from the Naming Formats on the
-  File Naming settings page, with one row for each title in the Task Monitor and a dry run that shows
-  each new name first. A title that Sonarr or Radarr manages keeps its folder, and its row names
-  Rename Title Folders to Match Media Manager, which renames it there. A folder or file already at
-  the new name, or a title the library still holds at that name, fails the title before anything
-  moves, a folder name kept on purpose stays, and a new name that would drop
-  the ID a media server matches the folder by is refused with how to add the ID to the format. The
-  whole folder moves with every file in it, so every file is checked for use first, and Tabularr's
-  records and the media servers that show the library follow the folder. Rename Season Folders, in
-  the Advanced section and off at first, renames the numbered season folders too.
+  Sonarr or Radarr does not manage.** It names each series folder by the Series Folder Format and
+  each movie folder by the Movie Folder Format of the File Naming settings page, and a dry run shows
+  each new name first. The whole folder moves with every file in it, and Tabularr's records and the
+  media servers follow. A title that Sonarr or Radarr manages is left for Rename Title Folders to
+  Match Media Manager. Rename Season Folders, off at first, renames the season folders too.
 - **Library — Title folders can get simpler and shorter names.** Rename Title Folders to Match Media
   Manager and Rename Title Folders from Template have two new options, both off at first. Replace
-  Special Characters replaces the symbols in the new folder name, as Replace Special Characters in
-  Filenames does in a file name. Shorten Long Titles cuts a title longer than Most Characters in the
-  Title, 50 at first, after a whole word, with three dots. The year and the tags, such as
-  `{tvdb-371980}`, are never cut, and an ID tag never changes. A title that holds braces itself, such
-  as `Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note`, is cut where Sonarr or Radarr says
-  the title ends, also when the folder name writes the title in another case or writes its colon in
-  another of the ways Sonarr and Radarr offer, and a cut never ends inside the braces. When a folder name holds no ID, a media
-  server could match the shorter name to another series or movie. Sonarr or Radarr moves the folder of
-  a title it manages, so it holds the new name too. The folder keeps the name an option gave it in
-  later runs, schedules, and Find Renamed Title Folders, which say which option gave it, and Rename
-  Kept Folder Names gives the full name back.
+  Special Characters replaces the symbols in the new folder name, and Shorten Long Titles cuts a
+  title longer than the number of characters you set after a whole word. The year and an ID tag such
+  as `{tvdb-371980}` are never cut. Rename Kept Folder Names gives a folder its full name back.
 - **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto
-  Tagging rule lists every Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on,
-  the same connections a tag's own Link a Connection Tag lists. A checked Plex, Jellyfin, or Emby
-  box links the tag under its own name, and the server makes the label or tag with the first title
-  that gets it. Enable All's question names the media servers a rule sends to.
+  Tagging rule now also lists your Plex, Jellyfin, and Emby connections. A checked one gets the tag
+  under its own name, and the server makes the label or tag with the first title that gets it.
 - **Connections — Edit Title Tags sends a tag you have to Plex and the other connections.** Typing
-  the name of a tag you have in a connection's section offers that tag, as Send 4K to Plex, in
-  place of a new label of that name. Save links the tag to the connection when no link does, so
-  the connection gets it on every title that has it, and the line under the section says how many
-  titles that is before you save. A name you create in a connection also becomes a tag here,
-  linked to it. A tag you pick in Search tags to add now reaches a Plex, Jellyfin, or Emby link at
-  Save even when no title there has the label yet. When the tag is on more than 500 other titles,
-  the line says that Save adds it to 500 of them and the next Sync Title Tags run to the rest.
+  the name of a tag you have in a connection's section offers that tag, as Send 4K to Plex, in place
+  of a new label of that name. Save links the tag to the connection, so the connection gets it on
+  every title that has it, and the line under the section says how many titles that is. A name you
+  create in a connection also becomes a tag here.
 - **Connections — Plex, Jellyfin, and Emby get the tags of your music albums.** A rule's tag, a tag
-  you add in Edit Title Tags, and a link's tags now reach the album in Plex, Jellyfin, and Emby, as
-  they reach a movie or a series, and a label or tag you give an album there comes back here after
-  Sync Title Tags. The album itself carries the tag, so two albums of one artist can carry
-  different tags there, also when the tag is linked to Lidarr, which tags the artist: once you
-  give the tag to one album of an artist, here or in a server, Lidarr's tag on that artist no
-  longer puts it on the artist's other albums, and a tag you add to an artist in Lidarr still
-  reaches each of its albums. Edit Title Tags on an album shows a section for
-  each of those servers, and a connection that serves only a music library, such as a separate
-  Plex for music, syncs and counts its albums' tags on the Tags page. When Plex does not answer which albums carry a label,
-  the albums keep the tags they have here, and the sync says that a read failed and reads the
-  library again next time.
-
+  you add in Edit Title Tags, and a link's tags now reach the album in Plex, Jellyfin, and Emby, and
+  a label you give an album there comes back here after Sync Title Tags. Two albums of one artist
+  can carry different tags, even when the tag is linked to Lidarr, which tags the artist. The Tags
+  page counts and syncs a connection that serves only music.
 - **UI — Explore Library's Sources section shows TMDB and TVDB.** Each metadata provider that is
-  turned on gets a row after the media servers, with the share of the movies and series it
-  matched, and clicking its count shows the ones it has not matched in the table. A row counts
-  only the kinds the Movie Matching and Series Matching settings require that provider for, so
-  with the defaults a Movies library shows TMDB and a Series library TVDB, the same titles the
-  Metadata Matches page asks about, and a saved change to either setting shows there at once. A
-  library with only TMDB and TVDB connected listed MediaInfo alone there.
+  turned on gets a row after the media servers, with the share of the movies and series it matched.
+  Click its count to see the ones it has not matched in the table. A row counts only the kinds that
+  the Movie Matching and Series Matching settings require that provider for.
 
 ### Changed
 
-- **Performance — Days TMDB cannot list cost one request a title, not one a day.** When TMDB lists
-  too many changes on a day to read them all, Get Recent Changes from Metadata Providers fetches each
-  of your movies again once, because a movie costs TMDB one request either way, and asks each series
-  once for every 14 such days, fetching only the series that changed. Before, it asked every title
-  about every such day, one request a title a day. On a test library of 28 movies and 20 series after
-  nine such days, a refresh sent 169 requests in 11 seconds where it sent 280 in 18 seconds.
-- **UI — The video player grows with your browser window.** The video player's window takes the
-  largest size at which the whole picture fits the window, at the video's own shape, and follows the
-  window when you resize it, so on a 4K screen a 16:9 video fills about 3,280 pixels of its width
-  where the player stopped at 1,200, with no black band below the picture. The audio player keeps
-  its size.
-- **Performance — Image-based subtitles read one cue at a time are read faster.** With the task
-  concurrency setting at 1, Tesseract reads with one thread, as each Tesseract does when several run
-  side by side, because its threads over every core read slower. On a test machine with 2 cores, 400
-  cues took 10.5 seconds where they took 35.7, with the same memory and the same text.
-- **Tasks — Go to Cut and Move Cut Here sit on one line under the timeline dialog's preview.** The
-  buttons that played, paused, and stepped the preview went, because the player's own controls
-  inside the video do that now, and the two that remain lost their "the", as Go to Mark and Move
-  Mark Here in Trim at the Joins.
-- **Docs — A task's default follows what its name suggests.** CODING_STANDARDS "Task names" measures
-  an option by what a person who reads the task's name expects: one that makes the task do more than
-  its name suggests is off by default, and one that makes it deliver what its name suggests is on,
-  even where it costs work the person does not see, as Exact Cuts does.
-
+- **UI — The video player grows with your browser window.** The player takes the largest size at
+  which the whole picture fits, and follows the window when you resize it, so a video fills most of
+  a 4K screen where the player stopped at 1,200 pixels. The audio player keeps its size.
 - **Tasks — A run stopped at its time limit, and a canceled run, count every file they went
-  through.** Check Files Against Checksums over files with no checksum ended "Stopped after 15
-  seconds, the time limit per run, with 0 of 20,000 files done." after it went through 6,853 files,
-  because a skipped file counted as no file done. The line now reads "with 6,853 of 20,000 files gone
-  through, 0 checked", and a canceled run's line on the Task Dashboard says how many files it went
-  through, such as "Canceled after going through 12,603 files, before any file was checked.", for
-  every task that works on files.
-- **Tasks — Run Info names the backup copy a restore takes and the run a calibration grades
-  again, and counts the lists an option holds.** The Task Monitor's Run Info showed Copy to Restore
-  as a copy's ID, Run to Rescore as a number, Title Scope as "sample", "all", or "path:3", and Upgrade
-  Records and Selected Trash Rows as JSON. It now shows the copy's file name, "Run #12", "A Sample of
-  Titles", "Every Movie and Series", or the library folder, "2 replaced files", and "3 rows".
-- **Performance — The end of a large Move Files run holds a page of its changes.** A move that leaves
-  its folders in part, as one whose files are moved one by one does, tells Sonarr, Radarr, and the media
-  servers about each file a page of its plan at a time, and each of them is sent the same requests as
-  before. On a test machine with 1 GB of memory, a move of 88,000 files whose every show folder stayed
-  in part peaked at 158 MB in its run, where it took 384 MB before.
+  through.** The line of such a run counted only the files it changed or checked, so it could read
+  "0 of 20,000 files done" after thousands of files were skipped. It now says how many files the run
+  went through, for every task that works on files.
+- **Tasks — Run Info names what a run's options hold.** The Task Monitor's Run Info showed IDs and
+  stored values, such as a series' ID or a scope like "path:3". It now shows the series, title,
+  file, or library folder by its name, the episode order by the name the dialog gave it, and a list
+  by how many it holds.
 - **UI — A video your browser cannot decode leaves a note in the browser's console.** When a video
-  does not play with "This browser cannot decode the video in this file.", the browser's console holds
-  one line with the codecs the player tried and what your browser answered about each, which you can
-  send with a report. Nothing on the page changes.
-- **Tasks — Run Info names the series, titles, and files a run's options hold.** The Task Monitor's
-  Run Info showed a Set Episode Order run's series as their stored IDs, such as
-  "12=order:tmdbGroup-5b29e5d40e0a265fed0027dd". It now names each series by its series title and
-  the order by the name the dialog gave it, such as "Dragon Ball Super: The Movie Database (Sagas)",
-  and the titles of Restore Watch History, Look for New Orders, and Set Episode Order's Series to
-  Preserve, and the file of a restore of a version, by their names.
-
-- **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins show the file in a preview of
-  their own.** A small video beside the two strips opens paused on the keyframe the part
-  after the cut starts on and goes there again each time the cut moves, so you see where the next
-  part starts without opening a player. A blue playhead on both strips shows where the preview is,
-  and a click on an empty spot of a strip, a drag of its handle below the strip, or the arrow keys on that
-  handle move it and leave the cut where it is. The buttons
-  under the preview step back and forward five seconds, play and pause, go to the cut, and move the
-  cut to the playhead, and they take the place of Play Around the Cut. A file the browser cannot play
-  asks first, as the player does, and nothing streams until you allow it, and closing the dialog
-  stops the preview. A black screen or a nearly black screen wide enough for its name shows it inside
-  its box, the line under the file name says in one sentence what the dialog is for, and the keys of
-  the selected cut moved into the tooltip of its marker and the help page.
-- **Tasks — The rows of the image-based subtitle tasks say only what is missing.** In Staged Files
-  and the Task Monitor, a row of a task that reads image-based subtitles no longer names each SRT
-  file or counts its cues, and its reason for a look, that Tesseract can misread a cue, is the
-  tooltip of Needs a look rather than a line on every row. A track with a cue Tesseract read no
-  text in gets one line, such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and
-  the Outputs table of a row counts the cues of each subtitle in its Cues column.
-- **Tasks — Rename from MediaInfo reads only video files.** Its tags describe a video, so a run on a
-  folder now takes only the video files in it, through its Required Extensions option `@video`, and
-  passes over the music and other files beside the episodes.
-- **Library — A subtitle loose on an Other path belongs to the title of its video.** A scan made a
-  title of each file directly in a library path of the Other kind or in a work folder, so a
-  subtitle, an NFO file, or a picture named after a video beside it, such as `birthday.en.srt`
-  beside `birthday.mp4`, became a title of its own. It now joins the video's title, as it does on a
-  Movie path, and the next scan moves such a file to its video's title, while the title it had
-  stays with no file.
-- **Performance — Text subtitle tracks on Windows and VobSub tracks are read without reading the
-  whole video.** On Windows, a SubRip, SSA, or ASS track of an MKV that mkvmerge wrote is read from
-  the places the MKV's index gives for its lines, as on Linux and macOS, and written with the line ends
-  mkvextract writes on Windows. A VobSub track of such an MKV, the picture subtitles of a DVD, is read
-  the same way on every system, and its `.idx` and `.sub` files are the ones mkvextract writes. On a
-  Windows 11 lab guest the five text tracks of a 4.3 GB MKV took 1.0 second and 71 MB of the disk,
-  where mkvextract took 4.5 seconds and read all 4.3 GB. On a Linux lab guest the VobSub track of an
-  8.5 GB MKV took 3.2 seconds and 220 MB, where mkvextract took 4.1 seconds and read all 8.5 GB. A
-  VobSub track whose language or index header Tabularr cannot write as mkvextract does is read from
-  the whole file as before.
-- **Performance — A subtitle track inside an MKV is read without reading the whole video.** Every task
-  that reads a subtitle track out of a video, the subtitle text Tabularr keeps for a page, and the
-  Edit step read a PGS, SubRip, SSA, or ASS track of an MKV that mkvmerge wrote by the places its
-  index gives for the track's blocks, and write the same file mkvextract writes. On a lab guest an
-  8.5 GB MKV gave its PGS and SubRip tracks in 2.0 seconds from 220 MB of the disk, where mkvextract
-  took 7.7 seconds and read all 8.5 GB. A track the index does not place whole and every other codec
-  and container are read from the whole file as before.
-- **Performance — Reading the text of image-based subtitles runs several Tesseract processes at
-  once.** Convert Embedded Image-Based Subtitles to SRT Files and the other tasks that read pictures
-  of subtitles give Tesseract its batches side by side, as many as the number of tasks that may run
-  at once allows. On a lab guest with 4 cores the 2,399 cues of one PGS track took 19 seconds rather
-  than 62, with the same text for every cue.
-- **Deploy — The GitHub build of the macOS and Linux aarch64 runtimes signs what it built in a job of
-  its own.** Only that job, which runs no code of the build, may ask for the token that attests a
-  file as the workflow's, so no build step, build script, or source it downloads can attest a file
-  of its own choosing. The build rig checks each file's attestation as before.
-- **Tasks — Remove .plexmatch Files is labeled Removes files.** In *Run Task*, its label read "Adds
-  files", whose tooltip says the task writes new files, though it deletes the `.plexmatch` files that
-  Tabularr wrote. It now reads "Removes files", with the tooltip "Deletes files that Tabularr wrote and
-  leaves the videos as they are."
-- **Library — Write .plexmatch Files writes the file of a series Tabularr has not read yet.** When Sonarr
-  imports a series that no library scan has read, the run that the import trigger starts first reads
-  what a library scan reads for it, its row in Sonarr, its match in TMDB and TVDB, and the episode
-  orders TMDB offers, so that run writes the `.plexmatch` file before Plex adds the series, rather than
-  skipping it until a run after the next scan.
-- **Tasks — The monitor of Restore Watch History lists the marks it could not restore.** Below the counts,
-  *Marks Not Restored* lists each mark the server did not keep, with its episode, its account, and why,
-  so you can see which episodes to look at. The step's count says how many marks the run went through,
-  where it showed where its last batch began, such as 0 / 2 for a run that finished.
-
-- **UI — The Delete dialog's Dry Run is a button of its own.** The dialog that Move to Trash and
-  Delete Title open has a Dry Run button beside the red button that trashes or deletes, as Set
-  Episode Order and Restore Watch History have, so the red button always runs for real and Dry Run
-  always lists what would go to the trash and changes nothing. The Dry Run checkbox among the
-  choices is gone, and Edit Options on such a dry run opens the dialog on its choices.
+  does not play with "This browser cannot decode the video in this file.", the browser's console
+  holds one line that you can send with a report. Nothing on the page changes.
+- **Tasks — Rename from MediaInfo reads only video files.** A run on a folder now takes only the
+  video files in it and passes over the music and other files beside the episodes, because its tags
+  describe a video.
+- **Library — A subtitle loose on an Other path belongs to the title of its video.** A subtitle, an
+  NFO file, or a picture named after a video beside it, such as `birthday.en.srt` beside
+  `birthday.mp4`, became a title of its own in a library path of the Other kind or in a work folder.
+  It now joins the video's title, and the next scan moves such a file there.
+- **Performance — A subtitle track inside an MKV is read without reading the whole video.** Every
+  task and page that reads a subtitle track out of an MKV that mkvmerge wrote now reads only the
+  places the file's index gives for that track. On a test machine, two tracks of an 8.5 GB MKV took
+  2.0 seconds rather than 7.7. A track the index does not hold whole, and every other container, is
+  read from the whole file as before.
+- **Deploy — The GitHub build of the macOS and Linux aarch64 runtimes signs what it built in a job
+  of its own.** Only that job, which runs no code of the build, can attest a file as the workflow's,
+  so no source the build downloads can attest a file of its own.
+- **Tasks — Remove .plexmatch Files is labeled Removes files.** In Run Task, its label read "Adds
+  files", though the task deletes the `.plexmatch` files that Tabularr wrote.
+- **Library — Write .plexmatch Files writes the file of a new series before Plex adds it.** When
+  Sonarr imports a series, the run that the import trigger starts first reads what a library scan
+  reads for it, so it writes the `.plexmatch` file, with a line for every episode file, before Plex
+  lists the series.
+- **Tasks — The monitor of Restore Watch History lists the marks it could not restore.** Below the
+  counts, Marks Not Restored lists each mark the server did not keep, with its episode, its account,
+  and why, so you can see which episodes to look at.
 - **UI — A message or a status box at the top or the bottom of a card stands as far from the card's
-  edge as from its sides.** The install message of Tool Status on Settings, Media Tools sat against
-  the card's top border, and the results on Updates, Storage, Database, and Backups each kept a
-  different gap. Every such box now keeps the same room, and the settings rows do not move.
-- **Tasks — Edit Tracks treats the Original flag as no MP4, M4V, or MOV keeps it.** An edit that
-  turns the Original flag on in such a file makes an MKV while Convert Unsupported Videos to MKV is
-  on, and skips the file with the reason while it is off, because FFmpeg writes no Original flag
-  into those formats, so the run used to report a change the file did not keep. The track editor
-  says so as soon as you check the flag.
-- **Tasks — A copy of a MOV that would lose a track's language skips the file with the reason.** A
-  MOV that another program wrote can hold a language that QuickTime's own list does not have, such
-  as Filipino as `fil`, and every task that writes a MOV again with FFmpeg wrote that track with no
-  language. Such a task now skips the file with "A MOV file cannot hold the language code "fil".
-  Convert this video to MKV first", and Edit Tracks makes an MKV, which keeps the language, while
+  edge as from its sides.** The install message on Settings → Media Tools sat against the card's top
+  border, and the results on Updates, Storage, Database, and Backups each kept a different gap.
+  Every such box now keeps the same room.
+- **Tasks — A task that writes a MOV again keeps every track's language, or skips the file and says
+  why.** A MOV can hold a language that FFmpeg cannot write into one, such as Filipino, and a task
+  that wrote the file again lost it. Such a task now skips the file and says to convert it to MKV
+  first, and a dry run says so too. Edit Tracks makes an MKV, which keeps the language, while
   Convert Unsupported Videos to MKV is on.
-- **Tasks — A task's row in the Task Monitor says only what is news.** Check Keyframe Gaps and Check
-  Browser Stream Skips no longer repeat their limit, which the row's own line says, or count the
-  video's keyframes; Find Audio Start Offsets and Find Video Start Offsets no longer repeat the
-  minimum; Upload Files and Upload Subtitles say "Uploaded" without the file name the row already
-  shows; and Rebuild Frame Count Metadata, Cover Burned-in Subtitles, and Remove Empty Title Folders
-  leave out a plain count or a line their summary already says.
-- **Tasks — Only Edit Tracks puts the sentence about Convert Unsupported Videos to MKV in a run's
-  log.** Mark Commentary Tracks and Set Languages of Undetermined Audio Tracks, which have no such
-  option, say why they skip a file in their own words, and the sentence that names the option goes
-  to the debug level there.
+- **Tasks — A task's row in the Task Monitor says only what is news.** A row no longer repeats a
+  limit, a count, or a file name that the task monitor already shows beside it, in the tasks that
+  check videos, upload files, and rebuild metadata.
 - **UI — The Task Monitor gives a finder's related files a tab of their own.** A finder that lists
-  files beside what it found, such as the Changed files of Check Files Against Checksums or the
-  Season peer files of Find Abnormal Episode Size, counts them under a tab named by that word
-  rather than under Intact or Normal, as the results grid already shows them.
-- **Tasks — A task that goes on from its place ends a run its time limit stopped as Canceled.** Rebuild
-  File Added Dates, Rebuild Episode Matches, Save Posters, Fetch Other Orders, Record Trash Moves,
-  Mark New Subtitles as Checked, Restore Watch History After Renames, and Find Unrecorded Trash
-  Files when it records or deletes say what the run did and that the next run goes on from there,
-  such as "Rebuild File Added Dates stopped at its time limit of 30 minutes after the File Added
-  date of 153,110 files changed, and the next run goes on from there.", rather than failing.
+  files beside what it found, such as Find Abnormal Episode Size with the other files of the season,
+  counts them under a tab of their own name rather than under Normal.
+- **Tasks — A task that goes on from its place ends a run its time limit stopped as Canceled.**
+  Rebuild Episode Matches, Record Trash Moves, Restore Watch History After Renames, and the other
+  tasks that go on from their place say what the run did and that the next run goes on from there,
+  rather than failing.
 - **UI — An advanced option a run changed shows with the other options in the Task Monitor.** The
-  Settings panel keeps an advanced option under More Options only while it holds its default, so a
-  Rename from Template run that renamed title folders shows Rename Title Folders: On at once.
-- **Library — The Year a title shows follows the Year field's order in Metadata Priority.** A title with
-  no year of its own, from an app, a media server, an NFO file, or its folder name, shows the year of the
-  provider the Year field puts first, TheTVDB or TMDB, and the release date beside it comes from the
-  same provider. Until now it always took TheTVDB's year first. A provider the Year field does not use
-  gives no year. Nothing changes until you put TMDB before TheTVDB, for the Year field or in the main order.
-- **Library — The TVDB ID and TMDB ID columns show the ID of a match a search found.** A title that TheTVDB
-  or TMDB found by its name, and that has no ID of its own, now shows that provider's ID in the column and
-  in the detail panel, as the Year column shows that provider's year. Filters and sorts on the two columns
-  still read the title's own ID, and nothing a person did not confirm reaches a rename or an app.
-- **Performance — Import Files, Rename Subtitle Files, and Rename Files in Media Manager write down where
-  their files go many files at a time.** A moving import and a rename of subtitle files know each new
-  path from their plan, so they write down the next 64 files with one wait for the disk, as Move Files
-  does, and Rename Files in Media Manager writes down the files of a title together once Sonarr or
-  Radarr has suggested their names, rather than waiting for the disk for each file. A rename of 8,000
-  subtitle files on a test machine took 45 s instead of 105 s.
-- **Diagnostics — A count in the log and on the Events page names its noun in the form the count needs.** A
-  line reads "Added 1 library." and "Pruned 12 login attempts." where it read "Added 1 librar(ies)."
-  and "Pruned 12 login attempt(s).", in about 430 lines of the log, task logs, and Events messages,
-  and a count of a thousand or more is written with commas, as elsewhere in Tabularr.
-- **Performance — Move Files and Undo Move write down where their files go 64 files at a time.** Before
-  it moved each file, a move waited for the disk twice, once for the run's list that Undo reads and once
-  for what Sonarr or Radarr records for the file. It now writes both down for the next 64 files with one
-  wait each, and the title folders it owes the media servers with one more, before the first of them
-  moves. A move of 51,791 files on a test machine took about 1,390 s instead of 2,240 to 2,720 s, and a
-  run that stops still leaves Undo and the records knowing every file it moved.
-
-- **Performance — Undo Move starts at once, however many files it brings back.** The Undo of Move
-  Files and Import Files looked up every moved file before its run was queued, which kept the page
-  waiting and the web server's memory growing with the files. The run now looks them up itself when
-  it starts, a few thousand at a time. What Undo Move brings back and what it refuses stay the same,
-  and a refusal that only the lookup finds ends the run with its reason on the Tasks page.
-- **Deploy — Removing the Linux package names a command that deletes only what Tabularr made.** After
-  `apt remove`, `dnf remove`, `zypper remove`, or `pacman -R`, the message names
-  `sudo bash /var/lib/tabularr-removed/delete-data-root.sh` in place of `sudo rm -r /var/lib/tabularr`,
-  which deleted the whole folder. The command deletes your library database, settings, logs, backups,
-  and the tools Tabularr downloaded, as the Windows uninstaller does, keeps every file you put in
-  `/var/lib/tabularr` yourself and lists it, and deletes the folder only when nothing else is left in it.
-  It also lists each folder where your settings had Tabularr keep its database, backups, logs, or other
-  data outside `/var/lib/tabularr`, and deletes nothing in it.
-- **Deploy — Removing Tabularr from a Mac deletes only what Tabularr made.** The Mac guide's and the
-  Homebrew guide's steps to remove everything ran `rm -rf` on `~/Library/Application Support/Tabularr`,
-  which deleted the files you put there yourself too. They now run the command the Linux packages name,
-  from the app or from Homebrew's server before either is removed, which keeps and lists your own files.
-  Homebrew's message after the install names the backups and that command.
-- **Deploy — The texts about deleting your data name the backups.** The Windows uninstaller, Setup's
-  removal, the Linux packages' messages, and the install guides say that deleting your data deletes its
-  backups too, as it always did.
-- **UI — A click with a key is written with a plus sign.** Edit Subtitles' hint, the manual, and the
-  docs write "Ctrl+click", "Cmd+click", and "Shift+click", as the rest of Tabularr does.
-
-- **Tasks — Edit Tracks edits a MOV.** Edit Tracks, Mark Commentary Tracks, Set Languages of
-  Undetermined Audio Tracks, Name Tracks from MediaInfo, Set File Titles from Media Titles, and Set
-  Languages of Undetermined Subtitle Tracks take a MOV and keep it a MOV, and a MOV keeps the title,
-  the language, and the Default flag they set. A MOV holds only the languages of QuickTime's own list,
-  so Tabularr writes German as `ger` there, and holds no Forced, Hearing Impaired, Visually Impaired,
-  or Commentary flag. An edit that needs a language or a flag a MOV cannot hold makes an MKV while
-  Convert Unsupported Videos to MKV is on, and the MOV is skipped with the reason while it is off,
-  as an MP4 that would lose its Default track is. The Edit Tracks dialog says so as soon as you make
-  the edit. A copy of a MOV that another program wrote keeps a language that FFmpeg reads under its
-  other code, such as `deu` for German. A preset or schedule of these tasks that holds the old
-  *Required Extensions* takes MOV too, and one whose list you changed keeps it.
+  Settings panel keeps an advanced option under More Options only while it holds its default, so you
+  see at once what a run changed.
+- **Library — The Year a title shows follows the Year field's order in Metadata Priority.** A title
+  with no year of its own shows the year of the provider the Year field puts first, TheTVDB or TMDB,
+  and the release date beside it comes from the same provider. Until now it always took TheTVDB's
+  year first. Nothing changes until you put TMDB before TheTVDB.
+- **Library — The TVDB ID and TMDB ID columns show the ID of a match a search found.** A title that
+  TheTVDB or TMDB found by its name, and that has no ID of its own, now shows that provider's ID in
+  the column and in the detail panel. Filters and sorts on the two columns still read the title's
+  own ID.
+- **Diagnostics — A count in the log and on the Events page names its noun in the form the count
+  needs.** A line reads "Added 1 library." where it read "Added 1 librar(ies).", in the log, the
+  task logs, and the Events messages, and a count of a thousand or more is written with commas.
+- **Performance — Moves and renames of many files are faster.** Move Files, Import Files, Rename
+  Subtitle Files, and Rename Files in Media Manager write down where their files go many files at a
+  time, rather than waiting for the disk for each file. On a test machine, a move of 51,791 files
+  took about 1,390 seconds rather than 2,240 or more. A run that stops still leaves the records
+  knowing every file it moved.
+- **Deploy — Removing the Linux package names a command that deletes only what Tabularr made.** The
+  message after the removal named `sudo rm -r /var/lib/tabularr`, which deleted the whole folder. It
+  now names a command that deletes your library database, settings, logs, backups, and the tools
+  Tabularr downloaded, and keeps and lists every file you put there yourself. It also lists each
+  folder outside `/var/lib/tabularr` where Tabularr kept data, and deletes nothing in it.
+- **Deploy — The texts about deleting your data name the backups.** The Windows uninstaller, the
+  Linux packages, and the install guides now say that deleting your data deletes its backups too, as
+  it always did.
+- **UI — A click with a key is written with a plus sign.** The hints, the manual, and the docs write
+  "Ctrl+click" and "Shift+click", as the rest of Tabularr does.
 - **Tasks — Embed Subtitles embeds into an M4V, and Convert Subtitle Files and Clean Subtitle Files
-  take SSA.** Embed Subtitles puts a text subtitle into an M4V as it does into an MP4, and the M4V
-  keeps its container. Convert Subtitle Files and Convert in Edit Subtitles turn an SSA file into
-  SRT, as an upload already did. Clean Subtitle Files and Clean in Edit Subtitles clean an SSA file
-  and write it back as SSA, and the New Subtitles page counts what Clean would remove from one. A
-  preset or schedule of these tasks that holds the old *Required Extensions* takes the new one, and
-  one whose list you changed keeps it.
+  take SSA.** An M4V takes a text subtitle as an MP4 does and stays an M4V. An SSA file can be
+  converted to SRT, and cleaned and kept as SSA, by the tasks and in Edit Subtitles. A preset or
+  schedule takes the new formats unless you changed its list of extensions.
 - **Tasks — A schedule whose time came in the 15 minutes before Tabularr started runs once the first
-  five minutes after the start have passed.** Before, a restart or an update just after a schedule's time,
-  such as a daily library scan's, started that task at once, in the minutes when the first pages load. The
-  Tasks page shows when the run starts.
+  five minutes after the start have passed.** A restart or an update just after a schedule's time
+  used to start that task at once, in the minutes when the first pages load. The Tasks page shows
+  when the run starts.
 - **UI — Run Task labels Compress Update Backups, Save Watch History, and Export Table View as CSV
-  "Tabularr's files".** Its tooltip reads "Works on Tabularr's own files, such as its backups, and changes
-  no media file." Compress Update Backups was labeled Modifies, whose tooltip promised a way back through
-  the trash, an undo, or File History, which it does not keep, and the other two Adds files.
-- **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
-  while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
-  line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
-  `config.yml` and start it again.
-- **UI — A Mac says Cmd.** On a Mac, every tooltip, hint, menu, and message that names the Ctrl
-  key, the shortcuts dialog, and Settings → Keyboard now say Cmd, the key that works there, because a
-  click with Ctrl held is a right-click on a Mac. The computer you open Tabularr on decides it, not
-  the one it runs on, and your own keys stay the same on every computer. Settings → Keyboard warns
-  a person on a Mac about the keys of the browsers there. Move to Trash also has Ctrl+Backspace,
-  which is Cmd+Delete on a Mac, as in the Finder, and a menu on a Mac names the key held with Cmd,
-  such as Cmd+R for Reload. Redo in the Edit step of Edit Subtitles is Cmd+Shift+Z on a Mac, as in
-  the Mac's own apps, and Ctrl+Y elsewhere.
+  "Tabularr's files".** The tooltip says that the task works on Tabularr's own files, such as its
+  backups, and changes no media file.
+- **UI — A Mac says Cmd.** On a Mac, every tooltip, hint, menu, and message that names the Ctrl key,
+  the shortcuts dialog, and Settings → Keyboard now say Cmd, the key that works there. Move to Trash
+  also has Cmd+Delete, as in the Finder, and Redo in Edit Subtitles is Cmd+Shift+Z. The computer you
+  open Tabularr on decides it, not the one it runs on.
 - **Settings — A tool download that stops goes on where it stopped.** When the connection drops, you
-  stop the run, or Tabularr or the computer restarts, the next Install on Settings → Media Tools
-  goes on with what is already here, and the tool's line says how much that is. Before, it started
-  from the first byte. The whole file is still checked against the hash Tabularr knows before
-  anything of it is used. Install External Tools no longer has a time limit of 30 minutes, so the
-  Speech Language Model, about 200 MB, also installs over a slow connection, and a download that
-  stands still for a minute still ends.
+  stop the run, or the computer restarts, the next Install on Settings → Media Tools goes on with
+  what is already here, and the tool's line says how much that is. Install External Tools no longer
+  has a time limit of 30 minutes, so a large tool also installs over a slow connection. A download
+  that stands still for a minute still ends.
 - **Deploy — The download of an update stops only when it stands still.** Install Update stopped
-  after an hour, so the Windows installer, the Mac disk image, or a Linux package that came over a
-  slow connection was never installed. A download now goes on as long as it moves, and one that
-  stands still for a minute stops with a sentence that says so, which the Last Update line on
-  Settings → Status shows. The next Install Update downloads the update again from its first byte.
-  On Linux, Tabularr waits for its updater as long as the updater says it is still at work, and
-  stops waiting after ten minutes in which the updater said nothing.
-- **Desktop — On a Mac, Tabularr comes back from an update the way it was.** Install Update always
-  opened a window, also when you started it from another computer. Now a window opens only if one was
-  open, the menu bar icon comes back alone if only it was there, and nothing shows if you had quit
-  the app while its server ran on. If the new server does not start, a window opens and says why.
-- **Settings — A Mac says how much memory Tabularr uses.** Settings → Status and the log give
-  the memory of the web server and of the background runner as the physical footprint, the figure
-  Activity Monitor shows. The background runner also starts again when it holds memory that PHP's own
-  count leaves out, as it does on Linux and Windows.
+  after an hour, so an update that came over a slow connection was never installed. A download now
+  goes on as long as it moves, and one that stands still for a minute stops and says so.
+- **Settings — A Mac says how much memory Tabularr uses.** Settings → Status and the log give the
+  memory of the web server and of the background runner, the figure Activity Monitor shows.
 - **Tasks — On a server with little memory, the tasks that run in the background wait while another
   task runs.** Read Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild
-  Episode Matches, and Save Posters run beside every other task. On a server with 1 GB of memory,
-  Linux could end Tabularr or a large move that ran beside one of them. There they now wait until the
-  other task has ended, and one that works stops after the file it reads, keeps what it read, and goes
-  on by itself later. A task you start never waits for one of them, and one that has waited an hour
-  gets a few minutes beside the others. On a server with more memory, nothing changes.
+  Episode Matches, and Save Posters run beside every other task, and on a server with 1 GB of memory
+  the system could end Tabularr for using too much. There they now wait until the other task has
+  ended and go on by themselves later. A task you start never waits for one of them, and on a server
+  with more memory nothing changes.
 - **Tasks — The run that staged a rejected file offers Allow Again on its row.** After Reject with
   Skip on Later Runs, the file's row in the run that staged it offers Allow Again for as long as the
-  task passes over the file, so the file can run again without first waiting for a later run to skip
-  it. The button leaves that row in every open tab once Allow Again on any run, or Return to Staged
-  Files on the Trash page, lets the task process the file again. Reject's question now names that row.
-- **Tasks — Staged Files and the top bar read at most once a second while a fast run stages files.**
-  While a run stages several files a second, an open Staged Files page reads its list at most once a
-  second and once more when the run stops staging, and a hidden tab reads once when it is shown
-  again, so many open tabs no longer read the list for every file.
-- **Tasks — Staged Files keeps up with a fast run without holding up the page.** A read of a long
-  list costs the browser and the server about a third of what it did, and while you turn the wheel,
-  scroll, or type, the list waits until half a second after you stop before it reads again, so a
-  wheel turn and a typed letter are answered at once.
+  task passes over the file, so you can let the task process it again without first waiting for a
+  later run to skip it.
+- **Tasks — Staged Files stays quick while a fast run stages many files.** An open Staged Files page
+  reads its list at most once a second while a run stages files, and waits while you scroll or type.
+  With 20,000 files waiting it opens in under a second, where it ran out of memory before.
 - **UI — A conversion's report on Staged Files leaves out the sentence about its sizes.** The row
-  shows both sizes, so the report of Convert to MKV, Convert to MP4, and Remux there no longer repeats
-  them as "4.49 GB to 4.47 GB, about the same size". The task monitor, which shows no sizes, keeps it.
-- **UI — The Metadata Matches page reads its counts again when it reconnects.** The heading, the
-  views' counts, and the Matches list read again once when a page reconnects to Tabularr, such as
-  after a restart, so they no longer show the counts from before. The open card, the place on the
-  page, and the focus stay as they are.
-- **UI — People Count, Distinct Role Count, and Credited People count the cast a title's page shows.**
-  They added up the people of every source, so a title whose cast Plex, TMDB, and TheTVDB each gave
-  counted more people than its page shows, and they went on counting the cast of a media server that is
-  turned off. They now count the cast of the one source the page shows, and the people credited on the
-  file's own episodes or tracks as before. The column, its filter, its sort, and an export give the same
-  number, which changes when you turn a connection on or off, change Metadata Priority, or put another
-  source first for a title.
-- **Processing — Split Multi-Episode Files looks for every sign of a break by itself.** Where it finds
-  no black screen and no chapter mark near a cut, it now reads that stretch once more for a nearly
-  black screen during a silence, such as a dark gray card or a black screen with a logo, and then for
-  a scene change during a silence, and cuts there. A nearly black screen while the sound goes on is
-  not taken as a break, because it is most often a dark scene, except in a file with no sound. The
-  parts wait in Staged Files unless Finished Output is Install, and the file's row says where it was
-  cut and at what, such as "Cut at 11:19, at a nearly black screen." A file in which it finds none of
-  these is not split, and its row names the time near which it found nothing, names a nearly black
-  screen it did not take because the sound goes on, and says how to cut the file yourself.
-- **Processing — Allow Unconfirmed Cuts is now Split Evenly When No Break Is Found.** It decides only
-  whether a file in which the task finds no break is split into equal parts, such as in half for two
-  episodes. It is off by default, and every preset, waiting run, and settings file that had it on keeps
-  it on. Scripts that call the API still name it `allow_unconfirmed_cuts`.
+  shows both sizes, so the report of Convert to MKV, Convert to MP4, and Remux no longer repeats
+  them there.
+- **UI — The Metadata Matches page reads its counts again when it reconnects.** After a restart, the
+  heading, the counts, and the list no longer show what they held before. The open card, the place
+  on the page, and the focus stay as they are.
+- **UI — People Count, Distinct Role Count, and Credited People count the cast a title's page
+  shows.** They added up the people of every source, so a title whose cast Plex, TMDB, and TheTVDB
+  each gave counted more people than its page shows. They now count the cast of the one source the
+  page shows. The column, its filter, its sort, and an export give the same number.
+- **Processing — Split Multi-Episode Files looks for every sign of a break by itself.** Where it
+  finds no black screen and no chapter mark near a cut, it now looks for a nearly black screen
+  during a silence, and then for a scene change during a silence, and cuts there. The file's row
+  says where it was cut and at what. A file in which it finds none of these is not split, and its
+  row says how to cut it yourself.
+- **Processing — Allow Unconfirmed Cuts is now Split Evenly When No Break Is Found.** It decides
+  only whether a file in which the task finds no break is split into equal parts. It is off by
+  default, and every preset that had it on keeps it on. Scripts that call the API still name it
+  `allow_unconfirmed_cuts`.
 - **UI — A row of Staged Files reads from its top, with the file name first.** The file name, the
-  checkbox, the size, the date, and the buttons all start on the row's first line, however tall the
-  row is. The file name comes first with more room, and the task, its run, and the tags stand under
-  it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it,
-  and a file that Wait When Unsure kept gives only the reason, such as "The cut at 10:28 can be in a
-  dark scene.", while the task monitor keeps the whole sentence.
-  The percentage and the bar show only where the new file's size differs by more than 1 percent, and
-  the date has a column and a heading of its own. A file that a run is installing right now stands above
-  the list under Being installed now, so the number on each chip is the number of files under Waiting
-  for approval. A task's long name stays inside its column and its chip.
-- **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
-  of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
-  typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
-  the waveform, and the warnings work on every cue as before, while the browser's own search finds only
-  the rows near the screen, so use Find Next to search the whole subtitle. In every step of Edit
-  Subtitles that shows a video, another subtitle of the same video now shows on the video where it
-  stands: it plays on if it played, with your volume, speed, and quality, and a video that is being
-  converted for the player is not converted again.
-- **UI — Every other list of Edit Subtitles stays quick with a long subtitle too.** Clean, Fix, Convert,
-  Cover Burned-in Subtitles, Basic Sync, Sync to Audio, Label, the preview beside the list, and the
-  comparisons in Staged Files and File History draw only the rows near the screen when a list is long, so
-  a subtitle of 30,000 cues opens, scrolls, and plays with its video as a short one does. The chips, the
-  buttons, the keys, and the counts work on every row, and Apply never depends on what is drawn. The
-  browser's own search finds only the rows near the screen of such a list.
-- **UI — An open Edit Subtitles dialog goes on with the file that replaced its video.** When a task, Sonarr,
-  or Radarr replaces a video while the dialog shows it, each subtitle keeps your choices, and a video that
-  plays goes on from the same moment. Your edits are saved into the new file as long as the subtitle holds
-  the text you edited. When it holds other text, or is gone, nothing is saved over it, and the step shows
-  your edits with the reason and a button that copies them.
+  checkbox, the size, the date, and the buttons all start on the row's first line, and the task, its
+  run, and the tags stand under the name. The reason a file needs a look shows in the row, so you no
+  longer open Outputs to read it. A file that is being installed right now stands above the list.
+- **UI — Edit Subtitles stays quick with a long subtitle, and a video keeps its place when you
+  choose another of its subtitles.** Every list of Edit Subtitles draws only the rows near the
+  screen, so a subtitle of 30,000 cues opens, scrolls, and plays as a short one does. The browser's
+  own search finds only those rows. When you choose another subtitle of the same video, the video
+  plays on from where it stands.
+- **UI — An open Edit Subtitles dialog goes on with the file that replaced its video.** When a task,
+  Sonarr, or Radarr replaces a video while the dialog shows it, each subtitle keeps your choices,
+  and a video that plays goes on from the same moment. Your edits are saved into the new file as
+  long as the subtitle holds the text you edited. When it holds other text, nothing is saved over
+  it, and a button copies your edits.
 - **MediaInfo — MediaInfo History keeps the MediaInfo of a video that an upgrade under another name
-  replaced.** It kept it only for a file that was replaced at its own path, so Compare had nothing to show
-  for such an upgrade.
-- **UI — Season / Disc + Episode / Track shows every episode of a file.** A file that holds
-  S02E18 and S02E19 showed 2 x 18 and now shows 2 x 18-19, or S02E18-E19 in the style of that name. A
-  file of episodes 18 and 20 shows 2 x 18, 20, and one of two seasons names both. The side panel,
-  Compare, and Copy show the same, and the sort, the filters, and the column's header stay as they
-  were.
-- **UI — Three columns name the episode or the track instead of an entry.** Files on This
-  Entry is now Files on This Episode / Track, Media Files on This Entry is Media Files on This
-  Episode / Track, and Items on This Entry is Items on This Episode / Track. They count what they
-  counted before, and every saved preset and header stays as it is.
-- **UI — A file that was only moved or renamed keeps its version number.** File History gave
-  each place the file had been a number of its own, so a file that was renamed twice and never
-  changed was at v3. Its rows now share one number, a version a restore brought back has the number
-  it had before, and the number of versions at the top is the one File Versions shows in the Media
-  Table.
+  replaced.** It kept it only for a file that was replaced at its own path, so Compare had nothing
+  to show for such an upgrade.
+- **UI — Season / Disc + Episode / Track shows every episode of a file.** A file that holds S02E18
+  and S02E19 showed 2 x 18 and now shows 2 x 18-19, and a file of episodes 18 and 20 shows 2 x 18,
+  20. The side panel, Compare, and Copy show the same.
+- **UI — Three columns name the episode or the track instead of an entry.** Files on This Entry is
+  now Files on This Episode / Track, and the other two follow it. They count what they counted
+  before.
+- **UI — A file that was only moved or renamed keeps its version number.** File History gave each
+  place the file had been a number of its own, so a file that was renamed twice and never changed
+  was at v3. Its rows now share one number.
 - **Connections — The connection dialog says what each choice of Scan Requests and Details to Keep
-  does in their open menus.** Each option is described under its name, for the connection's own type,
-  and Off says what the app misses. The setting Preset Descriptions in Menus describes its options
-  the same way.
-- **UI — The built-in column preset is called Built-In Columns.** It was Default, which is
-  also the badge of the option a setting starts with. The Columns menu, Default Column Preset, and
-  the messages about it use the new name, and a preset of your own with that name stays beside it.
-- **Settings — Four settings have clearer names.** Parallel Enrichment is Read Connections While
-  Reading MediaInfo, and Parallel Enrichment Processes is Connections Read at Once. Auto-Scan Folders
-  with Changed Files and the Auto-Trim Limit of Repair Duration Mismatch take a capital letter after
-  the hyphen. The settings search still finds each by its earlier name, and no saved value changes.
+  does in their open menus.** Each option is described under its name, for the connection's own
+  type, and Off says what the app misses.
+- **UI — The built-in column preset is called Built-In Columns.** It was called Default, which is
+  also the badge of the option a setting starts with. A preset of your own with the new name stays
+  beside it.
+- **Settings — Four settings have clearer names.** Parallel Enrichment is now Read Connections While
+  Reading MediaInfo, and Parallel Enrichment Processes is Connections Read at Once. The settings
+  search still finds each by its earlier name, and no saved value changes.
 - **Diagnostics — An Events row about something slow says what was slow.** "A page took longer than
-  expected to respond." is now the name of the page, such as "The Staged Files page took longer than
-  expected to respond.", or what a page was doing for you, such as "Starting the video player took
-  longer than expected." A request that only starts a task says so, such as "Starting to empty the
-  trash took longer than expected." What nobody waits for, such as the request a closed player leaves
-  behind, stays in the log and is no longer an event.
+  expected to respond." now names the page, or what the page was doing for you, such as "Starting
+  the video player took longer than expected." What nobody waits for stays in the log and is no
+  longer an event.
 - **Settings — A dropdown on a Settings page says what each option does in its open menu, and its
-  default option shows Default.** Time Display, Long Name Handling, Wrap, Default View Mode, Folder
-  Row Style, Working File Location, and Update Channel describe each option under its name, as
-  Detailed MediaInfo did, and the settings search still finds a row by those words. Long Name
-  Handling's Automatic says what it picks on this computer. The default option of every Settings
-  dropdown shows a Default badge, on the line of the option's name, so Detailed MediaInfo's
-  Automatic shows Default in place of Recommended.
-- **Settings — The Health row of Status names the connections that do not answer.** It reads
-  "Lidarr and Bazarr are unavailable" with one sentence of when each stopped answering, and a help
-  icon says what fails until they answer. What each check found stays on Settings → Connections.
-- **Settings — Copy Formats from Sonarr and Copy Formats from Radarr stand at the top of Naming
-  Formats.** They were Pull Sonarr and Pull Radarr on the first format of each, and the section now
-  says what a format with Automatic checked does.
-- **Settings — The Metadata Enrichment section of Scanning is MediaInfo and Matching**, because it
-  decides which files MediaInfo reads and which Tabularr matches. Auto-Expand Columns and Title
-  Folder Auto-Expand Depth take a capital E, the Media Panel section says the panel opens above the
-  table, and the Updates card puts the sentence about a build newer than the newest release on a
-  line of its own.
-
-- **UI — A message about a task, a setting, or a page draws the names it holds as names.** A
-  reason on a run's row and in the Task Monitor, an Events message, a health issue, a callout, a
-  task's description in Run Task and in File History, an option's description, the list of a
-  confirmation, and the purpose of each tool on Settings, Media Tools set the name of a control, an
-  option, a page, or a task apart from the sentence around it, as a page's own text does, such as
-  Settings → Media Tools → Custom Executable Paths after a tool that cannot run. A tooltip, the
-  settings search, a log file, and the command line write the same words plain, and the search of
-  Run Task finds a description by the words a person reads.
-- **Tasks — Fix Subtitle Files fixes WebVTT files by default.** Required Extensions is `srt` and
-  `vtt` at its default, so a run finds the WebVTT files it writes back as WebVTT without a person
-  adding the extension. A preset or a schedule saved in 0.2.0 or earlier that holds `srt` alone
-  holds it because Run Task saved every value it showed, so it now takes `srt` and `vtt` too. One
-  saved with any other list of extensions keeps that list.
+  default option shows Default.** Time Display, Long Name Handling, Folder Row Style, Update
+  Channel, and others describe each option under its name. Long Name Handling's Automatic says what
+  it picks on this computer.
+- **Settings — The Health row of Status names the connections that do not answer.** It reads, for
+  example, "Lidarr and Bazarr are unavailable", with when each stopped answering, and a help icon
+  says what fails until they answer.
+- **Settings — The Metadata Enrichment section of Scanning is now called MediaInfo and Matching.**
+  It decides which files MediaInfo reads and which Tabularr matches.
+- **UI — A message about a task, a setting, or a page draws the names it holds as names.** The name
+  of a button, an option, a page, or a task inside a message or a description is set apart from the
+  sentence around it, in the Task Monitor, Run Task, File History, Settings, and the Events page. A
+  tooltip, a log file, and the command line write the same words plain.
+- **Tasks — Fix Subtitle Files fixes WebVTT files by default.** A WebVTT file is fixed and written
+  back as WebVTT. A preset or a schedule that holds `srt` alone takes `srt` and `vtt`, and one saved
+  with any other list of extensions keeps that list.
 - **UI — The Tracklist names each release of an album other than the album's own.** The songs of
-  another release, such as a deluxe edition in the same album folder, come under a row that names
-  the release by its album tag, or by its MusicBrainz release ID when the songs hold no album tag.
+  another release in the same album folder, such as a deluxe edition, come under a row that names
+  the release.
 - **MediaInfo — A correction of how Tabularr reads a song's music tags reaches every song by
-  itself.** Each song keeps the music tags MediaInfo gave, so when a later version reads them
-  differently, the background runner works out the song's values again from what it kept, with no
-  new read of the file.
+  itself.** When a later version reads music tags differently, Tabularr works out each song's values
+  again in the background, with no new read of the file.
 - **Tasks — Picture subtitles are called image-based subtitles.** Every page and guide that said
-  picture subtitle, such as the manual pages of Convert to MP4 and Repair Duration Mismatch, says
-  image-based subtitle, as Edit Subtitles already did.
-- **UI — The waveform of Edit Subtitles reads the sound in the background, in the subtitle's
-  language, and says how far it has got.** The first read of a video's sound runs in a process of
-  its own, so every other page of Tabularr answers while a long film is read. It reads the audio
-  track in the subtitle's language, or the default track when none is in that language, and the
-  strip says how many of the video's minutes it has read. Stop, Hide Waveform, closing the dialog,
-  or leaving the page stops the read and keeps nothing, while a second tab that waits for the same
-  sound shares the one read and keeps it going. A video with no audio track says so, and a read
-  that ends on an error says that the sound could not be read rather than wait.
-
+  picture subtitle now says image-based subtitle, as Edit Subtitles already did.
 - **Processing — Most Space for Audio Readings holds the speech profiles and the waveforms
-  together.** The setting is one space for both, and past it the least recently used of either is
-  deleted first, where each had a space of that size of its own.
-
-- **UI — The preview panel of Edit Subtitles marks the cue being spoken in blue.** The line of Sync to
-  Audio that the video plays from has the same blue, which marks the place of the video in Edit Cues as
-  well, so it no longer looks like the teal of a selected cue.
-
-- **UI — A change in Edit Cues draws again only the rows it changed.** On a subtitle of 3,000
-  cues, a change takes about a third of the time it took, because the other rows stay as they are.
-
+  together.** The setting is one space for what Tabularr keeps of the sound it read, and past it the
+  least recently used is deleted first.
 - **Tasks — The highlighted reason of a file names its cause.** A file whose tracks were all left
-  for one cause shows that cause as its reason, such as "Tesseract's English model is not
-  installed", with the step to mend it below, in place of a general line such as "No picture
-  subtitle track of the video can be converted". A general reason now stands only where the tracks
-  were left for different causes, and it says how many. A file skipped because a tool cannot run
-  names the tool, such as "mkvmerge is not installed, or not on this machine's PATH", in place of "A
-  tool it needs cannot run", and it is blocked, so Retry Blocked runs it again once the tool runs. A
-  subtitle task whose mkvmerge has no file at the path Settings → Media Tools gives for it blocks each
-  MKV file as "mkvmerge cannot run" with that reason below, where it failed the file as "Could not
-  read the subtitle tracks". Convert Embedded Picture Subtitles to SRT Files, Set Languages of
-  Undetermined Subtitle Tracks, Set Languages of Undetermined Audio Tracks, and Mark Commentary
-  Tracks read this way.
+  for one cause shows that cause as its reason, with the step to mend it below, in place of a
+  general line. A file skipped because a tool cannot run names the tool, such as "mkvmerge is not
+  installed, or not on this machine's PATH", and Retry Blocked runs it again once the tool runs.
 - **Settings — A tool's version on Media Tools stands beside Up to date, not in its status.** A tool
-  Tabularr installed reads "Ready, installed by Tabularr", and its version stands on the right, as
-  "Version 2.0.4, up to date.", or above *Update* when a newer version waits, where the status read
-  "Ready, installed by Tabularr 2.0.4" as if the number were Tabularr's. A copy whose version Tabularr
-  does not read still says "Up to date." alone.
-- **Tasks — Names in a task's reasons and in the Tool Status lines are set in semibold.** The
-  name of a button, an option, a page, or a task inside a file's reason, a run's closing sentence,
-  an Events message, and the lines of Settings → Media Tools reads in the medium weight a dialog
-  gives a name, as Install, Tesseract, and Settings → Media Tools are in "Press Install beside
-  Tesseract on Settings → Media Tools".
-
+  Tabularr installed reads "Ready, installed by Tabularr", and its version stands on the right, so
+  the number no longer reads as Tabularr's own.
 - **Deploy — Install Update on Windows Desktop installs the update after Windows asks.** It used to
   download the installer and leave it for you to run. It now starts it through Windows'
   administrator prompt, and when you choose No, nothing is installed and the Updates card says so.
   Tabularr and its tray icon start again after the update.
 - **UI — The Updates card has one Install Update button, with a sentence that says what it does.**
   The sentence under the button says how this installation installs the release before you choose
-  it, and the button no longer names the version, which the Latest Release row shows.
-- **UI — Install and update commands stand one a line in a block with a Copy button.** Each command
-  on the Updates card and on the pages that say how to install tools is a line of its own, the Copy
-  button copies all of them, and the notes about them open from the help icon beside them.
-- **Processing — Repair Text Errors repairs more of what OCR misreads in English.** Fix Subtitle
-  Files, Fix Embedded Subtitles, and the New Subtitles page's Text errors alert now take the same
-  list of repairs as Convert Embedded Image-Based Subtitles to SRT Files, from one place, so a subtitle
-  that a person or another program read with OCR gets them too: `[ON TVI:` becomes `[ON TV]:`,
-  `I'l` and `I'lll` become `I'll`, `Hey!1l` and `youl!` get their exclamation marks back, `yOu`
-  becomes `you`, `S0` becomes `So`, `l1` and `1t` become `I` and `It`, `I'am` becomes `I'm`,
-  `itis` and `ofthe` are two words again, `Dont` and `didn . t` get their apostrophe, and `lcan't`
-  becomes `I can't`. Each changes only text that no correct subtitle holds, so `li'l`, `Hell!`,
-  `McOwen`, `S0 E1`, `cant`, and `Ill` stay as they are.
-- **Processing — Repair Text Errors repairs what OCR misreads in French, Swedish, and Spanish, and
-  follows the language a subtitle reads as.** Fix Subtitle Files, Fix Embedded Subtitles, the New
-  Subtitles page's Text errors alert, and Convert Embedded Image-Based Subtitles to SRT Files now write
-  the French `ll` and `lls` as `Il` and `Ils`, `Ily a` as `Il y a`, `lci` as `Ici`, `I'ai` as
-  `l'ai`, `Ca va` as `Ça va`, which also restores a cedilla a person left out, and `Ft` as `Et`, the
-  Swedish `SOm` as `Som`, and a zero inside a Swedish or Spanish word, as in `s0y`, as an o. A
-  subtitle gets the repairs of the language its
-  text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English
-  repairs, and the name decides only where the text is too short to tell. A short subtitle whose
-  name says no language gets no repairs of what OCR misreads, where it got the English ones.
-  Subtitles page's Text errors alert, and Convert Embedded Picture Subtitles to SRT Files now write
-  the French `ll` and `lls` as `il` and `ils`, with a capital where they open a sentence, `Ily a`
-  as `Il y a`, `lci` as `Ici`, `Je I'ai vu` as `Je l'ai vu`, `Ca va` as `Ça va`, and `Ft` as
-  `Et`, the Swedish `SOm` as `Som`, a zero inside a Swedish or Spanish word, as in `s0y`, as an o,
-  and the Spanish `iVamos!` as `¡Vamos!`, while names such as `iPhone` stay. A subtitle gets the
-  repairs of the language its text reads as, whatever its name says, so an English subtitle named
-  `.fr.srt` gets the English repairs, and the name decides only where the text is too short or too
-  mixed to tell. The Text errors alert follows the same rule, so a short subtitle named `.en.srt`
-  shows the text errors Fix repairs in it, and the same text named `.fr.srt` shows none. A short
-  subtitle whose name says no language gets no repairs of what OCR misreads, where it got the
-  English ones.
-- **UI — Timing unclear and Too few lines show only until the subtitle is checked against
-  the audio.** On the New Subtitles page, a comparison with a subtitle track inside the video that
-  is not sure says nothing once Tabularr has checked the subtitle against the audio, whatever the
-  check found, on the row, in the green check's tooltip, and in any alert's tooltip. While the
-  check has not run, as when Check New Subtitles Against the Audio is When Asked, the note stays,
-  and a comparison that found an offset or a change of speed stays either way.
-- **Tasks — Staged Files opens each SRT file that Tesseract read from its own row, and copies where
-  a waiting file is.** Under Outputs of a Convert Embedded Image-Based Subtitles to SRT Files row, Edit
-  Cues sits in the row of each SRT file and opens that file in the Edit step of Edit Subtitles, in
-  place of Open in Edit Subtitles in the header, while Clean, Fix, Retime, and Cover keep theirs.
-  The copy button of a file that waits copies the path where it is now, in the hidden .tmp folder,
-  and its tooltip names the path Accept installs it at.
+  it.
+- **UI — Install and update commands stand one a line in a block with a Copy button.** The Copy
+  button on the Updates card, and on the pages that say how to install tools, copies all the
+  commands of a block. The notes about them open from the help icon beside them.
+- **Processing — Repair Text Errors repairs more of what OCR misreads, in English, French, Swedish,
+  and Spanish.** A subtitle that a person or a program read from pictures now gets more repairs,
+  such as `I'l` to `I'll`, `yOu` to `you`, `itis` to `it is`, and `Dont` to `Don't` in English,
+  `lci` to `Ici` in French, and a zero inside a Spanish word to an o. Each changes only text that no
+  correct subtitle holds. A subtitle gets the repairs of the language its text reads as, whatever
+  its file name says. A short subtitle whose name gives no language gets none of them.
+- **UI — Timing unclear and Too few lines show only until the subtitle is checked against the
+  audio.** Once Tabularr has checked a subtitle against the audio, a comparison with a track inside
+  the video that was not sure no longer adds a note. A comparison that found an offset or a change
+  of speed stays.
+- **Tasks — The copy button of a file that waits in Staged Files copies the path where it is now.**
+  It copied the path the file will have once you accept it, which the button's tooltip still names.
 - **Backup — The update after a restore on a gate page starts from the restored backup.** After
-  Restore Backup on the This Data Comes from a Newer Version page or on the page of a database that
-  does not open, the update that brings the backup up to date makes no second copy of it before its
-  first step, as after a restore on Settings, Backups, because the backup it restored is already a
-  copy from before the update. On a library of 22,000 files the app opened 5 seconds after the press,
-  where it took 10.
-
-- **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
-  beside the buttons that run, with a thin line between them, so you choose a dry run once you have
-  filled in the options without going back to the top of the dialog. A preset still saves it, and
-  the preset editor keeps it where it was.
+  Restore Backup on a page Tabularr shows when it cannot open its database, the update of that
+  backup makes no second copy of it first, so the app opens sooner.
+- **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits beside the buttons
+  that run, so you choose a dry run once you have filled in the options, without going back to the
+  top of the dialog.
 - **Tasks — The recently used tasks of Run Task read as one panel.** Each row on the Recently Used
-  tray takes the tray's faint accent wash and its accent edge, in the light and the dark theme, and a
-  row under the pointer is still a step stronger.
+  tray takes the tray's faint color, in the light and the dark theme.
 - **Tasks — Check Actual Subtitle Language tells a blank subtitle apart.** A subtitle with no cues,
-  or whose every cue holds only spaces, zero-width spaces, or markup, such as the blank track Add
-  Blank Forced Subtitle Tracks adds where the subtitles are burned into the picture, reads "The
-  subtitle is blank, so it has no language to check" and is counted under Skipped rather than
-  Blocked, and the language of its text is not read. Beside other subtitles, a blank one leaves the
-  result the others give and gets a line of its own, such as "Track 2: The track is blank, so it has
-  no language to check". The Track Editor counts a blank track any tool made as it counts the one
-  Tabularr adds, and New Subtitles shows such a subtitle as Blank subtitle in place of Language
-  unclear.
-
-- **Settings — Your libraries and connections are kept in one place, the database.** A change on
-  the Settings → Libraries or Settings → Connections page is saved at once and stays saved, and a
-  start no longer reads config.json to bring them up to date, which took several seconds whenever
-  config.json had changed. Held Libraries on the Settings → Status page and the list of connections
-  missing from config.json on the Settings → Connections page are gone, because a library or a
-  connection now leaves only when you remove it. A restore brings back the libraries and the
-  connections of the backup, and each connection keeps the changes you allow it today. A connection
-  an earlier version stopped using without showing it, because it left config.json or its
-  connection ID was given to a connection of another service, comes back turned off and with its
-  data, so the Settings → Connections page lists it and Delete Connection removes it, and the
-  Events page names it.
-- **UI — A preset or rule you add from Templates takes each later fix of its template while you leave
-  it as it is.** A column, filter, or style preset added from the Templates tab, each starter preset,
-  an Edit Tracks preset added from its Templates, and an Auto Tagging rule added from Starter Rules or
-  saved unchanged from Start From now take the template's new form when an update ships one. Each one
-  takes the template's new name too while it still has the template's name and no other preset of its
-  kind, or no other rule, has the new one, and a rule keeps its On switch and its tags. A rule follows
-  its starter rule even when an update gives the starter a new name. A preset or
-  rule you change in any way, its name or its description included, keeps what you saved from then
-  on, even when you set it back by hand, and so does a duplicate of a preset, so an Edit Tracks preset
-  you renamed no longer takes the fixes of its template. The update finds the copies you saved before
-  it that still match a form their template had, and those follow too.
-- **Tasks — A task writes a small file on a nearly full disk, and the message about free space
-  gives sizes you can read.** Tabularr keeps 256 MB free beside each output a task writes, but an
-  output whose estimate is under a hundredth of that, about 2.6 MB, such as the SRT file of
-  Convert Embedded Image-Based Subtitles to SRT Files or the cover of Cover Burned-in Subtitles, now
-  needs only its own size free. An output that holds more than its source is estimated at all it
-  holds, such as a song with the cover Embed Cover Art in Music Files adds or a video with the
-  subtitles Embed Subtitles adds, so a small estimate never lets a larger output fill the disk. A
-  larger output that does not fit is refused with a message such
-  as "The disk of /srv/media/Movie (2020)/.tmp has 299 KB free, and Tabularr keeps 256 MB free
-  beside each output it writes, so the output of /srv/media/Movie (2020)/Movie (2020).mkv, about
-  1.2 GB, was not written."
-- **UI — A value Tabularr is working out again shows faded, and a filter leaves its file
-  out.** After an update that changes how Tabularr works out a file's length, frame count, overall
-  bitrate, video bitrate, a track's start, length, or Language Normalized, or an audio track's
-  ReplayGain or Bit Rate Mode, Tabularr works the value out again for every file in the background, newest files
-  first and never while a library scan runs, without reading the files again. Until then the table
-  shows the stored value faded with a tooltip and sorts it after every other value, and a filter, an
-  Auto Tagging rule, and a Folder view count leave the file out of the rule and of its opposite, with
-  a line under the path bar that says how many files wait, and an Auto Tagging rule's preview says
-  how many of its unknown titles wait. A task works the value out on the spot. An Opus track's Bit
-  Rate Mode comes from its encoder options, in a Matroska file and in an Ogg file alike, and the fields that a read by a version older than
-  0.1.0-beta kept under Misc, such as Bit Rate Maximum and Buffer Size, move to their own columns.
-  On a library of 134,000 files the update spends about half a second on these values, where it
-  spent about 1.6 seconds.
-- **Tasks — Find Low Bitrate for Resolution puts off a file whose bitrate waits for Tabularr to read
-  which program wrote its statistics tags.** The file is listed under Deferred with what to do, and
-  Retry Deferred checks it once Tabularr has read the writer, where the run used to take the file's
-  overall bitrate less its audio in its place.
+  or with only spaces, such as the blank track Add Blank Forced Subtitle Tracks adds, reads "The
+  subtitle is blank, so it has no language to check" and counts as skipped rather than blocked. New
+  Subtitles shows it as Blank subtitle in place of Language unclear.
+- **Settings — Your libraries and connections are kept in one place, the database.** A change on the
+  Settings → Libraries or Settings → Connections page is saved at once, and a start no longer reads
+  config.json to bring them up to date, which took several seconds whenever it had changed. Held
+  Libraries on the Status page is gone, because a library or a connection now leaves only when you
+  remove it. A restore brings back the libraries and the connections of the backup. A connection
+  that an earlier version stopped using without showing it comes back turned off, so you can delete
+  it.
+- **UI — A preset or rule you add from Templates takes each later fix of its template while you
+  leave it as it is.** A column, filter, style, or Edit Tracks preset and an Auto Tagging rule that
+  you added from a template take the template's new form when an update ships one. A preset or rule
+  you change in any way, its name included, keeps what you saved from then on. The update finds the
+  unchanged copies you saved before it, and those follow too.
+- **Tasks — A task writes a small file on a nearly full disk, and the message about free space gives
+  sizes you can read.** Tabularr keeps 256 MB free beside each output a task writes, but a small
+  output, such as a subtitle file, now needs only its own size free. A larger output that does not
+  fit is refused with a message that names the disk, its free space, and the space the output needs.
+- **UI — A value Tabularr is working out again shows faded, and a filter leaves its file out.**
+  After an update that changes how Tabularr works out a value, such as a file's bitrate, it works
+  the value out again for every file in the background, without reading the files again. Until then
+  the table shows the stored value faded, a filter or an Auto Tagging rule leaves the file out, and
+  a line under the path bar says how many files wait.
 - **Library — A file's History lists its own versions, then the other files of each episode it
   holds.** Two copies of one episode shared one History, which numbered each copy as a version of
-  the other. Each file now has its own line of versions, and below them each other file of the
-  same episode, film, or extra has a section of its own, such as Other Files of Episode S01E02,
-  without a version number. A file renamed to another episode still lists the other files of the
-  episode it left, with a note that an earlier version of it was there. The update gives each file
-  its own line once, and the running time of a title, its file counts, Library History, and the
-  Episode Matching card still count each episode once.
-- **Library — A copy of an episode or a film that Tabularr finds later has a line of versions of its
-  own as well.** A second copy a scan finds, a file Sonarr puts on an episode that holds another
-  file, the files a merge of two titles brings in, and each part Split Multi-Episode Files cuts now
-  start their own line, and their History lists the other copies under Other Files of Episode
-  S01E02. A file that replaces another of its episode continues that file's line, and a subtitle
-  stays with the copy whose name it starts with.
-- **Library — Two copies of a film's trailer or featurette have a line of versions each.** An
-  extra, such as `Trailers/Teaser.mkv`, could hold only one line, so a second copy in another
-  container, `Trailers/Teaser.mp4`, counted as a version of the first. Each copy now has its own
-  line of the one extra, and its History lists the other copy under Other Files of This Extra. A
-  copy renamed to another extra's name joins that extra, a copy renamed while the other copy stays
-  takes an extra of its new name, and a lone trailer renamed keeps its extra. The update gives each
-  copy its own line once.
-- **Library — A subtitle, an NFO file, or a poster has a line of versions of its own.** A side
-  file rode the line of its video, so a video's History listed its subtitles and its NFO file
-  among the video's own versions. Each side file now has a line of its own that goes with its
-  video, so a video's History lists the video's versions alone, and the side files under Other
-  Files of Episode S01E02. A subtitle whose name starts with neither copy of an episode goes with
-  the episode and not with one copy, a subtitle of a video that no episode holds yet, such as one
-  named by its air date, moves onto the episode with the video once Sonarr places it, and a
-  subtitle that Join Video Parts or Extract Subtitles writes goes with the video it was made for.
-  A person's check of a subtitle and its row on the New Subtitles page stay where they were. Two
-  identical subtitles of two episodes renamed in the same second no longer make one episode's
-  History list the other episode's files. The update gives each side file its own line once.
-- **Library — An audio track that Extract Audio writes beside its video has a line of versions of
-  its own.** A video or audio file a task added beside its source was listed in the source's History
-  as a later version of the source. It now starts a line of its own on the same episodes, the same
-  film, or the same extra, and the source keeps its History, its subtitles, and a person's checks.
-  On a folder that ignores the case of letters, a subtitle whose file name differs from its video's
-  only in case, such as `show - s01e03.en.srt` beside `Show - S01E03.mkv`, goes with that video, as
-  a scan already treats it. The update does both once for the files already in the library.
+  the other. Each copy of an episode, a film, or an extra now has its own line of versions, and so
+  does each subtitle, NFO file, and poster. The other files of the same episode or film stand in a
+  section of their own below. The update gives each file its own line once.
 - **Library — A whole album in one audio file holds each track its cue sheet lists.** An album
   ripped to one FLAC or APE file with a cue sheet beside it linked to one track at most, so the
-  album showed one song. The file now links each track the sheet lists, in order, the tracks the
-  sheet adds take their titles from it, and the cue sheet goes with the file. A cue sheet beside one
-  file per track changes nothing. The update links the whole-album files already in the library.
+  album showed one song. The file now links each track the sheet lists, in order. The update links
+  the whole-album files already in the library.
 - **Library — Two releases of an album in one folder each keep their own songs.** When an album
-  folder holds two releases of the album, such as the original and a deluxe edition, two songs with
-  the same disc and track number shared one track, which showed one title for both. The song of the
-  release that holds most of the album keeps the track, and the other song gets a track of its own
-  with its own title, so the Tracklist lists both. Lidarr still reads the album's own release. The
-  update gives each such song its track.
-- **Performance — A filter on an episode field that most files match loads faster in Folder
-  view.** A rule such as Episode Number is not empty read every episode link again for each folder
-  of the page, in an order that made each read slower as later files of old episodes arrived. It
-  now reads them in an order that stays quick, about a tenth faster on a large library.
+  folder held two releases of the album, such as the original and a deluxe edition, two songs with
+  the same disc and track number shared one track and one title. Each song now has a track and a
+  title of its own, and the update gives each such song its track.
+- **Performance — A filter on an episode field that most files match loads faster in Folder view.**
+  A rule such as Episode Number is not empty is about a tenth faster on a large library.
 - **UI — The path bar names a title's folder only when another title would read the same.** The last
   part of the path bar shows the folder name rather than the title only when another title of the
-  same kind and the same year has that title, as two copies of one movie do. The movie Zodiac (2007)
-  reads "Zodiac", where it read "Zodiac (2007) {tmdb-1949}" because an album named Zodiac exists.
-- **Library — The Title History leads each line a run wrote to that run's log.** A merge that a library
-  scan makes after another app moved the files, such as Lidarr renaming an artist folder, says "Found
-  by Library Scan", and a folder that a task renamed or moved names the task, such as "By Rename Title
-  Folders to Match Media Manager", each with *View Log* for the run. Every other change Tabularr makes
-  during a run, a move of a media location included, names the run the same way. A line whose run was
-  deleted keeps its words and says Tabularr where it named the run.
-
+  same kind and year has that title, as two copies of one movie do. An album is named by its folder
+  only beside an album of the same artist.
+- **Library — The Title History leads each line a run wrote to that run's log.** A folder move or a
+  merge names the run that made it, such as "By Rename Title Folders to Match Media Manager" or
+  "Found by Library Scan", with View Log for that run.
 - **Tasks — Accept Staged Output's reasons on the Tasks page are clearer.** A refused Accept names
-  the Staged Files row and the first part of a join rather than "the row" and "part 1", and says
-  "a file that Accept moves" rather than "a file the install moves". When the trash could not take
-  a file, or a file could not be moved into place, the row now says that the Events page says why.
+  the Staged Files row and the first part of a join. When the trash could not take a file, or a file
+  could not be moved into place, the row says that the Events page says why.
 - **UI — In the dark theme, the current page's wash in the top bar is teal.** It read as a blue
-  beside the teal wash of the Filters box, and now has the same teal. The light theme is unchanged.
-
-- **Tasks — A name Tabularr gave a preset, a system schedule, or a trigger follows its task's name.**
-  A preset saved without a name, such as "Preset - Sync Subtitle Files - 20261217-120000", a system
-  schedule, and a trigger that still has the name the trigger wizard offered, such as "Sonarr: Sync
-  Subtitle Files 2", now take the task's new name whenever an update renames the task, when
-  Tabularr starts. A preset without a name was left with the old name before. A name you typed is
-  never changed. A preset or a trigger in a settings file carries the same, so an import of the
-  file matches the one here that took the new name.
+  beside the teal of the Filters box. The light theme is unchanged.
+- **Tasks — A name Tabularr gave a preset, a system schedule, or a trigger follows its task's
+  name.** A preset saved without a name, a system schedule, and a trigger that still has the name
+  the trigger wizard offered take the task's new name whenever an update renames the task. A name
+  you typed is never changed.
 - **Deploy — The .deb and the .rpm recommend bzip2, and the Arch package lists it as an optional
-  dependency.** The speech language model that Set Languages of Undetermined Audio Tracks can use
-  comes as a .tar.bz2, which a minimal Debian could not unpack. A normal install now brings bzip2,
-  and the report an install prints names it with the command that installs it when it did not
-  arrive, as on a system that installs no recommended packages.
-- **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
-  RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
-  were lost on. Both squares are now a neutral dark gray, as Trakt's is.
+  dependency.** The speech language model comes as a .tar.bz2, which a minimal Debian could not
+  unpack. A normal install now brings bzip2, and the report an install prints names it when it is
+  missing.
+- **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel drew their red
+  logos on a dark red square, on which the tomato and the popcorn were hard to see.
 - **UI — The Filters and Libraries boxes of the media toolbar take a faint wash while they narrow
-  the table.** Beside their highlight edge, they take a faint wash of the same color, the amount
-  the top bar gives the current page, so a box that narrows the table reads as on. Styles and
-  Columns look as before.
-- **UI — The Bitrate column of the Video group shows the bitrate Find Low Bitrate for
-  Resolution compares.** Where MediaInfo's own figure for a video is not the stream's, such as the
-  encoder's target of a short clip or the statistics tags a file kept from the file it was made
-  from, the column showed that figure while the task worked out another. The column now shows,
-  sorts, and filters by the task's figure, so a sort by it lists the low files the task lists, and a
-  cell whose figure is not MediaInfo's own says in its tooltip where the figure comes from. The
-  update stores the figure of every video track once, which took under a minute on a library of
-  700,000 files, its backup included.
-- **Library — A scan takes Musepack, Speex, TAK, OptimFROG, M4B, AIFF-C, and DSF files as music.**
-  Files ending in `.mpc`, `.spx`, `.tak`, `.ofr`, `.m4b`, `.aifc`, and `.dsf` are in the built-in
-  `audio` group, so a scan of a music library puts each into its album, and Write ReplayGain Tags
-  and Embed Cover Art in Music Files reach it. An `audio` group you changed yourself stays as you
-  set it. FFmpeg cannot decode OptimFROG or a TAK file that TAK 1 wrote, so every task that decodes
-  audio skips such a file with that reason, while the tasks that write tags and cover art still
-  change it.
-- **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files write DSF files.** The tag of a
-  DSF file goes at its end, where its header points, and the samples are copied byte for byte.
-- **Tasks — A system task's count shows under its results bar, as a user task's does.** On the Tasks
-  page a system task, such as Library Scan, Save Posters, or Get Recent Changes from Managers and
-  Servers, now writes what it did under its results bar in the same words as a user task, as "1 of
-  12 titles changed", "32 posters saved", or "No changes needed", and while it runs toward a number
-  it knows, as "3 of 12 checked", a count that moves with the run on a page left open. A Library
-  Scan counts the files its walk has checked there while the walk runs, and counts new files apart
-  once it ends, so a first scan reads "3,181 files added"
-  and a scan that finds both reads "3 of 3,181 files added; 5 changed". The line under the task's
-  name keeps only what the results do not say, such as which connection did not answer, and no
-  longer starts with "Completed". Notifications and the Events page still read the whole sentence,
-  and a run that has nothing more to say names its task there, as "'Measure Folder Sizes' finished:
-  7 data folders measured.". Runs that finished before this update show as they did.
-
+  the table.** Beside their highlighted edge, they take a faint wash of the same color, so a box
+  that narrows the table reads as on.
+- **UI — The Bitrate column of the Video group shows the bitrate Find Low Bitrate for Resolution
+  compares.** Where the bitrate MediaInfo gives for a video is not the stream's own, such as one
+  copied from the file it was made from, the column now shows, sorts, and filters by the figure the
+  task works out. A tooltip says where such a figure comes from.
+- **Library — A scan takes Musepack, Speex, TAK, OptimFROG, M4B, AIFF-C, and DSF files as music.** A
+  scan of a music library now puts files ending in `.mpc`, `.spx`, `.tak`, `.ofr`, `.m4b`, `.aifc`,
+  and `.dsf` into their albums. An `audio` extension group you changed yourself stays as you set it.
+  FFmpeg cannot decode OptimFROG, so a task that decodes audio skips such a file with that reason.
+- **Tasks — A system task's count shows under its results bar, as a user task's does.** A system
+  task, such as Library Scan or Get Recent Changes from Managers and Servers, now writes what it did
+  under its results bar on the Tasks page, as "1 of 12 titles changed" or "No changes needed", and
+  counts along while it runs. The line under the task's name keeps only what the results do not say,
+  such as which connection did not answer.
 - **Library — Tabularr asks Plex only about the Plex libraries it reads.** A scan and Get Recent
-  Changes from Managers and Servers asked Plex what changed in every Plex library, also in the
-  libraries that hold no folder of a Tabularr library, which on a Plex with 20 libraries was 20
-  requests or more for each read. They now ask only about the Plex libraries with a folder that a
-  library path in Tabularr covers, in whole or in part.
-- **Tasks — Choose Parts, Keep Tracks, and Choose New Tracks say what Apply does with an item you
-  change.** A part or a track whose box you check or uncheck reads, for example, Joined when you
-  apply or Removed when you apply in place of the task's reason, which comes back when you set the box back. The
-  line that asks you to change something before Apply is a hint now, and only Keeping every track
-  leaves the original as it is is in the warning color.
-- **Tasks — The Staged Files page opens however many files wait.** It reads only the files of the
-  page it shows, so with 20,000 files waiting it opens in under a second, where it ran out of memory
-  and showed no file before.
+  Changes from Managers and Servers asked Plex what changed in every Plex library, also in the ones
+  no Tabularr library covers. They now ask only about the Plex libraries that share a folder with a
+  library in Tabularr.
 - **Tasks — Write .plexmatch Files and Remove .plexmatch Files name their option Scan Series in
   Plex.** The option was Refresh Series in Plex, but it sends Plex a library scan of each series
-  folder and no metadata refresh, and that library scan puts the episodes at the numbers the file
-  gives, for a series Plex already holds and for one it does not hold yet. Its descriptions, the
-  reason a series waits with an emptied file, and the run's lines say so, and presets and schedules
-  keep their value of the option.
+  folder and no metadata refresh. Presets and schedules keep their value of the option.
 - **Tasks — A title that Check Modification Time put off says why in one sentence.** Its row in the
-  task monitor reads, for example, "Deferred: Castle.en.srt is in use, because it was modified 599
-  seconds ahead of this server's clock, so it is taken as still being written.", and every reason
-  of the check says "seconds" where it said "s".
+  task monitor names the file that holds it back, and says "seconds" where it said "s".
 - **Library — The Library Scan names a folder that is no longer on disk only when it marked files
-  missing there.** A folder that held no file Tabularr indexed, such as the old folder of a title
-  the library already followed to its new folder name, is no longer named in the closing sentence,
-  which said that the files indexed under it were marked missing.
+  missing there.** The closing sentence no longer names a folder that held no file Tabularr had
+  listed, such as the old folder of a title that was renamed.
 - **Tasks — Clean Subtitle Files can wait in Staged Files, as Fix Subtitle Files does.** With
-  Finished Output at Always Wait, it cleans a copy of the subtitle, the copy waits in Staged Files,
-  and the subtitle stays as it is until you accept the copy. Open in Edit Subtitles, in the row's
-  Outputs, opens the Clean step on the original with the run's options. At Install, the default,
-  it cleans the file where it stands as before.
-- **Tasks — Fix Audio Sync Delay starts at Wait When Unsure.** If you never set its Finished
-  Output, a fixed file whose audio delay only one of mkvmerge and MediaInfo reads now waits in
-  Staged Files with a sentence that names the track and the reader, and every other fixed file is
-  installed at once, as before. A preset, a schedule, or a run that sets Finished Output keeps its
-  value, and Finished Output on Settings, Tasks no longer decides it for this task, as it does not
-  for Split Multi-Episode Files and Join Video Parts.
-- **Diagnostics — The memory panel names the run each task worker holds.** A task worker's row reads
-  "Task worker: Library Scan (run #45934)" where it read "Task worker task #45934", also while the
-  worker is still starting its run and for a run of a script task that was switched off while it
-  runs, "Task worker: between runs" for a worker that has finished its run and not yet taken the
-  next, and "Task worker: run #45934" for a run whose task name cannot be read. Its tooltip says that
-  a task worker runs one queued task at a time and ends when no queued task is left for it, and the
-  debug line written at the end of each run says that its peak is PHP memory, writes the PHP memory
-  limit in the same units as the peak, such as 768 MB, and says that the whole process used more.
-- **Tasks — A task worker loads only the task it runs.** Each run's process now reads the definitions
-  of the tasks from a file the web server and the background runner write when they start, and loads
-  the class of its own task alone, so every run starts with about 11 MB less memory. A task that was
-  added or changed, a user task included, still reaches the task list, because those two processes
-  read every task class as before.
-- **Tasks — A task that only reads files no longer loads the library rows of its whole scope first.**
-  The Find tasks and every other task that writes no files look each file up as they reach it, so a
-  run over up to 100,000 files uses about 100 MB less memory and finishes a few seconds sooner. A run
-  over more files looked each file up already, and uses what it did.
-- **Tasks — A task that reports by season or title uses less memory on a large library.** Find Mixed
-  Release Groups, Find Mixed Resolution, and the other tasks whose results are grouped by season or
-  title now group a run's files without a separate record for each file, so a run over 338,529 files
-  takes about 110 MB less memory at its peak, and the grouping takes less time.
+  Finished Output at Always Wait, the cleaned copy waits in Staged Files, and the subtitle stays as
+  it is until you accept the copy. At Install, the default, the task cleans the file where it stands
+  as before.
+- **Diagnostics — The memory panel names the run each task worker holds.** A task worker's row on
+  the memory panel reads "Task worker: Library Scan (run #45934)", where it read "Task worker task
+  #45934".
+- **Tasks — A task worker loads only the task it runs.** Every run starts with about 11 MB less
+  memory, because its process reads only its own task.
+- **Tasks — Tasks use less memory on a large library.** A task that only reads files, such as the
+  Find tasks, no longer loads the library's records of its whole scope first, which saves about 100
+  MB on a run over 100,000 files. A task that reports by season or title needs about 110 MB less on
+  338,529 files.
 - **Library — The Delete, Move, and Copy dialogs list 1,000 files and warn of the rest.** The list
-  of the files a dialog acts on named the first 50, or 200 of each folder in the Folders and Titles
-  choices of Move and Copy, and counted the rest in a line such as "and 301 more files" inside the
-  list, seen only after scrolling to its end and hidden while the list was closed. It now names the
-  first 1,000, and a warning below the list, which shows whether the list is open or closed, says
-  "301 more files are not listed, and they move to the trash too.", or that they are moved or
-  copied too.
+  of the files a dialog acts on named only the first 50 to 200 and counted the rest at its end,
+  where it was easy to miss. It now names the first 1,000, and a warning below the list says how
+  many more files the dialog acts on.
 - **Tasks — Finished Output replaces Auto-accept Output and adds Wait When Unsure.** Install, the
   default, puts a verified new file in place of the original at once, and Always Wait keeps it in
-  Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new file
-  unless the task is unsure of it, and then keeps it in Staged Files with a sentence that says why.
-  Split Multi-Episode Files is unsure of a cut at a nearly black screen, at a scene change during a
-  silence, or at an even share of the file's length, or of one whose black screen or chapter mark
-  lies far from where the cut was expected. Split Multi-Episode Files and Join Video
-  Parts still start at Always Wait.
+  Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new
+  file unless the task is unsure of it, such as a split at a scene change, a join with a very short
+  part, or a weak match against the audio, and the file's row then says why. Fix Audio Sync Delay
+  starts at Wait When Unsure, and Split Multi-Episode Files and Join Video Parts still start at
+  Always Wait.
 - **Connections — A library scan that reads a whole library is sent at most once per library in a
-  run.** Tabularr no longer asks Plex, Jellyfin, or Emby on its own for a library scan of a
-  library's own folder, or of a folder that holds one, each time a task or a scan changes something
-  there, because either reads the whole library. Such a library scan is sent once, at the end of a
-  run, and only where no
-  library scan of a title folder reaches the change, such as for a file that lies directly in a
-  library's own folder. A renamed, copied, or changed title folder is still asked for as before. A
-  request left out is written to the log with its folder and the work that asked for it. A rescan you
-  ask for with Ask Connections to Rescan still reaches the whole library.
-- **Diagnostics — A Windows path is named with backslashes.** On a Tabularr that runs on Windows, the
-  messages on the Events page, the logs, and the closing lines of a run named a path of Tabularr's own
-  with forward slashes, such as `C:/media/Movies`, where Settings shows `C:\media\Movies`, and a
-  message that named two paths could write one each way. Every message now names a path as Settings
-  does. A library on a Windows share, entered as `\\nas\media`, shows as `\\nas\media` in Settings and in
-  messages too, where it showed as `//nas/media`. Paths on Linux and a Mac do not change, and a path
-  that starts with `//` there keeps its slashes, because it is a path of its own.
-- **UI — The media panel shows what a live update changed.** When a sync or a task changes the row you
-  selected in the Media Table, such as a new title or a film Radarr let go, the media panel beside it
-  now shows the change without a new click. It keeps its open tab, where it is scrolled to, and the
-  focus. When the file is no longer in the library, the panel closes as it does when you close it.
-  With several rows checked, the open Files or Totals tab of the panel shows what a live update changed
-  in a checked file, such as its size, in the same way, and the size of the checked files above it
-  changes at the same moment, so the two always agree.
-- **Library — Shorten the Title Folder shortens a folder whatever ID its name holds.** This option of
-  Shorten Long Paths for Windows kept a folder's name when it held no ID that each media server reads,
-  and it did not know that Jellyfin reads an ID such as `{tvdb-371980}` since 12.0. With the option on,
-  such a folder now gets the shorter name too. When a folder name holds no ID, a media server could
-  match the shorter name to another series or movie.
-- **Tasks — A language option covers every way the language is written.** Remove Audio Tracks and
-  Remove Subtitle Tracks now remove a track they kept before: with `pt-BR` in their list of languages
-  to remove, a track tagged `pob` goes too, and with `zh-TW`, one tagged `zhtw`. In every other task
-  with a language option, `no` now covers Norwegian Bokmål and Nynorsk, which are tagged `nb` and `nn`.
-  So with `no` among the languages to keep, Remove Audio in Other Languages and Remove Subtitles in
-  Other Languages keep these tracks, where they removed them. With `no` among their languages, Extract
-  Audio, Extract Subtitles, Embed Subtitles, Check Actual Subtitle Language, and the tasks that clean,
-  fix, convert, retime, or trim subtitles now work on them. A filter by Language = no finds their files
-  as well.
-- **UI — The columns of the column presets fit their values.** Most columns of the column presets that
-  come with Tabularr had a fixed width, which cut the languages, formats, and bitrates of a file with
-  several audio or subtitle tracks. They are Auto now, so they widen to show them, up to the column's
-  maximum. Only a column that would become very wide, such as the track titles, the cast, and the
-  summary, keeps a fixed width. Commercial Name in Audio Review is a little wider than it was, so it
-  shows "Dolby Digital Plus with Dolby Atmos" whole. Three more headers are short: FPS Mode, Track #,
-  and Max Ch. Series Completion says Seasons in every library, where it said Seasons / Discs, cut off, in a library with
-  music. While Auto-expand Columns is off, a column of short values, such as a year or a count, opens
-  narrow. A preset saved from one of them and never changed takes the new widths and headers, and one
-  you changed or renamed stays as it is.
+  run.** Plex, Jellyfin, and Emby get a library scan of each title folder a run changed. A library
+  scan of a whole library is sent once, at the end of a run, and only where no scan of a title
+  folder reaches the change, such as for a file that lies directly in a library's own folder, or
+  past 25 folders. A rescan you ask for with Ask Connections to Rescan still reaches the whole
+  library.
+- **Diagnostics — A Windows path is named with backslashes.** On Windows, the Events page, the logs,
+  and the closing lines of a run named a path with forward slashes, such as `C:/media/Movies`, where
+  Settings shows `C:\media\Movies`. Every message now names a path as Settings does, and a library
+  on a Windows share shows as `\\nas\media`.
+- **UI — The media panel shows what a live update changed.** When a sync or a task changes the row
+  you selected in the Media Table, the media panel beside it shows the change without a new click,
+  and keeps its open tab, its place, and the focus. When the file is no longer in the library, the
+  panel closes.
+- **Library — Shorten the Title Folder shortens a folder whatever ID its name holds.** This option
+  of Shorten Long Paths for Windows kept a folder's name when it held no ID that each media server
+  reads. Such a folder now gets the shorter name too. A media server could match a folder with no ID
+  in its name to another series or movie.
+- **Tasks — A language option covers every way the language is written.** In every task with a
+  language option, and in a filter by Language, `no` now covers Norwegian Bokmål and Nynorsk, which
+  are tagged `nb` and `nn`. So with `no` among the languages to keep, Remove Audio in Other
+  Languages and Remove Subtitles in Other Languages keep these tracks, where they removed them.
+  Remove Audio Tracks and Remove Subtitle Tracks now also remove a track tagged `pob` for `pt-BR`,
+  and one tagged `zhtw` for `zh-TW`.
+- **UI — The columns of the column presets fit their values.** Most columns of the column presets
+  that come with Tabularr had a fixed width, which cut the languages, formats, and bitrates of a
+  file with several tracks. They now widen to show them. While Auto-expand Columns is off, a column
+  of short values, such as a year or a count, opens narrow. A preset saved from one of them and
+  never changed takes the new widths, and one you changed stays as it is.
 - **UI — Colorful title tags are softer in both themes.** A tag's color is now a hint behind its
-  name, so the name is easier to read and a long list of tags stays calm. The tags on the details
-  panel's header are slightly deeper than the others in the light theme, because a pale color looks
-  paler on that dark band. The wand that marks a tag Tabularr added is the same quiet shade of the
-  text on every tag, in the Simple style too. The colors you picked for your tags are unchanged, and
-  so are the Soft pills of your table styles.
+  name, so the name is easier to read and a long list of tags stays calm. The colors you picked for
+  your tags are unchanged, and so are the Soft pills of your table styles.
 - **UI — The column presets have short headers over short values.** A long header made its column
-  wide over a single digit, so 67 headers in 23 of the column presets that come with Tabularr are
-  shorter: Season and Episode is S & E, Audio Tracks is A:Tracks, Media Manager Status is MM Status,
-  and Rotten Tomatoes Critics Rating is RT Critics. Point at a header to see the column's full name.
-  A preset saved from one of them and never changed takes the new headers, and one you changed or
-  renamed stays as it is. Two Audience columns of different media servers in one table now
-  say which server each is from, as Plex:Audience and JF:Audience.
+  wide over a single digit, so Season and Episode is now S & E, Audio Tracks is A:Tracks, and Media
+  Manager Status is MM Status. Point at a header to see the column's full name. A preset saved from
+  one of them and never changed takes the new headers, and one you changed stays as it is.
 - **UI — New Subtitles compares a subtitle only with a track inside its video.** Another subtitle
-  file beside the video no longer judges a subtitle, even one that was found in sync or marked as
-  checked, because nothing says that the other file is any good. This holds for Runs late, Speed, and
-  Lines missing, which need a track that the check against the audio found in sync, for May be forced,
-  which counts the lines of any track in the subtitle's language, and for the offset and speed Basic
-  Sync fills in. After the update, Tabularr works out the alerts of every row again in the background,
-  so a row says Not read yet until it is done. A row with no track to compare with no longer says
-  Timing check waiting, and an answer no longer runs out after an hour.
+  file beside the video no longer judges a subtitle, because nothing says that the other file is any
+  good. After the update, Tabularr works out the alerts of every row again in the background, so a
+  row says Not read yet until it is done.
 - **UI — New Subtitles says when the text of a subtitle track cannot be read.** Some videos are
-  damaged in a way that keeps Tabularr from getting their subtitle tracks out. The row of such a track
-  now says which checks could not run, where it waited for good before, and Tabularr stops reading the
-  whole video again after two tries. Opening the track in Edit Subtitles tries once more.
-- **UI — A folder you choose in Add Library shows at once, with a line that says its files are
-  being counted.** The path is in the Folder box the moment the folder picker closes, and a
-  spinner says Tabularr is counting the files while it counts, such as while a network drive
-  wakes up. Add Library no longer waits for the count: a folder still being counted goes on the
-  library's card, and its count arrives there. A count that runs out of time before it reaches a
-  file says "Counting took too long" with a warning, where it said "More than 0 files" with a green
-  check.
+  damaged in a way that keeps Tabularr from getting their subtitle tracks out. The row of such a
+  track now says which checks could not run, where it waited for good before. Opening the track in
+  Edit Subtitles tries once more.
+- **UI — A folder you choose in Add Library shows at once, with a line that says its files are being
+  counted.** The path is in the Folder box the moment the folder picker closes, and Add Library no
+  longer waits for the count, which arrives on the library's card. A count that runs out of time
+  says "Counting took too long", where it said "More than 0 files" with a green check.
 - **Security — The warning about plain HTTP names the devices it is about.** When you choose
-  Anywhere in Setup or on the Security page, the warning says that Tabularr answers over plain
-  HTTP, so a password typed on a device outside your network crosses the internet unencrypted.
-  It no longer says that the page you are reading is served over plain HTTP, which the desktop
-  app's window always is on its own computer, where that is safe.
-
+  Anywhere in Setup or on the Security page, the warning says that a password typed on a device
+  outside your network crosses the internet unencrypted. It no longer says that the page you are
+  reading is served over plain HTTP, because that is safe on Tabularr's own computer.
 - **Backup — Compress Update Backups compresses the backup from before an update, on the Tasks
-  page.** Five minutes after an update that changed the database has finished, Tabularr starts the
-  new Compress Update Backups task, which compresses the backup it made before the update and shows
-  how far it is, so the pages you open first after the update are not slowed by it and nothing
-  works unseen. Until then the Tasks page lists the run with the time it starts. While Compress
-  Backups is off on the Settings → Backups page, no run starts. You can start it from Run Task too,
-  as after a run you stopped, and it starts at once. The next run removes the part of the
-  compressed backup that a stopped run left, and only that file, and compresses the backup.
-- **Tasks — What Tabularr starts by itself for the whole library waits five minutes after it starts.**
-  Rebuild Title Metadata, Rebuild Episode Matches, Fetch Other Orders, Read New Subtitles, and Read
-  Audio for Subtitle Checks, when Tabularr starts them by itself after a start or an update, wait
-  until five minutes after Tabularr started, so the pages you open first are not slowed by them.
-  Finish Media Server Reads waits too when it reads the files a scan found, and starts at once for a
-  series whose episode order you set. The Tasks page lists such a run with the time it starts. A
-  run you start from Run Task, turning a connection on or off, and a check you ask for from Sync to
-  Audio start at once, as before.
-- **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's
-  card, and the runtime of a movie or an episode write the minutes after an hour with two digits,
-  as "1h 05m", as the Task Monitor already did. A position in a file that Check Browser Stream
-  Skips, Check Keyframe Gaps, or the subtitle preview names reads as a player shows it, "0:21"
-  rather than "0:00:21", and the runtime in a chat notification reads "1h 35m" rather than
-  "95 min". The length of a file in its details reads "1h 02m 3s", the time a task run took at
-  the end of its log reads "2m 5s" rather than "2.08 mins", and how far Sync to Audio moves the
-  lines reads as New Subtitles says it, "1 minute" rather than "60 seconds".
-- **Connections — A tag is on or off for a title, and every connection follows its last change.**
-  A change made in Plex, Jellyfin, Emby, Sonarr, Radarr, or Lidarr since the last sync is brought
-  here and sent to every other connection the tag is linked to, and a change made here is sent to
-  each of them. When a tag is added on one side and removed on the other between two syncs, the
-  addition wins. A rule's tag removed in a connection stays removed on that title, as a removal
-  here does. A Pull link brings its connection's changes here and sends nothing back, so a tag you
-  remove here stays removed. A send counts as done only once the connection's answer or a read
-  shows it, so a change a server accepted and did not make is sent again rather than taken as a
-  removal.
-
-- **Tasks — A task does only what its name says unless you turn more on.** The option that does
-  more sits in the Advanced section of the task's options and is off: Copy Flagged to Trash of
-  Check Actual Subtitle Language, Clean Subtitles After Conversion of Convert Embedded ASS to SRT and
-  Convert Embedded VTT to SRT, Subtitle Cleaning and Advertisements of Fix Embedded Subtitles and Fix
-  Subtitle Files, Clean Container Title of Remove Words from Track Titles, and Replace Accented
-  Letters of Replace Special Characters in Filenames. The built-in Fix presets still clean and
-  remove advertisements. Scan Series in Plex of Write .plexmatch Files, Refresh Media Servers of
-  Write NFO Files, and Move to Season Folders of Rename Files to Episode Order stay on, because the
-  task's main job needs them, and move into the Advanced section too.
+  page.** Five minutes after an update that changed the database, Tabularr starts this new task, so
+  the pages you open first are not slowed by it. The Tasks page shows how far it is. While Compress
+  Backups is off on the Settings → Backups page, it does not start by itself.
+- **Tasks — What Tabularr starts by itself for the whole library waits five minutes after it
+  starts.** Rebuild Title Metadata, Rebuild Episode Matches, Fetch Other Orders, Read New Subtitles,
+  and Read Audio for Subtitle Checks wait until five minutes after Tabularr started, so the pages
+  you open first are not slowed by them. The Tasks page shows when each starts. A run you start
+  yourself starts at once.
+- **UI — A time past an hour reads the same everywhere.** A length writes the minutes after an hour
+  with two digits, as "1h 05m", in every list and message, and a place in a file reads as a player
+  shows it, "0:21" rather than "0:00:21".
+- **Connections — A tag is on or off for a title, and every connection follows its last change.** A
+  change made in Plex, Jellyfin, Emby, Sonarr, Radarr, or Lidarr since the last sync is brought here
+  and sent to every other connection the tag is linked to, and a change made here is sent to each of
+  them. When a tag is added on one side and removed on the other between two syncs, the addition
+  wins. A rule's tag removed in a connection stays removed on that title. A Pull link brings its
+  connection's changes here and sends nothing back.
+- **Tasks — A task does only what its name says unless you turn more on.** The option that does more
+  is off and sits in the Advanced section of the task's options, such as Subtitle Cleaning of Fix
+  Subtitle Files, or Replace Accented Letters of Replace Special Characters in Filenames. The
+  built-in Fix presets still clean and remove advertisements.
 - **Settings — The Naming Formats section of the File Naming page holds every Sonarr and Radarr
-  naming format.** It replaces Filename Layouts and holds the Standard, Daily, and Anime episode
-  formats, the Series Folder Format, the Season Folder Format, the Standard Movie Format, and the
-  Movie Folder Format. Each follows Sonarr or Radarr while its Automatic box is checked, and Pull
-  Sonarr or Pull Radarr fills every format of that app at once. Without Sonarr or Radarr, the
-  folder, daily, and anime formats start from the TRaSH guides' formats, and the two Standard
-  formats start empty, so the version tag and the shortening of long names work as before. Prune
-  History and Logs, which refreshes the Automatic formats, says how many media managers it read them
-  from.
+  naming format.** It replaces Filename Layouts and holds the episode, series folder, season folder,
+  movie, and movie folder formats. Each follows Sonarr or Radarr while its Automatic box is checked,
+  and Copy Formats from Sonarr and Copy Formats from Radarr fill every format of that app at once.
+  Without Sonarr or Radarr, the folder, daily, and anime formats start from the TRaSH guides'
+  formats.
 - **Library — Rename from Template names files with the Naming Formats when no template is chosen.**
-  With neither a Template Preset nor a Filename Template, a movie takes the Standard Movie Format
-  and an episode the format Sonarr would name it with: the Standard, Daily, or Anime Episode Format
-  by the series' type in Sonarr, and the Standard one for a series no Sonarr manages. A special of a
-  daily series and an anime episode with no absolute number take the Standard Episode Format, as in
-  Sonarr. A file that holds two or more episodes keeps its name when the Daily Episode Format would
-  name it by the first air date alone, because Sonarr would then count the other episodes as missing.
-  An empty format stands for the built-in one, and a file that is neither keeps its name.
-  Rename Title Folders, in the Advanced section and off at first, renames each title folder too
-  after its files, as Rename Title Folders from Template does, and Undo Rename then gives the files
-  their names back in the renamed folder, which keeps its new name, as Undo's confirmation says.
+  With neither a Template Preset nor a Filename Template, a movie takes the Standard Movie Format,
+  and an episode takes the format Sonarr would name it with, by the type of its series. An empty
+  format stands for the built-in one. Rename Title Folders, in the Advanced section and off at
+  first, renames each title folder too.
 - **Library — An episode title in a file name ends as in Sonarr.** Rename from Template writes
-  `{Episode Title}` and `{Episode CleanTitle}` without the dots, question marks, and spaces at the end
-  of the title, so `Let it R.I.P.` becomes `Let it R.I.P` and `Who?` becomes `Who`, where it kept the
-  dot and wrote `Who!` before. A file of two or more episodes gets their titles as Sonarr writes them
-  too: joined with " + " in `{Episode Title}` and with `and` in `{Episode CleanTitle}`, without part
-  endings such as `(1)`, and with a title that comes up again written once. A length such as
-  `{Episode Title:40}` keeps the first and the last title. Split Multi-Episode Files ends the titles
-  of its new files the same way, and reads the titles in a name at each " + ". A token written all in
-  capitals or all in lowercase, such as `{EPISODE TITLE}`, changes accented, Greek, and Cyrillic
-  letters too, so `Café` becomes `CAFÉ` and not `CAFé`. Files you named before get the new name the
-  next time you rename them.
+  `{Episode Title}` without the dots, question marks, and spaces at the end of the title, so `Who?`
+  becomes `Who`, where it wrote `Who!` before. A file of two or more episodes gets their titles
+  joined as Sonarr joins them. Files you named before get the new name the next time you rename
+  them.
 - **Library — A clean title in a file name has plain letters, as Sonarr 5 and Radarr write it.**
-  `{Episode CleanTitle}`, `{Series CleanTitle}`, `{Movie CleanTitle}`, and every other token with "Clean"
-  in its name write `Cafe` for "Café" and `Strasse` for "Straße". Rename from Template kept such letters
-  before, so it would have given them back to files that Sonarr or Radarr had named without them. In a
-  library that Sonarr 4 manages, the clean titles keep the letters, because Sonarr 4 does. The other
-  title tokens keep them too. `{Series CleanTitleYear}` and `{Series CleanTitleTheYear}` now write the
-  year without parentheses, as `The Show 2015`, which is how Sonarr writes it. A length in a token, such
-  as `{Movie CleanTitle:50}`, now cuts a title with accented, Greek, or Japanese letters at the place
-  where Sonarr and Radarr cut it.
+  `{Episode CleanTitle}`, `{Series CleanTitle}`, `{Movie CleanTitle}`, and the other tokens with
+  "Clean" in their name write `Cafe` for "Café". Rename from Template kept such letters before, so
+  it gave them back to files that Sonarr or Radarr had named without them. In a library that Sonarr
+  4 manages, the clean titles keep the letters, because Sonarr 4 does.
 - **Connections — Add Titles Back to Media Manager gives a series the type it had.** A daily series
-  came back to Sonarr as Standard, and an anime series came back as Anime only when its genres
-  included Anime. A series now comes back as the Standard, Daily, or Anime series it was. Only a
-  series whose type Tabularr never read still goes by its genres.
+  came back to Sonarr as Standard, and an anime series only sometimes as Anime. A series now comes
+  back as the Standard, Daily, or Anime series it was.
 - **Library — The version tag and Long Name Handling follow the format of each series' type.** An
-  episode of a daily or anime series gets its version tag where the Daily or Anime Episode Format holds
-  Custom Formats, and a long name of it is shortened by that format, where both followed the Standard
-  Episode Format before. Tabularr reads the type of each series from Sonarr by itself, and the first
-  Prune History and Logs after the update reads the types of the series you already have.
+  episode of a daily or anime series gets its version tag, and a long name of it is shortened, by
+  the Daily or Anime Episode Format, where both followed the Standard one before. The first Prune
+  History and Logs after the update reads the types of the series you already have.
 - **Tasks — A task that counts in its own words reads its result as a sentence.** The closing line
-  of a run names what it counts in its first count, as "Completed: 4 title folders checked, 4
-  changed." in place of "Completed: of 4 title folders, 4 were checked and 4 changed.", and a Task
-  Dashboard row that shows only such counts names them too, as "1,100 title folders blocked".
+  of a run reads "Completed: 4 title folders checked, 4 changed." in place of "Completed: of 4 title
+  folders, 4 were checked and 4 changed.".
 - **Library — The TMDB links of the episodes Sonarr manages arrive over the first days after the
-  update.** Each daily refresh of TMDB asks the links of the series that have none yet, up to half an
-  hour of requests a day, rather than waiting until each series is fetched again months later. A new
-  series gets its links when it is first filled, as before.
+  update.** Each daily refresh of TMDB asks for the links of the series that have none yet, rather
+  than waiting until each series is fetched again months later.
 - **Tasks — The Task Monitor lists one row for each season or title of a task that works on whole
-  seasons or titles.** Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask
-  Connections to Rescan, Delete Title, Lock and Unlock Titles and Summaries in Media Servers, Write
-  and Remove .plexmatch Files, and Write Artwork Files list one row for each series or movie, and the
-  five Find Mixed tasks one row for each season. The Find Mixed tasks put an episode that sits outside
-  a season folder in the season your library places it in, beside that season's folder when there is
-  one, so they no longer compare every such episode of a series as one season. A row is named by the
-  folder, or by the show and its season, takes the outcome of its worst file, and counts the mix of its files, as "19 renamed, 1
-  failed". It opens to list its files, each with its own result, and no file says that another
-  file's row holds its title any more. Search finds a row by its name or by a file's name, and Retry
-  runs the task again on every file of the series or season. The chips, the progress bar, the Task
-  Dashboard, and the task results list count these runs in their seasons or titles, as "12 title
-  folders renamed", and a canceled run names the seasons or titles it never reached. Runs from before this version keep listing their files. A chip with no
-  rows is hidden in every window size, except All and the chip being viewed. The `/api/v1` job adds
-  `unit`, which says whether a run reports by file, season, or title, and `unitCounts`, its counts of
-  seasons or titles, and `counts` stays a count of files.
-- **UI — Jellyfin and Emby tags are called Tags in the Media Table.** The column and the filter of
-  the tags on a Jellyfin or Emby title use the server's own word, Tags, and Plex's keep Labels. A
-  column a preset saved as Labels shows the new name.
+  seasons or titles.** Tasks that work on whole titles, such as Rename Title Folders to Match Media
+  Manager, list one row for each series or movie, and the Find Mixed tasks list one row for each
+  season. A row takes the outcome of its worst file and opens to list its files, and Retry runs the
+  task again on the whole title or season. The counts on the Tasks page are of titles or seasons
+  too, as "12 title folders renamed". The `/api/v1` job adds `unit` and `unitCounts`, and `counts`
+  stays a count of files.
+- **UI — Jellyfin and Emby tags are called Tags in the Media Table.** The column and the filter use
+  the servers' own word, Tags, and Plex's keep Labels.
 - **UI — The Tags page counts the links of a connection whose sync is Off.** The connection's entry
-  in the left column shows how many tags are linked to it, as it does for Review and Automatic, and
-  a gray dot that says Sync off marks it, in place of the word Off where the count was.
-- **UI — The update reminder's link reads Read the Release Notes.** The link of the reminder that a
-  newer Tabularr is available no longer names the website, because its tooltip already says which
-  site opens in a new tab. A release with no notes still links Read the Changelog.
-- **UI — The Latest Release row of the Updates section says Update available.** The badge beside a
-  newer version reads Update available, as the reminder in the Health section does, in place of
-  Newer than this installation.
-- **UI — The Health section's reminders are shorter and have more room.** The reminders that no
-  password is set and that a newer Tabularr is available say in two sentences what to know and do,
-  and the line under the Health heading no longer explains dismissals. Every row of the Health list
-  has twice the space above and below its text.
-- **Settings — The links and the close buttons of the Health list stand apart from the sentences.**
-  A link such as Open Library stood close to the end of the sentence beside it and to the button that
-  closes the row. Each now has clear space on both sides, and the links of all rows still start in one
-  column.
-- **UI — Five more Health warnings are shorter.** The warnings about a library or a data folder
-  Tabularr cannot write to, a relay on this computer, an icon that could not be loaded, and the
-  Linux watch limit say in two or three sentences what happened and what to do.
-  Each still names the folder or library, the command to run, and the page to open, and says when
-  Tabularr needs a restart.
+  in the left column shows how many tags are linked to it, and a gray dot marks that its sync is
+  off, in place of the word Off.
+- **UI — The Health section's reminders and warnings are shorter and have more room.** They say in
+  two or three sentences what happened and what to do, with clear space around each link and button.
+  The reminder that a newer Tabularr is available links Read the Release Notes, and the Updates
+  section says Update available beside the newer version.
 - **Performance — People Count and Distinct Role Count answer at once on a large library.** A filter
   or a sort by one of them counted the people of every file again for each page. Tabularr now counts
-  them once after the library changes, so on a computer with two processor cores and about 690,000
-  files, a filter that took 3.6 seconds takes 0.6 seconds the first time and a few milliseconds
-  after that.
+  them once after the library changes, so on a large library a filter that took 3.6 seconds takes a
+  few milliseconds after the first time.
 - **Performance — The web server uses about 70 MB less memory on a large library.** While Library
-  Cache Size on the Database settings page is Automatic, each Tabularr process keeps up to 16 MB of
-  database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
-  longer keeps the comments of Tabularr's code in memory. A Library Cache Size you typed stays as
-  it is.
-- **Performance — A web worker that restarts no longer repeats the start's database work.** When
-  Release Idle Memory restarts a web worker, the worker skips the presets, the task list, and the
-  task presets that the first worker of the start already brought up to date, so the pages the
-  other workers serve meanwhile no longer wait behind it. Each start of Tabularr, each update, and
-  each restore still does all of it.
+  Cache Size on the Database settings page is Automatic, each Tabularr process keeps less of the
+  database in memory, and pages open as fast as before. A Library Cache Size you typed stays as it
+  is.
 - **Processing — Tasks that keep or work on English tracks also keep `enm`, which some releases tag
-  English tracks with.** `enm` is the code of Middle English, and Tabularr never reads it as English,
-  so a track keeps its `enm` tag and is named Middle English wherever Tabularr names a language, as
-  Middle English enm in a task's list of languages. Remove Subtitles in Other Languages and Remove
-  Audio in Other Languages keep `en`, `enm`, and `mul` by default, Subtitle Languages to Clean is
-  `en`, `enm`, and `und`, and Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, Extract
-  Subtitles, and Trim Embedded Subtitles to Video Duration work on `en` and `enm`. Fix Subtitle
-  Files and Fix Embedded Subtitles give an `enm` subtitle the English repairs. The Edit Tracks
-  templates that keep or order English list `enm` beside `en`, Edit Tracks reads `enm` as a language
-  of its own, and a preset that is an unchanged copy of one of those templates takes its new form. A
-  subtitle that a cleaning task leaves because its language is outside Subtitle Languages to Clean
-  is named Middle English in the run's results when its file name or track says `enm`.
+  English tracks with.** `enm` is the code of Middle English, and some releases tag English tracks
+  with it. The tasks that keep, clean, convert, or extract English tracks now include it by default,
+  and Fix Subtitle Files and Fix Embedded Subtitles give such a subtitle the English repairs. The
+  track keeps its tag and is named Middle English wherever Tabularr names a language.
 
 ### Fixed
 
-- **Tasks — A file the time limit stopped is left for the next run, not failed.** When a run's
-  *Time Limit Per Run* passed while a file was in work, such as a checksum read of a large file, the
-  file was marked failed with "Stopped after 8 seconds, the time limit per run." and logged as an
-  error, which made an Events page error. It now reads "Stopped at the time limit per run", is
-  logged at Info, and counts with the files the run did not reach. A file that fails for any other
-  reason, or that *Time Limit Per File* stopped, still fails.
-- **Tasks — Run Info names a TMDB episode group the media server no longer lists.** A Set Episode
-  Order run's series read, for example, "Black Clover: TMDB Episode Group" when Tabularr kept a read
-  of the series that no longer lists the group, though it holds the group's name. It now reads
-  "Black Clover: TMDB Arcs".
-- **Processing — A MOV that a subtitle task skips for its languages leaves nothing in the trash.**
-  Clean Embedded Subtitles on a MOV holding a language QuickTime cannot hold, such as Filipino, kept
-  the original and cleaned copies of its subtitle track in the trash although it left the video as
-  it was. Those copies are now taken back, in every subtitle task that takes tracks out before it
-  writes them back.
-- **Processing — A MOV whose video track says und is no longer refused by every subtitle rewrite.**
-  FFmpeg writes `und` in a MOV as no language, and the check of the rewritten file then failed with
-  "track 0 has language  where the plan has und", so Clean Embedded Subtitles and the other subtitle
-  tasks failed every such MOV. In a MOV or an MP4 no language now counts as `und`.
-- **UI — Picture-in-Picture of the video player no longer opens unstyled.** Shaka's `p` key and the
-  browser's media controls opened the player in a Picture-in-Picture window whose styles the page's
-  security policy refused, so the console logged two errors and the window's player was drawn
-  without the app's styles. Picture-in-Picture now uses the video's own window.
-- **Tasks — Trim at the Joins keeps a stretch that starts after the joined file's last keyframe.**
-  With Exact Cuts off, a stretch kept that starts after the last keyframe now starts on that
-  keyframe, which keeps a little more, because a copy can only start on a keyframe and none follows
-  the mark. The run used to fail its own length check and leave the join as it was, or, when the
-  stretch was shorter than its tolerance, leave the stretch out. A stretch kept that ends after the
-  last keyframe runs on to the end of the file, and the joined file's row says which stretch moved.
-- **UI — The timeline dialog's preview shows the first picture of the part.** In Adjust Cuts, Choose
-  Where to Cut, and Trim at the Joins, the preview at a cut showed the frame before the part's first,
-  because the browser shows the frame that holds the time it is sent to and counts from the start of
-  the file, while the dialog counts from the start of the video, as in an MP4 whose video starts 21
-  milliseconds after its sound. It now goes to the first frame at or after the time, counted from the
-  start of the video.
-- **UI — The name of a black screen stands beside the cut on the stretch strip.** A cut inside a black
-  screen, as the split puts it by default, ran its line through the "Black Screen" written in the box.
-  The name now takes the wider side of the box, on one line or two as that side has room.
-
-- **Tasks — A Stop pressed after a run's last file no longer leaves its Process files step
-  unended.** A run that works on its files a page at a time asked once more whether Stop was pressed
-  after its last file, so a Stop pressed as the run finished showed Process files as stopped, as for a
-  run that did not reach every file. The run now asks only before a page it would still work on, so
-  such a run keeps the check mark over Process files.
-- **UI — A portrait video fits the video player's window with nothing to scroll.** In a window as
-  narrow as a portrait picture, the Audio and Subs lists wrap to a second row, which the player's
-  window did not count once it reached its largest height, so the picture ran past the bottom of the
-  browser window and a scroll bar appeared beside it. The window now counts the second row, so the
-  whole picture shows.
-- **Tasks — A canceled run whose every file was skipped counts the files it went through.** Cancel
-  ends a task worker by its signal, which writes the tally the run held, but a skipped file never
-  handed its count on, so Check Files Against Checksums over files with no checksum, canceled after
-  thousands of files, read "Canceled before any file was checked." It now reads, for example,
-  "Canceled after going through 16,450 files, before any file was checked."
-- **Tasks — A run stopped at its time limit no longer checks off its Process files step.** Such a run
-  showed a check mark over Process files and Finish, although it did not reach every file. The step
-  now stays unended, which the Task Monitor shows as failed, as the run is, and Finish shows as not
-  reached, for every task that works on files.
-- **Connections — A short release sample beside an episode no media manager lists no longer costs the
-  episode its .plexmatch line.** A sample such as `Show.S02E01.sample.mkv` of 5 minutes or less,
-  beside a longer file of its episode, made the episode one to review where Sonarr listed neither,
-  so Write .plexmatch Files gave neither file a line and Plex placed the episode by its file name. The
-  sample is now no copy of the episode, so the episode keeps its line and the sample gets none. A
-  sample whose length MediaInfo has not read yet is still counted as a video of its episode, and
-  the episode matches are built again after the update.
-- **Tasks — A file waiting in Staged Files and a copy in the trash open as the file they are.** Edit
-  Cues opens a staged SRT, ASS, SSA, or WebVTT file, where it said "The subtitle must be an SRT, ASS,
-  SSA, or WebVTT file.", because a file that waits ends in `.tabularr-part` after its own extension.
-  Every place that reads what a file is, for its format, its player, its preview, its icon, and its
-  category, reads the extension before that ending and before the `.trashed` of a trash copy.
-- **Tasks — A subtitle task skips a MOV whose rewrite would lose a language, and says why.** When a
-  MOV holds a track in a language QuickTime's own list does not hold, such as Filipino, a dry run of
-  a task that cleans, fixes, retimes, edits, converts, or adds the subtitle tracks inside it said the
-  file would change, and the real run wrote the whole copy and then failed. Both now skip the file with
-  "A MOV file cannot hold the language code "fil". Convert this video to MKV first", and the file
-  stays as it was.
-- **Tasks — A MOV skipped for its language adds no error to the Events page.** The skip is logged as
-  information at every step that reports it, as it is in a dry run, and a failure for any other reason
-  keeps its level.
-
-- **Library — A step of a library scan whose source could not check every title or file ends with
-  errors.** When Read MediaInfo could not read some files, or Sonarr, Radarr, Lidarr, a media server,
-  or a metadata provider could not be read for some titles or stopped answering, the step's row in the
-  Task Monitor showed the check mark. It now shows the warning sign of a step done with errors, on
-  a plain scan and on a recheck alike.
-- **Tasks — Update Library Statistics keeps a library's figures when it cannot read them.** A read of
-  a library's statistics that failed was saved as if the library held nothing, so the Media page
-  showed its files and titles as zero, and the run ended with the check mark. The library now keeps
-  the figures it had, its step ends with errors, and the run ends with errors and names the library.
-- **Tasks — Sync Title Tags' Record connected tags ends with errors when a media server could not be
-  read.** The first read of a media server since the update that failed waits for the next run, and
-  the step showed the check mark while it waited.
-- **Docs — A task's page in the website's search shows the page's own words.** A result for a task
-  found by one of its search terms, such as OCR, ended its text with those terms.
-- **Tasks — A task's line says what it does when it starts long work.** A line written within a few
-  tenths of a second of the line before waited for the next one, so the Task Dashboard kept showing
-  the work before, such as "Compacted search indexes." while Optimize Databases vacuumed the main
-  database, until the long work reported again. Each line that starts work which reports nothing for
-  a while, in the system tasks, the library scan's steps, the media server and Lidarr reads, and the
-  metadata refresh, is now written at once.
-- **Tasks — A canceled run shows its Process files step stopped.** A run of a task worker that was
-  canceled between two groups of files showed a check mark over Process files, although the run did
-  not reach every file. The step now stays unended, which the Task Monitor shows as stopped, as it
-  does for a run canceled in a console.
-- **Tasks — A release sample beside an episode no longer costs the episode its .plexmatch
-  line.** A sample such as `Naruto.Shippuden.S02E01.sample.mkv` beside the episode's file made the
-  episode one to review, so Write .plexmatch Files gave neither file a line and Plex placed the
-  episode by its file name. Where Sonarr lists the episode's file and not the sample, the sample is
-  no second video of the episode, so the episode keeps its line and the sample gets none. The episode
-  maps are built again after the update.
+- **Tasks — A file the time limit stopped is left for the next run, not failed.** When a run's Time
+  Limit Per Run passed while a file was in work, the file was marked failed, which made an error on
+  the Events page. It now reads "Stopped at the time limit per run" and counts with the files the
+  run did not reach.
+- **UI — Picture-in-Picture of the video player no longer opens unstyled.** The `p` key and the
+  browser's media controls opened the player in a window without its styles. Picture-in-Picture now
+  uses the video's own window.
+- **Tasks — Update Library Statistics keeps a library's figures when it cannot read them.** When the
+  read of a library's statistics failed, the Media page showed its files and titles as zero. The
+  library now keeps the figures it had, and the run ends with errors and names the library.
+- **Tasks — A task's line says what it does when it starts long work.** The Task Dashboard could
+  keep showing the work before while a long piece of work ran. The line that names long work is now
+  written at once.
+- **Connections — A release sample beside an episode no longer costs the episode its .plexmatch
+  line.** A sample such as `Show.S02E01.sample.mkv` beside the episode's file made the episode one
+  to review, so Write .plexmatch Files gave neither file a line and Plex placed the episode by its
+  file name. The sample is now no copy of the episode, so the episode keeps its line.
 - **Library — A file that a task adds while a library scan of its folder runs is listed once.** A
-  library scan decides that a file is new when it walks the folder and adds the file later, and Write
-  .plexmatch Files adds every file of a series that Sonarr just imported while the folder watcher's
-  scan of the same folder may run, so the same file could be listed twice. Whichever adds the file
-  second now finds it listed and adds nothing.
-- **Tasks — Accept of Convert Image-Based Subtitles to SRT Files keeps the subtitles when it cannot
-  finish.** Accept now puts the SRT files beside the video before the video loses its image-based
-  tracks, and a file waiting in Staged Files that Accept cannot place, such as an SRT file or a cover,
-  stays there with any correction you made, so accepting the row again finishes it. Before, an Accept
-  that stopped or failed between the two left the video without its image-based tracks and without
-  the SRT files, and the row could only be rejected.
-- **Tasks — Split Multi-Episode Files keeps every language of a MOV file's parts, or skips the file.**
-  A part of a MOV that held a track in a language QuickTime's own table lacks, such as Filipino, lost
-  that track's language without a word. The split now skips such a file with the reason, in a dry run
-  too, as the other tasks that write a MOV again do.
-- **Tasks — A dry run over a MOV file says the file would be skipped when the real run would skip
-  it.** When a MOV holds a track whose language QuickTime's own table lacks, such as Filipino, a dry
-  run of a task that writes the MOV again, such as Remove Audio in Other Languages, now skips it with
-  the reason the real run gives, rather than saying it would change the file.
-- **Connections — Get Recent Changes from Metadata Providers no longer fetches the whole
-  library again after a day TMDB listed too many changes.** Each day of TMDB's changes is read once,
-  for that day alone, where each read also took in the next day, and every page TMDB serves is read,
-  up to 1,000 a day. On a day TMDB lists more than it serves, as 1,704 pages of movie changes on
-  December 20, 2026, each movie is asked whether it changed that day, one request a movie, and only
-  the movies that did are fetched again, where before every movie and series fetched before that day
-  was fetched again. A day TheTVDB cannot list in full fetches again only the titles of its own kind.
-  While a run checks titles, its line on the Task Dashboard says what it does and how many it has
-  asked, such as "Checking 0 of 43 movies for Dec 20, 2026", and the task log keeps one
-  warning that says why, with the day's number of pages.
+  task that adds a file while the folder watcher scans the same folder could make the library list
+  the file twice. Whichever comes second now finds it listed and adds nothing.
+- **Connections — Get Recent Changes from Metadata Providers no longer fetches the whole library
+  again after a day TMDB listed too many changes.** On a day TMDB lists more changes than it serves,
+  as it did on December 20, 2026, every movie and series fetched before that day was fetched again.
+  Now only your movies are fetched again, once, and each series is asked whether it changed, so only
+  the ones that did are fetched. A day TheTVDB cannot list in full fetches again only the titles of
+  its own kind.
 - **Tasks — The task log viewer no longer reads "Last line 3 h ago" while a run works.** It now says
-  how long ago the run was last active, by the newest line the run logged, debug lines included, or
-  the newest change to its line on the Task Dashboard, so a run that writes only debug lines no
-  longer looks stuck, and a run that did nothing for a long time still says so.
-- **Tasks — Cancel keeps the results of a run you started in a console on Windows.** Cancel on the
-  page of a run started with `bin/run.php` in a console ended the run at once on Windows, so the
-  results of the files it had finished and not yet written were lost. Such a run now reads the cancel
-  between two groups of files, writes what it holds, and ends canceled, as after a Ctrl+C, and Cancel
-  waits for it before it ends the process.
-- **Tasks — A step whose work failed in part no longer shows a check mark.** Process Files of every
-  file task showed the check mark when files of the run failed, and so did Sync Title Tags' Auto
-  Tagging, Send queued changes, Read connected tags, and Send remaining changes when a rule, a send,
-  or a connection failed, and Update Library Statistics' step of a library whose figures were not
-  saved. Each now ends done with errors, with its count saying how much of its work held.
-- **Tasks — A Ctrl+C of a run in a console prints no notices of the query checker.** The sweep that
-  marks the files a canceled run did not reach read the rows of every run, and the query checker
-  printed three notices about it in the console before the run ended. It now reads only the run's own
-  rows.
-
-- **Tasks — Write .plexmatch Files writes a line for every file of a new series before Plex adds it.**
-  Sonarr imports the files of a series one at a time and starts the import trigger's run for each, so
-  the first run knew only the first file, and Plex added the others by their file names at the library
-  scan that run asked for, and kept them there. A run for a series that Plex does not list yet now reads
-  every video already in the series folder first, so its file holds every line before Plex adds the
-  series.
-- **Tasks — A step whose work failed in part no longer shows a check mark.** Restore Watch History
-  showed its Restore marks step done, with a check mark and every mark counted, when the server kept
-  none of the marks. Such a step now reads done with errors under a warning sign, and its count says
-  how many marks the server kept.
-- **UI — A video played from the file's own address goes to the time asked while it loaded.**
-  Shaka put such a video back at the time it opened at once its first picture showed, so a seek made
-  while it loaded was lost, and a player that waits paused, as the timeline dialog's preview does,
-  now loads the picture it opens on rather than only the file's header.
-- **Tasks — Copy Files of whole folders no longer holds its plan whole.** The Copy Files dialog
-  built the plan of a copy of whole folders in the request, and the run held it whole while it
-  worked. The dialog now writes the plan a page at a time, and the run reads it a page at a time.
-- **Tasks — Retry Failed, Retry Blocked, Retry Deferred, and Run for Real of a large run no longer
-  read its whole plan.** Each takes the files it runs again from the run's own list a page at a
-  time, so a retry of some files of a move of many folders holds the same memory whatever the size
-  of the move.
-- **Tasks — Undo of a stopped Rename Files run knows every file it renamed.** Rename Files wrote
-  each rename down for Undo after it made it, with a disk sync for each file. It now writes the
-  renames of its next 64 files down before it makes them, each file's subtitles first, with one
-  sync for the batch, so Undo of a run that stopped in the middle gives every file it renamed its
-  old name back.
-- **Tasks — Finish Stopped Renames gives a file a stopped case-only rename left behind its new
-  name.** A rename that changes only the letter case, on a disk or share that tells no letter case
-  apart, passes through a temporary name ending in `.case-rename-in-progress`, and a run that
-  stopped between the two steps left the file under that name, where no app found it. Finish
-  Stopped Renames now gives it its new name.
-- **Connections — Plex lists the subtitles of a title whose folder a stopped run renamed.** When a
-  run stopped after it renamed a title folder whole, the background runner sent Plex the library
-  scan the run owed but set no folder times, so Plex did not read the subtitles in the folder again.
-  It now sets the folder times before that library scan, and where Allow Setting Folder Times is
-  off, it asks Plex for a metadata refresh of that one title once Plex lists it at its new folder.
-- **Tasks — On Windows a canceled task, a task stopped by a stop of the Tabularr service, and a task
-  stopped with Ctrl+C keep every file they finished.** A task writes the results of its quick files
-  in groups, and on Windows Cancel, a stop of the service, and Ctrl+C in a console ended it at once,
-  so the files it finished in its last moment lost their result, 69 of 4,369 files in one measured
-  stop of the service. Each now asks the task to write what it holds first, as on Linux and macOS,
-  and a task run from a console that Ctrl+C stops ends canceled, with the files it did not reach
-  marked so, as it does on Linux, rather than failed.
-- **Connections — A run that restores watch history series by series waits once for a server that keeps
-  no mark.** Write .plexmatch Files, Remove .plexmatch Files, Set Episode Order in Media Servers, and
-  Restore Watch History After Renames put the marks of each series back on their own, and each waited up
-  to a minute for a server that never kept the marks, about 100 minutes for 100 series. Once a run has
-  waited the whole minute on a server, its later series read their marks once more without the wait. A
-  server that takes marks late is still waited for.
-- **Tasks — A canceled Restore Watch History says what it wrote.** A restore you cancel while it waits for
-  the marks it wrote to show on the server now ends with a line such as "Canceled after 4 marks were
-  written. 4 were not seen on the server yet." on its row and in its monitor, where it kept its last
-  progress line. Read Missing MediaInfo, Read Detailed MediaInfo, Rebuild Episode Matches, and Rebuild File
-  Added Dates keep the closing line they end a canceled run with too.
-- **Connections — A joined file keeps the record of the part Sonarr shows.** Join Video Parts gave the
-  joined file the record of the first part Sonarr held any record of, so when you had imported a later
-  part for the episode, Sonarr's record of the earlier part, which is on no episode, won and the release
-  group and quality you set were lost. The joined file now takes the record of the part Sonarr shows on
-  the episode.
-
-- **Tasks — A canceled run's line on the Task Dashboard counts every file the run finished.** A run
-  stopped by Cancel, by its time limit, or by a stop it read without the signal could read
-  "Canceled after 4 files were checked." while its log and the Task Monitor said 5, because the line
-  counted the files of the run's last progress write. The run now writes its final count first.
-- **Tasks — The command that deletes Tabularr's data after a Linux removal can run again.** The
-  command that the removal of the .deb, the .rpm, or the Arch package prints deleted its own copy
-  on its first run, even when it left files you put in the data folder, so running it again after
-  you moved them out said "No such file or directory". It now stays until the data folder is gone.
+  how long ago the run was last active, so a run at work on a long file no longer looks stuck.
+- **Tasks — A step whose work failed in part, or was stopped, no longer shows a check mark.** A step
+  of a run or of a library scan showed the check mark when some of its files failed, when an app or
+  a media server could not be read, and when the run was canceled or reached its time limit. It now
+  shows the warning sign of a step done with errors, or shows that it stopped, and its count says
+  how much of its work was done.
+- **UI — A video played from the file's own address goes to the time asked while it loaded.** A seek
+  made while such a video loaded was lost, and the video started at the place it opened at.
+- **Tasks — Undo Rename gives back every file and subtitle that a stopped run renamed.** A run wrote
+  each rename down for Undo only after it made it, so Undo of a run that stopped in between left out
+  a file or a subtitle. Each file now goes into the list with its subtitles before it is renamed.
+- **Connections — A run that restores watch history series by series waits once for a server that
+  keeps no mark.** Write .plexmatch Files, Set Episode Order in Media Servers, and the other tasks
+  that put marks back waited up to a minute for each series on a server that never kept the marks,
+  about 100 minutes for 100 series. Once a run has waited the whole minute, it no longer waits for
+  its later series.
+- **Tasks — A canceled Restore Watch History says what it wrote.** A restore you cancel now ends
+  with a line such as "Canceled after 4 marks were written. 4 were not seen on the server yet."
 - **UI — Edit Tracks keeps checking a file while a track's language is one Tabularr does not know.**
-  A language such as "frzu" made the dialog say its issue checks were unavailable. The dialog now
-  names the unknown language as a problem of that track and keeps its other checks.
+  One unknown language made the dialog say that its checks were unavailable. The dialog now names
+  that language as a problem of its track and keeps its other checks.
 - **Tasks — Find Unrecorded Trash Files records or deletes at least one file before its time limit
-  stops it.** A run whose time limit passed while it looked through a large trash stopped before its
-  first file at every run, so a limit shorter than that look recorded nothing.
-- **Diagnostics — A log line that refers back to a count of 1 reads in the singular.** Lines such as
-  "1 changed file waits on a library ..., so they are not read" now say "it", "its", and "this" for
-  a count of 1, as their verbs already did.
-- **Tasks — A move of whole folders no longer holds its plan whole, so its memory stays the same
-  whatever the number of files.** The Move to Folder dialog built the plan of a move of whole folders
-  in the request, so a move of 200,000 videos and 20,000 subtitles ran out of memory before it
-  started on a server with 1 GB, and the run and its Undo held the whole plan while they worked, so
-  Linux ended the Undo's run. The dialog now writes the plan a page at a time, and the run and its
-  Undo read it a page at a time. The run of such a move lists the folders it moves rather than every
-  file in them, on the Task Monitor's *Scope* too.
+  stops it.** In a large trash, a short time limit passed before the first file at every run, so
+  nothing was ever recorded.
+- **Tasks — Moves and copies of many files no longer run out of memory.** A move of 200,000 files
+  could run out of memory before it started on a server with 1 GB, because the dialog and the run
+  held its whole plan. Both now work through the plan a page at a time, and so do Copy Files, a
+  retry, and Run for Real, so the memory stays the same whatever the number of files.
 - **Connections — The background runner no longer waits on a share that stopped answering after a
-  stopped move.** When a move into a share was stopped, the background runner removed the run's
-  unfinished file and read the share's folders to work out what the run still owed the media
-  servers, Sonarr, and Radarr, and on a hard NFS mount that stopped answering it waited there, so
-  no schedule ran and no folder was watched until the share came back. It now asks the share from a
-  separate process, as a page does, and leaves that run for later while the share stays silent.
-- **Tasks — The background runner keeps running beside a large move.** It read the whole list of
-  files of a running move each time it started, so beside a move of 200,000 files it ran out of its
-  memory at every start, and no schedule ran and no folder was watched while the move lasted. It now
-  reads the list a file at a time.
-- **Deploy — A commit builds for Windows and the Mac after FrankenPHP rebuilt its release.** FrankenPHP
-  rebuilds its newest release each night under the same tag, so the runtime a commit pins could be
-  found nowhere once its file was replaced and no release of Tabularr carried it yet, and the Windows
-  installer build and the macOS build stopped. tabularr.com now keeps the Windows zip and the macOS
-  runtime of every pin, and both builds download the pinned file from it after FrankenPHP's release and
-  before Tabularr's own, so every commit builds whether or not a release was cut.
-- **Deploy — Setup shows the checkbox that deletes your data whole.** When Setup runs on an installed
-  Tabularr, the checkbox under Remove wrapped to a second line that the list cut off, so the first
-  click on it only scrolled the list. The list is now as tall as its rows, so one click checks the
-  box, and Setup says "Tabularr was removed." as the uninstaller does.
-- **Deploy — THIRD-PARTY-NOTICES.txt carries Mercure's and Vulcain's COPYRIGHT files.** Each holds a
-  statement under section 7(b) of the AGPL that every copy keeps, and Mercure's adds its library
-  exception, so the file now prints both whole beside the license text of their Go modules.
-- **Library — A file that Rename from Template named is no longer said to be named for another episode.** In a
-  series no media manager manages, Rename from Template writes the episode title Tabularr shows, which can be
-  TVDB's while TMDB numbers the series. The card's notice, such as "3 files are named for other episodes than
-  the ones Tabularr has them on.", and Reorder Files compared each file name with TMDB's title alone, so they
-  counted the files the rename had just named right. Both now count a file only where its name gives neither
-  title, and they never disagree.
-- **Library — A subtitle in a work folder is checked against its video.** A subtitle beside its video in
-  a work folder, the folder Tabularr keeps for a task run outside every library, was never linked to the
-  video, so New Subtitles showed "Video not measured" and "Audio not checked" for it, and a check
-  against the audio did nothing. It now finds its video by its name, as a subtitle in a library does,
-  whether the two are in a folder of their own or kept loose in the work folder.
-- **Tasks — The Undo of a rename asks the media servers what the rename asked.** Rename from Template,
-  Rename Files, and Rename to Episode Order did not write down whether they asked connections to
-  rescan when the run took that choice from Settings, so their Undo asked no server, and Plex went on
-  listing the names the rename gave. Each run now writes down whether it asked, and its Undo asks the
-  same servers.
-- **Tasks — Undo Rename finds the files of a run stopped before it renamed their title folder.** Rename from
-  Template and Shorten Long Paths for Windows write a title folder's new name down before they rename the
-  folder, and a run stopped in between left that name in its list for up to a minute, so an Undo Rename
-  started then looked for the files in a folder that did not exist and left them with their new names. Undo
-  now follows only the folder renames the disk shows were made.
-- **Tasks — Undo gives back every subtitle a stopped rename moved.** Rename Files, Undo Rename, Rename
-  to Episode Order, a trade of names between files, and the subtitles that Sonarr or Radarr renames for
-  Rename Files in Media Manager wrote each subtitle into the list for Undo only after its video moved,
-  so a run stopped in between left the subtitle out. Each subtitle now goes into the list with its
-  video, before the video moves.
-- **Library — A new copy of an episode no longer takes over the history of a file that is still there.**
-  When a library scan found a new copy of an episode while it could not open the folder of another
-  copy, it read that copy as deleted and listed the new copy as its next version in File History, so
-  two files that both exist shared one history. A copy outside every library or in a work folder was
-  read the same way during the scan. The scan now keeps the history of a copy it could not reach with
-  that copy, and gives the new copy a history of its own.
-- **Tasks — A canceled run lists the files of a season it did not reach as not reached.** When you
-  canceled a run that works a season or a title at a time while it worked on one, the files of that
-  season after the one in work read as checked with nothing to change and counted as checked, and a
-  later run with Skip Processed Files on left them out. Now they read "Not reached before the run was
-  canceled", as the files of the seasons the run never started do, and a later run checks them.
-- **Tasks — Embed Subtitles and Edit Tracks name the languages they looked for.** A video with no
-  subtitle file in the languages asked for read "No subtitle file beside the video is named for en,
-  und", and now reads "... is named for English or undetermined", and a Default Track language with
-  no two-letter code, such as Middle English, is named in the note that says no track is in it.
-- **Tasks — Undo gives back the name of a subtitle that a stopped rename gave a new one.** A rename or
-  a move wrote each subtitle that followed a video into its list for Undo only after the video's step
-  ended, so a run stopped in between left the subtitle out. Where Replace Special Characters in Filenames
-  had cleaned the subtitle's own ending too, Finish Stopped Renames could not find it, its library row
-  waited for the next library scan, and Undo did not give it its old name. Each subtitle now goes into
-  the list with its video, before the video moves.
-- **Connections — A canceled move tells the media servers, Sonarr, and Radarr what it moved.** When a
-  run that moves or renames files was canceled or stopped, Plex, Jellyfin, Emby, Sonarr, and Radarr
-  were told nothing about the files it had already moved, so a media server went on listing them at
-  their old place. Tabularr now writes down each title folder before it moves a file, and after the
-  run ends it sends the same library scans of those folders that the finished run would have sent,
-  and asks Sonarr or Radarr to rescan each title it moved files into. A run that asks no connection
-  to rescan sends nothing.
-- **Connections — A canceled run tells the apps about a series it changed but did not finish.** A run
-  that changes files in place, such as a conversion or Fix Subtitle Files, asks Sonarr, Radarr, and the
-  media servers to rescan a series only once it is done with all of its files, so a run canceled or
-  stopped between two seasons of a series asked nothing about the season it had changed. Tabularr now
-  sends each app the library scan of that series' folder that the finished run would have sent, under
-  each connection's Scan Requests, and asks nothing about a series the run changed nothing in.
-- **Library — A move into a work folder deleted from the disk is no longer refused.** A work folder
-  that was deleted while the folder it was in still opened and held other folders or files counted
-  as a drive that stopped answering, so a move into it was refused with "Cannot continue: the drive
-  that holds these destinations is not answering". It now counts as gone, and the move makes its
-  folders again. A work folder that still holds files Tabularr lists, one whose nearest folder that
-  is there is empty, as the mount point of a network share that is not mounted is, or one whose
-  drive truly stops answering, is still treated as a drive that does not answer, so a move never
-  copies its files onto the computer's own disk under the mount point of a share.
-- **Processing — A DVB track that FFmpeg wrote at 8 bits a pixel is read.** Convert Embedded
-  Image-Based Subtitles to SRT Files read no line from a DVB subtitle track that FFmpeg 7.0 or older
-  had made from a picture subtitle with more than 16 colors, because FFmpeg ends each line of such a
-  picture in a way the DVB standard does not. It now reads every line.
-- **Processing — The lines of a DVB track keep their times.** When the track's first times came just
-  before its start, as in a track FFmpeg made, every line after them was timed 26.5 hours late in the
-  SRT file. Each line now keeps the time the track gives it.
-- **Processing — The word No that OCR misreads gets its comma.** Where Tesseract reads `- No,` or
-  `- No.` as `= \[e}`, the repair wrote `No.` before every word. It now writes `No,` before a word in
-  lower case and for a closing bracket at the end of the line, and keeps an exclamation or a question
-  mark that follows, in Convert Embedded Image-Based Subtitles to SRT Files and in Repair Text Errors
-  of Fix Subtitle Files.
-- **Library — A new database keeps every library and connection from the copy.** After *Start New
-  Database*, or when the database was damaged or lost, the first start takes your libraries and
-  connections from `libraries-and-connections.json`. Because the web server and the background
-  runner start together, more than one of them could take the copy at once. And when
-  `config.json` still came from an older version, the start could write the copy again from the
-  empty database before it took it, so the new database held no library and no connection, and the
-  copy was empty too. Now one process takes the copy while the others wait, and a start never writes
-  the copy from a database that holds nothing.
-- **Deploy — Deleting your data on Windows leaves no folder of a subtitle upload.** When you had
-  uploaded subtitle files in Edit Subtitles, the uninstaller's deletion left the folder the upload
-  waited in, with the empty `.ignore` file in it, and so kept `C:\ProgramData\Tabularr`.
+  stopped move.** After a stopped move, no schedule ran and no folder was watched until the share
+  came back. Tabularr now leaves that run for later while the share stays silent.
+- **Deploy — A commit builds for Windows and the Mac after FrankenPHP rebuilt its release.**
+  FrankenPHP replaces the files of its newest release each night, so a build of an older commit
+  could no longer find the runtime it needs. tabularr.com now keeps those files, and the builds
+  download them from there.
+- **Deploy — Setup shows the checkbox that deletes your data whole.** On an installed Tabularr, the
+  checkbox under Remove wrapped to a second line that the list cut off. It is now shown whole, and
+  one click checks it.
+- **Deploy — THIRD-PARTY-NOTICES.txt carries Mercure's and Vulcain's COPYRIGHT files.** The file now
+  prints both whole beside the license text of their modules.
+- **Library — A subtitle in a work folder is checked against its video.** New Subtitles showed
+  "Video not measured" and "Audio not checked" for a subtitle beside its video in a work folder, and
+  a check against the audio did nothing. The subtitle now finds its video by its name, as in a
+  library.
+- **Tasks — The Undo of a rename asks the media servers what the rename asked.** When a rename took
+  the choice to ask connections to rescan from Settings, its Undo asked no server, and Plex went on
+  listing the names the rename gave. Its Undo now asks the same servers.
+- **Library — A new copy of an episode no longer takes over the history of a file that is still
+  there.** When a library scan found a new copy of an episode while it could not open the folder of
+  another copy, it listed the new copy as the next version of the other. Each copy now keeps a
+  history of its own.
+- **Tasks — A note that lists a run's languages names them in words.** A note such as "No subtitle
+  file beside the video is named for en, und" now reads "for English or undetermined", and a note
+  about a run limited to undetermined tracks no longer leaves them out.
+- **Connections — A canceled run tells the media servers, Sonarr, and Radarr what it changed.** When
+  a run that moves, renames, or changes files was canceled or stopped, the apps were told nothing
+  about the files it had already finished, so a media server went on listing them at their old
+  place. Tabularr now sends the same library scans of those title folders that the finished run
+  would have sent. A run that asks no connection to rescan sends nothing.
+- **Library — A move into a work folder deleted from the disk is no longer refused.** A move into a
+  work folder that was deleted from the disk was refused because "the drive that holds these
+  destinations is not answering". The move now makes the folder again. A share that is not connected
+  still refuses a move, so files are never copied under its empty mount point.
 - **Deploy — The Windows uninstaller's last message says what happened to your data.** It said that
   your data was still in `C:\ProgramData\Tabularr` "unless you chose to delete them", also after you
-  deleted it. Now its message says only that Tabularr was removed, and the message right after it says
-  that your data was deleted, lists what it kept, or says where the data you kept is.
-
-- **Tasks — The count at the top of the Task Monitor counts each file once.** A run that checks
-  files whose reason says the task could not do its work, such as Find Abnormal Episode Size on files
-  with no size, counted each of them twice, so a canceled run read "5,000 of 5,000 files" with 35
-  more files not reached. It now reads "4,965 of 5,000 files" beside the 35.
-- **Processing — A note that lists a run's languages names undetermined tracks.** A file that a run
-  limited to English and undetermined tracks left out read "because the run works only on English or
-  und tracks.", and "No English SRT subtitle" left the undetermined tracks out. They now read "English
-  or undetermined".
-- **Processing — The note of a split whose cut you set says where the file was cut.** A cut set at
-  1:00.4 that the copy made at the next keyframe read "Cut at 1:00.4, where you set the cut.", while
-  the Outputs panel read 1:01.0. The note now reads "Cut at 1:01.0, at the first keyframe after
-  1:00.4, where you set the cut.", and the Outputs panel's strip names each cut where its part
-  starts, as the Starts column does, where it could read a tenth earlier.
-- **Tasks — Remove .plexmatch Files no longer fills the Events page with a warning for each episode.**
-  A run took the file lock of one video of each series and recorded the series' change on every video of
-  it, so each other video logged a warning that it changed without a lock, 24 for two series of 26
-  episodes. The run changes only the `.plexmatch` beside the videos, as Write .plexmatch Files does, so
-  it now takes no file lock and logs none of those warnings in any batch mode. A title-tag protection no
-  longer refuses it, the folder watcher no longer waits for it, and Run Task labels it Adds files, as it
-  labels Write .plexmatch Files.
-- **Tasks — Write .plexmatch Files writes the file of a new series before Plex lists it.** It skipped a
-  series that no Plex library listed yet with "No Plex library holds the series", so a series Sonarr just
-  imported showed its episodes by their file names once Plex added it, until a later run. It now writes
-  the file in the order of the Plex library whose folder holds the series folder, once Tabularr has read
-  the series' episodes from TMDB, and the library scan of the series folder it asks for adds the series
-  with every episode at its line. A Plex library that Tabularr has not read yet still gets no file.
-- **Tasks — A run's log line joins whole sentences with a space.** A result with several sentences read
-  "(12 files are right by their names.; 12 files move to another season or number in Plex.)", and now
-  reads "(12 files are right by their names. 12 files move to another season or number in Plex.)".
-- **Tasks — Ctrl+C and a stop of Tabularr keep every file a run finished.** Ctrl+C on a task run
-  started on the command line with `bin/run.php` crashed the run on Linux and left it running on a
-  Mac, so the run never wrote where it stopped. It now cancels the run as Cancel on the Tasks page
-  does. A stop of Tabularr's service, as an update makes, now writes the results a running task held
-  in memory, up to 100 files or one second of quick files, which read "Not reached before the run was
-  canceled" before.
-- **Processing — A rename task that is stopped after it renamed a file has the library list the file by
-  its new name within a minute.** When Tabularr, its worker, or the computer stopped after a rename task
-  renamed a file and before the library had the new name, the library kept the old name, which pointed at
-  no file, and listed nothing at the new name until the next library scan of the folder. This happened to a
-  video without subtitles, and to one whose subtitles had already followed it. Finish Stopped Renames now
-  reads the list that Undo Rename keeps for the stopped run, and the library lists each file the disk shows
-  renamed by its new name, with its media information, its matches, and its checked subtitles, together
-  with the subtitles and other files beside it. A rename that did not reach the disk keeps its row. Undo
-  Rename of the stopped run still gives every file its old name back, also a subtitle the run renamed and
-  did not write down before it stopped.
-
-- **Library — A rename task stopped after it renamed a title folder, or while the share of a library was not
-  connected, has the library follow its files.** When Rename from Template or Shorten Long Paths for
-  Windows was stopped after a title folder had its new name and before the library had it, the library kept
-  the title and its files in the old folder, which was gone, until the next library scan. Finish Stopped
-  Renames now has the library list the title and its files in the renamed folder, each file by its new
-  name. When the share that holds a library was not connected while Finish Stopped Renames ran, it took the
-  empty folder the share leaves behind for the library folder, found none of the renamed files, and left
-  them to the next library scan. It now waits until the share is connected again, and Settings, Status
-  says why the files wait.
-
-- **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
-  Add Release Group Tags, Write NFO Files, or another task that changed only the records about a
-  file showed two lines in the file's File History, the change, such as "Checksum recorded", and
-  "Changed" below it, both with the run's sentence, and its database kept a row for each. It now
-  keeps the change alone, with the run's sentence, which halves what such a run adds to the database.
-- **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled now
-  shows each file it finished with that file's own result, the file it was working on as "Canceled
-  while the run was working on it", and the files it never reached as "Not reached before the run was
-  canceled", and its counts add up to its files. A finished file of a run that checks files quickly,
-  such as Check Video Integrity, read "Not reached before the run was canceled" before. A run started
-  on the command line keeps them too when Cancel on the Tasks page stops it. A run whose worker ended
-  without a cancel keeps every result it wrote, and a run writes the results of its quick files at
-  least once a second. Runs from before the update read as they did.
-- **Tasks — A run that a stop of Tabularr's service ends reads as stopped.** When the service was
-  stopped on Linux while a task ran, as a package update stops it, the run could read "The task
-  stopped unexpectedly. Its worker process is no longer running." and the files it never reached as
-  skipped. It now reads "The task stopped when Tabularr was stopped. Run it again to finish it.", with
-  those files "Not reached before the run was canceled".
-- **Backup — A backup from before an update that stayed uncompressed is compressed after the next
-  start.** A backup stayed a `.db` file until the next update or a Run Task when Compress Backups was
-  turned on after the update, the run was stopped, or the backup waited beside the database because the
-  backup folder could not take it then. Now Compress Update Backups starts by itself five minutes after
-  Tabularr starts while such a backup waits and Compress Backups is on.
-- **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
-  proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
-  files until a reverse proxy such as nginx refused the answer, and a Bulk Rename of 5,000 files passed the
-  browser's own limit. The run still started, but the dialog stayed open and the table never showed the new
-  names or places. The files now come in the answer's body, so its headers stay the same size for any
-  number of files, and Save in the Metadata Choices dialog answers the same way.
-- **UI — A refused Bulk Rename keeps its reason in view.** When the server refused to start a Bulk
-  Rename, the dialog's next preview wrote its count over the reason, so the reason stayed only until the
-  preview came back. The reason now stays until you change the rules.
-- **Performance — Reorder Files opens quickly for a long series.** Each file's list held its own copy of
-  every episode of the series, so a series of 1,417 files drew a dialog of 178 MB. The lists now read one
-  shared list of episodes, which made that dialog 2.9 MB and its first open more than twice as fast. Each
-  list still opens on the episode the file is on now.
-- **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled, or
-  stopped when its worker or the machine stopped, now shows each file it finished with that file's own
-  result. A canceled run shows the file it was working on as "Canceled while the run was working on
-  it" and the files it never reached as "Not reached before the run was canceled", and its counts add
-  up to its files. A finished file of a run that checks files quickly, such as Check
-  Video Integrity, read "Not reached before the run was canceled" before. Runs from before the update
-  read as they did.
-- **Tasks — Staged Files stays quick while a fast run stages files.** Each time a run stages,
-  accepts, or rejects a file, the Staged Files page reads only the rows that changed and the counts,
-  rather than its whole list, so at four files a second the page is held up for about 1.2 seconds
-  in a minute rather than 3. A tab that was hidden or lost its connection reads its whole list once
-  when it is shown again.
-- **Tasks — A note names the English default "English".** A task's note, report, or option that
-  names the languages it works on says "English" for the English default, rather than "English or
-  Middle English", as in "Tabularr picked subtitle 1 (English, ASS), because the run works on English
-  tracks in ASS." A list with Middle English and no English still names Middle English.
-- **UI — Space works after a Ctrl+click.** After a Ctrl+click, a Cmd+click on a Mac, took the check
-  off a row or checked a folder, Space and Ctrl+Space checked no row, or the row of an earlier click.
-  They now act on the row clicked last, in every table and list whose rows are checked.
-- **Deploy — Deleting the data on Windows leaves no tool folder.** When the uninstaller deleted
-  Tabularr's data, it left the folders of the Dolby Vision tool, Tesseract and its language models,
-  and the Speech Language Model, a download Tabularr kept to go on with later, and the folder of
-  any tool a later version adds. It also left four entries of the runtime folder: the locks of the
-  folder counts, the records of the scans under way, the saved list of tasks, and the folder the
-  service and the tray icon pass an update through. It now deletes every tool, download, and runtime
-  file Tabularr put there, and still leaves a folder Tabularr did not install.
-- **Deploy — Deleting the data on Windows leaves no file Tabularr wrote.** The uninstaller left the
-  pages' read markers and the records of shares that refused a scan in the runtime folder, the sound
-  a spoken language check had cut out when it stopped, and the notes of what Tabularr wrote to each
-  media server in the watch history folder. Every name Tabularr writes in its data folder now comes
-  from one list, which the uninstaller deletes by. Its data page, its other messages, and the removal
-  messages of the Linux packages and Homebrew now say that the tools Tabularr downloaded go with the
-  database, the settings, and the logs.
-- **Deploy — Deleting the data on Windows also deletes the backups from before an update.** The
-  uninstaller left the backups an update makes before it starts, with their copies of the settings,
-  the working folder beside the database, the scratch folder each process and each scan keeps, six
-  files of a stream, the output a Windows port check writes beside a log, and the record of an
-  update on a Mac, because the list it deletes by did not name them. The list now names every file
-  and folder Tabularr writes in its data folder, and a folder in the temp folder named by digits
-  alone is no longer taken for Tabularr's own.
-- **Desktop — A second Install Update on a Mac waits for the first.** Install Update chosen again
-  while the first one still put the new version in place downloaded it a second time and started a
-  second update, which macOS refused, and the run ended as stopped. It now says that the version is
-  installed already and starts in a moment, and the app that came back keeps running. When a newer
-  release came out meanwhile, Install Update runs again a minute after Tabularr has started on the
-  first one and installs the newer release.
-- **UI — On a Mac a Ctrl+click on a row opens the row's menu, as a right-click does.** A Ctrl+click
-  on a row of the media table, Edit Subtitles, or another list whose rows are checked checked the
-  row, and the menu macOS opens for a Ctrl+click closed as soon as it opened. The menu now stays open
-  and no row is checked, while a Cmd+click adds a row to the checked ones, as a Ctrl+click does on
-  Windows and Linux. Edit Subtitles writes Cmd+click and Ctrl+click with a plus sign, as the rest of
-  Tabularr does.
-- **Desktop — A second Install Update on a Mac installs nothing again.** Install Update chosen a
-  second time while the first ran installed the same version again once the first had finished,
-  which closed the window that had just opened again, and macOS could then ask whether to open
-  Tabularr. Now the second run says that the version is installed already.
-- **Settings — A tool download that stood still says so.** A download from Settings → Media Tools
-  that stood still for a minute said that the download server could not be reached, although it
-  had been reached.
-- **Library — A joined file keeps the details of the part Sonarr or Radarr listed.** Join Video Parts gave
-  the joined file the quality, languages, release group, and edition that Sonarr or Radarr had for the
-  first part, so where they listed another part, the joined file got new details read from its file
-  name. The joined file now keeps the details of whichever part they listed.
-- **UI — Reorder Files works for a series of more than about 500 files.** The dialog sent two values for
-  every file of the series, and a form keeps at most 1,000 values, so for a long series every button of
-  the dialog was refused. It now sends them in one request body that has no such limit.
-- **UI — The selection bar of Title Tags works on a full page of 500 links.** A connection's Imported list
-  sent two values for each checked link, so with every link of a 500 row page checked, Set Group,
-  Set Appearance, Archive, and Direction were refused. Each action now sends only the values it reads.
-- **UI — A tab whose live updates were down shows the new file names.** A tab that lost its
-  live connection while a rename, a move, or a task ran kept the files' old names, the task's queued and
-  running marks on its rows, and the folder totals as they were, until the page was loaded again, because
-  nothing replays what a tab missed. When the connection comes back, the table now reads its rows again,
-  the rows of a task that ended meanwhile show how it ended, and the folders ask for their totals again.
-  A page loaded while a task works also reads its rows once more as soon as its live updates open.
-- **Performance — A rename asks Sonarr and Radarr for each title twice.** A run that renamed files read
-  the series or the movie of each title four times, to keep the files' details, for the library scan,
-  to give the details back, and to read the title into the library. It now reads it once before the files
-  move and once after the library scan.
-- **Tasks — Emby on Windows lists no file that waits in Staged Files.** Emby running on Windows reads a
-  file whose name starts with a dot like any other, so after a library scan of a title's folder it listed a
-  file that waited in Staged Files, or one that waited while files traded names, as an episode or a movie
-  of its own. Tabularr now puts an empty file named `.ignore` into each folder it makes for a file that
-  waits, before the file goes in, which keeps Emby out of the folder, and takes it away with the folder.
-  It does so on every system, because the computer Emby runs on counts, not the one Tabularr runs on. A
-  folder that already holds a file that waits gets its `.ignore` file when Tabularr starts after the update,
-  and ten minutes later each Emby connection that runs on Windows is sent one library scan of that title's
-  folder, so Emby stops listing a copy it listed before the update. The scan waits because Windows can go on
-  reading a folder on a Samba share as it was for a few minutes after a change made on the server. A later
-  start sends nothing.
+  deleted it. A message now says that your data was deleted, or where the data you kept is.
+- **Tasks — The count at the top of the Task Monitor counts each file once.** A run that could not
+  do its work on some files counted each of them twice.
+- **Tasks — Remove .plexmatch Files no longer fills the Events page with a warning for each
+  episode.** The run logged a warning for each video beside a file it deleted, though it changes
+  only the `.plexmatch` files. It logs none now.
+- **Library — A rename that stopped in the middle is finished by itself.** When Tabularr or the
+  computer stopped during a rename, the library kept the old names until the next library scan, and
+  a file could be left under a temporary name. The new task Finish Stopped Renames now runs by
+  itself within a minute and gives each file its name, in the library too. It waits while the share
+  that holds the files is not connected, and Settings → Status says so.
+- **Tasks — File History lists a run of a Metadata task once.** A run of a task that changed only
+  what Tabularr records about a file showed two lines in its File History. It now shows the change
+  alone.
+- **Tasks — A canceled run keeps the result of every file it finished.** The last files of a run
+  that was canceled, or that a stop of Tabularr ended, could read "Not reached before the run was
+  canceled" though they were finished. Each finished file now keeps its result, on Windows, on
+  Linux, and for a run started in a console. The file the run was working on says so, and only the
+  files it never reached are listed as not reached.
+- **Tasks — A run that a stop of Tabularr's service ends reads as stopped.** When a package update
+  stopped the service while a task ran, the run could read "The task stopped unexpectedly." It now
+  reads "The task stopped when Tabularr was stopped. Run it again to finish it."
+- **UI — Bulk Rename, Move to Folder, and Move to Trash of many files work behind a reverse proxy.**
+  With thousands of files, a reverse proxy such as nginx refused the server's answer. The run still
+  started, but the dialog stayed open and the table never showed the new names.
+- **UI — A refused Bulk Rename keeps its reason in view.** The dialog's next preview wrote its count
+  over the reason. The reason now stays until you change the rules.
+- **UI — Space works after a Ctrl+click.** After a Ctrl+click, Space checked no row, or the row of
+  an earlier click. It now acts on the row clicked last, in every table and list whose rows are
+  checked.
+- **Deploy — Deleting your data on Windows leaves nothing Tabularr wrote.** The uninstaller left
+  some folders of downloaded tools, the backups from before an update, and small files of the
+  runtime folder. It now deletes everything Tabularr put in its data folder, and still leaves every
+  file you put there.
+- **UI — On a Mac a Ctrl+click on a row opens the row's menu, as a right-click does.** The menu
+  macOS opens for a Ctrl+click closed as soon as it opened, and the row was checked. The menu now
+  stays open, and a Cmd+click adds a row to the checked ones.
+- **Settings — A tool download that stood still says so.** It said that the download server could
+  not be reached, although it had been reached.
+- **UI — The selection bar of Title Tags works on a full page of 500 links.** With every link of a
+  500 row page checked, Set Group, Set Appearance, Archive, and Direction were refused.
+- **UI — A tab whose live updates were down shows the new file names.** A tab that lost its live
+  connection while a rename, a move, or a task ran kept the old names until the page was loaded
+  again. The table now reads its rows again when the connection comes back.
+- **Performance — A rename asks Sonarr and Radarr for each title twice.** It asked four times
+  before.
 - **Connections — A library scan of one title on a Windows share reaches only that title in Emby.**
-  Tabularr named the folder to Emby and Jellyfin on Windows with forward slashes, such as
-  `//nas/media/Shows/Show`, and Emby for Windows took that for no folder it holds and scanned its whole
-  library instead. Tabularr now names it as Windows does, `\\nas\media\Shows\Show`, so Emby scans the one
-  title.
-- **Tasks — A run of Edit Subtitle Tracks in Staged Files names the video of its copy.** The Task Dashboard,
-  the task monitor, the task chips, and a chat notification named the copy by the path it waits under, such as
-  `.tmp/.Show - S01E08.101188f8.mkv`, and now say "Show - S01E08.mkv in Staged Files". A task event's webhook
-  carries the video of each copy in `stagedCopyVideos`.
-- **Processing — A new output of a file never takes the name of an earlier one that still waits.** Two outputs
-  of one file could draw the same eight characters of a waiting name, and the later output then replaced the
-  earlier one in Staged Files, so the earlier output was lost. A name that a file or folder already has is drawn
-  again.
-- **Tasks — A rejected file's row says it is skipped on later runs only while it is.** The row of
-  the run that staged a file you rejected with Skip on Later Runs says "Rejected in Staged Files, and
-  skipped on later runs" while the task passes over the file, and only "Rejected in Staged Files" on
-  every open page once Allow Again or Return to Staged Files lets the task process it again. A row
-  you accepted or rejected no longer says that its output waits in Staged Files.
+  Tabularr named the folder to Emby on Windows with forward slashes, which Emby took for no folder
+  it holds, so it scanned its whole library instead.
+- **Processing — A new output of a file never takes the name of an earlier one that still waits.**
+  In rare draws of a temporary name, a later output replaced an earlier one of the same file in
+  Staged Files, and the earlier one was lost.
 - **Processing — A split's cut far from where it was expected names the time it was expected at.**
-  The row says "Cut at 4:50, at a black screen 0:39 before the expected 5:29." in place of "0:39 from
-  where the cut was expected", so the distance can be checked, and a cut later than expected says
-  "after". The Staged Files row of such a cut gives the distance once, in its reason.
-- **Processing — A cut you set reads as you set it.** A cut set to 5:10.00 in Adjust Cuts read "Cut
-  at 5:09.9, where you set the cut." on its row, and now reads 5:10.0.
+  The row says "Cut at 4:50, at a black screen 0:39 before the expected 5:29.", so you can check the
+  distance.
 - **Processing — The Outputs panel of a split gives its cuts and its parts' starts to the tenth of a
-  second.** In Staged Files the strip of a split read "Cut at 1:10" and its second part started at
-  1:10 for a cut at 1:09.999, and they now read "Cut at 1:10.0" and 1:10.0, as the file's row does.
-- **Diagnostics — The message of a split names the file that was split.** File Changed by Task
-  said "split Show - S01E25 - Title.mkv", the first part, and now names the file the parts replaced,
-  such as "split Show - S01E25-E26 - Title.mkv", in a webhook, a script, and a chat message.
-- **Tasks — A file a canceled run was working on says so.** Its row said "Not reached before the
-  run was canceled", and now says "Canceled while the run was working on it", for a file, a season,
-  or a title in every task. The Task Monitor counts it apart, in a line such as "1 file was canceled
-  while the run was working on it", and the files the run never reached keep their own line.
-- **Tasks — Undo Move brings back the file a canceled move was in the middle of.** When Move Files
-  was canceled just after it moved a file out of your libraries, or into another library, the
-  library still listed the file at its old place, and Undo Move left it where the move had put it,
-  with a warning that Tabularr had no record of it. Undo Move now brings that file back with the
-  others, under its own record.
-- **Tasks — Undo Move of files moved out of a work folder makes no work folders.** While Tasks
-  Outside Libraries was on, Undo Move of a move out of a work folder added a work folder for each
-  folder it brought files back from. Undo Move now brings the files back into the work folder they
-  came from and adds no other work folder.
-- **Processing — A dialogue line that reads "- No." comes out of OCR as "- No.".** Tesseract reads
-  the No of a dialogue line in a large picture subtitle as a backslash and a bracket, as in
-  `= \[e}` or `= \\[o}`, and its dash as an equals sign. Convert Embedded Image-Based Subtitles to
-  SRT Files now writes such a line as `- No.`, in every language it reads, and an equals sign that
-  opens a line before a word as the dialogue dash. Fix Subtitle Files' Repair Text Errors repairs
-  the same misreading of No in English, French, Swedish, and Spanish subtitles, and New Subtitles'
-  Text errors counts it after the update. The full stop is a guess where the picture held a comma,
-  which a person who checks the subtitle sees.
-- **UI — A move, a rename, or the trash counts as a change in File History.** File History
-  listed a run that moved a file, renamed it, moved it to the trash, or brought it back as
-  *No Change*, hidden behind *Skipped*, while the task monitor's row of the same run said
-  *Changed*. Such a run now shows as *Changed* with the other changes, and Get a file's history in
-  the API gives its state as `changed`. A run that read the file and changed nothing stays
-  *No Change*.
-- **UI — Option with a letter and Cmd with an arrow work on a Mac.** A key such as Alt+L, chosen
-  on another computer, did nothing on a Mac, where Option types another character, and could not be
-  recorded there. Cmd with an arrow key also moves a cue's start and end on the sound of Edit
-  Subtitles, where only Ctrl did, which macOS uses to move between its desktops.
-- **UI — Save in the Edit step of Edit Subtitles works at the first click.** A cue you typed in and
-  did not leave was not saved by a click on Save, which stayed dimmed and then moved, so it took a
-  second click. The step now counts what you type at once, so Save is ready where it stands, Ctrl+S
-  saves from the box you type in, and leaving the step or closing the dialog asks about it. Undo
-  still takes back everything typed in a box at once, not one letter.
-- **Desktop — A Mac update that another account's app stands in the way of says what to do.** When
-  another account on the Mac installed Tabularr, the update works, but this account cannot delete
-  the old version, which stays in a hidden folder. Last Update on Settings → Status now says where
-  that folder is and how to delete it, until it is gone.
-- **Desktop — A Mac update that could not copy the new app says why.** A full disk is named with the
-  space the update needs and the space that is free, also when it fills up during the download, and a
-  folder this account may not write to is named with what you can do about it.
-- **UI — Edit Subtitles offers Fix for a WebVTT file, and the Fix step previews it.** Fix Subtitle Files
-  fixes WebVTT files, but Edit Subtitles turned Fix off for one, saying "Fix reads SRT subtitles only.", and
-  the Fix step said "The subtitle must be an SRT file." when an address opened it on one. The step now
-  shows the fix as the task writes it, in WebVTT with the file's header, notes, and cue settings, and Fix
-  writes what it shows.
-- **Tasks — Fix Subtitle Files can leave the fix of a WebVTT file to wait in Staged Files.** With Finished
-  Output set to Always Wait, the run failed on a WebVTT file with "Could not write the staged subtitle".
-- **UI — The Rename, Release Info, Move, Copy, Bulk Rename, and Delete dialogs act on the file that took
-  the place of a replaced one.** When a task replaced a file while one of these dialogs was open, Rename
-  said "The file is no longer in the library.", Release Info said "None of the selected files is in the
-  library.", Move and Copy said "The library holds no file of this selection.", Bulk Rename found no files
-  to rename, and Delete said "There is nothing to delete." They now change the new file, and a task you
-  start from such a dialog names the new file too.
-- **Library — A converted file keeps its details in Sonarr and Radarr.** When a task installed its new
-  file under another extension or another file name, as Convert to MKV installs an MP4 as an MKV,
-  Sonarr and Radarr made the new file a record of their own at their next library scan, and its
-  quality, revision, languages, release group, and edition were read from the new file name and the
-  picture. The new file now keeps the details and the episode or movie of the file it replaced, both
-  at Install and when you accept it in Staged Files.
-- **Library — Undo Rename gives a file its earlier details in Sonarr, Radarr, and Lidarr.** When the new
-  file name of a rename stated a release group, a quality, or an edition, the file took it, and Undo
-  Rename gave the old file name back while the file kept the detail the new name had stated. Undo
-  Rename now gives each file the quality, revision, languages, release group, and edition it had
-  before the rename, unless you or Sonarr changed them after the rename, which then stay.
-- **Library — The library shows the subtitles that Sonarr or Radarr renamed at once.** Rename Files in
-  Media Manager left the rows of subtitles such as `.en.2.srt` under their old file names until the
-  next library scan of the title, because Sonarr and Radarr give such a file a file name of their own
-  format. The run now finds each one in the title's folder, so the library lists it under its new file
-  name when the run ends.
-- **Library — The Status page says what to check for files that wait for Sonarr or Radarr.** Files beside
-  a video whose rename Sonarr or Radarr had not finished when a task stopped were listed as if the
-  task had renamed the video, with an instruction about disks and folders. The row now says that the
-  task waited for that app to rename the video, and to check that the app is running and reachable.
-- **UI — Adjust Cuts and Choose Where to Cut keep the focus when they draw again.** A dialog opened
-  with the keyboard put the focus on the page behind it as soon as the keyframes near the cut
-  arrived, and changing the episode a part becomes did the same, so the arrow keys no longer moved
-  the cut. The focus now stays on the cut, the button, or the field it was on.
-- **UI — A page that names a replaced file shows the file that took its place.** The player, the download,
-  the MediaInfo view, the subtitles, and Edit Tracks answered with nothing, or said that the file is not in
-  the library, when a task replaced the file after the page was opened. A subtitle you upload now goes
-  beside the new video too.
-- **UI — A very long subtitle opens in every step of Edit Subtitles.** Edit ran out of memory with about
-  90,000 cues, Fix with about 30,000, and Cover Burned-in Subtitles with about 10,000, and the dialog then
-  stayed on the list with no message.
-- **UI — The cues of Edit Subtitles stay where you scrolled them when you change an option.** In a step
-  with one subtitle, every change of an option moved the cues up by about a third, and Label went back to
-  its first cue.
-- **Processing — A subtitle track keeps its own check when its video is written again.** Two translations of
-  one subtitle have the same number of lines, so a track could get the check of the other language.
-- **UI — A folder that a task emptied leaves the table when the task ends.** After Move Files
-  took every file of a folder to a place outside your libraries, the open Media Table kept listing the
-  folder with "Move Files 10 of 10" until the page was read again. The folder now goes once the task
-  has ended, in Folder View, Tree View, and Posters View, and so does one that Move to Trash, a
-  rename, an undo, or a library scan finds empty. The table stays where it was, and the keyboard goes
-  on from the next row.
-- **Tasks — Undo Move brings back files that were moved out of your libraries.** Undo Move on such a
-  run of Move Files, or on the undo of an import, answered that no file of the task is in the library
-  and moved nothing. Each file now goes back to its folder with its subtitles, as the same file, with
-  its File Added date, its MediaInfo, and its history. A file that was changed or replaced meanwhile
-  stays where it is, and its row in the task monitor says why.
-- **Tasks — Undo Move of an import on Windows moves every file back.** It moved only the subtitles
-  back and left the videos and the images in the library, with no word of it in the task monitor. It
-  now moves every file back, also for an import that ran before this update.
-- **UI — The table stays where you left it when a task adds many files above it.** When an
-  undo, an import, or a library scan added more than a few hundred files above the rows on the screen,
-  the table showed other rows at the same scroll position. It now keeps the same rows on the screen.
+  second.** Staged Files and the file's row now give the same time for one cut.
+- **Diagnostics — The message of a split names the file that was split.** A webhook, a script, and a
+  chat message named the first part, and now name the file the parts replaced.
+- **UI — A move, a rename, or the trash counts as a change in File History.** File History listed a
+  run that moved a file, renamed it, moved it to the trash, or brought it back as No Change, hidden
+  behind Skipped. Such a run now shows as Changed. A run that read the file and changed nothing
+  stays No Change.
+- **UI — Shortcuts with Option and a letter work on a Mac.** A key such as Alt+L, chosen on another
+  computer, did nothing on a Mac and could not be recorded there.
+- **UI — Edit Subtitles offers Fix for a WebVTT file, and the fix can wait in Staged Files.** Fix
+  Subtitle Files fixes WebVTT files, but Edit Subtitles turned Fix off for one, and the task failed
+  on one with Finished Output set to Always Wait. Both now work, and the file stays a WebVTT file
+  with its notes and settings.
+- **UI — The Rename, Release Info, Move, Copy, Bulk Rename, and Delete dialogs act on the file that
+  took the place of a replaced one.** When a task replaced a file while one of these dialogs was
+  open, the dialog said that the file is no longer in the library. It now changes the new file, and
+  a task you start from it takes the new file too.
+- **Library — The library shows the subtitles that Sonarr or Radarr renamed at once.** Rename Files
+  in Media Manager left the rows of subtitles such as `.en.2.srt` under their old file names until
+  the next library scan of the title. The library now lists each under its new file name when the
+  run ends.
+- **UI — A page that names a replaced file shows the file that took its place.** The player, the
+  download, the MediaInfo view, the subtitles, and Edit Tracks said that the file is not in the
+  library when a task replaced the file after the page was opened. They now use the new file.
+- **UI — A very long subtitle opens in every step of Edit Subtitles.** Fix ran out of memory with
+  about 30,000 cues, and Cover Burned-in Subtitles with about 10,000, and the dialog then stayed on
+  the list with no message.
+- **UI — The cues of Edit Subtitles stay where you scrolled them when you change an option.** In a
+  step with one subtitle, every change of an option moved the cues up by about a third, and Label
+  went back to its first cue.
+- **Processing — A subtitle track keeps its own check when its video is written again.** Two
+  translations of one subtitle have the same number of lines, so a track could get the check of the
+  other language.
+- **UI — A folder that a task emptied leaves the table when the task ends.** After Move Files took
+  every file of a folder to a place outside your libraries, the open Media Table kept listing the
+  folder until the page was read again. The folder now goes once the task has ended, and the table
+  stays where it was.
+- **UI — The table stays where you left it when a task adds many files above it.** When an import or
+  a library scan added many files above the rows on the screen, the table showed other rows at the
+  same place. It now keeps the same rows on the screen.
 - **Library — A title whose files left every library and came back opens the right folder again.**
   After a title's folder was moved outside your libraries and back by hand, its poster still led to
   the folder outside, which holds no file.
-- **Tasks — Copy Files, Move Files, Import Files, and Rename Files no longer skip a file they already
-  processed.** A file you copied once was skipped when you copied it to a second folder, with the
-  reason "Already processed by this task", and a file you moved out of your libraries and back was
-  skipped by its next move.
+- **Tasks — Copy Files, Move Files, Import Files, and Rename Files no longer skip a file they
+  already processed.** A file you copied once was skipped when you copied it to a second folder,
+  with the reason "Already processed by this task", and a file you moved out of your libraries and
+  back was skipped by its next move.
 - **Tasks — No media server lists a file that still waits in Staged Files.** Where a program such as
-  Autoscan asks Plex to scan the folder of every file that appears, Plex listed the parts of a split
-  that waited in the hidden `.tmp` folder, as versions of the episode or as episodes of their own, and
-  Plex showed a subtitle file that waited there as a subtitle of its movie. Tabularr now puts a dot in
-  front of the name of every file it has not put in its place yet and `.tabularr-part` at its end, such
-  as `.Firefly - S01E01.3f9a1c2e.mkv.tabularr-part`, and Plex, Jellyfin, Emby, Sonarr, Radarr, and
-  Lidarr read no file whose name ends in `.tabularr-part`. Each new file is the same as before, and it
-  gets its real name when you accept it. A file that was already waiting when you update keeps the name
-  it has, and you accept or reject it as before. If Plex still lists one after you reject it, choose
-  Scan Library Files in Plex. A double click no longer opens a waiting file, so copy its path in Staged
-  Files to open it in another program.
-- **Tasks — A file with a name near the limit of 255 bytes can be split and joined.** Tools write a
-  few helper files beside the new one, named after it with an ending more. For such a name the
-  helper's name was too long for the disk, so the task failed.
-- **Processing — *Edit* opens a subtitle track of a waiting video every time.** On Staged Files, *Edit*
-  beside a subtitle track of a waiting MKV sometimes said that the track could not be read, because
-  the dialog asks for the track twice at once and one answer took the other's file away. The same
-  could give one track the text of another when two videos were read at the same moment.
-- **Library — A file keeps its versions wherever it is renamed or moved.** A file's History, its
-  checked subtitles, and its File Versions belong to the file and go with it. A file that was renamed to
-  another episode, moved to another title's folder, or traded names with another file could lose its
-  earlier versions or be listed with another file's, depending on whether a task, Sonarr, or a person
-  had renamed it and which library scan found it. A file that comes back while another has taken its
-  place, as from a backup, has its own versions again, and the other file keeps the ones since. The
-  update joins the earlier versions of files that were renamed or moved before it.
-- **Library — A library scan leaves the folders of a running move alone.** A library scan that ran while
-  Move Files, Rename Files, or Rename Title Folders was working could make a second title of a folder
-  that the task was still filling, and then the task could not give the title its new folder. The scan
-  now leaves the folders the task is working on as they are and reads every other folder. Its closing
-  line says how many folders it left, and Tabularr scans them by itself once the task has ended, also
-  after the task was stopped. A title that an earlier move left twice becomes one title again at the
-  next library scan, also where the move had emptied its whole library folder.
-- **Tasks — One title that cannot take its new folder no longer keeps the others from being updated.**
-  When another title held the new folder, the task did not tell Sonarr, Radarr, Lidarr, or the media
-  servers about that title's files, and Lidarr's other albums kept their old folders in Tabularr. Every
-  app is told now, the task's log names the title, and the next library scan merges the two titles.
-- **Tasks — Restore Watch History After Renames no longer says that a media server did not take a mark
-  that it took.** A media server can answer with the marks from before for a moment after Tabularr wrote
-  the new ones. The task now reads the marks that differ once more, two seconds later, before it lists
-  them as marks the server did not take.
-- **Settings — Change Media Location moves a library back to a folder where one of its titles was left
-  without files.** It refused such a location as one that already holds a title. That title now joins
-  the title that moves to its folder, with its history, and Title History says why, so Split Apart can
-  take it apart again. A title there that holds files, and a library path there, still keep the
-  location from changing.
-- **Tasks — A move that is stopped still tells Sonarr and Radarr where its titles went.** A Move Files
-  run that was canceled, or that stopped because its worker or Tabularr was closed, did not tell Sonarr
-  and Radarr of the titles it had moved whole, so they kept the old folders. Tabularr now tells them
-  once the run is over, before it scans the folders, with one request for each title it moved whole. A
-  title it moved in part is not told.
+  Autoscan asks Plex to scan the folder of every new file, or where Emby runs on Windows, the server
+  listed files that still waited in Tabularr's hidden folder as episodes or movies of their own. A
+  waiting file's name now ends in `.tabularr-part`, which no media server and no media manager
+  reads, and it gets its real name when you accept it. A file that already waits when you update
+  keeps its name, and you accept or reject it as before. If Plex still lists one, choose Scan
+  Library Files in Plex.
+- **Tasks — A file with a name near the limit of 255 bytes can be split and joined.** For such a
+  name, a helper file's name was too long for the disk, so the task failed.
+- **Library — A file keeps its versions wherever it is renamed or moved.** A file that was renamed
+  to another episode, moved to another title's folder, or traded names with another file could lose
+  its earlier versions in File History, or be listed with another file's. Its history and its
+  checked subtitles now go with it. The update joins the earlier versions of files that were renamed
+  or moved before it.
+- **Library — A library scan leaves the folders of a running move alone.** A library scan that ran
+  while a task moved or renamed files could make a second title of a folder the task was still
+  filling. The scan now leaves those folders alone and scans them by itself once the task has ended.
+  A title that an earlier move left twice becomes one title again at the next library scan.
+- **Tasks — One title that cannot take its new folder no longer keeps the others from being
+  updated.** When another title held the new folder, no app was told about that title's files. Every
+  app is told now, and the next library scan merges the two titles.
+- **Settings — Change Media Location moves a library back to a folder where one of its titles was
+  left without files.** It refused such a location as one that already holds a title. That title now
+  joins the title that moves to its folder, with its history, and Split Apart can take it apart
+  again. A title that holds files there still keeps the location from changing.
 - **Tasks — The reads a media server owes after a task are no longer lost on a busy database.** When
-  another task, such as Read Detailed MediaInfo, wrote while a task ended, Tabularr could give up on
-  writing down which titles each media server had to read again, so it never checked that the server
-  showed them. It now waits for the database, as for the task's other writes.
+  another task wrote to the database while a task ended, Tabularr could give up on checking that
+  each media server showed the task's changes. It now waits for the database.
 - **Tasks — A task keeps the history of a file that was renamed before any library scan.** A task
-  handed a file that was renamed or moved after the last library scan took it as a new file, so the
-  library listed it twice, once without its history, until the next library scan. The task now finds
-  the file the library knew, by its size and contents, as a library scan does.
-- **Library — A library scan that finds many folders gone no longer holds the database for minutes.**
-  When a scan finds files gone, it clears the MediaInfo and the other data Tabularr can read again
-  for them, and it read every removed file of the library again for each 200 folders it cleared, so
-  on a large library each 200 folders held every other write for about 40 seconds. It now finds the
-  removed files of those folders by their paths.
+  that was given a file renamed after the last library scan took it as a new file, so the library
+  listed it twice, once without its history. The task now finds the file the library knew.
+- **Library — A library scan that finds many folders gone, or merges many titles, lets other writes
+  in.** On a large library, such a scan held the database for seconds or minutes, so tasks and pages
+  failed with "database is locked". It now works a part at a time, and a scan that is stopped
+  partway leaves the rest for the next one.
 - **Library — A library scan that finds many copies of the same episodes is much faster.** For each
-  new copy of an episode, a scan asked the disk about every copy of that episode it had found before,
-  to see whether one of them was gone, so a folder of 60,000 copies of 20,000 series took longer for
-  each copy than for the one before. Tabularr now keeps a count of the files of each version of an
-  episode, and a scan asks the disk about none of them. On a test computer the 60,000 copies took 194
-  seconds, where they took 3 hours and 49 minutes.
-- **Connections — Restoring watch history no longer reports marks as failed that the server took a few
-  seconds late.** A restore read each mark again 2 seconds after it wrote an account's marks and called
-  every mark that still differed one the server did not take, though a server can take a mark seconds
-  after it answers. It now reads the marks that differ again once it wrote every account, at waits that
-  grow up to 62 seconds in all, and stops waiting as soon as every mark holds.
-- **Library — A library scan that finds many folders gone lets other writes in while it clears them.**
-  A scan marked every gone file and cleared its MediaInfo and the other data Tabularr can read again in
-  one step, so with 20,000 folders gone every other write, such as a task's or a page's, waited about
-  10 seconds. It now clears the folders a part at a time and lets other writes in between, so none
-  waits more than a third of a second. A scan that is stopped partway leaves the rest for the next
-  library scan.
-- **Tasks — A move or rename of many files no longer slows down as it goes.** For each file it moved
-  or renamed, a run looked up what it had written down for Sonarr and Radarr about the file, and that
-  lookup read every record the run had written before, so the last files of a large run took much
-  longer than the first. It now finds the file's record at once. On a test server that lookup took 279
-  seconds of a move of 51,791 files.
-- **Library — A library scan that merges many titles no longer keeps everything else from writing.** A
-  scan that found thousands of folders copied into one folder merged their titles one after another,
-  each slower than the one before, and held the database the whole time, so tasks, pages, and the
-  background runner failed with "database is locked" and the Media table did not answer. Each merge
-  now takes about the same time however large the title it joins, the merges go in batches, and other
-  writers write between two batches. A scan stopped between two batches leaves each title merged or
-  as it was, and the next scan merges the rest.
-- **Settings — Change Media Location no longer refuses a location for a library path you removed.** A
-  library path that was removed, and the files of it that are gone, no longer hold a file name at the
-  new location.
-- **Connections — Jellyfin and Emby get one library scan, not two, for a title folder that is gone.**
-  Where a gone title folder was also the own folder of a smaller library, Tabularr asked for that folder
-  and for the library that holds it, and Jellyfin then read the whole larger library twice. Tabularr now
-  asks for the larger library alone, which reaches the folder too.
-- **UI — Compare shows on a version whose next one was renamed or moved later.** In a file's History, a
-  version had no Compare once the version after it had been renamed, although Tabularr could still read
-  both, and Compare in the Task Monitor opened with a message that the file could not be read. Compare
-  now reads the version where it is now and names it by its new name, for a video, a song, and a subtitle
-  file, and for the parts of a split.
-- **Tasks — The Staged button counts every waiting file while a run still works.** A file that waited
-  for your approval was left out of the number in the top bar until its run ended, and the number on
-  the Staged Files page counted a file that a split or a join was still putting in place. The button,
-  the page, its chips, and the Task Dashboard now count the same files.
-- **Tasks — A page that is open shows why a file waits as soon as a stopped install ends.** When a split
-  or a join was stopped, failed, or lost its worker while it put its parts in place, an open Staged
-  Files page could go on showing the file as being installed, with Accept and Reject turned off, and the
-  number on the Staged button was one short until the page was loaded again. Every open page now reads
-  again when such a run ends, after a restart of Tabularr too, so the row says why it waits and can be
-  accepted or rejected. A file that was installed well now also leaves an open page by itself.
+  new copy of an episode, a scan asked the disk about every copy it had found before. On a test
+  computer, 60,000 copies took 194 seconds, where they took 3 hours and 49 minutes.
+- **Connections — Restoring watch history no longer reports marks as failed that the server took a
+  few seconds late.** A media server can go on answering with the old marks for some seconds. A
+  restore now reads the marks that differ again, for up to about a minute, before it lists them as
+  not taken.
+- **Tasks — A move or rename of many files no longer slows down as it goes.** The last files of a
+  large run took much longer than the first, and a move of a whole library took minutes to start.
+  Each file now takes the same time, and a file whose content is unchanged keeps its MediaInfo
+  rather than having it read again, so a move within one disk takes about a third of the time.
+- **Settings — Change Media Location no longer refuses a location for a library path you removed.**
+  A library path that was removed, and the files of it that are gone, no longer hold a file name at
+  the new location.
+- **UI — Compare shows on a version whose next one was renamed or moved later.** In a file's
+  History, a version had no Compare once the version after it had been renamed. Compare now reads
+  the version where it is now.
+- **Tasks — The Staged button counts every waiting file while a run still works.** A file that
+  waited for your approval was left out of the number in the top bar until its run ended. The
+  button, the page, and the Task Dashboard now count the same files.
+- **Tasks — A page that is open shows why a file waits as soon as a stopped install ends.** When a
+  split or a join was stopped while it put its parts in place, an open Staged Files page could go on
+  showing the file as being installed, with Accept and Reject turned off. Every open page now reads
+  again when such a run ends.
 - **Tasks — Reject names the right runs when you reject files of several runs.** With Skip on Later
-  Runs, its question spoke of one task and one run whichever files were selected. It now says that
-  the files' tasks pass over them, and that you allow them again from each run's Skipped tab.
-- **UI — The totals at the top of Staged Files stay on the page with a large browser font.** With a
-  larger font set in the browser, the last totals ran past the right edge of a narrow window, where
-  nothing could show them. They now go to a second line when they do not fit beside the sentence.
+  Runs, its question spoke of one task and one run whichever files were selected.
+- **UI — The totals at the top of Staged Files stay on the page with a large browser font.** The
+  last totals ran past the right edge of a narrow window. They now go to a second line when they do
+  not fit.
 - **UI — A screen reader names the file that Accept installs and the sort that the size heading
-  applies.** In Staged Files, each row's Accept said only "Accept", and the heading that holds the
-  percentage and size sorts did not say which of the two was applied.
-- **UI — A page that updates itself keeps your place.** When a list on a page such as Staged Files
-  gained its first or lost its last page controls, the list was drawn anew, so the keyboard focus left
-  the button it was on and an open preview started over.
+  applies.** Each row's Accept said only "Accept", and the heading that holds two sorts did not say
+  which was applied.
+- **UI — A page that updates itself keeps your place.** When a list gained or lost its page
+  controls, the keyboard focus left the button it was on and an open preview started over.
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
-  open of a new version copies its server, and macOS could leave out the files there was no room for
-  and still say the copy was made. The app then kept that copy, so it never started, even after you
-  freed space. It now checks the copy, says at once that there is not enough space, and copies the
-  server again when you click Start Server or open the app again.
-- **Desktop — On a Mac, the server follows an app you replaced while it was closed.** With Open in the
-  Menu Bar When I Sign In on, an app replaced by hand and next started at sign-in showed its menu bar
-  icon while the old version of the server went on running, until you opened a window. The app now
-  starts its own server in both cases. Opening an app you moved or renamed also points Open in the
-  Menu Bar When I Sign In at its new place right away.
-- **Library — A file's History no longer lists a file that only had the same path once.** When a file
-  was renamed and another file later arrived at the old path, the History of each listed the other as
-  a version of its own, as two extras that traded names showed. A file replaced in place still lists
-  the file before it.
+  open of a new version copies its server, and on a full disk the copy could miss files, so the app
+  never started, even after you freed space. It now says that there is not enough space, and copies
+  the server again when you open the app once there is room.
+- **Desktop — On a Mac, the server follows an app you replaced while it was closed.** An app
+  replaced by hand and next started at sign-in showed its icon while the old version of the server
+  went on running. The app now starts its own server.
+- **Library — A file's History no longer lists a file that only had the same path once.** When a
+  file was renamed and another file later arrived at the old path, the History of each listed the
+  other as a version of its own. A file replaced in place still lists the file before it.
 - **UI — A filter by People Count or Distinct Role Count finds every file whose column passes it.**
-  A filter such as People Count > 5 left out some files that the column showed with 6 people or more,
-  and Distinct Role Count did the same. Each filter now reads the number the column shows.
-- **Backup — Restore Complete shows every note after a restore that the next start applies.** On
-  Windows, and after a restore of a backup from an earlier version, the next start of Tabularr applies
-  the settings of the backup. With two or more web workers, another worker could close the report
-  before its notes were in it, so Restore Complete looked as if nothing needed your attention. When
-  the process that applied the settings was stopped, every page went on with the settings from
-  before the restore until a later start. Every worker, and the background runner, now waits until
-  the settings are applied, and another takes over at once when the one that applies them stops.
-  Settings that could not be applied are named in the report.
-- **Tasks — The Task Dashboard opens quickly when the history holds very large runs.** To list one
-  page of the history, Tabularr read the whole list of files of every run in it. With 5,000 runs in
-  a test, 30 of them of 50,000 files, the list took 7 seconds to read and now takes a few
+  A filter such as People Count > 5 left out some files that the column showed with more.
+- **Backup — Restore Complete shows every note after a restore that the next start applies.** When
+  the next start applied the settings of a restored backup, Restore Complete could look as if
+  nothing needed your attention, and pages could go on with the settings from before. Every part of
+  Tabularr now waits until the settings are applied, and settings that could not be applied are
+  named in the report.
+- **Tasks — The Task Dashboard opens quickly when the history holds very large runs.** With 5,000
+  runs in a test, 30 of them of 50,000 files, the list took 7 seconds to read and now takes a few
   milliseconds.
-- **Performance — The web server gives back the memory that a very large request took.** After Undo Move
-  on a run of 50,000 files, the web server kept about 90 MB that nothing used. On a server
-  with 1 GB of memory and no swap, the run itself then had no room, Linux stopped the web server, and
-  the Undo failed after its first files. The memory now goes back as soon as the request is answered,
-  and the same Undo runs to its end.
-- **Library — A file that moves while its MediaInfo values are worked out in the background gets them
-  in the same pass.** After an update, the background runner works out the new values of every file.
-  A file that a task moved or renamed meanwhile was passed over until its next look, up to 6 hours
-  later, so a filter or a sort by such a value left the file out until then. Read Detailed MediaInfo
-  also leaves a file that a task moves during its read for later. It gave a warning that MediaInfo
-  could not read the file, and left the file out from then on unless you ran the task on it.
-- **Library — A library scan leaves a file on the episode Sonarr has it on.** A file whose file name
-  gives two episodes, such as `S01E05E06`, and that Sonarr has on one of them, went back to both at
-  the next library scan of its folder. It now stays where Sonarr has it through every scan, Scan &
-  Update, the folder watcher, and a restart, until Sonarr moves it.
-- **Processing — Reorder Files renames files that trade names.** When two files each took the name
-  the other one had, Sonarr renamed neither, and Rename Files in Media Manager waited a minute for
-  each and left both with their old names. Files that trade names, two or more, are now each renamed
-  once through Sonarr or Radarr, and their subtitles and other sidecars stay with their videos. The
-  subtitles, NFO files, and images that Sonarr deletes when it moves a file to another episode are
-  kept. When a file outside the run has the name, the task says so and waits for nothing. Rename Files
-  in Media Manager has Undo Rename now.
+- **Performance — The web server gives back the memory that a very large request took.** After a run
+  of 50,000 files, the web server kept about 90 MB that nothing used, which a server with 1 GB of
+  memory then lacked.
+- **Library — A file that moves while its MediaInfo values are worked out in the background gets
+  them in the same pass.** After an update that changes such values, a file that a task moved or
+  renamed meanwhile was left out of filters and sorts for up to 6 hours.
+- **Library — A library scan leaves a file on the episode Sonarr has it on.** A file whose name
+  gives two episodes, and that Sonarr has on one of them, went back to both at the next library
+  scan. It now stays where Sonarr has it.
 - **Processing — Every rename lets files trade names.** When two files each take the name the other
-  one has, or more files take each other's names in a ring, Rename Files to Episode Order, Rename from
-  Template, and Bulk Rename left them with their old names, and the Bulk Rename dialog marked them as
-  a conflict. Each file now gets its new name in one run, with its subtitles, NFO file, images, and
-  folders beside it, and Undo Rename gives every old name back. When one of the files cannot be
-  renamed, all of them keep their names, and the report says which file stopped them and why. Bulk
-  Rename marks only a real conflict, and List mode gives such files the names you typed, without a
-  number, while Auto Resolve Conflicting Names is on.
-- **Connections — A renamed file keeps its details in Sonarr, Radarr, and Lidarr.** After Tabularr renamed
-  a file, the media manager read it as a new one, so it lost its release group, its languages, and
-  whether it was a proper, and its quality became the one the new file name suggests. Each file now
-  keeps them, and only what the new file name says takes their place. This holds for every task that
-  renames or moves files and for Undo Rename, and needs no permission in the connection. When the
-  media manager does not answer, Tabularr gives the details back once it does, and the Status page
-  names what still waits.
-- **Tasks — Undo Rename gives every file its name back after a power cut.** When the computer lost its
-  power during a run that renames or moves files, Undo Rename could miss the last files that the run
-  had renamed, and they kept their new file names. Tabularr now has each rename on the disk before
-  it makes it.
-- **Tasks — List mode of Bulk Rename keeps the text after a dot.** With Keep Original Extensions on, a
-  name such as Mr. Robot lost everything after its last dot. Only an extension is replaced now, so
-  Mr. Robot becomes Mr. Robot.mkv, and a name that ends in a number, such as Version 2.0, stays whole.
+  one has, the rename tasks, Rename Files in Media Manager, and Bulk Rename left them with their old
+  names. Each file now gets its new name in one run, with its subtitles and images, and Undo Rename
+  gives every old name back. When one of the files cannot be renamed, all of them keep their names,
+  and the report says why.
+- **Connections — A file Tabularr renames, converts, or joins keeps its details in Sonarr, Radarr,
+  and Lidarr.** The media manager read such a file as a new one, so it lost its release group, its
+  languages, and its quality, which were then guessed from the new file name. Each file now keeps
+  them, and only what the new file name says takes their place. Undo Rename gives back the details a
+  file had before. When the media manager does not answer, Tabularr gives the details back once it
+  does.
+- **Tasks — Undo Rename gives every file its name back after a power cut.** When the computer lost
+  its power during a rename or a move, Undo Rename could miss the last files the run had renamed.
+- **Tasks — List mode of Bulk Rename keeps the text after a dot.** With Keep Original Extensions on,
+  a name such as Mr. Robot lost everything after its last dot. Only a file extension is replaced
+  now, so a title with a dot in it stays whole.
 - **Processing — Rename Files in Media Manager keeps each subtitle with its own video.** After files
-  had changed episodes in Sonarr, Sonarr could rename a subtitle along with the video that has the
-  episode in the subtitle's file name, so the subtitle ended beside another video. The files beside
-  such videos now wait until Sonarr has renamed the videos, and then get the new names.
-- **Processing — Undo Rename works for videos that have seek previews.** Rename Files in Media Manager
-  could not be undone when Jellyfin kept seek previews in a folder beside one of the videos. Undo
-  Rename now gives such a folder its old name back with the video.
-- **Tasks — A rename that stopped in the middle finishes by itself.** When Tabularr, its service, or
-  the computer stopped while files traded names, or between a video and its subtitles, a video could
-  wait in a hidden folder, missing in Sonarr, Radarr, and every media server, until you ran a task
-  that changes files. The new system task Finish Stopped Renames now gives those files their names
-  within about a minute, at the next start or while Tabularr runs, and your media servers get a
-  library scan of the folder. A library scan of Tabularr that runs in between leaves those files as
-  they are. When the task cannot finish, such as while the disk is away, the Status page names the
-  file, the folder it waits in, and what you can do, and Tabularr tries again by itself. This also
-  holds after the computer lost its power.
+  had changed episodes in Sonarr, a subtitle could end beside another video. The files beside such
+  videos now wait until Sonarr has renamed the videos.
+- **Processing — Undo Rename works for videos that have seek previews.** Rename Files in Media
+  Manager could not be undone when Jellyfin kept seek previews in a folder beside one of the videos.
 - **Tasks — A task stopped in the middle of a move on an NFS share is followed up right.** An NFS
-  share can show a file under its old name for more than a minute after the task that renamed it was
-  killed. In that time, Undo Rename left the file with its new name, Restore said the file could not
-  be moved although it was back, the trash did not list a file that was in it, and Reject could delete
-  a part of joined episodes that had no other copy. Each now asks the folder which files it holds.
+  share can show a file under its old name for more than a minute. In that time, Undo Rename could
+  leave a file with its new name, and Restore could say that a file could not be moved although it
+  was back. Each now asks the folder which files it holds.
 - **Connections — Recent Requests names every episode Plex asked about.** A request for a file of
-  several episodes named only the first of them, and now reads as the Media table does, such as
-  S02E18-E19. A request from before the update still names the first.
-- **Library — An episode counts as removed only while no file holds it.** When a file of two episodes
-  was replaced by a file of one of them, List Library File History and the exported library list
-  no longer listed the other episode, and when both came back in a file each, they still listed the
-  old file. A removed file is now listed until every episode it held has a file, and the list says
-  which episode is still missing. Find Untracked Episode Files names the files Sonarr tracks only
-  when they hold each episode of the file, and the check that stops a library scan or a cleanup when
-  many files are missing counts a file as replaced only when each of its episodes has one.
-- **UI — The totals of a season and of a title count each file and each episode once.** The total
-  size and the averages of a season or a disc added a file of two episodes twice. Title Total
-  Duration added an episode again for each file that held it together with others, Items in Title
-  counted episodes whose files are gone, and the three counts of Calc: Episode / Track read only the
-  first episode of a file that holds several. Folder View's total duration of a folder counted two
-  copies of an episode twice, and the total runtime of a title's panel added every copy and extra.
+  several episodes named only the first of them, and now reads as S02E18-E19.
+- **Library — An episode counts as removed only while no file holds it.** When a file of two
+  episodes was replaced by a file of one of them, the lists of removed files no longer named the
+  other episode. A removed file is now listed until every episode it held has a file, and the list
+  says which one is still missing.
+- **UI — The totals of a season and of a title count each file and each episode once.** The totals
+  of a season, a disc, and a title counted a file of two episodes twice, and some counts read only
+  the first episode of such a file.
 - **UI — Every text names each episode of a file that holds several.** New Subtitles, Edit
-  Subtitles, the messages of subtitle downloads, the chat notifications, the sentence of a title that
-  waits for a file, the logs of the Find Mixed tasks, and the sentence about an episode's NFO file
-  named only the first episode, or wrote S01E04-E06 for a file of episodes 4 and 6. Set File Titles
-  from Media Titles writes the number of each episode too. When only the second episode in an NFO file
-  has a wrong number, the sentence compares it with the second episode of the video.
+  Subtitles, the notifications, and other messages named only the first episode, or wrote S01E04-E06
+  for a file of episodes 4 and 6.
 - **UI — The options button of the library band is as high as Explore Library beside it.**
-- **Connections — A run names a connection that answered only with errors.** A run in which Sonarr,
-  Radarr, Lidarr, Plex, Jellyfin, or Emby answered every request with an error of its own, or with
-  an answer that Tabularr cannot read, ended as Completed. It now names that connection first, with
-  the reason, and ends Completed with errors, as it does for one that did not answer at all.
+- **Connections — A run names a connection that answered only with errors.** A run in which an app
+  answered every request with an error of its own ended as Completed. It now names that connection
+  first, with the reason, and ends Completed with errors.
 - **Deploy — An update on Windows no longer says that you answered No when nobody did.** Windows
-  closes its prompt by itself after about two minutes, and Settings > Status then said that you had
-  answered No. It now says that the installer was not allowed.
+  closes its prompt by itself after about two minutes, and Settings → Status then said that you had
+  answered No.
 - **Tasks — Lock and Unlock Titles and Summaries in Media Servers name the reason of every server.**
-  When a series or a movie is in several media servers and the run changed none of them, its row in
-  the Task Monitor gave the reason of one server alone. It now gives the reason when every server
-  has the same one, and otherwise counts the servers and the reasons, with a line for each reason
-  that names its servers. Such a row is Blocked, because at least one server has something left to
-  do, where a run that found everything locked already on one server said No Change.
-- **Tasks — Write .plexmatch Files counts the files whose episode Plex lists nowhere.** A file that
-  Plex shows as the wrong episode, and whose own episode Plex's list of the order has at no number or
-  at more than one, gets no line. The row of its series in the Task Monitor counted it among the
-  files that are right by their names, and now counts it in a line of its own.
-- **Tasks — Retime Embedded Subtitles, Fix Embedded Subtitles, Check Actual Subtitle Language, and
-  Embed Subtitles name every reason they left a subtitle.** When none of a video's subtitles
-  changed and they were left for different reasons, the row in the Task Monitor gave one of the
-  reasons, or a general one such as "No track synced to the audio". It now gives the reason when
-  every subtitle was left for the same one, such as "The language of the text could not be told",
-  and counts the subtitles and the reasons when they differ, with a line for each reason that names
-  its subtitles. Fix Embedded Subtitles also listed a track the fix would take more than half the
-  cues from under No fix needed. It lists such a track under Would lose too many cues, and a video
-  with no other change is Blocked, so you find it. Embed Subtitles told an MP4 whose only text
-  subtitle file is in another language that an MP4 takes text subtitles only, and now names the
-  language it looked for.
-- **Library — A renamed video's subtitles and other sidecars keep their whole ending on a Mac.** An accented
-  letter can be stored in two ways, and where the video used one and its subtitle the other, a rename
-  with Rename Sidecars on cut the subtitle's name in the wrong place, so `Amélie.en.srt` could become
-  `New Name1).en.srt` or `New Namen.srt`. The ending is now kept as it is, and the same holds on a
-  drive that ignores letter case for a letter that is longer in capitals.
-- **UI — An HEVC video in an MKV plays to its end in Safari and in the Mac app, and an H.264 one with
-  open GOPs plays in every browser.** An HEVC video made with x265's own settings stopped about two
-  seconds after it started, and a seek never found its picture. In another browser that plays HEVC, it
-  lost a few pictures at each keyframe. An H.264 video whose keyframes depend on the pictures before
-  them, as many recordings of a broadcast have, stopped at its second keyframe wherever Tabularr sends
-  it in parts, such as an MKV in Safari or one with Dolby Digital sound in Chrome. Both now play, and a
-  seek lands where you ask.
-- **Library — Renaming a folder in letter case alone works on Windows, on a Mac, and on a share that ignores
-  letter case.** Renaming `the office` to `The Office` ended with "File is already in the destination
-  folder" for every file, and the folder kept its name. The folder is now renamed, with everything in
-  it, and Undo Move puts the old letter case back.
+  When a title is in several media servers and the run changed none of them, its row gave the reason
+  of one server alone. It now names each reason and its servers.
+- **Tasks — Write .plexmatch Files counts the files whose episode Plex lists nowhere.** The row of a
+  series counted such a file among the files that are right by their names, and now counts it in a
+  line of its own.
+- **Tasks — The subtitle tasks name every reason they left a subtitle.** When a video's subtitles
+  were left for different reasons, the row in the Task Monitor gave one of them, or a general one
+  such as "No track synced to the audio". It now counts the reasons, with a line for each that names
+  its subtitles. Fix Embedded Subtitles now lists a track it would take too many cues from, rather
+  than calling it fine.
+- **Library — A renamed video's subtitles and other sidecars keep their whole ending on a Mac.** An
+  accented letter can be stored in two ways, and where the video used one and its subtitle the
+  other, a rename cut the subtitle's name in the wrong place.
+- **UI — An HEVC video in an MKV plays to its end in Safari and in the Mac app, and an H.264 one
+  with open GOPs plays in every browser.** An HEVC video made with x265's own settings stopped about
+  two seconds after it started, and an H.264 video as many recordings of a broadcast have it stopped
+  at its second keyframe. Both now play, and a seek lands where you ask.
+- **Library — Renaming a folder in letter case alone works on Windows, on a Mac, and on a share that
+  ignores letter case.** Renaming `the office` to `The Office` ended with "File is already in the
+  destination folder" for every file, and the folder kept its name. The folder is now renamed, with
+  everything in it.
 - **Settings — A tool you install with your system's package manager is found without a restart.**
-  Media Tools and the tasks kept saying that Tesseract, FFmpeg, or another tool was not installed after
-  you ran the command the page shows, until Tabularr restarted or a setting was saved. Reload the page a
-  few seconds after the command is done, and the tool is there.
-- **Library — Monitor for Changes starts by itself once you install the tool it needs.** On Linux and on a
-  Mac, a Tabularr that started without `inotifywait` or `fswatch` named the command that installs it,
-  and then watched no folder until it restarted. It now looks for the tool again every minute.
-- **Settings — The sentence under a Settings page's title is shown whole.** It ended in three dots on
-  Scanning, Tasks, General, Database, and Desktop in a window 1024 pixels wide, because it was held
-  in the column of the title. It now has the whole width of the header, which is no taller, and
-  nothing in the header moves when "Settings saved." appears and fades.
-- **Library — The last line of a library scan's progress says "MediaInfo and matching done".** It said
-  "Enrichment done", a word no setting uses any more. A library scan that reads no MediaInfo says
-  "Matching done".
-- **Backup — The pages that restore a backup say what happens to your libraries and connections.**
-  The page offered after a restart said that a restore leaves them as they are, and the page shown
-  when the database does not open and the message after a restore said that config.json holds them.
-  The database holds them, so a restore puts back the libraries and connections of the backup, and
-  a new database takes them from the copy in libraries-and-connections.json. A backup that cannot
-  be unpacked is now named with the reason, and the status lines of the Backups and Database pages
-  show the name of a page or a button as a name.
+  Media Tools and the tasks kept saying that a tool was not installed until Tabularr restarted.
+  Reload the page a few seconds after the install, and the tool is there.
+- **Library — Monitor for Changes starts by itself once you install the tool it needs.** A Tabularr
+  that started without `inotifywait` or `fswatch` watched no folder until it restarted. It now looks
+  for the tool again every minute.
+- **Settings — The sentence under a Settings page's title is shown whole.** It ended in three dots
+  on several pages in a window 1024 pixels wide.
+- **Library — The last line of a library scan's progress says "MediaInfo and matching done".** It
+  said "Enrichment done", a word no setting uses any more.
 - **Connections — Plex, Jellyfin, and Emby hear of a change in a title whose folder is a library of
-  its own.** Where one library holds every series and another holds the folder of a single one of
-  them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, and Plex one for
-  the smaller library alone, so after a rename they went on showing the old file names, and Restore
-  Watch History After Renames waited 30 minutes for them. Tabularr now sends the library scan of
-  such a folder to every library that holds it, for a series, for a movie, and for a library over a
-  single season. Emby can read that folder in the smaller library alone, so Emby is also sent one
-  library scan of the library that holds the series or movie among others, at the end of the run.
-  Where no other library holds the title, as with a library that has a single series, Jellyfin and
-  Emby are sent one library scan of its folder at the end of the run, where they were sent none.
-- **Tasks — Rename Title Folders from Template gives a folder back a name that the same title had
-  before.** When a person had renamed a title's folder by hand and a library scan had found it, the
-  task could not give the folder its old name back and failed with "The new folder name is taken",
-  because Tabularr still kept the old name for the same title. The folder now takes the name, the
-  title stays one title after the next library scan, Split Apart still gives both titles back, and
-  the Title History says what happened to each folder. Change Media Location likewise moves a
-  library back to a location whose names only its own titles had before.
-- **Processing — A cue you edit in a waiting MP4 no longer disappears when it overlaps another.** An
-  MP4, M4V, or MOV video shows one cue at a time, and when two cues started together, Edit Subtitle
-  Tracks in Staged Files wrote one of them with no time on screen. A cue that overlaps the next one
-  now ends where the next one starts, and cues that start together become one cue with both texts.
-  The Edit step says so on each such cue before you save, and the run says how many cues it
-  shortened and joined.
-- **Processing — A subtitle track that a task rewrites in an MKV no longer reads as a dubbed track.**
-  A rewrite wrote every flag the track never had as off, and a player takes an Original flag that is
-  off to mean a dub. A rewritten track now names only the flags it had.
+  its own.** Where one library holds every series and another holds the folder of one of them, or of
+  one season, some media servers were sent no library scan after a rename and went on showing the
+  old file names. Tabularr now sends the library scan of such a folder to every library that holds
+  it.
+- **Processing — A subtitle track that a task rewrites in an MKV no longer reads as a dubbed
+  track.** A player takes an Original flag that is turned off to mean a dub, and a rewrite wrote
+  that flag on every track. A rewritten track now names only the flags it had.
 - **Processing — On Windows, a video that plays in Tabularr's own player can be replaced, moved,
-  renamed, deleted, and restored.** Windows does not move a file that is being read, so a task, Move,
-  Rename, Move to Trash, or Restore could fail with "being used by another process" while the video
-  played, or while Tabularr read its subtitles or its waveform for a page. Tabularr now ends its own
-  reads of a file just before it moves the file. The player goes on with the video it opened, after a
-  short pause when Tabularr converts it.
-- **UI — A video goes on playing after a task replaced it.** A video the browser plays without a
-  conversion stopped without a word once its next part was read, and one that Tabularr converts
-  waited about 30 seconds. Both now go on where they were, and a video that can no longer be played
+  renamed, deleted, and restored.** Windows does not move a file that is being read, so a task,
+  Move, Rename, Move to Trash, or Restore could fail while the video played. Tabularr now ends its
+  own reads of a file just before it moves the file, and the player goes on with the video it
+  opened.
+- **UI — A video goes on playing after a task replaced it.** The video stopped without a word, or
+  waited about 30 seconds. It now goes on where it was, and a video that can no longer be played
   says why.
-- **Processing — The text subtitles of a MOV video are read.** Extract Subtitles, Fix, Clean, and
-  Retime Embedded Subtitles, Remove ASS Tags from Embedded SRT, and Check Actual Subtitle Language
-  failed on them or passed them by, because a MOV names its text tracks in another way than an MP4.
-- **Processing — An MP4 with chapters keeps its chapter track with FFmpeg 9.1.** With that version, a
-  task that wrote a subtitle track into an MP4, M4V, or MOV video with chapters of more than about six
-  minutes failed with "The track listing is not JSON", or left the chapter track out.
-- **Processing — Fix, Clean, and Convert read every cue of a WebVTT subtitle.** Text after a line that
-  holds only spaces was lost, and a cue that follows another with no empty line between them was read
-  as text of the one before it.
-- **Tasks — A stopped run leaves no track file behind.** A run that writes a subtitle track into an MKV
-  and was stopped during the write left a small file in the folder `.tmp` beside the video.
-- **Processing — Two tasks that write into one folder at the same moment no longer fail each other.**
-  The task that finished first could remove the temporary folder that both use just before the other
-  wrote its file there, and the other then failed with "Failed to open stream".
+- **Processing — The text subtitles of a MOV video are read.** The tasks that work on the subtitles
+  inside a video failed on them or passed them by, because a MOV names its text tracks in another
+  way than an MP4.
+- **Processing — An MP4 with chapters keeps its chapter track with FFmpeg 9.1.** With that version,
+  a task that wrote a subtitle track into an MP4 with chapters failed, or left the chapters out.
+- **Processing — Fix, Clean, and Convert read every cue of a WebVTT subtitle.** Text after a line
+  that holds only spaces was lost, and a cue that follows another with no empty line between them
+  was read as text of the one before it.
+- **Tasks — A stopped run leaves no track file behind.** A run that writes a subtitle track into an
+  MKV and was stopped during the write left a small file in the folder `.tmp` beside the video.
+- **Processing — Two tasks that write into one folder at the same moment no longer fail each
+  other.** The task that finished first could remove the temporary folder both use, and the other
+  then failed with "Failed to open stream".
 - **Library — A WebVTT track that FFmpeg wrote into an MKV or a WebM is listed as WebVTT.** Edit
   Subtitles called its format Other and offered nothing for it.
-- **Connections — Jellyfin and Emby hear of a change in a title whose folder is a library of its
-  own.** Where one library holds every series and another holds the folder of a single one of
-  them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, so after a rename
-  they went on showing the old file names, and Restore Watch History After Renames waited 30
-  minutes for them. Tabularr now sends the library scan of such a folder, for a series and for a
-  movie. Emby can read that folder in the smaller library alone, so Emby is also sent one library
-  scan of the library that holds the series or movie among others, at the end of the run.
-- **Tasks — Restore Watch History After Renames no longer waits 30 minutes for a media server that
-  Tabularr did not ask for a library scan.** A media server whose connection has Scan Requests set
-  to Off, or that refused the library scan, does not read a rename by itself, and the task waited
-  for it three times. It now puts back the marks on the other servers, and its closing line names
-  the server it left out, the reason, and what to do. The watch history stays saved, and Tabularr
-  puts it back by itself after you scan the library in that server.
-- **Connections — Restore Watch History After Renames puts back the marks of a series that two Emby
-  libraries hold.** The task took such a series for one that the two libraries show in two episode
-  orders, looked for its old items, which Emby had replaced, and said that the marks were left out
-  because their files were not found. It now puts each mark back on its own file in both libraries,
-  also where one of the two still listed the file names from before an earlier rename.
-- **Connections — Plex stops listing a title at the folder it left.** When Tabularr renamed or
-  moved a title folder and one of its videos had an identical copy elsewhere in the library, Plex
-  listed that video at its new path and went on listing it at the old one, and Restore Watch
-  History After Renames waited 30 minutes for it. Tabularr now sends Plex one library scan of the
-  old folder, only after Plex lists every file of the title at its new path and only while the
-  old folder is gone from the disk, which keeps the title's watched marks, added dates, and
-  collections. After a rename without Keep Watch History, the next Scan & Update finds such a
-  path.
+- **Connections — Restore Watch History After Renames puts the marks back in more cases, and waits
+  less.** It waited 30 minutes for a media server that was not asked for a library scan, and gave up
+  on a series whose folder was renamed in Jellyfin or Emby, on one that two Emby libraries hold, and
+  on one that two libraries show in two episode orders. It now puts each mark back on its own
+  episode there, and goes on after Tabularr stopped while it ran. Its closing line names a server it
+  left out and what to do. The watch history stays saved until it is put back.
+- **Connections — Plex stops listing a title at the folder it left.** When a renamed or moved title
+  had a video with an identical copy elsewhere in the library, Plex went on listing that video at
+  the old path too. Tabularr now sends Plex one library scan of the old folder, once Plex lists
+  every file at the new one, which keeps the title's watched marks and added dates.
 - **UI — Every page loads without counting the albums with no match again.** The Unplaced Albums
-  warning counted the albums of every library path on each page, 60 reads a page with 60 library
-  paths, which made each page slower on a large music library. Each page now reads one stored
-  answer, and a change in the library still brings the warning up to date.
-- **Settings — Copy Formats from Sonarr and Copy Formats from Radarr say why a copy failed, and show
-  that they are working.** The message says whether the service did not answer or refused its API
-  key, and the button is busy until the service answers, which can take half a minute.
+  warning counted the albums of every library path on each page, which made each page slower on a
+  large music library.
+- **Settings — Copying the formats from Sonarr or Radarr says why it failed, and shows that it is
+  working.** The message says whether the service did not answer or refused its API key, and the
+  button is busy until the service answers.
 - **Settings — The examples of the Wrap menu show your own version tag prefix.** They showed the
-  built-in prefix whatever Prefix held, and typing a prefix removed every option's description.
-- **Settings — A default whose preset or library was deleted shows what the Media Table opens with.**
-  Default Column Preset and Default Filter Preset showed an empty box, and Default Library counted
-  libraries that are gone. While the presets or the libraries cannot be read, each default stays as
-  you saved it, its row says that they could not be read, and saving the page no longer turns the
-  Default Style Presets off.
-- **Settings — An open help in the Health section of Status says what the row under it says.** When the
-  section was drawn again, such as after the live connection came back, an open help went on naming
-  the connections it was opened with, or closed when an item above it came or went. It now takes the
-  new words and stays open.
-- **UI — A screen reader reads the name, the badge, and the description of a menu's option as separate
-  words.** It read them as one word, such as "AutomaticDefaultFollows".
-- **Settings — The settings search finds the Scanning, Naming Formats, and Media Table rows by their
-  earlier words again**, such as metadata enrichment and side panel.
-- **Deploy — On Windows, an update offered to someone who leaves the computer moves to the next
-  person.** When Tabularr runs as a service and several people are signed in, its tray icon offers
-  Install Update to one of them. When that person switched to another account, locked the screen,
-  signed out, or disconnected without answering, the offer stayed with them for up to 10 minutes,
-  and the person at the screen was not asked. The icon now takes its offer back, and the icon of the
-  person at the screen offers the update. The first person is offered it again if they come back
-  before that. When somebody clicks Install Update in the last moments of the 10 minutes, the task
-  waits for their answer to Windows' question, so it no longer says that nobody answered while the
-  installer runs. Windows closes its own question after about two minutes, and the task then says
-  that the person did not allow the installer, where it said that they answered No.
-- **Diagnostics — A log no longer fills with the sound of a video.** At the Debug level, reading a
-  video for its waveform or comparing its speech with a subtitle wrote the sound itself into the log
-  as thousands of unreadable characters, and a task that reads an MKV file's tracks wrote mkvmerge's
-  whole description of the file. The log now holds the command, how it ended, how many bytes it
-  wrote, and what the program said about a problem.
-- **Diagnostics — The text of a subtitle stays out of the logs and messages when reading it fails.**
-  Tesseract, which reads the pictures of a PGS, VobSub, or DVB subtitle as text, prints that text,
-  and a run that failed partway wrote what it had read so far into the log and the Events row.
+  built-in prefix whatever Prefix held.
+- **Settings — A default whose preset or library was deleted shows what the Media Table opens
+  with.** Default Column Preset and Default Filter Preset showed an empty box, and Default Library
+  counted libraries that are gone.
+- **Settings — An open help in the Health section of Status says what the row under it says.** When
+  the section was drawn again, an open help went on naming the connections it was opened with, or
+  closed. It now takes the new words and stays open.
+- **UI — A screen reader reads the name, the badge, and the description of a menu's option as
+  separate words.** It read them as one word.
+- **Diagnostics — A log no longer fills with the sound of a video.** At the Debug level, comparing a
+  video's speech with a subtitle wrote the sound itself into the log as thousands of unreadable
+  characters.
 - **Diagnostics — A script's message stays readable when it holds a control character or comes in
-  UTF-16.** One such character in the output of a program that a script task or a script notification
-  started made Tabularr take the whole output for data and leave it out of the log. The words are
-  now kept, and output that really is data, such as a picture, stays out.
+  UTF-16.** One such character in the output of a script made Tabularr leave the whole output out of
+  the log. The words are now kept.
 - **Diagnostics — A connection that is down no longer counts a second time as failed tasks.** While
-  Sonarr, Plex, or another connection was unavailable, Settings → Status named it and also counted
-  each scheduled run that could not reach it under failed tasks, where the count stayed after the
-  connection was back. A run whose only problem is a connection that Status already names is no
-  longer counted there. A run that met the outage first, up to about five minutes before Status
-  names the connection, is taken off the count once Status names it. The run, its message, and its
-  notifications are as before. Runs from before the update stay counted until you dismiss them.
+  a connection was unavailable, Settings → Status named it and also counted each scheduled run that
+  could not reach it under failed tasks, where the count stayed after the connection was back. A run
+  whose only problem is a connection that Status already names is no longer counted there. Runs from
+  before the update stay counted until you dismiss them.
 - **Connections — A second connection that becomes unavailable sends an alert of its own.** A Health
-  Alert was sent for the first connection only, so a notification named Sonarr, and nothing was sent
-  when Plex went down too while Sonarr was still unavailable. Each connection that becomes
-  unavailable is now sent once. Nothing is sent when one comes back.
-- **Connections — Settings → Status says since when each connection has been unavailable.** The row
-  reads "Lidarr has been unavailable since 9:14 PM, and Bazarr since 9:20 PM.", and its help says
-  what fails until they are available again. A connection that answers and refuses its API key is
-  unavailable too, so the row no longer says that it has not answered.
+  Alert was sent for the first connection only, so nothing was sent when Plex went down while Sonarr
+  was still unavailable. Each connection that becomes unavailable is now sent once.
 - **UI — Closing the video player no longer holds the server for up to half a second.** On Linux and
-  macOS, Tabularr waited a fixed 200 ms after it asked FFmpeg to stop, and then deleted the converted
-  parts of the video, 2 GB for a large film, before it answered. It now waits only until FFmpeg has
-  ended and deletes the parts afterwards.
-- **Connections — Jellyfin and Emby hear of a renamed file in a series whose season folder is a
-  library of its own.** A Jellyfin or Emby library whose own folder lies inside a series' folder,
-  such as a library over one season folder, kept Tabularr from sending either server the library
-  scan of that series' folder, so a rename of the series' files reached neither server and Restore
-  Watch History After Renames waited 30 minutes for them. Tabularr now sends the library scan of a
-  series folder that holds another library's folder, which these servers read as that one series.
-- **Connections — A change in a Jellyfin or Emby library's own folder no longer scans a library inside
-  it.** When a run renamed a series folder directly in a library's own folder, Tabularr sent a library
-  scan of the whole library to every library whose folder lies inside that folder too, such as a
-  library over another series' season folder, which the run did not touch. It now sends that scan
-  only to the libraries whose own folder it is, and a renamed series folder that holds another
-  library's folder goes to the library that holds the series.
+  macOS, Tabularr deleted the converted parts of the video before it answered. It now deletes them
+  afterwards.
 - **Deploy — On Windows, a start of Tabularr no longer waits up to 12 seconds on a network that
-  drops requests.** Each start reads which root certificates Windows trusts, and when Windows' own
-  lists of trusted and distrusted roots were out of date, that read waited for Windows to fetch new
-  ones from Windows Update, up to 12 seconds on a network whose firewall drops the request. Tabularr
-  now waits at most a second for that fetch, and Windows still judges every root as before.
-- **Tasks — Embed Subtitles, Clean Embedded Subtitles, Trim Embedded Subtitles to Video Duration,
-  and the conversions of embedded subtitles to SRT name why they left a subtitle.** Convert
-  Embedded ASS to SRT, Convert Embedded VTT to SRT, Clean Embedded Subtitles, and Trim Embedded
-  Subtitles to Video Duration named only the first reason when they left a video's tracks for
-  different reasons, and Embed Subtitles said only that no file beside the video could be
-  embedded. Each now names the reason when every track or file was left for the same one, such as
-  a VobSub index with no .sub file beside it, and counts the reasons with a line for each when
-  they differ. A run from an earlier version that Embed Subtitles blocked can still be retried
-  with Retry Blocked.
-- **Tasks — Run Again says it runs the task again.** Run Again on a failed or canceled run said
-  "Retrying as task #33." and the new run's row said "Retry of #32", the words of Retry Failed and
-  Retry Blocked. It now says "Running again as task #33.", and the row and the Task Monitor say
-  "Run again from #32", while the run it started from says "Ran again as #33" on the Tasks page and
-  in the Task Monitor. A run that retried some files keeps "Retry of", and the run it retried keeps
-  "Retried as".
-- **Tasks — A run whose files were blocked never reads as clean on the Events page.** A run whose
-  every file was blocked, as when mkvmerge cannot run, said "0 files were checked; nothing was
-  changed." It now says "nothing was checked, and 3 files were blocked.", and a run that checked
-  some files and blocked others names both, for every task. A file that was read and then blocked
-  no longer counts as checked.
+  drops requests.** When Windows' list of root certificates was out of date, each start waited for
+  Windows to fetch a new one, which a firewall can block. Tabularr now waits at most a second.
+- **Tasks — Run Again says it runs the task again.** It said "Retrying as task #33.", the words of
+  Retry Failed. It now says "Running again as task #33.", and the row says "Run again from #32".
+- **Tasks — A finished run's sentence on the Events page names the files it blocked and skipped.** A
+  run whose every file was blocked, as when mkvmerge cannot run, said "0 files were checked; nothing
+  was changed.", which read as clean. It now says how many files were blocked or skipped.
 - **API — A path or a file name that holds U+2061 or U+2062 is answered as it is stored.** The API
-  and the notifications took these two characters out of every text they sent, a path included, so
-  a script that sent such a path back named another file. Paths, file names, folder names, and
-  titles now keep every character, and the sentences Tabularr wrote are still plain words.
-- **Tasks — A moved or renamed file keeps its MediaInfo in place of having it read again.** Move
-  Files, Rename Files, and every other task that moves a file read the whole MediaInfo of each file
-  again at its new path, though the bytes are the same. In a move of short test videos within one
-  disk of a test server, that read and what followed it took two thirds of the time of each file, so
-  the run now takes about a third of the time. A move to another disk saves the same read, but there
-  the copy takes most of the time when the videos are large. A file whose size, time, or extension is not what Tabularr holds
-  is read as before, and so is a file whose last read timed out when it moves to another folder.
-- **Tasks — A move of a whole library starts in seconds, and runs on every install.** Before a run
-  that changes files starts, Tabularr asks whether another run holds one of them. It asked once for
-  each file, so a move of 50,273 files took over two minutes to start, and its worker then stopped
-  with an error about memory, because the list of files did not fit in the memory a worker starts
-  with. Tabularr now asks once for all of the files, a worker takes its full memory limit before it
-  reads the list, and Move Files finds the files of each moved folder in one reading of the list,
-  which took about a minute before the first file and again after the last one.
-  Schedules and the folder watcher go on during such a run, where they stopped because the list
-  filled the memory of the process that runs them.
-- **Tasks — A large Move Files, Copy Files, Import Files, or Upload Files run checks each new name
-  against its own folder alone.** Each file's new name was checked against every destination of
-  the run, so each file of a move of thousands of files took longer than a file of a small move,
-  from the first file on. Each run now groups its destinations by folder once, and every file is
-  given the same name as before.
-- **UI — A message, a note, or a description draws each name in it as a name.** An error, a
-  warning, a note, a run's reason for a file, and a setting's description showed the names in them,
-  such as a task or a setting, as plain words on 135 pages, dialogs, and panels, while the rest of
-  Tabularr draws a name in semibold on one line. They now draw each name as every other text does,
-  and a tooltip still reads the names as plain words.
-- **Tasks — A finished run's sentence on the Events page names the files it skipped.** Fix Subtitle
-  Files over an SRT file and an ASS file said "'Fix Subtitle Files' finished: 1 file was checked;
-  nothing was changed." while its run line said 1 skipped. It now says "1 file was checked, and 1
-  file was skipped; nothing was changed.", and every file task names its skipped files beside its
-  changes, failures, blocked files, or a dry run's count, as its run line does.
-- **Diagnostics — Every log file and the command line write plain words.** A log line written while
-  Tabularr starts, and the output of a task run from the command line, carried the two invisible
-  characters that mark a name in the app, which a search of the file then missed.
-- **UI — Run Task names a missing model beside a tool that cannot run.** The tile of Add SRT Track
-  from Image-Based Subtitles, or of another task that reads pictures, with Tesseract's path wrong and
-  its English model removed named only the path, so the model's line showed only after the path was
-  set. The tile names both, so one visit to Media Tools mends them.
-- **Tasks — A run that moves or renames many files stays as fast at its last file as at its
-  first.** Move Files and the rename tasks write down each file they move for Undo Rename, and
-  every file added to that list wrote the whole list again, so in a run of 6,000 files each file
-  took about 45 percent longer at the end than at the start, and a larger run slowed more. Each
-  move is now written down on its own, and Undo Rename reads the moves of runs made before the
-  update as it did.
-- **Tasks — A file a task settles on its own keeps its result on its own row.** In a run of more
-  than one batch, the series file of Write NFO Files, `tvshow.nfo`, could have its result written
-  on the row of a video of the batch before, so its own row said it was skipped with no reason and
-  the video's row showed what the series file got. A run in batches of a folder, which only
-  `--batch-mode` on the command line sets, did it most often. Each such file's result now lands on
-  its own row in every batch mode.
+  and the notifications took these two invisible characters out of every path, so a script that sent
+  such a path back named another file.
+- **Diagnostics — Log files, the command line, webhooks, and the API write plain words.** A log
+  line, the output of a task, and a message sent to a webhook or a chat could carry two invisible
+  characters that mark a name in the app, which a search then missed.
+- **Tasks — A file a task settles on its own keeps its result on its own row.** In a large run, the
+  result of a series' `tvshow.nfo` could be written on the row of a video, so its own row said it
+  was skipped with no reason.
 - **Tasks — A run on a folder typed in another case finds its files on a Linux disk that ignores
-  case.** An ext4 folder with the casefold attribute, a CIFS share, and an NTFS disk mounted on
-  Linux find a folder in any case, but a run that named such a folder in another case than the disk
-  holds read the library under the spelling it was given and found none of the files the library
-  stores, and a run that walked the folder listed each of its files as a new file of the library.
-  Such a folder now takes the spelling its parent folder lists, when the parent lists no folder of
-  the exact spelling and exactly one that differs only in case.
-- **Deploy — On Windows, the Tabularr tray icon comes back after an update.** Setup closes the tray
-  icon of every person signed in to Windows before it installs, and after an update that the Windows
-  service on Local System ran itself, or a silent install by a management tool, no icon came back
-  until each person signed in again, nor did the icons of the other people signed in after any
-  update. Setup now starts each icon it closed again in its person's session, where that person kept
-  the icon.
-- **Deploy — On Windows, Tabularr installed In My Windows Account opens its first page without a long
-  wait.** Windows Setup starts no Tabularr Server for that choice, so the first time a person opened
-  Tabularr after Setup, Microsoft Defender read every new file while the person waited, about a
-  minute on a computer with two cores. Setup now starts the Server once while its own progress
-  shows, opens the first page, and stops the Server again.
-- **Library — A library scan that changes no title still makes the title merges Tabularr owes.** When
-  a source's data for a title goes, such as after Clear Connection Data, the title waits for a merge
-  of what its other sources say. A scan that changed no title and read no NFO files left that merge
-  waiting, so the title kept the value of the source that was gone until a later scan changed a
-  title. Every library scan now makes the merges that wait.
-- **Connections — A Plex library over one season folder of a series no longer stops the library
-  scans of the series' other libraries.** A rename in a series whose season folder is the folder of
-  a library of its own asked no library for a library scan of the series' folder, so every library
-  showed the old file names until Plex scanned on its own, and Restore Watch History After Renames
-  waited three times 30 minutes. Each library is now sent the library scan of the series' folder,
-  and the library over the season folder a library scan of its own folder.
+  case.** On such a disk or share, a run that named a folder in another case found none of the
+  library's files, or listed each as a new file. The folder now takes the spelling the disk holds.
+- **Deploy — On Windows, the Tabularr tray icon comes back after an update.** After some updates, no
+  tray icon came back until each person signed in again. Setup now starts each icon it closed.
+- **Deploy — After an install or an update on Windows, the first page opens without a long wait.**
+  Microsoft Defender read every new file when Tabularr was first opened, about a minute on a
+  computer with two cores. Setup now starts Tabularr once and opens the first page while its own
+  progress shows.
+- **Library — A library scan that changes no title still makes the title merges Tabularr owes.**
+  When a connection's data was cleared, a title could keep the values of that connection until a
+  later scan changed a title. Every library scan now works them out.
 - **Connections — Tabularr waits as long as each Jellyfin and Emby server before it reads it again
-  after a library scan request.** Tabularr reads the server's Library Monitor Delay, and the first
-  read of a file the server has not listed, and Restore Watch History After Renames, wait past it,
-  so a server set to wait longer than a minute no longer starts its wait over at Tabularr's read.
-- **Connections — Restore Watch History After Renames puts each mark back on its own episode after
-  an update from 0.2.0.** A save that 0.2.0 made did not say which library each mark came from, so
-  where two Plex libraries showed a series in two episode orders, one episode could get the marks of
-  another, as Bushwhacked got the two plays of The Train Job. The library of each saved episode is
-  now read from Plex first, and a mark of an episode that Plex gave a new item in the rename, as
-  Jaynestown's play, goes to that item rather than being left out.
-- **Connections — Restore Watch History After Renames puts marks back on Jellyfin and Emby after a
-  series folder is renamed.** Jellyfin and Emby take a renamed series folder as a new series, so
-  the put-back looked for the files in the series that was gone and gave up after 30 minutes. It
-  now also reads the series each server holds at the new folder.
-- **Connections — Restore Watch History After Renames says it asks for a library scan only when it
-  asked.** The line "Asking Plex for a library scan of the renamed series again." was written also
-  when no request went out, as for a folder Plex is not asked about.
-- **Deploy — `bin/install-tool.php` downloads FFmpeg, MediaInfo, and MKVToolNix only on Windows.** On
-  Linux it fetched the Windows download, and it now says to install them with the system's own
-  packages, as it does for Tesseract.
-- **Tasks — Add SRT Track from Image-Based Subtitles names a missing Tesseract model.** Its tile in
-  Run Task now says when Tesseract's English model is not installed and where to install it, and a
-  run whose every video waits for a model stops before its first video with one sentence, as
-  Convert Embedded Image-Based Subtitles to SRT Files does, where the run opened each video only to
-  skip it.
-- **Tasks — A missing tool's step stands right after that tool.** Where the tile in Run Task, or a
-  run that stops before its first file, names a missing tool and a missing model, each step follows
-  the tool or the model it mends, so "Set its location" no longer stands after the model's sentence.
-- **API — A webhook and the API carry plain words.** A notification sent to a webhook, a
-  chat, or a script, and an answer of the API, no longer carry the two invisible characters that
-  mark a name, such as the button Install in a run's sentence about a missing model, and a toast
-  shows a name as its words alone.
+  after a library scan request.** Tabularr reads the server's Library Monitor Delay, so a server set
+  to wait longer than a minute no longer starts its wait over.
+- **Deploy — `bin/install-tool.php` downloads FFmpeg, MediaInfo, and MKVToolNix only on Windows.**
+  On Linux it fetched the Windows download, and it now says to install them with the system's own
+  packages.
 - **Tasks — A staged output on a drive that does not answer reads Drive not answering.** Staged
-  Files showed a red Missing for the output of a run whose drive gave no answer, such as a network
-  share that is asleep, as if the file were gone, and offered no way to tell. It now reads Drive not
-  answering, without the play button, until the drive answers.
-- **Tasks — Image-based in place of picture in the last texts.** The description of Set Languages of
-  Undetermined Subtitle Tracks and the manual pages of that task and of Convert to MP4 say
-  image-based, as every other text does.
-- **Library — A file a task rewrote keeps the File Added date it was first added on.** A file that
-  Edit Tracks, Embed Subtitles, a conversion, a rename, or a move replaced with a new version took
-  the new version's modified time as its File Added date when no media server dates it, so the
-  Recently Added files and the Files view of the Added chart listed it as new. It now reads the
-  oldest modified time of the versions that came one after another up to it.
+  Files showed a red Missing for a file on a drive that gave no answer, such as a network share that
+  is asleep, as if the file were gone.
+- **Library — A file a task rewrote keeps the File Added date it was first added on.** A file that a
+  task replaced with a new version took the new version's date when no media server dates it, so
+  Recently Added listed it as new.
 - **Library — A lyrics file goes with its song.** A lyrics file of an album, such as `01 - Tide.lrc`
-  beside `01 - Tide.flac` or in a `Subs` folder below it, now goes on its song's line, as a subtitle
-  goes on its video's, so the song's History lists it. The update gives the lyrics
-  files a library already holds their songs, where the file names match in letter case, and the
-  next library scan of an album gives the rest.
+  beside `01 - Tide.flac`, now goes on its song's line, as a subtitle goes on its video's, so the
+  song's History lists it.
 - **UI — A dialog opened from a menu gives the focus back to the menu's button.** Closing a dialog
-  that a row of a menu opened, such as an entry of the Task Monitor's Files menu, put the focus on
-  the dialog under it or the first control of the area, because the menu had closed. The focus now
-  goes to the button that opens the menu.
-- **Processing — Fix Subtitle Files writes a WebVTT file back as WebVTT.** With `vtt` added to
-  Required Extensions, a fixed WebVTT file was written as SRT text under its `.vtt` name, with no
-  WEBVTT header and commas in its times, which a player that reads WebVTT refuses, and a cue
-  identifier or a NOTE ended up in the text of the cue before it. The file now keeps its header,
-  its STYLE, REGION, and NOTE blocks, its times with a dot, and the identifier and the settings of
-  each cue the fix kept.
-- **Processing — Fix Subtitle Files names the formats it works on when it leaves a file.** A file
-  that is neither SRT nor WebVTT, such as an ASS file added to Required Extensions, failed with "The
-  fix would leave an empty subtitle". It is now left with "Fix Subtitle Files works on SRT and
-  WebVTT files, so the ASS file was left as it is. Convert Subtitle Files makes an SRT file of it",
-  and counted as skipped with no Retry button, because running the task again leaves it the same.
-  Edit Subtitles and the API name the same formats for such a file, "Fix Subtitle Files works on
-  SRT and WebVTT files.", where they said "SRT and VTT files".
+  that a row of a menu opened put the focus on something else. It now goes to the button that opens
+  the menu.
+- **Processing — Fix Subtitle Files writes a WebVTT file back as WebVTT, and names the formats it
+  works on.** With `vtt` added to Required Extensions, a fixed WebVTT file was written as SRT text
+  under its `.vtt` name, which a player refuses. The file now stays WebVTT. A file in another
+  format, such as ASS, is skipped with the formats the task works on, where it failed with a message
+  about an empty subtitle.
 - **Processing — A subtitle task no longer drops a track of an MKV that mkvmerge cannot read.** A
   task that changes or adds a subtitle track inside an MKV wrote the video again without any track
-  mkvmerge cannot read, such as a DVB subtitle track that ffmpeg wrote, because mkvmerge leaves such
-  a track out of its list and says so only in a warning. Tabularr now counts the video's tracks with
-  ffprobe as well, and writes a video that holds such a track with ffmpeg, then compares every track
-  with its order, flags, language, and title, and every attachment, chapter, and tag with the video's
-  before the new file takes its place. A video that would lose any of them is left as it is, with a
-  result that names what it would lose.
+  mkvmerge cannot read, such as some DVB subtitle tracks, and said nothing. Tabularr now keeps such
+  a track, and compares every track, attachment, and chapter with the video's before the new file
+  takes its place. A video that would lose any of them is left as it is, with a result that names
+  what it would lose.
 - **UI — The New Subtitles page shows the Alerts counts and the other rows of a checked video as
-  they are now.** The counts in the Alerts menu were read once with the list, so after a subtitle
-  arrived or a row was checked they stayed as they were until a reload, such as Audio Not Checked
-  at 1 after the check had run. The menu now counts again each time it opens. When a check against
-  the audio ends, the page also draws every other row of that video again, because a track the
-  check found in sync is the others' reference, so a row of the same video that now says Timing
-  unclear says it without a reload.
+  they are now.** The counts in the Alerts menu, and the other rows of a video whose check against
+  the audio had ended, stayed as they were until a reload. Both now follow by themselves.
 - **UI — The strip of Edit Subtitles shows what the check against the audio found as soon as it
-  ends.** With Edit Subtitles open from New Subtitles, the strip above the steps kept saying Audio
-  not checked after the check of its subtitle had ended, until the dialog moved to another subtitle,
-  while the row behind it already showed the result. The strip is now drawn again when the check
-  of its subtitle, or of another subtitle its Review opened, ends.
-- **UI — The waveform takes every press of a held arrow key, and draws at its full width after a
-  change.** Shift, Ctrl, or Ctrl and Shift with an arrow key pressed quickly moved a cue only once,
-  and after some changes the strip drew its ruler and boxes squeezed into its left edge until it
-  was zoomed.
-- **UI — Edit Subtitles reads an SRT file that waits in Staged Files in a Custom Folder.**
-  While Working File Location is Custom Folder, Edit Cues in Staged Files said the waiting file was
-  a link to a file outside every library, and showed no cues, and Save said the file was not in the
-  library. The Edit step, the player, and Download now read it there, and Save writes it where it
-  waits.
-- **UI — Another subtitle in a step of Edit Subtitles opens at its first cue.** A click on another
-  subtitle in the list on the left showed its cues scrolled as far as those of the subtitle before. Each
-  subtitle now keeps its own place, so you find the first one where you left it.
+  ends.** The strip above the steps kept saying Audio not checked after the check had ended, until
+  the dialog moved to another subtitle.
+- **UI — Another subtitle in a step of Edit Subtitles opens at its first cue.** It showed its cues
+  scrolled as far as those of the subtitle before. Each subtitle now keeps its own place.
 - **UI — The Column, Filter, and Style Preset Builders keep their name and description inside the
-  window.** In a window 960 pixels wide or narrower, the end of the Description field was cut off at the
-  edge of the panel. It now gets narrower with the window and then takes a line of its own.
-
-- **UI — Edit Cues says that a cue ends before it starts.** The Duration of such a cue said it
-  showed for less than 0.833 seconds.
-
-- **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
-  Convert Embedded Image-Based Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
-  Originals and Change counted every video as replaced, although Accept adds the SRT file beside its
-  video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
-  share or bar. Originals, Outputs, and Change at the top count only the rows that replace a file,
-  Added counts the new files apart, the sorts by size and by share count only what Accept
-  replaces, and the page and the Accept button say that a new file is put beside its original.
-  share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
-  the page and the Accept button say that a new file is put beside its original.
-- **Deploy — After an install or an update on Windows, the first page opens without the wait.**
-  Microsoft Defender reads each new program file the first time it is opened, which made the first
-  page after an install or an update take about 15 seconds on a computer with two cores. Setup now
-  opens that page itself before it finishes, for up to 90 seconds, so Defender reads the files then.
-- **Deploy — The install log of a Windows service no longer says the server did not stay up when
-  it is still starting.** Setup gave each request to the new server 5 seconds and stopped asking
-  after 30, which a first start on a computer with two cores did not meet, so the log pointed at
-  the server's error output although the server was running. Setup now waits up to 90 seconds.
+  window.** In a window 960 pixels wide or narrower, the end of the Description field was cut off.
+- **Tasks — Staged Files counts a file a task adds beside its original as added.** A row that adds a
+  file read as if it replaced the video, and the totals at the top counted it so. Such a row now
+  shows the size it adds, and Added counts the new files apart.
+- **Deploy — The install log of a Windows service no longer says the server did not stay up when it
+  is still starting.** Setup stopped asking after 30 seconds, which a first start on a slow computer
+  did not meet. It now waits up to 90 seconds.
 - **Deploy — Install Update does not install while a task that started during the download runs.**
-  It reads the running tasks again before Setup starts on Windows and before the package manager
-  runs on Linux, and stops the update when one is running.
-- **Deploy — A step of an update that is tried again keeps its number.** The Updating the
-  Database page and the page of an update that stopped give a step the number its first try gave
-  it, such as Step 34 of 37, where a later try counted only the steps left.
-- **Deploy — The install report of a Linux package names Tesseract when it is missing.** Its
-  command for the missing media tools now installs Tesseract too, as the install guides say, and on
-  Rocky Linux, AlmaLinux, and RHEL it takes Tesseract from the system's own repositories.
+  It checks the running tasks again just before it installs, and stops the update when one is
+  running.
+- **Deploy — The install report of a Linux package names Tesseract when it is missing.** The command
+  it gives for the missing media tools now installs Tesseract too.
 - **Deploy — A build newer than every release is no longer called the newest release.** Check for
   Updates and the Updates card say that the running build is newer than the newest release on its
   channel, and name that release.
 - **UI — The rows of a tab under the title band no longer cover the path bar.** While the sheet
-  under the band opened, and for as long as a browser left a tab in the background undrawn, a tab's
-  rows reached past the media panel and drew over the path bar and the files under it. They now
-  scroll inside the sheet at every window size.
-- **Connections — Restore Watch History After Renames puts the marks back where two libraries
-  show a series in two episode orders.** Two Plex libraries over one folder that number a series in
-  two orders, such as the aired order and the DVD order, show a renamed file as a different episode
-  in each for good. The task waited 30 minutes in each of its three tries, put no mark back, and
-  asked you to refresh the series, which changes nothing. It now sends the series one library scan,
-  and when both libraries still disagree it puts each mark back on the episode it belongs to in
-  every library that shows that episode, and its closing line names the libraries and says how many
-  marks each one got back. No metadata refresh is sent.
-- **Connections — Restore Watch History After Renames waits for every library to read the
-  rename.** Where a second library over the same folder was still busy with its library scan, the
-  task put the marks back through the library that had read the rename first, before anything could
-  tell whether the other library shows the series in another episode order, and so could give an
-  episode the marks of the file that held its number before. It now waits until no library lists a
-  file under the name it left, and sends one more library scan of the series' folder where a library
-  still does.
-- **Connections — Restore Watch History After Renames puts back by episode a series that two
-  libraries showed in two episode orders when its history was saved.** When a rename brought both
-  libraries to one order, the task put the marks back file by file, and gave an episode the plays
-  of another, such as Bushwhacked the two plays of The Train Job on Plex. It now goes by each
-  episode's own key there. A history saved by an earlier version goes by the item each mark was
-  read from, and a mark whose item shows another episode now is counted as not found rather than
-  put on that episode.
-- **Connections — Restore Watch History After Renames runs again after Tabularr stopped while it
-  ran.** A run cut off by an update or a restart was taken for a cancel, so the task did not run
-  again and the marks the rename had moved stayed where it left them. Only a cancel a person asked
-  for ends it now.
-- **Connections — A library scan that finds a title's folder gone asks Plex to scan that folder.**
-  When the scan also had another reason to read the title again, as when Read Missing MediaInfo
-  read its files after the scan that found them, Plex was sent nothing for it and kept listing the
-  title. Plex is now sent a library scan of the folder that is gone, as for any other title whose
-  files the scan finds gone.
-- **Tasks — The Find Mixed and Find Abnormal Episode tasks compare each file with its own season
-  in every batch mode.** A run of a Find Mixed task in batches of a title or of every file, which
-  only `--batch-mode` on the command line sets, compared each file with the files of other
-  seasons, and in batches of every file it listed every value of the library in each file's
-  result. The three Find Abnormal Episode tasks did the same, and in batches of a folder or of one
-  file they compared a file with the other files of its folder or with none. These tasks now work
-  one season at a time whatever batch mode is asked, and their task log says so.
-- **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
-  its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
-  of one subtitle stack within the column.
-- **Library — A library scan started from the command line tells the media servers what it found.**
-  `bin/library-scan.php` sends Plex, Jellyfin, and Emby a library scan of each folder it found
-  changed, by the rules the Library Scan task follows, for files added and files gone alike, where
-  it sent none before. No metadata refresh is sent.
-- **Connections — Tabularr keeps knowing that a server holds a title whose files are gone.** A
-  read of Plex, Jellyfin, or Emby, such as the ones Scan & Update and Get Latest from Plex make, kept
-  the row of a movie, series, or album only through a file Tabularr still tracks, so once the title's
-  files were gone its row went while the server still listed it, and the library scan Tabularr sent
-  that server next could name the whole library where it could have named the title's folder. The row
-  now stays until the server no longer lists the title. No metadata refresh is sent.
-- **Tasks — A title run that deferred every file counts the files.** A season or title run in which
-  nothing changed and every title was deferred reads "Nothing was processed: 5 files were deferred
-  because they are recently modified." for two titles that deferred five files, where it read "2
-  files were deferred".
-- **Deploy — Each step of an update names only the memory it used itself.** The update log gives
-  each step's peak heap beside the memory limit and warns about a step that passed half of it. A
-  step after a large one reported the large step's figure, because PHP keeps the memory it was given
-  after a step, so every later step could warn under its own name. Each step now reports the most
-  memory the update's values held while it ran.
-
-- **Backup — A failed restore on the recovery page says to choose a backup.** After a restore from
-  the page of a database that does not open fails, the page says to choose a backup and then Restore
-  Backup, rather than to press Restore Backup again, which for a damaged backup fails the same way.
-
+  under the band opened, a tab's rows drew over the path bar and the files under it.
+- **Tasks — The Find Mixed and Find Abnormal Episode tasks always compare each file with its own
+  season.** A run in batches of a title or of every file, which only `--batch-mode` on the command
+  line sets, compared each file with the files of other seasons.
+- **UI — The Status column of Edit Subtitles shows every chip whole.** It cut a chip at its left.
+  The column now takes the width of its widest chips.
+- **Connections — Tabularr keeps knowing that a server holds a title whose files are gone.** Once a
+  title's files were gone, Tabularr forgot that the server still listed it, and its next request
+  could name the whole library rather than the title's folder. It now remembers the title until the
+  server no longer lists it.
+- **Tasks — A run by season or title counts what it deferred.** A run in which every title was
+  deferred counted the titles as files, and a run that changed a title and deferred a file said
+  "Nothing was processed". Both now say what they changed and how many files they deferred.
+- **Backup — A failed restore on the recovery page says to choose a backup.** It said to press
+  Restore Backup again, which for a damaged backup fails the same way.
 - **Deploy — The command that reads the recovery code works in a folder whose name has a curly
-  apostrophe.** On Windows, the command the restore pages give for reading the recovery code, and
-  the start of the task worker, failed for a data folder whose path holds a curly quotation mark,
-  such as `Pat’s`, because PowerShell reads it as the end of the path.
-
-- **Settings — An open tab no longer keeps the web workers from Release Idle Memory.** A page that
-  refreshes itself, such as the task activity during a running task or the library figures' timer,
-  and the pictures a page loads no longer count as use, so the web workers restart and give their memory back once nobody has
-  opened a page, clicked, or typed for the idle time, even with tabs left open. Each release that
-  gives memory back writes its "Idle release" line to the log at the info level, where it was at
-  the debug level before.
-- **Settings — A video or audio playing in Tabularr, and typing in a dialog, keep the web workers'
-  memory.** Release Idle Memory no longer restarts the web workers while a video or audio plays in
-  Tabularr's player, or while you type into a dialog, dictate, or do anything else in a page that
-  sends nothing to Tabularr for a while, which the restart then made slower to answer. A video
-  paused and left in a tab no longer keeps the web workers from their release.
-- **Settings — The "Idle release" line in the log says how much memory the release gave back.** It
-  gives the web server's memory before the release and once the web workers that restart answer
-  again, and says the memory could not be read when they are not back within a minute. Before, it
-  added up one reading of the whole web server once for each worker, so four workers that gave back
-  82 MB read as 251.80 MB. On Windows, the line finds the web server when the data folder's path is
-  written in other capital letters than the ones Tabularr was started with, letters with accents
-  included.
-- **Library — A new folder on a watched Windows share is scanned once.** A title folder made with
-  its file, or a season folder that took a new episode, on a share that Watch for Changes watches
-  from Windows started a second Library Scan of the same folder about 16 seconds after the first,
-  which found nothing new. Windows reports the folder as changed when the first scan opens it, and
-  Tabularr now knows that change is the folder's own and leaves it.
+  apostrophe.** On Windows, that command and the start of a task failed for a data folder whose path
+  holds a curly quotation mark, such as `Pat’s`.
+- **Library — A new folder on a watched Windows share is scanned once.** A new title folder on a
+  share that Tabularr watches from Windows started a second Library Scan of the same folder about 16
+  seconds after the first.
 - **Library — A library scan that finds a file gone tells the media servers.** Plex, Jellyfin, and
-  Emby are sent the same library scan of the title's folder a scan sends for a file it finds added,
-  once per title per run, so a deleted episode or movie no longer stays listed in the server until
-  its own scheduled scan. A file directly in a library's own folder is one library scan of that
-  folder, and past 25 titles in a run nothing is sent, as for files added. No metadata refresh is
-  sent.
-- **Tasks — A title run that changed a title and deferred a file says both.** A Delete Title run
-  that moved the video to the trash and deferred an NFO file modified a moment before reads "1 title
-  changed; 1 file deferred because it is recently modified." rather than "Nothing was processed",
-  and so does every season or title run whose titles changed some files before others were
-  deferred. The run's row on the Tasks page counts such a title as changed beside the deferred
-  one, rather than "Nothing checked".
-
-- **Library — The library band says a library is not counted yet before its first count.** Until
-  Update Library Statistics first counts a library, its Recently Added shelf says "Not counted yet"
-  rather than "Nothing in the last 30 days", which stated the result of a count that had not run.
-  The History section of its drawer says "Not counted yet" too, rather than saying nothing in the
-  library carries an added date.
+  Emby are sent the same library scan of the title's folder that a scan sends for a new file, so a
+  deleted episode or movie no longer stays listed until the server's own scan. A scan started from
+  the command line does the same.
+- **Library — The library band says a library is not counted yet before its first count.** Before
+  the first count, its Recently Added shelf said "Nothing in the last 30 days". It now says "Not
+  counted yet".
 - **Library — A click in the Media Table no longer waits behind the path bar.** The path bar asked
-  the server twice for each click whether each folder it shows holds a subfolder, and the server
-  asked the disk about every entry of a library folder before it answered, which took almost five
-  seconds for a large library on a network share and held both web workers, so the title's detail
-  waited. The path bar now asks once per click, keeps each answer while the page is open, and asks
-  again about the folder a person opens, and the server stops at the first few entries that hold a
-  folder.
-- **Tasks — The Task Dashboard shows the leading failure reason of a run by what the run stored.**
-  A run keeps whether its message is the sentence that counts its failures, so the dashboard shows
-  the run's leading failure reason in place of that sentence without matching its words, and a
-  sentence reworded later keeps its runs' reasons. A run stored before the update shows the same
-  reason as before.
-- **Tasks — The progress card of a queued task says Queued.** The Monitor window of a queued run
-  names what it waits for above, such as "Waiting for Library Scan #6000 to finish.", and its
-  progress card no longer adds "Waiting for an available worker." whatever it waits for.
-- **Library — Title History names a language and a country.** A metadata choice reads as "Provider
-  language set to Chinese (Taiwan). Certification country set to South Korea.", as the pickers
-  name them, rather than by the codes zh-TW and KR.
-- **Library — Split Apart and Merge Again warn when the title cannot be read again.** When the
-  merge or the split is made and the Scan & Update that reads the title again cannot be queued,
-  the dialog says both in the warning tone rather than as a success.
+  the disk about every entry of a library folder at each click, which took almost five seconds for a
+  large library on a network share. It now asks once and stops at the first folder it finds.
+- **Tasks — The progress card of a queued task says Queued.** It added "Waiting for an available
+  worker." whatever the task waited for, which the Monitor window names above.
 - **Processing — A subtitle file named with pob or enm keeps its language.** A file such as
-  `Movie.pob.srt` reads as Portuguese (Brazil) and one such as `Movie.enm.srt` as Middle English,
-  as a track tagged with either code does, so a task that names such a file writes `pt-BR` and
-  `enm` rather than `pt` and no language.
+  `Movie.pob.srt` reads as Portuguese (Brazil), and one such as `Movie.enm.srt` as Middle English,
+  as a track tagged with either code does.
 - **Processing — Extract Subtitles cleans SRT and ASS files and places a WebVTT file as extracted.**
-  With Clean Extracted Subtitles on, a WebVTT track went to the cleaner, which writes SRT and ASS
-  only, so it was refused and logged for every such track.
-- **Settings — Release Cached Memory reaches the background runner every time.** A press in the same
-  second as the runner's answer to the one before only released the web worker.
-- **Tasks — A script task's SubtitleFiles lists every subtitle file beside a video.** SAMI, TTML, DFXP, and SBV
-  files are listed too, as Tabularr lists them and moves them with their video.
-- **Docs — The texts about a media server's requests say which request it gets.** Look for New
-  Orders, Set Episode Order in Media Servers, Write NFO Files, and Lock and Unlock Titles and
-  Summaries in Media Servers say metadata refresh or library scan where they said refresh, in
-  Tabularr, the manual, and the guides, and the lines Look for New Orders writes after a run are
-  the ones its manual page quotes. The Debian and Ubuntu guide names bzip2 and Tesseract with the
-  other media tools, and the Add Titles Back to Media Manager page finds Dry Run in the footer of
-  Run Task.
-- **Docs — A task's page names a 0 default as Run Task does.** The options table of a task page
-  gives a default of 0 by the option's own name for it, such as No Limit for Read Speed Limit and
-  Every Run for Check Again After, rather than "0 MB/s" and "0 days".
-- **Tasks — A copy kept in the trash needs the room its kind of file needs.** The copy of a
-  subtitle, a text file, or an image needs only its own size, as the changed subtitle does, so
-  Remove ASS Tags from SRT Files changes a 2.8 MB subtitle on a disk with 8 MB free. The copy of a
-  video, an audio file, or a disc image keeps the 256 MB margin, as a video output does.
-- **Tasks — A copy refused for room leaves no empty folder in the trash.** Every copy kept in the
-  trash asks for its room before its folder in the trash is made, so Check Actual Subtitle
-  Language no longer leaves an empty `CheckSubtitleLanguages` folder for a title whose copy was
-  refused.
-- **Tasks — Delete Title leaves an NFO file it deferred where it is.** When the run defers an NFO
-  file that may still be open for writing, the title's NFO files that go to the trash leave that
-  file for Retry Deferred, so the title waits for it rather than being offered Retry Deferred with
-  the file already in the trash.
-- **Tasks — Stopping a run names what it removed.** The line reads, for example, "Removed 1 output
-  file and 1 folder of pictures the canceled task run #28 left unfinished." in place of counting a
-  folder of the pictures Tesseract reads as an output file.
+  With Clean Extracted Subtitles on, a WebVTT track was refused and logged. It is now placed as it
+  was extracted.
+- **Settings — Release Cached Memory reaches the background runner every time.** A press right after
+  an earlier one only released the web server's memory.
+- **Tasks — A script task's SubtitleFiles lists every subtitle file beside a video.** SAMI, TTML,
+  DFXP, and SBV files are listed too.
+- **Docs — The texts about a media server's requests say which request it gets.** The texts of Look
+  for New Orders, Set Episode Order in Media Servers, Write NFO Files, and Lock and Unlock Titles
+  and Summaries in Media Servers now say metadata refresh or library scan where they said refresh.
+- **Tasks — Delete Title leaves an NFO file it deferred where it is.** When the run deferred an NFO
+  file that may still be open for writing, the file could go to the trash with the title anyway.
+- **Tasks — Stopping a run names what it removed.** The line now names output files and folders
+  apart.
 - **Tasks — Staged Files names the ASS tags Remove ASS Tags from SRT Files translated.** The
-  output's row reads "2 ASS tags translated to SRT formatting" in place of "2 translated to srt",
-  and counts every tag, so an italic line's opening and closing tags are two.
-- **UI — The library band has the band options button.** It sits to the left of Explore
-  Library on the full band and on the slim line, and shows Full, Slim, and Pin Open Across
-  Selections, so a slim band can be made full again without opening a title first.
+  output's row reads "2 ASS tags translated to SRT formatting" in place of "2 translated to srt".
+- **UI — The library band has the band options button.** It sits to the left of Explore Library and
+  shows Full, Slim, and Pin Open Across Selections, so a slim band can be made full again without
+  opening a title first.
 - **API — Import Files makes a destination folder inside a library that does not exist yet.** A
-  script that imports a new series names a folder that is not made yet, and the import makes it. A
-  destination outside every library is still refused, with "The destination folder is outside
-  every library".
-- **Processing — French text read from pictures writes Il where Tesseract read two bars.** No line
-  of 400,000 typed French subtitle lines holds a bar, so two bars standing alone as a word are
-  written Il.
-- **Processing — English text read from pictures keeps the note that opens a lyric line.** A J that
-  starts an English line before a word is written as the note again whether or not the line ends
-  with one, because Tesseract misreads or drops the closing note of real lyric lines, and so is a
-  note before an I that Tesseract read as | or 1. Other
-  languages still need the closing note, because their lines start with J as a word.
+  script that imports a new series can now name a folder that is not made yet. A destination outside
+  every library is still refused.
 - **MediaInfo — An Opus track that opusenc encoded with no mode named has the Bit Rate Mode VBR.**
-  opusenc encodes with a variable bitrate unless it is told otherwise, so a track whose encoder
-  options are opusenc's, such as `--bitrate 192`, shows VBR, and a track whose options name a mode
-  keeps it. Tracks already read are worked out again in the background, without reading the files
-  again.
+  opusenc encodes with a variable bitrate unless it is told otherwise. Tracks already read are
+  worked out again in the background, without reading the files again.
 - **Connections — Plex adds and takes away a file that lies directly in a library's own folder.** A
-  library scan that finds such a file asks Plex for a library scan of the folder that holds it,
-  because Plex reaches nothing through a library scan whose path names the file. A task that
-  changes such a file asks Plex for one library scan of the library's own folder at the end of the
-  run, which walks less than a library scan of the whole library where the library has several
-  folders.
+  library scan that finds such a file now asks Plex for a library scan of the folder that holds it,
+  because Plex does nothing with a request that names the file.
 - **Library — Turning Monitoring on or off in Setup and importing settings keep a library another
-  page adds at the same moment.** Each saves every library, and a library added on the Settings →
-  Libraries page in another tab while it ran could be left out of that save and deleted. Both now
-  wait for an edit of the libraries on another page to finish, as two edits on the Libraries page
-  already did.
-- **Connections — A library scan reaches a series that another program moved episodes into through
-  its own folder.** When a library scan finds files that another program moved into a title folder
-  that already held files, Jellyfin and Emby get a library scan of that title folder, as after a
-  task's own move, instead of a library scan of the whole library. A task that changes a file in
-  its own folder, such as Convert Dolby Vision Profile 7 to 8.1, sends Jellyfin and Emby that title
-  folder even when Tabularr has not yet read that the server holds the title, and Jellyfin still
-  reads a movie's folder through its whole library.
-- **Tasks — A split part that starts far from its cut says so.** When no keyframe lies within 15
-  seconds of a cut, the row of Split Multi-Episode Files says how far after the cut the part
-  starts and why, such as "Part 2 starts 24 seconds after its cut, on the first keyframe after it,
-  because no keyframe lies within 15 seconds of the cut."
-- **Tasks — The pictures that Tesseract reads have room in the temp folder, and Stop deletes them.**
-  Convert Embedded Image-Based Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks
-  check the temp folder's free space for the pictures of the cues before Tesseract reads them, and
-  say how much the pictures need when the disk is too full, where the read failed partway. Stop
-  deletes the pictures at once, where they stayed until Clean Up Tabularr Data found them a day
-  later.
+  page adds at the same moment.** A library added in another tab while either ran could be deleted.
+  Both now wait for the other page's change.
 - **Tasks — Every copy a task writes checks the free space first.** Copy Files, Import Files, Move
-  Files to another drive, and Upload Subtitles check the disk they write to before they copy, and
-  Copy Files and Move Files count the subtitles and NFO files that go with the video. The copies
-  kept in the trash by Check Actual Subtitle Language, Fix Audio Sync Delay, the subtitle
-  conversions, and the NFO writer check the trash disk too, and a copy that is only kept for you to
-  read is left out when the disk is full while the task goes on. A refusal names the video whose
-  track was copied, and says "1.62 MB free, less than the 1.79 MB" where both figures read 2 MB.
-- **Tasks — A refused copy of an image-based subtitle track is logged once.** "Could not extract the
-  image-based subtitles" appears once on the Events page and in the log, where it appeared twice.
-- **Library — A scan pairs a subtitle with its video in other letters on a drive that ignores
-  case.** On NTFS, on an ext4 folder that ignores case, and on other drives that ignore case, a scan
-  gives `GOEDAM - S01E02.en.srt` to the video `Goedam - S01E02.mkv` that Sonarr placed, as the
-  tasks that rename, move, and trash a video take the subtitle along. A drive that tells case apart
-  keeps the two names apart.
-- **Tasks — An NFO file that went to the trash with its video says where it went.** In Move to
-  Trash and Delete Title, the file button of the NFO file's row says that the file went to the trash
-  with the video and that Restore Original on the video's row brings both back. Move to Trash
-  claims the NFO file with its video, so no other run changes it while it moves, and the warning
-  that it changed without a claim is gone from the Events page.
-- **Tasks — An Accept that the trash refuses says so, and the advice fits the trash folder.** When
-  the trash folder cannot take the original an Accept moves there, the run says "The trash could
-  not take a file that Accept moves there." For a trash folder on a read-only drive the advice is to
-  make the drive writable or choose another trash folder on Settings → Trash, and a folder whose
-  owner or permissions refuse keeps advice of its own kind.
-
-- **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Image-Based
-  Subtitles to SRT Files writes the star a French broadcaster sets before a line to show who speaks
-  as the star, where Tesseract read an x before a capital, a small letter, or a dash, and keeps a
-  cue that shows only dots as "...". The name
-  Ian is no longer written lan in English, while LAN stays. In every language but English, a J at
-  the start of a line becomes a music note only when the line also ends with one, so a French,
-  Italian, or Portuguese line that starts with a J word stays as it is, and the repair of a dash read in a DVB track's word is made
-  only in the languages whose subtitles write a hyphen for dialogue, so Russian and Greek keep
-  their dashes. On a public French recording, 37 of 43 cues are now right, where 16 were.
-- **Tasks — A subtitle written over its original checks the free space first.** Fix Subtitle Files,
-  Edit Subtitle Files, and every other task that writes a changed subtitle in place, or keeps a copy
-  of the original in the trash, checks the disk first, as an output written beside its file
-  does, and says how much space it needs when the disk is too full, instead of failing partway.
-- **Tasks — The copy of an image-based subtitle track has room in the temp folder.** Convert Embedded
-  Image-Based Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks check the temp
-  folder's free space before they copy a VobSub or DVB track there, and Stop deletes the copy at
-  once, where it stayed until Clean Up Tabularr Data found it a day later.
-- **Settings — An install that fails on a certificate says so.** A tool or a language model on the
-  Media Tools page whose download server's certificate could not be checked says that, and asks
-  for the computer's list of certificate authorities to be updated, where it said only that the
-  download failed.
+  Files to another drive, Upload Subtitles, the copies kept in the trash, and a subtitle written
+  over its original now check the disk before they write, rather than failing partway. A refusal
+  says how much space the file needs and how much is free.
+- **Library — A subtitle or NFO file named in other letters than its video belongs to the video on a
+  drive that ignores letter case.** On Windows, on macOS, and on such a Linux folder, `MOVIE.en.srt`
+  and `movie.nfo` now go with `Movie.mkv` in a library scan, in every rename and move, and to the
+  trash. On a drive that tells letter case apart they stay other files.
+- **Tasks — An Accept that the trash refuses says so, and the advice fits the trash folder.** The
+  run says "The trash could not take a file that Accept moves there.", and says whether to make the
+  drive writable, change the folder's permissions, or choose another trash folder.
+- **Settings — An install that fails on a certificate says so.** It said only that the download
+  failed. It now asks for the computer's list of certificate authorities to be updated.
 - **Tasks — Move Files and Import Files leave no empty folder behind for a file they put off.** When
   a file waits because it changed moments ago or another program has it open, the folder made for it
-  is removed again, so the next file that goes there makes the folder, and Undo removes it.
-- **Connections — Jellyfin and Emby get a library scan of the title folder, not of the whole
-  library, when Tabularr removes a folder inside a title folder or moves files into a title folder
-  they already list.** When an Undo removes a season folder that its run made, or puts episodes back
-  in a series folder that holds other episodes, a server that lists the series gets a library scan of
-  the series folder, where it got a library scan of the whole library before.
-- **Tasks — An NFO file that goes to the trash with its video says so on its row.** In Move to
-  Trash, an NFO file of the run that waits for its video reads "Moved to the trash with" and the
-  video's file name, and a dry run reads "Would move to the trash with" it, as Delete Title's rows
-  now read too, whichever of the two the run reaches first.
+  is removed again.
 - **Diagnostics — A row about a file that could not be moved, copied, or written says what the drive
   did.** Such a row gives the reason in plain words, such as "The trash folder /srv/trash2 is
-  read-only.", in place of the transfer engine's step names and the system call's message, which
-  stay in the log file, and no row tells you to look at the Events page, where you already are.
-- **UI — An album's crumb in the path bar names its folder only beside an album of the same
-  artist.** Two albums of one name and year by different artists show their album names, because the
-  artist's crumb before them already tells them apart, and only another album of the same artist with
-  that name and year makes the crumb show the folder's name.
-- **Library — The Title History says since when Tabularr keeps it.** A title found before the update
-  that added the history no longer shows a folder as its first folder, and while nothing has changed
-  since, it says "Tabularr keeps a title's history since" that day, "and nothing has changed since
-  then."
-- **Library — A subtitle or NFO file named in other letters than its video follows the video on a
-  drive that ignores letter case.** On Windows, on macOS, and on a Linux folder that ignores letter
-  case, `MOVIE.en.srt` and `movie.nfo` go with `Movie.mkv` in every rename and move task, Move to Trash,
-  Delete Title, and Restore File Version, and a rename that changes only their letter case goes
-  through a temporary name. On a drive that tells letter case apart they stay other files.
-
-- **Tasks — A track's format reads the same on every page.** Staged Files, its Choose New Tracks and
-  Keep Tracks dialogs, the Changes panel, a skip that names the main track's format, and the run's
-  log name a format as the media table and the task monitor do, such as TrueHD where MediaInfo says
-  MLP FBA, while the setting that turns those names on is on.
-- **Tasks — A run's Started line on the Events page says what it was started on.** It names a library, a title
-  folder, a folder, or a file with its count, as "Started 'Find Low Bitrate for Resolution' on 1
-  library.", where it called every target of a task a file. A command-line run on files names the
-  files.
-
-- **Tasks — A run records the NFO files it moves to the trash with a video as it ends.** When Move
-  to Trash or Delete Title moved a video together with its NFO files, the run left the NFO files for
-  Record Trash Moves, and the Tasks page then said the run "ended before it recorded" them, although
-  it ended normally. The run now records them itself, so no
-  such notice follows, and Trash and Restore File Version list them and put them back with the video.
-- **Tasks — A task started from the command line moves its counts on the Tasks page as it runs.** Its
-  Active Now card and its task monitor stayed at the counts the page was drawn with until the page
-  was drawn again, because the run's progress did not carry its counts. They now move with each file,
-  as a task started from the Tasks page does.
-- **Library — The Title History row of a title that a purge splits apart names the purge's run.** When
-  a confirmed purge deleted a title that another title was merged into, the row that tells of the
-  split on the title that stays named no run. It now names the run, with View Log, as the purge's
-  other rows do.
-- **Processing — A part Split Multi-Episode Files cuts starts on the keyframe nearest the cut.**
-  The task asked FFmpeg to cut at the whole second before each cut it found, and a stream copy
-  starts a part on the first keyframe after that, which in a release with a keyframe every few
-  seconds started the part up to ten seconds into the next episode. It now reads the keyframes near
-  each cut and starts the part on the one nearest the cut, before or after it, up to 15 seconds
-  away, and otherwise on the first keyframe after the cut. Every keyframe of an HEVC video counts,
-  and the times count from the start of the video, so a TV recording whose clock starts hours from
-  zero has its keyframes read too. A cut you set with Adjust Cuts is sent as you set it, and in
-  Choose Where to Cut and Adjust Cuts the arrow keys move a cut by one frame of the video.
-- **Tasks — Two scans started at the same moment queue one Library Scan.** When two launches of a
-  scan, such as a schedule and a folder change, found no waiting Library Scan at the same moment, each
-  queued one, and both ran. The second launch now joins the scan the first one queued.
-- **Library — While the schedule of Get Recent Changes from Managers and Servers is off, its closing
-  line says that the next Library Scan reads a connection it could not use.** When a connection answers
-  with something Tabularr cannot use, the closing line said that the next run asks it again, though no
-  run comes while the schedule is off. It now says that the next Library Scan reads it again.
-- **Tasks — Rebuild Track Size Metadata takes an MKV whose copied statistics tags name
-  mkvpropedit.** FFmpeg, HandBrake, Tdarr, and Unmanic keep the tags of the file they encode, and
-  when mkvpropedit wrote those tags the file looked as if its sizes were its own. Such an MKV, one
-  that a program other than mkvmerge wrote, now counts as having wrong track sizes when the video
-  bitrate its tags give lies more than a tenth away from the file's overall bitrate less its audio.
-- **Tasks — Find Duplicate Movie Files and Find Duplicate Episode Files leave out a release's
-  sample.** A short sample video in a title folder, which Remove Release Leftover Files counts as a
-  sample by the same rule, is no longer listed as a second copy of the film or episode, and its row
-  says that the file is a release's sample.
-- **Tasks — Name Tracks from MediaInfo keeps Forced on a track whose old title alone marked it
-  forced.** The new title keeps the word, so a player still shows the track as forced.
-- **Tasks — The task monitor names a track's format as the media table does.** A report shows
-  TrueHD and MP3 where it showed MediaInfo's own names, such as MLP FBA.
+  read-only.".
+- **Tasks — A track's format reads the same on every page.** Every page names a format as the media
+  table does, such as TrueHD where MediaInfo says MLP FBA.
+- **Tasks — A run's Started line on the Events page says what it was started on.** It names a
+  library, a title folder, a folder, or a file with its count, as "on 1 library.", where it called
+  every target a file.
+- **Tasks — A running task's counts move on a page left open.** The count under a running task's
+  results bar, and the count in the task monitor, changed only when the page was drawn again. They
+  now move as the run works, also for a task started from the command line, which shows its line and
+  its steps too.
+- **Tasks — Two scans started at the same moment queue one Library Scan.** When a schedule and a
+  folder change started a scan at the same moment, each queued one, and both ran.
+- **Tasks — Rebuild Track Size Metadata repairs every MKV that holds another file's sizes.** FFmpeg,
+  HandBrake, Tdarr, and Unmanic keep the size tags of the file they encode, and the task missed some
+  of those files. It now takes every MKV whose tags another program wrote as one with wrong track
+  sizes.
 - **Tasks — A run from the Tasks page or a schedule replaces the waiting output of a file another
-  program changed.** Staged Files then holds one row for the file, the new output, as a rerun from
-  Staged Files already did, and the older output goes to the trash.
+  program changed.** Staged Files then holds one row for the file, the new output, and the older
+  output goes to the trash.
 - **Tasks — The results bar of a run adds up to the whole run.** The part for files left as they
   were no longer leaves a gap beside the failed files.
-- **Tasks — Name Tracks from MediaInfo, Set File Titles from Media Titles, and Set Languages of
-  Undetermined Subtitle Tracks ask the media servers to read a file they changed.** Each sends Plex,
-  Jellyfin, and Emby a library scan of the changed title's folder, as the other tasks that change a
-  file in place do, so the servers show the new titles and languages without waiting for their own
-  scan.
-- **Tasks — The task monitor names the rows of a task that works on folders as folders.** Its empty
-  tabs and its page size read "No folders in this tab" and "Folders Per Page" for Remove Empty Title
-  Folders, and "Title Folders Per Page" for a task that works on title folders.
-- **Settings — Installing the speech language model on a Linux system without bzip2 says to install
-  bzip2.** The message names the program to install and says to install the tool again, and tar's
-  own words go to the log.
-
-- **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
-  server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
-  or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the
-  connection check sees it answer again, also while the task's schedule is turned off, so a new
-  folder its changes name no longer waits for the next Library Scan. The run's closing line then says
-  that Tabularr reads the server again once it answers, where it said that the next run asks it again
-  though no run came while the schedule was off. Two reads of one server that save where they read up
-  to at the same moment no longer write over each other, so a folder is no longer queued for a scan a
-  second time.
-- **Library — A folder that changes while a long Library Scan runs is never left unscanned.** The
-  folders that the folder watcher, Get Recent Changes from Managers and Servers, Sonarr, Radarr,
-  Lidarr, the API, and the scan buttons ask to scan behind a running scan now wait in one list of
-  folders that one waiting scan of each kind holds, and the running scan takes from it the folders
-  it walked. A folder asked for again in the same second as the running scan read the list could be
-  taken without its new change being read, and it now waits for the next scan. The update moves
-  every folder a waiting scan held, and the work earlier scans owed, into the new lists, so no
-  folder and no owed read is lost.
-- **Tasks — In Move to Trash, an NFO file that waited for its video goes to the trash when the video cannot.** When
-  the run holds an NFO file before its video, as it does for a video whose name starts with a lower case
-  letter after m or a letter outside English, and the video then could not be moved or was deleted by
-  another app before the run got to it, the NFO file now goes to the trash on its own, and you restore
-  it on its own. When the run reaches its time limit before the video, the NFO file's result says it
-  stayed in its folder, where it said that the file would go to the trash with the video.
-
-- **Tasks — A running task's counts move on a page left open.** The count under a running task's
-  results bar on its Active Now card, such as "3 of 10 processed", the bar's changed, failed, and
-  skipped parts, and the count beside the percent in the task monitor now move as the run works,
-  as a running system task's count already did. Before, they changed only when the card or the
-  monitor was drawn again.
-
-- **Tasks — The Changes panel of a staged output names a changed HDR format of the video.** A
-  staged Convert Dolby Vision Profile 7 to 8.1 or Remove Dolby Vision Layer output said its video was
-  unchanged, because the comparison read no HDR format. The panel now lists the video with its
-  format before and after, such as "Dolby Vision profile 7 → Dolby Vision profile 8.1" or "Dolby
-  Vision profile 8.1 → HDR10", for the staged output of every task.
-- **Tasks — Choosing new tracks for a staged file whose original another program changed replaces
-  the old output.** When Sonarr, Radarr, or another program had changed the original after a task
-  staged its output, a rerun such as Choose New Tracks staged a second output beside the first, so
-  Staged Files showed two rows for one file. The rerun now finds the row it replaces by the
-  original's path as well, and Staged Files keeps one row for the file.
-- **Tasks — Name Tracks from MediaInfo keeps the SDH, Commentary, and AD words of a track.** On a
-  system whose MediaInfo is older than 26.05, as most Linux distributions ship, every SDH subtitle
-  and commentary of an MKV lost its word, and a track that only its old title named as SDH, a
-  commentary, or an audio description lost it under any MediaInfo. The task reads an MKV's flags from
-  the file itself and keeps a role its old title names.
-- **Tasks — A run's closing sentence counts the outputs it staged.** A run that changed one file
-  and staged three read "Completed: 4 checked, 1 changed of 4.", and now reads "Completed: 4
-  checked, 1 changed, 3 staged of 4.".
-- **Tasks — A run that found one file says "1 match".** Check Files Against Checksums and every
-  finder that found one file read "1 matches" in the closing sentence.
-- **Tasks — Install External Tools writes dovi_tool with its small first letter.** A run that
-  installed it read "Dovi_tool 2.3.4 is new.", and now reads "dovi_tool 2.3.4 is new.".
+- **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that server
+  answers again.** When a media server did not answer, a new folder that only its changes name
+  waited for the next Library Scan. Tabularr now reads the server again as soon as it answers.
+- **Library — A folder that changes while a long Library Scan runs is never left unscanned.** A
+  folder that changed just as a running scan had passed it could be left out of the scan that waited
+  behind it. It now waits in a list of its own until a scan has read it.
+- **Library — An NFO file goes to the trash with its video, and comes back with it.** In Move to
+  Trash, an NFO file that the run met before its video went to the trash on its own, so restoring
+  the video did not bring it back. It now goes with its video, and its row says so. When the video
+  cannot be moved, the NFO file goes on its own.
+- **Tasks — A run's closing sentence counts the outputs it staged.** A run that staged three files
+  now reads "Completed: 4 checked, 1 changed, 3 staged of 4."
+- **Tasks — A run that found one file says "1 match".** It said "1 matches".
 - **UI — Two rows of the top search that read the same name their library or their folder.** Two
-  copies of one series or movie, such as a dub kept in another library beside the original, showed
-  the same name, year, and IDs in the top search, so a person took them for one folder. Each such
-  row now names its library on its second line, and its folder when one library holds both.
-- **UI — The path bar names a title's folder when another title has the same name.** A title that
-  shares its name with another title, such as a second copy of a series, showed only that name as
-  the last part of the path bar, so both copies read the same. The path bar now shows the folder's
-  name for such a title, such as "The Office (US) (2005) (Spanish) {tvdb-73244}", and keeps the
-  title's name for every other title.
-- **UI — Two rows of one name in the top search say where each is even when their IDs differ.** A
-  copy that Sonarr or Radarr does not list shows only the ID in its folder name, while the copy it
-  lists shows every ID, so the two rows of one series or movie were not taken as alike and neither
-  named its library or folder. Rows of one name now name their place whatever IDs they show, and a
-  name that differs only in letter case or accents, as a copy named by its folder can, counts as
-  the same name in the top search and in the path bar.
+  copies of one series or movie, such as a dub kept in another library, showed the same name and
+  year in the top search. Each such row now names its library, or its folder when one library holds
+  both.
 - **Performance — The path bar of a title no longer reads every title's name.** Each fetch of the
-  Media Table opened on a title asked whether another title has its name by reading the names of
-  all titles, which took about 23 ms on a library of 70,000 titles, and now takes well under 1 ms.
-- **Library — An NFO file that Move to Trash meets before its video goes to the trash with the
-  video.** On a library that lists NFO files, the Delete dialog's Folders mode hands Move to Trash
-  each NFO file as a file of its own, and an NFO file that came before its video, such as
-  `movie.nfo` beside `Zodiac (2007).mkv`, went to the trash on its own, so restoring the video did
-  not bring it back. It now goes with its video, as an NFO file after the video does, and comes back
-  when the video is restored.
-- **Library — The Title History says a library scan found a folder that another app or a person
-  moved.** A folder that Sonarr renamed or a person moved by hand showed "By Tabularr" in the Title
-  History once a library scan found it at its new place, so a person took Tabularr for the app that
-  moved it. Such a row now says "Found by Library Scan" with View Log for that scan, and adds
-  "Sonarr lists the title at this folder." when Sonarr, Radarr, or Lidarr lists the title there,
-  naming that app. A folder Tabularr renamed or moved itself still says "By Tabularr".
-- **Tasks — Look for New Orders counts the shows a media server does not hold.** When the server held
-  none or only some of the series a run asked about, the run's line said once "Plex does not hold this
-  series." however many it missed. It now says how many, as "Plex does not hold 2 of the 3 shows.".
-
-- **Tasks — Read Detailed MediaInfo with nothing to read says so.** A run that found no file waiting
-  for its Detailed MediaInfo showed "Completed: no files were found in the selected location." on the
-  Tasks page, as if a chosen folder were empty. It now shows "No file waits for its Detailed
-  MediaInfo.".
-
-- **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
-  both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go
-  1.27.5, which builds them, fixes 2 in its web server. Two of PHP's reach Tabularr: a web server
-  worker could crash while pages load scripts the server has not compiled yet, as right after an
-  update, and on a Linux or macOS system set to a Chinese or Japanese legacy character set, a file
-  name made for it could break the quoting of one command Tabularr runs. The hub that updates open
-  pages is Mercure 1.1.9.
+  Media Table opened on a title read the names of all titles, which took about 23 ms on a library of
+  70,000 titles, and now takes well under 1 ms.
+- **Tasks — Look for New Orders counts the shows a media server does not hold.** The run's line said
+  once "Plex does not hold this series." however many it missed. It now says how many.
+- **Tasks — Read Detailed MediaInfo with nothing to read says so.** It said "no files were found in
+  the selected location", as if a chosen folder were empty.
 - **Tasks — A second run with Skip Processed Files on no longer runs out of memory on a large
-  library.** Before its first file, such a run read every file the task had ever processed, in
-  every library, so a second run of Shorten Long Paths for Windows over a library of about 700,000
-  files could pass the task worker's memory limit and end with "Worker exited unexpectedly". A run
-  now reads what the task processed of its own files, 2,000 at a time, and skips the same files as
-  before. A run whose list of files cannot be saved, as when the disk that holds the database is
-  full, now stops before working on any file and says why, where it went on before and changed
-  files with no record of what it changed.
+  library.** Before its first file, such a run read every file the task had ever processed, and
+  could end with "Worker exited unexpectedly". It now reads what it needs a part at a time and skips
+  the same files as before. A run whose list of files cannot be saved, as when the disk is full, now
+  stops before it works on any file.
 - **Tasks — An Accept Staged Output run that could not install says why on the Tasks page.** The
-  run's row said only "Could not install the staged output", and the reason was only in View Log.
-  The row now says why, such as "A file took a name the output goes to after the output was
-  staged.", as it already did for an original that changed after its output was staged, and the
-  file's details in the run name the file, as in "A file took the name Show - S01E01.en.ass after
-  the output was staged."
-- **Tasks — A task that changes files reads the library's records of a few thousand files at a
-  time.** It read the records of every file in its folders before its first file, up to 100,000
-  files, and now reads those of each few thousand files it works on as it reaches them.
-- **Tasks — The Find tasks and most other tasks no longer run out of memory on a library of
-  millions of files.** A task held every file of its run in memory from the start, so Find Mixed
-  Release Groups passed the task worker's memory limit at about 1.6 million files and Find Low
-  Bitrate for Resolution at about 2.5 million. A task that works one file, one title, or one season
-  at a time now keeps the run's list in a temporary file and holds a few thousand files at a time,
-  with the same results, rows, and counts. A run stopped while it is still finding files now keeps
-  no file rows, and its Task Monitor says it was canceled while it was finding files. A run that
-  was sent back to the queue and is stopped while it finds its files again keeps the rows of the
-  files it worked on before, and its Task Monitor shows them.
-- **Tasks — Renames, Write NFO Files, and the .plexmatch tasks keep a few thousand files at a time.**
-  Rename from Template, Rename from MediaInfo, Rename Files in Media Manager, Move Episodes into
-  Season Folders, Remove Release Leftover Files, Write NFO Files, Write .plexmatch Files, and Remove
-  .plexmatch Files now keep the run's list in a temporary file, as the Find tasks do, with the same
-  files in the same order, and Write NFO Files still asks each connection once a run.
-- **Tasks — The tasks that read every title before they start keep a few thousand files at a time.**
-  Add Release Group Tags, Add Streaming Service Tags, Lock and Unlock Titles and Summaries in Media
-  Servers, Clean, Edit, and Fix Subtitle Files, Set Languages of Undetermined Subtitle Files, Rename
-  Title Folders from Template, Rename Title Folders to Match Media Manager, and Rename Files to
-  Episode Order now keep the run's list in a temporary file and read one title's files at a time
-  before the first file, with the same results.
-- **Tasks — Every batch mode keeps a few thousand files at a time.**
-  A run in batches of a folder no longer holds the run's whole list of files, and neither do
-  Add Titles Back to Media Manager, List Library File History, and Shorten Long Paths for Windows. Repair Files Missing Audio
-  or Video now works one title at a time by default, so its task log names each title it works on.
-  A run whose batch mode is `all`, which only `--batch-mode all` on the command line sets, works
-  every file as one batch, so it holds the list of its files, but it writes the results of each
-  500 files it finishes as it goes and no longer holds a report of every file.
-- **Tasks — Run for Real on the files a dry run found, and a run limited by title tags, hold no
-  list of every file.** Run for Real on N Files now names the dry run, and the real run reads the
-  files it found a thousand at a time, so its task worker no longer holds the path of every file
-  the dry run found. A run with Required Title Tags or Excluded Title Tags reads the files of its
-  tagged titles the same way. The Task Monitor's Target line names the files, as in "5 files that
-  dry run #32 found". Retry of such a run is refused once the task history has cleared the dry
-  run's list, as Run for Real on N Files is.
-- **Tasks — The tasks that make their own list of files work a few thousand files at a time.**
-  Rename Files, Upload Files, Upload Subtitles, and Remove Empty Title Folders now keep the run's
-  list in a temporary file once the task made it, with the same files in the same order. List
-  Library File History and Add Titles Back to Media Manager keep their whole list as before,
-  because each holds every file with its library record itself.
+  run's row said only "Could not install the staged output". It now gives the reason, such as "A
+  file took a name the output goes to after the output was staged."
+- **Tasks — Tasks no longer run out of memory on a library of millions of files.** A task held every
+  file of its run in memory from the start, so some ran out of memory from about 1.6 million files
+  on. Every task now holds a few thousand files at a time, in every batch mode, with the same
+  results. A run stopped while it is still finding files says so in its Task Monitor.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
-  one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
-  reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could
-  not tell apart. Each now names its library after the title, as in "Show (2020) {tvdb-1} in Anime
-  Shows Dual: Season 01", or the library's folder where one library holds both, and a row whose
-  name no other row shares reads as before.
-- **Tasks — Rename Title Folders from Template no longer promises a rename it cannot make.** For a
-  file directly in a library's folder, which has no title folder, the dry run said "Would rename the
-  title folder to …" and the real run failed. Both now leave the file with "The file sits directly
-  in the library's folder, in no title folder", and so do Rename Title Folders to Match Media
-  Manager, Find Renamed Title Folders, and the folder part of Shorten Long Paths for Windows and
-  Rename Files from Template.
+  one name sit in two libraries gave two rows that you could not tell apart. Each now names its
+  library, or its folder where one library holds both.
+- **Tasks — Rename Title Folders to Match Media Manager leaves a file that has no title folder.**
+  For a file directly in a library's folder, the dry run promised to rename its folder and the real
+  run failed. Both now leave the file and say why.
 - **Library — A Library Scan's line says what it waits for.** Once MediaInfo is read, the line names
-  the media managers and media servers the scan still waits for, as in "waiting for Plex and
-  Jellyfin; …", where it said "waiting for the satellite lanes". Two other notes of a scan no longer
-  use words of the code either.
-- **Tasks — A run started from the command line shows its line and its steps on the Tasks page.** A
-  Library Scan started by `bin/library-scan.php` kept "CLI task started." as its line and showed no
-  steps for its whole run, and a task started by `bin/run.php --run` showed no line while it asked
-  the connections to rescan or waited for Plex. Both now write their line and their step list as a
-  run of the task worker does, and the command line still prints its own lines.
-- **Tasks — Find Low Bitrate for Resolution reads a file that kept another file's statistics
-  tags.** A Matroska file that FFmpeg, HandBrake, Tdarr, or Unmanic wrote from a file mkvmerge wrote
-  keeps that file's statistics tags, so MediaInfo gives each of its tracks the old file's bitrate.
-  The task now takes those track bitrates as unknown and uses the file's overall bitrate, so a
-  1.98 Mbps stream with 128 kbps AAC reads 2.12 Mbps where it read 1.67.
-- **Tasks — Find Low Bitrate for Resolution and the Bitrate column read an MKV whose statistics
-  tags mkvpropedit refreshed by its own bitrate.** Rebuild Track Size Metadata with Rebuild File
-  Container off refreshes an MKV's statistics tags with mkvpropedit, which keeps the name of the
-  program that wrote the file, so an MKV that FFmpeg, HandBrake, Tdarr, or Unmanic wrote was still
-  taken as one that kept another file's tags, and its audio counted as video: a 5.57 Mbps stream
-  with a TrueHD track read 9.44 Mbps and was not listed by Find Low Bitrate for Resolution.
-  Tabularr now reads with ffprobe which program wrote the tags when it reads a file's MediaInfo,
-  and trusts the tags that mkvpropedit or the file's own program wrote. A file already in a library
-  gets the same read in the background after the update, never while a library scan runs.
-- **Tasks — Rebuild Track Size Metadata refreshes an MKV whose statistics tags another program
-  wrote.** An MKV that FFmpeg, HandBrake, Tdarr, or Unmanic made from another MKV keeps that file's
-  statistics tags, and the task left such a file alone whenever the copied track sizes happened to
-  add up to the file's size. The task now takes every MKV whose tags another program wrote as one
-  with wrong track sizes, so Find Low Bitrate for Resolution and the Bitrate column read its own
-  bitrate afterwards.
-- **UI — A season's or title's row in the task monitor keeps its library and its season whole.** A
-  long series name was cut at the end of the row, so two seasons of one series in two libraries
-  both read "… in Anime Shows Dual:…". The row now shortens the series name and always shows the
-  library and the season, with the whole name in its tooltip as before. A task that finds mixed
-  seasons, such as Find Mixed Release Groups, also dropped the library from those two rows, so they
-  read alike, and now names it.
-- **UI — A season's or title's row in the task monitor shows its shortened series name right
-  before the library and the season.** A row too narrow for its name left a gap after the
-  ellipsis, as "Learned t… : Season 01", and now reads "Learned t…: Season 01".
-- **Library — A scan of new MKV files reads which program wrote their statistics tags as many
-  files at once as it reads MediaInfo.** On a computer with two cores, a scan of 400 new MKV files
-  that other programs wrote took 17 seconds while it read them one after another, against 7 seconds
-  without the read, and now takes 13. A file that ffprobe could not
-  read at that moment, such as one on a share that dropped out, is read again later rather than
-  taken as one whose tags name no program.
+  the media managers and media servers the scan still waits for, where it said "waiting for the
+  satellite lanes".
 - **Tasks — A task leaves an original alone while another task's new file made from it waits in
   Staged Files.** A second task could change the original, which left the waiting file with nothing
-  to replace, and a rerun of the first task from Choose New Tracks or another adjustment then put a
-  second row beside the old one. Every task that changes files now skips such a file and says whose
-  new file waits, such as "The output of Add Stereo AAC Track is waiting in Staged Files, so accept
-  or reject it first", and a restore from File History or Settings, Trash that would replace it
-  refuses and changes nothing.
-
-- **Tasks — A split stopped while FFmpeg cuts leaves no half-cut part behind.** The cut part and
-  the list of parts stayed in the hidden `.tmp` folder beside the file until the daily cleanup a
-  day later. Now the stop removes them, and so does the next run on the file.
-- **Tasks — The card says what a run waits for while Plex lists the titles it moved.** Where the
-  folder times were not set, the end of a run waits for Plex to list each moved title at its new
-  folder before it sends that title's metadata refresh, which can take a minute. The card and the
-  task monitor now say "Waiting for Plex to list 10 moved titles at their new folders before it
-  refreshes them." with the run's own count, where they showed the last file or the first title's
-  folder.
-- **Tasks — Join Video Parts joins parts that have subtitle files again.** A join whose parts had
-  subtitle files beside them read the subtitle files in place of the parts, so it failed with "The
-  joined file does not have the tracks of part 1" and joined nothing. It now reads the parts.
+  to replace. Every task that changes files now skips such a file and says whose new file waits. A
+  restore that would replace the original refuses too.
+- **Tasks — A split stopped while FFmpeg cuts leaves no half-cut part behind.** The cut part stayed
+  in the hidden `.tmp` folder beside the file until the daily cleanup. The stop now removes it.
+- **Tasks — Join Video Parts joins parts that have subtitle files again.** Such a join failed with
+  "The joined file does not have the tracks of part 1" and joined nothing.
 - **Library — Library Scans no longer queue one another without end.** When a media server named a
-  file that Tabularr does not hold and then did not answer Tabularr's request for that title, or the
-  server's changes named a title outside the folders being scanned, each Library Scan queued another
-  scan of the same folders, about two a second, until Tabularr was restarted and the queue emptied by
-  hand. Now the first scan, or the first run of Get Recent Changes from Managers and Servers, that reads
-  a change queues a scan of the new folder it names right away, and no later scan or run queues that
-  folder again for the same change, also when a scan and a run read the server at the same time. When
-  the server does not answer, the next run reads its changes again, and while the database does not let
-  Tabularr save how far it read them, Tabularr queues no scan.
+  file that Tabularr does not hold and then did not answer, each Library Scan queued another scan of
+  the same folders, about two a second, until Tabularr was restarted. A folder is now queued once
+  for each change a server names.
 - **Library — A scan of a new folder finds its movie or series on a media server that names it
-  otherwise than the folder.** When a scan read from Plex, Jellyfin, or Emby that a folder Tabularr
-  does not hold had changed, the scan it queued for that folder searched the server for the title by
-  the folder name, so it found nothing when the server's title differs from the folder name. That scan
-  now reads the title by the IDs the server gave for it, as a scan that Get Recent Changes from
-  Managers and Servers queues already did.
+  otherwise than the folder.** The scan searched the media server by the folder name, so it found
+  nothing when the server's title differs from it. It now reads the title by the IDs the server gave
+  for it.
 - **Tasks — Check Actual Subtitle Language checks the text tracks of an MP4 or an M4V.** A timed
-  text track was left out of every run, because it was read with no format, and a track that was
-  read could be taken from another subtitle stream of the file. Each text track of such a video is
-  now read from its own stream, and a timed text track counts as `srt` in Subtitle Formats to Check.
-
-- **Tasks — A run on named files lists a file that was deleted since.** A run started on named files,
-  such as Run for Real on the files a dry run found, Retry Failed, or a run a connection starts for an
-  imported file, now lists such a file as *File not found* under *Blocked* and counts it, where only
-  the run's log said it gave up on the file. A run from the command line names it and fails it, as
-  before.
-
+  text track was left out of every run, and a track that was read could be taken from another
+  subtitle of the file. Each text track is now read from its own stream.
+- **Tasks — A run on named files lists a file that was deleted since.** A run on named files, such
+  as Retry Failed, now lists a file that was deleted meanwhile as File not found under Blocked,
+  where only the run's log said so.
 - **Library — The Library Scan dialog's finished rows say what they read.** A Jellyfin or Emby row
-  whose read ended while another server still read kept "Finishing up" beside its name until the
-  whole scan ended, and it now says what it read, such as "4 titles, 4 files", as soon as its read
-  ends. A Sonarr, Radarr, or Lidarr row that read in two passes said, for example, "Radarr read 7
-  all but the unfinished libraries, then 162 titles not yet answered.", and it now says "Radarr
-  read 7 titles in every library but the unfinished ones, then 162 titles not yet answered."
-- **Tasks — A staged split or join that a person adjusts is never lost when the new run fails.**
-  Adjust Cuts and Choose Parts with Install at Once, and Run Again with Other Options on a split or a
-  join that installs at once, now leave the output that waits in Staged Files as it was until the
-  new output is in place, where an install that failed, such as one that found a part's file name
-  taken, sent the waiting output to the trash. Run Again on a split that stopped while it installed
-  keeps its row while the question about a library's first scan waits.
-- **Tasks — A split installed at once names the original's file that stayed in the folder.** When the
-  trash does not take a file of the original, such as its subtitle, the run's row now says "Not moved
-  to the trash" with the file name, as a join's row does, where it said only how many parts it made.
-- **UI — Episode Cuts no longer slows the file menu.** The file menu asks for the one file's waiting
-  split, where it read every output waiting in Staged Files on each open, which took 0.9 seconds and
-  ran out of memory with 20,000 outputs waiting.
-- **UI — Back in Edit Subtitles asks before it drops your edits.** On a step that holds choices,
-  edits, an undone change, or edited cues, *Back* asks *Discard your edits?* as closing does, where it
-  went back to the list and dropped them.
-
-- **Library — Get Recent Changes from Managers and Servers ends With errors when a media server
-  does not answer.** A run in which Plex, Jellyfin, or Emby did not answer some of the requests for
-  the titles it reads after the last connection, such as a server that stopped during the reads,
-  ended Completed although it had not read those titles. Such a run now ends With errors, and its
-  message says, for example, "Lab Jellyfin did not answer 10 of the requests for the titles it read
-  by themselves, so the next run reads those titles again." The message of a run whose reads of the
-  titles a server's recent changes name failed now says that the server did not answer, as in "Lab
-  Jellyfin did not answer 8 of the requests for the 26 titles its recent changes name, so the next
-  run reads those changes again."
-- **MediaInfo — An MP4 whose edit list starts late counts the frames it holds.** MediaInfo counts the
-  frames of such a file from 0 of its clock, as 17,263 frames for two minutes of film that start at
-  10:00, and the Frame Count column and a filter on it showed that number. A read now counts the
-  frames of the video's own length at its frame rate, 2,877 there, and the update corrects the stored
-  files without reading them again. A variable frame rate MP4 keeps the count MediaInfo gives it,
-  because MediaInfo counts the frames such a file holds.
-- **Tasks — A deferred title says what holds it.** In a task's title list, a title whose folder waits
-  for a file in use now names the file and what was found, such as the media server playing it,
-  where it named only the file, and a title whose files a task deferred names the first file that
-  holds it and why, where it showed only how many files were deferred. The result line of a file or
-  title that Skip Files in Use deferred names, in its tooltip, the check that found the file in use
-  and that the check is set at Settings → Tasks → File Use Checks.
-- **Connections — Plex keeps playing subtitles after a folder rename where the folder's time was not set.** When
-  Tabularr renamed or moved a title folder, or asked Sonarr or Radarr to, with the Plex connection's
-  Allow Setting Folder Times off, or in a folder that did not let Tabularr set its time, Plex kept
-  the subtitle files beside the moved videos at the old folder, where they did not play. Once the
-  task is over and Plex lists the title at its new folder, Tabularr now asks Plex to refresh that
-  one title's metadata, which reads the subtitles again. A task waits for Plex to list the moved
-  titles at most one minute after Plex last listed one of them, so a task that moved 40 titles that
-  Plex does not list waits one minute in all rather than one minute for each title.
-- **Connections — A movie loose in a library's folder appears in Plex after Write NFO Files.** Plex was not asked
-  to read the NFO file of a movie that lies directly in a library's own folder, so the movie appeared
-  only at Plex's own next library scan. Once a run of Write NFO Files is over, each such library now
-  gets one library scan, however many such movies the run wrote for, which adds the movies with what
-  their NFO files say and refreshes the metadata of no other item.
-- **Library — A file on a share whose clock runs ahead waits until its copy ends.** A network share
-  whose clock runs ahead of the server's gives a file it is still copying a modified time in the
-  future, which a library scan and a task took for a finished file, so a scan read the file partway
-  through its copy. Such a file now counts as still being written until the server's clock passes
-  its time, and the scan after the copy reads it. A time more than an hour ahead counts as a wrong
-  time, so no file waits for it.
+  kept "Finishing up" beside its name until the whole scan ended. It now says what it read, such as
+  "4 titles, 4 files", as soon as its read ends.
+- **Tasks — A split installed at once names the original's file that stayed in the folder.** When
+  the trash does not take a file of the original, such as its subtitle, the run's row now says "Not
+  moved to the trash" with the file name.
+- **UI — Episode Cuts no longer slows the file menu.** The file menu read every file that waits in
+  Staged Files each time it opened, which took 0.9 seconds with 20,000 files waiting.
+- **Library — Get Recent Changes from Managers and Servers ends With errors when a media server does
+  not answer.** Such a run ended Completed although it had not read every title. It now ends With
+  errors, and its message says how many requests the server did not answer and that the next run
+  reads those titles again.
+- **MediaInfo — An MP4 whose edit list starts late counts the frames it holds.** The Frame Count
+  column showed far too many frames for a file cut out of a longer recording. A read now counts the
+  frames of the video's own length, and the update corrects the stored files without reading them
+  again.
+- **Tasks — A deferred title says what holds it.** A title whose folder waits for a file in use now
+  names the file and what was found, such as the media server playing it, where it named only the
+  file or a count of deferred files.
+- **Connections — A movie loose in a library's folder appears in Plex after Write NFO Files.** Plex
+  was not asked to read the NFO file of a movie that lies directly in a library's own folder. Each
+  such library now gets one library scan once the run is over.
+- **Library — A file on a share whose clock runs ahead waits until its copy ends.** A file still
+  being copied to a share whose clock runs ahead was taken for finished, so a scan read it partway
+  through its copy. It now counts as still being written until the server's clock passes its time. A
+  time more than an hour ahead counts as a wrong time, so no file waits for it.
 - **Library — A Library Scan's Plex row shows the full metadata it reads in its count cell.** While
-  Plex's titles or episodes are read in full, the count cell of the Plex row in the Library Scan
-  dialog shows how many have been read of how many, as Jellyfin's and Emby's rows do, and the row's
-  text names what is being read.
+  Plex's titles or episodes are read in full, the row shows how many have been read of how many, as
+  Jellyfin's and Emby's rows do.
 - **Connections — A Jellyfin series that Jellyfin no longer holds no longer holds up Get Recent
   Changes from Managers and Servers.** When Jellyfin gave a series a new ID, such as after its
-  folder moved, Tabularr asked Jellyfin for the episodes and seasons under the old ID, which
-  Jellyfin refuses with HTTP 400, asked again five seconds later, and kept the old series, so every
-  run asked for it again at about ten seconds a series, did not mark the titles it read as read,
-  and with a few hundred such series stopped at its one-hour time limit. Tabularr now asks for the
-  series first and removes a series Jellyfin no longer holds without asking for its episodes and
-  seasons. A request Plex, Jellyfin, or Emby refuses is no longer asked for again, and while the
-  task reads titles after the last connection, its line on the Tasks page says which titles it
-  reads and from which servers, where it kept the last connection's line.
+  folder moved, every run asked for the old one again, about ten seconds a series, and with a few
+  hundred of them stopped at its one-hour time limit. Tabularr now removes a series Jellyfin no
+  longer holds, and asks no second time for what a server refuses.
 - **Connections — Jellyfin and Emby read a whole library once per task, not once per changed
-  folder.** Jellyfin and Emby read a folder they do not hold, such as a new, renamed, or deleted title
-  folder or a title they never had, through a library scan of the whole library, and Jellyfin reads
-  the folder of any movie that way, because it holds a movie as its video file. A task that renamed
-  or copied many title folders sent one such request for each, which on a lab Jellyfin of 935 movies
-  read every movie each time. Such a task now sends each library one library scan of the whole
-  library when it ends, and still sends the folder of a series, or in Emby of a movie, that the
-  server holds at once. Write NFO Files does the same after its last title, and a movie kept loose in
-  a library's own folder now reaches Jellyfin and Emby through that one scan. None of these requests
-  is a metadata refresh.
-- **Connections — Lidarr rescans a root folder once per task for its loose tracks.** A track that lies
-  in a Lidarr root folder, outside any artist's folder, makes Lidarr rescan the whole root folder,
-  and a task asked for that once for each such track. It now asks once, when the task ends.
-- **Connections — A follow-up check past 25 titles is one library scan of the whole library.** When a
-  server held more than 25 changed titles and listed none of their new files, Tabularr sent a library
-  scan of each title folder. It now sends the first 25 and one library scan of the whole library in
-  place of the rest, as a task does.
+  folder.** These servers read a new, renamed, or deleted title folder only through a library scan
+  of the whole library, and a task that changed many folders asked for one each time. It now sends
+  each library one such scan when it ends. None of these requests is a metadata refresh.
 - **Connections — Sonarr, Radarr, and Lidarr are asked to rescan a title once, however many of its
-  folders changed.** A rename, a copy, or a move of files over three season folders of one series sent
-  Sonarr three rescans of the whole series, and Move to Trash sent one for each season folder it
-  emptied. Each title is now asked once for each change, at its own folder, and the files that moved
-  with a title's folder ask nothing more than the move itself.
+  folders changed.** A move over three season folders of one series sent Sonarr three rescans of the
+  whole series, and each track loose in a Lidarr root folder made Lidarr rescan that folder. Each
+  title, and each such folder, is now asked for once in a task.
 - **Connections — A library scan never asks Sonarr, Radarr, or Lidarr to rescan a whole library.**
-  When a scan found changed files the media manager did not list in more than 25 titles, and those were
-  more than a quarter of what the connection held, it asked the connection to rescan every title it
-  holds, which on a lab Radarr of 1,048 movies read every movie. With Scan Requests set to All Changes,
-  a scan now asks each of those titles in runs of 25, chained until every title has been asked. Only
-  the Rescan All item of a connection's menu on the Connections page rescans a whole library.
-
-- **Connections — Tabularr no longer asks Plex for a metadata refresh of a whole library.** A library
-  scan and a metadata refresh are two different requests: a library scan reads the disk for files
-  that were added, moved, or removed, and is light, while a metadata refresh asks Plex's agents and
-  providers again, downloads images, and matches every show again, and is heavy. Since 0.1.0-beta,
-  Tabularr asked Plex for a library scan of each title folder with `force=1` after a move or rename
-  of a title folder, Rename Title Folders to Match Media Manager and Rename Title Folders from
-  Template included, after files took other episode numbers, after a Confirm on Metadata Matches,
-  after Watch History was put back, and after a `.plexmatch` or NFO file was written, most of them
-  when the Plex connection's Scan Requests took Tabularr's changes, and a Confirm on Metadata Matches
-  whatever it said. Plex turns `force=1` into a metadata refresh of
-  every show in the library: one such request queued all 230 shows of a lab library on Plex Media
-  Server 1.43.6.11212, and a rename of 55 folders queued 55 full passes over a library of about 2,476
-  series, which Plex worked through for about ten hours. Add to Plex also asked for Refresh All
-  Metadata of each library it gave the agent. All of that is removed, whoever starts it. Tabularr now
-  sends a library scan of the changed title's folder, once per title in a run, and one library scan
-  of a whole library at the end of a run only where no folder reaches the change: past 25 folders in
-  a run, or for a file that lies directly in a library's own folder. The one metadata refresh it
-  sends is of the single title you confirmed on Metadata Matches. After Add to Plex, Plex shows the
-  text from Tabularr for each title at that title's next metadata refresh.
-- **Connections — Subtitles beside the videos of a folder Tabularr renamed play in Plex again.** A
-  folder renamed whole keeps its modified time, and Plex reads the subtitle files beside the videos
-  again only in a folder whose modified time changed, so after the library scan the subtitles stayed
-  listed at the old place and did not play. When Tabularr moves or renames a title folder, or asks
-  Sonarr or Radarr to rename one, it now sets the modified time of that folder and of the folders
-  inside it to now before the library scan, which the Plex connection's new Allow Setting Folder
-  Times, on by default, turns off. A folder that Sonarr or Radarr renames on its own keeps its time.
-- **Security — Two Tabularr servers opened in one browser keep a sign-in each.** Every installation
-  of the Linux package, and every container that keeps its data in `/config`, gave its sign-in
-  cookie the same name, so two of them opened in one browser under one address, at different ports,
-  took each other's sign-in. Their pages then had requests refused, and a video playing in one had
-  each of its parts refused once before it played. Each installation now names its cookies by a key
-  of its own.
+  When a scan found changed files in many titles, it asked Sonarr, Radarr, or Lidarr to rescan every
+  title it holds. It now asks for each changed title alone, 25 at a time. Only Rescan All in a
+  connection's menu on the Connections page rescans a whole library.
+- **Connections — Tabularr no longer asks Plex for a metadata refresh of a whole library.** Since
+  0.1.0-beta, after a title folder was moved or renamed, and after some other changes, Tabularr sent
+  Plex a request that Plex turned into a metadata refresh of every show in the library. A rename of
+  55 folders kept Plex busy for about ten hours on a library of 2,476 series. Tabularr now sends a
+  library scan of the changed title's folder, which is light, and one library scan of a whole
+  library only where no folder reaches the change. The only metadata refresh it sends is of a single
+  title, such as one you confirmed on Metadata Matches.
+- **Connections — Subtitles beside the videos of a folder Tabularr renamed play in Plex again.**
+  Plex reads the subtitle files beside the videos again only in a folder whose modified time
+  changed, and a renamed folder keeps its time. Tabularr now sets the time of a folder it moves or
+  renames, or asks Sonarr or Radarr to rename, before the library scan. The Plex connection's new
+  Allow Setting Folder Times, on by default, turns this off, and Tabularr then asks Plex to refresh
+  that one title's metadata instead.
+- **Security — Two Tabularr servers opened in one browser keep a sign-in each.** Two of them opened
+  under one address, at different ports, took each other's sign-in, so pages had requests refused.
+  Each installation now names its cookies by a key of its own.
 - **Library — A file copied over a library file keeps its row until the copy ends.** While a file
-  was being copied over one in the library, every check of a page that showed it started a Scan &
-  Update that gave the file a new row, ten rows for one copy of eight minutes, and a player open on
-  the file stopped. A scan now leaves a file that is still being written as it was, as a task leaves
-  one, and queues a scan of its folder that reads it two minutes after the copy ends, unless the
-  folder watcher or a page reads it first. A new file still being copied into a library is listed
-  once its copy ends. A copy that goes on for long, as a recording does, is looked at less often the
-  longer it lasts, at least once every 16 minutes, and a file in a library's own folder is scanned
-  alone rather than with its whole library. When a file changes under an open player, the player says
-  what happened to it, as in "The file changed on disk after the player opened it. Open it again to
-  play it as it is now.", where it went blank or said that a trashed copy was no longer available.
-- **Library — Long Name Handling cuts the titles of a file of several episodes as Sonarr does.** When
-  the name of a file that holds two or more episodes was too long, Long Name Handling cut the end of
-  the joined titles, as in `Pilot + The Second Ti...`, so Tabularr and Sonarr gave the file different
-  names. Where a Naming Format names the file, it now keeps the first and the last title around `...`
-  when both fit, else the first title before `...`, else a cut of the first title, as Sonarr does. The
-  room it keeps for the names of subtitle files stays as it was. Rename from Template, and its preview,
-  hands Long Name Handling the titles it wrote, so a name whose titles themselves hold ` + ` or ` and `,
-  as a clean title such as `Pride and Prejudice` does, is cut where the first title ends, as Sonarr
-  cuts it. A name whose titles Tabularr did not write cannot say where one title ends, so such joined
-  titles are cut at their end, and a title that starts with a number range, such as `1-800-Collect`,
-  is not read as several episodes.
-- **UI — Restoring a file on the Trash page keeps the list.** A Restore button in the list of Settings,
-  Trash put the restore's answer, a line of raw data, in place of the whole list until the page was
-  loaded again. The list now stays, and the row says it is restored once the restore ends.
+  was being copied over one in the library, a page that showed it started scan after scan, and a
+  player open on it stopped. A scan now leaves a file that is still being written, and reads it two
+  minutes after the copy ends. When a file changes under an open player, the player says so and how
+  to play the new one.
+- **Library — Long Name Handling cuts the titles of a file of several episodes as Sonarr does.**
+  When the name of a file that holds two or more episodes was too long, Tabularr and Sonarr
+  shortened it differently. It now keeps the first and the last title around `...` when both fit,
+  else the first title, as Sonarr does.
+- **UI — Restoring a file on the Trash page keeps the list.** A Restore button in the list of
+  Settings → Trash put a line of raw data in place of the whole list. The list now stays, and the
+  row says it is restored.
 - **Library — Move to Trash and Delete Title take NFO files with them.** Move to Trash of a film's
-  video left its `movie.nfo` in the title folder, and Delete Title left every NFO file of the title in
-  its folders. Move to Trash now takes along the NFO file named for a video, and the folder's
-  `movie.nfo` when no other video stays in the folder, while an NFO file beside a video that stays, and
-  a `tvshow.nfo` or `season.nfo`, stay where they are. Delete Title takes every NFO file of a folder in
-  which no video or audio file of another title stays, as a series' `tvshow.nfo`, its `season.nfo`
-  files, its episodes' NFO files, a film's `movie.nfo`, and an album's `album.nfo`, and from a folder
-  that holds another title's files, or from a library's own folder, only the NFO files named for a file
-  it deleted. A disc image takes its NFO files as a video does, and keeps the folder's `movie.nfo` while
-  it stays. Both do so whether Allow Tabularr to Write NFO Files is on or off, and whether the library
-  lists NFO files as files of their own, as it does unless Extensions Kept Out of the Library names
-  them. Restoring a file,
-  or every file of a title, puts its NFO files back, and an NFO file whose path another file took since
-  stays in the trash. On Settings, Trash such an NFO file says "Trashed with" and the file name of its
-  video, its tooltip says that restoring that file puts it back, and a restore right after the task
-  ended puts it back too.
-- **Processing — Keep Every Line no longer shows the lines it holds at the start all at once.** Lines
-  a sync would move to before the start of the video were each held at 0:00 for their own length, so
-  several showed at the same time, and the signs of a cold open, which the check reads as lines of a
-  scene the video lacks, showed over the first lines of dialogue. Every such line is now held at the
-  start, one after another in their order, before the first line that stays, and each shows for at
-  least 1 second, or its own length when that is shorter, so the lines that do not fit before the
-  first line that stays show over it. The Keep button of such a line in Sync to Audio says so.
-- **Processing — A subtitle track whose text Tabularr failed to read says so.** Its Not all checked
-  tooltip in New Subtitles said that Tabularr reads the text when it checks the track against the audio,
-  and the row said *Not read yet*, as if no read had been tried. The row now says *Read failed*, and
-  that New Subtitles reads the track again once 5 minutes have passed since the read failed, both for a
-  track whose length MediaInfo knows and for one whose length it does not.
-- **UI — An MKV without Cues whose video starts late shows the right first picture.** With ffmpeg 5.1,
-  which Debian 12 ships, the first picture of such a video carried a wrong time in the player. Tabularr
-  now reads where the video starts from its first video block, as it reads it from the Cues of other
-  files. It looks for that block in the first minute after the file's first cluster, because it reads it
-  at every start and every seek, so a file whose video track holds no block for longer starts as before
-  and opens in a moment rather than after a read of the whole file.
-- **Connections — The Episode Matching card counts a slow server's files within a minute.** After you
-  set an order on a media server that moved no file in the first minute and then moved them all, the
-  card showed the counts of before the change until the read 5 minutes after it. Tabularr now reads the
-  series again 2, 3, and 4 minutes after the change too, each read asking for that one series.
+  video left its `movie.nfo` in the title folder, and Delete Title left every NFO file. Move to
+  Trash now takes the NFO file named for a video, and Delete Title takes every NFO file of the
+  title, while one that belongs to a video that stays is kept. Restoring the file or the title puts
+  its NFO files back.
+- **Processing — Keep Every Line no longer shows the lines it holds at the start all at once.**
+  Lines a sync would move to before the start of the video were all shown at 0:00 at the same time.
+  They now show one after another before the first line that stays, each for at least 1 second.
+- **Processing — A subtitle track whose text Tabularr failed to read says so.** The row said Not
+  read yet, as if no read had been tried. It now says Read failed, and that New Subtitles tries
+  again after 5 minutes.
+- **UI — An MKV without Cues whose video starts late shows the right first picture.** With FFmpeg
+  5.1, which Debian 12 ships, the first picture of such a video carried a wrong time in the player.
+- **Connections — The Episode Matching card counts a slow server's files within a minute.** After
+  you set an order on a slow media server, the card showed the counts from before the change until a
+  read 5 minutes later. Tabularr now also reads the series 2, 3, and 4 minutes after the change.
 - **Library — A second copy of an episode no longer hides behind the first on an Episode Matching
-  card.** The *On Disk* cell under *Matches on Disk* counted the episodes that have a file and called
-  them files, and Tabularr read only the first file of each episode, so a second copy was never looked
-  at. A series with a copy of S01E03 that held S01E05 said "8 files" and "8 of 8", and a media server's
-  cell said *All correct*. The cell now says "8 episodes", and so do its heading's tooltip, the
-  *Closest* tooltips, and the line under a card's title in each of its forms, such as "2 episodes
-  are to review in TMDB Aired" and "No order has every episode at the same episode number. In the
-  closest, TVDB Aired, 5 episodes are at another number, 2 are to review, and 1 is not in this
-  order." The tooltips of *Wrong Order*, *No Perfect Match*, and *Matched*, the *Episode Matching*
-  lines of the *Metadata Matches* overview, such as "10,273 of 10,748 series have every episode at the
-  same episode number in Tabularr.", and the sentence of a provider's panel on a card count episodes
-  too. *Compare Episodes* lists each further copy of an episode in a row of its own under the
-  episode's file, tagged *Copy*, with the episode title its file name gives and the whole file name in
-  the tooltip. A copy whose file name gives another episode's title, or numbers another episode, makes
-  its episode one to review in every order, so the order no longer reads "8 of 8" and the server's cell
-  counts the copy as not known, also where Sonarr keeps a record of the copy on no episode. A copy of
-  an episode Sonarr gives no title, such as "TBA", is compared with the provider's title in the order
-  Tabularr numbers the series by. Two copies named alike, a copy whose name gives no title or cuts it
-  short, and a second file beside one part of an episode split in parts or beside a file of two
-  episodes change nothing. The file Sonarr has on the episode is the episode's file, whichever is
-  first. The update matches each series that has two files of one episode again, so a copy there is
-  checked at once.
-- **UI — A click on an order's name on an Episode Matching card never leaves the panels of
-  another order to press.** The order you click under Episode Matching is highlighted at once, and
-  the panels of the order shown before now leave at the same moment, so a button pressed while the
-  card is drawn again can no longer set or write the order you clicked away from. Two quick clicks
-  now open the card as the highlight shows: a second click on the same order closes it, and a click
-  back on the order shown before opens it on that order.
-
+  card.** The On Disk cell counted episodes and called them files, and Tabularr read only the first
+  file of each episode, so a second copy that held another episode was never noticed. The cell now
+  says "8 episodes", and Compare Episodes lists each further copy in a row of its own, tagged Copy.
+  A copy whose file name gives another episode makes its episode one to review. The update checks
+  every series that has two files of one episode.
+- **UI — A click on an order's name on an Episode Matching card never leaves the panels of another
+  order to press.** The panels of the order shown before stayed for a moment after the click, so a
+  button pressed then could set the order you had clicked away from. They now leave at once.
 - **Tasks — A run that waits for its start time is no longer shown as active all day.** A run set to
-  start later, such as a scheduled task that says "Starts at 12:55 AM", had a card in Active Now on
-  the Tasks page and was counted in the top bar, the sidebar's Task Activity, the task chips of the
-  Media Table, and the Scan Libraries button from the moment it was queued, and a scan set to start
-  later kept the scan button in the Media Table's path bar spinning. It now shows in none of them
-  until its start time comes, and then shows by itself, without a reload. Its row in the task
-  history still says when it starts, so you can find it and cancel it there. A run that waits only
-  for another run to finish shows as before, and a run at work keeps its card however many runs
-  wait for a later start. A run whose start comes again later, as when Bazarr or a folder's webhook
-  reports more files in the same folder, leaves the page at once.
-- **UI — An MP4 or a MOV plays from the moment you choose.** When the browser cannot play the sound
-  of a video, such as AC-3 or DTS, Tabularr converts the sound and copies the picture. In an MP4, an
-  M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from
-  seconds or minutes away, or not at all near its end. It now plays from the moment you chose, as an
-  MKV does. A file that holds no list of the points its picture can start at, such as a TS or an FLV,
-  now usually does too, and its time bar shows its real length. When it goes on from another moment,
-  the player says so for a few seconds, as in "This video can only start at certain points, so it
-  plays from 1:46 instead of 1:21." A click in the last minutes of such a file, or past its end,
-  plays the end of the video, where it showed nothing before. While such a file is still being
-  copied, a click past what has been copied plays the last part copied so far, and the player says
-  so, as in "This video is still being copied, so it plays from 2:50, the last part copied so far."
-  A later click plays what has been copied by then, without opening the player again.
-- **UI — A video plays at its true times from the first second.** While Tabularr converted only the
-  sound of an MKV or a WebM, or converted the picture of a video your browser cannot play, or burned
-  a subtitle into it, its picture and sound ran 0.08 seconds late against its subtitles until the
-  first time you moved to another moment. They now match the file from the start.
-- **UI — A recording whose clock starts late plays from 0:00.** A recording of a broadcast, whose own
-  clock can start hours from 0, opened on a black picture that never moved, and an MKV cut out of a
-  longer recording or an MP4 whose start is set later in the file played on that clock, so their
-  time bar did not start at 0:00 and their subtitles did not meet the picture. Such a file now
-  plays from 0:00, as in any other player, also when its MediaInfo was read with a fast read, and
-  so does a recording whose clock starts again at 0 in its middle, as one does after about 26.5
-  hours. The time bar of such an MP4 shows the length of its film. A transport stream that FFmpeg wrote, whose
-  subtitles showed 1.4 seconds early, now meets its subtitles too. Sync to Audio, the check of New
-  Subtitles, Edit Subtitles, and Retime Embedded Subtitles read such a file and the subtitles inside
-  an MKV on the same clock. The speech and the checks kept from before for such a file, and for a
-  video whose MediaInfo does not say where its clock starts, are read
-  again the next time something asks for them, so its row on New Subtitles shows Audio Not Checked
-  until its check runs again, which happens by itself while Check New Subtitles Against the Audio is
-  For Every New Subtitle. An MKV that FFmpeg cut out of a longer recording also keeps the length it
-  plays for, where its length counted the recording's start too, so 9:35 of film read 19:35 in the
-  Duration column, in Edit Subtitles, in the check of New Subtitles, and in a match, and its bit rate,
-  which is its size over its length, was counted over 19:35 too. The update corrects the lengths and
-  the bit rates Tabularr already keeps. A task no longer waits two minutes after such a file
-  changes, taking it for a file still being copied. Extract Subtitles writes the subtitles of such an
-  MKV from 0:00, because Plex, Jellyfin, and mpv show a subtitle file beside a video from 0:00, and
-  each line of a file that kept the recording's clock showed 10 minutes late or not at all. An MP4
-  whose edit list starts late, as a cutting or remuxing tool writes one that holds 2 minutes of film
-  from 10 minutes on, keeps the length of its film too, 2:00 rather than 12:00, and its tracks show
-  where they start in their *Delay*, which MediaInfo gives such a file only as the start of its
-  source. A video whose fast MediaInfo read gave its picture no *Delay* waits for its *Detailed
-  MediaInfo* in a rename by `{general.duration}` and in a filter on its length, as it waits for a
-  delay.
-- **UI — An MP4 or a MOV with a still picture before its film plays the film.** A video whose first
-  video track is a picture, such as a cover stored in front of the film, could not be previewed. The
-  player now plays the film, and moves to the moment you choose in it, also when the cover is kept
-  in the file's tags in front of the film. A file whose video tracks
-  are all pictures, such as an audiobook with its cover, plays its sound.
-- **UI — The video player keeps your place when its stream changes.** When you burned a subtitle in,
-  a click made at that moment was lost and a playing video stopped, and changing the sound track
-  twice in a row sent the video back to its start. The player now goes to the last moment you chose,
-  and goes on playing or stays paused as it was.
-- **UI — A converted video no longer skips a part when you come back to it.** When you moved to
-  another moment and later came back, the video could jump over the part that was being converted
-  when you left, which could be half a minute.
+  start later had a card in Active Now and was counted in the top bar from the moment it was queued.
+  It now shows there only once its start time comes, by itself. Its row in the task history still
+  says when it starts, and you can cancel it there. A run that waits only for another run to finish
+  shows as before.
+- **UI — An MP4 or a MOV plays from the moment you choose.** When Tabularr converted only the sound
+  of an MP4, an M4V, or a MOV, a click on the time bar or on a subtitle's line could play the video
+  from seconds or minutes away. It now plays from the moment you chose. Where a file can start only
+  at certain points, the player says from where it plays.
+- **UI — A video plays at its true times from the first second.** The picture and the sound of a
+  converted video ran 0.08 seconds late against its subtitles until you first moved to another
+  moment.
+- **UI — A recording whose clock starts late plays from 0:00.** A recording of a broadcast, or a
+  video cut out of a longer one, opened on a black picture, or its time bar did not start at 0:00
+  and its subtitles did not meet the picture. It now plays from 0:00 with its subtitles in place,
+  and Sync to Audio, Edit Subtitles, and Extract Subtitles read it on the same clock. Its Duration
+  column shows the length it plays for, and the update corrects the lengths Tabularr already keeps.
+- **UI — An MP4 or a MOV with a still picture before its film plays the film.** Such a video, as one
+  with a cover stored in front of the film, could not be previewed. A file whose video tracks are
+  all pictures, such as an audiobook with its cover, plays its sound.
+- **UI — The video player keeps your place when its stream changes.** When you burned a subtitle in
+  or changed the sound track, a click made at that moment was lost, or the video went back to its
+  start. The player now goes on from the last moment you chose.
+- **UI — A converted video no longer skips a part when you come back to it.** The part that was
+  being converted when you left could be jumped over, which could be half a minute.
 - **UI — On Windows, moving through a converted video leaves no conversions running.** Each time you
-  moved to another moment, the conversion before it went on to the end of the film in the background.
+  moved to another moment, the conversion before it went on to the end of the film in the
+  background.
 - **Library — A title folder gets no empty ID tag.** Sonarr and Radarr write an empty tag, such as
   `{tmdb-}`, into the folder name of a title whose ID they do not know, and Rename Title Folders to
-  Match Media Manager gave the folder that name. The tag is now left out, and Find Renamed Title
-  Folders no longer lists a folder only because the tag is not in its name. A folder that has an empty
-  tag today is offered the name without it, and a folder gets the whole tag once Sonarr or Radarr knows
-  the ID.
-- **Library — The options that shorten a title folder keep the year and every ID tag.** Shorten Long
-  Titles and Shorten the Title Folder took a tag such as `(tmdbid-603)` for a part of the title and could
-  cut it away. They now keep it whole, as they keep one in brackets or braces. They also keep a year that
-  Replace Special Characters wrote without its parentheses, as `_2024_` or `2024`, in the place of the
-  year, while a number in the title, such as the 2049 of Blade Runner 2049, is cut as the title is.
-  Shorten the Title Folder reads where the year stands by the title's year in the library, so it keeps
-  a year that Replace Special Characters joined to the title, as `Eighty Six2021` with a blank
-  replacement or `Eighty Six020210` with a digit, and cuts the 1984 of `Wonder Woman 1984 {tmdb-464052}`
-  as the title, because that name holds no year.
-  Shorten the Title Folder now reads a folder's name as Shorten Long Titles does, so it no longer cuts
-  a tag that a dash or an underscore sets apart from the next, or what follows the year, and both give
-  the same name. It also shortens a folder whose name holds nothing but its title, which it left as it
-  was before.
-- **Connections — The albums of an artist you deleted in Lidarr are no longer shown as held by Lidarr.**
-  They stayed held however often Tabularr synced. Now they are let go once two full syncs in a row find
-  neither the album nor its artist in Lidarr. A sync that Lidarr answered only in part, or a sync of some
-  libraries, does not count, and a full sync that holds an album back to read its new files keeps the
-  count that album has, so the next full sync that reads it lets it go. The closing line of each full sync counts such an album among the albums
-  Lidarr does not have, the first sync included. Tabularr remembers what each album was held with, so
-  Add Titles Back to Media Manager can bring the artist back.
-- **Connections — A scan while Lidarr is off no longer marks albums as missing from Lidarr.** The scan
-  took the artist list it could not read for an empty one, so later scans did not look for a new album
-  in Lidarr again until Get Latest from Media Managers ran. The next scan now looks for it again.
+  Match Media Manager took it over. The tag is now left out until the ID is known.
+- **Library — Shorten the Title Folder keeps the year and every ID tag.** This option of Shorten
+  Long Paths for Windows took a tag such as `(tmdbid-603)` for a part of the title and could cut it
+  away. It now keeps it whole, as it keeps one in brackets or braces.
+- **Connections — The albums of an artist you deleted in Lidarr are no longer shown as held by
+  Lidarr.** They stayed held however often Tabularr synced. They are now let go once two full syncs
+  in a row find neither the album nor its artist in Lidarr. Add Titles Back to Media Manager can
+  still bring the artist back.
+- **Connections — A scan while Lidarr is off no longer marks albums as missing from Lidarr.** The
+  scan took the artist list it could not read for an empty one, so later scans did not look for a
+  new album in Lidarr again. The next scan now looks for it.
 - **Tasks — A script task that ends itself no longer fails with a message about something else.** A
-  script task that called `exit()` failed with the last warning PHP had kept, such as a file that could
-  not be read and did not matter. The run now says that its worker exited unexpectedly.
+  script task that called `exit()` failed with a warning that did not matter. The run now says that
+  its worker exited unexpectedly.
 - **Library — A title keeps its history when a folder rename is stopped partway.** When Rename Title
-  Folders to Match Media Manager was canceled just after Sonarr or Radarr had moved a folder, the next
-  run of the task added that folder as a second title. The first title was left empty, with the tags and
-  the history of its files. The title and its files now follow to the new folder, and a folder that
-  Sonarr or Radarr moved into another library takes its files into that library.
+  Folders to Match Media Manager was canceled just after Sonarr or Radarr had moved a folder, the
+  folder became a second title, and the first kept the tags and the history. The title and its files
+  now follow to the new folder.
 - **Tasks — A task on a file and a task on its folder no longer change files at the same time.** A
-  task started on one episode could run beside a task that was renaming the episode's whole series,
-  so the file could move while the first task was about to work on it. The two now take turns, and
-  the waiting run says on the Tasks page which run it waits for. A task on a whole library takes
-  turns with the tasks on what is in that library only when it renames, moves, or deletes files, so a
-  long conversion of a library holds back no import. A dry run and every task that only reads still
-  run beside the others, and so does a library scan.
-- **Tasks — A task on a whole library that waits for a long conversion no longer holds back the tasks
-  after it.** While a rename of a library waited for a conversion in it, every task you started
-  afterward on a file of that library waited for the rename, new imports and their subtitles included.
-  Once the conversion has run for 10 minutes, the later tasks go ahead, but a new Convert to MKV or
-  Convert to MP4 on the same files still waits, so a line of conversions cannot keep the waiting task
-  from starting. The waiting task goes before the later tasks while it only waits for short ones, and it
-  starts as soon as no running task holds its files.
-- **Tasks — Renaming a title folder waits for a file in it that another task is changing.** While a
-  task worked through a whole library, a rename of a title folder could move the file it was
-  converting. Rename Title Folders to Match Media Manager, Rename Title Folders from Template,
-  Rename from Template, and Shorten Long Paths for Windows now wait for that one file, and keep the
-  other files of the title free of other tasks until the folder has moved. When the file is not done
-  after the time set as File Lock Wait, the folder keeps its name, and the result names the file.
-- **Tasks — A run works on a file that was renamed or moved while the run was going.** A run lists its
-  files when it starts. When another task, Sonarr, or Radarr renamed a file or its title folder before
-  the run got to it, the run left the file as it was and said "File not found". It now looks up where
-  Tabularr has the file, works on it there, and shows it once in the Task Monitor. A file that went to
-  the trash, to a read only library, or out of the folders you chose is skipped, and the result says
-  where it is.
-- **Tasks — Rename Title Folders to Match Media Manager says when Sonarr or Radarr did not finish.** A
-  folder that Sonarr or Radarr did not move counted as renamed, and each title after it waited up to
-  10 minutes more. That title now fails with the reason, and the later titles of the run are left for
-  Retry Deferred. Tabularr's own records follow the folder as soon as it has moved, so no library scan
-  is needed first.
-- **Tasks — A background runner that stops while it starts is started again soon.** The runner starts
-  schedules, checks connections, and watches folders. When it stopped while it was starting, Tabularr
-  started no other for 30 minutes. It now starts another after a minute, and after a longer wait each
-  time when that one stops too, up to 30 minutes, and the Events page then says that the runner stops
-  each time it starts and why. A runner that is only slow to start, as with a large database on a
-  slow disk, is left to finish.
-- **Tasks — A queued run no longer works on the folders of a command someone typed.** When a system
-  task was started with `bin/run.php`, such as a library scan with `--dir`, the same program then took
-  the runs that waited in the queue, and each of them got the folders and files of the command line on
-  top of its own. A task meant for one file could so rename, change, or delete files in a folder it
-  was never given. `--dry-run` carried over too, and a scan of other folders could start again without
-  end. Each queued run now works on its own folders and files with its own options, and what you write
-  on the command line holds for the run it starts.
+  task started on one episode could run beside a task that was renaming the whole series, so the
+  file could move while the first task was about to work on it. The two now take turns, and the
+  waiting run says which run it waits for. A long conversion of a library holds back no import, and
+  tasks that only read still run beside the others.
+- **Tasks — A task on a whole library that waits for a long conversion no longer holds back the
+  tasks after it.** While a rename of a library waited for a conversion, every task you started
+  afterward on that library waited too, new imports included. Once the conversion has run for 10
+  minutes, the later tasks go ahead.
+- **Tasks — Renaming a title folder waits for a file in it that another task is changing.** A rename
+  of a title folder could move a file that another task was converting. It now waits for that one
+  file. When the file is not done after the time set as File Lock Wait, the folder keeps its name,
+  and the result names the file.
+- **Tasks — A run works on a file that was renamed or moved while the run was going.** When a file
+  or its title folder was renamed before a run got to it, the run said "File not found". It now
+  looks up where the file is and works on it there. A file that went to the trash or out of the
+  folders you chose is skipped, and the result says where it is.
+- **Tasks — Rename Title Folders to Match Media Manager says when Sonarr or Radarr did not finish.**
+  A folder that Sonarr or Radarr did not move counted as renamed, and each title after it waited up
+  to 10 minutes more. That title now fails with the reason, and the later titles are left for Retry
+  Deferred.
+- **Tasks — A background runner that stops while it starts is started again soon.** The runner
+  starts schedules, checks connections, and watches folders, and when it stopped while it was
+  starting, no other started for 30 minutes. Tabularr now starts another after a minute. The Events
+  page says so when it stops each time, and why.
+- **Tasks — A queued run no longer works on the folders of a command someone typed.** When you
+  started a system task with `bin/run.php`, the same program then took the runs that waited in the
+  queue, and each of them also got the folders and files of your command. A task meant for one file
+  could so change files in a folder it was never given. Each queued run now works only on its own
+  files with its own options.
 - **Connections — Add Titles Back to Media Manager still works after a sync noticed that a title is
-  gone.** A sync looks such a title up in Sonarr or Radarr by the ID in its folder name, and the
-  answer, which has no quality profile, replaced what Tabularr remembered. The task then skipped the
-  title with "Tabularr has no quality profile for this title". Tabularr now keeps the quality profile,
-  the monitoring, and the series type a title was last held with, and Details shows them too. It
-  remembers them as well for a title without an ID in its folder name, which Tabularr shows as one no
-  media manager holds once the title is gone there. A title that lost them before this update has to
-  be added by hand, and the task says so.
-- **Library — A title folder is never moved onto another one whose folder name differs only in letter
-  case.** On a disk that tells upper and lower case apart, as most Linux disks do, a task that renames
-  title folders took such a folder for the title's own. Sonarr or Radarr would then have moved the
-  files into it and replaced files of the same name. The folder now keeps its name, with the reason.
-- **Tasks — A title folder renamed just before Time Limit Per Run is shown as renamed.** A run that
-  reached its time limit while it renamed a title folder listed the files of that title under "Not
-  reached before the time limit per run", although the folder had its new name. The same held for
-  every task that works on a whole title or season at once.
-- **UI — A button no longer does the work of the button whose place it took.** When a page updates
-  while you watch it, one button can take the place of another. The new button then also sent the
-  request of the old one, and did not ask first. In a Task Monitor, Open Task could so ask a second
-  time to run a dry run for real or to retry a task. Each button now does only what its label says.
-- **UI — The preview plays an AVI whose video it could not copy.** An AVI with HEVC or H.264 video
-  and B-frames, as most encoders write it, showed "Cannot read properties of null" in place of the
-  video, because an AVI does not store when each picture is shown. The preview now asks to convert
-  such a video while you watch, as it does for a video your browser cannot decode. An AVI without
-  B-frames still plays with no conversion. When the stream of any file holds no picture, the player
-  says that the file cannot be previewed, and it no longer shows errors of its own.
+  gone.** The sync replaced what Tabularr remembered of the title, and the task then skipped it with
+  "Tabularr has no quality profile for this title". Tabularr now keeps the quality profile, the
+  monitoring, and the series type a title was last held with. A title that lost them before this
+  update has to be added by hand, and the task says so.
+- **Library — A title folder is never moved onto another one whose folder name differs only in
+  letter case.** On a disk that tells upper and lower case apart, a task that renames title folders
+  took such a folder for the title's own, and files of the same name could have been replaced. The
+  folder now keeps its name, with the reason.
+- **Tasks — A title folder renamed just before Time Limit Per Run is shown as renamed.** The run
+  listed the files of that title under "Not reached before the time limit per run", although the
+  folder had its new name.
+- **UI — A button no longer does the work of the button whose place it took.** When a page updated
+  while you watched it, a button that took the place of another could send the other's request too,
+  without asking first. Each button now does only what its label says.
+- **UI — The preview plays an AVI whose video it could not copy.** An AVI with HEVC or H.264 video,
+  as most encoders write it, showed "Cannot read properties of null" in place of the video. The
+  preview now asks to convert such a video while you watch. A file whose stream holds no picture
+  says that it cannot be previewed.
 - **Processing — Embed Subtitles no longer loses a track when it converts a video to MKV.** With
   Convert Video to MKV on, a MOV whose own text subtitles cannot be copied into an MKV was replaced
   by an MKV without them. The video now stays as it is, and the run says why and what to do next.
-  A VobSub subtitle file with several languages beside the video no longer hides the lost track.
-- **Processing — Embed Subtitles treats each language of a VobSub file as a subtitle of its own.** An
-  `.idx` with several languages gave its first track the language of the file's name and left the
-  other tracks with no title, and a player could turn one of them on by itself. Each track now gets
-  its own language, title, and flags, and none is marked as the default. Subtitle Languages to Embed
-  picks among the languages of the file, and when it leaves one out, the `.idx` and its `.sub` stay
-  beside the video and the run names that language. A later run adds only the languages the video does
-  not hold yet. A VobSub file you marked as checked on New Subtitles stays checked as a track.
-- **UI — New Subtitles and Edit Subtitles name every language of a VobSub file.** An `.idx` that
-  holds several languages was listed with the language of its file name alone, or with none. It is
-  still one row with one check, and the row now names each language. Languages to List keeps the file
-  when one of its languages is in the list, and the language filters of both find it by any of them.
-  Tabularr reads the languages of the files New Subtitles already lists by itself after the update,
-  and a subtitle you checked or ignored stays as it was.
-- **UI — A language chip in Edit Subtitles says its subtitle again after a filter hid it.** The tooltip
-  of a chip beside a video names its subtitle, and it was empty once a filter had hidden the subtitle
-  and shown it again.
-- **Tasks — A failed run says its reason once on the Events page.** A run that an error stopped listed
-  the same "Task failed" row twice, and one of the two did not name the run. It is one row of that run
-  now.
-- **Tasks — Add Titles Back to Media Manager says that Lidarr holds the artist.** An album you removed
-  from Lidarr while its artist stayed was skipped with "Lidarr holds this title already", which was
-  not true of the album. The task adds whole artists, so it now says "Lidarr holds this artist
-  already".
-- **Tasks — Write to Log File decides for a run you start in the browser.** The option did nothing for
-  a run started in the browser, by a schedule, or by a trigger, which always wrote a log file. A run
-  with it off now writes none, and its warnings and errors stay out of Tabularr's log, while the Task
-  Monitor and the Events page still show them. Fifteen Find and Check tasks had the option off by
-  default. They now start with it on, and the update turns it on in the presets and schedules of
-  these tasks, so they keep their log files. Turn it off there again when you want none.
+- **Processing — Embed Subtitles, New Subtitles, and Edit Subtitles know every language of a VobSub
+  file.** An `.idx` file with several languages was listed with one language or none, and Embed
+  Subtitles gave the language to its first track alone. Each track now gets its own language, title,
+  and flags, and the lists and their language filters name every language. Subtitle Languages to
+  Embed picks among the languages of the file. When it leaves one out, the file stays beside the
+  video, and the run names that language.
+- **UI — A language chip in Edit Subtitles says its subtitle again after a filter hid it.** The
+  tooltip of a chip beside a video was empty once a filter had hidden its subtitle and shown it
+  again.
+- **Tasks — A failed run says its reason once on the Events page.** It listed the same "Task failed"
+  row twice, and one of the two did not name the run.
+- **Tasks — Add Titles Back to Media Manager says that Lidarr holds the artist.** An album you
+  removed from Lidarr while its artist stayed was skipped with "Lidarr holds this title already".
+  The task adds whole artists, so it now says "Lidarr holds this artist already".
+- **Tasks — Write to Log File decides for a run you start in the browser.** The option did nothing
+  for a run started in the browser, by a schedule, or by a trigger, which always wrote a log file. A
+  run with it off now writes none. Fifteen Find and Check tasks had it off by default, and they now
+  start with it on, in your presets and schedules too, so they keep their log files.
 - **Tasks — A file beside a video that a task moves to the trash is recorded with its run.** Embed
-  Subtitles moved each subtitle file it embedded to the trash without recording it, and Tabularr
-  started Record Trash Moves afterward to do that. Each subtitle file is now listed with the run
-  that moved it, where you can restore it. The same holds for an image that Write Artwork Files
-  replaces or removes, and for a file that Rename Subtitle Files, Upload Subtitles, or Upload Files
-  replaces.
-- **UI — Edit Subtitles shows the lines of a subtitle track inside a WebM.** It could not
-  find the track before, so it showed none of its lines.
+  Subtitles, Write Artwork Files, Rename Subtitle Files, and the uploads moved such a file to the
+  trash without recording it at once. It is now listed with the run that moved it, where you can
+  restore it.
+- **UI — Edit Subtitles shows the lines of a subtitle track inside a WebM.** It could not find the
+  track before, so it showed none of its lines.
 - **UI — The preview plays a video without sound that it converts.** Such a video did not start when
   your browser needed it converted.
-- **UI — The headings of Edit Title Tags have their space again.** This library stood right under the
-  search box, and its icon nearly touched the words.
-- **UI — A page full of new posters no longer leaves empty frames.** Tabularr fetches one new
-  poster at a time, and a page gave up on a poster after asking three times, so Recently Added
-  could show a few posters and empty frames for the rest until you refreshed it. Every page now
-  keeps asking while Tabularr is busy or starting again, and shows the empty frame only when no
-  source has the poster, or when the source that may have it does not answer Tabularr. The same goes
-  for the Posters view, the detail panel, Metadata Matches, and the photos of people.
+- **UI — The headings of Edit Title Tags have their space again.** This library stood right under
+  the search box, and its icon nearly touched the words.
+- **UI — A page full of new posters no longer leaves empty frames.** A page gave up on a new poster
+  after asking three times, so Recently Added could show empty frames until you refreshed it. Every
+  page now keeps asking while Tabularr is busy, and shows the empty frame only when no source has
+  the poster.
 - **Tasks — Read Audio for Subtitle Checks says why it did not read a video.** Its closing line gave
-  a dubbed video as the example whatever the reason was. It now counts the videos by their reasons,
-  such as "Tabularr could not read the audio of 3 videos: 1 whose audio is only dubbed and 2 whose
-  files were not found." New Subtitles and Sync to Audio say too when the video's file was not found,
-  where they said that it changed since the last library scan.
+  a dubbed video as the example whatever the reason was. It now counts the videos by their reasons.
 - **Settings — Searching Settings for "recalculate" finds Recalculate Now.** The search now lists
   Library Statistics Refresh Interval, which holds the button.
-- **UI — Setup's Summary opens Connections for a media server with no API key.** While the Media
-  Server Matching line says that a connection has no API key, its button opens the Connections page of
-  Settings, where the key goes, rather than the Metadata page.
+- **UI — Setup's Summary opens Connections for a media server with no API key.** Its button opened
+  the Metadata page. It now opens the Connections page of Settings, where the key goes.
 - **UI — A title with no poster shows its icon in the middle of the frame on the Metadata Matches
-  page.** The icon sat in the top left corner of a dark frame in Title Matching, Episode Matching, and
-  Compare Providers.
-- **UI — A person's photo shows sooner after its source was unavailable.** When Plex, Jellyfin, Emby,
-  TMDB, or TVDB did not answer for a photo in the Cast tab, Tabularr showed the person's initials for
-  six hours before it asked again. It now asks again after an hour, as it does for a poster. A source
-  that answers that it has no photo is asked again after six hours, as before.
+  page.** The icon sat in the top left corner of a dark frame.
+- **UI — Pictures show sooner after their source was unavailable.** When Plex, Jellyfin, Emby,
+  Sonarr, Radarr, TMDB, or TVDB did not answer for a poster, a background, or a person's photo, the
+  picture stayed empty for six hours. Tabularr now asks again after an hour.
 - **Library — The picture behind the library's name no longer disappears after it loaded.** When a
   background did not load and the media panel was drawn again in the first seconds, the band could
-  drop the next title's picture as well, down to the placeholder or to no picture at all. It now
-  shows the first picture that loads.
+  lose its picture. It now shows the first picture that loads.
 - **UI — New Subtitles rows no longer stay at Not read yet or Timing check waiting.** When the list
-  was drawn again at the moment the page asked for its unread rows, the request was never sent and
-  those rows waited until the page was reloaded. The page now asks again for every row that got no
-  answer, and after a wait when the server answered with an error. Rows that cannot be read yet no
-  longer keep the rows below them waiting. A subtitle that could not be read, such as one on a drive
-  that did not answer, is tried again later by itself.
+  was drawn again at the moment the page asked for its unread rows, those rows waited until the page
+  was reloaded. The page now asks again for every row that got no answer. A subtitle that could not
+  be read, such as one on a drive that did not answer, is tried again later by itself.
 - **UI — The Alerts filter of New Subtitles finds a row by every alert it shows.** A row that waited
-  for the subtitle tracks of its video, or whose subtitle could not be read just then, was only under
-  Not Read while it showed other alerts too, such as Ads found or Long lines.
+  for the subtitle tracks of its video was only under Not Read while it showed other alerts too.
 - **Tasks — Write Artwork Files writes posters from TMDB and TVDB.** With only TMDB or TVDB
-  connected, Write Artwork Files wrote nothing, because it asked only media managers and media
-  servers. It now asks TMDB and TVDB after them, as every page does, for posters, backgrounds,
-  banners, and season posters, and saves each at its full size. When Sonarr, Radarr, Lidarr, or a
-  media server that has the title does not answer, nothing is written in place of its image, and the
-  result says that a source did not answer rather than that none has the image. Artwork Source lists
-  TMDB and TVDB when they are connected, and lists only the sources you have connected.
-
+  connected, the task wrote nothing. It now asks them after the media managers and media servers,
+  for posters, backgrounds, banners, and season posters. When a media manager or media server that
+  has the title does not answer, nothing is written in place of its image, and the result says so.
 - **Tasks — Write Artwork Files leaves an album one cover.** An album whose folder held a
-  `folder.jpg` got a `cover.jpg` from Lidarr or a media server beside it, so the folder held two
-  covers that could differ. With Existing Artwork Files set to Skip, a `folder.jpg`, `folder.jpeg`,
-  or `folder.png` now counts as the album's cover and nothing is written beside it. Replace moves it
-  to the trash and writes the new cover, and Replace When Different does so only when the pictures
-  differ. The result also names each connection that did not answer, TMDB and TVDB included, and
-  names the music file when the cover embedded in it could not be read.
-
-- **Tasks — A run's card no longer says when it starts once it has started.** A run that waited for
-  a later start, such as Compress Update Backups after an update, said "Starts at" on its card and in
-  the task monitor's Run Info while it ran and after it ended. It now says it only while it waits.
-- **Tasks — A queued run names the run it waits for.** On the Tasks page and in its Monitor
-  window, a run that waits for another run says which, such as "Waiting for Rebuild File Added
-  Dates #6000 to finish.", and the line follows the queue. It said "Waiting for a conflicting task
-  to finish." without naming the task, and kept saying so after that task ended while the run still
-  waited for an earlier run of its own task.
-- **Tasks — Run Task names one file and one folder as "1 file and 1 folder selected".** The
-  target line said "1 file in 1 folder selected", which read as a file inside the folder, for a
-  file that is outside every folder you chose.
-- **UI — The facts under a title in Title Matching stand on one line.** The runtime, the
-  language, and the episode count sat a little higher than the TMDB, TVDB, and IMDb IDs beside
-  them, and than the "No longer exists" mark of an ID, on every view of Title Matching.
+  `folder.jpg` got a `cover.jpg` beside it. With Existing Artwork Files set to Skip, a `folder.jpg`
+  or `folder.png` now counts as the album's cover, and Replace moves it to the trash and writes the
+  new cover.
+- **Tasks — A run's card no longer says when it starts once it has started.** It said "Starts at"
+  while it ran and after it ended.
+- **Tasks — A queued run names the run it waits for.** On the Tasks page, a run that waits says, for
+  example, "Waiting for Library Scan #6000 to finish.", where it said "Waiting for a conflicting
+  task to finish."
+- **Tasks — Run Task names one file and one folder as "1 file and 1 folder selected".** It said "1
+  file in 1 folder selected", which read as a file inside the folder.
+- **UI — The facts under a title in Title Matching stand on one line.** The runtime, the language,
+  and the episode count sat a little higher than the IDs beside them.
 - **UI — A percent sign or an underscore in a search matches only itself.** On the Events page and
-  in the list of values a filter offers, `%` matched any text and `_` matched any one character,
-  so searching for `%` listed every event.
-
+  in the list of values a filter offers, `%` matched any text and `_` matched any one character, so
+  searching for `%` listed every event.
 - **Tasks — A task you start is never held by a run Tabularr delayed.** Starting a task from Run
-  Task, or with a schedule's Run Now, while a run of it that Tabularr queued for later still waits
-  no longer joins that run and waits with it. Your run starts when its turn comes.
+  Task, or with a schedule's Run Now, could join a run of it that Tabularr had queued for later, and
+  wait with it. Your run now starts when its turn comes.
 - **Connections — A Plex link made from a label's number sends the label, not the number.** A link
-  to a Plex label can be keyed by the label's number when it was made before Plex listed the label,
-  such as from an imported settings file. Tabularr sent that number to Plex as the label's text, so
-  each title got a new label named after the number. It now sends and reads the label by its name.
-  Sync Title Tags also no longer takes the label for a new one when a label named after the
-  number is left in Plex. On Automatic it made the label a second tag, and every title Tabularr
-  then sent the first tag to got the second tag too, recorded as a change made in Plex.
-- **UI — Setup says what Media Server Matching needs while no media server is connected.** The
-  list of steps beside each step and the Summary say "Media Server Matching needs a media server",
-  or name a media server that has no API key, as the Features step does, instead of calling the
-  feature on. Your switches stay as you saved them. A library whose every folder is gone now adds
-  one row to the Events page each time its scan comes due, not two.
-
-- **UI — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
-  manager or a media server now says so once, where it lives, and does nothing until one is added.
-  On System Schedules, Get Recent Changes from Managers and Servers says "Needs a media manager or
-  media server", runs nothing, and offers no Run Now, and its row shows its next run again as soon
-  as a connection is added or turned on in any tab. Sync Title Tags applies your Auto Tagging rules
-  and ends on a line about them rather than about apps. The Media Server Matching card of Metadata
-  Matches says "Needs a media server" and has no button, the notification event Media Server Shows
-  the Wrong Episode cannot be checked, and the Title Tags header counts the tags alone. A media
-  manager or media server that is set up but holds no API key is named in place of "Needs", as Run
-  Task names it. Setup names TMDB and TVDB where it spoke of your apps, and its Connections,
-  Libraries, and Automation steps open with what they do without one. The Libraries step opens
-  with Add Library, the server-only rows show what they need, and the First Scan step counts the
-  files in the folders as the Libraries step did, within the time that step takes for one folder,
-  so a slow network share no longer holds the step for minutes. A new install with no library no
-  longer adds a warning to the Events page for each scheduled scan.
-
+  made before Plex listed the label, such as from an imported settings file, sent the label's number
+  to Plex as its text, so each title got a new label named after the number. Tabularr now sends and
+  reads the label by its name.
+- **UI — Setup says what Media Server Matching needs while no media server is connected.** Setup
+  called the feature on although it could do nothing. It now says "Media Server Matching needs a
+  media server", or names the one that has no API key. Your switches stay as you saved them.
+- **UI — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media manager
+  or a media server now says so once, where it lives, and does nothing until one is added, rather
+  than ending with errors. This holds for System Schedules, Sync Title Tags, Metadata Matches, and
+  Setup. A new install with no library no longer adds a warning to the Events page for each
+  scheduled scan.
 - **Connections — A tag Plex, Jellyfin, or Emby does not keep names a cause those servers have.**
-  When a media server answers a tag change five times without keeping it, the Events line said an
-  auto tagging rule there undid it, which only Sonarr, Radarr, and Lidarr have. It now says the
-  title usually moved to another library section there since Tabularr last read it.
-- **UI — A refusal in Edit Subtitles names every container its task takes.** Edit Subtitles said
-  Edit Tracks changes MKV and MP4 files only, and that an embedded track's video must be MKV or MP4,
-  while Edit Tracks also changes M4V files and the other track tasks also rewrite M4V and MOV files.
-  Each refusal now names the containers its task takes.
-
-- **Tasks — Edit Tracks' description names M4V files.** The Run Task list said Edit Tracks changes
-  MKV and MP4 files, while it also changes M4V files.
-
-- **UI — A New Subtitles row promises a clean only where Clean runs.** An SSA subtitle's row
-  said how many advertisements Clean in Edit Subtitles removes, while Clean takes SRT and ASS
-  subtitles only, so it now says the cleaner was not run on the SSA subtitle, and a row that names
-  a format the cleaner does not take names the subtitle's own format rather than WebVTT.
-
-- **Library — A media server that is turned off no longer dates a file.** A file's File Added date,
-  which the file panel, the File Added column and its filter, and the API show, still counted the
-  date of a Plex, Jellyfin, or Emby server that was turned off or deleted, while the file's title
-  already left such a server out. It now counts only the media servers that are turned on. Turning
-  a media server off or on, or deleting it, dates its files again in Rebuild File Added Dates, which
-  the save starts in the background, and until that run reaches a file the file shows the date it
-  had. The update dates again the files of a media server that is already off.
+  The Events line said that an auto tagging rule there undid the change, which only Sonarr, Radarr,
+  and Lidarr have. It now says that the title usually moved to another library there.
+- **UI — A refusal in Edit Subtitles names every container its task takes.** Edit Subtitles named
+  only MKV and MP4 where its tasks also take M4V and MOV files.
+- **Library — A media server that is turned off no longer dates a file.** A file's File Added date
+  still counted the date of a media server that was turned off or deleted. It now counts only the
+  ones that are turned on, and the update dates again the files of a server that is already off.
 - **Settings — Turning a connection on or off no longer makes the save wait on a large library.**
-  A save on the Connections page, in Setup, from an imported settings file, or from a restored
-  backup that turned a Plex, Jellyfin, or Emby server on or off took up to 9 seconds on a library of
-  700,000 files, because the save itself looked up every title the server holds. The save now
-  records only the connection, and Rebuild Title Metadata, which the save starts in the background,
-  looks up those titles before it works them out again.
-- **Library — A title that no Sonarr, Radarr, Lidarr, or media server dates gets an added date.**
-  Such a title takes the oldest modified date of its files, as a file without a media server's date
-  already does. A library with only TMDB and TheTVDB now fills the Recently Added shelf of the
-  library band, the Added and History charts of Explore Library, and the Title Added column, and
-  their counts agree, where before they showed nothing. A date from Sonarr, Radarr, Lidarr, or a
-  media server still comes first, while its connection is turned on: a connection that is turned off
-  dates nothing, as it gives nothing else, so its titles take their date from the other sources or
-  their files until it is turned on again. A file that Tabularr rewrites, such as with Edit Tracks,
-  Embed Subtitles, or a conversion, leaves its title's date as it was, so a rewrite never makes a
-  title look newly added. The update dates the titles already in your library.
-- **Library — A title TMDB or TheTVDB matched by its name shows the year they give it.** With only
-  TMDB and TheTVDB connected, a series or a movie whose folder names no year showed a dash in the
-  Year column of the Media page while its title page showed the year, and the Release Year chart, a
-  filter on the year, and the list of years a filter offers left it out. The Year column with its
-  filters and sorting, the Posters view, the title page, Explore Library, both searches, the tag
-  editor, the New Subtitles page, and the watch history now show the provider's year for such a
-  title, and a search for its TMDB, TheTVDB, or IMDb ID finds it. The year and the IDs are not
-  saved to the title until you confirm the match, so Bulk Rename, Rename Episodes, `.plexmatch`
-  files, NFO files, and what Tabularr sends to your apps keep using only a year from a confirmed
-  match, an app, or the folder name.
-- **Library — A release date TMDB or TheTVDB gives through a match on a title's name is not saved
-  to the title.** Such a match, which nobody confirmed, gave the title its release date while it gave
-  no year, so an NFO file got a `<premiered>` date with no year beside it, and Bulk Rename's
-  `{title.release_date}` field held a date while `{title.release_year}` was empty. A title whose
-  TMDB and TheTVDB years differ also showed TheTVDB's year beside TMDB's date. The date now stays
-  off the title until you confirm the match, as the year does, and the Release Date column with its
-  filters, sorting, and styles, the Posters, Tree, and Folder views, and the title page show the
-  date of the provider whose year they show. The update takes such a date off every title at the
-  next library scan or the next run of Prune History and Logs, while a date from a confirmed match,
-  an app, a media server, or an NFO file stays. An NFO file Tabularr wrote before the update keeps
-  the date until you confirm the match and Write NFO Files writes it again.
+  The save took up to 9 seconds on a library of 700,000 files. It now records only the connection,
+  and Rebuild Title Metadata does the rest in the background.
+- **Library — A title that no Sonarr, Radarr, Lidarr, or media server dates gets an added date.** It
+  takes the oldest modified date of its files, so a library with only TMDB and TheTVDB now fills the
+  Recently Added shelf, the Added and History charts, and the Title Added column. A date from an app
+  or a media server still comes first. A file that Tabularr rewrites leaves its title's date as it
+  was. The update dates the titles already in your library.
+- **Library — A title TMDB or TheTVDB matched by its name shows the year and the release date they
+  give it.** With only TMDB and TheTVDB connected, a title whose folder names no year showed a dash
+  in the Year column, and filters, searches, and charts left it out. They now show the provider's
+  year, and the release date of the same provider beside it. Neither is saved to the title, or
+  written into a file name or an NFO file, until you confirm the match.
 - **Library — A title whose only match is one TMDB or TVDB found by searching its name gets no file
-  written from that guess.** Write NFO Files, Write Artwork Files, Rename from Template, Bulk
-  Rename's Template mode, Rename Title Folders from Template, and Rename Files to Episode Order
-  leave such a title's files as they are, because a wrong guess written into a file name or an NFO
-  file reaches Plex, Jellyfin, Emby, and Kodi. Each file's row says that the match must be
-  confirmed first, in Metadata Matches, in the Edit menu of the title's right-click menu, and the
-  Bulk Rename dialog shows the same on the file. The Files on Disk panel of such a series' Episode
-  Matching card offers no rename and says under Not possible that the match must be confirmed
-  first, and where, and so does Reorder Files for a series no media manager manages. The Metadata
-  Matches dialog has a Confirm button beside a provider matched by search, which confirms that
-  match, and the title's files are written again from that click on. The pages still show the plot, the genres, the
-  cast, the episode titles, and the artwork such a match gives, and a title an app, a media server,
-  an NFO file, a folder ID, or a confirmed match names is written as before.
-- **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose
-  only artwork came from TMDB or TheTVDB, every poster on the Metadata Matches lists was a broken
-  image, while the Posters view and the title page showed the same posters. Every page that shows
-  a title's poster, banner, or backdrop, a season's poster, or an episode's still now takes it from
-  the same place, so it shows the image of Plex, Jellyfin, Emby, Sonarr, or Radarr where one holds
-  it and the image of TMDB or TheTVDB where none does. A series Sonarr holds without a poster, and
-  a title whose Plex does not answer, show the image of TMDB or TheTVDB too. The library band's
-  backdrop can be a title whose only wide image comes from TMDB or TheTVDB, from the first look
-  after the update, because each library's statistics are computed again then. The Posters view also
-  reads its posters in a fixed number of database reads whatever the number of titles, rather
-  than several for each title.
-- **UI — A picture that did not load because its source did not answer shows again an hour
-  later.** When Plex, Jellyfin, Emby, Sonarr, Radarr, TMDB, or TheTVDB did not answer the first time
-  Tabularr asked it for a title's poster, banner, or backdrop, a season's poster, or an episode's
-  still, the picture stayed empty for six hours, even after the source answered again. Tabularr now
-  asks again an hour later.
-- **Connections — A tag removed in Plex, Jellyfin, or Emby no longer comes back.** Removing a tag
-  in one media server took it off here and in the other servers, and the next sync put it back
-  in all three, because Tabularr could not tell who had removed it. The removal now stays, here and
-  in every server.
-
+  written from that guess.** Write NFO Files, Write Artwork Files, and the tasks that rename leave
+  such a title's files as they are, because a wrong guess would reach your media servers. Each
+  file's row says that the match must be confirmed first. The Metadata Matches dialog now has a
+  Confirm button beside such a match. The pages still show the plot, the cast, and the artwork it
+  gives.
+- **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose only
+  artwork came from TMDB or TheTVDB, every poster on Metadata Matches was a broken image. Every page
+  now takes posters, banners, backgrounds, and stills from the same place, and falls back to TMDB or
+  TheTVDB when no app or media server has one.
+- **Connections — A tag removed in Plex, Jellyfin, or Emby no longer comes back.** Removing a tag in
+  one media server took it off everywhere, and the next sync put it back. The removal now stays,
+  here and in every server.
 - **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
-  An upload writes each file into the hidden `.tmp` folder of the destination first, and when the
-  server or the upload's task stopped before the upload finished, those files stayed there, as
-  large as the part of the file that had arrived. A library scan now removes them once the upload
-  has written nothing to any of its files for a day, and it leaves alone every file of an upload
-  that is still running or whose task still waits in the queue.
-- **Performance — The background runner gives its memory back when it has nothing to do.**
-  Idle Memory Release and Release Cached Memory reached only the web workers, and the background
-  runner kept the memory its work had grown until it restarted itself about once a day. With Idle
-  Memory Release on, once nobody has used Tabularr for the time set in Idle Timeout, the runner now
-  empties its cache of library data as soon as no task runs, and when it still holds much more
-  memory than when it started, it restarts, as the web workers do, which gives that memory back to
-  the system.
-  Release Cached Memory does the same when the runner has nothing to do. A task that waits in the
-  queue during the restart runs once, and a schedule that falls due then starts on time.
-- **Processing — Fix Subtitle Files reads a subtitle's language from its own file name.** It gave a
-  subtitle file named for another language, such as `.de.srt`, the repairs of English letters that a
-  scan misread, such as `l'm` to `I'm`, when its text read as English, and a file named `.en.srt` or
-  `.enm.srt` got them only when its text read as English, because the fixer read the name of the
-  working copy, which names no language. Fix Embedded Subtitles already read each track's language.
+  When Tabularr stopped during an upload, the unfinished files stayed in the hidden `.tmp` folder of
+  the destination. A library scan now removes them once nothing has written to them for a day.
+- **Performance — The background runner gives its memory back when it has nothing to do.** Release
+  Cached Memory reached only the web server, and the background runner kept the memory its work had
+  grown. With Idle Memory Release on, and when you press Release Cached Memory, the runner now gives
+  its memory back too, once no task runs.
+- **Processing — Fix Subtitle Files reads a subtitle's language from its own file name.** A subtitle
+  file named for another language, such as `.de.srt`, could get repairs meant for English letters,
+  such as `l'm` to `I'm`, because the task read the language from the name of its working copy.
 - **Tasks — A failed run protected by a safety policy whose name has a dot shows why it failed.**
-  The Task Dashboard row of a run in which files failed shows the most common reason in place of
-  the counts, and a run whose sentence named a policy such as "Keep v2.0 files" showed the counts
-  instead.
+  The Task Dashboard row of a run showed only counts when the policy's name held a dot, such as
+  "Keep v2.0 files".
 - **Library — Rename Title Folders to Match Media Manager no longer moves a folder while one of its
-  files is in use.** Every file of the title, the ones outside the run's selection included, is
-  checked for use before Sonarr or Radarr is asked, and a file in use defers the whole title with a
-  reason that names the file. Retry Deferred moves it once the file is free.
-- **Library — Rename Title Folders from Template writes a year only once.** A folder format that adds
-  the year to a title that already ends in it gave a name such as `Ghosts (2019) (2019)`. Rename Title
-  Folders to Match Media Manager already wrote the year once, and both now do.
+  files is in use.** Every file of the title is now checked for use before Sonarr or Radarr is
+  asked, and a file in use defers the whole title with a reason that names the file.
 - **Library — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
-  read.** The run kept what that part held and read the library again next time, but its result
-  said only how many titles it refreshed, and the Task Monitor showed it as a clean run. The result
-  now says how many pages the server did not answer, and the run ends with a warning.
+  read.** The run showed as clean although a part of its read was missing. It now says how many
+  pages the server did not answer, and ends with a warning.
 - **Connections — Edit Title Tags' Save sends a newly linked tag to as many titles as its line
-  says.** When other tag changes were already waiting to be sent, Save sent those first, so fewer
-  titles got the newly linked tag at once than the line under the section promised, and when one
-  Save linked two tags, the second got none. Save now sends each newly linked tag first, to this
-  title and up to 500 others, and the waiting changes follow.
-- **Settings — To review on the Tags page says which connection each new tag comes from.** With
-  All chosen, two connections that offer a tag of one name, such as Jellyfin and Emby, showed two
-  rows that read the same, so you could not tell which one Import or Skip acted on. A Connection
-  column now names each row's connection. With one connection chosen, importing or skipping its
-  last row left no connection chosen and said that no connection tag waited while another
-  connection's tags still did; the connection now stays chosen with 0, and the list says that no
-  tag of it waits.
-- **Connections — Set Episode Order says what the server shows once its card stops saying
-  Updating.** Where the read a minute after the change found the server still showing the same files
-  as before, the run's closing line and toast name those files, as the card and Set in Media Servers
-  do, rather than saying the server is still applying the order. A run that stops early, because
-  another Set Episode Order waits, it was canceled, or its time ran out, has Finish Media Server
-  Reads read the series a minute after the change, as its line says, not 90 seconds after it. While
-  the run reads the series, an open card says Updating without a reload, in the tab that started the
-  run too, and its tooltip names the run's next read.
+  says.** When other tag changes were already waiting, fewer titles got the new tag at once than the
+  line under the section promised. Save now sends the newly linked tag first.
+- **Settings — To review on the Tags page says which connection each new tag comes from.** Two
+  connections that offer a tag of one name showed two rows that read the same. A Connection column
+  now names each row's connection.
+- **Connections — Set Episode Order says what the server shows, and which checks are still to
+  come.** Where a server still showed the old files a minute after the change, the run said that the
+  server is still applying the order. Its closing line now names those files, and says when Tabularr
+  reads the series again. While it reads, an open card says Updating without a reload.
 - **UI — Closing the dialog of the files a server shows wrong puts the focus back on the cell that
-  opened it.** Closing the dialog opened from the Jellyfin or Emby cell of a card left the focus on the
-  Plex cell.
-- **Connections — A series that Plex gave a new ID costs one check, and the Set Episode Order dialog
-  says what the check finds.** A series Plex moved to another show had Plex's list of its order read
-  again at every sync of Plex. Tabularr now keeps what the check found and reads the
-  list again only when Plex gives the series another ID, when the episodes TMDB or TVDB lists for the
-  series change, or after a week. The Set Episode Order dialog reads the list
-  itself and says whether the new ID is another show, the same show that the next sync takes, or that
-  Tabularr could not check and why, where it said the series matched another show even when the check
-  had failed. An Episode Matching card says that the series matches another show only once a sync found
-  so. A failed check is a warning on the Events page.
-- **Library — A file Sonarr manages is on the episode Sonarr has it on, whatever number its file name
-  holds.** Where Sonarr keeps a release's own file name and a file was imported onto another episode,
-  Tabularr placed the file on the episode its name numbers. Tabularr now keeps which file Sonarr has
-  on each episode, a database update that the next Get Latest from Media Managers fills in, places
-  the file on Sonarr's episode, and offers Rename in Sonarr for a file whose name numbers another
-  episode than the one Sonarr has it on. Reorder Files shows such a file on Sonarr's episode too. A
-  Plex, Jellyfin, or Emby server that shows the file as the episode its name numbers is no longer
-  counted as showing it right. While Rename Episodes is unchecked in Sonarr, Rename in Sonarr says
-  that Sonarr keeps the file names, rather than that it renames the files.
-- **Connections — A media server's cell counts the same files as the dialog it opens.** The dialog
-  listed each subtitle file beside a video as a file the server misses. A file of two episodes, which
-  Jellyfin and Emby show as one, counted as a missing episode in the cell, while its dialog said that
-  the file is not in Sonarr. An episode that Jellyfin shows as "Episode 1" with its air date counted as
-  missing in the dialog. Each now counts the same in both, and the dialog says why Tabularr cannot
-  check a file of two episodes. Two files of one episode count as two in both. Emby showed the second
-  one as missing, because Tabularr asked Emby in a way that leaves it out. An episode that Jellyfin
-  shows with no ID, no air date, and no title of its own is not known in both.
-  A file the server lists and has matched to no episode is now called not matched in both, such as
-  "7 not matched", and missing only means a file on disk that the server holds no episode of. After
-  Sonarr moves a series to another library folder, the files the server still lists at the old folder
-  read Not on disk in the dialog and no longer count in the cell as not known.
-  Write .plexmatch Files counts the same files, so it now also gives the right episode to a file that
-  Plex plays as a second version of another episode, such as one of two episodes that aired on one day
-  and are named by that day.
-- **Connections — Get Latest from Media Managers finishes normally when Sonarr, Radarr, or Lidarr does
-  not have a title.** One such title ended every run with errors, as "1 could not be refreshed". The
-  closing line now says how many titles each connection does not have, such as "3 titles are not in
-  Sonarr", which it never said of Lidarr, and the log names them. The run still finishes with errors when
-  a connection did not answer or Tabularr could not save what it read. When Sonarr or Radarr has none of
-  the titles it was asked about, none of the titles in a library folder of at least ten, or none of the
-  titles it manages, but its own list holds them by their TheTVDB or TMDB ID in another folder, the
-  line and a warning on the Events page name that folder as Sonarr or Radarr shows it, such as "Radarr
-  has the 12 titles in /media/Kids under another folder, /movies/Kids", and say to check its path
-  mappings, and the titles stay managed by it. Where Sonarr or Radarr holds such a title by a new ID, as
-  after its database was built anew, Tabularr lets go of what it showed of the title's files, episodes,
-  and seasons from that connection, because those IDs may name another title's files there, until a
-  sync with the right path mapping reads them again. When its
-  list does not hold them, because nobody added them there or they were deleted there, no path mapping
-  is named and they count as any title it does not have. When none of them has such an ID, and for
-  Lidarr, the line and the warning say a path mapping is the usual cause. A series or movie that Sonarr
-  or Radarr does not have but finds by the ID in its folder name is no longer shown as managed by it, and
-  Add Titles Back to Media Manager still adds it back the way it was. A connection that
-  could not be asked in the run no longer counts as having been asked about the whole library.
-- **Library — A renamed file moves to the episode its new name gives.** Rename in Sonarr could leave a
-  file on the episode of its old name, so a file renamed from S01E02 to S01E03 still counted under
-  S01E02 on its Episode Matching card and in the Media Table. Every rename now moves the file to the
-  episode of its new number, whether Sonarr, Tabularr, or you renamed it. Its File History, the
-  subtitles renamed with it, and the episode you chose for it go along, and another version that keeps
-  its name stays where it is. Rename from Template and Write NFO Files use the episode a file is on when
-  they come to it, also when a read of Sonarr moved it after the run began.
-- **Library — Each file is on the episode Sonarr has it on, in the whole app.** A file whose name says
-  S01E02 that Sonarr has on S01E03 was right on its Episode Matching card, while the Media Table showed
-  Episode 2, Rename from Template named it as S01E02, and Write NFO Files wrote the title of S01E02 into
-  its NFO file. Every read of Sonarr now puts each file on Sonarr's episode, whatever its name says, and
-  its File History, its subtitles, and the episode you chose for it go along. A file that replaces it
-  under the same name stays there. A file that Sonarr does not have, or that you renamed since Sonarr
-  last read it, goes by its name. The first Get Latest from Media Managers after the update puts your
-  whole library right, and **Settings → Libraries** offers to run it.
+  opened it.** The focus went to the Plex cell whichever server's cell had opened the dialog.
+- **Connections — A series that Plex gave a new ID is checked, and Tabularr says what the check
+  found.** Plex can give a series a new ID when it matches it to another show, and also for the same
+  show. Tabularr said it was another show in both cases. The Set Episode Order dialog, the card, and
+  the run now name another show only once a check found one, or say why it could not be checked.
+- **Connections — A media server's cell counts the same files as the dialog it opens.** The cell and
+  its dialog under Episode Matching counted subtitle files, files of two episodes, and second copies
+  in different ways. Both now count the same. A file the server lists but has matched to no episode
+  is called not matched, and missing only means a file on disk that the server holds no episode of.
+- **Connections — Get Latest from Media Managers finishes normally when Sonarr, Radarr, or Lidarr
+  does not have a title.** One such title ended every run with errors. The closing line now says how
+  many titles each connection does not have, and the run ends with errors only when a connection did
+  not answer. When a connection holds the titles under another folder, a warning names that folder
+  and says to check the path mappings.
+- **Library — A renamed file moves to the episode its new name gives.** A file renamed from S01E02
+  to S01E03 could still count under S01E02. Every rename now moves the file to the episode of its
+  new number, whether Sonarr, Tabularr, or you renamed it, with its history and its subtitles.
+- **Library — Each file is on the episode Sonarr has it on, in the whole app.** A file whose name
+  says S01E02 that Sonarr has on S01E03 showed Episode 2 in the Media Table, and was renamed and
+  described as S01E02. Every read of Sonarr now puts each file on Sonarr's episode, whatever its
+  name says. A file that Sonarr does not have goes by its name. The first Get Latest from Media
+  Managers after the update puts your whole library right, and Settings → Libraries offers to run
+  it.
 - **Library — A daily episode named by its air date is on its episode when Sonarr has it.** Tabularr
-  reads no episode number in such a file name, so the file was on no episode. It is now on the episode
-  Sonarr has it on. For a file that it finds before Sonarr has it, Tabularr asks Sonarr again an hour
-  and a day later. The dialogs of the *In Plex*, *In Emby*, and *In Jellyfin*
-  columns of an Episode Matching card give its air date in place of S01E00, and the episode title its
-  file name gives. That title also counts for its match, and the card offers Rename in Sonarr when
-  Sonarr has another title for the episode.
-- **Connections — Set Episode Order says only what Tabularr checked of a new Plex ID.** A run said that
-  Plex now matches a series to another show when Plex had only given the series a new ID, which it also
-  does for the same show. It now says that the ID is new and that the next sync checks it, and it names
-  another show only once a sync found one. For a series of which Tabularr knows fewer than three
-  episodes, no sync can check the ID, so it says that and to look at the series in Plex.
-- **Connections — The result of Set Episode Order names only the reads still to come.** After the read a
-  minute after the change, it still said that Tabularr reads the series again within a minute. It now
-  says 5 and 15 minutes after the change, and then 15 minutes.
-- **Connections — The .plexmatch Files panel waits while Plex applies an order.** It offered hints for
-  the files Plex showed wrong before the change. It now says Not yet with the reason, and offers Write
-  .plexmatch Files again once the Plex cell no longer says Updating.
-- **UI — No text says that an episode order fits a series.** Compare Providers, Set Episode Order, and
-  two error messages now say which files are at their own episode numbers instead. The notes of
-  Compare Providers also said that Tabularr reads only some of the orders, which is no longer so. They
-  now say which orders the page compares.
+  reads no episode number in such a file name, so the file was on no episode. It is now on the
+  episode Sonarr has it on.
+- **Connections — The .plexmatch Files panel waits while Plex applies an order.** It offered hints
+  for the files Plex showed wrong before the change. It now waits until Plex has applied the order.
+- **UI — No text says that an episode order fits a series.** Compare Providers, Set Episode Order,
+  and two error messages now say which files are at their own episode numbers instead.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
-  title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
-  listed the file's old record as skipped and the file again at the end of the list with its
-  result. The run now lists the file the library holds at that path, once, with its result.
+  file was moved away and back, the Task Monitor listed it twice. It now lists it once, with its
+  result.
 - **UI — The download box of the Updates section no longer touches the card's top edge.** While an
   update downloads and once it is downloaded, the box at the top of the Updates card sits as far
   from the card's top edge as from its sides.
+
+### Security
+
+- **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** The two fix 15 vulnerabilities
+  in PHP and 13 in FrankenPHP, and Go 1.27.5, which builds them, fixes 2 in its web server. Two of
+  PHP's reach Tabularr: the web server could crash while pages load right after an update, and on a
+  system set to an old Chinese or Japanese character set, a file name made for it could change one
+  command Tabularr runs. The hub that updates open pages is Mercure 1.1.9.
 
 ## [0.2.0-beta] - 2026-12-12
 
