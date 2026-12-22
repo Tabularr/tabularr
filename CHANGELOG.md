@@ -1654,7 +1654,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Metadata Providers — Get Recent Changes from Metadata Providers no longer fetches the whole
+- **Connections — Get Recent Changes from Metadata Providers no longer fetches the whole
   library again after a day TMDB listed too many changes.** Each day of TMDB's changes is read once,
   for that day alone, where each read also took in the next day, and every page TMDB serves is read,
   up to 1,000 a day. On a day TMDB lists more than it serves, as 1,704 pages of movie changes on
