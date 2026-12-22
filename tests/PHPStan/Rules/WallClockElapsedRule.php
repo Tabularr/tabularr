@@ -201,7 +201,7 @@ final class WallClockElapsedRule implements Rule
             'time() - (int) @filemtime($anchorPath)' => 'The anchor file carries playback activity shared between HLS requests and workers.',
         ],
         'Web/Controllers/TaskPartialsController.php' => [
-            'time() - $modified' => 'Live log age compares with a modification timestamp written by the task worker.',
+            'time() - $active' => 'The run\'s last active age compares with file modification times and a row write that the task worker made.',
         ],
         'Web/Security/AuthenticationDisabledHealthCheck.php' => [
             '$now - $dismissedAt' => 'The quiet window compares with a dismissal timestamp persisted across requests.',

@@ -188,7 +188,6 @@ final class TmdbBatchAndFeedTest extends TestCase
 
         $answers = $this->titles($http)->changedOnDay($this->connection(), MediaKind::Movie, [7 => '550', 8 => '551', 9 => '552'], '2026-12-20', new MetadataProviderPass());
 
-        self::assertNotNull($answers);
         self::assertSame([7, 8, 9], array_keys($answers));
         self::assertTrue($answers[7]->getValue());
         self::assertFalse($answers[8]->getValue());
@@ -203,7 +202,7 @@ final class TmdbBatchAndFeedTest extends TestCase
 
         $answers = $this->titles($http)->changedOnDay($this->connection(), MediaKind::Series, [1 => '1399'], '2026-12-20', new MetadataProviderPass());
 
-        self::assertFalse(($answers ?? [])[1]->getValue());
+        self::assertFalse($answers[1]->getValue());
         self::assertStringContainsString('/tv/1399/changes?start_date=2026-12-20&end_date=2026-12-20', $http->sent[0]['url']);
     }
 
