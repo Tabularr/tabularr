@@ -100,6 +100,9 @@ abstract class ScanStep
     /** @var array{checked: int, failed: int, stopped: bool} */
     private array $unchecked = ['checked' => 0, 'failed' => 0, 'stopped' => false];
 
+    /** What the step's passes could not do, a title, a file, or a pass that stopped early each, see {@see recordProblems()}. */
+    private int $problems = 0;
+
     public function __construct(public readonly ScanPhase $phase) {}
 
     /** Joins the step to the scan it belongs to, whose reporter answers what the step asks. */
@@ -468,6 +471,24 @@ abstract class ScanStep
             'note' => $counted || $read !== '' || preg_match('/\d/', $note) !== 1 ? '' : $note,
             'figure' => $counted ? '' : $read,
         ];
+    }
+
+    /**
+     * Notes that a pass of the step's source could not check `$failed` of its titles or files, or
+     * stopped before it reached them all, which ends the step with errors, see {@see hadProblems()}.
+     */
+    public function recordProblems(int $failed, bool $stopped): void
+    {
+        $this->problems += max(0, $failed) + ($stopped ? 1 : 0);
+    }
+
+    /**
+     * Whether a pass of the step's source failed some of its work or stopped early, so its row ends
+     * with errors rather than with the check mark, which says every check ran without a problem.
+     */
+    public function hadProblems(): bool
+    {
+        return $this->problems > 0 || $this->unchecked['failed'] > 0 || $this->unchecked['stopped'];
     }
 
     /**
