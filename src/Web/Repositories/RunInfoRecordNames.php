@@ -160,7 +160,8 @@ final class RunInfoRecordNames
         }
         if (str_starts_with($orderId, ServerShow::GROUP_PREFIX)) {
             $group = $this->runner->fetchOne(
-                "SELECT name FROM metadataprovider_episode_orders WHERE media_title_id = :title_id AND service = 'tmdb' AND order_id = :order_id AND name <> ''",
+                // Only a TMDB episode group has such an id, so the provider needs no name here.
+                "SELECT name FROM metadataprovider_episode_orders WHERE media_title_id = :title_id AND order_id = :order_id AND name <> ''",
                 [':title_id' => [$titleId, SQLITE3_INTEGER], ':order_id' => [substr($orderId, strlen(ServerShow::GROUP_PREFIX)), SQLITE3_TEXT]],
                 'run info episode group name',
                 LogCategory::forClass(self::class),

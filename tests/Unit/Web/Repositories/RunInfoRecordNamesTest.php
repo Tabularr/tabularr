@@ -75,13 +75,13 @@ final class RunInfoRecordNamesTest extends TestCase
     public function testEachSeriesReadsAsItsTitleAndTheNameOfItsOrder(): void
     {
         self::assertSucceeded($this->kept->keep(3, 12, new KeptOrderRead('server', 1, [self::show('The Movie Database (Sagas)')], [])));
-        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'tmdb', 'TMDB', 'tmdb')"), $this->db->lastErrorMsg());
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'tmdb', 'TMDB', 'themoviedb')"), $this->db->lastErrorMsg());
         self::assertTrue($this->db->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, members_json, fetched_at, created_at, updated_at)
-            VALUES (13, 1, 'tmdb', 'alternate', '777', 'Story Arcs', '[]', '[]', 'now', 'now', 'now')"), $this->db->lastErrorMsg());
+            VALUES (13, 1, 'themoviedb', 'alternate', '638e16530e64af00deabedd4', 'Story Arcs', '[]', '[]', 'now', 'now', 'now')"), $this->db->lastErrorMsg());
 
         $names = $this->names->of(self::schema(SetEpisodeOrderSystemTask::class), [
             SetEpisodeOrderSystemTask::OPTION_CONNECTION => ['3'],
-            SetEpisodeOrderSystemTask::OPTION_SERIES     => ['12=order:tmdbGroup-5b29e5d40e0a265fed0027dd', '13=order:tmdbGroup-777', '14=order:tvdbDvd', '15=best', '14=library'],
+            SetEpisodeOrderSystemTask::OPTION_SERIES     => ['12=order:tmdbGroup-5b29e5d40e0a265fed0027dd', '13=order:tmdbGroup-638e16530e64af00deabedd4', '14=order:tvdbDvd', '15=best', '14=library'],
             SetEpisodeOrderSystemTask::OPTION_PRESERVE   => ['13', '99'],
         ]);
 
