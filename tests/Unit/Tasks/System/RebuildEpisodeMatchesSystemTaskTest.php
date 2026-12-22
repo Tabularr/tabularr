@@ -176,7 +176,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
      */
     public function testATimeLimitEndsTheRunAsCanceledAndTheNextRunGoesOnWhereItEnded(): void
     {
-        $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'older'");
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => 'older']));
         $clock = new SettableMonotonicClock();
         $this->deadline = new TaskDeadline($clock);
         $this->deadline->beginSystemRun(1800);
