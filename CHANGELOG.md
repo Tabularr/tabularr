@@ -700,7 +700,7 @@ All notable changes to this project are documented here. The format follows
   leaves the videos as they are."
 - **Library — Write .plexmatch Files writes the file of a series Tabularr has not read yet.** When Sonarr
   imports a series that no library scan has read, the run that the import trigger starts first reads
-  what a library scan reads for it, its row in Sonarr, its match in TMDB and TheTVDB, and the episode
+  what a library scan reads for it, its row in Sonarr, its match in TMDB and TVDB, and the episode
   orders TMDB offers, so that run writes the `.plexmatch` file before Plex adds the series, rather than
   skipping it until a run after the next scan.
 - **Tasks — The monitor of Restore Watch History lists the marks it could not restore.** Below the counts,
