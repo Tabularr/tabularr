@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\Plexmatch;
 
+use App\Library\Files\ReleaseSampleRule;
 use App\MediaServer\Plexmatch\PlexmatchLine;
 use App\MediaServer\Plexmatch\PlexmatchNoLine;
 use App\MediaServer\Plexmatch\PlexmatchPlan;
@@ -130,6 +131,32 @@ final class PlexmatchPlannerTest extends TestCase
             self::lines(self::plan([$unlisted, $sample], [1 => ['a']], ['a' => [2, 33]])),
             'Where no media manager lists the episode, the sample is a video of it as any other.',
         );
+    }
+
+    /**
+     * Where no media manager lists the episode's file or the sample, a sample no longer than the
+     * longest sample Remove Release Leftover Files takes by default, beside a longer file of its
+     * episode, is left out, so the episode keeps its line and the sample gets none. A longer sample,
+     * and one whose length is not known, are videos of the episode as any other.
+     */
+    public function testAShortSampleBesideALongerUnlistedFileGetsNoLineAndIsLeftOut(): void
+    {
+        $episode = new PlexmatchSourceFile('Season 02/Show - S02E01.mkv', [1], ['2:1'], seconds: 1420.0);
+        $sample = static fn(?float $seconds): PlexmatchSourceFile => new PlexmatchSourceFile('Season 02/Show.S02E01.sample.mkv', [1], ['2:1'], sample: true, seconds: $seconds);
+
+        $plan = self::plan([$episode, $sample(52.0)], [1 => ['a']], ['a' => [2, 33]]);
+        self::assertSame(['ep: S02E33: Season 02/Show - S02E01.mkv'], self::lines($plan));
+        self::assertSame(['Season 02/Show - S02E01.mkv'], $plan->files);
+
+        $shownWrong = PlexmatchPlanner::shownWrong([$episode, $sample(52.0)], ['Season 02/Show - S02E01.mkv' => [2, 33], 'Season 02/Show.S02E01.sample.mkv' => [2, 33]]);
+        self::assertSame(['ep: S02E33: Season 02/Show - S02E01.mkv'], self::lines($shownWrong));
+
+        $longer = self::plan([$episode, $sample(ReleaseSampleRule::DEFAULT_LONGEST_SAMPLE_MINUTES * 60 + 1.0)], [1 => ['a']], ['a' => [2, 33]]);
+        self::assertSame(['Season 02/Show - S02E01.mkv', 'Season 02/Show.S02E01.sample.mkv'], $longer->files, 'A sample longer than the longest sample is a video of the episode.');
+        $unknown = self::plan([$episode, $sample(null)], [1 => ['a']], ['a' => [2, 33]]);
+        self::assertSame(['Season 02/Show - S02E01.mkv', 'Season 02/Show.S02E01.sample.mkv'], $unknown->files, 'A sample whose length is not known is a video of the episode.');
+        $shorterEpisode = new PlexmatchSourceFile('Season 02/Show - S02E01.mkv', [1], ['2:1'], seconds: 40.0);
+        self::assertCount(2, self::plan([$shorterEpisode, $sample(52.0)], [1 => ['a']], ['a' => [2, 33]])->files, 'Beside a shorter file, the sample is a video of the episode.');
     }
 
     /** A plan of the files Plex shows wrong leaves such a sample out too, so it gets no line at the place Plex shows its episode at. */

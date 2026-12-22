@@ -1689,7 +1689,10 @@ runs, persists the counts, and ends the job as `JobLifecycle::Failed`. Its closi
 names the duration, the limit, and the files the run went through, the skipped ones too, with how
 many of them it checked where that is fewer, as "with 6,853 of 20,000 files gone through, 0
 checked", because a run over files it skips checks none and still goes through thousands. A run fails this way only when the
-limit stopped or skipped a file, which `TaskDeadline::markRunLimitApplied()` records. A
+limit stopped or skipped a file, which `TaskDeadline::markRunLimitApplied()` records. Such a run
+did not reach every file, so `BatchTaskAdapter` and `BatchTaskCliExecutor` leave its Process files
+step unended, through `BatchTaskFinalizer::stoppedAtTheRunTimeLimit()`, as for a run that read a
+Stop, and the Task Monitor shows the step failed, as the run is, and Finish not reached. A
 clock that passes during the last file's install or the teardown stops nothing, and the run
 completes. A system task that fails after its limit passed reports the limit, and one that
 succeeds keeps its outcome.

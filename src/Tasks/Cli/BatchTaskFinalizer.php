@@ -91,6 +91,16 @@ class BatchTaskFinalizer
         return $this->processState->getTotalFailed();
     }
 
+    /**
+     * Whether the run's time limit stopped or skipped a file, so the run did not reach every file
+     * and its Process Files step stays unended, as a run that read a Stop leaves it. A per-file
+     * limit stops one file and the run goes on, so it is not counted here.
+     */
+    public function stoppedAtTheRunTimeLimit(): bool
+    {
+        return $this->processState->getRunTimeLimitReachedSeconds() > 0;
+    }
+
     /** The run's summary alone, for a run with no job to finalize. */
     public function summary(bool $repeatsAutomatically = false): TaskRunSummary
     {

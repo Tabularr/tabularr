@@ -1424,8 +1424,12 @@ split in parts or beside a file of two episodes, nor a file Sonarr has on anothe
 lists it and one lists the entry's file, because `ReleaseSampleRule::isNamedOrFiledAsSampleIn()`
 names it a sample, such as `Season 02/Naruto.Shippuden.S02E01.sample.mkv`, which the library keeps as
 a second video of its episode until Remove Release Leftover Files cleans it up, so the episode stays
-sure and keeps its `.plexmatch` line. Where no media manager lists either file, the sample is a copy
-as any other video of the episode.
+sure and keeps its `.plexmatch` line. Where no media manager lists either file, the sample is no copy
+when MediaInfo read it as no longer than `ReleaseSampleRule::DEFAULT_LONGEST_SAMPLE_MINUTES`, the
+longest sample Remove Release Leftover Files takes by default, and the entry's file as longer, and
+such a sample is never the entry's own file, whichever of the two the library found first. A sample
+whose length is not known, or that runs longer, is a copy as any other video of the episode, and
+because the copies are part of the map's key, a length MediaInfo reads later builds the map again.
 
 - The match rests on the entry's file alone, so a copy changes no match by itself. A copy is judged
   by the rule the entry's own file is judged by, `FileNamedOtherwise::copyNamesOther()`: its name

@@ -608,10 +608,10 @@ final class BatchTaskAdapter implements ExecutableTask
                 $this->libraryChangeBroadcaster?->setUpdateObserver(null);
             }
 
-            // A run that read a Stop between two groups did not reach every file, so Process files
-            // stays unended, which the Task Monitor shows as stopped, as a canceled console run
-            // leaves it. Its results are still written below.
-            $stopped = $this->deadline?->stopWasRead() === true;
+            // A run that read a Stop between two groups, or that its time limit stopped, did not
+            // reach every file, so Process files stays unended, which the Task Monitor shows as
+            // stopped, as a canceled console run leaves it. Its results are still written below.
+            $stopped = $this->deadline?->stopWasRead() === true || $this->batchTaskFinalizer->stoppedAtTheRunTimeLimit();
             if (!$stopped) {
                 $stages->processed($this->batchTaskFinalizer->failedCount());
                 // The results of a large run take a while to write, and nothing reports meanwhile.

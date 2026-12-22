@@ -31,6 +31,12 @@ enum RecordKind: string
     case CalibrationRun = 'calibration_run';
 
     /**
+     * The titles a run of the matcher's calibration covers: `sample`, `all`, or `path:N` for the
+     * titles under library path N, named in words and a library path by its folder.
+     */
+    case CalibrationScope = 'calibration_scope';
+
+    /**
      * The upgrades Sonarr, Radarr, or Lidarr made, a JSON list with one record for each file an
      * upgrade replaced, shown as how many files were replaced.
      */

@@ -786,8 +786,9 @@ All notable changes to this project are documented here. The format follows
   every task that works on files.
 - **Tasks — Run Info names the backup copy a restore takes and the run a calibration grades
   again, and counts the lists an option holds.** The Task Monitor's Run Info showed Copy to Restore
-  as a copy's ID, Run to Rescore as a number, and Upgrade Records and Selected Trash Rows as JSON. It
-  now shows the copy's file name, "Run #12", "2 replaced files", and "3 rows".
+  as a copy's ID, Run to Rescore as a number, Title Scope as "sample", "all", or "path:3", and Upgrade
+  Records and Selected Trash Rows as JSON. It now shows the copy's file name, "Run #12", "A Sample of
+  Titles", "Every Movie and Series", or the library folder, "2 replaced files", and "3 rows".
 - **Performance — The end of a large Move Files run holds a page of its changes.** A move that leaves
   its folders in part, as one whose files are moved one by one does, tells Sonarr, Radarr, and the media
   servers about each file a page of its plan at a time, and each of them is sent the same requests as
@@ -1796,6 +1797,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A canceled run whose every file was skipped counts the files it went through.** Cancel
+  ends a task worker by its signal, which writes the tally the run held, but a skipped file never
+  handed its count on, so Check Files Against Checksums over files with no checksum, canceled after
+  thousands of files, read "Canceled before any file was checked." It now reads, for example,
+  "Canceled after going through 16,450 files, before any file was checked."
+- **Tasks — A run stopped at its time limit no longer checks off its Process files step.** Such a run
+  showed a check mark over Process files and Finish, although it did not reach every file. The step
+  now stays unended, which the Task Monitor shows as failed, as the run is, and Finish shows as not
+  reached, for every task that works on files.
+- **Connections — A short release sample beside an episode no media manager lists no longer costs the
+  episode its .plexmatch line.** A sample such as `Show.S02E01.sample.mkv` of 5 minutes or less,
+  beside a longer file of its episode, made the episode one to review where Sonarr listed neither,
+  so Write .plexmatch Files gave neither file a line and Plex placed the episode by its file name. The
+  sample is now no copy of the episode, so the episode keeps its line and the sample gets none. A
+  sample whose length MediaInfo has not read yet is still counted as a video of its episode, and
+  the episode matches are built again after the update.
 - **Tasks — A file waiting in Staged Files and a copy in the trash open as the file they are.** Edit
   Cues opens a staged SRT, ASS, SSA, or WebVTT file, where it said "The subtitle must be an SRT, ASS,
   SSA, or WebVTT file.", because a file that waits ends in `.tabularr-part` after its own extension.

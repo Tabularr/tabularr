@@ -854,10 +854,20 @@ class BatchItemProcessor
         );
     }
 
-    private function emitFileProgress(): void
+    /** Hands the run's tally so far to the listener, which writes it with its next flush or at a stop. */
+    private function handTally(): void
     {
         try {
             $this->progressListener->onResultCounts(TaskRunSummary::fromProcessState($this->processState));
+        } catch (\Throwable $e) {
+            $this->logger->warning('File progress listener failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+        }
+    }
+
+    private function emitFileProgress(): void
+    {
+        $this->handTally();
+        try {
             $this->progressListener->onFileProgress(
                 '',
                 $this->processState->getSettledItems(),
@@ -1440,9 +1450,13 @@ class BatchItemProcessor
         }
 
         // A processed file ticks progress. A skip settles in moments, and the next file's
-        // tick reports it.
+        // tick reports it, but it still hands the tally on, because a stop that ends the worker
+        // writes only the tally it was handed, and a run whose every file is skipped would
+        // otherwise end canceled with no file counted.
         if (!$outcome->isSkipped()) {
             $this->emitFileProgress();
+        } else {
+            $this->handTally();
         }
 
         // Inconsequential outcomes go through the DeferredResolutionBuffer. A skip, or an

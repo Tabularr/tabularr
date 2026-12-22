@@ -206,7 +206,10 @@ final class BatchTaskCliExecutor
         // Browser row mutations are published per batch from typed mutation facts during
         // the run, through App\Tasks\Batch\Progress\TaskRowMutationDispatcher, so there is
         // no final history-rescan pass here.
-        if ($stages !== null) {
+        // A run its time limit stopped did not reach every file, so Process Files stays unended,
+        // as a run of the task worker leaves it.
+        $reachedEveryFile = !$this->finalizer->stoppedAtTheRunTimeLimit();
+        if ($stages !== null && $reachedEveryFile) {
             $stages->processed($this->finalizer->failedCount());
             $this->progressBridge->writeSteps(95, BatchRunStages::FINALIZING_LINE);
         }
@@ -221,7 +224,7 @@ final class BatchTaskCliExecutor
 
             $value = $finalizeResult->isSuccess() ? $finalizeResult->getValue() : null;
             // The finished step list goes out before the closing write, which keeps it.
-            if ($stages !== null) {
+            if ($stages !== null && $reachedEveryFile) {
                 $stages->finished();
                 $this->progressBridge->writeSteps(95, BatchRunStages::FINALIZING_LINE);
             }

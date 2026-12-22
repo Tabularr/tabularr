@@ -11,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\Library\Files\ReleaseSampleRule;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
@@ -32,7 +33,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     private const array NAMES = ['', 'The Amber Gate', 'Salt and Copper', 'A Quiet Harbor', 'The Winter Orchard', 'Paper Lanterns', 'Landfall'];
 
     /** The key of the map of the series in {@see setUp()} with TMDB's one season, which holds no copy. */
-    private const string PLAIN_KEY = '78a5b693cc2a7529088d6b44e03a382b';
+    private const string PLAIN_KEY = 'e1de3b9eb9e3c61cb47a98feefd7fc9b';
 
     protected function setUp(): void
     {
@@ -620,6 +621,44 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * Where no media manager lists the episode's file or the sample, a sample no longer than the
+     * longest sample Remove Release Leftover Files takes by default, beside a longer file of its
+     * episode, is no copy of it, whichever of the two the library found first. A longer sample, and
+     * one whose length is not known, are copies as before.
+     */
+    public function testAShortReleaseSampleBesideALongerUnlistedFileIsNoCopyOfItsEpisode(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->lengthOf(103, 1500.0);
+        $this->merge();
+        self::assertSame('sure', $this->stored('themoviedb')[103]['state']);
+
+        // Found before the episode's file, so its id is the lower.
+        $this->copy(99, 103, 'Some.Show.S01E03.sample.mkv');
+        $this->lengthOf(99, 45.0);
+        $this->rebuild();
+        self::assertSame('sure', $this->stored('themoviedb')[103]['state'], 'A sample of 45 seconds beside a file of 25 minutes is no copy.');
+        self::assertSame([103, 'S01E03.mkv', 1500.0], array_slice($this->filesRead()['files'][2], 0, 3), 'The episode keeps its own file.');
+        self::assertArrayNotHasKey(103, $this->filesRead()['copies']);
+
+        // Found after the episode's file, as 906's sample beside a listed file is.
+        $this->exec('DELETE FROM mediainfo_general_tracks WHERE media_file_id = 99');
+        $this->exec('DELETE FROM media_files WHERE id = 99');
+        $this->copy(1103, 103, 'Some.Show.S01E03.sample.mkv');
+        $this->lengthOf(1103, ReleaseSampleRule::DEFAULT_LONGEST_SAMPLE_MINUTES * 60 + 1);
+        $this->rebuild();
+        self::assertSame('review', $this->stored('themoviedb')[103]['state'], 'A sample longer than the longest sample is a copy as before.');
+
+        $this->exec('DELETE FROM mediainfo_general_tracks WHERE media_file_id = 1103');
+        $this->rebuild();
+        self::assertSame('review', $this->stored('themoviedb')[103]['state'], 'A sample whose length is not known is a copy as before.');
+
+        $this->lengthOf(1103, 45.0);
+        $this->rebuild();
+        self::assertSame('sure', $this->stored('themoviedb')[103]['state'], 'The length MediaInfo reads later builds the map again.');
+    }
+
+    /**
      * Copies that give the episode's own title, give none, cut it short, or give only a placeholder,
      * whatever their kind of video file, change no match and no count. A subtitle beside the file,
      * and the second part of an episode split in two, are no copies, whatever their names say.
@@ -919,6 +958,13 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     {
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             VALUES ({$id}, {$itemId}, '/tv/Some Show/{$fileName}', '{$fileName}', '{$extension}', 1, 1, '" . self::NOW . "')");
+    }
+
+    /** Gives the file the length MediaInfo read of it, in seconds. */
+    private function lengthOf(int $fileId, float $seconds): void
+    {
+        $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, duration, created_at, updated_at)
+            VALUES ({$fileId}, 1, 1, {$seconds}, '" . self::NOW . "', '" . self::NOW . "')");
     }
 
     /** @param list<int> $fileIds The files Sonarr lists, each the only file of the entry of the same id. */

@@ -125,6 +125,26 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
     }
 
     /**
+     * A console run its time limit stopped did not reach every file, so the stage lists it writes
+     * leave Process Files unended and Finish not reached, as a run of the task worker leaves them.
+     */
+    public function testAConsoleRunStoppedAtItsTimeLimitLeavesProcessFilesUnended(): void
+    {
+        $result = $this->executor(new TaskRunSummary(7, 3, 0, 0, 0), timeLimitStopped: true)->execute('test-task');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $problem = null;
+        foreach ($this->stagesWritten as $written) {
+            $states = [];
+            foreach (\App\Core\Progress\StageSnapshot::fromJson($written, $problem)->stages as $stage) {
+                $states[$stage->key] = $stage->state->value;
+            }
+            self::assertNotSame('done', $states['process'] ?? null);
+            self::assertNotSame('done', $states['finish'] ?? null);
+        }
+    }
+
+    /**
      * A console run whose Cancel was pressed reads it between two groups, as a run of a worker
      * does, and ends canceled after it writes what it holds and marks the files it did not reach,
      * as after a Ctrl+C, and the process returns rather than being ended, so Cancel on Windows
@@ -264,7 +284,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
         self::assertSame([9, 'completed', 100, 'Completed: 14 files checked, 4 not rescanned.'], $this->observed['progress'][count($this->observed['progress']) - 1] ?? null);
     }
 
-    private function executor(TaskRunSummary $summary, ?RuntimeException $error = null, ?ProcessorInterface $processor = null, ?TaskDefinition $definition = null, bool $cancelAsked = false): BatchTaskCliExecutor
+    private function executor(TaskRunSummary $summary, ?RuntimeException $error = null, ?ProcessorInterface $processor = null, ?TaskDefinition $definition = null, bool $cancelAsked = false, bool $timeLimitStopped = false): BatchTaskCliExecutor
     {
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
@@ -336,6 +356,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
         });
         $finalizer = self::createStub(BatchTaskFinalizer::class);
         $finalizer->method('failedCount')->willReturn($summary->failed);
+        $finalizer->method('stoppedAtTheRunTimeLimit')->willReturn($timeLimitStopped);
         $finalizer->method('finalize')->willReturnCallback(function (int $jobId, string $taskName) use ($summary): Result {
             $this->observed['finalized'][] = [$jobId, $taskName];
             return Result::successWithObject($summary);
