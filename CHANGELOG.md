@@ -737,6 +737,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The end of a large Move Files run holds a page of its changes.** A move that leaves
+  its folders in part, as one whose files are moved one by one does, tells Sonarr, Radarr, and the media
+  servers about each file a page of its plan at a time, and each of them is sent the same requests as
+  before. On a test machine with 1 GB of memory, a move of 88,000 files whose every show folder stayed
+  in part peaked at 158 MB in its run, where it took 384 MB before.
+- **UI — A video your browser cannot decode leaves a note in the browser's console.** When a video
+  does not play with "This browser cannot decode the video in this file.", the browser's console holds
+  one line with the codecs the player tried and what your browser answered about each, which you can
+  send with a report. Nothing on the page changes.
 - **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins show the file in a preview of
   their own.** A small video beside the two strips opens paused on the keyframe the part
   after the cut starts on and goes there again each time the cut moves, so you see where the next
