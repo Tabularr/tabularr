@@ -1521,7 +1521,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -3830,7 +3830,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -7094,7 +7094,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
@@ -8098,7 +8098,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -10360,7 +10360,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -10494,7 +10494,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
@@ -11348,7 +11348,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 },
@@ -11612,7 +11612,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -11833,7 +11833,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
@@ -12240,7 +12240,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
@@ -14934,7 +14934,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
@@ -15711,7 +15711,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -16586,7 +16586,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -18531,7 +18531,7 @@
                     "title": "Writes new files and leaves the files it reads as they are."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -19493,7 +19493,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
@@ -19704,7 +19704,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -19865,12 +19865,12 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 },
@@ -20100,7 +20100,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -20206,7 +20206,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -23847,7 +23847,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
@@ -24063,12 +24063,12 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 },
                 {
-                    "text": "Removes files",
+                    "text": "Removes Files",
                     "tone": "danger",
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
@@ -27532,7 +27532,7 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes tracks",
+                    "text": "Removes Tracks",
                     "tone": "danger",
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
