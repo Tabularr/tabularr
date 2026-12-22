@@ -13,6 +13,7 @@ use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackLanguages;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackTitles;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Mp4DolbyVisionFactory;
 
 /** The titles are placed by the streams that are left once the chapter text is out. */
 final class Mp4StreamCopyTest extends TestCase
@@ -26,7 +27,7 @@ final class Mp4StreamCopyTest extends TestCase
         $titles = $this->createMock(Mp4TrackTitles::class);
         $titles->expects(self::once())->method('prepare')->with($withoutChapters, 'a.mp4', 'mp4', [2 => 'Signs'])->willReturn(Result::successWithObject($withoutChapters));
 
-        self::assertSame($withoutChapters, (new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages()))->prepare($command, 'a.mp4', 'mp4', [2 => 'Signs'])->getValue());
+        self::assertSame($withoutChapters, (new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages(), Mp4DolbyVisionFactory::reading()))->prepare($command, 'a.mp4', 'mp4', [2 => 'Signs'])->getValue());
     }
 
     public function testAChapterReadThatFailsStopsTheCopy(): void
@@ -36,7 +37,7 @@ final class Mp4StreamCopyTest extends TestCase
         $chapters->method('exclusions')->willReturn(Result::commandFailure('No chapters'));
         $titles = $this->createMock(Mp4TrackTitles::class);
         $titles->expects(self::never())->method('prepare');
-        $copy = new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages());
+        $copy = new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages(), Mp4DolbyVisionFactory::reading());
         $command = CommandLine::create('ffmpeg')->with('-i', 'a.mp4', 'out.mp4');
 
         self::assertTrue($copy->prepare($command, 'a.mp4', 'mp4')->isFailure());
@@ -50,7 +51,7 @@ final class Mp4StreamCopyTest extends TestCase
         $titles = self::createStub(Mp4TrackTitles::class);
         $titles->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
 
-        $prepared = (new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages()))->prepareSplit(CommandLine::create('ffmpeg')->with('-i', 'a.mp4', '-map', '0', 'part_%03d.mp4'), 'a.mp4', 'mp4');
+        $prepared = (new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages(), Mp4DolbyVisionFactory::reading()))->prepareSplit(CommandLine::create('ffmpeg')->with('-i', 'a.mp4', '-map', '0', 'part_%03d.mp4'), 'a.mp4', 'mp4');
 
         self::assertTrue($prepared->isSuccess());
         self::assertSame(['ffmpeg', '-i', 'a.mp4', '-map', '0', '-map', '-0:4?', 'part_%03d.mp4'], $prepared->getValue()->argv());
@@ -66,7 +67,7 @@ final class Mp4StreamCopyTest extends TestCase
         $titles->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command->with('titled')));
         $languages = $this->createMock(Mp4TrackLanguages::class);
         $languages->expects(self::exactly(2))->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command->with('spoken')));
-        $copy = new Mp4StreamCopy($chapters, $titles, $languages);
+        $copy = new Mp4StreamCopy($chapters, $titles, $languages, Mp4DolbyVisionFactory::reading());
 
         self::assertSame(['ffmpeg', 'titled', 'spoken'], $copy->prepare(CommandLine::create('ffmpeg'), 'a.mkv', 'mp4')->getValue()->argv());
         self::assertSame(['ffmpeg', 'out', 'titled', 'spoken'], $copy->prepareSplit(CommandLine::create('ffmpeg')->with('out'), 'a.mkv', 'mkv')->getValue()->argv());
@@ -87,7 +88,7 @@ final class Mp4StreamCopyTest extends TestCase
         $languages->expects(self::once())->method('prepare')->with($command, 'a.mov', 'mov')
             ->willReturn(Result::invalidArgumentFailure(MovLanguageRefusal::sentence('the language code "fil"'), LogLevel::Info, MovLanguageRefusal::NotHeld));
 
-        $prepared = (new Mp4StreamCopy($chapters, $titles, $languages))->prepareSplit($command, 'a.mov', 'mov');
+        $prepared = (new Mp4StreamCopy($chapters, $titles, $languages, Mp4DolbyVisionFactory::reading()))->prepareSplit($command, 'a.mov', 'mov');
 
         self::assertTrue($prepared->isFailure());
         self::assertSame(MovLanguageRefusal::NotHeld, $prepared->getFailureReason());
@@ -99,5 +100,40 @@ final class Mp4StreamCopyTest extends TestCase
         $languages->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
 
         return $languages;
+    }
+
+    /**
+     * FFmpeg writes the Dolby Vision record into an MP4 or an M4V only when told to, so a copy and
+     * each part of a split of a Dolby Vision file say so, and a copy into another container, a MOV
+     * included, and a command that says so itself come back as they were.
+     */
+    public function testTheDolbyVisionRecordIsKeptInACopyAndInEachPartOfASplit(): void
+    {
+        $unchanged = static fn(CommandLine $command): Result => Result::successWithObject($command);
+        $chapters = self::createStub(Mp4ChapterStreams::class);
+        $chapters->method('prepare')->willReturnCallback($unchanged);
+        $chapters->method('exclusions')->willReturn(Result::successWithArray([]));
+        $titles = self::createStub(Mp4TrackTitles::class);
+        $titles->method('prepare')->willReturnCallback($unchanged);
+        $copy = new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages(), Mp4DolbyVisionFactory::reading(Mp4DolbyVisionFactory::DOLBY_VISION_STREAMS));
+        $command = CommandLine::create('ffmpeg')->with('-i', 'a.mkv', '-map', '0', 'out');
+        $kept = ['ffmpeg', '-i', 'a.mkv', '-strict', 'unofficial', '-map', '0', 'out'];
+
+        foreach (['mp4', 'M4V'] as $container) {
+            self::assertSame($kept, $copy->prepare($command, 'a.mkv', $container)->getValue()->argv());
+            self::assertSame($kept, $copy->prepareSplit($command, 'a.mkv', $container)->getValue()->argv());
+            // The segment muxer hands the muxer of each part only the options named for it.
+            self::assertSame(
+                ['ffmpeg', '-i', 'a.mp4', '-segment_format_options', 'strict=unofficial', '-f', 'segment', 'part_%03d'],
+                $copy->prepareSplit(CommandLine::create('ffmpeg')->with('-i', 'a.mp4', '-f', 'segment', 'part_%03d'), 'a.mp4', $container)->getValue()->argv(),
+            );
+        }
+        foreach (['mkv', 'mov'] as $container) {
+            self::assertSame($command->argv(), $copy->prepare($command, 'a.mkv', $container)->getValue()->argv());
+        }
+        self::assertSame($kept, $copy->prepare($copy->prepare($command, 'a.mkv', 'mp4')->getValue(), 'a.mkv', 'mp4')->getValue()->argv());
+
+        $plain = new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages(), Mp4DolbyVisionFactory::reading([['index' => 0, 'codec_type' => 'video']]));
+        self::assertSame($command->argv(), $plain->prepare($command, 'a.mkv', 'mp4')->getValue()->argv());
     }
 }

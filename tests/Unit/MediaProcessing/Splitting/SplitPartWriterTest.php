@@ -33,6 +33,8 @@ final class SplitPartWriterTest extends TestCase
 
     private string $failOn = '';
 
+    private bool $hidesFirstFrames = false;
+
     protected function setUp(): void
     {
         $this->dir = $this->createTemporaryDirectory('split-parts');
@@ -46,6 +48,7 @@ final class SplitPartWriterTest extends TestCase
     {
         $probe = self::createStub(FfprobeClient::class);
         $probe->method('streamData')->willReturn(Result::successWithArray($streams));
+        $probe->method('hidesFirstFrames')->willReturnCallback(fn(): Result => Result::successWithBool($this->hidesFirstFrames));
         $probe->method('chapters')->willReturn(Result::successWithArray($chapters));
         $runner = self::createStub(CommandRunner::class);
         $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
@@ -258,5 +261,16 @@ final class SplitPartWriterTest extends TestCase
         $writer = new SplitPartWriter($probe, $runner, ToolPaths::offPath(), TempPathProviderFactory::under($this->dir), Mp4StreamCopyFactory::unchanged(), new ResultHandler(new SpyLogger()), new SpyLogger());
 
         self::assertTrue($writer->read('/media/a.mkv', 100.0)->isFailure());
+    }
+
+    /** The edit list of an MP4 is read for whether it hides the first frames, and no other container is asked. */
+    public function testWhetherAnMp4HidesItsFirstFramesIsRead(): void
+    {
+        $streams = [self::stream(0, 'video')];
+        self::assertFalse($this->read($this->writer($streams), '/media/a.mp4')->hidesFirstFrames);
+
+        $this->hidesFirstFrames = true;
+        self::assertTrue($this->read($this->writer($streams), '/media/a.mp4')->hidesFirstFrames);
+        self::assertFalse($this->read($this->writer($streams), '/media/a.mkv')->hidesFirstFrames);
     }
 }
