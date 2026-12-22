@@ -829,17 +829,19 @@ class MetadataProviderTitleRepository
 
     /**
      * The provider id of each title of one kind that one connection last fetched before an
-     * instant, or a series whose episodes it last fetched before that instant, keyed by title id.
-     * These are the titles a day the provider cannot list in full may have changed, because a title
-     * fetched after the day ended holds the day's change already.
+     * instant, or a series whose episodes it last fetched before that instant, with the earlier of
+     * those two fetches, keyed by title id. These are the titles a day the provider cannot list in
+     * full may have changed, because a title fetched after the day ended holds the day's change
+     * already, and the earlier fetch says which of such days each title must be asked about.
      *
-     * @return Result<array<int, string>>
+     * @return Result<array<int, array{providerId: string, fetchedAt: string}>>
      */
     public function providerIdsFetchedBefore(int $connectionId, MediaKind $kind, string $instant): Result
     {
         $rows = $this->runner->fetchAll(
             /* bulk-read-allow: one id pair per title of one kind the provider holds, 47,000 titles on the reference library */
-            'SELECT p.media_title_id, p.provider_id FROM metadataprovider_titles p
+            'SELECT p.media_title_id, p.provider_id, MIN(p.fetched_at, COALESCE(p.episodes_fetched_at, p.fetched_at)) AS fetched_at
+               FROM metadataprovider_titles p
                JOIN media_titles mt ON mt.id = p.media_title_id AND mt.kind = :kind
               WHERE p.connection_id = :connection_id AND p.fetched_at IS NOT NULL AND p.provider_id IS NOT NULL
                 AND (p.fetched_at < :instant OR p.episodes_fetched_at < :instant)',
@@ -852,7 +854,7 @@ class MetadataProviderTitleRepository
         }
         $out = [];
         foreach ($rows->getValue() as $row) {
-            $out[RowCast::int($row['media_title_id'])] = RowCast::string($row['provider_id']);
+            $out[RowCast::int($row['media_title_id'])] = ['providerId' => RowCast::string($row['provider_id']), 'fetchedAt' => RowCast::string($row['fetched_at'])];
         }
 
         return Result::successWithArray($out, 'Titles of one kind fetched before read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

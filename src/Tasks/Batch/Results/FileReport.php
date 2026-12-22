@@ -46,6 +46,8 @@ final readonly class FileReport
      */
     public const string REASON_STAGED_BY_OTHER_TASK = 'The output of %s is waiting in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ', so accept or reject it first';
     public const string REASON_RUN_TIME_LIMIT = 'Not reached before the time limit per run';
+    /** Why a file whose work the run limit stopped is left for the next run, which does it from the start. */
+    public const string REASON_RUN_TIME_LIMIT_STOPPED = 'Stopped at the time limit per run';
     public const string REASON_OUTSIDE_LIBRARY = 'Outside every library';
     public const string REASON_GONE_BEFORE_CHANGE = 'Moved or deleted before the change started';
     public const string REASON_DISC_TREE = 'Inside a disc folder, which stays whole';

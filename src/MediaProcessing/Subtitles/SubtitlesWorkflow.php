@@ -38,6 +38,7 @@ use App\MediaProcessing\Subtitles\Conversion\SubtitleConversionOutcome;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConverter;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
 use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
 use App\MediaProcessing\Subtitles\Embedding\SubtitleTrackAddition;
@@ -109,6 +110,8 @@ class SubtitlesWorkflow
         ?PlannedTracks          $planned = null,
         bool                    $finalize = true,
     ): Result {
+        // The copies the trash held of this file before this pipeline, which a refused rewrite leaves.
+        $copiesBefore = $taskRunFile->trashFileCount();
         $extToClean ??= SubtitleFormat::cleanableExtensions();
 
         $originalCount = $tracks->count();
@@ -284,7 +287,7 @@ class SubtitlesWorkflow
             );
         }
 
-        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks)->log($this->resultHandler, __METHOD__);
+        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks, $copiesBefore)->log($this->resultHandler, __METHOD__);
         if ($embedResult->isFailureOrNoOp()) {
             if ($embedResult->getStatus() === ResultStatus::Failure) {
                 return $embedResult;
@@ -491,6 +494,8 @@ class SubtitlesWorkflow
         ?PlannedTracks          $planned = null,
         bool                    $finalize = true,
     ): Result {
+        // The copies the trash held of this file before this pipeline, which a refused rewrite leaves.
+        $copiesBefore = $taskRunFile->trashFileCount();
         $extToClean ??= SubtitleFormat::cleanableExtensions();
 
         $this->logger->verbose('Starting extract-clean-embed...');
@@ -576,7 +581,7 @@ class SubtitlesWorkflow
             );
         }
 
-        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks)->log($this->resultHandler, __METHOD__);
+        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks, $copiesBefore)->log($this->resultHandler, __METHOD__);
         if ($embedResult->isFailure()) {
             return $embedResult;
         }
@@ -627,6 +632,8 @@ class SubtitlesWorkflow
         bool                    $finalize = true,
         bool                    $retimes = false,
     ): Result {
+        // The copies the trash held of this file before this pipeline, which a refused rewrite leaves.
+        $copiesBefore = $taskRunFile->trashFileCount();
         $extractResult = $this->extractCandidates(
             $taskRunFile,
             $tracks,
@@ -703,7 +710,7 @@ class SubtitlesWorkflow
             );
         }
 
-        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks)->log($this->resultHandler, __METHOD__);
+        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks, $copiesBefore)->log($this->resultHandler, __METHOD__);
         if ($embedResult->isFailure()) {
             return $embedResult;
         }
@@ -783,6 +790,8 @@ class SubtitlesWorkflow
         ?array                  $langToTrim = ['en', 'enm'],
         bool                    $finalize = true,
     ): Result {
+        // The copies the trash held of this file before this pipeline, which a refused rewrite leaves.
+        $copiesBefore = $taskRunFile->trashFileCount();
         $extToTrim ??= SubtitleFormat::trimmableExtensions();
 
         $this->logger->verbose("Starting extract → trim → embed pipeline (duration: {$videoDuration}s)");
@@ -860,7 +869,7 @@ class SubtitlesWorkflow
             );
         }
 
-        $embedResult = $this->rewriteTracks($taskRunFile, $trimmedTracks)->log($this->resultHandler, __METHOD__);
+        $embedResult = $this->rewriteTracks($taskRunFile, $trimmedTracks, $copiesBefore)->log($this->resultHandler, __METHOD__);
         if ($embedResult->isFailure()) {
             return $embedResult;
         }
@@ -1220,10 +1229,14 @@ Track %s",
      * mkvmerge id and UID, and any other container's by its position among the subtitle
      * streams, which is how the two track factories number them.
      *
+     * A MOV the rewrite refuses for a language QuickTime's table lacks is left as it was, so the
+     * copies this pipeline kept in the trash of its tracks, past the first `$copiesBefore`, are taken back,
+     * and the Trash page lists none for a file the run did not change.
+     *
      * @param list<SubtitleTrack> $changedTracks
      * @return Result<string> The temp path of the rewritten video.
      */
-    private function rewriteTracks(TaskRunFile $taskRunFile, array $changedTracks): Result
+    private function rewriteTracks(TaskRunFile $taskRunFile, array $changedTracks, int $copiesBefore): Result
     {
         $isMkv = strtolower($taskRunFile->getExtension()) === 'mkv';
         $rewrites = array_map(
@@ -1235,7 +1248,12 @@ Track %s",
             $changedTracks,
         );
 
-        return $this->trackRewriter->rewrite($taskRunFile, $rewrites);
+        $rewritten = $this->trackRewriter->rewrite($taskRunFile, $rewrites);
+        if (MovLanguageRefusal::in($rewritten) !== null) {
+            $taskRunFile->takeBackTrashFiles($copiesBefore, $this->trashPathProvider->takeBackCopy(...));
+        }
+
+        return $rewritten;
     }
 
     /**

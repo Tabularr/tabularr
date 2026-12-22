@@ -214,12 +214,17 @@ final class RunInfoRecordNames
         return $named;
     }
 
+    /**
+     * The name of one order of a series: the server's own while Tabularr's kept read of the series
+     * there lists the order, then the name of the TMDB episode group Tabularr holds, then the kind
+     * of order the id names, because a read that no longer lists an order names it only by its kind.
+     */
     private function orderName(int $connectionId, int $titleId, string $orderId): string
     {
         $kept = $connectionId > 0 ? $this->keptOrders->find($connectionId, $titleId)->log($this->resultHandler, __METHOD__) : null;
-        $read = $kept !== null && $kept->isSuccess() ? $kept->getValue() : null;
-        if ($read !== null) {
-            return $read->shows[0]->nameOf($orderId);
+        $show = $kept !== null && $kept->isSuccess() ? $kept->getValue()?->shows[0] ?? null : null;
+        if ($show !== null && $show->offers($orderId)) {
+            return $show->nameOf($orderId);
         }
         if (str_starts_with($orderId, ServerShow::GROUP_PREFIX)) {
             $group = $this->runner->fetchOne(

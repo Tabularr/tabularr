@@ -31,6 +31,9 @@ use App\MetadataProvider\Models\MetadataProviderLocale;
  */
 final readonly class TmdbTitles implements MetadataProviderTitles
 {
+    /** The most days TMDB takes in one ask of a title's own change list. */
+    public const int TITLE_CHANGE_WINDOW_DAYS = 14;
+
     public function __construct(private TmdbClient $client) {}
 
     public function types(): array
@@ -191,16 +194,28 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         return Result::successWithArray(array_values(array_unique($ids)), '', LogLevel::Debug);
     }
 
-    /** One request a title, to the title's own change list for the day alone. */
-    public function changedOnDay(Connection $connection, MediaKind $kind, array $providerIds, string $day, MetadataProviderPass $pass): array
+    /**
+     * A series is asked over up to {@see TITLE_CHANGE_WINDOW_DAYS} days, because its fetch is a
+     * request with everything appended, one more for each 20 seasons, and one for each episode
+     * group it reads, so a series that did not change costs one request rather than those. A
+     * movie's fetch is one request with everything appended, as an ask is, so a movie is fetched
+     * again with no ask.
+     */
+    public function titleChangeWindowDays(MediaKind $kind): ?int
+    {
+        return $kind === MediaKind::Series ? self::TITLE_CHANGE_WINDOW_DAYS : null;
+    }
+
+    /** One request a title, to the title's own change list over the days. */
+    public function changedBetween(Connection $connection, MediaKind $kind, array $providerIds, string $firstDay, string $lastDay, MetadataProviderPass $pass): array
     {
         $segment = TmdbTitleMapper::segment($kind);
-        $window = self::titleDayWindow($day);
+        $window = self::titleWindow($firstDay, $lastDay);
         $out = [];
         $sends = [];
         foreach ($providerIds as $key => $id) {
             if ($segment === null || $window === null || preg_match('/^\d+$/', $id) !== 1) {
-                $out[$key] = self::failure('TMDB holds no change list for ' . $kind->value . ' "' . $id . '" on "' . $day . '".', MetadataProviderFailure::NotFound, LogLevel::Debug);
+                $out[$key] = self::failure('TMDB holds no change list for ' . $kind->value . ' "' . $id . '" from "' . $firstDay . '" through "' . $lastDay . '".', MetadataProviderFailure::NotFound, LogLevel::Debug);
                 continue;
             }
             $sends[$key] = ['path' => '/' . $segment . '/' . $id . '/changes', 'query' => $window];
@@ -232,21 +247,29 @@ final readonly class TmdbTitles implements MetadataProviderTitles
     }
 
     /**
-     * The query that asks a title's own change list for one UTC day, `Y-m-d`, or null for a text that
-     * is no day. A title's change list counts its end date out, unlike a day's list of changes, which
-     * counts it in, so the day is asked up to the next day: asked with itself as both ends, a movie
-     * TMDB's list of the day named answers no change.
+     * The query that asks a title's own change list from one UTC day through another, `Y-m-d`, both
+     * counted, or null for a text that is no day or a span TMDB does not take. A title's change list
+     * counts its end date out, unlike a day's list of changes, which counts it in, so the query ends
+     * on the day after the last: asked with a day as both ends, a movie TMDB's list of that day named
+     * answers no change.
      *
      * @return array{start_date: string, end_date: string}|null
      */
-    private static function titleDayWindow(string $day): ?array
+    private static function titleWindow(string $firstDay, string $lastDay): ?array
     {
-        $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $day, new \DateTimeZone('UTC'));
-        if ($start === false || $start->format('Y-m-d') !== $day) {
+        $utc = new \DateTimeZone('UTC');
+        $first = \DateTimeImmutable::createFromFormat('!Y-m-d', $firstDay, $utc);
+        $last = \DateTimeImmutable::createFromFormat('!Y-m-d', $lastDay, $utc);
+        if ($first === false || $last === false || $first->format('Y-m-d') !== $firstDay || $last->format('Y-m-d') !== $lastDay) {
+            return null;
+        }
+        $end = $last->modify('+1 day');
+        $days = intdiv($end->getTimestamp() - $first->getTimestamp(), 86400);
+        if ($days < 1 || $days > self::TITLE_CHANGE_WINDOW_DAYS) {
             return null;
         }
 
-        return ['start_date' => $day, 'end_date' => $start->modify('+1 day')->format('Y-m-d')];
+        return ['start_date' => $firstDay, 'end_date' => $end->format('Y-m-d')];
     }
 
     /** @return Result<never> */

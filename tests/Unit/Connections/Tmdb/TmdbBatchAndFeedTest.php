@@ -193,7 +193,7 @@ final class TmdbBatchAndFeedTest extends TestCase
         $gone = ['ok' => false, 'status' => 404, 'body' => '{"success":false,"status_code":34}'] + $changed;
         $http = TmdbFixtures::client([$changed, $unchanged, $gone]);
 
-        $answers = $this->titles($http)->changedOnDay($this->connection(), MediaKind::Movie, [7 => '550', 8 => '551', 9 => '552'], '2026-12-20', new MetadataProviderPass());
+        $answers = $this->titles($http)->changedBetween($this->connection(), MediaKind::Movie, [7 => '550', 8 => '551', 9 => '552'], '2026-12-20', '2026-12-20', new MetadataProviderPass());
 
         self::assertSame([7, 8, 9], array_keys($answers));
         self::assertTrue($answers[7]->getValue());
@@ -203,14 +203,25 @@ final class TmdbBatchAndFeedTest extends TestCase
         self::assertCount(3, $http->sent);
     }
 
-    public function testASeriesIsAskedAtItsOwnChangeList(): void
+    /**
+     * A series is asked over up to 14 days in one request, its end counted out as TMDB counts a
+     * title's change list, so the query ends on the day after the last. A span past 14 days is asked
+     * nothing, and a movie is asked over no window, because its fetch costs what an ask does.
+     */
+    public function testASeriesIsAskedAtItsOwnChangeListOverUpToFourteenDays(): void
     {
         $http = TmdbFixtures::client([['ok' => true, 'status' => 200, 'error' => null, 'errno' => 0, 'content_type' => 'application/json', 'body' => '{"changes":[]}', 'headers' => []]]);
+        $titles = $this->titles($http);
 
-        $answers = $this->titles($http)->changedOnDay($this->connection(), MediaKind::Series, [1 => '1399'], '2026-12-20', new MetadataProviderPass());
+        $answers = $titles->changedBetween($this->connection(), MediaKind::Series, [1 => '1399'], '2026-12-01', '2026-12-14', new MetadataProviderPass());
+        $tooLong = $titles->changedBetween($this->connection(), MediaKind::Series, [1 => '1399'], '2026-12-01', '2026-12-15', new MetadataProviderPass());
 
         self::assertFalse($answers[1]->getValue());
-        self::assertStringContainsString('/tv/1399/changes?start_date=2026-12-20&end_date=2026-12-21', $http->sent[0]['url']);
+        self::assertStringContainsString('/tv/1399/changes?start_date=2026-12-01&end_date=2026-12-15', $http->sent[0]['url']);
+        self::assertCount(1, $http->sent, 'A span past 14 days sends nothing.');
+        self::assertSame(MetadataProviderFailure::NotFound, $tooLong[1]->getFailureReason());
+        self::assertSame(14, $titles->titleChangeWindowDays(MediaKind::Series));
+        self::assertNull($titles->titleChangeWindowDays(MediaKind::Movie));
     }
 
     public function testAProviderThatAnswersOnlyServerErrorsIsAskedNoMoreAfterTheLimit(): void

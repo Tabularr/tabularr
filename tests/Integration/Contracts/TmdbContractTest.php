@@ -244,7 +244,7 @@ final class TmdbContractTest extends TestCase
             self::fail('The recording asks no movie\'s change list: ' . $fixture->url);
         }
 
-        $answers = $this->titles->changedOnDay($this->connection(), MediaKind::Movie, ['1' => $id[1]], $day, new MetadataProviderPass());
+        $answers = $this->titles->changedBetween($this->connection(), MediaKind::Movie, ['1' => $id[1]], $day, $day, new MetadataProviderPass());
 
         self::assertTrue($answers['1']->isSuccess(), $answers['1']->getMessage());
         self::assertTrue($answers['1']->getValue(), 'The movie the day\'s list named holds changes of that day.');

@@ -2640,43 +2640,133 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * A day of movie changes the provider cannot list in full costs only movies: each movie
+     * A day of series changes the provider cannot list in full costs only series: each series
      * fetched before the day ended is asked of its own change list for that day, and only the ones
-     * that changed, and the ones whose answer failed, are fetched again. No series is asked or
+     * that changed, and the ones whose answer failed, are fetched again. No movie is asked or
      * fetched for it.
      */
-    public function testADayTheProviderCannotListAsksEachTitleOfItsKindAndFetchesOnlyTheOnesThatChanged(): void
+    public function testADaySeriesCannotBeListedAsksEachSeriesAndFetchesOnlyTheOnesThatChanged(): void
     {
         $today = gmdate('Y-m-d');
         $before = $today . ' 00:00:01';
         foreach ([1, 2, 3] as $titleId) {
-            $this->heldMovie($titleId, $before);
-            $this->provider->titles['movie:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Movie, 'Film ' . $titleId);
+            $this->heldSeries($titleId, $before);
+            $this->provider->titles['series:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Series, 'Show ' . $titleId);
         }
-        $this->heldSeries(4, $before);
+        $this->heldMovie(4, $before);
         $this->markCovered($today . ' 00:00:00');
-        $this->provider->changes['movie:' . $today] = null;
-        $this->provider->dayChanges['movie:101:' . $today] = true;
-        $this->provider->dayChanges['movie:103:' . $today] = MetadataProviderFailure::BadAnswer;
+        $this->provider->changes['series:' . $today] = null;
+        $this->provider->dayChanges['series:101'] = true;
+        $this->provider->dayChanges['series:103'] = MetadataProviderFailure::BadAnswer;
         $this->logger = $spy = new SpyLogger();
         $progress = new RecordingWorkProgress();
 
         $result = $this->service()->refreshChanged($this->connection(), $progress);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame(['movie:101:' . $today, 'movie:102:' . $today, 'movie:103:' . $today], $this->sorted($this->provider->dayChecks), 'Each movie is asked once, and no series.');
-        self::assertSame(['movie:101', 'movie:103'], $this->sorted($this->provider->fetched), 'The movie that changed and the movie whose answer failed are fetched, and the series is not.');
+        $window = $today . '..' . $today;
+        self::assertSame(['series:101:' . $window, 'series:102:' . $window, 'series:103:' . $window], $this->sorted($this->provider->dayChecks), 'Each series is asked once, and no movie.');
+        self::assertSame(['series:101', 'series:103'], $this->sorted($this->provider->fetched), 'The series that changed and the series whose answer failed are fetched, and the movie is not.');
         self::assertSame(3, $result->getValue()->unlistedDayChecks);
         self::assertSame(2, $result->getValue()->unlistedDayTitles);
-        self::assertStringContainsString('Days too long to list: 3 titles checked for the day, 2 of them fetched again because they changed or gave no answer.', $result->getValue()->summary('TMDB'));
+        self::assertStringContainsString('Days too long to list: 3 titles asked whether they changed, and 2 titles fetched again.', $result->getValue()->summary('TMDB'));
         $day = (new \DateTimeImmutable($today))->format('M j, Y');
         $warnings = $spy->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings, implode("\n", $warnings));
-        self::assertStringStartsWith('TMDB listed too many movie changes on ' . $day . ' to read them all, so Tabularr asks the 3 movies it fetched before that day ended whether each changed that day.', $warnings[0]);
-        self::assertContains('Checking 0 of 3 movies for ' . $day, $progress->lines, 'The line says why before the first movie is asked.');
-        self::assertContains('Checking 3 of 3 movies for ' . $day, $progress->lines);
+        self::assertStringStartsWith('TMDB listed too many series changes on ' . $day . ' to read them all, so Tabularr asks the 3 series it fetched before that day ended whether each changed that day.', $warnings[0]);
+        self::assertContains('Checking 0 of 3 series for ' . $day, $progress->lines, 'The line says why before the first series is asked.');
+        self::assertContains('Checking 3 of 3 series for ' . $day, $progress->lines);
         self::assertContains('reading the list of changes for ' . $day, $progress->lines);
         self::assertContains('fetching the titles that changed and the titles due to be fetched again', $progress->lines, 'The line says the run fetches titles rather than reads a day.');
+    }
+
+    /**
+     * A movie's fetch is one request, as an ask of its change list is, so the days the provider
+     * cannot list movies fetch each movie fetched before the last of them ended again once, with no
+     * ask, however many such days the gap holds. A movie fetched after the last such day ended holds
+     * their changes already, and no series is fetched for them.
+     */
+    public function testDaysMoviesCannotBeListedFetchEachMovieOnceWithNoAsk(): void
+    {
+        $from = gmdate('Y-m-d', time() - 21 * 86400);
+        $this->heldMovie(1, $from . ' 00:00:01');
+        $this->heldMovie(2, gmdate('Y-m-d', time() - 10 * 86400) . ' 12:00:00');
+        $this->heldMovie(3, gmdate('Y-m-d', time() - 86400) . ' 12:00:00');
+        foreach ([1, 2, 3] as $titleId) {
+            $this->provider->titles['movie:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Movie, 'Film ' . $titleId);
+        }
+        $this->heldSeries(4, $from . ' 00:00:01');
+        $this->markCovered($from . ' 00:00:00');
+        $days = [];
+        for ($ago = 20; $ago >= 2; $ago -= 3) {
+            $days[] = gmdate('Y-m-d', time() - $ago * 86400);
+            $this->provider->changes['movie:' . end($days)] = null;
+        }
+        $this->logger = $spy = new SpyLogger();
+        $progress = new RecordingWorkProgress();
+
+        $result = $this->service()->refreshChanged($this->connection(), $progress);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $stats = $result->getValue();
+        self::assertCount(7, $days);
+        self::assertSame([], $this->provider->dayChecks, 'No movie is asked.');
+        self::assertSame(['movie:101', 'movie:102'], $this->sorted($this->provider->fetched), 'Each movie fetched before the last such day ended is fetched once, and the movie fetched after it and the series are not.');
+        self::assertSame(count($this->provider->feedReads) + 2, $stats->requests, 'The feed pages and one fetch a movie.');
+        self::assertSame(0, $stats->unlistedDayChecks);
+        self::assertSame(2, $stats->unlistedDayTitles);
+        self::assertStringContainsString('Days too long to list: 2 titles fetched again.', $stats->summary('TMDB'));
+        $first = (new \DateTimeImmutable($days[0]))->format('M j, Y');
+        $last = (new \DateTimeImmutable($days[6]))->format('M j, Y');
+        $warnings = $spy->messagesAt(LogLevel::Warning);
+        self::assertCount(1, $warnings, implode("\n", $warnings));
+        self::assertStringStartsWith('TMDB listed too many movie changes on 7 days from ' . $first . ' to ' . $last . ' to read them all, so Tabularr fetches again the 2 movies it fetched before the last of those days ended.', $warnings[0]);
+        self::assertSame([], array_values(array_filter($progress->lines, static fn(string $line): bool => str_starts_with($line, 'Checking'))), 'No line counts movies asked.');
+    }
+
+    /**
+     * The days the provider cannot list series ask each series once over them, in windows of as many
+     * days as one ask of its change list takes, from the first such day that ended after the series'
+     * fetch, and the next window starts at the first such day past the last. A series that changed,
+     * or whose answer failed, is fetched again and asked no more, and the others are not fetched.
+     */
+    public function testDaysSeriesCannotBeListedAskEachSeriesOnceAWindow(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $from = $day(21);
+        $this->heldSeries(1, $from . ' 00:00:01');
+        $this->heldSeries(2, $day(14) . ' 12:00:00');
+        $this->heldSeries(3, $from . ' 00:00:01');
+        $this->heldSeries(4, $from . ' 00:00:01');
+        $this->heldSeries(5, $day(1) . ' 12:00:00');
+        foreach ([1, 2, 3, 4, 5] as $titleId) {
+            $this->provider->titles['series:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Series, 'Show ' . $titleId);
+        }
+        $this->heldMovie(6, $from . ' 00:00:01');
+        $this->markCovered($from . ' 00:00:00');
+        foreach ([20, 17, 14, 11, 8, 5, 2] as $ago) {
+            $this->provider->changes['series:' . $day($ago)] = null;
+        }
+        $this->provider->dayChanges['series:103'] = true;
+        $this->provider->dayChanges['series:104:' . $day(20) . '..' . $day(8)] = MetadataProviderFailure::BadAnswer;
+        $progress = new RecordingWorkProgress();
+
+        $result = $this->service()->refreshChanged($this->connection(), $progress);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame($this->sorted([
+            'series:101:' . $day(20) . '..' . $day(8),
+            'series:101:' . $day(5) . '..' . $day(2),
+            'series:102:' . $day(14) . '..' . $day(2),
+            'series:103:' . $day(20) . '..' . $day(8),
+            'series:104:' . $day(20) . '..' . $day(8),
+        ]), $this->sorted($this->provider->dayChecks), 'Series 1 takes two windows; series 2, fetched on the third such day, one from that day; series 3 and 4 are asked no more once fetched; series 5, fetched after the last such day, none.');
+        self::assertSame(['series:103', 'series:104'], $this->sorted($this->provider->fetched));
+        self::assertSame(4, $result->getValue()->unlistedDayChecks, 'Four series were asked.');
+        self::assertSame(2, $result->getValue()->unlistedDayTitles);
+        $span = (new \DateTimeImmutable($day(20)))->format('M j, Y') . ' to ' . (new \DateTimeImmutable($day(2)))->format('M j, Y');
+        self::assertContains('Checking 0 of 4 series for ' . $span, $progress->lines);
+        self::assertContains('Checking 4 of 4 series for ' . $span, $progress->lines);
     }
 
     /**
@@ -2687,9 +2777,9 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     public function testEachLineThatChangesTheWorkIsWrittenAtOnce(): void
     {
         $today = gmdate('Y-m-d');
-        $this->heldMovie(1, $today . ' 00:00:01');
+        $this->heldSeries(1, $today . ' 00:00:01');
         $this->markCovered($today . ' 00:00:00');
-        $this->provider->changes['movie:' . $today] = null;
+        $this->provider->changes['series:' . $today] = null;
         $progress = new class implements WorkProgressListener, LineChangeListener {
             /** @var list<string> */
             public array $events = [];
@@ -2714,7 +2804,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $day = (new \DateTimeImmutable($today))->format('M j, Y');
-        $check = array_search('Checking 0 of 1 movie for ' . $day, $progress->events, true);
+        $check = array_search('Checking 0 of 1 series for ' . $day, $progress->events, true);
         $fetch = array_search('fetching the titles that changed and the titles due to be fetched again', $progress->events, true);
         $read = array_search('reading the list of changes for ' . $day, $progress->events, true);
         self::assertIsInt($check);
@@ -2725,18 +2815,18 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame('write the next line at once', $progress->events[$read - 1], 'A day is read in requests that call no listener until it is read.');
     }
 
-    /** A title fetched after the unlisted day ended holds its change already, so it is not asked about the day. */
-    public function testATitleFetchedAfterTheUnlistedDayEndedIsNotAsked(): void
+    /** A series fetched after the unlisted day ended holds its change already, so it is not asked about the day. */
+    public function testASeriesFetchedAfterTheUnlistedDayEndedIsNotAsked(): void
     {
         $yesterday = gmdate('Y-m-d', time() - 86400);
-        $this->heldMovie(1, $yesterday . ' 10:00:00');
-        $this->heldMovie(2, gmdate('Y-m-d') . ' 00:00:01');
+        $this->heldSeries(1, $yesterday . ' 10:00:00');
+        $this->heldSeries(2, gmdate('Y-m-d') . ' 00:00:01');
         $this->markCovered($yesterday . ' 00:00:00');
-        $this->provider->changes['movie:' . $yesterday] = null;
+        $this->provider->changes['series:' . $yesterday] = null;
 
         $this->refresh();
 
-        self::assertSame(['movie:101:' . $yesterday], $this->provider->dayChecks);
+        self::assertSame(['series:101:' . $yesterday . '..' . $yesterday], $this->provider->dayChecks);
         self::assertSame([], $this->provider->fetched);
     }
 
@@ -2748,21 +2838,21 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     public function testADayAProviderWithoutTitleChangeListsCannotListFetchesOnlyItsOwnKind(): void
     {
         $today = gmdate('Y-m-d');
-        $this->heldMovie(1, $today . ' 00:00:01');
-        $this->provider->titles['movie:101'] = FakeMetadataProviderTitles::title('101', MediaKind::Movie, 'Film 1');
-        $this->heldSeries(2, $today . ' 00:00:01');
+        $this->heldSeries(1, $today . ' 00:00:01');
+        $this->provider->titles['series:101'] = FakeMetadataProviderTitles::title('101', MediaKind::Series, 'Show 1');
+        $this->heldMovie(2, $today . ' 00:00:01');
         $this->markCovered($today . ' 00:00:00');
         $this->provider->keepsTitleChanges = false;
-        $this->provider->changes['movie:' . $today] = null;
+        $this->provider->changes['series:' . $today] = null;
         $this->logger = $spy = new SpyLogger();
 
         $stats = $this->refresh();
 
-        self::assertSame(['movie:101'], $this->provider->fetched);
+        self::assertSame(['series:101'], $this->provider->fetched);
         self::assertSame([], $this->provider->dayChecks);
         self::assertSame(1, $stats->unlistedDayTitles);
         self::assertStringContainsString('Days too long to list: 1 title fetched again.', $stats->summary('TMDB'));
-        self::assertStringContainsString('so Tabularr fetches again the 1 movie it fetched before that day ended.', implode("\n", $spy->messagesAt(LogLevel::Warning)));
+        self::assertStringContainsString('so Tabularr fetches again the 1 series it fetched before that day ended.', implode("\n", $spy->messagesAt(LogLevel::Warning)));
     }
 
     public function testAPassWhoseAnswersCannotBeWrittenAsksTheProviderForNoFurtherChunk(): void

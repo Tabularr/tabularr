@@ -507,6 +507,41 @@ class TaskRunFile
         $this->itemData['__trash_files'] = $existing;
     }
 
+    /** How many copies this run kept in the trash for the file so far. */
+    public function trashFileCount(): int
+    {
+        $existing = $this->itemData['__trash_files'] ?? [];
+
+        return is_array($existing) ? count($existing) : 0;
+    }
+
+    /**
+     * Takes back the copies this run kept in the trash for the file after the first `$kept`, as
+     * a step that kept them and then left the file as it was does. A copy `$takeBack` cannot take
+     * back keeps its record, so the Trash page still lists the file that stays.
+     *
+     * @param \Closure(string): bool $takeBack Takes back the copy an entry's `filename` names.
+     */
+    public function takeBackTrashFiles(int $kept, \Closure $takeBack): void
+    {
+        $existing = $this->itemData['__trash_files'] ?? [];
+        if (!is_array($existing) || count($existing) <= $kept) {
+            return;
+        }
+        $left = array_slice($existing, 0, $kept);
+        foreach (array_slice($existing, $kept) as $entry) {
+            if (!is_array($entry) || !is_string($entry['filename'] ?? null) || !$takeBack($entry['filename'])) {
+                $left[] = $entry;
+            }
+        }
+        if ($left === []) {
+            unset($this->itemData['__trash_files']);
+
+            return;
+        }
+        $this->itemData['__trash_files'] = $left;
+    }
+
     /**
      * Records the subtitle tracks a mux wrote into this video, which the run's report lists. A
      * track recorded again at the same place takes the place of the earlier record, because the

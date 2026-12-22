@@ -567,6 +567,20 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
         self::assertSame(1, $state->getTotalSkippedRunTimeLimit());
     }
 
+    /**
+     * A file whose work the run limit stopped is counted with the files the limit left unreached,
+     * because the run did not go through it and the next run does its work from the start.
+     */
+    public function testAFileTheRunLimitStoppedCountsWithTheUnreachedFiles(): void
+    {
+        $state = new ProcessState();
+        $stopped = \App\Tasks\Batch\Results\FileReport::summary(\App\Tasks\Batch\Results\FileReport::REASON_RUN_TIME_LIMIT_STOPPED);
+        $this->record(ProcessOutcome::skipped()->withReport($stopped), mediaFileId: null, state: $state);
+
+        self::assertSame(1, $state->getTotalSkippedRunTimeLimit());
+        self::assertSame(1, $state->getTotalSkipped());
+    }
+
     // The metadata-fact and status-update id boundaries
 
     /**

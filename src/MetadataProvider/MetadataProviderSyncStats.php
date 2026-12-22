@@ -61,10 +61,11 @@ final class MetadataProviderSyncStats
     public int $feedTitles = 0;
 
     /**
-     * Titles a refresh asked about a day the provider could not list in full, one request each, and
-     * the ones of those it refetched, because they changed that day or gave no answer. From a
-     * provider that keeps no change list per title, every title of the day's kind is refetched
-     * unasked and counts only among the refetched.
+     * Titles a refresh asked whether they changed on the days the provider could not list in full,
+     * each title once however many windows it was asked over, and the titles it refetched for those
+     * days: the asked ones that changed or gave no answer, and every title of a kind the provider
+     * asks none of, such as TMDB's movies or any title of a provider that keeps no change list per
+     * title, which counts only among the refetched.
      */
     public int $unlistedDayChecks = 0;
 
@@ -382,7 +383,7 @@ final class MetadataProviderSyncStats
         }
         if ($this->unlistedDayTitles > 0 || $this->unlistedDayChecks > 0) {
             $line .= $this->unlistedDayChecks > 0
-                ? sprintf(' Days too long to list: %s checked for the day, %d of them fetched again because they changed or gave no answer.', CountFormatter::withNoun($this->unlistedDayChecks, 'title', 'titles'), $this->unlistedDayTitles)
+                ? sprintf(' Days too long to list: %s asked whether they changed, and %s fetched again.', CountFormatter::withNoun($this->unlistedDayChecks, 'title', 'titles'), CountFormatter::withNoun($this->unlistedDayTitles, 'title', 'titles'))
                 : sprintf(' Days too long to list: %s fetched again.', CountFormatter::withNoun($this->unlistedDayTitles, 'title', 'titles'));
         }
 

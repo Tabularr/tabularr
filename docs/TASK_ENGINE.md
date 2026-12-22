@@ -1679,12 +1679,19 @@ The first processed file has no delay. Skipped files add no delay, and the run t
 caps each pause. A mutation claim waits no longer than the active time left.
 
 PHP work finishes its current unit before the engine checks the deadline. A successful
-file keeps its outcome even when it finishes just past its limit. An interrupted or failed
-file records `Failed` with the limit reason. Its normal `finally` releases the claim,
-closes capture, and discards incomplete output. A per-file stop lets the next file run.
+file keeps its outcome even when it finishes just past its limit. A file that failed or threw
+once its own limit passed records `Failed` with the limit's reason, "Stopped after 1 hour, the
+time limit per file.", and the next file runs. A file whose work the run limit stopped is
+`Skipped` with `FileReport::REASON_RUN_TIME_LIMIT_STOPPED`, "Stopped at the time limit per run",
+and its failure is logged at Info rather than at its own level, because the next run does its work
+from the start and an Error would make an Events page row for a stop the limit asked for. A
+failure with time left, and a file in work when Stop was asked, keep their own result and level.
+Every stopped file's normal `finally` releases the claim, closes capture, and discards incomplete
+output. `AbstractBatchProcessor::processBatch()` decides this for every batch task.
 
 A run limit prevents any further file from starting. Files not reached are `Skipped` with
-`FileReport::REASON_RUN_TIME_LIMIT`, including files in later batches. Finalization still
+`FileReport::REASON_RUN_TIME_LIMIT`, including files in later batches, and they and the file the
+limit stopped count as not reached. Finalization still
 runs, persists the counts, and ends the job as `JobLifecycle::Failed`. Its closing sentence
 names the duration, the limit, and the files the run went through, the skipped ones too, with how
 many of them it checked where that is fewer, as "with 6,853 of 20,000 files gone through, 0
