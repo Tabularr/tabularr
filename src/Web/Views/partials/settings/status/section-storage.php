@@ -62,7 +62,7 @@ $storageActionsHtml = '<button data-setting-key="status.measure" data-setting-se
          hx-disinherit="hx-select hx-select-oob hx-target">
     <?= $sectionHead('storage', $storageActionsHtml) ?>
     <div class="card card--flush">
-        <div id="status-measure-status" class="status-measure-status card__status" role="status" aria-live="polite"></div>
+        <div id="status-measure-status" class="card__status" role="status" aria-live="polite"></div>
 
         <div class="settings-stat-tiles settings-stat-tiles--four">
             <div class="stat-tile">
