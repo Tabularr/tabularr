@@ -169,12 +169,12 @@ class LibraryChangeBroadcaster
     ): void {
         $changes = $pathChanges instanceof PathChanges ? $pathChanges : PathChanges::of($pathChanges);
         $path = $changes->first()['newPath'] ?? '';
-        $this->withUpdate($path, $askConnections, fn() => $this->mediaManagers->afterMoveOrRename($changes, $askConnections, $watch));
+        $this->withUpdate($path, $askConnections, fn() => $this->mediaManagers->afterMoveOrRename($pathChanges, $askConnections, $watch));
         $this->mediaServerNotifier->mediaManagersTold($changes->changedFolders());
         if ($mediaManagersTold !== null) {
             $mediaManagersTold();
         }
-        $this->withUpdate($path, $askConnections, fn() => $this->mediaServerNotifier->afterMoveOrRename($changes, $askConnections));
+        $this->withUpdate($path, $askConnections, fn() => $this->mediaServerNotifier->afterMoveOrRename($pathChanges, $askConnections));
         if ($askConnections) {
             foreach (is_array($changedFilePaths) ? [$changedFilePaths] : $changedFilePaths() as $page) {
                 $this->appChangeReads->record($page);
