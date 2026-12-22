@@ -31,6 +31,9 @@ class TaskProgressReporter
     private ?float $lastEventFlushAt = null;
     private string $lastPublishedStatus = '';
 
+    /** The line the task ended a canceled run with, see {@see canceledLine()}. */
+    private ?string $canceledLine = null;
+
     /** The percent the row holds, from the last write this reporter made. */
     private int $lastWrittenPercent = 0;
 
@@ -112,6 +115,9 @@ class TaskProgressReporter
         // A file's name on Linux is bytes, and the row and the live update hold text.
         $message = VisibleText::validUtf8($message);
         $normalizedStatus = strtolower(trim($status));
+        if ($normalizedStatus === JobLifecycle::Canceled->value) {
+            $this->canceledLine = $message;
+        }
         // A failed or canceled run ends at the percent it reached, which the row keeps, so
         // its closing event says the same rather than the 100 or 0 a caller passes.
         if ((JobLifecycle::tryFrom($normalizedStatus)?->isTerminal() ?? false) && !JobLifecycle::statusEndsAtFullPercent($normalizedStatus)) {
@@ -213,6 +219,16 @@ class TaskProgressReporter
         }
         $this->lastEventFlushAt = $now;
         $this->eventFlusher->flushDuringRun();
+    }
+
+    /**
+     * The line the task ended its canceled run with, such as how many marks a restore wrote before
+     * it stopped, or null where the task left the ending to the worker. The worker keeps it as the
+     * run's last line and its message, because its own "canceled by the user" says less.
+     */
+    public function canceledLine(): ?string
+    {
+        return $this->canceledLine;
     }
 
     /**

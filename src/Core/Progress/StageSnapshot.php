@@ -21,6 +21,9 @@ use App\Core\Utils\Json;
  * what is still to come. For a task whose question is whether it is still going, the second
  * shape answers it.
  *
+ * The list of what failed names each thing the run could not do, with why, such as each watch mark a
+ * server did not keep, so a person sees which ones to look at, because a count of them does not say.
+ *
  * The tail is work that belongs to no stage. A scan's final merge runs after every
  * lane has closed and before the group ends, and it can take hours. Re-opening a closed
  * stage to host it would rewind that stage and misstate which step is running, so it gets
@@ -33,11 +36,15 @@ final readonly class StageSnapshot
     /**
      * @param list<Stage> $stages In execution order.
      * @param list<array{label: string, value: int}> $metrics Counts the task reports for this run.
+     * @param array{title: string, columns: list<string>, rows: list<list<string>>, more: int}|array{} $failed
+     *        What the run could not do, a row each with a cell for each column, and how many more
+     *        there were than the rows it holds, or empty when nothing failed.
      */
     public function __construct(
         public array  $stages,
         public string $tail = '',
         public array $metrics = [],
+        public array $failed = [],
     ) {}
 
     public static function empty(): self
@@ -69,17 +76,18 @@ final readonly class StageSnapshot
             ),
             '',
             $this->metrics,
+            $this->failed,
         );
     }
 
-    /** @return array{stages: list<array<string, mixed>>, tail: string, metrics: list<array{label: string, value: int}>} */
+    /** @return array{stages: list<array<string, mixed>>, tail: string, metrics: list<array{label: string, value: int}>, failed?: array{title: string, columns: list<string>, rows: list<list<string>>, more: int}} */
     public function toArray(): array
     {
         return [
             'stages' => array_map(static fn(Stage $stage): array => $stage->toArray(), $this->stages),
             'tail'   => $this->tail,
             'metrics' => $this->metrics,
-        ];
+        ] + ($this->failed === [] ? [] : ['failed' => $this->failed]);
     }
 
     /**
@@ -117,7 +125,28 @@ final readonly class StageSnapshot
             $metrics[] = ['label' => $metric['label'], 'value' => $metric['value']];
         }
 
-        return new self($stages, is_string($tail) ? $tail : '', $metrics);
+        return new self($stages, is_string($tail) ? $tail : '', $metrics, self::failedOf($payload['failed'] ?? null));
+    }
+
+    /**
+     * The stored list of what failed, or empty where the payload holds none or not that shape.
+     *
+     * @return array{title: string, columns: list<string>, rows: list<list<string>>, more: int}|array{}
+     */
+    private static function failedOf(mixed $failed): array
+    {
+        if (!is_array($failed) || !is_string($failed['title'] ?? null) || !is_array($failed['columns'] ?? null) || !is_array($failed['rows'] ?? null)) {
+            return [];
+        }
+        $strings = static fn(array $cells): array => array_values(array_map(static fn(mixed $cell): string => is_scalar($cell) ? (string) $cell : '', $cells));
+        $rows = [];
+        foreach ($failed['rows'] as $row) {
+            if (is_array($row)) {
+                $rows[] = $strings($row);
+            }
+        }
+
+        return ['title' => $failed['title'], 'columns' => $strings($failed['columns']), 'rows' => $rows, 'more' => is_int($failed['more'] ?? null) ? $failed['more'] : 0];
     }
 
     /** @return self Decoded from stored JSON, or an empty snapshot when unusable. */

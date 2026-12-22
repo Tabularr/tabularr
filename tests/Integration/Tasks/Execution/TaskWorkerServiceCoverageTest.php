@@ -68,6 +68,9 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     private ProcessLogRouter $router;
     private TaskDeadline $deadline;
     private int $executions = 0;
+
+    /** The line the task ended a canceled run with, null where it left that to the worker. */
+    private ?string $canceledLine = null;
     private ?TaskDefinition $definition = null;
     /** @var list<string> */
     private array $progress = [];
@@ -144,6 +147,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             default => Result::successWithArray(['task' => $task]),
         });
         $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('canceledLine')->willReturnCallback(fn(): ?string => $this->canceledLine);
         // The worker's start line, which the reporter writes as a running line of its own.
         $reporter->method('started')->willReturnCallback(function (string $label): void {
             $this->progress[] = 'running';
@@ -338,6 +342,21 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         yield 'before execution' => ['cancel-before', 0, [], 'The task is canceled before execution.'];
         yield 'during successful execution' => ['cancel-during-success', 1, ['running', 'canceled'], 'The task is canceled.'];
         yield 'during failed execution' => ['cancel-during-failure', 1, ['running', 'canceled'], 'The task is canceled.'];
+    }
+
+    /**
+     * A task that ended its canceled run with a line of its own, such as how many marks a restore
+     * wrote, keeps that line as the run's last and as its message, rather than the worker's own.
+     */
+    public function testACanceledRunKeepsTheLineItsTaskEndedItWith(): void
+    {
+        $this->canceledLine = 'Canceled after 4 marks were written. 4 were not seen on the server yet.';
+        $this->buildWorker('cancel-during-success');
+
+        self::assertTrue($this->worker->runJob(1)->isNoOp());
+
+        self::assertSame(['canceled', $this->canceledLine], [$this->db->querySingle('SELECT status FROM jobs WHERE id = 1'), $this->db->querySingle('SELECT error_message FROM jobs WHERE id = 1')]);
+        self::assertNotContains('The task is canceled by the user.', $this->messages);
     }
 
     /** @param list<string> $progress */

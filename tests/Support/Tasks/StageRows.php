@@ -13,16 +13,23 @@ final class StageRows extends TestCase
 {
     private ?\Closure $provider = null;
 
+    /** @var list<array{string, string}> each line the task emitted, with its status */
+    private array $emitted = [];
+
     /** A reporter that keeps the checklist the task declares. */
     public static function watch(): self
     {
         return new self('watch');
     }
 
-    public function reporter(bool $canceled = false): TaskProgressReporter
+    /** @param bool|\Closure(): bool $canceled Whether the run was canceled, or what says so as the run goes. */
+    public function reporter(bool|\Closure $canceled = false): TaskProgressReporter
     {
         $reporter = self::createStub(TaskProgressReporter::class);
-        $reporter->method('isCancelRequested')->willReturn($canceled);
+        $reporter->method('isCancelRequested')->willReturnCallback(static fn(): bool => is_bool($canceled) ? $canceled : $canceled());
+        $reporter->method('emit')->willReturnCallback(function (string $status, int $percent, string $message): void {
+            $this->emitted[] = [$status, $message];
+        });
         $reporter->method('setStageSnapshotProvider')->willReturnCallback(function (callable $provider): void {
             $this->provider = $provider(...);
         });
@@ -34,6 +41,24 @@ final class StageRows extends TestCase
     public function rows(): array
     {
         return array_map(static fn($stage): array => [$stage->label, $stage->state->value, $stage->note], $this->snapshot()->stages);
+    }
+
+    /** @return list<string> each row's count, as "2 / 2" */
+    public function counts(): array
+    {
+        return array_map(static fn($stage): string => $stage->countLabel(), $this->snapshot()->stages);
+    }
+
+    /** @return list<list<string>> the rows of the list of what failed, each its cells */
+    public function failed(): array
+    {
+        return $this->snapshot()->failed['rows'] ?? [];
+    }
+
+    /** @return list<array{string, string}> each line the task emitted, with its status */
+    public function emitted(): array
+    {
+        return $this->emitted;
     }
 
     /** @return array<string, int> */

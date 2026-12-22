@@ -27,6 +27,7 @@ use App\MediaServer\WatchHistory\WatchHistoryRestorer;
 use App\MediaServer\WatchHistory\WatchHistorySave;
 use App\MediaServer\WatchHistory\WatchHistoryServers;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\MediaServer\WatchHistory\WatchRestoreLine;
 use App\MediaServer\WatchHistory\WatchRestorePreview;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 use App\MediaServer\WatchHistory\WatchRestoreRequest;
@@ -116,18 +117,33 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
         $this->store->dropPreview($save);
         $withdrawn = '';
         $steps = StepStages::declare([$request->dryRun ? 'Compare marks' : 'Restore marks'], $reporter);
+        // The marks of the accounts before the one at work, so the step counts the marks of the run.
+        $before = 0;
+        $last = 0;
+        /** @var list<list<string>> $failed */
+        $failed = [];
         $restored = $this->restorer->restore(
             $save,
             $connection,
             $request,
-            $preview->add(...),
+            static function (WatchRestoreLine $line) use ($preview, &$failed): void {
+                $preview->add($line);
+                if ($line->action !== null && $line->problem !== '' && $line->problem !== WatchRestoreLine::NOT_SEEN_YET) {
+                    $failed[] = [$line->label, $line->account, $line->problem];
+                }
+            },
             function () use ($reporter, $save, $connection, $request, &$withdrawn): bool {
                 $withdrawn = $withdrawn === '' ? $this->withdrawn($save, $connection, $request) : $withdrawn;
 
                 return $withdrawn !== '' || $reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null;
             },
-            static function (string $account, int $done, int $of) use ($reporter, $steps, $request): void {
-                $steps->advance($done, $of);
+            static function (string $account, int $done, int $of) use ($reporter, $steps, $request, &$before, &$last): void {
+                // An account's first batch begins at 0, so the marks of the account before it are done.
+                if ($done === 0) {
+                    $before += $last;
+                }
+                $last = $of;
+                $steps->advance($before + $done, $before + $of);
                 $reporter->emit(
                     'running',
                     $of < 1 ? 0 : (int) floor(100 * $done / $of),
@@ -149,6 +165,13 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
         }
         $report = $restored->getValue();
         $steps->count(self::metrics($report, $request->dryRun));
+        $steps->listFailed('Marks Not Restored', ['Episode', 'Account', 'Why'], $failed);
+        if (!$request->dryRun && $reporter->isCancelRequested()) {
+            // The worker ends the run as canceled, and this line, which says what the run wrote, is its last.
+            $reporter->emit('canceled', 100, self::canceledLine($report->total('written'), $report->total('unseen')), null, 'info');
+
+            return Result::noOp('The restore was canceled.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        }
         $steps->done(CountFormatter::withNoun(count($report->counts()), 'account', 'accounts'));
         $stopped = $this->deadline->runLimitFailure();
         if ($stopped !== null) {
@@ -246,11 +269,31 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
     public static function count(WatchRestoreReport $report, bool $dryRun): SystemTaskCount
     {
         $whole = 0;
-        foreach (['changed', 'same', 'played_since', 'already_more', 'outside', 'not_found', 'failed'] as $what) {
+        foreach (['changed', 'same', 'played_since', 'already_more', 'outside', 'not_found', 'failed', 'unseen'] as $what) {
             $whole += $report->total($what);
         }
 
         return new SystemTaskCount($report->total('changed'), $whole, 'mark', 'marks', $dryRun ? 'would change' : 'restored', $report->total('failed'));
+    }
+
+    /**
+     * The last line of a restore that was canceled: how many marks it wrote, and how many of those
+     * it did not see the server show yet, because it stopped waiting for them. A server can take a
+     * mark seconds after it answers the write, so those may hold, and Restore Watch History run
+     * again tells which do.
+     */
+    public static function canceledLine(int $written, int $unseen): string
+    {
+        if ($written === 0) {
+            return 'Canceled before any mark was written.';
+        }
+        $line = sprintf('Canceled after %s written.', CountFormatter::withNoun($written, 'mark was', 'marks were'));
+
+        return match (true) {
+            $unseen === 0                    => $line,
+            $unseen === 1 && $written === 1  => $line . ' It was not seen on the server yet.',
+            default                          => $line . ' ' . CountFormatter::withNoun($unseen, 'was', 'were') . ' not seen on the server yet.',
+        };
     }
 
     /**

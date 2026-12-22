@@ -17,6 +17,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
+use App\MediaServer\WatchHistory\RunWatchAccounts;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchHistoryRestorer;
 use App\MediaServer\WatchHistory\WatchHistorySave;
@@ -43,6 +44,12 @@ final class PlexmatchWatchHistory
     /** @var array<string, string> the server each connection reaches, '' where it did not answer */
     private array $servers = [];
 
+    /**
+     * What the run's restores share of each server, so a server that kept no mark through the wait
+     * of one series' restore holds the run for that wait once, not once for each series.
+     */
+    private readonly RunWatchAccounts $listed;
+
     /** @param array<string, array<array-key, string>> $series The title of each series of the run, by connection and the server's id. */
     public function __construct(
         private readonly WatchHistorySaver $saver,
@@ -51,7 +58,9 @@ final class PlexmatchWatchHistory
         private readonly ResultHandler $resultHandler,
         private readonly string $reason,
         private readonly array $series,
-    ) {}
+    ) {
+        $this->listed = new RunWatchAccounts();
+    }
 
     public static function allowed(Connection $connection): bool
     {
@@ -140,7 +149,7 @@ final class PlexmatchWatchHistory
         if (!$save instanceof WatchHistorySave || $seriesId === '') {
             return '';
         }
-        $restored = $this->restorer->restore($save->limitedTo([$seriesId]), $connection, new WatchRestoreRequest(titleIds: [$titleId], exact: true))->log($this->resultHandler, __METHOD__);
+        $restored = $this->restorer->restore($save->limitedTo([$seriesId]), $connection, new WatchRestoreRequest(titleIds: [$titleId], exact: true), listed: $this->listed)->log($this->resultHandler, __METHOD__);
         if ($restored->isFailure()) {
             return 'Watch history was saved and could not be put back. ' . ReaderMessage::of($restored) . NameMark::fromStars(' *Restore Watch History* puts it back.');
         }
@@ -156,7 +165,7 @@ final class PlexmatchWatchHistory
         } elseif (array_sum(array_map($report->total(...), ['same', 'played_since'])) > 0) {
             $sentences[] = 'Watch history: every mark is as it was.';
         }
-        $left = $report->total('failed') + $report->total('not_found') + $report->total('outside');
+        $left = $report->total('failed') + $report->total('unseen') + $report->total('not_found') + $report->total('outside');
         if ($left > 0) {
             $sentences[] = sprintf('%s not put back. The save is listed in ' . NameMark::of(SettingsPath::Backups->value) . '.', CountFormatter::withNoun($left, 'mark was', 'marks were'));
         }

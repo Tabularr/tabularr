@@ -16,8 +16,14 @@ final class StepStages
     private readonly SimpleStageReporter $stages;
     private int $step = 0;
 
+    /** The most rows the list of what failed holds, which a run with thousands of failures would otherwise store in every progress write. */
+    public const int FAILED_ROWS = 200;
+
     /** @var list<array{label: string, value: int}> */
     private array $metrics = [];
+
+    /** @var array{title: string, columns: list<string>, rows: list<list<string>>, more: int}|array{} */
+    private array $failedList = [];
 
     /** @param list<string> $labels */
     private function __construct(array $labels)
@@ -82,9 +88,27 @@ final class StepStages
         $this->metrics = $metrics;
     }
 
+    /**
+     * Lists what the run could not do, a row each with a cell for each of `$columns`, under the
+     * steps, such as each watch mark a server did not keep. The first {@see FAILED_ROWS} rows are
+     * kept and the rest counted.
+     *
+     * @param list<string> $columns
+     * @param list<list<string>> $rows
+     */
+    public function listFailed(string $title, array $columns, array $rows): void
+    {
+        $this->failedList = $rows === [] ? [] : [
+            'title'   => $title,
+            'columns' => $columns,
+            'rows'    => array_slice($rows, 0, self::FAILED_ROWS),
+            'more'    => max(0, count($rows) - self::FAILED_ROWS),
+        ];
+    }
+
     public function snapshot(): StageSnapshot
     {
-        return new StageSnapshot($this->stages->snapshot()->stages, '', $this->metrics);
+        return new StageSnapshot($this->stages->snapshot()->stages, '', $this->metrics, $this->failedList);
     }
 
     private function next(): void

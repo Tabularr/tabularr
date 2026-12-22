@@ -64,6 +64,20 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertMatchesRegularExpression('/id="task-monitor-state"[^>]*hidden/', $this->render($this->createJob(scopeFileCount: 1, total: 1, evaluated: 1)));
     }
 
+    /**
+     * A canceled run whose task ended it with a line of its own says that line, such as what a
+     * restore wrote, and one the worker or a forced cancel ended says that it stopped.
+     */
+    public function testACanceledRunSaysTheLineItsTaskEndedItWith(): void
+    {
+        $line = 'Canceled after 4 marks were written. 4 were not seen on the server yet.';
+        $own = self::assertSucceeded(TaskJob::fromRow(['id' => 44, 'task_key' => 'watch-restore', 'status' => 'canceled', 'error_message' => $line, 'latest_log_line' => $line]));
+        $worker = self::assertSucceeded(TaskJob::fromRow(['id' => 45, 'task_key' => 'watch-restore', 'status' => 'canceled', 'error_message' => 'Canceled by user.', 'latest_log_line' => 'The task is canceled by the user.']));
+
+        self::assertStringContainsString('<strong>Task canceled</strong> Canceled after 4&nbsp;marks were written. 4&nbsp;were not seen on the server yet.', $this->render($own));
+        self::assertStringContainsString('<strong>Task canceled</strong> The task stopped before it could finish.', $this->render($worker));
+    }
+
     public function testAQueuedNoticeKeepsTheInfoIcon(): void
     {
         $html = $this->render($this->createJob(scopeFileCount: 0, total: 0, status: 'queued'));

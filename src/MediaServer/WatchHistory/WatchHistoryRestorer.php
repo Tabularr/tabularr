@@ -74,7 +74,8 @@ final class WatchHistoryRestorer
     /**
      * @param null|callable(WatchRestoreLine): void $each Called with every mark that is not already so.
      * @param null|callable(): bool $stop Whether the run was canceled, asked between batches.
-     * @param null|callable(string, int, int): void $progress Called with the account and how many of its marks are done, of how many.
+     * @param null|callable(string, int, int): void $progress Called with the account and how many of its marks are done, of how many,
+     *        before each batch of its marks and after it, so a run that went through every mark says so.
      * @param RunWatchAccounts|null $listed The accounts as the run listed them. An account whose marks fail is looked for in a new listing,
      *        so one that left the server during the run is told as gone.
      * @return Result<WatchRestoreReport>
@@ -167,7 +168,7 @@ final class WatchHistoryRestorer
                 break;
             }
         }
-        $this->readAgain($run, $late, $stop);
+        $this->readAgain($run, $late, $stop, $listed);
 
         return Result::successWithObject($report);
     }
@@ -299,6 +300,9 @@ final class WatchHistoryRestorer
                 $pairs[$item->stateKey] = [$state, $item];
             }
             $this->write($run, $account, array_values($pairs), $scope->getValue(), $differing);
+            if ($progress !== null) {
+                $progress($account->name, min(($batch + 1) * SettingsRegistry::WATCH_HISTORY_RESTORE_BATCH_SIZE, count($marks)), count($marks));
+            }
         }
 
         return $run->request->exact ? $this->clear($run, $account, $handled, $keep, $scope->getValue(), $stop, $differing) : Result::success();
@@ -714,7 +718,7 @@ final class WatchHistoryRestorer
                 $differing[$remoteId] = [$saved, $item, $decision];
                 continue;
             }
-            $run->line(self::written($account, $saved, $item, $decision, $problem));
+            $run->line(self::written($account, $saved, $item, $decision, $problem, $problem === ''));
         }
     }
 
@@ -724,29 +728,41 @@ final class WatchHistoryRestorer
      * reads wait twice as long each time, from {@see SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS},
      * and stop once every mark holds. A mark that still differs after
      * {@see SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS} in all is one the server did not
-     * take. The wait is one for the whole run, however many accounts and marks differ, and it ends at
-     * once when the run is canceled, with one more read.
+     * take. The wait is one for the whole restore, however many accounts and marks differ, and one for
+     * the whole run where the run restores again and again on one server: once a server kept no mark
+     * through a whole wait, a later restore of the run reads its marks once more without a wait, see
+     * {@see RunWatchAccounts::keptNoMark()}. A canceled run stops waiting at once and reads once more,
+     * and a mark it still does not see is told as not seen yet, because the server may still take it.
      *
      * @param list<array{WatchAccount, array<array-key, array{WatchState, WatchItem, WatchRestoreDecision}>}> $late the marks that differ, by account and item
      * @param null|callable(): bool $stop
      */
-    private function readAgain(WatchRestoreRun $run, array $late, ?callable $stop): void
+    private function readAgain(WatchRestoreRun $run, array $late, ?callable $stop, RunWatchAccounts $listed): void
     {
+        $whole = $listed->keptNoMark($run->connection) ? 0 : SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS;
         $waited = 0;
+        $stopped = false;
+        $notTaken = false;
         for ($wait = SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS; $late !== []; $wait *= 2) {
-            $wait = min($wait, SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS - $waited);
-            for ($left = $wait; $left > 0 && ($stop === null || !$stop()); $left -= self::PAUSE_MILLISECONDS) {
+            $wait = min($wait, $whole - $waited);
+            for ($left = $wait; $left > 0 && !($stopped = $stop !== null && $stop()); $left -= self::PAUSE_MILLISECONDS) {
                 ($this->sleep)(min($left, self::PAUSE_MILLISECONDS) * 1000);
                 $waited += min($left, self::PAUSE_MILLISECONDS);
             }
-            $last = $waited >= SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS || ($stop !== null && $stop());
+            $stopped = $stopped || ($stop !== null && $stop());
+            $last = $waited >= $whole || $stopped;
             foreach ($late as $index => [$account, $differing]) {
                 foreach (array_chunk($differing, SettingsRegistry::WATCH_HISTORY_RESTORE_BATCH_SIZE, true) as $chunk) {
                     $states = $this->statesOf($run, $account, array_keys($chunk));
                     foreach ($chunk as $remoteId => [$saved, $item, $decision]) {
                         $holds = self::holds($states, $remoteId, $decision);
                         if ($holds || $last) {
-                            $run->line(self::written($account, $saved, $item, $decision, $holds ? '' : self::NOT_TAKEN));
+                            $notTaken = $notTaken || (!$holds && !$stopped);
+                            $run->line(self::written($account, $saved, $item, $decision, match (true) {
+                                $holds   => '',
+                                $stopped => WatchRestoreLine::NOT_SEEN_YET,
+                                default  => self::NOT_TAKEN,
+                            }, true));
                             unset($differing[$remoteId]);
                         }
                     }
@@ -757,6 +773,9 @@ final class WatchHistoryRestorer
                     $late[$index] = [$account, $differing];
                 }
             }
+        }
+        if ($notTaken) {
+            $listed->noteKeptNoMark($run->connection);
         }
     }
 
@@ -783,9 +802,10 @@ final class WatchHistoryRestorer
         return isset($states[$remoteId]) && WatchRestoreDecision::same($states[$remoteId], $decision->want);
     }
 
-    private static function written(WatchAccount $account, WatchState $saved, WatchItem $item, WatchRestoreDecision $decision, string $problem): WatchRestoreLine
+    /** @param bool $written Whether the server was given the mark and answered the write. */
+    private static function written(WatchAccount $account, WatchState $saved, WatchItem $item, WatchRestoreDecision $decision, string $problem, bool $written): WatchRestoreLine
     {
-        return new WatchRestoreLine($account->id, $account->name, $item->label(), $saved, $item->state, $decision->action, $problem, $decision->want, $item->libraryId, $item->stateKey);
+        return new WatchRestoreLine($account->id, $account->name, $item->label(), $saved, $item->state, $decision->action, $problem, $decision->want, $item->libraryId, $item->stateKey, $written);
     }
 
     /** @param array{covered: list<WatchLibrary>, others: bool} $scope */
