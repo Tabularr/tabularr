@@ -55,6 +55,7 @@ use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Manage\FollowingSidecars;
 use App\Tasks\User\Manage\RenameFiles;
+use App\Tasks\User\Rename\RenameMoveList;
 use App\Tasks\User\Rename\EpisodeRenameRunFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -1820,6 +1821,96 @@ final class RenameFilesTest extends TestCase
 
         self::assertSame(['SAME.mkv'], array_values(array_diff((array) scandir($this->tmp), ['.', '..'])));
         self::assertSame([['old_path' => $src, 'new_path' => $renamed]], $moves);
+    }
+
+    /**
+     * A batch writes the renames of its files down before the first file is renamed, each sidecar before its
+     * video and in the same write, with one sync for the batch, so a worker killed at any point leaves every
+     * rename it made in the list, and each file's own step writes nothing again.
+     */
+    public function testABatchWritesItsRenamesAndTheirSidecarsDownWithOneSyncBeforeTheFirstIsRenamed(): void
+    {
+        $first = $this->makeFile('First Old.mkv');
+        $subtitle = $this->makeFile('First Old.en.srt');
+        $second = $this->makeFile('Second Old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $first, 'new_name' => 'First New.mkv'],
+            ['media_file_id' => 2, 'path' => $second, 'new_name' => 'Second New.mkv'],
+        ]], $first);
+        $appended = [];
+        $repository = self::createStub(TaskResultRepository::class);
+        $repository->method('appendToGroupList')->willReturnCallback(static function (int $jobId, string $group, string $list, array $item, bool $isSynced = false) use (&$appended): Result {
+            if ($list === 'moves') {
+                $appended[] = [$item, $isSynced];
+            }
+
+            return Result::successWithInt(1);
+        });
+        $recorder = new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7);
+        $task = $this->task();
+
+        self::assertTrue($task->writeMovesAhead([$first, $second], $recorder)->isSuccess());
+
+        self::assertSame([
+            [['old_path' => $subtitle, 'new_path' => $this->tmp . '/First New.en.srt', RenameMoveList::SIDECAR_OF_KEY => $this->tmp . '/First New.mkv'], false],
+            [['old_path' => $first, 'new_path' => $this->tmp . '/First New.mkv'], false],
+            [['old_path' => $second, 'new_path' => $this->tmp . '/Second New.mkv'], true],
+        ], $appended, 'every rename is on the disk, with one sync, before the first file is renamed');
+        self::assertFileExists($first);
+
+        $batch = new BatchContext([$this->taskRunFile($first), $this->taskRunFile($second)]);
+        $batch->setResultRecorder($recorder);
+        $task->processBatch($batch);
+        $task->settleMovesAhead();
+
+        self::assertSame(['First New.en.srt', 'First New.mkv', 'Second New.mkv'], array_values(array_diff((array) scandir($this->tmp), ['.', '..'])));
+        self::assertCount(3, $appended, 'no file\'s own step writes its rename again');
+    }
+
+    /** A rename written down ahead that its step does not make is taken out of the list again, its sidecar too. */
+    public function testARenameWrittenDownAheadThatIsNotMadeLeavesTheList(): void
+    {
+        $first = $this->makeFile('First Old.mkv');
+        $this->makeFile('First Old.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $first, 'new_name' => 'First New.mkv'],
+        ]], $first);
+        $listed = [];
+        $taken = [];
+        $repository = self::createStub(TaskResultRepository::class);
+        $repository->method('appendToGroupList')->willReturnCallback(static function (int $jobId, string $group, string $list, array $item) use (&$listed): Result {
+            if ($list === 'moves') {
+                $listed[] = $item;
+            }
+
+            return Result::successWithInt(1);
+        });
+        $repository->method('groupListItemsStartingWith')->willReturnCallback(static function (string $group, string $list, string $field, string $prefix) use (&$listed): Result {
+            $rows = [];
+            foreach ($listed as $index => $item) {
+                if ($list === 'moves' && str_starts_with(\App\Core\Utils\Cast::toString($item[$field] ?? ''), $prefix)) {
+                    $rows[] = ['job_id' => 7, 'index' => $index, 'item' => $item];
+                }
+            }
+
+            return Result::successWithArray($rows);
+        });
+        $repository->method('rewriteGroupListItem')->willReturnCallback(static function (int $jobId, string $group, string $list, int $index, ?array $item) use (&$listed, &$taken): Result {
+            $taken[] = $listed[$index]['old_path'] ?? null;
+
+            return Result::successWithInt(1);
+        });
+        $recorder = new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7);
+        $task = $this->task(transfer: FileTransferFactory::readOnlyUnder($this->tmp));
+
+        self::assertTrue($task->writeMovesAhead([$first], $recorder)->isSuccess());
+        $batch = new BatchContext([$this->taskRunFile($first)]);
+        $batch->setResultRecorder($recorder);
+        $task->processBatch($batch);
+        $task->settleMovesAhead();
+
+        self::assertFileExists($first);
+        self::assertEqualsCanonicalizing([$first, $this->tmp . '/First Old.en.srt'], $taken, 'the video\'s rename and its sidecar\'s leave the list');
     }
 
     /** The entry is written before the rename, so one that was not made is taken away again. */

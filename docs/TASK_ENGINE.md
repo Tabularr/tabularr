@@ -181,7 +181,13 @@ and a run killed in the middle leaves it to the next start, which finds the file
 finds one whose move was written down right before a kill. Rename Files in Media Manager makes its plan
 for each title from what Sonarr or Radarr suggests, so it writes the moves of a title's files down the
 same way at the end of its `beforeBatch()`, through `writeMovesAheadOfBatch()` and its own
-`movesAheadOf()`, and the batch takes the moves it did not make out at its end. The other rename tasks
+`movesAheadOf()`, and the batch takes the moves it did not make out at its end. Rename Files, which Bulk
+Rename and Undo Rename run, writes its list for Undo itself, so it takes `WritesMovesAheadInterface` with
+its own `writeMovesAhead()`: it works the new name of each of the next files out from its plan as the
+file's step does, with the log silenced because the step works it out again, and writes each file's
+sidecars and then its rename into the list with one sync for the files and one for the Sonarr and Radarr
+records. A file of a trade of names, whose trade writes it down, a file whose new name is taken, and a run
+that renumbers episodes, which writes each file's line as it moves, write nothing ahead. The other rename tasks
 find each new name in the file's own step and write each move as it comes: Rename from Template renders
 the name from the file's MediaInfo, which may wait for its Detailed MediaInfo, Rename from MediaInfo reads
 it, Shorten Long Paths for Windows fits it to the names its folder holds then, Replace Special Characters
