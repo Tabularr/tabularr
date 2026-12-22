@@ -131,9 +131,9 @@ final readonly class StagedOutput
     /**
      * The size of everything the output replaces: the original when the output takes its place,
      * the later parts of a join, and the file at the name of a new file staged beside the original,
-     * such as an earlier cover. A row that only adds files beside its original, as Convert Embedded
-     * Picture Subtitles to SRT Files adds an SRT file beside its video, replaces only the files
-     * that were at their names, because Accept leaves the original where it is.
+     * such as an earlier cover. A row that only adds files beside its original, as Add SRT Files
+     * from Image-Based Subtitles adds an SRT file beside its video, replaces only the files that
+     * were at their names, because Accept leaves the original where it is.
      */
     public function replacedBytes(): int
     {

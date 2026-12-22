@@ -115,7 +115,7 @@ Skipped   No audio tracks would remain. Add one of this file's languages to Audi
 An episode whose only audio is English, at the defaults.
 
 ```text title="After, nothing to remove"
-Every audio track is in English, Middle English, or Multiple languages
+Every audio track is in English or Multiple languages
 ```
 
-An episode that also has a track with no language tag reads "Every audio track is in English, Middle English, or Multiple languages or has no language tag" while *Remove Undetermined Audio* is off, and a file with no audio reads "The file has no audio tracks".
+An episode that also has a track with no language tag reads "Every audio track is in English or Multiple languages or has no language tag" while *Remove Undetermined Audio* is off, and a file with no audio reads "The file has no audio tracks".

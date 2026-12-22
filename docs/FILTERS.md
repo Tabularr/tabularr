@@ -678,8 +678,11 @@ filter of several rules bounds none of them, because a filter can match a few fi
 its rules matches most of the library, and a seek of that rule reads all of those files to keep
 the few. `fetchRows()` therefore runs the statements of
 `MediaTableQueryBuilder::buildRuleSeekCounts()` for such a filter, one for each index that seeks
-rules of it, and each counts the live files its rules match and stops one file past the limit.
-`MediaTableIndexHints::narrowestIndex()` picks the index with the fewest, the state carries it as
+rules of it, which count the live files the rules match.
+`MediaTableIndexHints::narrowestIndexByCounting()` runs the counts in rounds that stop at 1,000
+files, at 10,000, and at the limit, as `SEEK_COUNT_CEILINGS` lists them, and within a round each
+count stops one file past the fewest found so far, so a filter with one narrow rule is decided in
+the first round. It picks the index with the fewest files, the state carries it as
 `narrowestRuleIndex`, and the page seeks that index, or walks when every count passed the limit.
 Two rules on one column, as Modified after one day and before another, are counted as the one
 range they seek together. On a library of 138,000 files, Modified on or after a day in 2007 and

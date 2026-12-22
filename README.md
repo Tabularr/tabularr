@@ -191,7 +191,7 @@ add them whenever you like.
 | Install | How the tools arrive |
 |---|---|
 | Windows | Setup has three boxes for them, checked by default, which download about 73 MB. The Install button on Settings → Media Tools does the same later. |
-| Mac app | Run `brew install ffmpeg media-info mkvtoolnix fswatch tesseract` in Terminal. Then open Tabularr's menu bar icon and choose Stop Server and then Start Server, so the server finds them. |
+| Mac app | Run `brew install ffmpeg media-info mkvtoolnix fswatch tesseract` in Terminal. Tabularr finds them by itself within a minute. |
 | Homebrew on a Mac | They arrive with the formula. |
 | Debian and Ubuntu | The package recommends them, so `apt install ./tabularr_….deb` pulls them in, but `dpkg -i` does not. OpenMediaVault and other hosts that turn recommended packages off do not either, and the install report then gives the one command that adds them. |
 | Fedora | MediaInfo and MKVToolNix are weak dependencies, so `dnf install` pulls them in. FFmpeg comes from [RPM Fusion](https://rpmfusion.org), and the install report gives the command. Do not use `ffmpeg-free` instead, because it is built without codecs Tabularr needs. |
