@@ -6,7 +6,9 @@ namespace Tests\Unit\Tasks\Execution;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\FileStop;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Models\JobLifecycle;
@@ -295,6 +297,22 @@ final class TaskDeadlineTest extends TestCase
         self::assertNull($deadline->reachedLimit());
         self::assertSame(0, $deadline->fileLimitSeconds());
         self::assertSame(0, $deadline->runLimitSeconds());
+    }
+
+    /** A command and a read are told which limit ends them, with the run winning a tie. */
+    public function testItNamesWhatStopsTheWork(): void
+    {
+        foreach ([[5, 9, RunStop::TimeLimit], [9, 5, FileStop::TimeLimit], [5, 5, RunStop::TimeLimit], [0, 5, FileStop::TimeLimit], [5, 0, RunStop::TimeLimit], [0, 0, null]] as [$run, $file, $stop]) {
+            $clock = new SettableMonotonicClock();
+            $deadline = new TaskDeadline($clock);
+            $deadline->beginBatchRun($run, $file);
+            self::assertNull($deadline->nextStop(), 'no limit applies between two files');
+            $deadline->beginFile();
+            self::assertSame($stop, $deadline->nextStop());
+            self::assertNull($deadline->stopNow());
+            $clock->advance(5);
+            self::assertSame($stop, $deadline->stopNow());
+        }
     }
 
     /**

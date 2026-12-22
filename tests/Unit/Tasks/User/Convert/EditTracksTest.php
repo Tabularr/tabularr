@@ -9,6 +9,8 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
@@ -205,6 +207,14 @@ final class EditTracksTest extends TestCase
         self::assertSame(['2 videos are converted to MKV with their edits.'], $say(false, new StagingSkipSet()));
         self::assertSame(['1 video would be converted to MKV with its edits.'], $say(true, new StagingSkipSet([2 => true])));
         self::assertSame([], $say(false, new StagingSkipSet([1 => true, 2 => true])));
+    }
+
+    /** The file has MediaInfo that the time limit kept from being read, so it is no file without any. */
+    public function testAMediaInfoReadTheTimeLimitStoppedIsNoFileWithoutMediaInfo(): void
+    {
+        $this->mediainfoService->method('getMediaInfo')->willReturn(Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit));
+
+        self::assertSame(RunStop::TimeLimit, WorkStops::in($this->task()->processItem($this->item('D:/m/x.mkv'))));
     }
 
     public function testSkipsWhenMediaInfoMissing(): void

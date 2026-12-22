@@ -802,10 +802,11 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A run stopped at its time limit, and a canceled run, count every file they went
   through.** Check Files Against Checksums over files with no checksum ended "Stopped after 15
   seconds, the time limit per run, with 0 of 20,000 files done." after it went through 6,853 files,
-  because a skipped file counted as no file done. The line now reads "with 6,853 of 20,000 files gone
-  through, 0 checked", and a canceled run's line on the Task Dashboard says how many files it went
-  through, such as "Canceled after going through 12,603 files, before any file was checked.", for
-  every task that works on files.
+  because a skipped file counted as no file done. Both lines now say how many files the run went
+  through and what it did, in the task's own words, such as "Stopped after 1 minute, the time limit
+  per run, after going through 47 of 247 files, and 3 files were modified." and "Canceled after going
+  through 12,603 files, before any file was checked.", for every task that works on files. A file that
+  failed counts as one the run went through, and not as one it checked.
 - **Tasks — Run Info names the backup copy a restore takes and the run a calibration grades
   again, and counts the lists an option holds.** The Task Monitor's Run Info showed Copy to Restore
   as a copy's ID, Run to Rescore as a number, Title Scope as "sample", "all", or "path:3", and Upgrade
@@ -1815,7 +1816,26 @@ All notable changes to this project are documented here. The format follows
   file was marked failed with "Stopped after 8 seconds, the time limit per run." and logged as an
   error, which made an Events page error. It now reads "Stopped at the time limit per run", is
   logged at Info, and counts with the files the run did not reach. A file that fails for any other
-  reason, or that *Time Limit Per File* stopped, still fails.
+  reason, or that *Time Limit Per File* stopped, still fails, even once the run's time limit has
+  passed, and shows its own cause.
+- **Tasks — A Stop pressed while a checksum is read makes no error.** Record File Checksums and Check
+  Files Against Checksums logged the file they were reading as an error, "Could not read the file's
+  checksum", which made an Events page error for a stop you asked for. The file is now logged at Info
+  and reads "Canceled while the run was working on it".
+- **Tasks — Run Info reads Matcher Calibration's options as the run does.** A Title Scope typed as
+  "ALL" or "PATH:3" ran every title or library path 3, but Run Info showed it as typed. It now shows
+  "Every Movie and Series" and the folder. Run to Rescore shows "Removed Record" for a run that is
+  gone, as every other option does.
+- **Library — A copy named for another episode is found where only one provider has the episode.**
+  Episode Matching compared a second video of an episode, such as a release sample longer than 5
+  minutes, only with the episode's title in the order Tabularr numbers the series by. Where TMDB had
+  no such episode, as for season 2 of Naruto Shippuden, nothing was compared, and the match on TVDB
+  stayed sure. The copy is now compared with the other provider's title, so its episode waits for you
+  as every other such episode does. Rebuild Episode Matches matches every series again after the
+  update.
+- **UI — The player's title shows the whole file name in a tooltip.** The video and audio players cut
+  a long file name, and a portrait video's narrow window cut a short one, with no way to read the
+  rest. Point at the title, or reach it with Tab, to read it.
 - **Tasks — Run Info names a TMDB episode group the media server no longer lists.** A Set Episode
   Order run's series read, for example, "Black Clover: TMDB Episode Group" when Tabularr kept a read
   of the series that no longer lists the group, though it holds the group's name. It now reads

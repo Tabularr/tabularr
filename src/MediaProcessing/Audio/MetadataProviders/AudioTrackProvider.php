@@ -51,7 +51,7 @@ class AudioTrackProvider
             }
             $createResult = $this->createTrack($realPath, $audioTrack, $trackData);
             if ($createResult->isFailure()) {
-                return Result::commandFailure($createResult->getMessage());
+                return Result::commandFailure($createResult->getMessage())->withCause($createResult);
             }
             $tracks[] = $createResult->getValue();
         }

@@ -165,11 +165,11 @@ class EmbeddedTextExtractor
         for ($cause = $from; $cause !== null; $cause = $cause->getCause()) {
             $reason = $cause->getFailureReason();
             if ($reason instanceof ExternalTool || $reason instanceof PageReadEnd) {
-                return Result::commandFailure($message)->withFailureReason($reason);
+                return Result::commandFailure($message)->withFailureReason($reason)->withCause($from);
             }
         }
 
-        return Result::commandFailure($message);
+        return Result::commandFailure($message)->withCause($from);
     }
 
     /**

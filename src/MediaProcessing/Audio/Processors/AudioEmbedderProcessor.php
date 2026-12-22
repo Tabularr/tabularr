@@ -91,7 +91,7 @@ class AudioEmbedderProcessor
         if ($execResult->isFailureOrNoOp()) {
             $this->discard($tempFile);
             $this->audioHelper->deleteTempFiles($taskRunFile, $tracks);
-            return Result::commandFailure('Embedding failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Embedding failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         if (!file_exists(WindowsLongPath::forPhp($tempFile))) {
             $this->discard($tempFile);

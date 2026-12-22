@@ -357,7 +357,7 @@ class BatchProcessor
             // Only a run whose limit stopped or skipped a file failed. A clock that passed
             // during the last file's install or the teardown stopped nothing.
             if ($this->deadline->runLimitApplied()) {
-                $this->processState->markRunTimeLimitReached($this->deadline->runLimitSeconds());
+                $this->processState->markRunTimeLimitReached($this->deadline->runLimitSeconds(), $this->runOptions->isDryRun());
             }
             $this->deadline->endRun();
             $this->runtimeProcessContext->endRun();

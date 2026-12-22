@@ -70,7 +70,8 @@ final readonly class FileNamedOtherwise
      * episode at, {@see numbersOther()}, or gives another title than the episode's, {@see namesOther()}.
      * The episode's title is Sonarr's, and where Sonarr gives none or only a placeholder, such as "TBA",
      * the provider's title of the episode in the order Tabularr numbers the series by, as the card's
-     * notice for a series no media manager manages compares a file. A copy whose title agrees with the
+     * notice for a series no media manager manages compares a file, or the other provider's title where
+     * that order gives the episode none. A copy whose title agrees with the
      * title in the episode's own file name names what that file names, so two copies named alike are
      * no doubt, even where Sonarr has renamed the episode since, and the two file titles are compared
      * both ways, so that either may be the one cut short. A copy whose name gives no title, or only a
@@ -78,7 +79,7 @@ final readonly class FileNamedOtherwise
      *
      * @param string $fileName The name of the episode's own file, the one its match rests on.
      * @param FileEpisode $episode The episode the copy's media item holds.
-     * @param string $providerTitle The provider's title of the episode in the order Tabularr numbers the series by, '' for none.
+     * @param string $providerTitle The provider's title of the episode, {@see EpisodeMapRepository::filesAndCopies()}, '' for none.
      */
     public static function copyNamesOther(string $copyName, string $fileName, FileEpisode $episode, string $providerTitle = ''): bool
     {

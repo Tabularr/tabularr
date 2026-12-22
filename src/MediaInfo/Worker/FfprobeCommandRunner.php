@@ -7,8 +7,10 @@ namespace App\MediaInfo\Worker;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolAvailability;
@@ -88,6 +90,10 @@ final class FfprobeCommandRunner
             $timeoutSeconds,
             maxOutputBytes: SettingsRegistry::MEDIAINFO_OUTPUT_MAX_BYTES,
         );
+        // A task's time limit that ended the probe is no fault of the file or of ffprobe.
+        if (WorkStops::in($run) !== null) {
+            return Result::commandFailure('ffprobe did not finish reading: ' . LogText::path($filePath))->withCause($run);
+        }
 
         if ($this->commandRunner->timedOut()) {
             $message = 'ffprobe timed out after ' . $timeoutSeconds . ' s for: ' . $filePath;
