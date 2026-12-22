@@ -33,7 +33,7 @@ Read this header, then the sections the table below names for what your change t
 | A setting | [Settings storage](#settings-storage--one-owner-per-key), ["Automatic" settings](#automatic-settings--the-app-sizes-it-for-this-machine), [Caching](#caching--cross-worker-invalidation-appcorecache) |
 | A task | [Work that needs a connection](#work-that-needs-a-connection), [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
 | The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
-| A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
+| A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Reading a subtitle track inside a video](#reading-a-subtitle-track-inside-a-video--embeddedsubtitlereader-owns-every-read), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
 | A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [Tabularr draws its own menus](#tabularr-draws-its-own-menus), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
 | A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [Expensive reads](#expensive-reads), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
 | A spawned process or a platform branch | [Commands are argv lists](#commands-are-argv-lists--never-escapeshellarg), [The process environment](#the-process-environment), [The host platform](#the-host-platform) |
@@ -146,6 +146,7 @@ These rules hold for every change.
   - [Skip reasons — declared on the task](#skip-reasons--declared-on-the-task)
 - [Output-file identity — install through `FileInstaller`, never declare a replacement](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement)
 - [Moving a media file — `FileTransfer` owns every byte](#moving-a-media-file--filetransfer-owns-every-byte)
+- [Reading a subtitle track inside a video — `EmbeddedSubtitleReader` owns every read](#reading-a-subtitle-track-inside-a-video--embeddedsubtitlereader-owns-every-read)
 - [Scheduling — the scheduler enqueues, it never executes](#scheduling--the-scheduler-enqueues-it-never-executes)
 - [Logging](#logging)
 - [Secrets — `#[\SensitiveParameter]`](#secrets--sensitiveparameter)
@@ -3494,6 +3495,39 @@ Enforced: `FileTransferMustBeUsedRule`, `FileCreationMustUseFileTransferRule`, a
 
 ---
 
+## Reading a subtitle track inside a video — `EmbeddedSubtitleReader` owns every read
+
+`App\MediaProcessing\Subtitles\Extraction\EmbeddedSubtitleReader` is the one reader of the
+subtitle tracks inside a video. A task that extracts a track before it writes, the embedded text
+cache, the Edit step, Staged Files, and the subtitle viewer all read a track through it, and no
+other class builds a command line that extracts or streams one.
+
+It is one reader because mkvextract and ffmpeg read a file from front to back to keep a few
+megabytes of subtitle blocks, while an MKV's Cues give the place of every block of a subtitle track
+that mkvmerge wrote. The reader reads such a track by its index, one small read of each cluster's
+start and one of each block, where all of these hold for every asked track: the Cues place as many
+blocks as the track's `NUMBER_OF_FRAMES` statistics tag counts, each place holds a SimpleBlock or a
+BlockGroup of that track with one frame, the content encoding is none, zlib, or header stripping on
+the blocks alone, and the codec is one it writes byte for byte as mkvextract writes it, which are
+PGS, SubRip, SSA, and ASS. A text track on Windows, where mkvextract ends its lines differently,
+another codec, another container, and a clock that starts far from 0 are read by the tool that read
+them before, over the whole file, so a caller never knows which way ran. Each read logs which way ran
+and why.
+
+- A caller that runs a tool its own way, such as with a limit on what it writes or a stop when a task
+  moves the video, hands the reader how to run it, and the reader builds the command line.
+- A task that writes a new video still copies its subtitle tracks into it the way it did. The rule is
+  about reading a track out of a video, not about copying one into a new one.
+- A class that copies subtitle tracks into a new video, burns one into a picture, or reads a track of
+  another kind with the same tools is allowlisted in `phpstan.neon`, each with its reason.
+
+Enforced: `SubtitleTrackReadsGoThroughTheReaderRule`, which fails a method that makes a command line
+of mkvextract with `tracks`, of ffmpeg with a subtitle stream selector, a subtitle codec option, or a
+subtitle muxer, or of mkvmerge that copies the subtitle tracks alone, outside the reader and the
+allowlist.
+
+---
+
 ## Scheduling — the scheduler enqueues, it never executes
 
 - `AutomaticScheduleInterval` is the only resolver for automatic schedule intervals. The
@@ -3676,7 +3710,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (87 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (88 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3715,6 +3749,7 @@ other in both directions, plus the count above.
 | `ProcessOutcomeEffectInvariantsRule` | `ProcessOutcomeBuilder` sets effects only on an evaluated resolution, and never `changed` with `wouldChange` |
 | `FileMutationMustUseInstallerRule` | `installNewVersion()` and `getNewVersionPath()` are called only inside `FileInstaller` |
 | `FileTransferMustBeUsedRule` | No `rename()` or `copy()` in `App\` outside an allowlist of non-media callers, because media bytes move through `FileTransfer` |
+| `SubtitleTrackReadsGoThroughTheReaderRule` | No command line that extracts or streams a subtitle track out of a video outside `EmbeddedSubtitleReader` and an allowlist of remuxes, burns, and reads of other tracks |
 | `FileCreationMustUseFileTransferRule` | No `file_put_contents()`, writing `fopen()`, `touch()`, `mkdir()`, `tempnam()`, `link()` or `symlink()` in `App\` outside an allowlist of callers that never create anything in a library, because what lands there takes its folder's permissions through `FileTransfer` |
 | `IsWritableMustNotDecideRule` | No `is_writable()` in `App\` outside an allowlist that tries a no again by a write, because `DirectoryWriteProbe` answers by a write |
 | `DatabaseTimestampMustUseDbClockRule` | No `gmdate()` in the database timestamp format `Y-m-d H:i:s` outside `DbClock`, which every datetime column is written through |

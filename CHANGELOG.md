@@ -743,6 +743,22 @@ All notable changes to this project are documented here. The format follows
   tooltip of Needs a look rather than a line on every row. A track with a cue Tesseract read no
   text in gets one line, such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and
   the Outputs table of a row counts the cues of each subtitle in its Cues column.
+- **Performance — A subtitle track inside an MKV is read without reading the whole video.** Every task
+  that reads a subtitle track out of a video, the subtitle text Tabularr keeps for a page, and the
+  Edit step read a PGS, SubRip, SSA, or ASS track of an MKV that mkvmerge wrote by the places its
+  index gives for the track's blocks, and write the same file mkvextract writes. On a lab guest an
+  8.5 GB MKV gave its PGS and SubRip tracks in 2.0 seconds from 220 MB of the disk, where mkvextract
+  took 7.7 seconds and read all 8.5 GB. A track the index does not place whole, a text track on
+  Windows, and every other codec and container are read from the whole file as before.
+- **Performance — Reading the text of image-based subtitles runs several Tesseract processes at
+  once.** Convert Embedded Image-Based Subtitles to SRT Files and the other tasks that read pictures
+  of subtitles give Tesseract its batches side by side, as many as the number of tasks that may run
+  at once allows. On a lab guest with 4 cores the 2,399 cues of one PGS track took 19 seconds rather
+  than 62, with the same text for every cue.
+- **Deploy — The GitHub build of the macOS and Linux aarch64 runtimes signs what it built in a job of
+  its own.** Only that job, which runs no code of the build, may ask for the token that attests a
+  file as the workflow's, so no build step, build script, or source it downloads can attest a file
+  of its own choosing. The build rig checks each file's attestation as before.
 - **Tasks — Remove .plexmatch Files is labeled Removes files.** In *Run Task*, its label read "Adds
   files", whose tooltip says the task writes new files, though it deletes the `.plexmatch` files that
   Tabularr wrote. It now reads "Removes files", with the tooltip "Deletes files that Tabularr wrote and
@@ -1682,6 +1698,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — On Windows a canceled task, a task stopped by a stop of the Tabularr service, and a task
+  stopped with Ctrl+C keep every file they finished.** A task writes the results of its quick files
+  in groups, and on Windows Cancel, a stop of the service, and Ctrl+C in a console ended it at once,
+  so the files it finished in its last moment lost their result, 69 of 4,369 files in one measured
+  stop of the service. Each now asks the task to write what it holds first, as on Linux and macOS,
+  and a task run from a console that Ctrl+C stops ends canceled, with the files it did not reach
+  marked so, as it does on Linux, rather than failed.
 - **Connections — A run that restores watch history series by series waits once for a server that keeps
   no mark.** Write .plexmatch Files, Remove .plexmatch Files, Set Episode Order in Media Servers, and
   Restore Watch History After Renames put the marks of each series back on their own, and each waited up

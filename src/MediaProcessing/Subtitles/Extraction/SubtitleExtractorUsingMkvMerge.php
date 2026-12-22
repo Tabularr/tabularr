@@ -6,9 +6,8 @@ namespace App\MediaProcessing\Subtitles\Extraction;
 
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
-use App\Core\Process\ExternalTool;
-use App\Core\Process\ToolPathResolver;
 use App\Core\Process\UnreadInput;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
@@ -18,8 +17,8 @@ use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 
 /**
- * Extracts subtitle tracks of an MKV into files: WebVTT with ffmpeg and every other codec with
- * mkvextract.
+ * Extracts subtitle tracks of an MKV into files through {@see EmbeddedSubtitleReader}: WebVTT with
+ * ffmpeg and every other codec as mkvextract writes it, by the MKV's index where it holds every block.
  *
  * mkvextract writes the times the MKV holds, which a caller that puts the track back into the MKV
  * needs. ffmpeg writes every time from the start of the MKV's clock. A file beside the video is
@@ -38,7 +37,7 @@ class SubtitleExtractorUsingMkvMerge
         private readonly ResultHandler   $resultHandler,
         private readonly SubtitleHelper  $subtitleHelper,
         private readonly CommandRunner     $execCommand,
-        private readonly ToolPathResolver $toolPaths,
+        private readonly EmbeddedSubtitleReader $reader,
     ) {}
 
     /**
@@ -95,15 +94,8 @@ class SubtitleExtractorUsingMkvMerge
             return Result::success();
         }
         $moved = $first->getSubtitleFile()->getRealPath() . '.from-zero.mkv';
-        $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)
-            ->with('-q', '-o', $moved, '-D', '-A', '-B', '-M', '--no-chapters', '--no-global-tags', '--subtitle-tracks', implode(',', $ids));
-        foreach ($ids as $id) {
-            $command = $command->with('--sync', $id . ':' . (int) -round($clockStart * 1000));
-        }
-        $command = $command->with($taskRunFile->getRealPath());
-
-        $copied = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-        $copied = $copied->isFailure() ? $copied : UnreadInput::failure($this->execCommand->output()) ?? $copied;
+        $copied = $this->reader->copyMatroskaTracksFromZero($taskRunFile->getRealPath(), $ids, $clockStart, $moved, $this->run(...))
+            ->log($this->resultHandler, __METHOD__);
         if ($copied->isFailure()) {
             @unlink(WindowsLongPath::forPhp($moved));
 
@@ -121,14 +113,11 @@ class SubtitleExtractorUsingMkvMerge
      */
     private function extractUsingMkvExtract(string $mkvPath, SubtitleTrackCollection $tracks, array $copiedIds = []): Result
     {
-        $command = $this->toolPaths->commandLine(ExternalTool::MkvExtract)
-            ->with('tracks', $mkvPath);
-
+        $files = [];
         foreach ($tracks as $track) {
-            $command = $command->with(($copiedIds[$track->getId()] ?? $track->getId()) . ':' . $track->getSubtitleFile()->getRealPath());
+            $files[$copiedIds[$track->getId()] ?? $track->getId()] = $track->getSubtitleFile()->getRealPath();
         }
-        $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-        $execResult = $execResult->isFailure() ? $execResult : UnreadInput::failure($this->execCommand->output()) ?? $execResult;
+        $execResult = $this->reader->extractMatroskaTracks($mkvPath, $files, $this->run(...))->log($this->resultHandler, __METHOD__);
         if ($execResult->isFailure()) {
             return Result::commandFailure('MKVExtract failed: ' . $execResult->getMessage())->withCause($execResult);
         }
@@ -142,9 +131,6 @@ class SubtitleExtractorUsingMkvMerge
      */
     private function extractUsingFfmpeg(TaskRunFile $taskRunFile, SubtitleTrackCollection $tracks): Result
     {
-        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-y', '-i', $taskRunFile->getRealPath());
-
         // Same identifier as the mkvextract branch above, for the same reason: the track's
         // own id, never its position in this collection. These tracks come from
         // `SubtitleTrackProvider`, whose id is mkvmerge's container-global track id, and on
@@ -155,15 +141,29 @@ class SubtitleExtractorUsingMkvMerge
         // collection's positions as ordinals. `ExtractSubtitles` narrows by language before
         // calling, and `0:s:0` would then extract the file's first subtitle track under the
         // requested track's filename.
+        $outputs = [];
         foreach ($tracks as $track) {
-            $command = $command->with('-map', '0:' . $track->getId(), '-c:s', 'copy', $track->getSubtitleFile()->getRealPath());
+            $outputs[] = ['map' => '0:' . $track->getId(), 'codec' => 'copy', 'file' => $track->getSubtitleFile()->getRealPath()];
         }
 
-        $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-        $execResult = $execResult->isFailure() ? $execResult : UnreadInput::failure($this->execCommand->output()) ?? $execResult;
+        $execResult = $this->reader->extractWithFfmpeg($taskRunFile->getRealPath(), ['-y'], $outputs, 'mkvextract does not write the WebVTT codec ffmpeg puts in an MKV', $this->run(...))
+            ->log($this->resultHandler, __METHOD__);
         if ($execResult->isFailure()) {
             return Result::commandFailure('FFmpeg failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         return Result::success();
+    }
+
+    /**
+     * Runs a tool the reader asks for, a failure when it fails or leaves input unread.
+     *
+     * @return Result<null>
+     */
+    private function run(CommandLine $command): Result
+    {
+        $result = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
+        $result = $result->isFailure() ? $result : UnreadInput::failure($this->execCommand->output()) ?? $result;
+
+        return $result->isFailure() ? $result : Result::success();
     }
 }

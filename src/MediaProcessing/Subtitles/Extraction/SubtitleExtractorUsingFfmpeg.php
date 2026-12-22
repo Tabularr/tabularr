@@ -6,9 +6,8 @@ namespace App\MediaProcessing\Subtitles\Extraction;
 
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
-use App\Core\Process\ExternalTool;
-use App\Core\Process\ToolPathResolver;
 use App\Core\Process\UnreadInput;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -17,13 +16,17 @@ use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 
+/**
+ * Extracts subtitle streams of a video other than an MKV into files through {@see EmbeddedSubtitleReader},
+ * which reads them with ffmpeg over the whole file.
+ */
 class SubtitleExtractorUsingFfmpeg
 {
     public function __construct(
         private readonly ResultHandler   $resultHandler,
         private readonly SubtitleHelper  $subtitleHelper,
         private readonly CommandRunner     $execCommand,
-        private readonly ToolPathResolver $toolPaths,
+        private readonly EmbeddedSubtitleReader $reader,
     ) {}
 
     /**
@@ -40,9 +43,6 @@ class SubtitleExtractorUsingFfmpeg
             return Result::invalidArgumentFailure('Subtitle tracks not found.', LogLevel::Error);
         }
 
-        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-y', '-i', $taskRunFile->getRealPath());
-
         // `0:s:N` selects the Nth subtitle stream, and N is the track's own id, never its
         // position in this collection. The two agree only while the collection holds every
         // subtitle stream in order, which a caller stops handing over the moment it filters.
@@ -53,18 +53,31 @@ class SubtitleExtractorUsingFfmpeg
         // subtitle streams, so a filtered collection keeps the right ids. Measured on a
         // three-subtitle MKV: `-map 0:s:0` yields the English cue where the track asked for
         // was the French one.
+        $outputs = [];
         foreach ($tracks as $track) {
-            $command = $command->with('-map', '0:s:' . $track->getId(), '-c:s', $this->outputCodec($track), $track->getSubtitleFile()->getRealPath());
+            $outputs[] = ['map' => '0:s:' . $track->getId(), 'codec' => $this->outputCodec($track), 'file' => $track->getSubtitleFile()->getRealPath()];
         }
 
-
-        $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-        $execResult = $execResult->isFailure() ? $execResult : UnreadInput::failure($this->execCommand->output()) ?? $execResult;
+        $execResult = $this->reader->extractWithFfmpeg($taskRunFile->getRealPath(), ['-y'], $outputs, 'it is not a Matroska file', $this->run(...))
+            ->log($this->resultHandler, __METHOD__);
         if ($execResult->isFailure()) {
             $this->subtitleHelper->deleteTempFiles($taskRunFile, $tracks);
             return Result::commandFailure('FFmpeg extraction failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         return Result::success();
+    }
+
+    /**
+     * Runs ffmpeg as the reader asks, a failure when it fails or leaves input unread.
+     *
+     * @return Result<null>
+     */
+    private function run(CommandLine $command): Result
+    {
+        $result = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
+        $result = $result->isFailure() ? $result : UnreadInput::failure($this->execCommand->output()) ?? $result;
+
+        return $result->isFailure() ? $result : Result::success();
     }
 
     /**
