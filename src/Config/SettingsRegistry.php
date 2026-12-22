@@ -5570,6 +5570,13 @@ final class SettingsRegistry
     public const int TASK_TERMINATE_STOP_WRITE_POLL_MICROS = 10000;
 
     /**
+     * How long, in microseconds, Cancel on Windows waits for `bin/windows/console-stop.php` to send
+     * a worker its Ctrl+Break before it gives up on the ask and ends the worker's process tree. The
+     * helper took 87 to 368 ms on a Windows 10 PC.
+     */
+    public const int TASK_TERMINATE_CONSOLE_STOP_TIMEOUT_MICROS = 5000000;
+
+    /**
      * How long {@see \App\Tasks\Execution\TaskLifecycleService} waits after asking a task
      * to stop before it forces it, in microseconds.
      */

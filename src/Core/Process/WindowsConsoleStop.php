@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Process;
 
 use App\Config\AppDataRoot;
+use App\Config\SettingsRegistry;
 use App\Core\Platform\HostPlatform;
 use Closure;
 
@@ -38,11 +39,6 @@ final class WindowsConsoleStop
 
     /** `CTRL_BREAK_EVENT`, which, unlike Ctrl+C, a process started in a group of its own also receives. */
     public const int CTRL_BREAK_EVENT = 1;
-
-    /** How long the start of the helper and its send may take before {@see ask()} gives up. */
-    private const int ASK_TIMEOUT_MICROS = 5000000;
-
-    private const int ASK_POLL_MICROS = 10000;
 
     /** The helper's path under the program folder. */
     public const string HELPER = 'bin/windows/console-stop.php';
@@ -197,9 +193,9 @@ final class WindowsConsoleStop
         }
         $waited = 0;
         $status = proc_get_status($process);
-        while ($status['running'] && $waited < self::ASK_TIMEOUT_MICROS) {
-            usleep(self::ASK_POLL_MICROS);
-            $waited += self::ASK_POLL_MICROS;
+        while ($status['running'] && $waited < SettingsRegistry::TASK_TERMINATE_CONSOLE_STOP_TIMEOUT_MICROS) {
+            usleep(SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS);
+            $waited += SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS;
             $status = proc_get_status($process);
         }
         if ($status['running']) {
