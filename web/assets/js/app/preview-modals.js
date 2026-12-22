@@ -323,9 +323,10 @@ function setBitmapSubtitleModePreference(mode) {
  *
  * @param {string} title  the header label
  * @param {string} [dialogClass]  an extra class on `.modal-content`
+ * @param {string} [tooltip]  the whole title of a dialog that can be narrower than it, as a player's can
  * @returns {{ overlay: HTMLElement, body: HTMLElement }}
  */
-function buildPreviewShell(title, dialogClass = "") {
+function buildPreviewShell(title, dialogClass = "", tooltip = "") {
     const dialogClasses = ["modal-content", "modal-content--viewer", "preview-modal-dialog"];
     if (dialogClass !== "") {
         dialogClasses.push(dialogClass);
@@ -344,7 +345,7 @@ function buildPreviewShell(title, dialogClass = "") {
     overlay.innerHTML = `
         <div class="${escapeHtml(dialogClasses.join(" "))}">
             <div class="modal-header modal-header--sm preview-modal-header">
-                ${modalTitleHtml(title, {extra: "modal-title--sm preview-modal-title"})}
+                ${modalTitleHtml(title, {extra: "modal-title--sm preview-modal-title", tooltip})}
                 ${modalHelpHtml("file-preview")}
                 ${modalCloseHtml({label: "Close preview", extra: "preview-modal-close"})}
             </div>
@@ -431,7 +432,7 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
     // Where playback starts, in seconds. Staged Files uses it for a part's last 30 seconds.
     const _startSeconds = Math.max(0, Number(urlConfig?.startSeconds ?? 0) || 0);
 
-    const {overlay, body} = buildPreviewShell(filename, VIDEO_DIALOG_CLASS);
+    const {overlay, body} = buildPreviewShell(filename, VIDEO_DIALOG_CLASS, filename);
     stopViewerFit = fitViewerToPicture(/** @type {HTMLElement} */ (overlay.querySelector(".preview-modal-dialog")), body);
     body.innerHTML = loadingStateHtml("Loading player…", {fill: true});
 
@@ -1227,7 +1228,7 @@ async function openAudioPreviewModal(mediaFileId, filename, _ext) {
  * @param {{filename: string, serveUrl: string, mediainfoUrl: string, fileBase: string}} file
  */
 async function openAudioPreview({filename, serveUrl, mediainfoUrl, fileBase}) {
-    const {body} = buildPreviewShell(filename, AUDIO_DIALOG_CLASS);
+    const {body} = buildPreviewShell(filename, AUDIO_DIALOG_CLASS, filename);
     body.innerHTML = loadingStateHtml("Loading player…", {fill: true});
 
     // MediaInfo is best-effort, and the player renders without it.

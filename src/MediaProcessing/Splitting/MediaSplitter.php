@@ -228,7 +228,7 @@ final class MediaSplitter
         if ($execResult->isFailure()) {
             $this->discardWritten($prefix, $ext, count($episodes));
             $this->outputTemps->release($anchor);
-            return Result::commandFailure('Splitting failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Splitting failed: ' . $execResult->getMessage())->withCause($execResult);
         }
 
         $requested = [0.0, ...$cuts];

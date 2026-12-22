@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -385,6 +386,11 @@ final class WriteReplayGainTags extends AbstractMusicTagTask
         foreach ($files as $file) {
             $reading = $this->reading($file);
             if ($reading instanceof Result) {
+                // A time limit that ended the read says nothing about the file, so no album gain is
+                // written that leaves the file out.
+                if (WorkStops::in($reading) !== null) {
+                    return Result::commandFailure('Could not measure every file of the album')->withCause($reading);
+                }
                 $leftOut[] = $file;
                 continue;
             }

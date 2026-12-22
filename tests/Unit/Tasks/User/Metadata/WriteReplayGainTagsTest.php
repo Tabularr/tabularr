@@ -7,6 +7,8 @@ namespace Tests\Unit\Tasks\User\Metadata;
 use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\TitleAudioFiles;
@@ -47,6 +49,9 @@ final class WriteReplayGainTagsTest extends TestCase
 
     /** @var list<string> The files installed, by name. */
     private array $installed = [];
+
+    /** @var Result<never>|null What the meter answers for a file with no reading, or null for a file FFmpeg cannot decode. */
+    private ?Result $unmeasured = null;
 
     #[\Override]
     protected function setUp(): void
@@ -183,6 +188,21 @@ final class WriteReplayGainTagsTest extends TestCase
         self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the album gain leaves out 02.flac, which could not be measured, so the tagged file waits in *Staged Files*.'), $outcome->reviewReason);
     }
 
+    /** An album gain without that file would be wrong, though the file is sound. */
+    public function testAnAlbumFileTheTimeLimitStoppedWritesNoAlbumGain(): void
+    {
+        unset($this->readings['02.flac']);
+        $this->unmeasured = Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit);
+        $before = file_get_contents($this->album . '/01.flac');
+
+        $result = $this->process($this->task(), '01.flac', true);
+
+        self::assertInstanceOf(Result::class, $result);
+
+        self::assertSame([RunStop::TimeLimit, []], [WorkStops::in($result), $this->installed]);
+        self::assertSame($before, file_get_contents($this->album . '/01.flac'));
+    }
+
     public function testUnderInstallNothingIsHeld(): void
     {
         $this->readings['01.flac'] = new LoudnessReading(array_fill(0, 10, -12.0), 0.9, 3);
@@ -314,7 +334,7 @@ final class WriteReplayGainTagsTest extends TestCase
         $meter->method('measure')->willReturnCallback(function (string $path): Result {
             $this->measured[] = basename($path);
 
-            return isset($this->readings[basename($path)]) ? Result::successWithObject($this->readings[basename($path)]) : Result::commandFailure('FFmpeg could not decode ' . basename($path));
+            return isset($this->readings[basename($path)]) ? Result::successWithObject($this->readings[basename($path)]) : $this->unmeasured ?? Result::commandFailure('FFmpeg could not decode ' . basename($path));
         });
         $titleFiles = self::createStub(TitleAudioFiles::class);
         $titleFiles->method('ofFile')->willReturnCallback(fn(): Result => Result::successWithArray(['titleId' => 7, 'kind' => null, 'titlePath' => $this->album, 'files' => [$this->album . '/01.flac', $this->album . '/02.flac']]));

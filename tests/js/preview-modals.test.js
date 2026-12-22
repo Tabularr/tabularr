@@ -343,6 +343,15 @@ describe('audio preview dialog', () => {
         expect(stage.firstElementChild.classList).toContain('aplayer');
     });
 
+    it('shows the whole file name in the tooltip of its title, by pointer and by keyboard', async () => {
+        await openAudioPreviewModal(7, 'A track with a "long" name.flac', 'flac');
+
+        const title = /** @type {HTMLElement} */ (document.querySelector('.preview-modal-title'));
+        expect(title.dataset.tooltip).toBe('A track with a "long" name.flac');
+        expect(title.tabIndex).toBe(0);
+        expect(title.hasAttribute('title')).toBe(false);
+    });
+
     it('starts playing as soon as it is open', async () => {
         await openAudioPreviewModal(7, 'track.flac', 'flac');
 

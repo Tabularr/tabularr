@@ -1457,10 +1457,12 @@ because the copies are part of the map's key, a length MediaInfo reads later bui
 - The episode's title is Sonarr's, because Sonarr's placement is the check. Where Sonarr gives none,
   or only a placeholder such as "TBA", it is the provider's title of the episode the entry is matched
   to in the order Tabularr numbers the series by, `MetadataProviderNumberingRow`, as the card's notice
-  for a series no media manager manages compares a file. That match is the one stored from the map's
-  last build, so a series whose numbering order holds no match yet, as at its first build, has
-  `EpisodeFiles::$waits` set, and `EpisodeMapBuilder::rebuild()` builds it once more after the build
-  that wrote the matches.
+  for a series no media manager manages compares a file. Where that order has no match of the entry, or
+  only a placeholder for its title, it is the title of the other provider's match, because the copy
+  puts that match in doubt too: TMDB can have no episode at a file's number where TheTVDB has one, as
+  for Naruto Shippuden S02E01. That match is the one stored from the map's last build, so a series
+  whose numbering order holds no match yet, as at its first build, has `EpisodeFiles::$waits` set, and
+  `EpisodeMapBuilder::rebuild()` builds it once more after the build that wrote the matches.
 - Two exceptions name no other episode. A copy whose title agrees with the title in the entry's
   file's name names what that file names, so two copies named alike are no doubt, even where the name
   is out of date and Sonarr gives the episode another title since, as on Ted Lasso S04E10 of a library

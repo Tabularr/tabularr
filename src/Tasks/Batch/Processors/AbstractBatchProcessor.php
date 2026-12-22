@@ -14,10 +14,13 @@ use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\FileStop;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolAvailability;
 use App\Core\Process\WindowsLongPath;
@@ -56,6 +59,7 @@ use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Batch\Results\WrittenSubtitleTracksReport;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\History\JobListedFileRepository;
 use App\Tasks\Execution\Models\TimeLimit;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Results\TaskResultRecorder;
@@ -293,13 +297,14 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 $toolRefusal = $processResult->isFailure() ? self::toolRefusal($processResult) : null;
                 $refusal = $processResult->isFailure() ? self::longNameRefusal($processResult) : null;
                 $movRefusal = $processResult->isFailure() ? MovLanguageRefusal::in($processResult) : null;
-                // Work the run limit stopped is logged at Info, as a file the limit left unreached
-                // is, because an Error would make an Events page row for a stop the limit asked for.
-                $runLimitStop = $processResult->isFailure() && $refusal === null && $movRefusal === null && $toolRefusal === null
-                    && self::stoppedAtTheRunLimit($deadline);
+                // Work the run limit or a Stop ended is logged at Info, as a file the run left
+                // unreached is, because an Error would make an Events page row for a stop that was
+                // asked for. The failure says so itself, because the clock cannot tell a stop from a
+                // file that failed for its own cause once the limit had passed.
+                $workStop = $processResult->isFailure() ? WorkStops::in($processResult) : null;
                 if ($reportLine !== null || $toolRefusal !== null) {
                     $processResult = $processResult->withLogLevel(LogLevel::Verbose);
-                } elseif ($runLimitStop) {
+                } elseif ($workStop instanceof RunStop) {
                     $processResult = $processResult->withLogLevel(LogLevel::Info);
                 }
                 $processResult->log($this->resultHandler, __METHOD__);
@@ -346,15 +351,14 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 } elseif ($toolRefusal !== null) {
                     // A tool this file needs cannot run, so the file waits for it rather than fails.
                     $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(self::toolRefusalReport($toolRefusal)));
-                } elseif ($runLimitStop) {
-                    self::leaveStoppedAtTheRunLimit($taskRunFile, $batch, $deadline);
+                } elseif ($workStop instanceof RunStop) {
+                    self::leaveStopped($workStop, $taskRunFile, $batch, $deadline);
                 } elseif ($processResult->isFailure()) {
                     // The failure's message is the reason the monitor shows under the file,
                     // so a reader does not have to open the per-file log to learn it.
-                    $stopReason = self::timeLimitStopReason($deadline);
                     $transferFailure = self::transferFailure($processResult);
                     $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(match (true) {
-                        $stopReason !== null      => FileReport::summary($stopReason),
+                        $workStop === FileStop::TimeLimit && $deadline !== null => FileReport::summary($deadline->stopReason(TimeLimit::PerFile)),
                         $transferFailure !== null => self::transferFailureReport($transferFailure),
                         default                   => FileReport::failure($processResult),
                     }));
@@ -404,17 +408,10 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 }
                 $this->logger->warning('Exception processing item: ' . $e->getMessage(), LogCategory::forClass(self::class));
                 $this->handleItemException($e, $taskRunFile, $batch);
-                $stopReason = self::timeLimitStopReason($deadline);
-                if (self::stoppedAtTheRunLimit($deadline)) {
-                    self::leaveStoppedAtTheRunLimit($taskRunFile, $batch, $deadline);
-                } elseif ($stopReason !== null) {
-                    $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary($stopReason)));
-                }
             } finally {
                 $this->settleWrittenMove($taskRunFile->getRealPath(), []);
                 $this->settleWrittenSidecars($taskRunFile->getRealPath(), []);
-                // A file stopped at a limit is one that failed or threw with the limit passed.
-                // Work that succeeded keeps its outcome, even when its install finished late.
+                // Work that succeeded keeps its outcome, even when a limit passed before it ended.
                 $this->afterItem($taskRunFile, $batch);
                 $deadline?->endFile();
                 // close() flushes the per-file capture and detaches the scope in one
@@ -886,35 +883,25 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
-     * Whether the run's time limit, rather than the file's, passed while the file was in work, so the
-     * file's failure is the stop the limit asked for. A file starts only while the run has time left.
+     * Leaves a file whose work a stop of the run ended for the next run, which does its work from the
+     * start. A file the run limit stopped is skipped with that reason, and the run records that the
+     * limit applied. A file a Stop ended gets no result, so the sweep at the run's end records it as
+     * canceled while the run was working on it. When an earlier step had already replaced it on
+     * disk, it gets a skipped result with that same reason, because only a file with a result has its
+     * new version recorded.
      */
-    private static function stoppedAtTheRunLimit(?TaskDeadline $deadline): bool
+    private static function leaveStopped(RunStop $stop, TaskRunFile $taskRunFile, BatchContext $batch, ?TaskDeadline $deadline): void
     {
-        return $deadline?->reachedLimit() === TimeLimit::PerRun;
-    }
+        if ($stop === RunStop::TimeLimit) {
+            $deadline?->markRunLimitApplied();
+        } elseif ($taskRunFile->getReplacement() === null) {
+            $batch->leaveNotReached($taskRunFile);
 
-    /**
-     * Leaves a file whose work the run limit stopped for the next run, which does its work from the
-     * start, as it leaves a file the limit did not reach, and records that the limit applied.
-     */
-    private static function leaveStoppedAtTheRunLimit(TaskRunFile $taskRunFile, BatchContext $batch, ?TaskDeadline $deadline): void
-    {
-        $deadline?->markRunLimitApplied();
-        $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_RUN_TIME_LIMIT_STOPPED)));
-    }
-
-    /** The reason a failed file names when a time limit stopped it, or null when none did. */
-    private static function timeLimitStopReason(?TaskDeadline $deadline): ?string
-    {
-        $limit = $deadline?->reachedLimit();
-        if ($deadline === null || $limit === null) {
-            return null;
+            return;
         }
-        if ($limit === TimeLimit::PerRun) {
-            $deadline->markRunLimitApplied();
-        }
-        return $deadline->stopReason($limit);
+        $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(FileReport::summary(
+            $stop === RunStop::TimeLimit ? FileReport::REASON_RUN_TIME_LIMIT_STOPPED : JobListedFileRepository::CANCELED_WHILE_WORKING_REASON,
+        )));
     }
 
     /**

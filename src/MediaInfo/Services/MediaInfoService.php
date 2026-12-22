@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ProcessReadBytes;
@@ -320,7 +321,7 @@ class MediaInfoService
         if (InvalidUtf8::isIn($filePath) && $this->reportsNoMediaSection($generateResult->getValue())) {
             $recovered = $this->recoverFromEmptyMediaSection($filePath, 0, (int) $sourceMtime, (int) $sourceSize);
             if ($recovered !== null) {
-                return Result::successWithObject($recovered);
+                return $recovered instanceof Result ? $recovered : Result::successWithObject($recovered);
             }
         }
 
@@ -341,13 +342,9 @@ class MediaInfoService
         // Transient and trash paths get the fallback too, with the same benefit and the
         // same narrow trigger. Nothing is written here, so an unreadable file needs no verdict.
         // A task reads the bitrate of what it returns, so it carries the writer of the statistics tags.
-        return Result::successWithObject($this->statisticsWriters->complete($this->resolveRecordWithFallback(
-            $record,
-            $filePath,
-            0,
-            (int) $sourceMtime,
-            (int) $sourceSize,
-        ), $filePath));
+        $resolved = $this->resolveRecordWithFallback($record, $filePath, 0, (int) $sourceMtime, (int) $sourceSize);
+
+        return $resolved instanceof Result ? $resolved : Result::successWithObject($this->statisticsWriters->complete($resolved, $filePath));
     }
 
     /**
@@ -1852,14 +1849,17 @@ class MediaInfoService
 
     /**
      * The ffprobe answer for a file mediainfo returned no media section for, or null when
-     * ffprobe cannot read it either.
+     * ffprobe cannot read it either. A read a task's time limit ended says nothing about the file,
+     * so its failure is the answer.
+     *
+     * @return MediaInfoRecord|Result<never>|null
      */
     private function recoverFromEmptyMediaSection(
         string $filePath,
         int $mediaFileId,
         int $sourceMtime,
         int $sourceSize,
-    ): ?MediaInfoRecord {
+    ): MediaInfoRecord|Result|null {
         if ($filePath === '') {
             return null;
         }
@@ -1871,7 +1871,7 @@ class MediaInfoService
         $probeResult = $this->ffprobeFallback->probe($filePath, $mediaFileId, $sourceMtime, $sourceSize)
             ->log($this->resultHandler, __METHOD__);
         if ($probeResult->isFailure()) {
-            return null;
+            return WorkStops::in($probeResult) === null ? null : $probeResult;
         }
 
         $this->logger->warning(sprintf(
@@ -2183,7 +2183,8 @@ class MediaInfoService
         if ($generateResult->isFailure()) {
             // A deadline that passed may be the file's doing or its share's. Any other
             // failure is the tool's, such as a missing binary, and says nothing about this file.
-            if (!$this->execCommand->timedOut()) {
+            // Neither does a read a task's time limit ended.
+            if (!$this->execCommand->timedOut() || WorkStops::in($generateResult) !== null) {
                 return $generateResult;
             }
 
@@ -2274,7 +2275,7 @@ class MediaInfoService
             if ($again->isSuccess()) {
                 return $this->persistFromJson($again->getValue(), $mediaFileId, $filePath, $sourceMtime, $sourceSize, $parseSpeed);
             }
-            if (!$this->execCommand->timedOut()) {
+            if (!$this->execCommand->timedOut() || WorkStops::in($again) !== null) {
                 return $again;
             }
             $last = $again;
@@ -2311,6 +2312,9 @@ class MediaInfoService
             // nothing: 11 of them on the test root, every one a path past MAX_PATH, which
             // ffprobe reads unaided.
             $recovered = $this->recoverFromEmptyMediaSection($filePath, $mediaFileId, $sourceMtime, $sourceSize);
+            if ($recovered instanceof Result) {
+                return $recovered;
+            }
             if ($recovered === null) {
                 return $this->recordUnreadable(
                     $mediaFileId,
@@ -2327,6 +2331,9 @@ class MediaInfoService
             $record = $createResult->getValue();
             $record = $record->withParseSpeed($parseSpeed);
             $record = $this->resolveRecordWithFallback($record, $filePath, $mediaFileId, $sourceMtime, $sourceSize);
+            if ($record instanceof Result) {
+                return $record;
+            }
             if ($record->describesNoContent()) {
                 return $this->recordUnreadable(
                     $mediaFileId,
@@ -3038,7 +3045,7 @@ class MediaInfoService
         $generateResult = $this->generateMediaInfoJson($mediaFileId, $filePath, MediaInfoParseSpeed::detailed());
         $readSeconds = $this->monotonicClock->now() - $readStartedAt;
         if ($generateResult->isFailure()) {
-            return $this->detailedReadFailure($general, $filePath, $generateResult, $readSeconds, !$this->execCommand->timedOut());
+            return $this->detailedReadFailure($general, $filePath, $generateResult, $readSeconds, !$this->execCommand->timedOut() || WorkStops::in($generateResult) !== null);
         }
 
         return $this->storeDetailedRead($mediaFileId, $general, $filePath, $generateResult->getValue(), $sourceSize, $sourceMtime);
@@ -3198,7 +3205,7 @@ class MediaInfoService
      * which logs it and counts it as a failure.
      *
      * @param MediaInfoRecord $record The parsed mediainfo record.
-     * @return MediaInfoRecord
+     * @return MediaInfoRecord|Result<never> A failure when a task's time limit ended ffprobe's read.
      */
     private function resolveRecordWithFallback(
         MediaInfoRecord $record,
@@ -3206,7 +3213,7 @@ class MediaInfoService
         int $mediaFileId,
         int $sourceMtime,
         int $sourceSize,
-    ): MediaInfoRecord {
+    ): MediaInfoRecord|Result {
         if (!$record->describesNoContent()) {
             return $record;
         }
@@ -3222,6 +3229,9 @@ class MediaInfoService
             $recovered = $probeResult->getValue();
 
             return $recovered;
+        }
+        if (WorkStops::in($probeResult) !== null) {
+            return $probeResult;
         }
 
         $this->logger->verbose(sprintf(

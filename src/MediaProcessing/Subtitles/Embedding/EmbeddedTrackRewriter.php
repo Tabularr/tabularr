@@ -439,7 +439,7 @@ class EmbeddedTrackRewriter
         }
 
         return Result::commandFailure($step . ' failed: ' . $run->getMessage())
-            ->withCategory(LogCategory::forClass(self::class));
+            ->withCategory(LogCategory::forClass(self::class))->withCause($run);
     }
 
     /**

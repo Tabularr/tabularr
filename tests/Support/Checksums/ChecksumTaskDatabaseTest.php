@@ -58,7 +58,7 @@ abstract class ChecksumTaskDatabaseTest extends LibraryMutationDatabaseTest
      * @param array<string, mixed> $options
      * @return T
      */
-    protected function task(string $class, array $options = [], bool $dryRun = false): AbstractChecksumTask
+    protected function task(string $class, array $options = [], bool $dryRun = false, ?ResultHandler $handler = null): AbstractChecksumTask
     {
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun]));
@@ -68,7 +68,7 @@ abstract class ChecksumTaskDatabaseTest extends LibraryMutationDatabaseTest
         return new $class(
             $config,
             self::createStub(LoggerInterface::class),
-            self::createStub(ResultHandler::class),
+            $handler ?? self::createStub(ResultHandler::class),
             $this->reader ?? new FileChecksumReader(new SettableMonotonicClock()),
             $this->checksums,
             $runOptions,
