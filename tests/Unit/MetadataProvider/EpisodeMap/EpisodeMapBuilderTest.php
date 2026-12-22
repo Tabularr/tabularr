@@ -16,6 +16,7 @@ use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 
@@ -33,7 +34,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     private const array NAMES = ['', 'The Amber Gate', 'Salt and Copper', 'A Quiet Harbor', 'The Winter Orchard', 'Paper Lanterns', 'Landfall'];
 
     /** The key of the map of the series in {@see setUp()} with TMDB's one season, which holds no copy. */
-    private const string PLAIN_KEY = 'e1de3b9eb9e3c61cb47a98feefd7fc9b';
+    private const string PLAIN_KEY = '6521fc40b5af8983967afc5ca69426fb';
 
     protected function setUp(): void
     {
@@ -860,6 +861,64 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE media_files SET filename = 'Some Show - S01E03 - A Quiet Harbor.mkv' WHERE id = 1103");
         $this->rebuild();
         self::assertSame('sure', $this->stored('themoviedb')[103]['state'], 'A copy named as the provider names the episode is no doubt.');
+    }
+
+    /**
+     * 912 9 A-SAMPLE-OVER-FIVE-MINUTES: where the order Tabularr numbers the series by has no match of
+     * the episode, or only a placeholder for its title, a copy is compared with the title of the other
+     * provider's match, because that match is the one the copy can put in doubt. On lab guests 1700 and
+     * 1705 TMDB held no match of Naruto Shippuden S02E01, so its copy was compared with nothing and
+     * TheTVDB's match stayed sure.
+     */
+    #[DataProvider('ordersWithoutTheTitle')]
+    public function testACopyOfAnEpisodeTheNumberingOrderDoesNotTellIsComparedWithTheOtherProvidersTitle(bool $inTmdb, string $tmdbState): void
+    {
+        $this->provider(3, 'themoviedb', array_values(array_filter($this->oneSeason(), static fn(array $episode): bool => $inTmdb || $episode[1] !== 3)));
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec("UPDATE metadataprovider_titles SET tmdb_id = 10 WHERE service = 'themoviedb'");
+        $this->exec("UPDATE metadataprovider_titles SET tvdb_id = 10 WHERE service = 'thetvdb'");
+        $this->exec("UPDATE metadataprovider_entries SET name = 'Episode 3' WHERE service = 'themoviedb' AND provider_id = '3'");
+        $this->exec("UPDATE mediamanager_entries SET title = 'TBA' WHERE media_entry_id = 103");
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E03 - TBA.mkv' WHERE id = 103");
+        $this->merge();
+        self::assertSame([$tmdbState, 'sure'], [$this->stored('themoviedb')[103]['state'], $this->stored('thetvdb')[103]['state']]);
+
+        $this->copy(1103, 103, 'Some Show - S01E03 - Paper Lanterns.mkv');
+        $this->rebuild();
+        self::assertSame('review', $this->stored('thetvdb')[103]['state'], 'TheTVDB names S01E03 A Quiet Harbor, and the copy is named for S01E05.');
+
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E03 - A Quiet Harbor.mkv' WHERE id = 1103");
+        $this->rebuild();
+        self::assertSame('sure', $this->stored('thetvdb')[103]['state'], 'A copy named as TheTVDB names the episode is no doubt.');
+    }
+
+    /**
+     * The title in the order Tabularr numbers the series by comes first, also where that order gets its
+     * matches in the build that judges the copy.
+     */
+    public function testTheNumberingOrdersTitleComesBeforeTheOtherProviders(): void
+    {
+        $this->exec("UPDATE mediamanager_entries SET title = 'TBA' WHERE media_entry_id = 103");
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E03 - TBA.mkv' WHERE id = 103");
+        $this->copy(1103, 103, 'Some Show - S01E03 - Copper Bells.mkv');
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec("UPDATE metadataprovider_titles SET tvdb_id = 10 WHERE service = 'thetvdb'");
+        $this->exec("UPDATE metadataprovider_entries SET name = 'Copper Bells' WHERE provider_id = '3'");
+        $this->merge();
+        self::assertSame('sure', $this->stored('thetvdb')[103]['state'], 'Alone, TheTVDB numbers the series, and the copy is named as it names the episode.');
+
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->exec("UPDATE metadataprovider_titles SET tmdb_id = 10 WHERE service = 'themoviedb'");
+        $this->rebuild();
+
+        self::assertSame(['review', 'review'], [$this->stored('themoviedb')[103]['state'], $this->stored('thetvdb')[103]['state']], 'TMDB numbers the series now, and names the episode A Quiet Harbor.');
+    }
+
+    /** @return iterable<string, array{bool, string}> Whether TMDB has the episode, and the state of its match. */
+    public static function ordersWithoutTheTitle(): iterable
+    {
+        yield 'no match' => [false, 'none'];
+        yield 'a placeholder for a title' => [true, 'sure'];
     }
 
     /**

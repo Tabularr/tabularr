@@ -6,10 +6,16 @@ namespace Tests\Unit\Tasks\Batch\Processors;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Core\Exceptions\FileNotFoundException;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\FileStop;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Models\FileReplacement;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\ProcessState;
@@ -17,6 +23,7 @@ use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\History\JobListedFileRepository;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\TaskDeadline;
@@ -93,7 +100,7 @@ final class BatchTimeLimitsTest extends TestCase
             $calls++;
             if ($calls === 1) {
                 $clock->advance(5);
-                return Result::commandFailure('child stopped');
+                return Result::commandFailure('child stopped')->withFailureReason(FileStop::TimeLimit);
             }
             return Result::successWithObject(ProcessOutcome::evaluated());
         });
@@ -135,7 +142,7 @@ final class BatchTimeLimitsTest extends TestCase
         $task = $this->task(static function () use ($clock, &$calls): Result {
             $calls++;
             $clock->advance(5);
-            return Result::commandFailure('child stopped');
+            return Result::commandFailure('child stopped')->withFailureReason(RunStop::TimeLimit);
         });
         $files = [new TaskRunFile('/one.mkv'), new TaskRunFile('/two.mkv'), new TaskRunFile('/three.mkv')];
         foreach ([array_slice($files, 0, 2), array_slice($files, 2)] as $items) {
@@ -163,64 +170,110 @@ final class BatchTimeLimitsTest extends TestCase
             $state->incrementTotalSkipped();
             $state->incrementTotalSkippedRunTimeLimit();
         }
-        $state->markRunTimeLimitReached(5);
+        $state->markRunTimeLimitReached(5, false);
         $summary = TaskRunSummary::fromProcessState($state);
         self::assertSame($summary->total, $summary->evaluated + $summary->failed + $summary->skipped);
         self::assertSame(3, $summary->notReached);
         self::assertSame(JobLifecycle::Failed, $summary->terminalLifecycle());
-        self::assertSame('Stopped after 5 seconds, the time limit per run, with 0 of 3 files gone through.', $summary->terminalMessage());
+        self::assertSame('Stopped after 5 seconds, the time limit per run, before any file was modified.', $summary->terminalMessage());
         $state->reset();
         self::assertSame(0, $state->getRunTimeLimitReachedSeconds());
         self::assertSame(0, $state->getTotalSkippedRunTimeLimit());
     }
 
     /**
-     * A file whose work the run limit stopped is logged at Info, as a file the limit left unreached
-     * is, because an Error makes an Events page row for a stop the limit asked for. A failure with
-     * time left, a file the per-file limit stopped, and a file in work when Stop was asked keep
-     * their own level and their failed result.
+     * The failure itself says what stopped the work, and the clock decides nothing. A file the run
+     * limit or a Stop ended is logged at Info, because an Error makes an Events page row for a stop
+     * the limit or a person asked for. Every other failure keeps its level, its failed result, and its
+     * own cause, even when a limit passed before it.
+     *
+     * @return iterable<string, array{?WorkStop, LogLevel, ?string}>
      */
-    public function testOnlyAFileTheRunLimitStoppedIsLoggedAtInfo(): void
+    public static function endings(): iterable
     {
-        $cases = [
-            'run limit' => [5, 100, null, true],
-            'time left' => [100, 100, null, false],
-            'file limit' => [100, 5, null, false],
-            'stop asked' => [100, 100, true, false],
-        ];
-        foreach ($cases as $name => [$runLimit, $fileLimit, $stop, $stoppedAtTheLimit]) {
+        yield 'the run limit stopped the work' => [RunStop::TimeLimit, LogLevel::Info, 'Stopped at the time limit per run'];
+        yield 'a Stop ended the work' => [RunStop::Stop, LogLevel::Info, null];
+        yield 'the file limit stopped the work' => [FileStop::TimeLimit, LogLevel::Error, 'Stopped after 5 seconds, the time limit per file.'];
+        yield 'the file failed for its own cause' => [null, LogLevel::Error, 'The new file is not what was expected'];
+    }
+
+    #[DataProvider('endings')]
+    public function testAFileReadsWhatEndedItsWorkWhateverTheClockSays(?WorkStop $stop, LogLevel $level, ?string $summary): void
+    {
+        foreach (['no limit passed' => [100, 100], 'the run limit passed' => [5, 100], 'the file limit passed' => [100, 5]] as $name => [$runLimit, $fileLimit]) {
+            if ($stop === FileStop::TimeLimit && $fileLimit !== 5) {
+                continue;
+            }
             $clock = new SettableMonotonicClock();
-            $stored = false;
-            $deadline = $stop === null ? new TaskDeadline($clock) : $this->deadlineOfAJob($clock, static function () use (&$stored): bool {
-                return $stored;
-            });
+            $deadline = new TaskDeadline($clock);
             $deadline->beginBatchRun($runLimit, $fileLimit);
             $levels = [];
             $handler = self::createStub(ResultHandler::class);
             $handler->method('log')->willReturnCallback(static function (Result $result) use (&$levels): void {
                 $levels[] = $result->getLogLevel();
             });
-            $task = $this->task(static function () use ($clock, &$stored, $stop): Result {
+            $task = $this->task(static function () use ($clock, $stop): Result {
                 $clock->advance(5);
-                $stored = $stop === true;
 
-                return Result::fileSystemFailure('Could not read the file\'s checksum')
-                    ->withCause(Result::runtimeFailure('The checksum read stopped before the end of the file', LogLevel::Notice));
+                return Result::commandFailure('The new file is not what was expected')
+                    ->withCause(WorkStops::mark(Result::commandFailure('the cause'), $stop));
             }, handler: $handler);
             $file = new TaskRunFile('/one.mkv');
             $batch = new BatchContext([$file]);
             $batch->setDeadline($deadline);
-            $deadline->stopAsked();
 
             $task->processBatch($batch);
 
             $outcome = $batch->getOutcome($file);
-            self::assertNotNull($outcome, $name);
-            self::assertSame([$stoppedAtTheLimit ? LogLevel::Info : LogLevel::Error], $levels, $name);
-            self::assertSame($stoppedAtTheLimit, $outcome->isSkipped(), $name);
-            self::assertSame(!$stoppedAtTheLimit, $outcome->isFailed(), $name);
-            self::assertSame($stoppedAtTheLimit, $outcome->report?->summary === FileReport::REASON_RUN_TIME_LIMIT_STOPPED, $name);
+            self::assertSame([$level], $levels, $name);
+            self::assertSame($stop === RunStop::Stop, $batch->isNotReached($file), $name . ': the sweep names a file a Stop ended as canceled while the run worked on it');
+            self::assertSame($summary, $outcome?->report?->summary, $name);
+            self::assertSame($level === LogLevel::Error, $outcome?->isFailed() ?? false, $name);
+            self::assertSame($stop === RunStop::TimeLimit, $deadline->runLimitApplied(), $name);
         }
+    }
+
+    /** An exception is never a stop, so its file fails with the exception's own message. */
+    public function testAnExceptionAfterALimitKeepsItsCause(): void
+    {
+        foreach ([[5, 100], [100, 5]] as [$runLimit, $fileLimit]) {
+            $clock = new SettableMonotonicClock();
+            $deadline = new TaskDeadline($clock);
+            $deadline->beginBatchRun($runLimit, $fileLimit);
+            $task = $this->task(static function () use ($clock): Result {
+                $clock->advance(5);
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a library that throws)
+                throw new FileNotFoundException('File does not exist.');
+            });
+            $file = new TaskRunFile('/one.mkv');
+            $batch = new BatchContext([$file]);
+            $batch->setDeadline($deadline);
+
+            $task->processBatch($batch);
+
+            self::assertTrue($batch->getOutcome($file)?->isFailed());
+            self::assertSame('File does not exist.', $batch->getOutcome($file)->report?->summary);
+            self::assertFalse($deadline->runLimitApplied());
+        }
+    }
+
+    /** A file an earlier step replaced on disk keeps an outcome, so the new file is still recorded. */
+    public function testAStopAfterAStepReplacedTheFileKeepsAnOutcome(): void
+    {
+        $file = new TaskRunFile('/one.avi');
+        $task = $this->task(static function (TaskRunFile $file): Result {
+            self::assertTrue($file->recordReplacement(new FileReplacement('/one.avi', '/one.mkv', '/trash/one.avi', true))->isSuccess());
+
+            return Result::commandFailure('stopped', LogLevel::Info)->withFailureReason(RunStop::Stop);
+        });
+        $batch = new BatchContext([$file]);
+        $batch->setDeadline(new TaskDeadline(new SettableMonotonicClock()));
+
+        $task->processBatch($batch);
+
+        self::assertFalse($batch->isNotReached($file));
+        self::assertTrue($batch->getOutcome($file)?->isSkipped());
+        self::assertSame(JobListedFileRepository::CANCELED_WHILE_WORKING_REASON, $batch->getOutcome($file)->report?->summary);
     }
 
     public function testSkippedFilesDoNotAddDelays(): void

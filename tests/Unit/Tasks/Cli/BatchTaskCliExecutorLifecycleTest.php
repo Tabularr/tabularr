@@ -201,7 +201,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
         yield 'a failed file' => [new TaskRunSummary(1, 0, 1, 0, 0), '1 of 1 file failed.'];
         yield 'the time limit' => [
             new TaskRunSummary(7, 4, 0, 3, 3, runTimeLimitReachedSeconds: 60),
-            'Stopped after 1 minute, the time limit per run, with 7 of 7 files gone through, 4 checked.',
+            'Stopped after 1 minute, the time limit per run, after going through 7 of 7 files, and 3 files were modified.',
         ];
     }
 

@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\MonotonicClock;
 
@@ -51,7 +52,8 @@ final class FileChecksumReader
     /**
      * Reads the whole file at `$path` and gives its checksum, with the size and modified time it
      * had when the read began. A file that something wrote to during the read gives a reading
-     * that says so. A file that cannot be opened or read, and a read that was told to stop, fail.
+     * that says so. A file that cannot be opened or read fails, and so does a read that was told to
+     * stop, whose failure names what stopped it.
      *
      * @return Result<ChecksumReading>
      */
@@ -75,8 +77,9 @@ final class FileChecksumReader
             $startedAt = $this->clock->now();
             $reportedAt = null;
             while (!feof($handle)) {
-                if (($limits->stop)()) {
-                    return Result::runtimeFailure('The checksum read stopped before the end of the file', LogLevel::Notice)->withCategory($category);
+                $stop = ($limits->stop)();
+                if ($stop !== null) {
+                    return WorkStops::mark(Result::runtimeFailure('The checksum read stopped before the end of the file'), $stop)->withCategory($category);
                 }
                 $piece = fread($handle, SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES);
                 if ($piece === false) {
@@ -149,7 +152,7 @@ final class FileChecksumReader
         }
         $due = $startedAt + $read / $limits->bytesPerSecond;
         while (($wait = $due - $this->clock->now()) > 0) {
-            if (($limits->stop)()) {
+            if (($limits->stop)() !== null) {
                 return;
             }
             ($this->sleep)(min(self::MAX_PAUSE_MICROSECONDS, (int) ceil($wait * 1_000_000)));

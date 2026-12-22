@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Tasks\Jobs\TaskQueueRepository;
 
 /**
@@ -50,15 +51,16 @@ final class FileMutationClaim
      *
      * Returns success once every one is claimed, or a failure when one stays claimed by a live
      * worker past the timeout, so the caller records the file as errored rather than
-     * editing it under contention.
+     * editing it under contention. A wait the time limit cut short says so on its failure.
      *
      * @param list<string> $alongPaths Other files the change moves with this one.
      * @return Result<null>
      */
     public function acquire(int $mediaFileId, ?string $filePath, int $timeoutSeconds, array $alongPaths = []): Result
     {
-        $seconds = min(max(0, $timeoutSeconds), $this->taskDeadline->secondsLeft() ?? INF);
-        $deadline = hrtime(true) / 1_000_000_000 + $seconds;
+        $secondsLeft = $this->taskDeadline->secondsLeft() ?? INF;
+        $stop = $secondsLeft < max(0, $timeoutSeconds) ? $this->taskDeadline->nextStop() : null;
+        $deadline = hrtime(true) / 1_000_000_000 + min(max(0, $timeoutSeconds), $secondsLeft);
 
         while (true) {
             $result = $this->taskQueueRepository->tryClaimFileForProcessing($this->jobId, $mediaFileId, $filePath, $alongPaths);
@@ -72,10 +74,10 @@ final class FileMutationClaim
             if (hrtime(true) / 1_000_000_000 >= $deadline) {
                 // The first line is the cause the task monitor groups failures by, so the
                 // file's identity goes on the second.
-                return Result::runtimeFailure(
-                    'Another task kept the file locked for ' . $timeoutSeconds . " s\n"
-                    . ($mediaFileId > 0 ? 'media_file_id ' . $mediaFileId : LogText::path((string) $filePath)),
-                )->withCategory(LogCategory::forClass(self::class));
+                return WorkStops::mark(Result::runtimeFailure(
+                    ($stop === null ? 'Another task kept the file locked for ' . $timeoutSeconds . ' s' : 'The time limit passed while another task kept the file locked')
+                    . "\n" . ($mediaFileId > 0 ? 'media_file_id ' . $mediaFileId : LogText::path((string) $filePath)),
+                )->withCategory(LogCategory::forClass(self::class)), $stop);
             }
             usleep((int) min($this->pollIntervalMicros, max(0.0, ($deadline - hrtime(true) / 1_000_000_000) * 1_000_000)));
         }
@@ -128,7 +130,7 @@ final class FileMutationClaim
             if (hrtime(true) / 1_000_000_000 >= $deadline) {
                 $this->releaseFolder($held);
 
-                return Result::successWithObject(FolderClaim::keptBy($wanted[0], $timeoutSeconds), 'Another run has ' . LogText::path($wanted[0]) . ' in work.', LogLevel::Debug)
+                return Result::successWithObject(FolderClaim::keptBy($wanted[0], (int) round($seconds)), 'Another run has ' . LogText::path($wanted[0]) . ' in work.', LogLevel::Debug)
                     ->withCategory(LogCategory::forClass(self::class));
             }
             usleep((int) min($this->pollIntervalMicros, max(0.0, ($deadline - hrtime(true) / 1_000_000_000) * 1_000_000)));

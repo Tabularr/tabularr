@@ -8,6 +8,7 @@ use App\Core\Utils\CountFormatter;
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\StoppedRunLine;
 use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
@@ -497,12 +498,8 @@ final class TaskResultPresenter
     /**
      * What a canceled run did before it stopped, as the line under its task's name says it, such
      * as "Canceled after going through 40 files, and 3 files were modified." or "Canceled before
-     * any file was modified.", or '' for a system task, which counts no files. A task that changes
-     * files counts its changes, or in a dry run the files it found that would change, in its own
-     * noun and change verb. A finder or an inspection counts the files it checked, because what it
-     * found is no change. The line counts the files the run went through, the skipped ones too,
-     * where they are more than what it counts, because a run that skipped every file it went
-     * through still went through them.
+     * any file was modified.", or '' for a system task, which counts no files. {@see StoppedRunLine}
+     * words it, as it words the line of a run its time limit stopped.
      */
     public function canceledSentence(TaskJob $job, TaskResultProfile $profile, TaskResultWording $wording): string
     {
@@ -511,57 +508,17 @@ final class TaskResultPresenter
         }
         [$job, $unitWording] = self::inReportedUnits($job, $profile, $wording, 0, null);
         $wording = $unitWording ?? $wording;
-        $goneThrough = max(0, $job->resultEvaluated) + max(0, $job->resultFailed) + max(0, $job->resultSkipped);
-        if ($profile === TaskResultProfile::Finder || $profile === TaskResultProfile::Inspection) {
-            $checked = max(0, $job->resultEvaluated) + max(0, $job->resultFailed);
-
-            return self::canceledAfter(
-                $goneThrough,
-                $checked,
-                $wording,
-                'before any ' . $wording->unit->noun() . ' was ' . $wording->processed,
-                $wording->items($checked) . ' ' . ($checked === 1 ? 'was' : 'were') . ' ' . $wording->processed,
-            );
-        }
         $dryRun = $job->isDryRun();
-        $count = max(0, $dryRun ? $job->resultWouldChange : $job->resultChanged);
-        $one = $wording->noun !== '' ? $wording->noun : $wording->unit->noun();
-        $counted = $wording->counted($this->n($count), $count);
-        if ($counted === '') {
-            $counted = $wording->items($count);
-        }
-        if ($dryRun) {
-            return self::canceledAfter(
-                $goneThrough,
-                $count,
-                $wording,
-                'before it found any ' . $one . ' that would be ' . $wording->changed,
-                'it found ' . $counted . ' that would be ' . $wording->changed,
-            );
-        }
 
-        return self::canceledAfter(
-            $goneThrough,
-            $count,
+        return StoppedRunLine::of(
+            $profile,
             $wording,
-            'before any ' . $one . ' was ' . $wording->changed,
-            $counted . ' ' . ($count === 1 ? 'was' : 'were') . ' ' . $wording->changed,
-        );
-    }
-
-    /**
-     * The canceled line from what the run did, `$did` such as "3 files were modified", or `$none`
-     * when it did nothing, led by how many files it went through where those are more than what
-     * it did: "Canceled after going through 40 files, and 3 files were modified."
-     */
-    private static function canceledAfter(int $goneThrough, int $count, TaskResultWording $wording, string $none, string $did): string
-    {
-        if ($goneThrough <= $count) {
-            return 'Canceled ' . ($count === 0 ? $none : 'after ' . $did) . '.';
-        }
-        $after = 'Canceled after going through ' . $wording->items($goneThrough);
-
-        return $count === 0 ? $after . ', ' . $none . '.' : $after . ', and ' . $did . '.';
+            $job->resultEvaluated,
+            $job->resultFailed,
+            $job->resultSkipped,
+            $dryRun ? $job->resultWouldChange : $job->resultChanged,
+            $dryRun,
+        )->canceled();
     }
 
     /**

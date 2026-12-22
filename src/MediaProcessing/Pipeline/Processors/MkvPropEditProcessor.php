@@ -295,7 +295,7 @@ class MkvPropEditProcessor
             $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
             $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
             if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
-                return Result::commandFailure('Applying track properties failed: ' . $execResult->getMessage());
+                return Result::commandFailure('Applying track properties failed: ' . $execResult->getMessage())->withCause($execResult);
             }
         }
 

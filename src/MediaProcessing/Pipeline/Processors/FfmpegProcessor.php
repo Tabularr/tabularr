@@ -619,7 +619,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Adding the audio tracks failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Adding the audio tracks failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
         if ($unread !== null) {
@@ -779,7 +779,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
                 return Result::commandFailure('The truncation check did not finish: ' . $execResult->getMessage())->withCause($execResult);
             }
             if (!$this->execCommand->programRan()) {
-                return Result::commandFailure('FFmpeg could not run the truncation check: ' . $execResult->getMessage());
+                return Result::commandFailure('FFmpeg could not run the truncation check: ' . $execResult->getMessage())->withCause($execResult);
             }
 
             // CommandRunner merges stderr into its output, so these are FFmpeg's own lines.
@@ -1006,7 +1006,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $mediainfoResult = $this->loadMediaInfoForCommandPlanning($taskRunFile->getRealPath())
             ->log($this->resultHandler, __METHOD__);
         if ($mediainfoResult->isFailure()) {
-            return Result::invalidMetadataFailure('Failed to load MediaInfo for MP4 remux planning: ' . $mediainfoResult->getMessage());
+            return Result::invalidMetadataFailure('Failed to load MediaInfo for MP4 remux planning: ' . $mediainfoResult->getMessage())->withCause($mediainfoResult);
         }
 
         /** @var array{media: array{track: array<int, array<string, mixed>>}} $mediaInfoData */
@@ -1061,7 +1061,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             maxOutputBytes: SettingsRegistry::MEDIAINFO_OUTPUT_MAX_BYTES,
         )->log($this->resultHandler, __METHOD__);
         if ($execResult->isFailure()) {
-            return Result::invalidMetadataFailure('Unable to load MediaInfo JSON for remux planning: ' . $execResult->getMessage());
+            return Result::invalidMetadataFailure('Unable to load MediaInfo JSON for remux planning: ' . $execResult->getMessage())->withCause($execResult);
         }
 
         $jsonData = Json::decodeValue($this->execCommand->output(), $jsonError, true, 512, JSON_BIGINT_AS_STRING);

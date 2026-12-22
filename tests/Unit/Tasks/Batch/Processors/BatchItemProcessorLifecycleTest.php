@@ -263,6 +263,18 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         self::assertSame([], array_filter($this->events, static fn(array $event): bool => $event[0] === 'claim'));
     }
 
+    /** A file a Stop ended while it was in work gets no result of its own, so the run's log keeps why. */
+    public function testAFileAStopEndedKeepsItsLinesInTheRunsLog(): void
+    {
+        $processor = $this->processor('stopped');
+
+        $processor->processBatchPaths([__FILE__], BatchMode::SINGLE, 'one path');
+        $processor->flushDeferredResolutions();
+
+        self::assertSame([0, 0, 0, 0, 0, 0], $this->counts());
+        self::assertStringContainsString('The read was stopped', (string) $this->capture?->flushJobLogBuffer());
+    }
+
     /** The run's log names a settled path and what became of it, and says nothing of one that was right. */
     public function testASettledPathHasItsLineInTheRunsLog(): void
     {
@@ -640,6 +652,11 @@ final class LifecycleFixtureProcessor extends AbstractBatchProcessor
         }
         if ($this->kind === 'failure') {
             return Result::runtimeFailure('Item refused');
+        }
+        if ($this->kind === 'stopped') {
+            $taskRunFile->setItemDataValue('__file_log', "The read was stopped\n");
+
+            return Result::runtimeFailure('The read was stopped')->withFailureReason(\App\Core\Models\RunStop::Stop);
         }
         $outcome = match ($this->kind) {
             'changed', 'changedAtOnce' => ProcessOutcome::changed(needsUpdate: true),

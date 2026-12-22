@@ -146,6 +146,7 @@ final class RunInfoRecordNamesTest extends TestCase
     /**
      * A trash copy reads as its file name in the trash, a calibration run as "Run #N", and an option
      * that holds a JSON list as how many it holds, so a person never reads a copy id or the JSON.
+     * A copy or a run that is gone reads as such.
      */
     public function testACopyARunAndTheJsonListsReadAsANameAndACount(): void
     {
@@ -155,7 +156,9 @@ final class RunInfoRecordNamesTest extends TestCase
 
         self::assertSame(['restore_copy_id' => ['Naruto - S01E01.mkv']], $this->names->of(self::schema(\App\Tasks\System\BackupCopyRestoreSystemTask::class), ['restore_copy_id' => 7]));
         self::assertSame(['restore_copy_id' => ['Removed Record']], $this->names->of(self::schema(\App\Tasks\System\BackupCopyRestoreSystemTask::class), ['restore_copy_id' => 8]));
+        self::assertTrue($this->db->exec("INSERT INTO runtime.metadataprovider_calibration_runs (id, provider, level, scope, styles_json, state, started_at) VALUES (12, 'tmdb', 'full', 'all', '[]', 'finished', 'n')"), $this->db->lastErrorMsg());
         self::assertSame(['rescore_run' => ['Run #12']], $this->names->of(self::schema(\App\Tasks\System\MatcherCalibrationSystemTask::class), ['rescore_run' => 12]));
+        self::assertSame(['rescore_run' => ['Removed Record']], $this->names->of(self::schema(\App\Tasks\System\MatcherCalibrationSystemTask::class), ['rescore_run' => 13]));
         self::assertSame(['upgrades_json' => ['2 replaced files']], $this->names->of(self::schema(\App\Tasks\System\CleanUpAfterUpgradesSystemTask::class), ['upgrades_json' => $upgrades]));
         self::assertSame(['trash_selection' => ['3 rows']], $this->names->of(self::schema(\App\Tasks\System\TrashEmptySystemTask::class), ['trash_selection' => '["file:4","copy:7","copy:9"]']));
         self::assertSame(['trash_selection' => ['1 row']], $this->names->of(self::schema(\App\Tasks\System\TrashEmptySystemTask::class), ['trash_selection' => '["file:4"]']));
@@ -180,6 +183,11 @@ final class RunInfoRecordNamesTest extends TestCase
         self::assertSame(['scope' => ['Removed Folder']], $this->names->of($schema, ['scope' => 'path:4']));
         self::assertSame(['scope' => ['Removed Folder']], $this->names->of($schema, ['scope' => 'path:99']));
         self::assertSame(['scope' => ['everything']], $this->names->of($schema, ['scope' => 'everything']));
+        // The task reads the scope in lower case and without the spaces around it, so a typed one reads as what it runs.
+        self::assertSame(['scope' => ['Every Movie and Series']], $this->names->of($schema, ['scope' => ' ALL ']));
+        self::assertSame(['scope' => ['A Sample of Titles']], $this->names->of($schema, ['scope' => 'Sample']));
+        self::assertSame(['scope' => ['/media/TV Shows']], $this->names->of($schema, ['scope' => 'PATH:3']));
+        self::assertSame(['scope' => ['Everything']], $this->names->of($schema, ['scope' => 'Everything']));
     }
 
     /** Every option that holds the ids of titles or files of this installation says which, so Run info names them. */

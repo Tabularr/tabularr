@@ -137,7 +137,7 @@ final class AbstractBatchProcessorMutatesFilesTest extends TestCase
         $task->afterClaim = static function () use ($clock, &$calls): Result {
             if (++$calls === 1) {
                 $clock->advance(5);
-                return Result::commandFailure('stopped');
+                return Result::commandFailure('stopped')->withFailureReason(\App\Core\Models\FileStop::TimeLimit);
             }
             return Result::successWithObject(ProcessOutcome::evaluated());
         };
