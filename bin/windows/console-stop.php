@@ -79,25 +79,37 @@ try {
 function console_stop_family(FFI $kernel32, int $pid): array
 {
     $parentOf = [];
+    // @phpstan-ignore method.notFound (bound dynamically by the cdef above)
     $snapshot = $kernel32->CreateToolhelp32Snapshot(0x2, 0);
     $entry = $kernel32->new('PROCESSENTRY32');
+    // @phpstan-ignore property.notFound (a struct FFI\CData exposes its fields)
     $entry->dwSize = FFI::sizeof($entry);
+    // @phpstan-ignore method.notFound (bound dynamically by the cdef above)
     $more = $kernel32->Process32First($snapshot, FFI::addr($entry));
     while ($more !== 0) {
-        $parentOf[(int) $entry->th32ProcessID] = (int) $entry->th32ParentProcessID;
+        // @phpstan-ignore property.notFound (a struct FFI\CData exposes its fields)
+        $child = $entry->th32ProcessID;
+        // @phpstan-ignore property.notFound (a struct FFI\CData exposes its fields)
+        $parent = $entry->th32ParentProcessID;
+        if (is_int($child) && is_int($parent)) {
+            $parentOf[$child] = $parent;
+        }
+        // @phpstan-ignore method.notFound (bound dynamically by the cdef above)
         $more = $kernel32->Process32Next($snapshot, FFI::addr($entry));
     }
+    // @phpstan-ignore method.notFound (bound dynamically by the cdef above)
     $kernel32->CloseHandle($snapshot);
 
+    $starter = $parentOf[$pid] ?? 0;
     $family = [$pid => true];
-    if (($parentOf[$pid] ?? 0) > 0) {
-        $family[$parentOf[$pid]] = true;
+    if ($starter > 0) {
+        $family[$starter] = true;
     }
     $grew = true;
     while ($grew) {
         $grew = false;
         foreach ($parentOf as $child => $parent) {
-            if (!isset($family[$child]) && $parent !== ($parentOf[$pid] ?? 0) && isset($family[$parent])) {
+            if (!isset($family[$child]) && $parent !== $starter && isset($family[$parent])) {
                 $family[$child] = true;
                 $grew = true;
             }
@@ -107,31 +119,38 @@ function console_stop_family(FFI $kernel32, int $pid): array
     return $family;
 }
 
-$family = console_stop_family($kernel32, $pid);
-$family[getmypid()] = true;
-
-$kernel32->FreeConsole();
-if ($kernel32->AttachConsole($pid) === 0) {
-    exit(2);
-}
-
 /** Leaves the console it attached to and ends this process with `$code`. */
 function console_stop_end(FFI $kernel32, int $code): never
 {
+    // @phpstan-ignore method.notFound (bound dynamically by the cdef above)
     $kernel32->FreeConsole();
+    // @phpstan-ignore method.notFound, method.notFound (bound dynamically by the cdef above)
     $kernel32->TerminateProcess($kernel32->GetCurrentProcess(), $code);
     exit($code);
 }
 
+$family = console_stop_family($kernel32, $pid);
+$family[getmypid()] = true;
+
+// @phpstan-ignore method.notFound (bound dynamically by the cdef above)
+$kernel32->FreeConsole();
+// @phpstan-ignore method.notFound (bound dynamically by the cdef above)
+if ($kernel32->AttachConsole($pid) === 0) {
+    exit(2);
+}
+
 $attached = $kernel32->new('unsigned long[64]');
+// @phpstan-ignore method.notFound (bound dynamically by the cdef above)
 $count = $kernel32->GetConsoleProcessList($attached, 64);
-$shared = $count < 1 || $count > 64;
-for ($i = 0; $i < $count && !$shared; $i++) {
-    $shared = !isset($family[(int) $attached[$i]]);
+$shared = !is_int($count) || $count < 1 || $count > 64;
+for ($i = 0; !$shared && $i < $count; $i++) {
+    $member = $attached[$i];
+    $shared = !is_int($member) || !isset($family[$member]);
 }
 if ($shared) {
     console_stop_end($kernel32, 5);
 }
 // CTRL_BREAK_EVENT to every process of the console, which holds only the family read above.
+// @phpstan-ignore method.notFound (bound dynamically by the cdef above)
 $sent = $kernel32->GenerateConsoleCtrlEvent(1, 0) !== 0;
 console_stop_end($kernel32, $sent ? 0 : 3);

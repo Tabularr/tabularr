@@ -102,7 +102,9 @@ final class BatchProgressBridgeSignalTest extends TestCase
             PHP;
         $process = new \Symfony\Component\Process\Process([PHP_BINARY, '-r', $code]);
         self::assertSame(130, $process->run(), 'A Ctrl+C would end the run with no handler. ' . $process->getErrorOutput());
-        [$signals, $info] = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $answer = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($answer);
+        [$signals, $info] = $answer;
         self::assertSame([], $signals, 'The console handler takes the place of the signal handlers.');
         self::assertIsArray($info);
         self::assertSame([
