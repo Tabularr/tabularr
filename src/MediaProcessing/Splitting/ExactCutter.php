@@ -19,6 +19,7 @@ use App\Core\Process\ToolPathResolver;
 use App\Core\Process\UnreadInput;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Formats\VideoContainers;
@@ -575,10 +576,10 @@ class ExactCutter
         }
 
         return Result::commandFailure(sprintf(
-            '%s: FFmpeg re-encoded %s in place of the %d frames from %.3F to %.3F seconds',
+            '%s: FFmpeg re-encoded %s in place of the %s from %.3F to %.3F seconds',
             $failure,
             $times === [] ? 'no frame it named' : sprintf('frames from %.3F to %.3F seconds', $times[0], $times[count($times) - 1]),
-            $frames,
+            CountFormatter::withNoun($frames, 'frame', 'frames'),
             $from,
             $until,
         ));
