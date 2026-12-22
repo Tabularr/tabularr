@@ -103,6 +103,7 @@ use App\Tasks\TrackEdit\TrackSnapshot;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    searchTerms: ['downmix', '2.0', 'transcode'],
 )]
 class AddStereoAacTrack extends AbstractAddAudioTrackTask
 {

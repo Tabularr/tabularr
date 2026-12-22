@@ -24,8 +24,8 @@ final class TaskChoiceOptionsTest extends TestCase
         ]);
 
         self::assertSame([
-            'a1' => ['label' => 'Remux', 'category' => 'convert', 'icon' => 'fa-solid fa-shuffle', 'description' => 'Video files are remuxed.'],
-            'b2' => ['label' => 'Odd Task', 'category' => 'convert', 'icon' => Icon::TaskFallback->classes(), 'description' => ''],
+            'a1' => ['label' => 'Remux', 'category' => 'convert', 'icon' => 'fa-solid fa-shuffle', 'description' => 'Video files are remuxed.', 'search' => ''],
+            'b2' => ['label' => 'Odd Task', 'category' => 'convert', 'icon' => Icon::TaskFallback->classes(), 'description' => '', 'search' => ''],
         ], $tasks);
     }
 
@@ -43,8 +43,8 @@ final class TaskChoiceOptionsTest extends TestCase
         ]);
         self::assertStringStartsWith('Remux files', $kinds[0]['line']);
         self::assertSame([
-            ['value' => 'c1', 'label' => 'Convert to MKV', 'note' => '', 'logo' => '', 'icon' => 'fa-solid fa-file-video', 'description' => 'Three.'],
-            ['value' => 'c2', 'label' => 'remux', 'note' => '', 'logo' => '', 'icon' => 'fa-solid fa-shuffle', 'description' => 'Two.'],
+            ['value' => 'c1', 'label' => 'Convert to MKV', 'note' => '', 'logo' => '', 'icon' => 'fa-solid fa-file-video', 'description' => 'Three.', 'search' => ''],
+            ['value' => 'c2', 'label' => 'remux', 'note' => '', 'logo' => '', 'icon' => 'fa-solid fa-shuffle', 'description' => 'Two.', 'search' => ''],
         ], $kinds[0]['services']);
     }
 

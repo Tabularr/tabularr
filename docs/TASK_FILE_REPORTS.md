@@ -90,7 +90,7 @@ each, and the wording rule.
   `SubtitleOutput`: its place among the video's subtitle tracks, counted from 0 as ffmpeg's
   `0:s:N` counts it, the name the monitor shows, the text format it holds, and the place and
   format of the track that holds the text it was made from, where one does. That track stands
-  beside it in the same video, as Add SRT Track from ASS or VTT keeps the ASS track, or, for a
+  beside it in the same video, as Add SRT Tracks from ASS or VTT Subtitles keeps the ASS track, or, for a
   track the run rewrote in its place, at the same place in the video the run read, which
   `before_in_source` marks. A track read from an image-based track or a blank track has no text
   before it. Every mux that writes subtitle tracks records them on the run's file as

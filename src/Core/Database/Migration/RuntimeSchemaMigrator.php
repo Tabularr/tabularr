@@ -35,6 +35,7 @@ use App\Core\Database\Migration\RuntimeSteps\R125OwedWorkFromRuntimeIntoTheLedge
 use App\Core\Database\Migration\RuntimeSteps\R126GroupListItemRows;
 use App\Core\Database\Migration\RuntimeSteps\R127ConnectionOutages;
 use App\Core\Database\Migration\RuntimeSteps\R128PlexProviderEpisodes;
+use App\Core\Database\Migration\RuntimeSteps\R129SubtitleTaskPairHandles;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
 use App\Core\Database\Migration\RuntimeSteps\R13JobSettings;
 use App\Core\Database\Migration\RuntimeSteps\R14JobFileOutputIds;
@@ -149,7 +150,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 128;
+    public const int SCHEMA_VERSION = 129;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -284,6 +285,7 @@ final class RuntimeSchemaMigrator
             new R126GroupListItemRows(),
             new R127ConnectionOutages(),
             new R128PlexProviderEpisodes(),
+            new R129SubtitleTaskPairHandles(),
         ];
     }
 

@@ -94,6 +94,7 @@ use App\Tasks\Logging\BatchLogPresenter;
     mutatesFiles : false,
     requiredConnections: [ConnectionRole::MediaManager],
     connectionKinds: [MediaKind::Series, MediaKind::Movie],
+    searchTerms: ['CF', 'TRaSH', 'upgrade'],
 )]
 class FindUpgradableFormatScore extends AbstractBatchProcessor implements RunCompletionProcessorInterface
 {

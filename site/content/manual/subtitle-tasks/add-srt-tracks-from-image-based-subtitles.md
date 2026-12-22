@@ -1,18 +1,20 @@
 ---
-title: Add SRT Track from Image-Based Subtitles
-description: Add SRT Track from Image-Based Subtitles reads the PGS, VobSub, and DVB subtitle tracks inside an MKV or MP4 as text and adds each as an SRT track beside it, keeping the image-based track, and the video waits in Staged Files for you to check the new tracks.
+title: Add SRT Tracks from Image-Based Subtitles
+description: Add SRT Tracks from Image-Based Subtitles reads the PGS, VobSub, and DVB subtitle tracks inside an MKV or MP4 as text and adds each as an SRT track beside it, keeping the image-based track, and the video waits in Staged Files for you to check the new tracks.
 order: 26
 covers:
   - task:2cb5ac23
   - src/Tasks/User/Subtitles/AddSrtTrackFromImageBasedSubtitles.php
   - src/Tasks/User/Subtitles/ImageBasedTrackReader.php
+moved_from:
+  - /manual/subtitle-tasks/add-srt-track-from-image-based-subtitles
 help:
   - task:2cb5ac23
 ---
 
 ## When to use it
 
-Reach for it when a video's only subtitles are image-based, the PGS tracks a Blu-ray carries, the VobSub tracks a DVD carries, or the DVB tracks a TV recording carries, and you want a text subtitle inside the video: one a TV plays without making the server transcode the video, and that travels with the video wherever it goes. The image-based track stays in the video beside it. {task:38fe7369} reads the same tracks and writes an SRT file beside the video instead.
+Reach for it when a video's only subtitles are image-based, the PGS tracks a Blu-ray carries, the VobSub tracks a DVD carries, or the DVB tracks a TV recording carries, and you want a text subtitle inside the video: one a TV plays without making the server transcode the video, and that travels with the video wherever it goes. The image-based track stays in the video beside it. {task:fe2ebb3f} puts each SRT track in the place of its image-based track instead, and {task:38fe7369} writes an SRT file beside the video.
 
 ## What it does
 
@@ -37,7 +39,7 @@ The task writes a new copy of the video with the SRT tracks added and leaves the
 
 Each new track takes the language and the flags of the track it was read from, and a title that says so, such as "English (Converted from PGS)" beside a track titled English, or "Converted from VobSub" beside a track with no title. It is not the *Default* track, so a player shows what it showed before.
 
-The task monitor's line says "Added 1 SRT track read from an image-based subtitle", with a line for each new track and how many cues it holds.
+The task monitor's line says "Added 1 SRT track read from an image-based subtitle". A track with a cue Tesseract read no text in, and left out, gets a line such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and the *Cues* column of *Outputs* on the *Staged Files* row counts the cues of each new track.
 
 ### Undo
 
@@ -59,7 +61,7 @@ The copy that waits takes the video's disk space a second time until you accept 
 
 ### Track Languages to Convert
 
-Only image-based subtitle tracks in these languages get an SRT track. Left blank, which is the default, every language Tabularr has a model of is read, and a track in another language is named in the task monitor with the reason.
+Only image-based subtitle tracks in these languages get an SRT track, English by default, as {task:38fe7369} reads them. A track in another language is named in the task monitor with the reason. Clear the field to read every language Tabularr has a model of.
 
 ## What it skips
 
@@ -95,7 +97,6 @@ Subtitle 1  English  PGS  English  Default
 
 ```text title="After, waiting in Staged Files"
 Added 1 SRT track read from an image-based subtitle
-Subtitle 1 became the SRT track English (Converted from PGS), which holds 1,412 cues.
 
 Subtitle 1  English  PGS  English                         Default
 Subtitle 2  English  SRT  English (Converted from PGS)

@@ -1551,14 +1551,17 @@ function accessNoticeHtml(defs) {
 }
 
 /**
- * Whether a task's label, description, or category holds the search, a lowercase text, in the
- * words the reader sees, so a name the description marks is found with the words around it.
+ * Whether a task's label, description, category, or one of its search terms holds the search, a
+ * lowercase text, in the words the reader sees, so a name the description marks is found with the
+ * words around it. A search term is a word the task declares for its search alone, such as OCR,
+ * which the reader never sees.
  * @param {Record<string, unknown>} d
  * @param {string} q
  * @returns {boolean}
  */
 function taskMatchesSearch(d, q) {
-    return [d.label, d.description, d.category].some((text) => plainText(String(text || "")).toLowerCase().includes(q));
+    const terms = Array.isArray(d.search_terms) ? d.search_terms : [];
+    return [d.label, d.description, d.category, ...terms].some((text) => plainText(String(text || "")).toLowerCase().includes(q));
 }
 
 /**

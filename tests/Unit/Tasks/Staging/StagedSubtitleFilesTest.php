@@ -14,7 +14,7 @@ use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\Staging\StagedSubtitleFiles;
-use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
@@ -47,7 +47,7 @@ final class StagedSubtitleFilesTest extends TestCase
         $registry->method('keyFor')->willReturnCallback(static fn(string $class): string => TaskKeys::of($class));
         $repository = self::createStub(StagedOutputRepository::class);
         $repository->method('listWaiting')->willReturn(Result::successWithArray([
-            new StagedOutput(1, 10, TaskKeys::of(ConvertEmbeddedPictureSubtitlesToSrtFiles::class), 41, '/tv/Show/Show.mkv', 3_000_000, 1, [
+            new StagedOutput(1, 10, TaskKeys::of(AddSrtFilesFromImageBasedSubtitles::class), 41, '/tv/Show/Show.mkv', 3_000_000, 1, [
                 new StagedFile(self::OCR, '/tv/Show/Show.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
             ], 1000, '2026-12-01 10:00:00'),
             new StagedOutput(2, 11, TaskKeys::of(CoverBurnedInSubtitles::class), 41, '/tv/Show/Show.mkv', 3_000_000, 1, [

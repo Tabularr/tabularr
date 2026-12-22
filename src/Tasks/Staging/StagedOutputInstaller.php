@@ -199,6 +199,12 @@ class StagedOutputInstaller
      * since the output was staged, that a file took since, or whose file is gone since refuses the
      * whole install before anything moves, and the refusal says which of the three happened.
      *
+     * A new version of the original staged with them, as Convert Image-Based Subtitles to SRT Files
+     * stages the video without the tracks its SRT files were read from, takes the original's place
+     * first, with the original in the trash, so a refusal of the trash or of an original that changed
+     * leaves every file where it was. A file beside it that cannot be placed after that is named in
+     * the failure, and the original stays in the trash, where Restore finds it.
+     *
      * @param list<StagedFile> $files
      * @return Result<ProcessOutcome>
      */
@@ -212,13 +218,30 @@ class StagedOutputInstaller
                 )->withFailureReason($changed[1])->withCategory(LogCategory::forClass(self::class));
             }
         }
+        $replaced = false;
+        foreach ($files as $file) {
+            if ($file->role !== StagedFileRole::Replacement) {
+                continue;
+            }
+            $installed = $this->installReplacement($file, $original)->log($this->resultHandler, __METHOD__);
+            if ($installed->isFailure()) {
+                return Result::fileSystemFailure('The output was not installed, and the original stays where it is. ' . ReaderMessage::of($installed))
+                    ->withCause($installed)->withFailureReason(StagedInstallRefusal::NotMoved)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            $replaced = true;
+        }
         foreach ($files as $file) {
             if ($file->role !== StagedFileRole::Beside) {
                 continue;
             }
             $installed = $this->fileInstaller->installBeside($original, $file->tempPath, $file->finalPath)->log($this->resultHandler, __METHOD__);
             if ($installed->isFailure()) {
-                return Result::fileSystemFailure('The output was not installed, and the original stays where it is. ' . ReaderMessage::of($installed))
+                $where = $replaced
+                    ? 'The new version of the original is in its place, with the original in the trash, and ' . basename($file->finalPath) . ' was not placed beside it. '
+                    : 'The output was not installed, and the original stays where it is. ';
+
+                return Result::fileSystemFailure($where . ReaderMessage::of($installed))
                     ->withCause($installed)->withFailureReason(StagedInstallRefusal::NotMoved)->withCategory(LogCategory::forClass(self::class));
             }
             $builder->withOutput(new OutputFile($file->finalPath, $file->kind ?? OutputKind::AddIndependent));

@@ -1,12 +1,14 @@
 ---
-title: Add SRT Track from ASS or VTT
-description: Add SRT Track from ASS or VTT adds an SRT track converted from each ASS or VTT subtitle track inside an MKV or MP4 beside it, and keeps the ASS or VTT track as it is, so a TV that shows only SRT and a player that shows ASS both have a subtitle.
+title: Add SRT Tracks from ASS or VTT Subtitles
+description: Add SRT Tracks from ASS or VTT Subtitles adds an SRT track converted from each ASS or VTT subtitle track inside an MKV or MP4 beside it, and keeps the ASS or VTT track as it is, so a TV that shows only SRT and a player that shows ASS both have a subtitle.
 order: 25
 covers:
   - task:b8e4abd5
   - src/Tasks/User/Subtitles/AddSrtTrackFromAssOrVtt.php
   - src/MediaProcessing/Subtitles/Conversion/AddedSrtTrackName.php
   - src/MediaProcessing/Subtitles/Embedding/SubtitleTrackAddition.php
+moved_from:
+  - /manual/subtitle-tasks/add-srt-track-from-ass-or-vtt
 help:
   - task:b8e4abd5
 ---

@@ -1975,8 +1975,10 @@ writes nothing. `FinishedOutput` holds its three values:
 time until it is accepted, and a scheduled run whose outputs wait installs nothing until a person
 comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md),
 [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md), and
-[Add SRT Track from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-track-from-image-based-subtitles.md) declare
-`always-wait`, and the last holds every output whatever the run says, because Tesseract misreads some cues, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md),
+[Add SRT Tracks from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-tracks-from-image-based-subtitles.md),
+[Convert Image-Based Subtitles to SRT Tracks](../site/content/manual/subtitle-tasks/convert-image-based-subtitles-to-srt-tracks.md), and
+[Convert Image-Based Subtitles to SRT Files](../site/content/manual/subtitle-tasks/convert-image-based-subtitles-to-srt-files.md) declare
+`always-wait`, and the three that read image-based subtitles hold every output whatever the run says, because Tesseract misreads some cues, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md),
 [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md),
 and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolby-vision-layer.md) declare
 `wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
@@ -2106,7 +2108,7 @@ and `StagedAdjustmentDeclarationTest` fails a list that names a kind twice or No
 |---|---|---|---|
 | `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes`, and `removes` | Split Multi-Episode Files, and Join Video Parts with `removes` | Moves, adds, or removes marks on the original's timeline, or with `removes` marks stretches of the output to cut out |
 | `ChooseItems` | `label`, `item`, `items`, `orders`, and `kept` and `left`, the lines an item whose box the person changed shows | Add AC3 Track from DTS or TrueHD, Add Stereo AAC Track, Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
-| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, Convert Embedded Image-Based Subtitles to SRT Files, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan. For Convert Embedded Image-Based Subtitles to SRT Files it opens the Edit step on the waiting SRT file beside its video, whose Apply writes the corrections into that file, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) says |
+| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, Add SRT Files from Image-Based Subtitles, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan. For Add SRT Files from Image-Based Subtitles it opens the Edit step on the waiting SRT file beside its video, whose Apply writes the corrections into that file, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) says |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 
 The data an adjustment opens on travels in the file's report, `FileReport::$adjustment`, so a
@@ -2265,6 +2267,16 @@ were.
 Accept writes run history for an output that replaces the original, because the event it writes
 is what a Restore follows from the original to the file in its place.
 
+
+A task whose reason for holding a file for a look is the same for every file, as the tasks that
+read image-based subtitles say that Tesseract can misread a cue, declares `reviewReasonForEveryFile`,
+and Staged Files shows the reason as the tooltip of the file's Needs a look chip rather than as a
+line under the row, because a line that says the same on every row is read by nobody. A reason
+about the file itself, such as a split's cut times, stays on the row.
+`ReviewReasonForEveryFileInventoryTest` holds the tasks that declare it. Such a task's report says
+only what is news on the row, and gives the cue count of each subtitle output as an `OutputCues`
+entry of the report, which the Outputs table shows in its Cues column with a note of the cues the
+run left out.
 ## Run Task modal eligibility
 
 The modal is a launch authoring surface rather than a catalog of every registered task. A
@@ -2575,8 +2587,36 @@ none. A system task that Run Task does not offer shows no labels and has none.
   Edit Tracks and Remove Words from Track Titles do. `TaskEffectInventoryTest` holds each declaration to
   the tasks that have that way back, and the script check refuses both on a script task,
   because only a built-in task records either.
-- `lossy` marks a task that re-encodes audio or video, and adds a Lossy label after the effect.
-  A stream copy is not lossy.
+- `removesTracks` marks a task whose run can leave a video without some of the tracks it had,
+  and adds a Removes Tracks label right after the effect, beside it and never in its place, in the
+  danger tone. Its tooltip says the run removes tracks from the video and keeps the original video
+  in the trash. A track removal declares it, and so do Edit Tracks, the Convert tasks that put an
+  SRT track in the place of the track they read or remove the image-based tracks their SRT files
+  were read from, and Convert to MP4, whose Drop Tracks leaves out a subtitle MP4 cannot hold.
+- `replacesTracksWith` names what a task that declares `removesTracks` puts in the place of the
+  tracks it takes out, a `TrackReplacement` case such as SRT tracks where ASS tracks were or SRT
+  files beside the video where image-based tracks were. Such a task shows Replaces Tracks, in the
+  same danger tone and place, instead of Removes Tracks, and the case's tooltip says what the run
+  takes out, what it puts in their place, and that the original video stays in the trash. The four
+  Convert tasks that make SRT declare it, and the track removals, Edit Tracks, and Convert to MP4
+  do not, because nothing takes the place of what they remove.
+  Remove Dolby Vision Layer and Convert Dolby Vision Profile 7 to 8.1 do not, because the layer
+  they drop is part of the video track, which stays.
+- `removesFiles` and `takesFilesOut` mark a task whose run can take a file or a folder out of the
+  library and put nothing in its place under its name, and add a Removes Files label after Removes
+  Tracks, in the danger tone. `removesFiles` speaks for the files the task is given, as Move to
+  Trash takes them, and `takesFilesOut` for every other such file: one the run sends to the trash
+  as an `OutputKind::Trash`, `TrashConsumed`, or `TrashJoined` output, an original its new version
+  replaces under another name, as Convert to MKV and Edit Tracks' conversion to MKV replace one,
+  and an empty folder Remove Empty Title Folders removes. A file replaced under its own name, as a
+  rewrite replaces a video, does not count, because its new version takes its place.
+- The Irreversible effect takes the danger tone too, so no label looks riskier than it.
+- `TaskRemovalLabelsInventoryTest` holds the tasks of both labels, and fails a task that removes
+  tracks through the shared track removal, or names a trash output in its code, without its label.
+  The labels come from the declarations and never from a list of names, so a new task gets its
+  label from what it declares.
+- `lossy` marks a task that re-encodes audio or video, and adds a Lossy label after the effect and
+  the removal labels. A stream copy is not lossy.
 - `experimental` holds the reason a task is experimental, and adds an Experimental label whose
   tooltip is that reason.
 - `deprecated` holds the reason a task is deprecated, and adds a Deprecated label after
@@ -2613,6 +2653,16 @@ none. A system task that Run Task does not offer shows no labels and has none.
   connection" has the rule for features, notification events, and Setup.
 - Tools every install ships, ffmpeg, MKVToolNix, and MediaInfo, get no label.
 
+## Task search terms
+
+A task declares `searchTerms`, words a person may search for it by that its name and description do
+not hold, such as OCR for the tasks that read image-based subtitles, or demux for Extract Audio.
+Nobody sees them. Run Task's search matches them as it matches the name and the description, through
+the `search_terms` of the Run Task payload, and so do the task choices of Schedules, Triggers, and
+Task Presets, through the `search` of `TaskChoiceOptions` and the `keywords` of a combobox option, and
+the website's search, which adds them to the record of the task's page from `site/data/tasks.json`.
+`TaskSearchTermsTest` fails a term the name or the description already holds, because Run Task
+finds the task by it anyway.
 ## Task identity
 
 A task has a key, a class, a label, and a handle. The key is eight lowercase hexadecimal
@@ -2672,8 +2722,9 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Add AC3 Track from DTS or TrueHD](../site/content/manual/audio-tasks/add-ac3-track-from-dts-or-truehd.md) | `add-ac3-track-from-dts-or-truehd` | `a0c5135a` | `AddAc3TrackFromDtsOrTrueHd` |
 | [Add Blank Forced Subtitle Tracks](../site/content/manual/subtitle-tasks/add-blank-forced-subtitle-tracks.md) | `add-blank-forced-subtitle-tracks` | `e14e526a` | `AddBlankForcedSubtitleTracks` |
 | [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md) | `add-release-group-tags` | `5184af5c` | `AddReleaseGroupTags` |
-| [Add SRT Track from ASS or VTT](../site/content/manual/subtitle-tasks/add-srt-track-from-ass-or-vtt.md) | `add-srt-track-from-ass-or-vtt` | `b8e4abd5` | `AddSrtTrackFromAssOrVtt` |
-| [Add SRT Track from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-track-from-image-based-subtitles.md) | `add-srt-track-from-image-based-subtitles` | `2cb5ac23` | `AddSrtTrackFromImageBasedSubtitles` |
+| [Add SRT Files from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-files-from-image-based-subtitles.md) | `add-srt-files-from-image-based-subtitles` | `38fe7369` | `AddSrtFilesFromImageBasedSubtitles` |
+| [Add SRT Tracks from ASS or VTT Subtitles](../site/content/manual/subtitle-tasks/add-srt-tracks-from-ass-or-vtt-subtitles.md) | `add-srt-tracks-from-ass-or-vtt-subtitles` | `b8e4abd5` | `AddSrtTrackFromAssOrVtt` |
+| [Add SRT Tracks from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-tracks-from-image-based-subtitles.md) | `add-srt-tracks-from-image-based-subtitles` | `2cb5ac23` | `AddSrtTrackFromImageBasedSubtitles` |
 | [Add Stereo AAC Track](../site/content/manual/audio-tasks/add-stereo-aac-track.md) | `add-stereo-aac-track` | `ee4009d0` | `AddStereoAacTrack` |
 | [Add Streaming Service Tags](../site/content/manual/connection-tasks/add-streaming-service-tags.md) | `add-streaming-service-tags` | `ae01d58d` | `AddStreamingServiceTags` |
 | [Add Titles Back to Media Manager](../site/content/manual/connection-tasks/add-titles-back-to-media-manager.md) | `add-titles-back-to-media-manager` | `3fc27da9` | `AddToMediaManager` |
@@ -2686,13 +2737,14 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Check Video Truncation](../site/content/manual/check-tasks/check-video-truncation.md) | `check-video-truncation` | `0efa4f47` | `CheckVideoTruncation` |
 | [Clean Embedded Subtitles](../site/content/manual/subtitle-tasks/clean-embedded-subtitles.md) | `clean-embedded-subtitles` | `d306d14d` | `CleanEmbeddedSubtitles` |
 | [Clean Subtitle Files](../site/content/manual/subtitle-tasks/clean-subtitle-files.md) | `clean-subtitle-files` | `4b48ea81` | `CleanSubtitleFiles` |
+| [Convert ASS Subtitles to SRT Tracks](../site/content/manual/subtitle-tasks/convert-ass-subtitles-to-srt-tracks.md) | `convert-ass-subtitles-to-srt-tracks` | `5ae46524` | `ConvertAssToSrt` |
 | [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md) | `convert-dolby-vision-profile-7-to-8-1` | `56e572fc` | `ConvertDolbyVisionProfile7To81` |
-| [Convert Embedded ASS to SRT](../site/content/manual/subtitle-tasks/convert-embedded-ass-to-srt.md) | `convert-embedded-ass-to-srt` | `5ae46524` | `ConvertAssToSrt` |
-| [Convert Embedded Image-Based Subtitles to SRT Files](../site/content/manual/subtitle-tasks/convert-embedded-image-based-subtitles-to-srt-files.md) | `convert-embedded-image-based-subtitles-to-srt-files` | `38fe7369` | `ConvertEmbeddedPictureSubtitlesToSrtFiles` |
-| [Convert Embedded VTT to SRT](../site/content/manual/subtitle-tasks/convert-embedded-vtt-to-srt.md) | `convert-embedded-vtt-to-srt` | `4f522198` | `ConvertVttToSrt` |
+| [Convert Image-Based Subtitles to SRT Files](../site/content/manual/subtitle-tasks/convert-image-based-subtitles-to-srt-files.md) | `convert-image-based-subtitles-to-srt-files` | `e3d29fdc` | `ConvertImageBasedSubtitlesToSrtFiles` |
+| [Convert Image-Based Subtitles to SRT Tracks](../site/content/manual/subtitle-tasks/convert-image-based-subtitles-to-srt-tracks.md) | `convert-image-based-subtitles-to-srt-tracks` | `fe2ebb3f` | `ConvertImageBasedSubtitlesToSrtTracks` |
 | [Convert Subtitle Files](../site/content/manual/subtitle-tasks/convert-subtitle-files.md) | `convert-subtitle-files` | `a5f62764` | `ConvertSubtitles` |
 | [Convert to MKV](../site/content/manual/convert-tasks/convert-to-mkv.md) | `convert-to-mkv` | `4c0462e8` | `ConvertToMkv` |
 | [Convert to MP4](../site/content/manual/convert-tasks/convert-to-mp4.md) | `convert-to-mp4` | `e40c0c9c` | `ConvertToMp4` |
+| [Convert VTT Subtitles to SRT Tracks](../site/content/manual/subtitle-tasks/convert-vtt-subtitles-to-srt-tracks.md) | `convert-vtt-subtitles-to-srt-tracks` | `4f522198` | `ConvertVttToSrt` |
 | [Copy Files](../site/content/manual/manage-tasks/copy-files.md) | `copy-files` | `24498c2a` | `CopyFiles` |
 | [Cover Burned-in Subtitles](../site/content/manual/subtitle-tasks/cover-burned-in-subtitles.md) | `cover-burned-in-subtitles` | `47b73511` | `CoverBurnedInSubtitles` |
 | [Delete Title](../site/content/manual/manage-tasks/delete-title.md) | `delete-title` | `b03d51b3` | `DeleteTitle` |
@@ -2953,8 +3005,12 @@ to a script too, except that a script cannot declare `stagesOutput`.
    in-place edit, `fileHistoryRestores` beside it when the task records its track properties
    for File History, `changesConnectedApps` for a task that writes no file and changes a
    connected app, `#[ChangesMediaServer]` beside `#[Task]` for the change in a media server it
-   exists to make, and `lossy` for a re-encode. [Task labels](#task-labels) lists the rules,
-   and `TaskEffectInventoryTest` takes the new task's row.
+   exists to make, `lossy` for a re-encode, `removesTracks` for a run that can leave a video
+   without some of its tracks, and `takesFilesOut` for one that can take files out of the library
+   with nothing in their place. [Task labels](#task-labels) lists the rules, and
+   `TaskEffectInventoryTest` and `TaskRemovalLabelsInventoryTest` take the new task's rows.
+   Declare `searchTerms` for words a person may search for the task by that its name and
+   description do not hold, as [Task search terms](#task-search-terms) says.
 5. Declare `requiredTools` for an external tool no file the task can take works without, so
    a launch on a machine without it is refused before a job exists. A task with a file that
    works without the tool, such as one with nothing to fix or one read from a stored reading,
@@ -2968,9 +3024,8 @@ to a script too, except that a script cannot declare `stagesOutput`.
    is not installed, on the task's row while the task stays launchable, and a run whose every file
    needs one stops before its first file with one sentence that names it and where to install it,
    which `TaskNeeds` and `RunStartNeeds` decide, each step right after the causes it mends. A task
-   whose files need a model for only some of their tracks, as Convert Embedded Image-Based
-   Subtitles to SRT Files and Add SRT Track from Image-Based Subtitles need a Tesseract model per
-   language, implements `ChecksFileNeedsInterface`, which reads the stored tracks of each file
+   whose files need a model for only some of their tracks, as the four tasks that read image-based
+   subtitles need a Tesseract model per language, implements `ChecksFileNeedsInterface`, which reads the stored tracks of each file
    through `ImageBasedModelNeeds`, and `TasksThatReadWithTesseractCheckTheirModelsTest` holds every
    task that needs Tesseract to it. `TaskManualPagesTest` fails a task page that names a
    tool its task declares neither way. Declare `stagesOutput` when the task produces a file

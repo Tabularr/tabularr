@@ -92,6 +92,7 @@ use App\Tasks\TrackEdit\TrackSnapshot;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    searchTerms: ['Dolby Digital', 'passthrough', 'transcode'],
 )]
 class AddAc3TrackFromDtsOrTrueHd extends AbstractAddAudioTrackTask
 {

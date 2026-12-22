@@ -1,12 +1,13 @@
 ---
-title: Convert Embedded Image-Based Subtitles to SRT Files
-description: Convert Embedded Image-Based Subtitles to SRT Files reads the PGS subtitle tracks of a Blu-ray video, the VobSub subtitle tracks of a DVD video, and the DVB subtitle tracks of a TV recording as text and writes them as SRT files beside the video, which wait in Staged Files for you to check.
+title: Add SRT Files from Image-Based Subtitles
+description: Add SRT Files from Image-Based Subtitles reads the PGS subtitle tracks of a Blu-ray video, the VobSub subtitle tracks of a DVD video, and the DVB subtitle tracks of a TV recording as text and writes them as SRT files beside the video, which wait in Staged Files for you to check.
 order: 24
 covers:
   - task:38fe7369
-  - src/Tasks/User/Subtitles/ConvertEmbeddedPictureSubtitlesToSrtFiles.php
+  - src/Tasks/User/Subtitles/AddSrtFilesFromImageBasedSubtitles.php
   - src/MediaProcessing/Subtitles/Ocr
 moved_from:
+  - /manual/subtitle-tasks/convert-embedded-image-based-subtitles-to-srt-files
   - /manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files
 help:
   - task:38fe7369
@@ -14,7 +15,7 @@ help:
 
 ## When to use it
 
-Reach for it when a video's only subtitles are pictures of text, the PGS tracks a Blu-ray carries, the VobSub tracks a DVD carries, or the DVB tracks a TV recording carries, and you want a text subtitle: one a TV plays without making the server transcode the video, that you can search and correct, or that {task:4b48ea81} and {task:a5f62764} can work on. The SRT file goes beside the video and the image-based track stays in it. To put the text inside the video as an SRT track instead, run {task:2cb5ac23}.
+Reach for it when a video's only subtitles are pictures of text, the PGS tracks a Blu-ray carries, the VobSub tracks a DVD carries, or the DVB tracks a TV recording carries, and you want a text subtitle: one a TV plays without making the server transcode the video, that you can search and correct, or that {task:4b48ea81} and {task:a5f62764} can work on. The SRT file goes beside the video and the image-based track stays in it. {task:e3d29fdc} writes the same SRT files and removes the image-based tracks from the video once you accept them, and {task:2cb5ac23} puts the text inside the video as an SRT track instead.
 
 ## What it does
 
@@ -33,7 +34,7 @@ Measured on real English Blu-ray subtitles, one to three cues in a hundred still
 5. It reads every cue with Tesseract and the model of the track's language, repairs the text, and leaves out a cue in which Tesseract read no text, which the task monitor counts. Tesseract reads the cues in batches of a hundred, and reads as many batches at once as {setting:tasks.max_parallel_workers} allows. A cue whose picture shows only dots is kept as `...`, because Tesseract reads no text in it.
 6. It writes the cues as an SRT file named after the video, the language, and the track's kind, such as `Movie (2020).en.srt` or `Movie (2020).en.forced.srt`, and holds it in *Staged Files*, whatever *Finished Output* says.
 
-The task monitor's line says "Read 1 image-based subtitle track as text", with a line for each SRT file and how many cues it holds.
+The task monitor's line says "Read 1 image-based subtitle track as text". A track with a cue Tesseract read no text in, and left out, gets a line such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and a track with none gets no line. The *Cues* column of *Outputs* on the *Staged Files* row counts the cues of each SRT file, with the same note under a file that has cues left out.
 
 ### Undo
 
@@ -53,7 +54,7 @@ While the English model is not installed, the task's row in *Run Task* says so, 
 
 ### Track Languages to Convert
 
-Only image-based subtitle tracks in these languages are read. Left blank, which is the default, every language Tabularr has a model of is read, and a track in another language is named in the task monitor with the reason.
+Only image-based subtitle tracks in these languages are read, English by default, so a run reads one language rather than every language a video holds, which spends the time of a Tesseract read on each track. Some releases tag English tracks `enm`, Middle English, which `en` does not cover, so `enm` is listed on its own. A track in another language is named in the task monitor with the reason. Clear the field to read every language Tabularr has a model of. A preset, a schedule, or a trigger saved before English became the default, with the field left blank, still reads every language.
 
 ## What it skips
 
@@ -89,8 +90,8 @@ A picture that shows two lines in two places, such as a sign at the top and dial
 
 ### An English Blu-ray film
 
-`Heat (1995).mkv` holds two English PGS tracks, the full subtitles and the forced ones. With the defaults, the run writes `Heat (1995).en.srt` and `Heat (1995).en.forced.srt`, and both wait in *Staged Files* with "Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in Edit Subtitles."
+`Heat (1995).mkv` holds two English PGS tracks, the full subtitles and the forced ones. With the defaults, the run writes `Heat (1995).en.srt` and `Heat (1995).en.forced.srt`, and both wait in *Staged Files*, where the tooltip of *Needs a look* says "Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in Edit Subtitles."
 
 ### A Spanish track without its model
 
-The same film's Spanish PGS track is left with "Subtitle 5 is in Spanish, whose model is not installed." and "Press Install beside Other Subtitle Languages on Settings → Media Tools."
+With `es` added to *Track Languages to Convert*, the same film's Spanish PGS track is left with "Subtitle 5 is in Spanish, whose model is not installed." and "Press Install beside Other Subtitle Languages on Settings → Media Tools."

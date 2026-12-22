@@ -84,6 +84,7 @@ use App\Tasks\Execution\TaskRunOptions;
         'A cover it scales down or converts to a JPEG' => [ExternalTool::Ffmpeg],
         'A cover it takes from another file of the album' => [ExternalTool::Ffmpeg],
     ],
+    searchTerms: ['album art'],
 )]
 final class EmbedCoverArtInMusicFiles extends AbstractMusicTagTask
 {

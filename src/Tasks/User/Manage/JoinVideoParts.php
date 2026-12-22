@@ -123,6 +123,8 @@ use App\Tasks\Staging\StagedOutputInstaller;
         'type' => 'info',
     ],
     movesFiles: true,
+    takesFilesOut: true,
+    searchTerms: ['merge', 'combine', 'CD1', 'CD2'],
 )]
 class JoinVideoParts extends AbstractBatchProcessor
 {

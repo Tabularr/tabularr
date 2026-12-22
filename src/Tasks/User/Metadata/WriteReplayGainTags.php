@@ -76,6 +76,7 @@ use App\Tasks\Execution\TaskRunOptions;
     toolsFor: [
         'Every file it measures' => [ExternalTool::Ffmpeg],
     ],
+    searchTerms: ['volume', 'normalize'],
 )]
 final class WriteReplayGainTags extends AbstractMusicTagTask
 {

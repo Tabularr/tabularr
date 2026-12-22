@@ -97,6 +97,7 @@ use App\Tasks\Execution\TaskRunOptions;
     removesOnlyWhatItFinds: true,
     // A file of a disc's tree is part of the disc, never a release's leftover.
     leavesDiscTreesWhole: true,
+    searchTerms: ['junk', 'cleanup'],
 )]
 class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements NarrowsFoundFilesInterface
 {

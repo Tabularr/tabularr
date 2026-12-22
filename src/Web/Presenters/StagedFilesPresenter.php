@@ -17,6 +17,7 @@ use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\OutputCues;
 use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
@@ -51,8 +52,8 @@ use App\Web\Config\Icon;
  * {@see StagedChangesPresenter}.
  *
  * @phpstan-type StagedSubtitleView array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}
- * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<StagedSubtitleView>}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
+ * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, cues: string, cuesNote: string, subtitles: list<StagedSubtitleView>}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int, cues: string, cuesNote: string}>, hasCues: bool, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, reasonOnChip: bool, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
  * @phpstan-type StagedStandInView array{id: int, standIn: true, accepting: bool}
  * @phpstan-type StagedPageView array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
@@ -309,6 +310,13 @@ final class StagedFilesPresenter
             $outputs[] = $this->output($index, $file, $stat);
         }
         $outputs = self::withPartSubtitles($outputs, $partSubtitles);
+        // The cue count of each subtitle output, with the note of cues the run left out, stands in
+        // the Outputs table rather than on the row, which says only what is missing.
+        foreach ($outputs as $position => $output) {
+            $cues = $row->report?->cuesOf($output['name']);
+            $outputs[$position]['cues'] = $cues === null ? '' : number_format($cues->cues);
+            $outputs[$position]['cuesNote'] = $cues->note ?? '';
+        }
         $videoIndex = -1;
         foreach ($row->files as $index => $file) {
             if ($file->role->holdsTemp() && FileTypeService::isPrimaryMediaExtension(TempDirectoryNames::extensionOf($file->tempPath))) {
@@ -328,6 +336,12 @@ final class StagedFilesPresenter
                     $outputs[$position]['editCues'] = isset($ownFiles[$output['index']]) && !$output['missing'];
                 }
             }
+        }
+
+        $subtitleOutputs = [];
+        foreach ($accepting || $installing || $videoIndex < 0 ? [] : SubtitleOutputControls::for($row->report->subtitleOutputs ?? [], $row->id, $videoIndex, 0, $row->mediaFileId) as $position => $control) {
+            $cues = $row->report?->cuesOf(OutputCues::track($position));
+            $subtitleOutputs[] = $control + ['cues' => $cues === null ? '' : number_format($cues->cues), 'cuesNote' => $cues->note ?? ''];
         }
 
         $replaced = $row->replacedBytes();
@@ -364,7 +378,8 @@ final class StagedFilesPresenter
             ],
             'acceptTip'    => $row->removesOriginal() ? 'Install the output over its original' : self::acceptBesideTip(count($outputs)),
             'outputs'      => $outputs,
-            'subtitleOutputs' => $accepting || $installing || $videoIndex < 0 ? [] : SubtitleOutputControls::for($row->report->subtitleOutputs ?? [], $row->id, $videoIndex, 0, $row->mediaFileId),
+            'subtitleOutputs' => $subtitleOutputs,
+            'hasCues'      => ($row->report->outputCues ?? []) !== [],
             'cuts'         => $parts > 1 ? $this->cuts($outputs) : [],
             'subtitlesTrashedWhole' => $parts > 1 ? self::notNamedIn(StagedChangesPresenter::subtitlesTrashedWhole($row), $installing ? null : $row->reviewReason) : [],
             'hasChanges'   => $probed || $reportDetails !== [] || $hasSubtitleText,
@@ -372,6 +387,9 @@ final class StagedFilesPresenter
             // true while the run is still installing. The page shows that the row waits, so the
             // reason Wait When Unsure kept it is given alone.
             'reviewReason' => $installing || $row->reviewReason === null ? null : WaitWhenUnsureSentence::reasonOf($row->reviewReason),
+            // A reason the task gives the same for every file is the Needs a look chip's tooltip,
+            // because a line under every row that says the same thing is read by nobody.
+            'reasonOnChip' => $this->taskRegistry->get($row->taskKey)?->reviewReasonIsTheSameForEveryFile() ?? false,
             'notes'        => self::notes($row),
             'accepting'    => $accepting || $installing,
             'installing'   => $installing,
@@ -580,6 +598,8 @@ final class StagedFilesPresenter
             'answered'     => $answered,
             'placed'       => $placed,
             'editCues'     => false,
+            'cues'         => '',
+            'cuesNote'     => '',
             'subtitles'    => [],
         ];
     }

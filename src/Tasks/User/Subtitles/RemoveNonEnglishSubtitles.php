@@ -103,6 +103,7 @@ use App\Tasks\TrackRemoval\TrackRemovalReport;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    removesTracks: true,
 )]
 class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
 {

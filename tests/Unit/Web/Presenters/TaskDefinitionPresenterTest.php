@@ -27,8 +27,8 @@ use App\Tasks\User\Manage\MoveToTrash;
 use App\Tasks\User\Metadata\ExportArtwork;
 use App\Tasks\User\Metadata\WriteNfoFiles;
 use App\Tasks\User\Rename\RenameFromTemplate;
+use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\AddSrtTrackFromImageBasedSubtitles;
-use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
 use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModels;
@@ -185,7 +185,7 @@ final class TaskDefinitionPresenterTest extends TestCase
     public function testRunTaskNamesAToolEveryFileNeedsThatIsNotInstalled(): void
     {
         $registry = new TaskRegistry();
-        $convert = $registry->get($registry->keyFor(ConvertEmbeddedPictureSubtitlesToSrtFiles::class));
+        $convert = $registry->get($registry->keyFor(AddSrtFilesFromImageBasedSubtitles::class));
         $other = $registry->get($registry->keyFor(MoveToTrash::class));
         self::assertNotNull($convert);
         self::assertNotNull($other);
@@ -225,7 +225,7 @@ final class TaskDefinitionPresenterTest extends TestCase
 
         $addSrt = $registry->get($registry->keyFor(AddSrtTrackFromImageBasedSubtitles::class));
         self::assertNotNull($addSrt);
-        self::assertSame("Tesseract's English model is not installed. " . OcrModelSet::English->installStep(), $presenter->present($addSrt)['needs_notice'], 'Add SRT Track from Image-Based Subtitles names the model too.');
+        self::assertSame("Tesseract's English model is not installed. " . OcrModelSet::English->installStep(), $presenter->present($addSrt)['needs_notice'], 'Add SRT Tracks from Image-Based Subtitles names the model too.');
     }
 
     /**

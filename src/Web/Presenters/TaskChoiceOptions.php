@@ -53,10 +53,11 @@ final class TaskChoiceOptions
     ];
 
     /**
-     * Each task's label, category, icon classes and description, by task key.
+     * Each task's label, category, icon classes, description, and search terms, by task key. The
+     * search terms are words the task list's search matches beside the name, which nobody sees.
      *
      * @param iterable<TaskDefinition> $definitions
-     * @return array<string, array{label: string, category: string, icon: string, description: string}>
+     * @return array<string, array{label: string, category: string, icon: string, description: string, search: string}>
      */
     public static function tasks(iterable $definitions): array
     {
@@ -68,6 +69,7 @@ final class TaskChoiceOptions
                 'category'    => $definition->getCategory(),
                 'icon'        => $glyph === '' ? Icon::TaskFallback->classes() : 'fa-solid ' . $glyph,
                 'description' => $definition->getDescription(),
+                'search'      => implode(' ', $definition->searchTerms()),
             ];
         }
         return $options;
@@ -81,9 +83,9 @@ final class TaskChoiceOptions
      * task uses it. Its name is the category with a capital letter, because categories are
      * single words by convention. Every type's page keeps the dialog's own title.
      *
-     * @param array<string, array{label: string, category: string, icon: string, description: string}> $tasks
+     * @param array<string, array{label: string, category: string, icon: string, description: string, search?: string}> $tasks
      * @param array<string, string> $lines Each type's line by category, {@see LINES} or {@see SCHEDULE_LINES}.
-     * @return list<array{key: string, name: string, singular: string, title: string, line: string, icon: string, services: list<array{value: string, label: string, note: string, logo: string, icon: string, description: string}>}>
+     * @return list<array{key: string, name: string, singular: string, title: string, line: string, icon: string, services: list<array{value: string, label: string, note: string, logo: string, icon: string, description: string, search: string}>}>
      */
     public static function kinds(array $tasks, string $title, array $lines = self::LINES): array
     {
@@ -96,6 +98,7 @@ final class TaskChoiceOptions
                 'logo'        => '',
                 'icon'        => $task['icon'],
                 'description' => $task['description'],
+                'search'      => $task['search'] ?? '',
             ];
         }
         uksort($byCategory, TaskCategories::compare(...));

@@ -85,7 +85,11 @@ final class TaskNameVerbsTest extends TestCase
     }
 
     /** The tasks of the schema step's table that were renamed again, by key, with their name now. */
-    private const array RENAMED_AGAIN = ['09d9afa7' => 'Export Table View as CSV'];
+    private const array RENAMED_AGAIN = [
+        '09d9afa7' => 'Export Table View as CSV',
+        '5ae46524' => 'Convert ASS Subtitles to SRT Tracks',
+        '4f522198' => 'Convert VTT Subtitles to SRT Tracks',
+    ];
 
     /**
      * Every rename of the catalog is in the schema step's table, which renames what the app

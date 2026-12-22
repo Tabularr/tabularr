@@ -19,6 +19,7 @@ use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskModel;
+use App\Tasks\Contracts\TrackReplacement;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -182,6 +183,7 @@ final readonly class ScriptTaskDeclaration
             'models' => is_array($value)
                 ? array_map(static fn(mixed $model): mixed => is_string($model) ? (TaskModel::tryFrom($model) ?? $model) : $model, $value)
                 : $value,
+            'replacesTracksWith' => is_string($value) ? (TrackReplacement::tryFrom($value) ?? $value) : $value,
             default => $value,
         };
     }

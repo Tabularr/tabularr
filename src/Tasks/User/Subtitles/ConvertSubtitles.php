@@ -100,6 +100,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     // pairing. The `rename` default above keeps the library's version tag setting out, and
     // hiding the option keeps a run from turning it on.
     hiddenSharedOptions: ['update_version_tag'],
+    takesFilesOut: true,
 )]
 class ConvertSubtitles extends AbstractBatchProcessor
 {

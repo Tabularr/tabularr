@@ -18,9 +18,9 @@ use App\Tools\Provisioning\OcrModelSet;
 /**
  * The Tesseract models that the tasks reading image-based subtitles need and that are not installed,
  * and which files of a run wait for one, judged from the tracks MediaInfo stored without opening a
- * file. Convert Embedded Image-Based Subtitles to SRT Files and Add SRT Track from Image-Based
- * Subtitles both answer {@see \App\Tasks\Batch\Contracts\ChecksFileNeedsInterface} with it, so Run
- * Task names a missing model on either task's tile and a run whose every file waits for one stops
+ * file. The four tasks that read image-based subtitles answer
+ * {@see \App\Tasks\Batch\Contracts\ChecksFileNeedsInterface} with it, so Run Task names a missing
+ * model on each task's tile and a run whose every file waits for one stops
  * before its first file.
  */
 class ImageBasedModelNeeds

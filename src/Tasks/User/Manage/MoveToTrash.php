@@ -83,6 +83,7 @@ use App\Tasks\Execution\TaskRunOptions;
         'message' => 'The title stays in its media manager, which may download the files again unless ' . NameMark::OPEN . 'Unmonitor in Media Manager' . NameMark::CLOSE . ' is on.',
         'type' => 'warning',
     ],
+    searchTerms: ['delete', 'remove'],
 )]
 class MoveToTrash extends AbstractBatchProcessor
 {

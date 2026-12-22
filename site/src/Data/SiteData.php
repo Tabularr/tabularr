@@ -278,7 +278,7 @@ final class SiteData
             DownloadNames::load($siteRoot . '/content'),
         ))->render($page);
 
-        return SearchIndexBuilder::build($menu, $api, $changelog, $render);
+        return SearchIndexBuilder::build($menu, $api, $changelog, $render, $tasks);
     }
 
     private static function scanner(string $siteRoot): ContentScanner

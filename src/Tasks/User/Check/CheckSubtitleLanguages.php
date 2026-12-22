@@ -154,6 +154,7 @@ use App\Tasks\User\Subtitles\SkipsStaleMediaInfo;
         'A WebVTT track in one of those' => [ExternalTool::Ffmpeg],
         'A video in any other container' => [ExternalTool::Ffmpeg],
     ],
+    searchTerms: ['detect language', 'wrong language', 'mislabeled'],
 )]
 class CheckSubtitleLanguages extends AbstractBatchProcessor
 {

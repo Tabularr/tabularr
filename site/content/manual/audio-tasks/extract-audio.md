@@ -65,7 +65,7 @@ The file needs a library scan first, because the tracks are chosen from the Medi
 
 ### Choosing tracks
 
-Every audio track is chosen unless an option rules it out. *Track Languages to Extract* and *Audio Codecs to Extract* keep only the tracks they list, and a codec picked from the list covers its family. *Required Track Roles*, *Excluded Track Roles*, and *Required Track Positions* narrow the choice as they do for every track task. Commentary and audio description stay out until *Extract Commentary Tracks* is on.
+Every audio track is chosen unless an option rules it out. *Track Languages to Extract* keeps only the tracks in the languages it lists, English by default, as `en` and `enm`, so a run extracts one language rather than every language a video holds, and a cleared field extracts every language. *Audio Codecs to Extract* keeps only the codecs it lists, and a codec picked from the list covers its family. *Required Track Roles*, *Excluded Track Roles*, and *Required Track Positions* narrow the choice as they do for every track task. Commentary and audio description stay out until *Extract Commentary Tracks* is on.
 
 ### Hide Output Files
 

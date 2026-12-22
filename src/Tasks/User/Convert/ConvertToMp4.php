@@ -111,6 +111,8 @@ use App\Tasks\Facts\LiveFileQuery;
     toolsFor: [
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    removesTracks: true,
+    takesFilesOut: true,
 )]
 class ConvertToMp4 extends AbstractBatchProcessor implements ScheduleOptionGuard, TriggerOptionGuard
 {

@@ -60,6 +60,7 @@ use App\Tasks\Facts\LiveFileQuery;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    searchTerms: ['faststart', 'moov', 'web optimized'],
 )]
 class FixIsStreamable extends AbstractBatchProcessor
 {

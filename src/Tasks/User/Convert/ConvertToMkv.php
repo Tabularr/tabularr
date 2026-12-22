@@ -93,6 +93,7 @@ use App\Tasks\Facts\LiveFileQuery;
         'message' => 'Video and audio are copied without re-encoding, and MP4 text subtitles become SRT. Titles, languages, and flags stay as far as the container holds them. A conversion that left out an audio or subtitle track always waits in Staged Files for review, whatever Finished Output says.',
         'type' => 'info',
     ],
+    takesFilesOut: true,
 )]
 class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard, TriggerOptionGuard
 {

@@ -168,7 +168,7 @@ class EditorAdjustment
             return Result::successWithArray(['folder' => PathNormalizer::normalize(dirname($row->sourcePath)), 'opened_ids' => [$row->mediaFileId]] + $opening, 'Read what the editor opens on.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        // New subtitle files beside the video, as Convert Embedded Image-Based Subtitles to SRT Files
+        // New subtitle files beside the video, as Add SRT Files from Image-Based Subtitles
         // writes them, open themselves in the Edit step, where Edit Subtitles lists them as waiting.
         $waiting = [];
         foreach ($row->files as $index => $file) {

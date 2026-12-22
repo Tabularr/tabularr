@@ -86,6 +86,7 @@ use App\Tasks\Facts\LiveFileQuery;
         ToolFiles::MP4_M4V_MOV => [ExternalTool::Ffprobe],
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
     ],
+    searchTerms: ['DV', 'strip'],
 )]
 class RemoveDolbyVisionLayer extends AbstractBatchProcessor
 {

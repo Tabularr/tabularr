@@ -15,7 +15,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 
 /**
- * What an embedded ASS track holds that SRT cannot show, as Convert Embedded ASS to SRT decides
+ * What an embedded ASS track holds that SRT cannot show, as Convert ASS Subtitles to SRT Tracks decides
  * it before it skips a styled track whose `convert_styled` option is off.
  *
  * The track's text comes from the embedded text cache, and only once an extraction finished,

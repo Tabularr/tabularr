@@ -67,6 +67,8 @@ use App\Tasks\Execution\TaskRunOptions;
     resultProfile: TaskResultProfile::Metadata,
     changeVerb: 'updated',
     reportUnit: ReportUnit::Title,
+    takesFilesOut: true,
+    searchTerms: ['fanart', 'folder.jpg', 'cover'],
 )]
 final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSchemaProvider, ScheduleOptionGuard
 {

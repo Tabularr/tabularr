@@ -12,8 +12,8 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 
 /**
- * The reasons Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, and Add SRT Track from ASS or
- * VTT give for a video they leave as it was. They read the tracks, select them and convert them
+ * The reasons Convert ASS Subtitles to SRT Tracks, Convert VTT Subtitles to SRT Tracks, and Add SRT
+ * Tracks from ASS or VTT Subtitles give for a video they leave as it was. They read the tracks, select them and convert them
  * through the same workflow, so they leave a video for the same reasons, in the same words.
  */
 trait SkipsVideosTheConversionLeft
@@ -108,14 +108,14 @@ trait SkipsVideosTheConversionLeft
     }
 
     /**
-     * The reason for tracks left as styled, which only an ASS track can be. Convert Embedded ASS to SRT
-     * names its option to convert them, and Convert Embedded VTT to SRT names the ASS tracks it cleans.
+     * The reason for tracks left as styled, which only an ASS track can be. Convert ASS Subtitles to SRT Tracks
+     * names its option to convert them, and Convert VTT Subtitles to SRT Tracks names the ASS tracks it cleans.
      */
     abstract private function styledSkip(int $count): TaskSkip;
 
     /**
      * The reason for tracks that already have the SRT track an earlier run added beside them,
-     * which only Add SRT Track from ASS or VTT leaves, because only it adds a track.
+     * which only Add SRT Tracks from ASS or VTT Subtitles leaves, because only it adds a track.
      */
     abstract private function alreadyAddedSkip(int $count, string $tracks): TaskSkip;
 }

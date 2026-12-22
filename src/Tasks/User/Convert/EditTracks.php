@@ -142,6 +142,9 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    removesTracks: true,
+    takesFilesOut: true,
+    searchTerms: ['default track', 'forced', 'language', 'mkvpropedit'],
 )]
 class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfoInterface, PlansAtRunStartInterface
 {

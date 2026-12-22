@@ -96,6 +96,7 @@ use App\Tasks\User\Subtitles\SubtitleConversionReport;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    removesTracks: true,
 )]
 class RemoveNonEnglishAudio extends AbstractBatchProcessor
 {

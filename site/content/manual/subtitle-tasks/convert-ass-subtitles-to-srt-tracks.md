@@ -1,12 +1,14 @@
 ---
-title: Convert Embedded ASS to SRT
-description: Convert Embedded ASS to SRT turns the plain ASS subtitle tracks inside an MKV or MP4 into SRT tracks in the same place, so a TV or player that cannot draw ASS shows them.
+title: Convert ASS Subtitles to SRT Tracks
+description: Convert ASS Subtitles to SRT Tracks turns the plain ASS subtitle tracks inside an MKV or MP4 into SRT tracks in the same place, so a TV or player that cannot draw ASS shows them.
 order: 6
 covers:
   - task:5ae46524
   - src/Tasks/User/Subtitles/ConvertAssToSrt.php
   - src/Tasks/User/Subtitles/SkipsVideosTheConversionLeft.php
   - src/MediaProcessing/Subtitles/Analysis/AssStyling.php
+moved_from:
+  - /manual/subtitle-tasks/convert-embedded-ass-to-srt
 help:
   - task:5ae46524
 ---

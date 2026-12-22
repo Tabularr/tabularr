@@ -71,6 +71,7 @@ use App\Tasks\Execution\TaskRunOptions;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    searchTerms: ['incomplete', 'cut off', 'corrupt'],
 )]
 class CheckVideoTruncation extends AbstractBatchProcessor
 {

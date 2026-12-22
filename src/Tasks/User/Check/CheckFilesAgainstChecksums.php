@@ -99,6 +99,7 @@ use App\Tasks\Execution\TaskRunOptions;
         'message' => 'Each file is read in full, so a run over a large library takes about as long as copying it.',
         'type' => 'info',
     ],
+    searchTerms: ['bit rot', 'hash', 'corruption'],
 )]
 final class CheckFilesAgainstChecksums extends AbstractChecksumTask
 {
