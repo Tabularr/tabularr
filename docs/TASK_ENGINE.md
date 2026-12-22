@@ -2232,7 +2232,12 @@ sent as set. With Exact Cuts the frames from a cut to the next keyframe are re-e
 sought to a second before the keyframe they are decoded from, because FFmpeg's seek to the cut itself lands
 on the keyframe after it in an MPEG transport stream, TS and M2TS alike, and can in a fragmented MP4.
 FFmpeg names the time of the first and the last frame it re-encoded, and `ExactCutter` fails the exact cut
-when they are not the frames asked for, so the file is cut on keyframes and its row says so. A skip because a cut was found nowhere carries the same timeline, with the cuts it found
+when they are not the frames asked for, so the file is cut on keyframes and its row says so. A cut with no
+keyframe within 15 seconds on one side puts the whole file on keyframes too, as `ExactCutPoint::inRead()`
+answers for the run. The dialog's read of the packets near a cut asks the same function about every place in
+it, through `TimelineKeyframes::places()`, and the answer's `exact_places` lets the callout say what the run
+will do as a cut is dragged, with no other question. A place that read does not tell is read again, from
+twice as far and then around the cut itself, exactly as the run reads it. A skip because a cut was found nowhere carries the same timeline, with the cuts it found
 where they are and each missing one at its even share.
 
 `SplitCutFinder::find()` looks for each cut by itself, in this order: a black screen, a chapter mark,

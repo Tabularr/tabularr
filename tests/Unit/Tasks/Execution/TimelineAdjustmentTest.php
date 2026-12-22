@@ -258,7 +258,7 @@ final class TimelineAdjustmentTest extends TestCase
 
         $read = self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: \Tests\Support\ExactCutterFactory::refusing($refusal), ffprobe: $this->packetReader())->keyframes(4, 0, 1350.0));
 
-        self::assertSame(['times' => [1348.0, 1352.0], 'frame' => 0.04, 'video_start' => 0.5, 'exact_refusal' => $refusal, 'reencoded_from' => []], $read);
+        self::assertSame(['times' => [1348.0, 1352.0], 'frame' => 0.04, 'video_start' => 0.5, 'exact_refusal' => $refusal, 'reencoded_from' => [], 'exact_places' => [], 'indexed' => null], $read);
     }
 
     /** One read of the packets also says how far back an exact cut at each frame re-encodes, so the dialog asks nothing more as a cut moves. */
@@ -268,6 +268,29 @@ final class TimelineAdjustmentTest extends TestCase
 
         self::assertNull($read['exact_refusal']);
         self::assertSame([[1348.0, 1348.0], [1348.04, 1348.04], [1348.08, 1348.04], [1352.0, 1352.0]], $read['reencoded_from']);
+        // Each place up to the last frame is cut exactly.
+        self::assertSame([[1334.999, 1352.0, null, null]], $read['exact_places']);
+    }
+
+    /** A place the read around a mark cannot tell is read from twice as far, and a mark near the start from the file's first packet, as the run reads it. */
+    public function testTheKeyframesAreReadFromTwiceAsFarOrFromTheFirstPacket(): void
+    {
+        $asked = [];
+        $ffprobe = self::createStub(FfprobeClient::class);
+        $ffprobe->method('videoPackets')->willReturnCallback(static function (string $path, ?float $from, float $to) use (&$asked): Result {
+            $asked[] = [$from, $to];
+
+            return Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04, 'packets' => array_map(static fn(int $frame): array => [round($frame * 0.04, 3), $frame === 500], range(500, 1475))]);
+        });
+        $adjustment = $this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class), ffprobe: $ffprobe);
+
+        $wide = self::assertSucceeded($adjustment->keyframes(4, 0, 40.0, true, true));
+        self::assertSucceeded($adjustment->keyframes(4, 0, 12.0));
+
+        self::assertSame([[10.0, 70.0], [null, 27.0]], $asked);
+        self::assertTrue($wide['indexed']);
+        // The file ends at 59.04 seconds, so a cut near its end is exact, and its part is re-encoded to there.
+        self::assertSame([[24.999, 45.0, 'because no keyframe lies within 15 seconds after the cut at {cut}', null], [45.0, 55.0, null, 59.04]], $wide['exact_places']);
     }
 
     /** Reads, once, a keyframe out of reach, a keyframe, a frame decoded before the one shown before it, and a keyframe. */

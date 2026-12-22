@@ -100,6 +100,20 @@ final readonly class ExactCutPoint
     }
 
     /**
+     * The exact cut at `$cut` from the packets read within `$reach` seconds of it, or null where the run
+     * cuts the file on keyframes, as {@see why()} says. Packets that stop well short of the read's end are
+     * the end of the file.
+     *
+     * @param list<array{float, bool}> $packets As {@see at()} takes them.
+     */
+    public static function inRead(float $cut, array $packets, float $reach): ?self
+    {
+        $last = $packets === [] ? $cut : max(array_map(static fn(array $packet): float => $packet[0], $packets));
+
+        return self::at($cut, $packets, $last < $cut + $reach - 1.0);
+    }
+
+    /**
      * The byte of the file the part after the cut at `$frame` starts at, or null when the places of the
      * packets near it do not tell what stands before it. In a file of several tracks they tell only
      * where another track's bytes stand between the video's packets, because an MP4 can hold each track

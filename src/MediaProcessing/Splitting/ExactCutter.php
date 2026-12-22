@@ -124,9 +124,7 @@ class ExactCutter
             }
             $start = $read->getValue()['start'];
             $packets = $read->getValue()['packets'];
-            // Packets that stop well short of the window's end are the end of the file.
-            $last = $packets === [] ? $cut : max(array_map(static fn(array $packet): float => $packet[0], $packets));
-            $point = ExactCutPoint::at($cut, $packets, $last < $cut + self::REACH_SECONDS - 1.0);
+            $point = ExactCutPoint::inRead($cut, $packets, self::REACH_SECONDS);
             if ($point === null) {
                 return Result::successWithObject(ExactCutPlan::refused(ExactCutPoint::why($cut, $packets, (int) self::REACH_SECONDS, DurationFormatter::cutTenths($cut))), '', LogLevel::Debug);
             }

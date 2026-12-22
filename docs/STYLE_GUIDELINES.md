@@ -709,8 +709,11 @@ role offers gets a component token in `tokens.css`, never a mix in its own style
   carries the meaning.
 - `--reencoded` colors the diagonal lines over what Exact Cuts re-encodes on the strip of Adjust Cuts,
   Choose Where to Cut, and Trim at the Joins, and their sample in the legend. It is the purple of the
-  series, because the strip's cut is yellow, its playhead and chapter marks blue, its keyframes gray,
-  and the keyframe a part starts on teal.
+  series, because the strip's cut is yellow, its playhead blue, its chapter marks pink, its keyframes
+  gray, and the keyframe a part starts on teal.
+- `--chapter-mark` colors the chapter marks and the join lines on the strips of the same dialogs, and
+  their samples in the legend. It is a bright pink of its own, the same in every theme, so a thin line of
+  it is told from the blue playhead, the purple lines, and the red edge of a stretch cut out.
 - `--playhead`, `--playhead-bg`, and `--playhead-content` mark where the video is in Edit Subtitles:
   the line on the waveform of Edit Cues with the number and the box of the cue being spoken, the row
   of the cue being spoken in the preview panel, and the line of Sync to Audio the video plays from.

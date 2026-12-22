@@ -892,7 +892,7 @@
     bottom: 0;
     width: 3px;
     margin-left: -1px;
-    background: var(--info);
+    background: var(--chapter-mark);
 }
 
 .tla-keyframe {
@@ -1190,7 +1190,7 @@
 .tla-legend__sample--chapter,
 .tla-legend__sample--join {
     width: 3px;
-    background: var(--info);
+    background: var(--chapter-mark);
 }
 
 .tla-legend__sample--scene {

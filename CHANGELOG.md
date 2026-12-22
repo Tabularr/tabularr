@@ -120,7 +120,9 @@ All notable changes to this project are documented here. The format follows
   with the seconds re-encoded said first, or on a keyframe, because a copy can only start there. Purple
   diagonal lines on the strip of the selected cut mark what is re-encoded, from the cut to the next
   keyframe with the few frames before the cut that need it, and Trim at the Joins marks only what the
-  Keep boxes leave to re-encode at the mark. With Exact Cuts off,
+  Keep boxes leave to re-encode at the mark. Where a cut has no keyframe within 15 seconds on one
+  side, the run cuts the whole file on keyframes, and the callout of every cut says so and names that
+  cut. With Exact Cuts off,
   a cut snaps to a keyframe, and the callout says where a snap moved it. A legend under the strips
   names each mark with a sample of it, and the preview plays with the player's own controls inside
   the video, whose seek bar follows the blue playhead.
