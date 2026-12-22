@@ -488,6 +488,7 @@ note whose code names the case, `file_skipped` or `mp4_without_default`, with th
 | Tracks to Keep of a type with If None Match on Skip the File left no track of that type, or commentary alone | "No audio track matches Tracks to Keep, so the file is skipped." With commentary left, "No audio track but commentary matches Tracks to Keep, so the file is skipped." | "No audio track other than a commentary track matches Tracks to Keep, and the preset skips such a file, because its If None Match setting is Skip the File" |
 | An MP4 or M4V file's kept tracks of one type would all lose the default flag | "An MP4 cannot hold this edit, because it needs a Default subtitle track. Turn on Convert Unsupported Videos to MKV to edit it." | The same, without the closing period |
 | A MOV file's edit sets a language or turns on a flag a MOV cannot hold | "A MOV file cannot hold this edit, because it cannot hold the language Zulu. Turn on Convert Unsupported Videos to MKV to edit it." | The same, without the closing period |
+| An MP4, M4V, or MOV file's edit turns on the Original flag, which none of them holds | "An MP4 file cannot hold this edit, because it cannot hold the Original flag. Turn on Convert Unsupported Videos to MKV to edit it.", with "An M4V file" or "A MOV file" for those | The same, without the closing period |
 
 A skip shows before a run rather than in a log after it, so a preset that leaves files out
 says so where the user chooses it.

@@ -707,6 +707,36 @@ final class TrackEditApplierArgumentBuildersTest extends TestCase
         yield 'the Visually Impaired flag' => [null, ['visual_impaired' => TrackFlagEdit::On], 'the *Visually Impaired (AD)* flag'];
     }
 
+    /**
+     * No video of the MP4 family keeps the Original flag, because FFmpeg's MP4 and MOV muxers write
+     * none, so an edit that sets it leaves an MP4, an M4V, and a MOV as they are, with the reason in
+     * the file's own container, and is one that only an MKV holds.
+     */
+    #[DataProvider('mp4Family')]
+    public function testNoVideoOfTheMp4FamilyIsEditedToHoldTheOriginalFlag(string $container, string $file): void
+    {
+        $entry = $this->entry([
+            self::specFor(0, StreamKind::Video),
+            $this->spec(1, StreamKind::Audio, null, new TrackTitleEdit('set', 'Second'), ['original' => TrackFlagEdit::On]),
+            $this->spec(2, StreamKind::Text, null, new TrackTitleEdit('leave'), ['default' => TrackFlagEdit::On]),
+        ]);
+
+        $result = $this->applier()->apply($this->item($container), $entry, $this->sourceRecord(), false, offersConversion: true);
+
+        self::assertSame([\App\Tasks\TrackEdit\TrackEditDisposition::Skipped, NameMark::fromStars($file . ' cannot hold this edit, because it cannot hold the *Original* flag. Turn on *Convert Unsupported Videos to MKV* to edit it.'), true], [
+            $result->getValue(), $result->getMessage(), $this->applier()->needsMkv($container, $entry, $this->sourceRecord()),
+        ]);
+        self::assertFalse($this->applier()->needsMkv('mkv', $entry, $this->sourceRecord()), 'An MKV holds the flag.');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function mp4Family(): iterable
+    {
+        yield 'MP4' => ['mp4', 'An MP4 file'];
+        yield 'M4V' => ['m4v', 'An M4V file'];
+        yield 'MOV' => ['mov', 'A MOV file'];
+    }
+
     /** A MOV holds a German language, a title, and a Default flag, and the edit is written. */
     public function testAMovThatHoldsTheEditIsEditedWithFfmpeg(): void
     {

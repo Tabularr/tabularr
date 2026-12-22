@@ -33,14 +33,16 @@ const _fallback = {
      */
     editedByFfmpeg: [],
     /**
-     * What a MOV cannot hold of a track edit, as
+     * What a video of the MP4 family cannot hold of a track edit, as
      * `App\MediaProcessing\Pipeline\Services\MovTrackLimits::forBrowser()` states it on the page:
-     * the containers it concerns, the language tags a MOV holds, what each tag it does not hold is
-     * called, and what each flag it cannot hold is called.
+     * the containers whose languages and flags are QuickTime's, the language tags a MOV holds, what
+     * each tag it does not hold is called, what each flag a MOV cannot hold is called, the containers
+     * of the MP4 family, what each flag none of them holds is called, and how a refusal names a file
+     * of each container.
      *
-     * @type {{containers: string[], held: string[], unheld: Object<string, string>, flags: Object<string, string>}}
+     * @type {{containers: string[], held: string[], unheld: Object<string, string>, flags: Object<string, string>, family: string[], familyFlags: Object<string, string>, files: Object<string, string>}}
      */
-    movTrackLimits: {containers: [], held: [], unheld: {}, flags: {}},
+    movTrackLimits: {containers: [], held: [], unheld: {}, flags: {}, family: [], familyFlags: {}, files: {}},
     /**
      * The metadata sources this install can reach, as the server states them in
      * App\Config\Registry\ProviderAvailability. The scan menus filter their

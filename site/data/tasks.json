@@ -19825,8 +19825,8 @@
                     "when": "The file is an MP4, the edit would leave a kind of track with no *Default* track, which an MP4 cannot hold, and *Convert Unsupported Videos to MKV* is off."
                 },
                 {
-                    "reason": "A MOV file cannot hold this edit, because it cannot hold {what}. Turn on *Convert Unsupported Videos to MKV* to edit it",
-                    "when": "The file is a MOV, the edit needs a language that QuickTime's own table of languages does not hold, or a *Forced*, *Hearing Impaired (SDH)*, *Visually Impaired (AD)*, or *Commentary* flag, none of which a MOV holds, and *Convert Unsupported Videos to MKV* is off."
+                    "reason": "{file} cannot hold this edit, because it cannot hold {what}. Turn on *Convert Unsupported Videos to MKV* to edit it",
+                    "when": "The file is an MP4, an M4V, or a MOV and the edit needs the *Original* flag, which none of them holds, or the file is a MOV and the edit needs a language that QuickTime's own table of languages does not hold, or a *Forced*, *Hearing Impaired (SDH)*, *Visually Impaired (AD)*, or *Commentary* flag, none of which a MOV holds, and *Convert Unsupported Videos to MKV* is off."
                 },
                 {
                     "reason": "No {track} other than a commentary track matches *Tracks to Keep*, and the preset skips such a file, because its *If None Match* setting is *Skip the File*",

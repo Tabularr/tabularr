@@ -183,7 +183,7 @@ final class TrackMetadataIssueEvaluator
             'language' => $track->languageTag() === ($sources[$track->streamOrder] ?? null)?->languageTag() ? '' : $track->languageTag(),
             'flags' => array_map(
                 static fn(string $flag): ?bool => $track->flag($flag)->value() === ($sources[$track->streamOrder] ?? null)?->flag($flag)->value() ? null : $track->flag($flag)->value(),
-                array_combine(array_keys(MovTrackLimits::FLAGS), array_keys(MovTrackLimits::FLAGS)),
+                array_combine(MovTrackLimits::projectedFlags(), MovTrackLimits::projectedFlags()),
             ),
         ], $projection->tracks);
         $unheld = MovTrackLimits::refusalReason($projection->source->container, $written);
