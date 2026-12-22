@@ -649,7 +649,8 @@ final class TaskLifecycleServiceTest extends TestCase
             };
             $probe->holdsAGroup($records);
             PHP);
-        $command = '"' . PHP_BINARY . '" "' . $worker . '" "' . dirname(__DIR__, 4) . '" "' . $directory . '"';
+        $root = dirname(__DIR__, 4);
+        $command = '"' . PHP_BINARY . '" "' . $worker . '" "' . $root . '" "' . $directory . '"';
         // The spawn writes its script under the data root's runtime folder.
         putenv(\App\Config\AppDataRoot::ENV_VAR . '=' . $directory . '/data');
         \App\Config\AppDataRoot::resetForTests();
