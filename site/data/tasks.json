@@ -1635,6 +1635,14 @@
                     "folded": true
                 },
                 {
+                    "key": "exact_cuts",
+                    "label": "Exact Cuts",
+                    "type": "checkbox",
+                    "description": "Each part starts exactly at its cut. Only the few seconds between each cut and the next keyframe are re-encoded, because a part copied without re-encoding can only start on a keyframe. When this is off, each part starts on a keyframe: the one nearest a cut the task finds, or the first one at or after a cut you set.",
+                    "default": true,
+                    "folded": true
+                },
+                {
                     "key": "black_min_seconds",
                     "label": "Minimum Black Duration",
                     "type": "number",
@@ -11667,7 +11675,16 @@
                     "@video"
                 ]
             },
-            "options": [],
+            "options": [
+                {
+                    "key": "exact_cuts",
+                    "label": "Exact Cuts",
+                    "type": "checkbox",
+                    "description": "Each stretch you keep with Trim at the Joins starts and ends exactly at its marks. Only the few seconds between each mark and the next keyframe are re-encoded, because a stretch copied without re-encoding can only start on a keyframe. When this is off, each stretch starts and ends on the first keyframe at or after its mark.",
+                    "default": true,
+                    "folded": true
+                }
+            ],
             "run_options": [
                 "dry_run",
                 "log_reasoning",

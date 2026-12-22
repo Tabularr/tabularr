@@ -127,6 +127,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the defaults saved runs of seven tasks held before schema step V326, a fact about databases written before it that the step reads, not a value anyone tunes.',
         'Backup/SettingsBundle/SettingsBundleService.php::TASK_DEFAULTS_VERSION'
             => 'STAY: the settings file format written after seven tasks turned their extra work off, a fact about files written before it that the import reads, not a value anyone tunes.',
+        'Tasks/Execution/ExactCutsOption.php::DEFAULT'
+            => 'STAY: tier-3 feeder, the default of Exact Cuts, which Split Multi-Episode Files and Join Video Parts declare in #[Task(defaults)] and the timeline dialog reads, held on the option they share so the two tasks and the dialog cannot differ.',
         'Tasks/Execution/TaskPresetTransfer.php::OLD_DEFAULTS_VERSION'
             => 'STAY: the preset JSON format written before seven tasks turned their extra work off, a fact about strings written before it that the import reads, not a value anyone tunes.',
         'Core/Lifecycle/ServerProcessMemo.php::STALE_SECONDS'
