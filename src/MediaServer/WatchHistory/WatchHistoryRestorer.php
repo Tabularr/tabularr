@@ -78,9 +78,12 @@ final class WatchHistoryRestorer
      *        before each batch of its marks and after it, so a run that went through every mark says so.
      * @param RunWatchAccounts|null $listed The accounts as the run listed them. An account whose marks fail is looked for in a new listing,
      *        so one that left the server during the run is told as gone.
+     * @param null|callable(int, int): void $waiting Called while the restore waits for the marks it wrote to hold, with how many marks
+     *        it has written and how many of them it has not seen on the server yet, and once more when the wait ends, so a run
+     *        stopped meanwhile can say both.
      * @return Result<WatchRestoreReport>
      */
-    public function restore(WatchHistorySave $save, Connection $connection, WatchRestoreRequest $request, ?callable $each = null, ?callable $stop = null, ?callable $progress = null, ?RunWatchAccounts $listed = null): Result
+    public function restore(WatchHistorySave $save, Connection $connection, WatchRestoreRequest $request, ?callable $each = null, ?callable $stop = null, ?callable $progress = null, ?RunWatchAccounts $listed = null, ?callable $waiting = null): Result
     {
         $history = $this->histories->forType($connection->type);
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
@@ -168,7 +171,7 @@ final class WatchHistoryRestorer
                 break;
             }
         }
-        $this->readAgain($run, $late, $stop, $listed);
+        $this->readAgain($run, $late, $stop, $listed, $waiting);
 
         return Result::successWithObject($report);
     }
@@ -736,14 +739,19 @@ final class WatchHistoryRestorer
      *
      * @param list<array{WatchAccount, array<array-key, array{WatchState, WatchItem, WatchRestoreDecision}>}> $late the marks that differ, by account and item
      * @param null|callable(): bool $stop
+     * @param null|callable(int, int): void $waiting see {@see restore()}
      */
-    private function readAgain(WatchRestoreRun $run, array $late, ?callable $stop, RunWatchAccounts $listed): void
+    private function readAgain(WatchRestoreRun $run, array $late, ?callable $stop, RunWatchAccounts $listed, ?callable $waiting): void
     {
         $whole = $listed->keptNoMark($run->connection) ? 0 : SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS;
         $waited = 0;
         $stopped = false;
         $notTaken = false;
         for ($wait = SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS; $late !== []; $wait *= 2) {
+            if ($waiting !== null) {
+                $pending = array_sum(array_map(static fn(array $account): int => count($account[1]), $late));
+                $waiting($run->report->total('written') + $pending, $pending);
+            }
             $wait = min($wait, $whole - $waited);
             for ($left = $wait; $left > 0 && !($stopped = $stop !== null && $stop()); $left -= self::PAUSE_MILLISECONDS) {
                 ($this->sleep)(min($left, self::PAUSE_MILLISECONDS) * 1000);
@@ -776,6 +784,9 @@ final class WatchHistoryRestorer
         }
         if ($notTaken) {
             $listed->noteKeptNoMark($run->connection);
+        }
+        if ($waiting !== null) {
+            $waiting($run->report->total('written'), $run->report->total('unseen'));
         }
     }
 

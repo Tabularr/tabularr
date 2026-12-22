@@ -30,6 +30,9 @@ final class StageRows extends TestCase
         $reporter->method('emit')->willReturnCallback(function (string $status, int $percent, string $message): void {
             $this->emitted[] = [$status, $message];
         });
+        $reporter->method('endCanceled')->willReturnCallback(function (string $line): void {
+            $this->emitted[] = ['ended canceled', $line];
+        });
         $reporter->method('setStageSnapshotProvider')->willReturnCallback(function (callable $provider): void {
             $this->provider = $provider(...);
         });

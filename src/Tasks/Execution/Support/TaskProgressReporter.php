@@ -222,6 +222,17 @@ class TaskProgressReporter
     }
 
     /**
+     * Ends the run as canceled with `$line`, its last line and its message, from inside the run, as
+     * the stop of a canceled run does where the run holds what it would say, see
+     * {@see \App\Tasks\Batch\Progress\RunStopWrites}. A row that has ended already keeps how it ended.
+     */
+    public function endCanceled(string $line): void
+    {
+        $this->emit(JobLifecycle::Canceled->value, 100, $line, null, 'info');
+        $this->taskJobLifecycleRepository->markFinished($this->jobId, JobLifecycle::Canceled->value, $line)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * The line the task ended its canceled run with, such as how many marks a restore wrote before
      * it stopped, or null where the task left the ending to the worker. The worker keeps it as the
      * run's last line and its message, because its own "canceled by the user" says less.

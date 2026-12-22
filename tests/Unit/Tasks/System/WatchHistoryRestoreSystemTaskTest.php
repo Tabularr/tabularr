@@ -21,6 +21,7 @@ use App\MediaServer\WatchHistory\WatchRestoreLine;
 use App\MediaServer\WatchHistory\WatchRestorePreview;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 use App\MediaServer\WatchHistory\WatchState;
+use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -180,6 +181,35 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
 
         $emitted = $rows->emitted();
         self::assertSame(['canceled', 'Canceled after 2 marks were written. 2 were not seen on the server yet.'], end($emitted) ?: null);
+    }
+
+    /**
+     * The page's Cancel stops the worker while the restore waits for the marks it wrote to hold, and
+     * the worker writes what the run holds before it ends, so the run holds the line that says what
+     * it wrote and what it did not see the server show yet, and ends with it.
+     */
+    public function testAStopWhileTheRestoreWaitsEndsTheRunWithWhatItWrote(): void
+    {
+        $this->allowed = [ConnectionChange::WatchHistory];
+        $this->server->forgets = true;
+        $canceled = false;
+        $stops = $this->stopWrites();
+        $this->onWait = static function () use (&$canceled, $stops): void {
+            if (!$canceled) {
+                $canceled = true;
+                $stops->writeNow();
+            }
+        };
+        $rows = StageRows::watch();
+
+        $ended = $this->task($stops)->execute(new TaskExecutionContext(9, TaskKeys::of(WatchHistoryRestoreSystemTask::class), ['save' => $this->save->name], [], null), $rows->reporter(static function () use (&$canceled): bool {
+            return $canceled;
+        }));
+
+        self::assertTrue($ended->isNoOp(), $ended->getMessage());
+
+        self::assertContains(['ended canceled', 'Canceled after 2 marks were written. 2 were not seen on the server yet.'], $rows->emitted());
+        self::assertFalse($stops->holdsAny(), 'The run lets go of the line once the restore ends.');
     }
 
     /** @return iterable<string, array{int, int, string}> */
@@ -370,9 +400,14 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         return $checked;
     }
 
-    private function task(): WatchHistoryRestoreSystemTask
+    private function stopWrites(): RunStopWrites
     {
-        return new WatchHistoryRestoreSystemTask($this->servers(), new WatchHistoryStore($this->logger), $this->restorer(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->providerPrimary(), $this->reach());
+        return new RunStopWrites($this->logger, $this->main);
+    }
+
+    private function task(?RunStopWrites $stops = null): WatchHistoryRestoreSystemTask
+    {
+        return new WatchHistoryRestoreSystemTask($this->servers(), new WatchHistoryStore($this->logger), $this->restorer(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->providerPrimary(), $this->reach(), $stops ?? $this->stopWrites());
     }
 
     private function providerPrimary(): ProviderPrimaryLibraries

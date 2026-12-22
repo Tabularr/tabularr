@@ -31,6 +31,7 @@ use App\MediaServer\WatchHistory\WatchRestoreLine;
 use App\MediaServer\WatchHistory\WatchRestorePreview;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 use App\MediaServer\WatchHistory\WatchRestoreRequest;
+use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
@@ -76,6 +77,7 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
         private MediaServerPause $pause,
         private ProviderPrimaryLibraries $providerPrimary,
         private ConnectionReach $reach,
+        private RunStopWrites $stopWrites,
     ) {}
 
     /** @return Result<null> */
@@ -122,6 +124,15 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
         $last = 0;
         /** @var list<list<string>> $failed */
         $failed = [];
+        // A Cancel stops the worker while the restore waits for the marks it wrote to hold, so the
+        // run holds the line that says what it wrote, which the stop writes before the run ends.
+        $written = 0;
+        $unseen = 0;
+        $hold = $request->dryRun ? 0 : $this->stopWrites->hold(static function () use ($reporter, &$written, &$unseen): void {
+            if ($reporter->isCancelRequested()) {
+                $reporter->endCanceled(self::canceledLine($written, $unseen));
+            }
+        });
         $restored = $this->restorer->restore(
             $save,
             $connection,
@@ -152,7 +163,15 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
                     'info',
                 );
             },
+            null,
+            static function (int $wrote, int $notSeen) use (&$written, &$unseen): void {
+                $written = $wrote;
+                $unseen = $notSeen;
+            },
         )->log($this->resultHandler, __METHOD__);
+        if ($hold > 0) {
+            $this->stopWrites->release($hold);
+        }
         if ($restored->isFailure()) {
             $failure = ConnectionFailure::of($restored);
             if ($failure !== null) {
