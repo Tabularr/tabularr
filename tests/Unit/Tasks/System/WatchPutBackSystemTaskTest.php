@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\System;
 
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedger;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers;
@@ -15,6 +16,7 @@ use App\MediaServer\WatchHistory\WatchRestoreLine;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 use App\MediaServer\WatchHistory\WatchState;
 use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\WatchPutBackSystemTask;
@@ -88,6 +90,29 @@ final class WatchPutBackSystemTaskTest extends TestCase
 
         $this->done($service, canceled: true);
 
+        self::assertCount(1, glob($this->directory . '/*.ledger') ?: []);
+    }
+
+    /**
+     * A run that reaches its Time Limit Per Run ends as Canceled and leaves the ledger it did not
+     * reach waiting, so the next run goes on with it.
+     */
+    public function testATimeLimitEndsTheRunAsCanceledAndLeavesTheRest(): void
+    {
+        $this->ledger(renamed: true);
+        $clock = new SettableMonotonicClock();
+        $deadline = new TaskDeadline($clock);
+        $deadline->beginSystemRun(1800);
+        $clock->advance(1800);
+        $service = $this->createMock(WatchPutBackService::class);
+        $service->expects(self::never())->method('putBack');
+        $task = new WatchPutBackSystemTask($this->ledgers(), $service, $deadline, new ResultHandler(FileTransferFactory::silentLogger()), \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class)));
+
+        $outcome = $task->execute(new TaskExecutionContext(9, TaskKeys::of(WatchPutBackSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class))->getValue();
+
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('canceled', $outcome->terminalStatus());
+        self::assertSame(NameMark::fromStars('*Restore Watch History After Renames* stopped at its time limit of 30 minutes, and the next run goes on from there.'), $outcome->terminalMessage());
         self::assertCount(1, glob($this->directory . '/*.ledger') ?: []);
     }
 

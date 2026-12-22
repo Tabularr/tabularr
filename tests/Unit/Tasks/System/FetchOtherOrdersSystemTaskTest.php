@@ -88,7 +88,11 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         $deadline->beginSystemRun(60);
         $clock->advance(61);
         $stopped = $this->runTask($pages, ['tmdb' => 2], deadline: $deadline);
-        self::assertTrue($stopped->isFailure(), 'The time limit stopped the run.');
+        self::assertTrue($stopped->isSuccess(), $stopped->getMessage());
+        $outcome = $stopped->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('canceled', $outcome->terminalStatus(), 'The time limit stopped the run, which goes on from its place.');
+        self::assertSame(NameMark::fromStars('*Fetch Other Orders* stopped at its time limit of 1 minute, and the next run goes on from there.'), $outcome->terminalMessage());
         self::assertSame([], $this->owedWrites, 'The run stays owed, so the next one fetches the rest.');
     }
 

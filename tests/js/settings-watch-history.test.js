@@ -15,7 +15,7 @@ vi.mock("app/toast", () => ({toast: {info: vi.fn(), success: vi.fn(), error: vi.
 vi.mock("app/json-request", () => ({requestJson: vi.fn()}));
 vi.mock("app/token-field", () => ({
     createTokenField: vi.fn((host) => host.append(document.createElement("i"))),
-    getTokenField: () => ({getValues: () => fieldValues.current}),
+    getTokenField: () => ({getValues: () => fieldValues.current, setValues: (values) => { fieldValues.current = values; }}),
 }));
 vi.mock("app/settings-editor-core", () => ({
     openModal: (modal) => { modal.hidden = false; },
@@ -88,6 +88,19 @@ describe("watch history", () => {
         document.body.innerHTML = "";
         delete window.htmx;
         vi.clearAllMocks();
+    });
+
+    it("opens the Restore dialog on a dry run's choices for Edit Options, and its dry run takes them", async () => {
+        const {DRY_RUN_EDIT_EVENT} = await import("app/dom");
+        document.dispatchEvent(new CustomEvent(DRY_RUN_EDIT_EVENT, {detail: {job_id: 40, task_key: TASK_KEYS.watchHistoryRestore ?? "restore", dialog: "watch-history-restore",
+            options: {save: "watch-history-1", accounts: ["2"], title_ids: [7], clear: true, dry_run: true}, targets: []}}));
+
+        expect(document.getElementById("watch-history-restore-modal").hidden).toBe(false);
+        expect(window.htmx.ajax).toHaveBeenCalledWith("GET", "/partials/settings/watch-history/watch-history-1/restore", expect.anything());
+        await openRestore();
+
+        expect(request).toHaveBeenCalledWith("/ui/settings/watch-history/watch-history-1/restore", {json: {account_ids: ["2"], title_ids: [7], clear: true, dry_run: true}});
+        expect(document.getElementById("watch-history-chosen-titles").checked).toBe(true);
     });
 
     it("starts a dry run as the Restore dialog opens, and Restore waits for it", async () => {

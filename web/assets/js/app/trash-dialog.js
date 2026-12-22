@@ -1,6 +1,7 @@
 /**
- * The Delete dialog's own behavior: the Files, Folders and Titles switch, and the removal
- * from Sonarr, Radarr or Lidarr held behind Confirm Removal.
+ * The Delete dialog's own behavior: the Files, Folders and Titles switch, the removal
+ * from Sonarr, Radarr or Lidarr held behind Confirm Removal, and Dry Run, which turns every
+ * button into one that starts a dry run.
  *
  * The server renders every mode, each in a fieldset, and this shows one and disables the
  * others, so a post carries the active mode's options alone. partials/ctx-dialog-trash.php
@@ -75,8 +76,39 @@ function syncTitlesSubmit(form) {
     const confirm = form.querySelector("input[data-trash-confirm]");
     const removing = removal instanceof HTMLInputElement && !removal.disabled && removal.checked;
     const confirmed = removing && confirm instanceof HTMLInputElement && confirm.checked;
-    submit.textContent = String(removing ? submit.dataset.labelRemoval : submit.dataset.labelPlain);
+    submit.textContent = dryRunOn(form) ? DRY_RUN_LABEL : String(removing ? submit.dataset.labelRemoval : submit.dataset.labelPlain);
     submit.disabled = removing && !confirmed;
+}
+
+/** What every button of the dialog says while Dry Run is on. */
+const DRY_RUN_LABEL = "Dry Run";
+
+/** @param {Element} form @returns {boolean} whether Dry Run is checked */
+function dryRunOn(form) {
+    const box = form.querySelector("input[data-trash-dry-run]");
+    return box instanceof HTMLInputElement && box.checked;
+}
+
+/**
+ * Sets every button from Dry Run: while it is on, each says Dry Run in the primary style, because
+ * it moves nothing, and otherwise each names what it trashes or deletes in the danger style.
+ *
+ * @param {Element} form
+ */
+export function syncTrashDryRun(form) {
+    const dry = dryRunOn(form);
+    form.querySelectorAll("button[type=\"submit\"][data-trash-mode-for]").forEach((button) => {
+        button.classList.toggle("btn--primary", dry);
+        button.classList.toggle("btn--danger", !dry);
+        const own = /** @type {HTMLElement} */ (button);
+        if (own.matches("[data-trash-titles-submit]")) {
+            return;
+        }
+        // A button drawn without its own label keeps the one it was drawn with.
+        own.dataset.labelPlain ??= String(own.textContent);
+        own.textContent = dry ? DRY_RUN_LABEL : own.dataset.labelPlain;
+    });
+    syncTitlesSubmit(form);
 }
 
 /**
@@ -247,7 +279,7 @@ function restoreState(form, dialog, kept) {
     if (titlesHash === kept.titlesHash) {
         boxes.filter((box) => box.matches("[data-trash-confirm]")).forEach(restore);
     }
-    syncTitlesSubmit(form);
+    syncTrashDryRun(form);
     form.querySelectorAll("details").forEach((details, index) => {
         if (index < kept.open.length) {
             /** @type {HTMLDetailsElement} */ (details).open = kept.open[index];
@@ -285,6 +317,12 @@ registerActions({
     "trash.removal": (element) => {
         if (element instanceof HTMLInputElement) {
             onRemovalChange(element);
+        }
+    },
+    "trash.dry-run": (element) => {
+        const form = element.closest("[data-trash-dialog]");
+        if (form) {
+            syncTrashDryRun(form);
         }
     },
     "trash.confirm-removal": (element) => {

@@ -87,7 +87,7 @@ final readonly class TaskResultRetention
         $counts = $listed;
         $counts[TaskMonitorTab::Unchanged->value] = max(
             $count(TaskMonitorTab::Unchanged),
-            $job->resultEvaluated - $count(TaskMonitorTab::Changed) - $count(TaskMonitorTab::Staged),
+            $job->resultEvaluated - $count(TaskMonitorTab::Changed) - $count(TaskMonitorTab::Related) - $count(TaskMonitorTab::Staged),
         );
         $counts[TaskMonitorTab::Skipped->value] = max($count(TaskMonitorTab::Skipped), $job->resultSkipped);
         $counts[TaskMonitorTab::All->value] = max($count(TaskMonitorTab::All), $job->resultTotal);

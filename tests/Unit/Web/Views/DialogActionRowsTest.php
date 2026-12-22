@@ -96,6 +96,9 @@ final class DialogActionRowsTest extends TestCase
         'src/Web/Views/partials/set-episode-order/dialog.php' => [
             'two solid buttons: "Review", "set-episode-order.start"' => 'The dialog for several shows Review while a person chooses the orders and Set Order on the step that confirms them, so they replace each other, and the one-series dialog shows only Set Order.',
         ],
+        'src/Web/Views/partials/ctx-dialog-trash.php' => [
+            'two solid buttons: "an unlabeled button", "an unlabeled button"' => 'Each mode has a button of its own and the dialog shows only the active mode\'s, and a button is btn--primary only while Dry Run is checked, when it says Dry Run, and btn--danger otherwise, so one is solid at a time.',
+        ],
         'src/Web/Views/partials/settings/libraries/media-location-modal.php' => [
             'two solid buttons: "Next", "Update Paths"' => 'The dialog shows Next on Locations and Update Paths on Review, so they replace each other.',
         ],

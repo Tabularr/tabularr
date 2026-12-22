@@ -886,6 +886,21 @@ describe("set-episode-order", () => {
         expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {mode: "pin", titles: "4,5", group: "", wish: "", connection: ""}}));
     });
 
+    it("opens the dialog on a dry run's server, orders, and Preserve Watch History for Edit Options", async () => {
+        const {DRY_RUN_EDIT_EVENT} = await import("../../web/assets/js/app/dom.js");
+        document.dispatchEvent(new CustomEvent(DRY_RUN_EDIT_EVENT, {detail: {job_id: 7, task_key: "order", dialog: "set-episode-order",
+            options: {series: ["4=order:tvdbDvd", "5=best"], connection_ids: [3], save_first: false, dry_run: true}, targets: []}}));
+        expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {
+            mode: "set", titles: "4,5", group: "", wish: "", connection: "", checked: "4,5", connection_row: "3", wishes: "4=order:tvdbDvd,5=best", preserve: "0",
+        }}));
+
+        window.htmx.ajax.mockClear();
+        document.dispatchEvent(new CustomEvent(DRY_RUN_EDIT_EVENT, {detail: {job_id: 8, task_key: "order", dialog: "set-episode-order",
+            options: {series: ["4=pin"], connection_ids: [3], save_first: true}, targets: []}}));
+        expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: expect.objectContaining({mode: "pin", wishes: "4=pin"})}));
+        expect(window.htmx.ajax.mock.calls[0][2].values).not.toHaveProperty("preserve");
+    });
+
     // K2: Set in Jellyfin on a card names its connection, so the dialog opens on that server.
     it("opens the dialog on the connection a card's Set button names", () => {
         const button = opener("3", "library");

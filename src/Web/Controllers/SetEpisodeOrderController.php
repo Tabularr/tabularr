@@ -91,11 +91,15 @@ final class SetEpisodeOrderController
             $titleIds = $listed->getValue();
         }
         $connections = $this->preview->connections($titleIds);
-        $connection = array_find($connections, static fn(Connection $of): bool => $of->id === $request->getStringInput('connection')) ?? $connections[0] ?? null;
+        $connection = $this->chosenConnection($connections, $request);
         $targets = $connection === null ? [] : $this->targets($connection, $titleIds);
+        // Edit Options on a dry run names the order each series was to follow, which the dialog
+        // opens on, and an order every series shares is the dialog's own.
+        $wishes = self::wishesOf($request->getStringInput('wishes'));
+        $shared = array_values(array_unique($wishes));
         // The dialog opens only to change an order, so it never opens on the order the server shows
         // now, and what the server shows wrong has a dialog of its own.
-        $asked = OrderWish::of($request->getStringInput('wish'));
+        $asked = OrderWish::of(count($shared) === 1 ? $shared[0] : $request->getStringInput('wish'));
         $wish = ($asked?->kind === OrderWishKind::Now ? null : $asked)?->toString() ?? self::defaultWish($mode, $targets);
         $kept = $connection !== null && count($targets) > 1 ? $this->preview->keptSummaries($connection, $targets, $wish) : [];
 
@@ -108,6 +112,8 @@ final class SetEpisodeOrderController
             'targets'     => $targets,
             'art'         => count($targets) === 1 && $connection !== null ? $this->titleArt->forTitle($targets[0]->titleId, facts: [$connection->name]) : null,
             'wish'        => $wish,
+            'wishes'      => $wishes,
+            'preserve'    => $request->getStringInput('preserve') !== '0',
             'kept'        => $kept,
             'checked'     => Cast::toUniquePositiveIntList(explode(',', $request->getStringInput('checked'))),
             'pageSize'    => SettingsRegistry::SET_EPISODE_ORDER_PAGE_SIZE,
@@ -116,6 +122,52 @@ final class SetEpisodeOrderController
             'putBackPlace' => $connection === null ? '' : ConnectionChange::WatchHistory->turnOnIn($connection),
             'dates'        => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
         ]));
+    }
+
+    /**
+     * The media server the dialog shows: the one named by its connection key, or by its row id as
+     * Edit Options on a dry run names it, else the first that holds a series of these.
+     *
+     * @param list<Connection> $connections
+     */
+    private function chosenConnection(array $connections, Request $request): ?Connection
+    {
+        $key = $request->getStringInput('connection');
+        $rowId = $request->getIntInput('connection_row');
+        $named = array_find($connections, function (Connection $of) use ($key, $rowId): bool {
+            if ($key !== '') {
+                return $of->id === $key;
+            }
+            if ($rowId < 1) {
+                return false;
+            }
+            $row = $this->preview->rowId($of)->log($this->resultHandler, __METHOD__);
+
+            return $row->isSuccess() && $row->getValue() === $rowId;
+        });
+
+        return $named ?? $connections[0] ?? null;
+    }
+
+    /**
+     * The order each series is to follow, by title id, from "123=order:tvdbDvd,456=best", which
+     * Edit Options on a dry run sends from the run's series. A pair whose order is not one the
+     * dialog knows is left out, and so is the order the server shows now.
+     *
+     * @return array<int, string>
+     */
+    public static function wishesOf(string $text): array
+    {
+        $wishes = [];
+        foreach (explode(',', $text) as $pair) {
+            [$id, $wish] = array_pad(explode('=', trim($pair), 2), 2, '');
+            $order = OrderWish::of($wish);
+            if ((int) $id > 0 && $order !== null && $order->kind !== OrderWishKind::Now) {
+                $wishes[(int) $id] = $order->toString();
+            }
+        }
+
+        return $wishes;
     }
 
     /**

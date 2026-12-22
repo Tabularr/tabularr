@@ -84,6 +84,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Edit Options reopens the dialog that starts a dry run's task, and the Delete dialog has a
+  Dry Run switch.** A dry run of Set Episode Order in Media Servers, Restore Watch History, Move to
+  Trash, or Delete Title offers Edit Options in its Task Monitor, which opens the task's own dialog
+  on the dry run's choices: the media server, the series and the order each was to follow, and
+  Preserve Watch History; the save, its accounts, titles, and Clear Marks Not in the Save, on any
+  page; or the files or titles with the Delete dialog's choices. Nothing runs until you press the
+  dialog's button. The Delete dialog's new Dry Run switch, off by default, lists what would go to
+  the trash and moves nothing, and opens the dry run's Task Monitor.
+
 - **Library — A file named by its air date finds its episode in a series Sonarr doesn't manage.** A
   daily series' file such as `Show - 2024-03-06 - Title.mkv` goes on the episode that TVDB or TMDB lists
   on that date, in the episode order Tabularr numbers the series by, so it gets that episode's title and
@@ -685,6 +694,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Task Monitor gives a finder's related files a tab of their own.** A finder that lists
+  files beside what it found, such as the Changed files of Check Files Against Checksums or the
+  Season peer files of Find Abnormal Episode Size, counts them under a tab named by that word
+  rather than under Intact or Normal, as the results grid already shows them.
+- **Tasks — A task that goes on from its place ends a run its time limit stopped as Canceled.** Rebuild
+  File Added Dates, Rebuild Episode Matches, Save Posters, Fetch Other Orders, Record Trash Moves,
+  Mark New Subtitles as Checked, Restore Watch History After Renames, and Find Unrecorded Trash
+  Files when it records or deletes say what the run did and that the next run goes on from there,
+  such as "Rebuild File Added Dates stopped at its time limit of 30 minutes after the File Added
+  date of 153,110 files changed, and the next run goes on from there.", rather than failing.
+- **UI — An advanced option a run changed shows with the other options in the Task Monitor.** The
+  Settings panel keeps an advanced option under More Options only while it holds its default, so a
+  Rename from Template run that renamed title folders shows Rename Title Folders: On at once.
 - **Library — The Year a title shows follows the Year field's order in Metadata Priority.** A title with
   no year of its own, from an app, a media server, an NFO file, or its folder name, shows the year of the
   provider the Year field puts first, TheTVDB or TMDB, and the release date beside it comes from the

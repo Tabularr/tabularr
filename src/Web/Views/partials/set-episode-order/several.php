@@ -31,6 +31,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string $mode One of the controller's dialogs.
  * @var list<OrderTarget> $targets
  * @var string $wish The order each series is asked to follow.
+ * @var array<int, string> $wishes The order a series is asked to follow where it is not `$wish`, by title id.
  * @var array<int, KeptOrderSummary> $kept What was kept of each series in that order, by title id.
  * @var list<int> $checked The series a person checked before the dialog was drawn again. Every other series starts unchecked.
  * @var int $pageSize Series on one page.
@@ -78,7 +79,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
         $summary = $kept[$target->titleId] ?? null;
         $isChecked = in_array($target->titleId, $checked, true);
         ?>
-        <tbody data-set-order-series="<?= (int) $target->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"<?= $isChecked ? ' data-set-order-checked' : '' ?><?= $index >= $pageSize ? ' hidden' : '' ?>>
+        <tbody data-set-order-series="<?= (int) $target->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($wishes[$target->titleId] ?? $wish) ?>"<?= $isChecked ? ' data-set-order-checked' : '' ?><?= $index >= $pageSize ? ' hidden' : '' ?>>
             <?php if ($summary !== null): ?>
                 <tr<?= $summary->blocked ? ' class="is-disabled"' : '' ?> data-set-order-read data-set-order-summary data-set-order-order="<?= ViewEscape::escape($summary->order) ?>"
                     data-set-order-not-right="<?= (int) $summary->notRight ?>" data-set-order-mixes="<?= (int) $summary->mixes ?>"<?= $summary->preserve ? ' data-set-order-preserve' : '' ?><?= $summary->blocked ? ' data-set-order-blocked' : '' ?>>

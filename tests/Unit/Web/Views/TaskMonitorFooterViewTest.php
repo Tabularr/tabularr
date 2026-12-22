@@ -7,6 +7,11 @@ namespace Tests\Unit\Web\Views;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Execution\FoundFilesOffer;
 use App\Tasks\Jobs\TaskJob;
+use App\Tasks\System\SetEpisodeOrderSystemTask;
+use App\Tasks\System\WatchHistoryRestoreSystemTask;
+use App\Tasks\User\Manage\CopyFiles;
+use App\Tasks\User\Manage\DeleteTitle;
+use App\Tasks\User\Manage\MoveToTrash;
 use App\Web\Models\TaskMonitorMode;
 use DOMDocument;
 use DOMElement;
@@ -403,6 +408,20 @@ final class TaskMonitorFooterViewTest extends TestCase
         self::assertSame(0, $this->countNodes($this->render('running', true, cancelRequested: true), $editOptions), 'A dry run being stopped offers Edit Options.');
         self::assertSame(0, $this->countNodes($this->render('completed'), $editOptions), 'A real run offers Edit Options.');
         self::assertSame(0, $this->countNodes($this->render('completed', true, dialogStartsTask: false), $editOptions), 'A dry run of a task Run Task cannot start offers Edit Options.');
+    }
+
+    /**
+     * A dry run of a task its own dialog starts, which Run Task does not, offers Edit Options too,
+     * which opens that dialog on the dry run's choices.
+     */
+    public function testADryRunOfATaskItsOwnDialogStartsOffersEditOptions(): void
+    {
+        $editOptions = '//button[@data-action="task-monitor.edit-options"]';
+        foreach ([SetEpisodeOrderSystemTask::class, WatchHistoryRestoreSystemTask::class, MoveToTrash::class, DeleteTitle::class] as $class) {
+            $definition = ['category' => 'manage', 'result_profile' => 'mutation', 'task_picker_eligible' => false, 'class_name' => $class];
+            self::assertSame(1, $this->countNodes($this->render('completed', true, definition: $definition), $editOptions), $class);
+        }
+        self::assertSame(0, $this->countNodes($this->render('completed', true, definition: ['task_picker_eligible' => false, 'class_name' => CopyFiles::class]), $editOptions));
     }
 
     /** Counts the matching elements after checking that the XPath is valid. */

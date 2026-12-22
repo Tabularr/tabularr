@@ -113,6 +113,22 @@ final class TrashDialogViewTest extends TestCase
         DialogFileListingMoreLineTest::assertMoreLineFollowsTheFold($titles, '301 more files are not listed, and they move to the trash too.');
     }
 
+    /**
+     * Dry Run is a switch of its own, off by default, which every mode posts, and a dialog opened
+     * with it on, as Edit Options on a dry run opens it, says Dry Run on every button.
+     */
+    public function testDryRunIsOffByDefaultAndTurnsEveryButtonIntoADryRun(): void
+    {
+        $html = $this->render('files');
+        self::assertMatchesRegularExpression('/<input type="checkbox" name="dry_run" value="1" data-action-change="trash.dry-run" data-trash-dry-run><span>Dry Run<\/span>/', $html);
+        self::assertStringNotContainsString('<fieldset class="ctx-dialog-trash-mode" data-trash-mode="files"><input type="checkbox" name="dry_run"', $html);
+
+        $dry = $this->render('files', ['dry_run' => true, 'ask_connections_to_rescan' => true]);
+        self::assertMatchesRegularExpression('/<input type="checkbox" name="dry_run" value="1" checked data-action-change="trash.dry-run"/', $dry);
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--primary" data-trash-mode-for="files" data-label-plain="Trash 2 Files">Dry Run</', $dry);
+        self::assertStringNotContainsString('btn btn--danger', $dry);
+    }
+
     public function testFilesNamesTheFilesTheTableShowsAndItsButtonCountsThem(): void
     {
         $html = $this->render('files', hidden: 1);
@@ -124,8 +140,8 @@ final class TrashDialogViewTest extends TestCase
         self::assertStringNotContainsString('E2.mkv', $files);
         self::assertStringNotContainsString('Hidden by filters', $files);
         self::assertStringContainsString('name="files_hash" value="' . str_repeat('b', 64) . '"', $files);
-        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" data-trash-mode-for="files">Trash 1 File</', $html);
-        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" data-trash-mode-for="folders" hidden disabled>Trash 1 Folder \(2 Files\)</', $html);
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" data-trash-mode-for="files" data-label-plain="Trash 1 File">Trash 1 File</', $html);
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" data-trash-mode-for="folders" data-label-plain="Trash 1 Folder \(2 Files\)" hidden disabled>Trash 1 Folder \(2 Files\)</', $html);
         self::assertStringNotContainsString('Trash Selected', $html);
         self::assertStringNotContainsString('Trash All', $html);
         self::assertMatchesRegularExpression('/data-trash-titles-submit[^>]*disabled\s*hidden>/', $html);
@@ -143,7 +159,7 @@ final class TrashDialogViewTest extends TestCase
         self::assertMatchesRegularExpression('~<div class="ctx-dialog-affected-item"><bdi>E1\.mkv</bdi></div>~', $folders);
         self::assertMatchesRegularExpression('~ctx-dialog-affected-item--hidden">\s*<span class="ctx-dialog-affected-item-name"><bdi>E2\.mkv</bdi></span>\s*<span class="ctx-dialog-affected-item-mark">Hidden by filters</span>~', $folders);
         self::assertStringContainsString('name="folders_hash" value="' . str_repeat('a', 64) . '"', $folders);
-        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" data-trash-mode-for="folders">Trash 1 Folder \(2 Files\)</', $html);
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" data-trash-mode-for="folders" data-label-plain="Trash 1 Folder \(2 Files\)">Trash 1 Folder \(2 Files\)</', $html);
     }
 
     /** A folder whose files resolve to nothing says there is nothing to do and draws no button that acts. */
@@ -170,7 +186,7 @@ final class TrashDialogViewTest extends TestCase
     {
         $html = $this->render('files', foldersReason: 'A selected item sits above a title folder, so a folder would hold other titles.');
 
-        self::assertMatchesRegularExpression('/<button type="submit"[^>]*data-trash-mode-for="files">Trash 2 Files</', $html);
+        self::assertMatchesRegularExpression('/<button type="submit"[^>]*data-trash-mode-for="files"[^>]*>Trash 2 Files</', $html);
         self::assertDoesNotMatchRegularExpression('/<button type="submit"[^>]*data-trash-mode-for="folders"/', $html);
         self::assertStringContainsString('<p class="empty-state__hint">A selected item sits above a title folder, so a folder would hold other titles.</p>', $html);
         self::assertMatchesRegularExpression('/data-action="ctx.dismiss">Cancel</', $html);
