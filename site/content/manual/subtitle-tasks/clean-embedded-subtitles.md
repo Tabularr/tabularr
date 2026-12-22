@@ -50,7 +50,7 @@ With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/
 
 Unless *Finished Output* is *Always Wait*, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the new video as the next version, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back while the trash keeps it. The trash holds a whole copy of the video for each cleaned file, so a run over a season takes as much room in the trash as the season.
 
-Either way, the trash also keeps a copy of each cleaned track as it was before the cleaning and after it.
+Either way, the trash also keeps a copy of each cleaned track as it was before the cleaning and after it. When the task leaves the video as it was, because writing it failed, nothing in it changed, or you stopped the run, those copies are deleted.
 
 With {setting:tasks.version_tag.enabled} on {page:Settings.FileNaming}, the new video's name carries a version tag, such as `[TBv1]`. The run option of the same name decides it for one run.
 
@@ -89,7 +89,7 @@ It names the track formats the task cleans, SRT and ASS by default, in every sea
 
 <!-- task:skips d306d14d -->
 
-A MOV video with a track in a language that QuickTime's own list of languages does not hold, such as Filipino, is skipped with that reason in a dry run and in a real run, because the rewritten video would lose the language, and the run keeps no copy of its subtitle tracks in the trash. Run {task:4c0462e8} on it first.
+A MOV video with a track in a language that QuickTime's own list of languages does not hold, such as Filipino, is skipped with that reason in a dry run and in a real run, because the rewritten video would lose the language. Run {task:4c0462e8} on it first.
 
 The run starts with *Skip Files in Use* on for this task, because it rewrites a whole video, which fails while a player or an encoder holds it.
 

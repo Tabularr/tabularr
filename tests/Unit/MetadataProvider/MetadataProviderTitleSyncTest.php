@@ -136,6 +136,9 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
     private FakeMetadataProviderTitles $provider;
 
+    /** Whether the read of the titles fetched before a day fails. */
+    private bool $heldTitlesUnread = false;
+
     private FakeMetadataProviderEpisodes $episodes;
 
     private string $libraryOrder = '';
@@ -2647,15 +2650,15 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
      */
     public function testADaySeriesCannotBeListedAsksEachSeriesAndFetchesOnlyTheOnesThatChanged(): void
     {
-        $today = gmdate('Y-m-d');
-        $before = $today . ' 00:00:01';
+        $yesterday = gmdate('Y-m-d', time() - 86400);
+        $before = $yesterday . ' 00:00:01';
         foreach ([1, 2, 3] as $titleId) {
             $this->heldSeries($titleId, $before);
             $this->provider->titles['series:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Series, 'Show ' . $titleId);
         }
         $this->heldMovie(4, $before);
-        $this->markCovered($today . ' 00:00:00');
-        $this->provider->changes['series:' . $today] = null;
+        $this->markCovered($yesterday . ' 00:00:00');
+        $this->provider->changes['series:' . $yesterday] = null;
         $this->provider->dayChanges['series:101'] = true;
         $this->provider->dayChanges['series:103'] = MetadataProviderFailure::BadAnswer;
         $this->logger = $spy = new SpyLogger();
@@ -2664,13 +2667,13 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $result = $this->service()->refreshChanged($this->connection(), $progress);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        $window = $today . '..' . $today;
+        $window = $yesterday . '..' . $yesterday;
         self::assertSame(['series:101:' . $window, 'series:102:' . $window, 'series:103:' . $window], $this->sorted($this->provider->dayChecks), 'Each series is asked once, and no movie.');
         self::assertSame(['series:101', 'series:103'], $this->sorted($this->provider->fetched), 'The series that changed and the series whose answer failed are fetched, and the movie is not.');
         self::assertSame(3, $result->getValue()->unlistedDayChecks);
         self::assertSame(2, $result->getValue()->unlistedDayTitles);
         self::assertStringContainsString('Days too long to list: 3 titles asked whether they changed, and 2 titles fetched again.', $result->getValue()->summary('TMDB'));
-        $day = (new \DateTimeImmutable($today))->format('M j, Y');
+        $day = (new \DateTimeImmutable($yesterday))->format('M j, Y');
         $warnings = $spy->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings, implode("\n", $warnings));
         self::assertStringStartsWith('TMDB listed too many series changes on ' . $day . ' to read them all, so Tabularr asks the 3 series it fetched before that day ended whether each changed that day.', $warnings[0]);
@@ -2770,16 +2773,234 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A day that has not ended can still change, so a refresh that cannot list it leaves its titles
+     * to the refresh that reads the day after it ended. A schedule that runs each hour would
+     * otherwise fetch every movie and ask every series again at each run of that day, because no
+     * title is fetched after a day that has not ended.
+     */
+    public function testTodayThatCannotBeListedFetchesAndAsksNoTitleUntilItEnded(): void
+    {
+        $today = gmdate('Y-m-d');
+        $before = gmdate('Y-m-d', time() - 86400) . ' 12:00:00';
+        foreach ([1, 2, 3] as $titleId) {
+            $this->heldMovie($titleId, $before);
+            $this->provider->titles['movie:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Movie, 'Film ' . $titleId);
+        }
+        $this->heldSeries(4, $before);
+        $this->markCovered($today . ' 00:00:00');
+        $this->provider->changes['movie:' . $today] = null;
+        $this->provider->changes['series:' . $today] = null;
+        $this->logger = $spy = new SpyLogger();
+
+        foreach (range(1, 24) as $hour) {
+            $stats = $this->refresh();
+            self::assertSame(2, $stats->requests, 'Run ' . $hour . ' reads the two lists and sends nothing else.');
+        }
+
+        self::assertSame([], $this->provider->fetched, 'No movie is fetched for a day that has not ended.');
+        self::assertSame([], $this->provider->dayChecks, 'No series is asked about it either.');
+        self::assertSame($today, substr($this->coveredThrough(), 0, 10), 'The next refresh starts at this day, so it reads the day again once it ended.');
+        self::assertSame([], $spy->messagesAt(LogLevel::Warning), 'Nothing went wrong, so the Events page gets no row an hour.');
+        $day = (new \DateTimeImmutable($today))->format('M j, Y');
+        self::assertStringContainsString('TMDB listed too many movie changes on ' . $day . ' to read them all. The day has not ended, so the first refresh after it ends, at midnight UTC, finds the movies that changed.', implode("\n", $spy->messagesAt(LogLevel::Info)));
+    }
+
+    /**
+     * A refresh that starts after such a day ended fetches each movie fetched before its end once,
+     * and the refreshes after it fetch none of them again. A movie the provider no longer has is
+     * asked for once too.
+     */
+    public function testTheRefreshesAfterAnUnlistedDayFetchItsMoviesOnce(): void
+    {
+        $yesterday = gmdate('Y-m-d', time() - 86400);
+        $this->heldMovie(1, $yesterday . ' 12:00:00');
+        $this->heldMovie(2, $yesterday . ' 12:00:00');
+        $this->provider->titles['movie:101'] = FakeMetadataProviderTitles::title('101', MediaKind::Movie, 'Film 1');
+        $this->markCovered($yesterday . ' 15:00:00');
+        $this->provider->changes['movie:' . $yesterday] = null;
+
+        $this->refresh();
+        self::assertSame(['movie:101', 'movie:102'], $this->sorted($this->provider->fetched));
+
+        $this->provider->fetched = [];
+        $this->refresh();
+        $this->refresh();
+        self::assertSame([], $this->provider->fetched, 'The day is covered, so neither movie is fetched for it again, the one TMDB no longer has included.');
+    }
+
+    /**
+     * A pass the provider's rate limits end between a series' two windows leaves the days unread, so
+     * the next refresh asks each series over both windows again and misses no change.
+     */
+    public function testAPassThatEndsBetweenTwoWindowsLeavesTheDaysUnreadAndTheNextAsksAgain(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $limit = SettingsRegistry::METADATA_PROVIDER_RATE_LIMITED_REQUEST_LIMIT;
+        $series = range(1, $limit + 1);
+        foreach ($series as $titleId) {
+            $this->heldSeries($titleId, $day(21) . ' 00:00:01');
+            $this->provider->titles['series:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Series, 'Show ' . $titleId);
+        }
+        $covered = $day(21) . ' 00:00:00';
+        $this->markCovered($covered);
+        $this->provider->changes['series:' . $day(20)] = null;
+        $this->provider->changes['series:' . $day(3)] = null;
+        $first = $day(20) . '..' . $day(20);
+        $second = $day(3) . '..' . $day(3);
+        $this->provider->dayChanges['series:101:' . $first] = true;
+        $this->provider->dayChanges['series:102:' . $second] = true;
+        $limited = [];
+        foreach (array_slice($series, 1) as $titleId) {
+            $limited['series:' . (100 + $titleId) . ':' . $second] = MetadataProviderFailure::RateLimited;
+        }
+        $answers = $this->provider->dayChanges;
+        $this->provider->dayChanges = [...$answers, ...$limited];
+
+        $stats = $this->refresh();
+
+        self::assertSame(MetadataProviderFailure::RateLimited, $stats->endedBy);
+        self::assertSame([], $this->provider->fetched, 'The pass ended before it fetched the series the first window found.');
+        self::assertSame($covered, $this->coveredThrough(), 'The days stay unread.');
+
+        $this->provider->dayChanges = $answers;
+        $this->provider->dayChecks = [];
+        $this->refresh();
+
+        self::assertCount(2 * count($series) - 1, $this->provider->dayChecks, 'Every series is asked over both windows again, but for the one the first window found.');
+        self::assertSame(['series:101', 'series:102'], $this->sorted($this->provider->fetched), 'The change of the first window and the one of the second alone are both fetched.');
+        self::assertNotSame($covered, $this->coveredThrough());
+    }
+
+    /** The titles fetched before the days cannot be read, so nothing was asked and the days stay unread for the next refresh. */
+    public function testDaysWhoseTitlesCannotBeReadStayUnread(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $this->heldSeries(1, $day(8) . ' 00:00:01');
+        $this->provider->titles['series:101'] = FakeMetadataProviderTitles::title('101', MediaKind::Series, 'Show 1');
+        $this->markCovered($day(8) . ' 00:00:00');
+        $this->provider->changes['series:' . $day(6)] = null;
+        $this->provider->changes['series:' . $day(3)] = null;
+        $this->heldTitlesUnread = true;
+
+        $this->refresh();
+
+        self::assertSame([], $this->provider->dayChecks);
+        self::assertSame($day(6), substr($this->coveredThrough(), 0, 10), 'The next refresh starts at the first of the days.');
+
+        $this->heldTitlesUnread = false;
+        $this->refresh();
+
+        self::assertSame(['series:101:' . $day(6) . '..' . $day(3)], $this->provider->dayChecks);
+    }
+
+    /** The titles of the providers, or a repository whose read of the titles fetched before a day fails. */
+    private function titleRows(MediaTitleOwedMergeRepository $owedMerges): MetadataProviderTitleRepository
+    {
+        if (!$this->heldTitlesUnread) {
+            return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, $owedMerges);
+        }
+
+        return new class ($this->main, $this->logger, $this->factory, $owedMerges) extends MetadataProviderTitleRepository {
+            #[\Override]
+            public function providerIdsFetchedBefore(int $connectionId, MediaKind $kind, string $instant): Result
+            {
+                return Result::databaseFailure('The titles could not be read.');
+            }
+        };
+    }
+
+    /** A Stop ends the process between two windows, and the next refresh asks from the start of the days again. */
+    public function testAStopBetweenTwoWindowsLeavesTheDaysUnread(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $this->heldSeries(1, $day(21) . ' 00:00:01');
+        $this->provider->titles['series:101'] = FakeMetadataProviderTitles::title('101', MediaKind::Series, 'Show 1');
+        $covered = $day(21) . ' 00:00:00';
+        $this->markCovered($covered);
+        $this->provider->changes['series:' . $day(20)] = null;
+        $this->provider->changes['series:' . $day(3)] = null;
+        $this->provider->dayChanges['series:101:' . $day(3) . '..' . $day(3)] = true;
+        $stop = new class implements WorkProgressListener {
+            private int $checks = 0;
+
+            public function advance(int $done, int $total, string $detail = ''): void {}
+
+            public function note(string $detail, float $unitFraction = 0.0, ?ProgressCount $count = null): void
+            {
+                if (str_starts_with($detail, 'Checking') && ++$this->checks === 2) {
+                    (new ThrowingOperation())();
+                }
+            }
+        };
+        $this->expectException(\RuntimeException::class);
+
+        // `finally`, because the listener's throw is the process stopping and has to end the run.
+        try {
+            $this->service()->refreshChanged($this->connection(), $stop)
+                ->log(new ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)), __METHOD__);
+        } finally {
+            self::assertCount(1, $this->provider->dayChecks, 'The stop came after the first window.');
+            self::assertSame($covered, $this->coveredThrough());
+            $this->provider->dayChecks = [];
+            $this->refresh();
+            self::assertCount(2, $this->provider->dayChecks);
+            self::assertSame(['series:101'], $this->provider->fetched, 'The change in the second window alone is fetched.');
+        }
+    }
+
+    /** A series whose episodes were fetched before its title holds the days since its episodes' fetch as unread. */
+    public function testASeriesIsAskedFromTheEarlierOfItsTwoFetches(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $this->heldSeries(1, $day(2) . ' 12:00:00');
+        $this->heldSeries(2, $day(2) . ' 12:00:00');
+        $this->exec("UPDATE metadataprovider_titles SET episodes_fetched_at = '" . $day(9) . " 12:00:00' WHERE media_title_id = 1");
+        $this->markCovered($day(10) . ' 00:00:00');
+        $this->provider->changes['series:' . $day(8)] = null;
+        $this->provider->changes['series:' . $day(5)] = null;
+
+        $this->refresh();
+
+        self::assertSame(['series:101:' . $day(8) . '..' . $day(5)], $this->provider->dayChecks);
+    }
+
+    /**
+     * A series whose answer failed may have changed, so its episode orders are fetched again too, as
+     * a changed series' are, because the days count as read afterwards and no later refresh asks.
+     */
+    public function testASeriesWhoseAnswerFailedHasItsOrdersFetchedAgain(): void
+    {
+        $this->seriesInTwoSeasons();
+        $this->episodes->episodes['10|aired|'] = [
+            new MetadataProviderEpisode(1, 1, null, '41', 'The Amber Gate', '2026-01-01', null),
+            new MetadataProviderEpisode(2, 1, null, '42', 'Salt and Copper', '2026-01-02', null),
+        ];
+        $this->sync([1]);
+        $yesterday = gmdate('Y-m-d', time() - 86400);
+        $this->exec("UPDATE metadataprovider_titles SET fetched_at = '" . gmdate('Y-m-d H:i:s', time() - 2 * 86400) . "'");
+        $this->askedAsNow();
+        $this->markCovered($yesterday . ' 00:00:00');
+        $this->episodes->asked = [];
+        $this->provider->changes['series:' . $yesterday] = null;
+        $this->provider->dayChanges['series:10'] = MetadataProviderFailure::BadAnswer;
+
+        $this->refresh();
+
+        $orders = ['10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc'];
+        self::assertSame($orders, array_values(array_intersect($this->episodes->asked, $orders)));
+    }
+
+    /**
      * The line that says the refresh reads a day's list, the line that says it checks each title,
      * and the line that says it fetches, are each written at once, because the work after each calls no listener for a while, and a line
      * given within a few tenths of a second of the one before would wait until then.
      */
     public function testEachLineThatChangesTheWorkIsWrittenAtOnce(): void
     {
-        $today = gmdate('Y-m-d');
-        $this->heldSeries(1, $today . ' 00:00:01');
-        $this->markCovered($today . ' 00:00:00');
-        $this->provider->changes['series:' . $today] = null;
+        $yesterday = gmdate('Y-m-d', time() - 86400);
+        $this->heldSeries(1, $yesterday . ' 00:00:01');
+        $this->markCovered($yesterday . ' 00:00:00');
+        $this->provider->changes['series:' . $yesterday] = null;
         $progress = new class implements WorkProgressListener, LineChangeListener {
             /** @var list<string> */
             public array $events = [];
@@ -2803,7 +3024,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $result = $this->service()->refreshChanged($this->connection(), $progress);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        $day = (new \DateTimeImmutable($today))->format('M j, Y');
+        $day = (new \DateTimeImmutable($yesterday))->format('M j, Y');
         $check = array_search('Checking 0 of 1 series for ' . $day, $progress->events, true);
         $fetch = array_search('fetching the titles that changed and the titles due to be fetched again', $progress->events, true);
         $read = array_search('reading the list of changes for ' . $day, $progress->events, true);
@@ -2855,13 +3076,13 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
      */
     public function testADayAProviderWithoutTitleChangeListsCannotListFetchesOnlyItsOwnKind(): void
     {
-        $today = gmdate('Y-m-d');
-        $this->heldSeries(1, $today . ' 00:00:01');
+        $yesterday = gmdate('Y-m-d', time() - 86400);
+        $this->heldSeries(1, $yesterday . ' 00:00:01');
         $this->provider->titles['series:101'] = FakeMetadataProviderTitles::title('101', MediaKind::Series, 'Show 1');
-        $this->heldMovie(2, $today . ' 00:00:01');
-        $this->markCovered($today . ' 00:00:00');
+        $this->heldMovie(2, $yesterday . ' 00:00:01');
+        $this->markCovered($yesterday . ' 00:00:00');
         $this->provider->keepsTitleChanges = false;
-        $this->provider->changes['series:' . $today] = null;
+        $this->provider->changes['series:' . $yesterday] = null;
         $this->logger = $spy = new SpyLogger();
 
         $stats = $this->refresh();
@@ -4461,7 +4682,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
             new EpisodeOrderChain($choices, $sourceIds, $libraries, new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => $this->provider]), new EpisodeOrderRepository($this->main, $this->logger, $this->factory)),
             new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, $owedMerges),
             $anchors = new MetadataProviderAnchors($handler),
-            new MetadataProviderAnchorCheck($anchors, $rows = new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, $owedMerges), $handler),
+            new MetadataProviderAnchorCheck($anchors, $rows = $this->titleRows($owedMerges), $handler),
             $matchStep,
             new MetadataProviderMatching($config),
             $sourceIds,

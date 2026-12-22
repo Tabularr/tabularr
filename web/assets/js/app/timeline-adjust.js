@@ -37,7 +37,9 @@
  *
  * A task that declares its timeline with `removes`, as Join Video Parts does for Trim at the Joins,
  * opens the dialog on the output that waits, the joined file, with no mark set and a line at each
- * join. Its marks bound stretches, each with a Keep box in place of an episode, and Apply sends
+ * join. The task writes where a part starts counted from the start of the file, as its chapter is, and
+ * every time of the dialog counts from the start of the video, so the dialog reads the video's start as
+ * it opens, before any mark is set, and draws each join that much earlier. Its marks bound stretches, each with a Keep box in place of an episode, and Apply sends
  * each stretch left unchecked as a start and an end in milliseconds to cut out.
  */
 
@@ -92,16 +94,18 @@ const MINIMUM_TRIM_SECONDS = 1;
  * Exact Cuts switch, null for a task without it, `refusal` why the file keeps the cuts a copy makes,
  * "" when it does not, null until the keyframes' answer says, and `unread` that the keyframes could
  * not be read. `moved` is the last place a snap moved the selected cut from and to, and `snap` the
- * place of a cut that snaps once the keyframes near it are read.
+ * place of a cut that snaps once the keyframes near it are read. `videoStart` is how far after the start
+ * of the file its video starts, 0 until the keyframes' answer gives it, and `opened` ends once a dialog
+ * that opens with no mark has read it.
  *
  * @type {{data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
  *     frame: number, applying: boolean, opener: HTMLElement|null, dragging: number, dragged: boolean, playhead: number, follows: boolean,
  *     shown: number|null, stream: import("app/timeline-preview").StreamKind|null, exact: boolean|null, refusal: string|null, unread: boolean,
- *     moved: {from: number, to: number}|null, snap: {index: number, at: number, nearest: boolean}|null, reading: Set<number>}}
+ *     moved: {from: number, to: number}|null, snap: {index: number, at: number, nearest: boolean}|null, reading: Set<number>, videoStart: number, opened: Promise<void>}}
  */
 const dialog = {
     data: null, cuts: [], episodes: [], keeps: [true], selected: 0, keyframes: new Map(), frame: DEFAULT_FRAME_SECONDS, applying: false, opener: null, dragging: -1,
-    dragged: false, playhead: 0, follows: true, shown: null, stream: null, exact: null, refusal: null, unread: false, moved: null, snap: null, reading: new Set(),
+    dragged: false, playhead: 0, follows: true, shown: null, stream: null, exact: null, refusal: null, unread: false, moved: null, snap: null, reading: new Set(), videoStart: 0, opened: Promise.resolve(),
 };
 
 /** @type {ReturnType<typeof createTimelinePreview> | null} The preview of the open dialog. */
@@ -167,6 +171,8 @@ async function open(url, opener) {
     dialog.moved = null;
     dialog.snap = null;
     dialog.reading = new Set();
+    dialog.videoStart = 0;
+    dialog.opened = Promise.resolve();
     const root = modal();
     const title = root.querySelector("[data-tla-title]");
     if (title) {
@@ -186,6 +192,16 @@ async function open(url, opener) {
     // Every cut's keyframes are read at once, so each part's start in the table is the keyframe
     // it really starts on.
     dialog.cuts.forEach((cut) => void readKeyframes(cut));
+    // A dialog with no mark reads the start of the video from the file's first keyframes, because
+    // the preview, the playhead, and the joins count from it before the first mark is set.
+    if (dialog.cuts.length === 0) {
+        dialog.opened = readKeyframes(0);
+    }
+}
+
+/** @returns {number[]} where each part after the first starts, counted from the start of the video */
+function joins() {
+    return (dialog.data?.joins ?? []).map((join) => Math.max(0, Math.round((join - dialog.videoStart) * 1000) / 1000));
 }
 
 /**
@@ -330,7 +346,8 @@ async function readKeyframes(cut = dialog.cuts[dialog.selected]) {
         dialog.frame = frame;
     }
     // The browser counts from the start of the file, and the dialog from the start of its video.
-    preview?.setVideoStart(Number(response.data?.data?.video_start || 0), frame);
+    dialog.videoStart = Math.max(0, Number(response.data?.data?.video_start || 0));
+    preview?.setVideoStart(dialog.videoStart, frame);
     const refusal = response.data?.data?.exact_refusal;
     dialog.refusal = typeof refusal === "string" ? refusal : "";
     dialog.unread = false;
@@ -825,7 +842,7 @@ function candidatesHtml(data, from, to, labeled = false) {
         html += `<button type="button" class="tla-chapter" style="left: ${share(chapter, from, to)}" data-action="timeline.move" data-to="${chapter}"`
             + ` data-tooltip="Chapter mark at ${escapeHtml(at(chapter))}" aria-label="Move the ${escapeHtml(data.mark)} to the chapter mark at ${escapeHtml(at(chapter))}"></button>`;
     });
-    (data.joins ?? []).forEach((join, index) => {
+    joins().forEach((join, index) => {
         if (join < from || join > to) {
             return;
         }
@@ -1282,7 +1299,7 @@ function addTrimMark(data) {
             longest = i;
         }
     }
-    const place = (data.joins ?? []).find((join) => !taken(join)) ?? Math.round((bounds[longest] + bounds[longest + 1]) / 2);
+    const place = joins().find((join) => !taken(join)) ?? Math.round((bounds[longest] + bounds[longest + 1]) / 2);
     const after = dialog.cuts.filter((cut) => cut < place).length;
     dialog.keeps.splice(after + 1, 0, dialog.keeps[after] ?? true);
     dialog.cuts.push(place);
@@ -1290,13 +1307,17 @@ function addTrimMark(data) {
 }
 
 /** Adds a cut in the middle of the longest part, with the next episode for the new part. */
-function addCut() {
+async function addCut() {
     const data = dialog.data;
     if (!data) {
         return;
     }
     if (data.removes) {
-        addTrimMark(data);
+        // The join's place is known once the start of the video is read, which a quick press is ahead of.
+        await dialog.opened;
+        if (dialog.data === data) {
+            addTrimMark(data);
+        }
         return;
     }
     const bounds = [0, ...dialog.cuts, data.duration];
@@ -1383,7 +1404,7 @@ registerActions({
     "timeline.move": (element) => snapCut(nearestCut(Number(element.dataset.to)), Number(element.dataset.to), false),
     "timeline.goto": () => followMark(),
     "timeline.here": () => moveMarkHere(),
-    "timeline.add": () => addCut(),
+    "timeline.add": () => void addCut(),
     "timeline.remove": () => removeCut(),
     "timeline.apply": () => void apply(),
 });

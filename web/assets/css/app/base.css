@@ -525,11 +525,16 @@ i.htmx-indicator.htmx-request {
 /* The name of a control or of one of its options, inside text. Only a name a control of this app
    or of a connected app shows takes it. It has a medium weight in the brighter text color, which
    sets it apart from the small, muted words of a description but keeps it lighter than a field's
-   label, because a name is something to find and not a heading. */
+   label, because a name is something to find and not a heading. It keeps one line in a sentence. A
+   place whose text can be narrower than a long name, such as the text column of a settings row,
+   hands it `--option-name-display: inline-block` and `--option-name-white-space: normal`, so a name
+   that fits still keeps one line and a wider one wraps inside its own box. */
 .option-name {
+    display: var(--option-name-display, inline);
+    max-width: 100%;
     color: var(--text-emphasis);
     font-weight: 500;
-    white-space: nowrap;
+    white-space: var(--option-name-white-space, nowrap);
 }
 
 /* The name of an episode order inside a sentence, such as "Plex does not offer TMDB Absolute from

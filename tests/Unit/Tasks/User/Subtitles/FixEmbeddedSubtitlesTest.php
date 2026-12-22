@@ -203,7 +203,8 @@ final class FixEmbeddedSubtitlesTest extends TestCase
         );
         $heldAtInstall = null;
         $this->workflow->expects($this->once())->method('finalize')->willReturnCallback(
-            static function (TaskRunFile $file) use (&$heldAtInstall): Result {
+            static function (TaskRunFile $file, SubtitleTrackCollection $tracks, string $temp, ?int $copiesBefore) use (&$heldAtInstall): Result {
+                self::assertSame(0, $copiesBefore, 'An install that fails takes back the copies of the tracks the fix kept.');
                 $heldAtInstall = $file->holdsOutput();
 
                 return Result::success();

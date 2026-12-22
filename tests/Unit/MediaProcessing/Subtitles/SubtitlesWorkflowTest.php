@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Core\Files\FileStamp;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -90,6 +91,7 @@ final class SubtitlesWorkflowTest extends TestCase
     private SubtitleTrimmer $trimmer;
     /** @var SubtitleConverter&Stub */
     private SubtitleConverter $converter;
+    private FlatTrashPathProvider $trash;
     private SubtitlesWorkflow $workflow;
 
     /** @var string[] directories to clean up */
@@ -125,7 +127,7 @@ final class SubtitlesWorkflowTest extends TestCase
             $this->cleaner,
             $this->trimmer,
             $this->fileInstaller,
-            new FlatTrashPathProvider(fn(): string => $this->config->getTrashDir()),
+            $this->trash = new FlatTrashPathProvider(fn(): string => $this->config->getTrashDir()),
             FileTransferFactory::sameDevice(),
             new LanguageMatcher(new LanguageUtils()),
             $this->unlinkedFileGuard(),
@@ -920,12 +922,233 @@ final class SubtitlesWorkflowTest extends TestCase
             $item->addTrashFile('original_subtitle', 'earlier.srt');
             $run = $pipeline === 'clean'
                 ? $this->workflow->extractCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.4.srt'))]), finalize: false)
-                : $this->workflow->extractConvertCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt', finalize: false);
+                : $this->workflow->extractConvertCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt', finalize: false);
 
             self::assertNotNull(MovLanguageRefusal::in($run), $pipeline . ': ' . $run->getMessage());
             self::assertSame([['role' => 'original_subtitle', 'filename' => 'earlier.srt', 'track' => null, 'original_path' => null, 'track_info' => null]], $item->getItemDataValue('__trash_files'), $pipeline);
             self::assertSame(['earlier.srt'], array_values(array_diff(scandir($trashDir) ?: [], ['.', '..'])), $pipeline . ' leaves no copy of a track in the trash.');
         }
+    }
+
+    /**
+     * What leaves a video as it was after a pipeline kept copies of its tracks: a rewrite that
+     * fails or stops, a rewrite that finds every track equal, an install that fails, and a throw.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function runsThatLeaveTheVideo(): iterable
+    {
+        foreach (['clean', 'convert', 'fix', 'trim'] as $pipeline) {
+            foreach (['the rewrite fails', 'the rewrite changes nothing', 'the install fails', 'the rewrite throws', 'the install throws'] as $ending) {
+                yield $pipeline . ', ' . $ending => [$pipeline, $ending];
+            }
+        }
+    }
+
+    /**
+     * A run that leaves the video as it was takes back the copies of its tracks it kept in the
+     * trash, files and records both, whatever ended it, so the Trash page lists only copies of
+     * changes that happened. A copy an earlier step of the run kept stays.
+     */
+    #[DataProvider('runsThatLeaveTheVideo')]
+    public function testARunThatLeavesTheVideoTakesBackItsTrackCopies(string $pipeline, string $ending): void
+    {
+        $trashDir = $this->trashWithAnEarlierCopy();
+        $rewrite = $this->rewriter->method('rewrite');
+        $install = $this->fileInstaller->method('installNewVersion');
+        $ending === 'the install throws'
+            ? $install->willThrowException(new \RuntimeException('The step stopped.'))
+            : $install->willReturn(Result::fileSystemFailure('The trash folder cannot be written.'));
+        match ($ending) {
+            'the rewrite throws' => $rewrite->willThrowException(new \RuntimeException('The step stopped.')),
+            'the rewrite fails' => $rewrite->willReturn(Result::commandFailure('Stopped after 8 seconds, the time limit per file.')),
+            'the rewrite changes nothing' => $rewrite->willReturn(Result::noOp('No subtitle track changes')),
+            default => $rewrite->willReturn(Result::successWithString('/media/.tmp/show.abcd1234.mkv')),
+        };
+        $item = $this->itemWithAnEarlierCopy();
+
+        try {
+            $run = $this->runPipelineThatKeepsACopy($pipeline, $item, $trashDir);
+        } catch (\RuntimeException $e) {
+            $run = Result::commandFailure('Thrown: ' . $e->getMessage());
+        }
+
+        self::assertSame($ending !== 'the rewrite changes nothing', $run->isFailure());
+        self::assertSame(str_contains($ending, 'throws'), $run->getMessage() === 'Thrown: The step stopped.', $run->getMessage());
+        $this->assertOnlyTheEarlierCopyIsLeft($item, $trashDir);
+    }
+
+    /** A track whose clean fails after another track's copies were kept fails the video, so those copies go too. */
+    public function testALaterTrackThatFailsTakesBackTheCopiesOfTheEarlierOne(): void
+    {
+        $trashDir = $this->trashWithAnEarlierCopy();
+        $cleaned = 0;
+        $this->cleaner->method('cleanSubtitle')->willReturnCallback(static function (SubtitleFile $file, ?SubtitleCleaningOptions $options, ?callable $beforeWrite) use (&$cleaned): Result {
+            self::assertNotNull($beforeWrite);
+            $beforeWrite();
+
+            return ++$cleaned === 1 ? Result::success() : Result::parsingFailure('The subtitle cannot be read.');
+        });
+        $item = $this->itemWithAnEarlierCopy();
+
+        $run = $this->workflow->extractCleanEmbed($item, new SubtitleTrackCollection([
+            $this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.4.srt')),
+            $this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.5.srt'), id: 5),
+        ]));
+
+        self::assertTrue($run->isFailure());
+        self::assertSame(2, $cleaned);
+        $this->assertOnlyTheEarlierCopyIsLeft($item, $trashDir);
+    }
+
+    /** A track whose conversion fails is left, and when no other track changes the video stays as it was. */
+    public function testATrackThatCannotBeConvertedLeavesNoCopyWhereNothingElseChanged(): void
+    {
+        $trashDir = $this->trashWithAnEarlierCopy();
+        $this->converter->method('convertSubtitle')->willReturn(Result::parsingFailure('The subtitle cannot be converted.'));
+        $item = $this->itemWithAnEarlierCopy();
+
+        $run = $this->workflow->extractConvertCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt');
+
+        self::assertTrue($run->isSuccess(), $run->getMessage());
+        self::assertSame([TrackLeftReason::ConversionFailed], $this->leftReasons($run));
+        $this->assertOnlyTheEarlierCopyIsLeft($item, $trashDir);
+    }
+
+    /**
+     * A task that installs the file itself, as Clean Embedded Subtitles does at Wait When Unsure,
+     * passes the copies the file had before, and an install that fails takes back the ones after them.
+     */
+    public function testAnInstallTheTaskMakesItselfTakesBackTheCopiesWhenItFails(): void
+    {
+        $trashDir = $this->trashWithAnEarlierCopy();
+        $this->rewriter->method('rewrite')->willReturn(Result::successWithString('/media/.tmp/show.abcd1234.mkv'));
+        $this->fileInstaller->method('installNewVersion')->willReturn(Result::fileSystemFailure('The trash folder cannot be written.'));
+        $item = $this->itemWithAnEarlierCopy();
+        $tracks = new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.4.srt'))]);
+        $this->cleanerResultAfterWrite(Result::success());
+        self::assertTrue($this->workflow->extractCleanEmbed($item, $tracks, finalize: false)->isSuccess());
+        self::assertSame(3, $item->trashFileCount(), 'The copies stay while the task decides.');
+
+        self::assertTrue($this->workflow->finalize($item, $tracks, '/media/.tmp/show.abcd1234.mkv', 1)->isFailure());
+
+        $this->assertOnlyTheEarlierCopyIsLeft($item, $trashDir);
+    }
+
+    /**
+     * An install that put the new version in place and then failed, or one that could not put the
+     * original back, did not leave the video as it was, so every copy stays, the original's included.
+     */
+    public function testAnInstallThatFailsAfterTheVideoChangedKeepsEveryCopy(): void
+    {
+        $trashDir = $this->trashWithAnEarlierCopy();
+        $video = $this->makeTempFile('the video as it was', 'show.mkv');
+        $this->rewriter->method('rewrite')->willReturn(Result::successWithString('/media/.tmp/show.abcd1234.mkv'));
+        $this->fileInstaller->method('installNewVersion')->willReturnCallback(static function (TaskRunFile $item) use ($video, $trashDir): Result {
+            rename($video, $trashDir . '/show.mkv');
+            $item->addTrashFile('original', 'show.mkv');
+
+            return Result::fileSystemFailure('The new version could not be recorded.');
+        });
+        $item = $this->itemWithAnEarlierCopy($video);
+
+        self::assertTrue($this->runPipelineThatKeepsACopy('clean', $item, $trashDir)->isFailure());
+
+        self::assertSame(4, $item->trashFileCount(), 'The earlier copy, the track\'s two, and the original.');
+        self::assertFileExists($trashDir . '/show.mkv');
+        self::assertCount(4, array_diff(scandir($trashDir) ?: [], ['.', '..']));
+    }
+
+    /**
+     * The record of each copy of a track names the video as it was before the change, so a run that is
+     * stopped leaves records that say whether the change happened. A copy of a subtitle file the run
+     * works on names no video, because it may be the only copy of what the person had.
+     */
+    public function testTheRecordOfATracksCopyNamesTheVideoAsItWas(): void
+    {
+        $this->trashWithAnEarlierCopy();
+        $video = $this->makeTempFile('the video as it was', 'show.mkv');
+        $stamp = FileStamp::of($video);
+        self::assertNotNull($stamp);
+        $this->rewriter->method('rewrite')->willReturn(Result::successWithString('/media/.tmp/show.abcd1234.mkv'));
+        $this->cleanerResultAfterWrite(Result::success());
+        $this->converter->method('convertSubtitle')->willReturn(Result::success());
+
+        self::assertTrue($this->workflow->extractConvertCleanEmbed(new TaskRunFile($video), new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt', finalize: false)->isSuccess());
+
+        self::assertSame(['ORIGINAL', 'CONVERTED', 'CLEANED'], array_values(array_intersect(['ORIGINAL', 'CONVERTED', 'CLEANED'], array_keys($this->trash->hints))));
+        foreach ($this->trash->hints as $variant => $hint) {
+            self::assertEquals($stamp, $hint?->videoBefore, $variant);
+        }
+        self::assertSame('converted_subtitle', ($this->trash->hints['CONVERTED'] ?? null)?->role);
+
+        $file = $this->subtitleFile(modified: true, substantive: true, name: 'show.en.srt');
+        $this->fileInstaller->method('recordInPlaceEdit')->willReturn(Result::success());
+
+        $cleaned = $this->workflow->cleanSubtitle(new TaskRunFile($file->getRealPath()), $file);
+
+        self::assertTrue($cleaned->isSuccess(), $cleaned->getMessage());
+        self::assertNull(($this->trash->hints['ORIGINAL'] ?? null)?->videoBefore);
+    }
+
+    private function trashWithAnEarlierCopy(): string
+    {
+        $trashDir = $this->makeTempDir();
+        $this->config->method('getTrashDir')->willReturn($trashDir);
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->extractorMkv->method('extractSubtitles')->willReturn(Result::success());
+        file_put_contents($trashDir . '/earlier.srt', 'kept by an earlier step');
+
+        return $trashDir;
+    }
+
+    private function itemWithAnEarlierCopy(string $video = '/media/show.mkv'): TaskRunFile
+    {
+        $item = new TaskRunFile($video);
+        $item->addTrashFile('original_subtitle', 'earlier.srt');
+
+        return $item;
+    }
+
+    /**
+     * Runs one pipeline over one track, whose copy is in the trash when the rewrite begins. The fix and
+     * the trim keep no copy of their own today, so the step each is given keeps one.
+     *
+     * @return Result<mixed>
+     */
+    private function runPipelineThatKeepsACopy(string $pipeline, TaskRunFile $item, string $trashDir): Result
+    {
+        $keep = static function () use ($item, $trashDir): void {
+            file_put_contents($trashDir . '/show.ORIGINAL.srt', 'the track');
+            $item->addTrashFile('extracted_subtitle', 'show.ORIGINAL.srt', 4);
+        };
+        $track = $this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.4.srt'));
+        $tracks = new SubtitleTrackCollection([$track]);
+        if ($pipeline === 'clean' || $pipeline === 'convert') {
+            $this->cleanerResultAfterWrite(Result::success());
+            $this->converter->method('convertSubtitle')->willReturn(Result::success());
+        }
+        $this->trimmer->method('trimToDuration')->willReturnCallback(static function () use ($keep): Result {
+            $keep();
+
+            return Result::success();
+        });
+        return match ($pipeline) {
+            'clean' => $this->workflow->extractCleanEmbed($item, $tracks),
+            'convert' => $this->workflow->extractConvertCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt'),
+            'fix' => $this->workflow->extractFixEmbed($item, $tracks, null, static function () use ($keep): Result {
+                $keep();
+
+                return Result::successWithString("1\n00:00:01,000 --> 00:00:02,000\nfixed\n");
+            }),
+            default => $this->workflow->extractTrimEmbed($item, $tracks, 60.0),
+        };
+    }
+
+    private function assertOnlyTheEarlierCopyIsLeft(TaskRunFile $item, string $trashDir): void
+    {
+        self::assertSame([['role' => 'original_subtitle', 'filename' => 'earlier.srt', 'track' => null, 'original_path' => null, 'track_info' => null]], $item->getItemDataValue('__trash_files'));
+        self::assertSame(['earlier.srt'], array_values(array_diff(scandir($trashDir) ?: [], ['.', '..'])));
     }
 
     /** A rewrite that writes the MOV keeps the copies, as every other run does. */
@@ -1813,7 +2036,17 @@ hello
 
         /** @var SubtitleFile&MockObject $file */
         $file = self::createStub(SubtitleFile::class);
-        $file->method('getRealPath')->willReturn($realFile);
+        // A conversion writes the track under its new ending, which the file then goes by, so the copies
+        // before and after it have names of their own, as in a real run.
+        $file->method('getRealPath')->willReturnCallback(static function () use (&$realFile): string {
+            return $realFile;
+        });
+        $file->method('updateFilePath')->willReturnCallback(static function (string $path) use (&$realFile): void {
+            if (!is_file($path)) {
+                copy($realFile, $path);
+            }
+            $realFile = $path;
+        });
         $file->method('getExtension')->willReturn('srt');
         $file->method('getBaseName')->willReturn('show.en.srt');
         $file->method('isModified')->willReturn($modified);

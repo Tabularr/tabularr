@@ -73,6 +73,8 @@ A task notes each move before the file moves. When the task is canceled, reaches
 - an *Unfinished move*, when the file also stayed in place
 - the file's own copy
 
+A copy of a subtitle track is deleted instead when the task was stopped before it changed the video, because the video still holds the track.
+
 A file that an older version left in the trash with no record is found by {task:ee46c31f}, which lists it as *Found in the trash* when you choose to keep it.
 
 ## Where it lives
