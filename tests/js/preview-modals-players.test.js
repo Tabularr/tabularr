@@ -153,6 +153,20 @@ describe('the size of the player window', () => {
     });
 });
 
+describe('the title of the player', () => {
+    it('shows the whole file name in its tooltip, by pointer and by keyboard, because a portrait video cuts it', async () => {
+        answer(VIDEO_INFO);
+
+        openStagedOutputPreview(3, 1, 'mkv', 'Player Show (2020) - S01E04.mkv', 0);
+        await mountedPlayer();
+
+        const title = /** @type {HTMLElement} */ (document.querySelector('.preview-modal-title'));
+        expect(title.dataset.tooltip).toBe('Player Show (2020) - S01E04.mkv');
+        expect(title.tabIndex).toBe(0);
+        expect(title.hasAttribute('title')).toBe(false);
+    });
+});
+
 describe('the Staged Files player', () => {
     it('reads embedded subtitles and converts through the staged output, never a library row', async () => {
         answer(VIDEO_INFO);

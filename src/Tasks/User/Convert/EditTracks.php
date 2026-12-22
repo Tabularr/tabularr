@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -273,6 +274,9 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         // Track metadata comes from the mediainfo_* tables rather than a live probe.
         $mediainfoResult = $this->mediainfoService->getMediaInfo($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($mediainfoResult->isFailure()) {
+            if (WorkStops::in($mediainfoResult) !== null) {
+                return Result::invalidMetadataFailure('Could not read the MediaInfo of the file')->withCause($mediainfoResult);
+            }
             // A file with no stored MediaInfo has not been scanned yet, which is a skip.
             return ItemResult::skippedReason(TaskSkip::of(self::NO_MEDIAINFO))->withCategory(LogCategory::forClass(self::class));
         }

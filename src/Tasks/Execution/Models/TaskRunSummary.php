@@ -6,6 +6,7 @@ namespace App\Tasks\Execution\Models;
 
 use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\NameMark;
 use App\Library\FileUse\FileUseCause;
@@ -118,6 +119,8 @@ final readonly class TaskRunSummary implements TaskOutcome
         public ?OnlyConnectionOutages $leadOnlyOutages = null,
         /** The failed files that failed only because the run could not read a connection. */
         public int $failedForConnections = 0,
+        /** Whether a run its time limit stopped was a dry run, whose line says what it found rather than what it changed. */
+        public bool $dryRun = false,
     ) {}
 
     /**
@@ -266,6 +269,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             stoppedAtStart: $state->getStoppedAtStart(),
             leadOnlyOutages: $state->leadOnlyOutages(),
             failedForConnections: $state->getTotalFailedForConnections(),
+            dryRun: $state->runTimeLimitReachedInDryRun(),
         );
     }
 
@@ -464,13 +468,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             return $this->stoppedAtStart;
         }
         if ($this->runTimeLimitReachedSeconds > 0) {
-            // Every file the run went through counts, a skipped one too, because a run over files it
-            // skips, such as files with no checksum, checked none and still went through thousands.
-            $goneThrough = max(0, $this->evaluated + $this->failed + $this->skipped - $this->notReached);
-            $checked = $goneThrough === $this->evaluated ? '' : ', ' . CountFormatter::format($this->evaluated) . ' checked';
-
-            return 'Stopped after ' . \App\Core\Utils\DurationFormatter::words($this->runTimeLimitReachedSeconds)
-                . ', the time limit per run, with ' . CountFormatter::format($goneThrough) . ' of ' . CountFormatter::format($this->total) . ' files gone through' . $checked . '.';
+            return $this->timeLimitLine();
         }
         // First, and unconditionally: a task that worked out its own sentence has said
         // what it wants said, and every branch below is a paraphrase of the counts it
@@ -550,6 +548,33 @@ final readonly class TaskRunSummary implements TaskOutcome
         }
 
         return $this->noted(sprintf('Completed: %s.', $this->describeBreakdown()));
+    }
+
+    /**
+     * The line of a run its time limit stopped, as "Stopped after 1 minute, the time limit per run,
+     * after going through 47 of 247 files, and 3 files were modified." A file the run did not reach
+     * is not one it went through. A season or title run counts what it changed in its units, and
+     * what it went through in files, because the units it did not reach end skipped as others do.
+     */
+    private function timeLimitLine(): string
+    {
+        $count = $this->dryRun ? $this->wouldChange : $this->changed;
+        $unitWords = null;
+        if ($this->units !== null && $this->reportUnit->groupsFiles()) {
+            $count = $this->units->changedUnits();
+            $unitWords = $this->words->forUnit($this->reportUnit);
+        }
+
+        return StoppedRunLine::of(
+            $this->words->profile,
+            $this->words->forUnit(ReportUnit::File),
+            $this->evaluated,
+            $this->failed,
+            $this->skipped - $this->notReached,
+            $count,
+            $this->dryRun,
+            $unitWords,
+        )->stopped('Stopped after ' . DurationFormatter::words($this->runTimeLimitReachedSeconds) . ', the time limit per run', $this->total);
     }
 
     /**

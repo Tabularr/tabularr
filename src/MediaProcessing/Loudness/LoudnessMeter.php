@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
@@ -67,6 +68,10 @@ class LoudnessMeter
             $layout = self::guessedLayout($run);
             $run = $layout === null ? $run : $this->run($path, $layout);
         }
+        if ($run instanceof Result) {
+            return Result::commandFailure('FFmpeg did not finish measuring the loudness of ' . LogText::path($path), LogLevel::Warning)
+                ->withCategory(LogCategory::forClass(self::class))->withCause($run);
+        }
         if (is_string($run)) {
             return Result::commandFailure('FFmpeg could not measure the loudness of ' . LogText::path($path) . ': ' . self::firstError($run), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -76,9 +81,11 @@ class LoudnessMeter
     }
 
     /**
-     * The reading, or FFmpeg's log when it failed.
+     * The reading, FFmpeg's log when it failed, or the failure of a command a time limit ended.
+     *
+     * @return LoudnessReading|string|Result<null>
      */
-    private function run(string $path, ?string $layout): LoudnessReading|string
+    private function run(string $path, ?string $layout): LoudnessReading|string|Result
     {
         $chain = 'aformat=sample_fmts=dbl,'
             . 'astats=measure_perchannel=none:measure_overall=Peak_level,'
@@ -97,6 +104,9 @@ class LoudnessMeter
         $output = $this->runner->output();
         $this->runner->clearOutput();
         $result->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure() && WorkStops::in($result) !== null) {
+            return $result;
+        }
         if ($result->isFailureOrNoOp()) {
             return $output !== '' ? $output : $result->getMessage();
         }

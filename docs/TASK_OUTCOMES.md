@@ -301,9 +301,17 @@ it found is no change, and a system task, which counts no files, keeps its closi
 run went through more files than it counts, its skipped files among them, the line leads with
 them, `Canceled after going through 40 files, and 3 files were renamed.` or `Canceled after going
 through 12,603 files, before any file was checked.`, because a run that skipped every file it went
-through still went through them. The time limit's line counts them the same way, `with 6,853 of
-20,000 files gone through, 0 checked`, through `TaskRunSummary::countsMessage()`, and a file whose
-work the limit stopped counts with the files it did not reach, because the run did not go through it.
+through still went through them. A failed file is one the run went through, and it is neither checked
+nor changed.
+
+The line of a run its time limit stopped says the same of the same counts, because `StoppedRunLine`
+words both. It names the whole as well: `Stopped after 1 minute, the time limit per run, after going
+through 47 of 247 files, and 3 files were modified.`, `…, and 40 files were checked.` for a finder or
+an inspection, `…, after going through 47 of 247 files, before any file was modified.` for a run that
+only skipped, `…, after 47 of 247 files were modified.` for one that changed every file it went
+through, and `…, before any file was modified.` for one that went through none. A file whose work the
+limit stopped counts with the files it did not reach, because the run did not go through it. A season
+or title run counts what it changed in its own noun and what it went through in files.
 
 ## Terminal status
 

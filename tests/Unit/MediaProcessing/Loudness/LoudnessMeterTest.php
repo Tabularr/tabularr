@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Loudness;
 
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
@@ -74,6 +76,16 @@ final class LoudnessMeterTest extends TestCase
 
         self::assertTrue($reading->isFailure());
         self::assertStringContainsString('Error opening input: Invalid data found when processing input', $reading->getMessage());
+    }
+
+    public function testAReadATimeLimitEndedStillNamesTheLimit(): void
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturn(Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit));
+
+        $reading = (new LoudnessMeter($runner, ToolPaths::offPath(), new ResultHandler(new SpyLogger())))->measure('/music/song.flac');
+
+        self::assertSame(RunStop::TimeLimit, WorkStops::in($reading));
     }
 
     /**
