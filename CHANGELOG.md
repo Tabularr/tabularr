@@ -699,6 +699,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins show the file in a preview of
+  their own.** A small video beside the two strips opens paused on the keyframe the part
+  after the cut starts on and goes there again each time the cut moves, so you see where the next
+  part starts without opening a player. A blue playhead on both strips shows where the preview is,
+  and a click on an empty spot of a strip moves it there and leaves the cut where it is. The buttons
+  under the preview step back and forward five seconds, play and pause, go to the cut, and move the
+  cut to the playhead, and they take the place of Play Around the Cut. A file the browser cannot play
+  asks first, as the player does, and nothing streams until you allow it, and closing the dialog
+  stops the preview. A black screen or a nearly black screen wide enough for its name shows it inside
+  its box, the line under the file name says in one sentence what the dialog is for, and the keys of
+  the selected cut moved into the tooltip of its marker and the help page.
 - **Tasks — Remove .plexmatch Files is labeled Removes files.** In *Run Task*, its label read "Adds
   files", whose tooltip says the task writes new files, though it deletes the `.plexmatch` files that
   Tabularr wrote. It now reads "Removes files", with the tooltip "Deletes files that Tabularr wrote and
@@ -1638,6 +1649,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A video played from the file's own address goes to the time asked while it loaded.**
+  Shaka put such a video back at the time it opened at once its first picture showed, so a seek made
+  while it loaded was lost, and a player that waits paused, as the timeline dialog's preview does,
+  now loads the picture it opens on rather than only the file's header.
 - **Connections — A run that restores watch history series by series waits once for a server that keeps
   no mark.** Write .plexmatch Files, Remove .plexmatch Files, Set Episode Order in Media Servers, and
   Restore Watch History After Renames put the marks of each series back on their own, and each waited up

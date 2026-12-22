@@ -176,7 +176,7 @@ function site_built_names(): array
         foreach ($definition->stagedAdjustments() as $adjustment) {
             if ($adjustment->kind === StagedAdjustmentKind::Timeline) {
                 $mark = ucfirst($adjustment->text('mark'));
-                array_push($names, 'Play Around the ' . $mark, 'Add ' . $mark, 'Remove ' . $mark);
+                array_push($names, 'Go to the ' . $mark, 'Move the ' . $mark . ' Here', 'Add ' . $mark, 'Remove ' . $mark);
             }
             if ($adjustment->kind === StagedAdjustmentKind::ChooseItems) {
                 $names[] = 'Keep This ' . ucfirst($adjustment->text('item'));

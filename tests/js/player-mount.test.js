@@ -734,11 +734,35 @@ describe("mountVideoPlayer()", () => {
         await mounted.ready;
 
         expect(host.querySelector(".preview-player-wrap .preview-shaka-host video.preview-video")).toBe(mounted.video);
-        expect(players[0].loads).toEqual([{url: "/ui/files/7/serve?play=1", start: 0, mime: undefined}]);
+        expect(players[0].loads).toEqual([{url: "/ui/files/7/serve?play=1", start: null, mime: undefined}]);
         mounted.destroy();
         expect(beaconUrls()).toEqual([]);
         expect(host.querySelector(".preview-player-wrap")).toBeNull();
         expect(players[0].destroyed).toBe(true);
+    });
+
+    /**
+     * A video that waits paused, as the timeline dialog's preview does, shows its first picture only once
+     * the browser reads more than the file's header, which a video that reads only its metadata never does.
+     */
+    it("reads the picture a video that does not start by itself opens on", async () => {
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/ui/files/7/serve", canDirectPlay: true, autoplay: false, startSeconds: 72});
+        await mounted.ready;
+
+        expect(mounted.video.preload).toBe("auto");
+        mounted.destroy();
+    });
+
+    /** Shaka puts such a video at the start time it was given after its first picture, over the seek. */
+    it("goes where it was asked while a file that plays itself loaded, and gives shaka no start time to put it back to", async () => {
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/ui/files/7/serve", canDirectPlay: true, autoplay: false, startSeconds: 71.999});
+        mounted.seek(72);
+        await mounted.ready;
+
+        expect(players[0].loads).toEqual([{url: "/ui/files/7/serve?play=1", start: null, mime: undefined}]);
+        mounted.video.dispatchEvent(new Event("loadeddata"));
+        expect(mounted.video.currentTime).toBe(72);
+        mounted.destroy();
     });
 
     /** The server ends a conversion on Windows when a task replaces its video, and answers 409 from then on. */
@@ -797,8 +821,10 @@ describe("mountVideoPlayer()", () => {
         vi.useRealTimers();
 
         expect(vi.mocked(fetch).mock.calls.at(-1)).toEqual(["/ui/files/7/serve?play=1", expect.objectContaining({headers: {Range: "bytes=0-0"}})]);
-        expect(players[0].loads.at(-1)).toEqual({url: "/ui/files/7/serve?play=1", start: 425, mime: undefined});
+        expect(players[0].loads.at(-1)).toEqual({url: "/ui/files/7/serve?play=1", start: null, mime: undefined});
+        mounted.video.currentTime = 0;
         mounted.video.dispatchEvent(new Event("loadeddata"));
+        expect(mounted.video.currentTime).toBe(425);
         expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
         mounted.destroy();
     });

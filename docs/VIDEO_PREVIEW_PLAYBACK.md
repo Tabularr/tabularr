@@ -337,7 +337,12 @@ one, a change of the sound track, a subtitle that is burned in or taken out, and
 stall. `mountVideoPlayer()` notes where the video was and whether it played before it takes the old
 stream away, and a load that replaces one still under way takes both over, so the video goes on from
 the same place, playing or paused as it was, and at the speed the person set. A place picked on the
-time bar counts as a seek too.
+time bar counts as a seek too. A file played from its own address is given no
+start time, because shaka puts such a video at the start time it is given only after its first
+picture, over a seek made while it loaded, so the player puts it where the load began or where the
+person asked to go at that first picture itself. A video that waits paused, as the preview of the
+timeline dialog does, asks the browser to read the whole file, because it shows its first picture
+only once the browser reads past the file's header.
 
 The recovery from a stall loads the stream again, and a probe the server refuses with a 404 says
 the file is gone from under the player, as a file copied over, renamed, or moved while it played
