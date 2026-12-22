@@ -50,7 +50,7 @@ A run you start on a library or a folder looks in the library database for its f
 
 An ASS or SSA file stores times in hundredths of a second, so its cues move by the offset rounded to 10 milliseconds. The task monitor's line says "Synced" and the change, such as "Synced: Later by 1.5 s", with a row that counts the cues it moved and one for the cues it removed.
 
-A synced subtitle waits on {page:NewSubtitles} until you mark it as checked, also when you synced it in *Edit Subtitles*, because a sync can be the first of several fixes a subtitle needs. A subtitle you had already checked waits again with "A task changed the timing of this subtitle since you checked it."
+A synced subtitle that waits on {page:NewSubtitles} waits there until you mark it as checked, also when you synced it in *Edit Subtitles*, because a sync can be the first of several fixes a subtitle needs. A subtitle you had already checked stays checked, and one the page does not list stays off it.
 
 ### Undo
 

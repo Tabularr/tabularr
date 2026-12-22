@@ -503,7 +503,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertSame([1_300, SubtitleSpeed::None], [$request->offsetMs, $request->speed]);
         self::assertTrue($request->keptBefore);
         self::assertSame(self::srt(0), $this->requests->before($request->id)->getValue()['text'] ?? null);
-        self::assertSame([[40, 41, SubtitleRewrite::TimingChanged]], $this->rewrites);
+        self::assertSame([[40, 41, SubtitleRewrite::ByTabularr]], $this->rewrites);
     }
 
     public function testASyncThatEndedWithoutChangingTheSubtitleFailsWithWhy(): void

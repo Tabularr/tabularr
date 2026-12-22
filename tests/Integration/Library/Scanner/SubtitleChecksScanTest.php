@@ -29,7 +29,6 @@ use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoService;
-use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
@@ -197,8 +196,8 @@ final class SubtitleChecksScanTest extends TestCase
         $videoId = $this->liveFileId($video);
         $checks = $this->container()->get(SubtitleChecks::class);
         self::assertInstanceOf(SubtitleChecks::class, $checks);
-        $english = $checks->trackArrived($videoId, 2, 'track:' . $videoId . ':uid:1001', NewSubtitleSource::Task, NewSubtitleReason::TimingChanged);
-        $french = $checks->trackArrived($videoId, 3, 'track:' . $videoId . ':uid:1002', NewSubtitleSource::Task, NewSubtitleReason::TimingChanged);
+        $english = $checks->trackArrived($videoId, 2, 'track:' . $videoId . ':uid:1001', NewSubtitleSource::Embedded);
+        $french = $checks->trackArrived($videoId, 3, 'track:' . $videoId . ':uid:1002', NewSubtitleSource::Embedded);
         self::assertTrue($english->isSuccess() && $french->isSuccess());
         $englishId = $english->getValue()->newSubtitleId;
         self::assertNotNull($englishId);
@@ -211,8 +210,8 @@ final class SubtitleChecksScanTest extends TestCase
         self::assertNotSame($videoId, $newId, 'The scan read the new date as a new version of the file.');
         self::assertSame(2, RowCast::int($this->db()->querySingle('SELECT count(*) FROM media_new_subtitles WHERE media_file_id = ' . $newId)));
         self::assertSame([
-            ['Severance - S01E01.mkv', 'task', 'timing_changed', true],
-            ['Severance - S01E01.mkv', 'task', 'timing_changed', false],
+            ['Severance - S01E01.mkv', 'embedded', 'new', true],
+            ['Severance - S01E01.mkv', 'embedded', 'new', false],
         ], $this->rows());
     }
 

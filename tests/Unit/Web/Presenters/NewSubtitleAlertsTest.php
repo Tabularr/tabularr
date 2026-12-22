@@ -317,8 +317,6 @@ final class NewSubtitleAlertsTest extends TestCase
 
         return [
             'video changed' => [NewSubtitleReason::VideoChanged, $fits, 'Video changed', SubtitleAction::Sync],
-            'video cut' => [NewSubtitleReason::VideoCut, $fits, 'Video cut', SubtitleAction::Sync],
-            'timing changed' => [NewSubtitleReason::TimingChanged, $fits, 'Timing changed', SubtitleAction::Sync],
             'file replaced' => [NewSubtitleReason::SubtitleReplaced, $fits, 'File replaced', null],
             'ends late' => [NewSubtitleReason::New, self::facts(self::EPISODE_MS + 44_000, 0), 'Ends 44 s late', SubtitleAction::Sync],
             'a frame rate speed' => [NewSubtitleReason::New, self::facts((int) (self::EPISODE_MS * 25 / 23.976), 0, 25.0), 'Speed 23.976 to 25', SubtitleAction::Sync],

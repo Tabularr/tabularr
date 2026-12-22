@@ -32,7 +32,7 @@ It corrects a subtitle that is a track inside the video, such as a wrong word or
 
 The task monitor's line says "Wrote 6 cues as they were edited into 1 subtitle track", and in an MP4 also how many cues it shortened and joined.
 
-An edited track that {page:NewSubtitles} lists waits there until you mark it as checked. Only you mark a subtitle as checked, so saving an edit does not.
+An edited track that waits on {page:NewSubtitles} waits there until you mark it as checked. Only you mark a subtitle as checked, so saving an edit does not, and a track you had already checked stays checked.
 
 ### Undo
 

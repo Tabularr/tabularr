@@ -6,7 +6,12 @@ namespace App\MediaProcessing\Subtitles\Checks;
 
 /**
  * Why a subtitle waits on the New Subtitles page, which `media_new_subtitles.reason_kind` stores.
- * The page says a sentence for each reason other than {@see self::New}.
+ * The page says a sentence for each reason other than {@see self::New}. Every other reason is a
+ * change from outside Tabularr, because Tabularr's own work puts no checked subtitle back.
+ *
+ * An install that ran 0.2.0-beta can hold rows with the stored reasons `video_cut` and
+ * `timing_changed`, which a task gave a checked subtitle then. They read as {@see self::New}, so
+ * such a row waits and says nothing about why.
  */
 enum NewSubtitleReason: string
 {
@@ -20,12 +25,6 @@ enum NewSubtitleReason: string
      */
     case VideoChanged = 'video_changed';
 
-    /** A Tabularr task cut, split, or joined the video since the subtitle was checked. */
-    case VideoCut = 'video_cut';
-
     /** The subtitle file was replaced from outside Tabularr since it was checked, such as by Bazarr. */
     case SubtitleReplaced = 'subtitle_replaced';
-
-    /** A Tabularr task changed the subtitle's timing since it was checked, such as Retime Subtitle Files. */
-    case TimingChanged = 'timing_changed';
 }

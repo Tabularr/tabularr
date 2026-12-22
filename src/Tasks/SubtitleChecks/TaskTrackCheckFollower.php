@@ -26,7 +26,8 @@ use App\Tasks\Batch\Results\MediaMutationKind;
  * The old video's tracks come from its MediaInfo History snapshot, because the batch purges the
  * old video's MediaInfo as it replaces it, and with no snapshot they are unknown. What the task
  * did to the tracks comes from the {@see EmbeddedTrackFacts} it recorded, and whether it cut the
- * video comes from {@see TaskSubtitleTiming}. A renamed or moved video takes its rows along. Every
+ * video, or is a person's script task, comes from {@see TaskSubtitleTiming}. A renamed or moved
+ * video takes its rows along, and a joined video takes the rows of every part. Every
  * step is best effort, so a failure is logged and never stops the task. See
  * docs/SUBTITLE_MANAGER.md "Checked subtitle tracks".
  */
@@ -55,16 +56,23 @@ class TaskTrackCheckFollower
                 continue;
             }
             $class = $madeBy[$source] ?? $taskClass;
-            $change = TaskSubtitleTiming::video($class) === VideoRewrite::Cut ? VideoChange::Cut : VideoChange::KeptTiming;
+            $change = match (TaskSubtitleTiming::video($class)) {
+                VideoRewrite::Cut => VideoChange::Cut,
+                VideoRewrite::ByScript => VideoChange::Outside,
+                VideoRewrite::TimingKept => VideoChange::KeptTiming,
+            };
             $recorded = $trackFacts[$source] ?? new EmbeddedTrackFacts();
             $new = array_values($fact->newMediaFileIds);
             $results = match ($fact->kind) {
                 MediaMutationKind::ContentReplaced => [$this->rewritten($source, $new[0], $change, $recorded)],
-                MediaMutationKind::Renamed => [$change === VideoChange::Cut
-                    ? $this->rewritten($source, $new[0], $change, $recorded)
-                    : $this->tracks->videoMoved($source, $new[0])],
+                // A video written again under another name, such as an MP4 file whose subtitles were
+                // embedded into an MKV file, has its own tracks, which its kept tracks or what the
+                // task recorded tell from a plain rename.
+                MediaMutationKind::Renamed => [$change === VideoChange::KeptTiming && $recorded->sidecars === [] && $recorded->retimed === [] && $this->snapshotTracks($source) === null
+                    ? $this->tracks->videoMoved($source, $new[0])
+                    : $this->rewritten($source, $new[0], $change, $recorded)],
                 MediaMutationKind::Moved => [$this->tracks->videoMoved($source, $new[0])],
-                MediaMutationKind::SplitIntoIndependent => array_map(fn(int $part): ?Result => $this->rewritten($source, $part, VideoChange::Cut, $recorded), $new),
+                MediaMutationKind::SplitIntoIndependent => array_map(fn(int $part): ?Result => $this->rewritten($source, $part, $change, $recorded, true), $new),
                 default => [],
             };
             foreach ($results as $result) {
@@ -73,6 +81,13 @@ class TaskTrackCheckFollower
                 }
                 $result->log($this->resultHandler, __METHOD__);
                 $changed = $changed || ($result->isSuccess() && $result->getValue() > 0);
+            }
+        }
+        foreach (JoinedVideo::among($taskClass, $facts, $madeBy) as $join) {
+            $after = $join->consumedIds === [] ? [] : $this->textTracks($join->joinedId);
+            foreach ($after === [] ? [] : $join->consumedIds as $partId) {
+                $joined = $this->tracks->partJoined($partId, $join->joinedId, $after)->log($this->resultHandler, __METHOD__);
+                $changed = $changed || ($joined->isSuccess() && $joined->getValue() > 0);
             }
         }
         if ($changed) {
@@ -86,7 +101,7 @@ class TaskTrackCheckFollower
      *
      * @return Result<int>|null
      */
-    private function rewritten(int $oldId, int $newId, VideoChange $change, EmbeddedTrackFacts $recorded): ?Result
+    private function rewritten(int $oldId, int $newId, VideoChange $change, EmbeddedTrackFacts $recorded, bool $isPart = false): ?Result
     {
         $after = $this->textTracks($newId);
         $before = $this->snapshotTracks($oldId);
@@ -94,7 +109,7 @@ class TaskTrackCheckFollower
             return null;
         }
 
-        return $this->tracks->videoRewritten($oldId, $newId, $change, $before, $after, $recorded);
+        return $this->tracks->videoRewritten($oldId, $newId, $change, $before, $after, $recorded, $isPart);
     }
 
     /** @return list<MediaInfoText> */
