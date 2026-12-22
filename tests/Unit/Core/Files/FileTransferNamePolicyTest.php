@@ -107,7 +107,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Library\Cleanup\TrashPathProvider::variantDestination' => 'Asks for the room of a copy kept in the trash before its folder is made. It names no file.',
         'App\Tasks\User\Manage\FollowingSidecars::planHolding' => 'Asks whether a folder may be renamed into another folder on the same drive, and produces no name.',
         'App\Library\Rename\NameTrades::finish' => 'Removes the hidden folder files waited in once it is empty, and produces no name.',
-        'App\Library\Rename\NameTrades::followed' => 'Asks which files beside a video went along with it, and produces no name.',
+        'App\Library\Rename\NameTrades::putAside' => 'Asks whether a file written down earlier is still at its own name or waits already, and produces no name.',
         'App\Library\Rename\NameTrades::isGoneFrom' => 'Asks whether a file is still where the trade put it, and produces no name.',
         'App\Library\Rename\NameTrades::isMade' => 'Asks whether a file that goes along with its video is at its new path, and produces no name.',
         'App\Library\Rename\NameTrades::settleCopies' => 'Removes the source of a finished copy to another disk, and produces no name.',

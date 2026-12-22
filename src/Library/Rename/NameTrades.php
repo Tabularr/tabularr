@@ -483,7 +483,9 @@ class NameTrades
      * Reads from the disk how far a trade came, gives every file that waits a name of its own, and says
      * where each member is. While no file was renamed, each gets its old name back. Once one was, its
      * old name belongs to another file, so the trade goes on to the end, and Tabularr gives the files
-     * that are left their new names itself.
+     * that are left their new names itself. The files beside a video it moves wait in the hidden folder,
+     * written down, before the video moves, so a finish that is stopped in between leaves them to the
+     * next one rather than at names the files of another video take.
      */
     public function finish(OwedNameTrade $trade): NameTradeEnd
     {
@@ -542,14 +544,17 @@ class NameTrades
         }
         $movedByApp = [];
         foreach ($forward as $place) {
-            $noted = $this->noteMoving($trade, $place)->log($this->resultHandler, __METHOD__);
-            $moved = $noted->isFailure() ? $noted : $this->move($members[$place]->oldPath, $members[$place]->newPath, false)->log($this->resultHandler, __METHOD__);
+            // What is beside the video waits in the hidden folder, written down, before the video moves and
+            // follows it below, so a finish stopped in between leaves it to the next one rather than at the
+            // names the files of the video that waits take.
+            $ready = $this->putAside($trade, $place, $members[$place]->oldPath, withVideo: false)->log($this->resultHandler, __METHOD__);
+            $ready = $ready->isFailure() ? $ready : $this->noteMoving($trade, $place)->log($this->resultHandler, __METHOD__);
+            $moved = $ready->isFailure() ? $ready : $this->move($members[$place]->oldPath, $members[$place]->newPath, false)->log($this->resultHandler, __METHOD__);
             if ($moved->isFailure()) {
                 return new NameTradeEnd($at, $sidecars, $movedByApp, finished: false, why: WhyNotRenamed::of($members[$place]->oldPath, $moved));
             }
             $this->noteMoved($trade);
             $movedByApp[] = $place;
-            $sidecars[$place] = $this->followed($members[$place]);
         }
         foreach (array_keys($waits) as $place) {
             $at[$place] = $this->freeName($at[$place], false);
@@ -653,38 +658,10 @@ class NameTrades
     }
 
     /**
-     * Has the files beside a member that {@see finish()} renamed go along, and gives the moves made.
-     *
-     * @return list<SidecarMove>
-     */
-    private function followed(NameTradeMember $member): array
-    {
-        if ($member->beside === null) {
-            $followed = $this->sidecarFiles->renameWith($member->oldPath, $member->newPath)->log($this->resultHandler, __METHOD__);
-
-            return $followed->isSuccess() ? $followed->getValue() : [];
-        }
-        $made = [];
-        foreach ($member->beside as $move) {
-            if (!$this->fileTransfer->isThere($move->oldPath)) {
-                continue;
-            }
-            $moved = match (true) {
-                !$this->fileTransfer->isThere($move->newPath) => $this->move($move->oldPath, $move->newPath, $move->isFolder),
-                !$move->isFolder && self::changesFolder($move->oldPath, $move->newPath) && $this->fileTransfer->isStoppedMove($move->oldPath, $move->newPath) => $this->fileTransfer->finishStoppedMove($move->oldPath, $move->newPath, self::transferOptions()),
-                default => null,
-            };
-            if ($moved?->log($this->resultHandler, __METHOD__)->isSuccess() === true) {
-                $made[] = $move;
-            }
-        }
-
-        return $made;
-    }
-
-    /**
      * Puts a member's files aside, those beside the video first, so a video that waits has nothing
      * left behind under the name another file takes. They are written down before the first one moves.
+     * A file that an earlier attempt wrote down for the member keeps the place it was given, and moves
+     * there only while it is still at its own name.
      *
      * @return Result<null>
      */
@@ -692,13 +669,25 @@ class NameTrades
     {
         $mark = TempDirectoryNames::uniqueSegment();
         $asides = [];
+        $added = [];
         foreach ([...$this->beside($videoPath, $trade->members[$place]), ...($withVideo ? [new SidecarMove($videoPath, $videoPath)] : [])] as $file) {
-            $asides[] = new NameTradeAside($place, $file->oldPath, PathNormalizer::join(TempDirectoryNames::tradingNamesFolder(dirname($file->oldPath), $mark), TempDirectoryNames::waitingNameOf($file->oldPath)), $videoPath, $file->isFolder);
+            $earlier = array_find($trade->asides, static fn(NameTradeAside $aside): bool => $aside->member === $place && $aside->home === $file->oldPath);
+            if ($earlier === null) {
+                $added[] = $asides[] = new NameTradeAside($place, $file->oldPath, PathNormalizer::join(TempDirectoryNames::tradingNamesFolder(dirname($file->oldPath), $mark), TempDirectoryNames::waitingNameOf($file->oldPath)), $videoPath, $file->isFolder);
+            } elseif ($this->fileTransfer->isThere($earlier->home) && !$this->fileTransfer->isThere($earlier->aside)) {
+                $asides[] = $earlier;
+            }
         }
-        $trade = $trade->with([...$trade->asides, ...$asides], $trade->back);
-        $written = $this->owedTrades->update($trade->id, $trade->asides, $trade->back);
-        if ($written->isFailure()) {
-            return $written;
+        // The row is written again before any file moves, also when each one was written down earlier, and
+        // the trade in hand takes the files only once the row holds them, so no file moves that the row
+        // does not name.
+        if ($asides !== []) {
+            $next = $trade->with([...$trade->asides, ...$added], $trade->back);
+            $written = $this->owedTrades->update($next->id, $next->asides, $next->back);
+            if ($written->isFailure()) {
+                return $written;
+            }
+            $trade = $next;
         }
         foreach ($asides as $aside) {
             $moved = $this->move($aside->home, $aside->aside, $aside->isFolder);

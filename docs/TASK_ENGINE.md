@@ -645,7 +645,9 @@ files where they were moved and can lose the last commits, and then nothing woul
 folder. `StoppedNameTrades`, which `StoppedSidecarMoves` runs in the same
 pass, reads from the names on the disk how far the trade came: where no file of the ring was
 renamed yet, the one that waits goes back to its name, and otherwise the rest of the ring is
-finished on the disk. The sidecars go with their videos, the library rows follow all at once, the hidden
+finished on the disk. The sidecars go with their videos, and those of a video the finish moves wait in the hidden
+folder, written down in the row, before the video moves, so a finish that is stopped too leaves them to the
+next one rather than at names the sidecars of another video take. The library rows follow all at once, the hidden
 folder is removed, and the run's list for Undo says what happened. Restore Watch History After Renames
 leaves a title alone while a trade of its files is not finished, because no server lists them yet.
 
