@@ -227,7 +227,7 @@ final class NfoAlbumWriterTest extends NfoWriterDatabaseTest
 
         $this->merged(3);
 
-        self::assertSame($echoes, RowCast::int($this->rows('SELECT echoes_nfo FROM mediaserver_titles WHERE id = 9')[0]['echoes_nfo'] ?? null));
+        self::assertSame($echoes, RowCast::int($this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_title_nfo_echoes e WHERE e.server_row_id = mediaserver_titles.id) AS echoes_nfo FROM mediaserver_titles WHERE id = 9')[0]['echoes_nfo'] ?? null));
     }
 
     /** @return iterable<string, array{string, int, string, int}> */

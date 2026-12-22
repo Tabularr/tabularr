@@ -79,7 +79,7 @@ final class SearchMatchHoldsDatabaseTest extends SearchDatabaseTest
         $this->insert('mediamanager_titles', ['media_title_id' => 1, 'connection_id' => self::SONARR, 'service' => 'sonarr', 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
         $this->title(2, 'In Plex');
         $this->provider(2, self::TMDB, 'search');
-        $this->insert('mediaserver_titles', ['media_title_id' => 2, 'connection_id' => self::PLEX, 'service' => 'plex', 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01', 'matched_another_work' => 0, 'echoes_nfo' => 0]);
+        $this->insert('mediaserver_titles', ['media_title_id' => 2, 'connection_id' => self::PLEX, 'service' => 'plex', 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01', 'matched_another_work' => 0]);
 
         self::assertSame([], $this->heldBy(1));
         self::assertSame([], $this->heldBy(2));

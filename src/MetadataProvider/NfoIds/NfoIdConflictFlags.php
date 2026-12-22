@@ -13,11 +13,13 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\MetadataProvider\Support\TitleIdConflicts;
 
 /**
- * Keeps `nfo_titles.id_conflict`, the Media Table's ID Conflict of a title's NFO file: whether
- * {@see NfoIdSources::conflicts()} names any, or {@see NfoAlbumIdConflicts} for an album. It is stored because neither the order of the sources
- * nor the folder's token can be read in SQL, and the merge refreshes the titles it merges.
+ * Keeps the ID conflict of a title's NFO file, the Media Table's ID Conflict of the file, in
+ * {@see TitleIdConflicts}: whether {@see NfoIdSources::conflicts()} names any, or
+ * {@see NfoAlbumIdConflicts} for an album. It is stored because neither the order of the sources nor
+ * the folder's token can be read in SQL, and the merge refreshes the titles it merges.
  */
 class NfoIdConflictFlags
 {
@@ -34,10 +36,10 @@ class NfoIdConflictFlags
     }
 
     /**
-     * Sets the flag of each given title, writing the rows that differ alone. The list is a chunk.
+     * Sets the mark of each given title, writing the marks that differ alone. The list is a chunk.
      *
      * @param non-empty-list<int> $titleIds
-     * @return Result<int> The rows written.
+     * @return Result<int> The marks written.
      */
     public function refresh(array $titleIds): Result
     {
@@ -54,12 +56,27 @@ class NfoIdConflictFlags
         $allocator = new SqlPlaceholderAllocator('conflict');
         $in = $named === [] ? new SqlFragment('0', []) : SqlFragment::inList('media_title_id', $named, $allocator);
 
-        return $this->runner->execute(
-            /* sql-identifier: the fragments' column is a literal of this class */
-            'UPDATE nfo_titles SET id_conflict = (' . $in->sql . ') WHERE ' . $titles->sql . ' AND id_conflict <> (' . $in->sql . ')',
-            [...$titles->bindings, ...$in->bindings],
-            'nfoIdConflicts',
-            LogCategory::forClass(self::class),
-        );
+        $written = 0;
+        foreach ([
+            // A title whose file names no conflict any more loses its mark.
+            'DELETE FROM ' . TitleIdConflicts::TABLE . ' WHERE connection_id = ' . TitleIdConflicts::NFO_FILE . ' AND ' . $titles->sql . ' AND NOT (' . $in->sql . ')',
+            // A title with an NFO file that names one gets its mark.
+            'INSERT OR IGNORE INTO ' . TitleIdConflicts::TABLE . ' (media_title_id, connection_id)
+             SELECT DISTINCT media_title_id, ' . TitleIdConflicts::NFO_FILE . ' FROM nfo_titles WHERE ' . $titles->sql . ' AND (' . $in->sql . ')',
+        ] as $sql) {
+            $done = $this->runner->execute(
+                /* sql-identifier: the table and the file's connection are literals of TitleIdConflicts, and the fragments' column a literal of this class */
+                $sql,
+                [...$titles->bindings, ...$in->bindings],
+                'nfoIdConflicts',
+                LogCategory::forClass(self::class),
+            );
+            if ($done->isFailure()) {
+                return $done;
+            }
+            $written += $done->getValue();
+        }
+
+        return Result::successWithInt($written);
     }
 }
