@@ -17,7 +17,7 @@ Reach for it when a video's only subtitles are image-based, the PGS tracks a Blu
 
 The task reads each image-based track with Tesseract and writes its SRT file exactly as {task:38fe7369} does, with the same models, the same repairs, and the same names, such as `Movie (2020).en.srt`. It also writes a copy of the video without the tracks it read. The SRT files and the copy wait together in [Staged Files](/manual/tasks/staged-files) on one row, whatever *Finished Output* says, so you check the text before anything changes. {task:38fe7369} gives what was measured of the misreadings in each language.
 
-When you accept the row, the copy takes the video's place, with the video in [the trash](/manual/tasks/trash), and the SRT files go beside it. When you reject it, the video stays as it was and the SRT files and the copy go to the trash.
+When you accept the row, the SRT files go beside the video, and then the copy takes the video's place, with the video in [the trash](/manual/tasks/trash). If the copy cannot take its place, the SRT files stay beside the video, which keeps its image-based tracks, and accepting the row again puts the copy in place. When you reject it, the video stays as it was and the SRT files and the copy go to the trash.
 
 <!-- fold What is a staged copy? -->
 The task writes a new copy of the video without the image-based tracks and leaves the original as it is. The copy waits in a hidden `.tmp` folder beside the video, under a name that starts with a dot so that no library and no media server lists it, until you accept it, when it takes the original's place and the original goes to the trash, or reject it, when it goes to the trash itself.
