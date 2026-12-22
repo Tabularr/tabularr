@@ -10,7 +10,9 @@
  *
  * A script builds the inside of some elements, such as a combobox, so their rendered markup
  * holds only the configuration. Those match `opaque`: one whose attributes besides its class
- * are unchanged keeps its inside, and one whose attributes changed is replaced whole.
+ * are unchanged keeps its inside, and one whose attributes changed is replaced whole, unless
+ * `follow` takes the change into the live element itself and answers true, as `app/live-morph` does
+ * for a list whose value alone changed.
  *
  * An element that sends an HTMX request pairs only with one that sends a request too. HTMX keeps
  * the click it bound to the element, and reads an element again only when its new markup has a
@@ -35,7 +37,7 @@
  * `missing`, when given, so the caller can read the whole list instead.
  */
 
-/** @typedef {{opaque?: string, keep?: string, changed?: Element[], missing?: string[]}} MorphOptions */
+/** @typedef {{opaque?: string, follow?: (current: Element, next: Element) => boolean, keep?: string, changed?: Element[], missing?: string[]}} MorphOptions */
 
 /** The attribute a list's rows carry to pair by where they have no id. */
 export const MORPH_KEY_ATTRIBUTE = "data-morph-key";
@@ -88,7 +90,7 @@ export function morphElement(current, next, options = {}) {
         return;
     }
     if (options.opaque && current.matches(options.opaque)) {
-        if (!sameAttributesBesidesClass(current, next)) {
+        if (!sameAttributesBesidesClass(current, next) && !options.follow?.(current, next)) {
             current.replaceWith(next);
             options.changed?.push(next);
         }

@@ -18,12 +18,14 @@ use App\Web\Presenters\ViewEscape;
  * older than the sync's last change or gives no count, the answer is empty and the cell stays.
  * While the server is still applying the order Set Episode Order set, the cell shows the app's busy
  * icon and Updating in place of any count, with a tooltip that says why and when Tabularr reads the
- * series again, and opens the same dialog, which says the same. When that dialog reads the server, it tells
+ * series again, and opens the same dialog, which says the same. It looks the same while renamed files
+ * of the series are not found on the server yet, and `data-reads-waiting` then has the card drawn
+ * again when Tabularr has read the server. When that dialog reads the server, it tells
  * the page, and the cell of that series and server asks for its count again, so the cell always
  * shows the read the dialog showed. The cell's button keeps one id however often it is drawn, so
  * closing the dialog gives the focus back to the cell that opened it, whatever count it shows now.
  *
- * @var array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string} $serverShows
+ * @var array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, renamed?: bool, tip?: string} $serverShows
  * @var bool $serverOpens Whether the cell may open the dialog of the files the server shows wrong, which only a card's may.
  * @var int $seasonTitleId The series the cell's dialog opens for.
  */
@@ -38,4 +40,4 @@ $follows = $serverShows['connection'] !== '' && $serverOpens && $seasonTitleId >
 $trigger = ($kept ? 'load' : '') . ($follows ? ($kept ? ', ' : '') . EpisodeServerShows::readEvent($seasonTitleId, $serverShows['connection']) . ' from:body' : '');
 $wrongUrl = '/partials/title/' . $seasonTitleId . '/server-shows-wrong?' . http_build_query(['connection' => $serverShows['connection']], '', '&', PHP_QUERY_RFC3986);
 ?>
-<?php if ($trigger !== ''): ?><span hx-get="<?= ViewEscape::escape($keptUrl) ?>" hx-trigger="<?= ViewEscape::escape($trigger) ?>" hx-target="this" hx-swap="outerHTML" data-live-morph><?php endif; ?><?php if ($opens): ?><button type="button" id="<?= ViewEscape::escape(EpisodeServerShows::cellId($seasonTitleId, $serverShows['connection'])) ?>" class="btn btn--link btn--inline" hx-get="<?= ViewEscape::escape($wrongUrl) ?>" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="<?= ViewEscape::escape($tip) ?>" data-server-shows><?php endif; ?><?php if ($applying): ?><?= Icon::BusySpinner->html('fa-spin') ?> <?php endif; ?><?php if ($serverShows['wrong']): ?><span class="pm-reach__wrong"><?php endif; ?><?php foreach ($serverShows['values'] as $index => $value): ?><?php if ($index > 0): ?><br><?php endif; ?><?= ViewEscape::escape($value) ?><?php endforeach; ?><?php if ($serverShows['wrong']): ?></span><?php endif; ?><?php if ($opens): ?></button><?php endif; ?><?php if ($trigger !== ''): ?></span><?php endif; ?>
+<?php if ($trigger !== ''): ?><span hx-get="<?= ViewEscape::escape($keptUrl) ?>" hx-trigger="<?= ViewEscape::escape($trigger) ?>" hx-target="this" hx-swap="outerHTML" data-live-morph><?php endif; ?><?php if ($opens): ?><button type="button" id="<?= ViewEscape::escape(EpisodeServerShows::cellId($seasonTitleId, $serverShows['connection'])) ?>" class="btn btn--link btn--inline" hx-get="<?= ViewEscape::escape($wrongUrl) ?>" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="<?= ViewEscape::escape($tip) ?>" data-server-shows><?php endif; ?><?php if ($applying): ?><?php if ($serverShows['renamed'] ?? false): ?><span data-reads-waiting hidden></span><?php endif; ?><?= Icon::BusySpinner->html('fa-spin') ?> <?php endif; ?><?php if ($serverShows['wrong']): ?><span class="pm-reach__wrong"><?php endif; ?><?php foreach ($serverShows['values'] as $index => $value): ?><?php if ($index > 0): ?><br><?php endif; ?><?= ViewEscape::escape($value) ?><?php endforeach; ?><?php if ($serverShows['wrong']): ?></span><?php endif; ?><?php if ($opens): ?></button><?php endif; ?><?php if ($trigger !== ''): ?></span><?php endif; ?>

@@ -1549,7 +1549,9 @@ default. Such a dropdown draws a described option's badge at the end of its name
 `combobox-option__name-line`, so the description under the name keeps the menu's whole width, while
 every other menu keeps its badges at the end of the row. `searchable` gives the list a
 search box, and `searchAbove` shows it only while the list holds more options than that, which
-is 10 for a list of the user's presets. An option's `group` puts it under a heading, as the
+is 10 for a list of the user's presets. `openAt` names the option a list with no value opens at, near the
+middle of its menu, as a blank list of Reorder Files opens at the episode the file is on: the first arrow
+key lands on that option, and Enter does nothing before, because nobody chose it. An option's `group` puts it under a heading, as the
 builders' lists put hidden presets under Hidden, and `outsideAll` keeps a multi-select that
 holds the option from consolidating to `allValue`. The list is a [Menu](#menu). The icon menus are `combobox--icon-menu`, `--icon-menu-nav`,
 and `--icon-menu-quiet`, and `combobox--sm` on one is the 28px kebab of a table row or the

@@ -75,6 +75,10 @@ final class MediaServerOwedReadsTest extends TestCase
     private \App\Connections\Registry\FolderWatchStatus $watchStatus = \App\Connections\Registry\FolderWatchStatus::Unknown;
     private ?LoggerInterface $testLogger = null;
     private ?MediaServerNotifier $notifier = null;
+    private ?\App\Library\EpisodeGuard\EpisodeGuard $guard = null;
+
+    /** @var list<array<string, mixed>> the live updates sent */
+    private array $published = [];
 
     /**
      * Each connection's library mark, by config key. A connection absent here cannot list its
@@ -178,6 +182,70 @@ final class MediaServerOwedReadsTest extends TestCase
             yield $requests->value . '/' . $watch->value . '/app' => [$requests, $watch, true, $appWaitsOn];
             yield $requests->value . '/' . $watch->value . '/discovery' => [$requests, $watch, false, $discoveryWaitsOn];
         }
+    }
+
+    /**
+     * EPISODE-MATCHING-CARD-FOLLOWS-A-RENAME: from the rename on, the series waits on each server until
+     * that server lists the file, each settled read judges the series again and tells the open pages,
+     * and once the last timed read has run without the file, nothing waits, so the card counts it.
+     */
+    #[DataProvider('whoRenamed')]
+    public function testARenamedFileIsAwaitedOnEachServerUntilItListsItOrTheTimedReadsEnd(bool $appChange): void
+    {
+        $this->libraryMarks = ['plex_main' => 'scan-1', 'jf_main' => 'scan-1'];
+        $this->seedTitleChain(10, '/m/Shows/Ten', '/m/Shows/Ten/Old.mkv');
+        $this->guard = $this->createMock(\App\Library\EpisodeGuard\EpisodeGuard::class);
+        $this->guard->expects(self::exactly(1 + count(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS)))->method('check')->with([10])->willReturn(Result::successWithInt(0));
+        $service = $this->service();
+        $file = $this->rename('Old.mkv', 'New.mkv');
+        self::assertSame([], $this->updatingOn(), 'No read is owed yet.');
+
+        $service->recordMisses([$file], [MediaServerService::from('plex'), MediaServerService::from('jellyfin')], $appChange);
+        self::assertSame([1, 2], $this->updatingOn());
+        self::assertSame([], $this->published);
+
+        self::assertTrue($this->connection->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES ({$file}, 1, 'plex', '9', '2026-11-15', '2026-11-15')"));
+        self::assertSame([2], $this->updatingOn(), 'Plex lists the file.');
+        foreach (array_keys(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS) as $read) {
+            self::assertSame([2], $this->updatingOn(), 'Jellyfin is read again after read ' . $read . '.');
+            $this->makeEveryRowDue();
+            $service->settle($service->due(), self::READ);
+            self::assertCount($read + 1, $this->published, 'Each read tells the open pages once.');
+        }
+        self::assertSame(['title_ids' => [10], 'redraw' => true, 'server_reads' => true], array_intersect_key($this->published[0], ['title_ids' => 1, 'redraw' => 1, 'server_reads' => 1]));
+        self::assertSame([], $this->updatingOn(), 'The last timed read ran and Jellyfin still lacks the file, so it is said to be missing.');
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function whoRenamed(): iterable
+    {
+        yield 'Tabularr' => [true];
+        yield 'Sonarr, found by a scan' => [false];
+    }
+
+    /** A server that gives no answer, or that no timed read can confirm, holds back no count, and neither does a file that is new. */
+    public function testAServerThatCannotBeReadAndANewFileHoldBackNoCount(): void
+    {
+        $this->seedTitleChain(10, '/m/Shows/Ten', '/m/Shows/Ten/Old.mkv');
+        $service = $this->service();
+        $plex = [MediaServerService::from('plex')];
+
+        $service->recordMisses([$this->fileId('Old.mkv')], $plex, false);
+        self::assertSame([], $this->updatingOn(), 'A new file was not renamed.');
+
+        $service->recordMisses([$this->rename('Old.mkv', 'New.mkv')], $plex, true);
+        self::assertSame([1], $this->updatingOn());
+        $this->makeEveryRowDue();
+        $service->settle($service->due(), []);
+        self::assertSame([], $this->updatingOn(), 'Plex did not answer.');
+        self::assertCount(1, $this->published, 'An open card goes back to its count.');
+        $this->makeEveryRowDue();
+        $service->settle($service->due(), self::READ);
+        self::assertSame([1], $this->updatingOn(), 'Plex answers again and does not list the file yet.');
+
+        $this->scanRequests = ScanRequests::Off;
+        $this->watchStatus = FolderWatchStatus::No;
+        self::assertSame([], $this->updatingOn(), 'Nothing reads a change on this server.');
     }
 
     /** App boundaries record the changed file without waiting for a library scan or including its neighbors. */
@@ -2843,7 +2911,63 @@ final class MediaServerOwedReadsTest extends TestCase
                 new \App\Connections\Registry\ConnectionRepository($main, new SqliteRunnerFactory(), $logger, self::createStub(\App\Connections\Registry\ConnectionTypeChangePurge::class), self::createStub(\App\Connections\Registry\ConnectionDataClearRepository::class)),
                 new ResultHandler($logger),
             ),
+            new \App\MediaServer\Sync\RenamedSeriesEnds($this->renamedReads($main, $logger), $this->guard ?? self::quietGuard(), $this->publisher(), new ResultHandler($logger)),
         );
+    }
+
+    /** An episode guard that finds no mark to change. */
+    private static function quietGuard(): \App\Library\EpisodeGuard\EpisodeGuard
+    {
+        $guard = self::createStub(\App\Library\EpisodeGuard\EpisodeGuard::class);
+        $guard->method('check')->willReturn(Result::successWithInt(0));
+
+        return $guard;
+    }
+
+    private function renamedReads(MainDatabase $main, LoggerInterface $logger): \App\Library\Owed\RenamedFileReads
+    {
+        return new \App\Library\Owed\RenamedFileReads($main, $logger, new SqliteRunnerFactory());
+    }
+
+    /** A publisher that keeps the payload of each live update in `$published`. */
+    private function publisher(): \App\Realtime\Mercure\MercurePublisher
+    {
+        $publisher = self::createStub(\App\Realtime\Mercure\MercurePublisher::class);
+        $publisher->method('publishEvent')->willReturnCallback(function (string $topic, \App\Realtime\Mercure\MercureEvent $event): Result {
+            $this->published[] = $event->toArray();
+
+            return Result::success();
+        });
+
+        return $publisher;
+    }
+
+    /** Renames a seeded file as a rename records it: the row it had ends in the second its new row begins, on one line. */
+    private function rename(string $from, string $to): int
+    {
+        $now = DbClock::now();
+        self::assertTrue($this->connection->exec("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT media_item_id, replace(file_path, '{$from}', '{$to}'), '{$to}', file_extension, file_size, file_mtime, '{$now}' FROM media_files WHERE filename = '{$from}'"));
+        self::assertTrue($this->connection->exec("UPDATE media_files SET deleted_at = '{$now}', deleted_reason = 'renamed' WHERE filename = '{$from}'"));
+
+        return $this->fileId($to);
+    }
+
+    /**
+     * The connections that are read again for the renamed files of title 10.
+     *
+     * @return list<int>
+     */
+    private function updatingOn(): array
+    {
+        $logger = $this->testLogger ?? self::createStub(LoggerInterface::class);
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->connection);
+        $reads = new \App\MediaServer\Sync\RenamedSeriesReads($this->renamedReads($main, $logger), $this->service(), new ResultHandler($logger));
+        $servers = array_keys($reads->nextReads([10])[10] ?? []);
+        sort($servers);
+
+        return $servers;
     }
 
     /** A media-server sync whose only use here is the library marks of `$libraryMarks`. */

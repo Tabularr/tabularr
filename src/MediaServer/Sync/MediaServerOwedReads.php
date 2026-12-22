@@ -68,6 +68,7 @@ class MediaServerOwedReads
         private readonly MediaServerLibraryFills           $libraryFills,
         private readonly MediaServerTitleAbsenceRepository $absences,
         private readonly ServerFolderReadWait $folderReadWait,
+        private readonly RenamedSeriesEnds $renamedSeries,
     ) {}
 
     /**
@@ -339,11 +340,20 @@ class MediaServerOwedReads
      *
      * A title the read found on a server that lists none of its waiting files is first sent
      * one scan request, see {@see rescanTitlesListingNoWaitingFile()}. The rows that waited on
-     * a scan are settled by {@see settleLibraryWaits()}.
+     * a scan are settled by {@see settleLibraryWaits()}. A series whose files were renamed is then
+     * judged and drawn again, see {@see RenamedSeriesEnds}.
      *
      * @param list<string> $readKeys
      */
     public function settle(MediaServerOwedReadBatch $batch, array $readKeys): void
+    {
+        $renamed = $this->renamedSeries->seriesOf(array_values(array_unique(array_column($batch->rows, 'media_file_id'))));
+        $this->settleRows($batch, $readKeys);
+        $this->renamedSeries->settled($renamed);
+    }
+
+    /** @param list<string> $readKeys */
+    private function settleRows(MediaServerOwedReadBatch $batch, array $readKeys): void
     {
         $this->tieRowsPastTheirReads();
         if ($batch->rows === [] && $batch->libraryRows === [] && $batch->unreadLibraryRows === []) {
@@ -539,6 +549,7 @@ class MediaServerOwedReads
 
         if ($written > 0) {
             $this->logger->verbose(self::notListedLine(count($fileIds), $written, $firstReadAt), LogCategory::forClass(self::class));
+            $this->renamedSeries->recorded(array_keys($fileIds));
         }
 
         return $written;
@@ -1331,6 +1342,17 @@ class MediaServerOwedReads
         }
 
         return $services;
+    }
+
+    /**
+     * The connections a timed read can confirm a change on, by their `connections`-table ids, for a
+     * change Tabularr made or for one a scan found, as {@see canRead()} says.
+     *
+     * @return list<int>
+     */
+    public function readableConnections(bool $appChange): array
+    {
+        return array_keys(array_filter($this->readableServicesById(), static fn(array $server): bool => self::canRead($server['scanRequests'], $server['watchStatus'], $appChange)));
     }
 
     /**

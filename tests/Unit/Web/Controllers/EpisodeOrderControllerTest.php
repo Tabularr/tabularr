@@ -175,10 +175,33 @@ final class EpisodeOrderControllerTest extends TestCase
         $controller = $this->controller($orders);
 
         $tab = $controller->tab($this->get())->getBody();
-        self::assertStringContainsString('<div class="eo-block" id="episode-orders-1" hx-get="/partials/title/1/episode-orders" hx-target="this" hx-disinherit="hx-target" hx-trigger="task-run-ended from:body" hx-swap="outerHTML" data-live-morph>', $tab);
+        self::assertStringContainsString('<div class="eo-block" id="episode-orders-1" data-episode-orders-tab="1" hx-get="/partials/title/1/episode-orders" hx-target="this" hx-disinherit="hx-target" hx-trigger="task-run-ended from:body" hx-swap="outerHTML" data-live-morph>', $tab);
         self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<span class="pm-users__app" data-tooltip="Tabularr fetches the episodes of this series in TMDB Seasons \(your choice\)[^"]*"><span class="pm-users__logo pm-users__logo--waiting" role="img" aria-label="[^"]*" data-order-waiting><i class="[^"]*fa-spin spinner"~s', $tab, 'The spinner stands in Tabularr\'s place on the chosen order\'s row.');
 
-        self::assertStringContainsString('<div class="eo-block" id="episode-orders-1">', $controller->tab($this->get())->getBody(), 'A tab that waits for nothing draws itself again for nothing.');
+        self::assertStringContainsString('<div class="eo-block" id="episode-orders-1" data-episode-orders-tab="1">', $controller->tab($this->get())->getBody(), 'A tab that waits for nothing draws itself again for nothing.');
+    }
+
+    /**
+     * EPISODE-MATCHING-CARD-FOLLOWS-A-RENAME: the card and the Order tab name each run of the series that
+     * has not ended, from the row alone, so a redraw keeps the line. The tab follows the end of those
+     * runs and of the servers' reads, and a server that says Updating is left out of its warning.
+     */
+    public function testTheCardAndTheTabNameTheRunsOfTheSeriesAndFollowThemToTheirEnd(): void
+    {
+        $shows = new EpisodeServerShows(2, 'Plex', 'plex', 3, 1, 0, typeLabel: 'Plex')->withRenamed('at 10:42 AM');
+        $row = self::card(servers: [$shows])->withRuns([new \App\Web\Presenters\SeriesRun(41, 'Rename Files in Media Manager', false), new \App\Web\Presenters\SeriesRun(42, 'Join Video Parts', true)]);
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject($row, EpisodeOrderReviewRow::class, ''));
+
+        $card = $this->render('partials/review-matches-order-card.php', ['row' => $row]);
+        self::assertMatchesRegularExpression('~<div class="pm-reach__status" data-card-runs><div [^>]*data-card-run="41">.*?is running for this series\..*?</div><div [^>]*data-card-run="42">.*?is queued for this series\.</span></div></div>~s', $card);
+        self::assertStringContainsString('data-reads-waiting', $card);
+        self::assertStringContainsString('<div class="pm-reach__status" data-card-runs></div>', $this->render('partials/review-matches-order-card.php', ['row' => self::card()]));
+
+        $tab = $this->controller($orders)->tab($this->get())->getBody();
+        self::assertStringContainsString('<div class="eo-block" id="episode-orders-1" data-episode-orders-tab="1" data-live-morph>', $tab);
+        self::assertStringContainsString('data-card-run="41"', $tab);
     }
 
     /**
@@ -225,7 +248,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $card = $this->render('partials/review-matches-order-card.php', ['row' => self::card(namedOtherwise: 12)]);
         $one = $this->render('partials/review-matches-order-card.php', ['row' => self::card(namedOtherwise: 1)]);
 
-        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>\s*<div class="inline-status inline-status--sm inline-status--warning" data-tooltip="Sonarr names a file when it imports it and never renames it on its own, so a file name is out of date after TVDB renames or reorders its episodes\. Rename in Sonarr gives each file the file name Sonarr gives its episode now\."[^>]*>.*?12 files are named for other episodes than the ones Sonarr has them under\.</span></div>\s*<button type="button" class="btn btn--sm" data-row-action="rename-in-manager" hx-get="/partials/title/1/rename-in-sonarr"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>\s*<button type="button" class="btn btn--sm" data-row-action="reorder-files" hx-get="/partials/title/1/reorder-files"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML"[^>]*>Reorder Files…</button>\s*<span class="pm-reach__status" data-reach-status></span>\s*<span class="pm-reach__status" data-reorder-files-status></span>~s', $card);
+        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>\s*<div class="inline-status inline-status--sm inline-status--warning" data-tooltip="Sonarr names a file when it imports it and never renames it on its own, so a file name is out of date after TVDB renames or reorders its episodes\. Rename in Sonarr gives each file the file name Sonarr gives its episode now\."[^>]*>.*?12 files are named for other episodes than the ones Sonarr has them under\.</span></div>\s*<button type="button" class="btn btn--sm" data-row-action="rename-in-manager" hx-get="/partials/title/1/rename-in-sonarr"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>\s*<button type="button" class="btn btn--sm" data-row-action="reorder-files" hx-get="/partials/title/1/reorder-files"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML"[^>]*>Reorder Files…</button>\s*</div>~s', $card);
         self::assertStringNotContainsString('compare-named', $card, 'The warning has no Compare Episodes beside it.');
         self::assertStringNotContainsString('fit=named', $card);
         self::assertSame(1, substr_count($card, 'Compare Episodes</button>'), 'The card has one Compare Episodes, next to Hide.');
@@ -245,7 +268,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $named = $this->render('partials/review-matches-order-card.php', ['row' => self::card()->withNamedInTabularr(12)]);
         $none = $this->render('partials/review-matches-order-card.php', ['row' => self::card()]);
 
-        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-in-tabularr>\s*<div class="inline-status inline-status--sm inline-status--warning" data-tooltip="[^"]+"[^>]*>.*?12 files are named for other episodes than the ones Tabularr has them on\.</span></div>\s*<button type="button" class="btn btn--sm" data-row-action="reorder-files" hx-get="/partials/title/1/reorder-files"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML"[^>]*>Reorder Files…</button>\s*<span class="pm-reach__status" data-reorder-files-status></span>~s', $named);
+        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-in-tabularr>\s*<div class="inline-status inline-status--sm inline-status--warning" data-tooltip="[^"]+"[^>]*>.*?12 files are named for other episodes than the ones Tabularr has them on\.</span></div>\s*<button type="button" class="btn btn--sm" data-row-action="reorder-files" hx-get="/partials/title/1/reorder-files"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML"[^>]*>Reorder Files…</button>\s*</div>~s', $named);
         self::assertSame(1, substr_count($named, 'Reorder Files…</button>'));
         self::assertDoesNotMatchRegularExpression('~<div class="pm-row-actions">(?:(?!</div>).)*Reorder Files~s', $named, 'The header holds no Reorder Files.');
         self::assertStringNotContainsString('Reorder Files…', $none, 'With no file named for another episode, the card has no Reorder Files.');
@@ -1069,8 +1092,9 @@ final class EpisodeOrderControllerTest extends TestCase
      * @param list<EpisodeOrderLine>|null $lines The orders, or null for TMDB Seasons, which fits and Plex shows, TMDB Aired in use, and TheTVDB's Aired.
      * @param list<string> $failures
      * @param list<string> $withoutEpisodeNumber
+     * @param list<EpisodeServerShows> $servers
      */
-    private static function card(EpisodeOrderGroup $group = EpisodeOrderGroup::Switch, string $tmdbId = '7', string $tvdbId = '', ?array $lines = null, string $serverOrder = 'Plex: the library\'s default order', array $failures = [], bool $canFetchOrders = false, ?NextEpisode $nextEpisode = null, array $withoutEpisodeNumber = [], int $namedOtherwise = 0, string $sonarrUrl = ''): EpisodeOrderReviewRow
+    private static function card(EpisodeOrderGroup $group = EpisodeOrderGroup::Switch, string $tmdbId = '7', string $tvdbId = '', ?array $lines = null, string $serverOrder = 'Plex: the library\'s default order', array $failures = [], bool $canFetchOrders = false, ?NextEpisode $nextEpisode = null, array $withoutEpisodeNumber = [], int $namedOtherwise = 0, string $sonarrUrl = '', array $servers = []): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', $group, [1 => 2], $lines ?? [
             (new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons <i>', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true))->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
@@ -1081,7 +1105,7 @@ final class EpisodeOrderControllerTest extends TestCase
             new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files of this series in TVDB Aired, the episode order the series has in Sonarr.', 2, typeLabel: 'Sonarr', url: $sonarrUrl, opens: $sonarrUrl === '' ? '' : 'Sonarr'),
             (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.', null))->withLink('http://jellyfin.lab.invalid:8096/web/#/details?id=a1&serverId=b2', 'Jellyfin'),
             new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series in TMDB Seasons <i>, the order the series is set to.', 0),
-        ], namedOtherwise: $namedOtherwise, toRename: $namedOtherwise);
+        ], namedOtherwise: $namedOtherwise, toRename: $namedOtherwise, servers: $servers);
     }
 
     /** @param array<string, mixed> $vars */

@@ -59,6 +59,9 @@ final class PlexmatchControllerTest extends TestCase
     /** @var list<FileNamedOtherwise> The files Rename in Sonarr covers. */
     private array $named = [];
 
+    /** @var list<array<string, mixed>> the live updates sent */
+    private array $published = [];
+
     /** @var array<string, MediaManagerFileRename> Sonarr's rename preview. */
     private array $sonarrNames = [];
 
@@ -115,9 +118,9 @@ final class PlexmatchControllerTest extends TestCase
     }
 
     /**
-     * The answer that the rename is queued also puts that line beside the warning's Rename in Sonarr
-     * on the series' card, marked as waiting, so the card is drawn again in its place when the task ends, through
-     * the live update that a task ended, and shows the names the rename gave.
+     * The answer that the rename is queued also puts the run's line on the series' card, where the
+     * server draws it from the run's record on every redraw, and tells the other open pages, so each
+     * card is drawn again in its place when that run ends and shows the names the rename gave.
      */
     public function testRenameInSonarrsQueuedRenameMarksTheCardAsWaiting(): void
     {
@@ -126,7 +129,8 @@ final class PlexmatchControllerTest extends TestCase
 
         $body = $this->controller(null)->startRenameInSonarr(new Request('POST', '/ui/title/1/rename-in-sonarr', [], [], ['file_ids' => '102'], ['id' => '1']))->getBody();
 
-        self::assertMatchesRegularExpression('~<div hx-swap-oob="innerHTML:#episode-card-1 \[data-named-otherwise\] \[data-reach-status\]"><div class="inline-status inline-status--sm inline-status--success"[^>]*data-order-waiting[^>]*>.*?Rename Files in Media Manager is queued for the files named for other episodes\..*?</div></div>~s', $body);
+        self::assertMatchesRegularExpression('~<div hx-swap-oob="innerHTML:#episode-card-1 \[data-card-runs\]"><div class="inline-status inline-status--sm" role="status" data-card-run="1">.*?Rename Files in Media Manager</span> is queued for this series\.</span></div></div>~s', $body);
+        self::assertSame([[[1], true, 1]], array_map(static fn(array $event): array => [$event['title_ids'], $event['redraw'], $event['run_id']], $this->published));
     }
 
     public function testRenameInSonarrThatQueuedNothingLeavesTheCardAsItIs(): void
@@ -287,7 +291,21 @@ final class PlexmatchControllerTest extends TestCase
             $logger,
             $this->renameInSonarr($handler, $logger),
             self::createStub(\App\Web\Services\ReorderFiles::class),
+            $this->seriesRuns(),
         );
+    }
+
+    /** The runs of a series over no database, whose live updates are kept in `$published`. */
+    private function seriesRuns(): \App\Web\Services\SeriesRuns
+    {
+        $publisher = self::createStub(\App\Realtime\Mercure\MercurePublisher::class);
+        $publisher->method('publishEvent')->willReturnCallback(function (string $topic, \App\Realtime\Mercure\MercureEvent $event): Result {
+            $this->published[] = $event->toArray();
+
+            return Result::success();
+        });
+
+        return new \App\Web\Services\SeriesRuns(self::createStub(\App\Tasks\Jobs\TaskJobRepository::class), new TaskRegistry(), $publisher, new ResultHandler(new SpyLogger()));
     }
 
     private function renameInSonarr(TaskHandler $handler, SpyLogger $logger): RenameInSonarr

@@ -1802,6 +1802,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — An Episode Matching card follows a rename to its end.** After *Rename in Sonarr* or
+  *Reorder Files* renamed the files, the card kept saying that they are named for other episodes until
+  you loaded the page again, and then counted files as wrong or missing on Plex, Jellyfin, and Emby
+  that those servers were only about to list again. The card, in every open tab and after a reload, now
+  names the rename while it waits or runs, and draws itself again when it ends. A server's cell says
+  *Updating*, with the time of the next read in its tooltip, until Tabularr has read the server again and
+  found the renamed files, and the count or *All correct* then appears by itself. A file the server
+  still does not list after the last of these reads is counted as missing. The *Order* tab does the same.
+- **UI — Reorder Files stays where you are in its list.** Each choice, *Auto Match by Title*, and
+  *Choose Again* drew the whole dialog again from the top, so in a long series you had to scroll back to
+  the file you were on. The list now keeps its place, *Tab* goes on to the next file, and a choice you
+  make before the last one was answered is kept. A blank list opens at the episode the file is on now
+  rather than at the first special.
 - **Tasks — A file the time limit stopped is left for the next run, not failed.** When a run's
   *Time Limit Per Run* passed while a file was in work, such as a checksum read of a large file, the
   file was marked failed with "Stopped after 8 seconds, the time limit per run." and logged as an

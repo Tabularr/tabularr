@@ -22,6 +22,7 @@ use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrderNamedText;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\RowMenu;
+use App\Web\Presenters\SeriesRun;
 use App\Web\Presenters\SiteIdLink;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StatusTone;
@@ -170,7 +171,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
     </header>
     <?php if ((string) $reason !== '' || $wrongOnServers !== []): ?>
         <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-card-reason' => true]) ?>
-            <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $serverWrong): ?><?= (string) $reason !== '' || $serverWrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong><?= $wrongButton($serverWrong['text'], $serverWrong['connection'], $serverWrong['type'], $serverWrong['applying'] ?? false) ?></span>.<?php endforeach; ?></span>
+            <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $serverWrong): ?><?= (string) $reason !== '' || $serverWrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong<?= ($serverWrong['renamed'] ?? false) ? ' data-reads-waiting' : '' ?>><?= $wrongButton($serverWrong['text'], $serverWrong['connection'], $serverWrong['type'], $serverWrong['applying'] ?? false) ?></span>.<?php endforeach; ?></span>
         <?= Callout::close() ?>
     <?php endif; ?>
     <?php if ($movedLine !== ''): ?>
@@ -197,8 +198,6 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?php // When the old names are right, as after TVDB reordered a season, the files move to the episodes their names give instead, which this dialog does in one step.?>
             <button type="button" class="btn btn--sm" data-row-action="reorder-files" hx-get="/partials/title/<?= (int) $row->titleId ?>/reorder-files"
                     hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Moves each file in Sonarr to the episode you set it to and renames it">Reorder Files…</button>
-            <span class="pm-reach__status" data-reach-status></span>
-            <span class="pm-reach__status" data-reorder-files-status></span>
         </div>
     <?php endif; ?>
     <?php $namedInTabularr = $row->namedInTabularrNotice(); ?>
@@ -208,9 +207,10 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?= InlineStatus::html($namedInTabularr, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $row->namedInTabularrReason()]) ?>
             <button type="button" class="btn btn--sm" data-row-action="reorder-files" hx-get="/partials/title/<?= (int) $row->titleId ?>/reorder-files"
                     hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Renames each file to the episode you set it to">Reorder Files…</button>
-            <span class="pm-reach__status" data-reorder-files-status></span>
         </div>
     <?php endif; ?>
+    <?php // Each run that renames files of the series or writes its .plexmatch, from the run's own record, so a redraw, a reload, and a second open page keep the line until the run ends.?>
+    <div class="pm-reach__status" data-card-runs><?= SeriesRun::allHtml($row->runs) ?></div>
     <?php
     $seasonTable = $row->seasonTable();
     $seasonTitleId = $row->titleId;

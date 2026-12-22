@@ -61,6 +61,12 @@
  * shows one badge. It also marks the dropdown as a setting's, whose described options draw their
  * badge on the line of their name, so the description keeps the menu's whole width.
  *
+ * `openAt` names the option a list with no value opens at, such as the episode a file is on now in
+ * Reorder Files. The menu opens scrolled so that option stands near its middle, and the first press
+ * of an arrow key lands on it. Until then no option is highlighted and Enter does nothing, because
+ * the option is only the place to start from and nobody chose it. A search highlights its first
+ * match as always, and clearing the search goes back to that option.
+ *
  * `emptyMessageHtml` is what the menu says while the list holds no options at all, such as
  * where to add the first one, because an empty strip reads as a list that failed to load. The
  * caller escapes it and may mark a name in it. A filter that matches nothing says No matches.
@@ -163,6 +169,7 @@ function headerBoundary(wrapper) {
  *   note?: ComboboxNote | null,
  *   changeEvent?: boolean,
  *   form?: string,
+ *   openAt?: string,
  * }} ComboboxConfig
  *
  * A note ends the list after a line, a sentence about the options rather than one of them, in the
@@ -495,6 +502,7 @@ export function createComboBox(config) {
         note = null,
         changeEvent = false,
         form = "",
+        openAt = "",
     } = config;
 
     const isMulti = Boolean(multiSelect);
@@ -729,6 +737,8 @@ export function createComboBox(config) {
     let currentOptions = options.slice();
     syncSearchBox();
     let highlightedIndex = -1;
+    // The option the arrow keys start from while no option is highlighted, or -1, see `openAt`.
+    let startIndex = -1;
     // The search box's text, lower-cased, or "" when nothing filters the options.
     let filterText = "";
 
@@ -1496,7 +1506,8 @@ export function createComboBox(config) {
             if (idx < 0 && parentOfCurrent) {
                 idx = currentOptions.indexOf(parentOfCurrent);
             }
-            highlightedIndex = idx >= 0 ? idx : (currentOptions.length > 0 ? 0 : -1);
+            startIndex = idx < 0 ? startOption() : -1;
+            highlightedIndex = idx >= 0 ? idx : (startIndex < 0 && currentOptions.length > 0 ? 0 : -1);
             inSubmenu = false;
 
             renderMenu();
@@ -1511,9 +1522,11 @@ export function createComboBox(config) {
             // the scrollbars and the highlight scrolling have settled.
             positionMenu();
             shownSearchBox()?.focus({preventScroll: true});
+            scrollToStart();
             requestAnimationFrame(() => {
                 positionMenu();
                 scrollToHighlighted();
+                scrollToStart();
             });
         } else {
             _openComboboxes.delete(openEntry);
@@ -1535,6 +1548,22 @@ export function createComboBox(config) {
         }
     }
 
+    /** @returns {number} the option `openAt` names while the list has no value, or -1 */
+    function startOption() {
+        return openAt === "" || isMulti || currentValue !== "" ? -1 : currentOptions.findIndex((opt) => opt.value === openAt && !opt.disabled);
+    }
+
+    /** Puts the option the arrow keys start from near the middle of the menu, while none is highlighted. */
+    function scrollToStart() {
+        const start = startIndex < 0 ? undefined : currentOptions[startIndex];
+        const row = start && Array.from(optionList.querySelectorAll(".combobox-option")).find((option) => option.getAttribute("data-value") === start.value);
+        if (row) {
+            const at = row.getBoundingClientRect();
+            const view = optionList.getBoundingClientRect();
+            optionList.scrollTop += at.top + at.height / 2 - (view.top + view.height / 2);
+        }
+    }
+
     /** Scrolls the highlighted option into view within the menu. */
     function scrollToHighlighted() {
         const highlighted = menu.querySelector(".combobox-option.is-highlighted");
@@ -1553,6 +1582,7 @@ export function createComboBox(config) {
 
     /** @param {number} index */
     function setHighlighted(index) {
+        startIndex = -1;
         highlightedIndex = Math.max(0, Math.min(currentOptions.length - 1, index));
         renderMenu();
         scrollToHighlighted();
@@ -1568,6 +1598,10 @@ export function createComboBox(config) {
     function moveHighlight(/** @type {number} */ delta) {
         const count = currentOptions.length;
         if (count === 0) {
+            return;
+        }
+        if (startIndex >= 0) {
+            setHighlighted(startIndex);
             return;
         }
         // Walk at most one lap, because a list where every option is disabled has nowhere
@@ -1659,7 +1693,9 @@ export function createComboBox(config) {
             event.preventDefault();
             if (!isOpen) {
                 setOpen(true);
-                setHighlighted(currentOptions.length - 1);
+                if (startIndex < 0) {
+                    setHighlighted(currentOptions.length - 1);
+                }
                 return;
             }
             if (inSubmenu) {
@@ -1694,6 +1730,9 @@ export function createComboBox(config) {
 
         if (event.key === "Enter") {
             event.preventDefault();
+            if (isOpen && startIndex >= 0) {
+                return;
+            }
             if (isOpen && inSubmenu) {
                 const child = highlightedSubmenuOption();
                 if (child && !child.disabled) {
@@ -1837,10 +1876,12 @@ export function createComboBox(config) {
         }
         filterText = searchInput.value.trim().toLowerCase();
         closeSubmenu();
-        highlightedIndex = currentOptions.findIndex((_opt, index) => isSelectableIndex(index));
+        startIndex = filterText === "" ? startOption() : -1;
+        highlightedIndex = startIndex >= 0 ? -1 : currentOptions.findIndex((_opt, index) => isSelectableIndex(index));
         renderMenu();
         positionMenu();
         scrollToHighlighted();
+        scrollToStart();
     }
 
     /**
@@ -2489,6 +2530,7 @@ export function initComboboxAuto() {
          *   disabled?: boolean,
          *   form?: string,
          *   optionsFrom?: string,
+         *   openAt?: string,
          * }} */
         let cfg;
         try {
@@ -2533,6 +2575,7 @@ export function initComboboxAuto() {
             changeEvent: cfg.changeEvent || false,
             disabled: cfg.disabled || false,
             form: cfg.form || "",
+            openAt: cfg.openAt || "",
         });
     });
 }

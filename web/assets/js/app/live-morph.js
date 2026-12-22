@@ -25,6 +25,15 @@
  * An element marked `data-script-filled`, whose inside a fetch of its own fills, is kept the same way.
  * `app/combobox` closes only a menu whose combobox a patch removed.
  *
+ * A list whose container carries `data-combo-sent` keeps itself when its value alone changed, so
+ * the focus, an open menu, and a search typed in it stay. The attribute holds the value the request
+ * sent for the list, and the answer's value is taken only while the list still holds that value,
+ * because a person may have chosen again since, and the request of that choice brings its own answer.
+ *
+ * A part of a region that scrolls carries `data-holds-place` where a patch must not move what the
+ * person looks at: the row that holds the focus stays at its place on the screen, or the first row
+ * in view where the focus is elsewhere, also when a row above it grows.
+ *
  * HTMX then swaps nothing, and its `htmx:afterSwap` and `htmx:afterSettle` still run on the
  * region, so the scripts that build comboboxes or resync checkboxes after a swap still run. The
  * patch runs in the capture phase, before any `htmx:beforeSwap` listener on the body.
@@ -32,6 +41,7 @@
 
 import {MORPH_SAME_ATTRIBUTE, morphChildren, morphElement} from "app/dom-morph";
 import {firstControl, markPlace, neighborOf} from "app/focus-place";
+import {getComboboxFromElement} from "app/combobox";
 
 /** The attribute a live region carries to be patched rather than replaced. */
 export const LIVE_MORPH_ATTRIBUTE = "data-live-morph";
@@ -48,7 +58,87 @@ export const LIVE_MORPH_INCOMPLETE_EVENT = "live-morph-incomplete";
  * fetch of its own brought, such as a Staged Files row's Changes panel, which the rendered markup
  * holds only a placeholder for.
  */
-const MORPH_OPTIONS = {opaque: "[data-combo], [data-combo-ref], [data-sched-combo], [data-script-filled]"};
+const MORPH_OPTIONS = {opaque: "[data-combo], [data-combo-ref], [data-sched-combo], [data-script-filled]", follow: followValue};
+
+/** The attribute that names the value the request sent for a list, which lets the list outlive the answer. */
+const SENT_ATTRIBUTE = "data-combo-sent";
+
+/**
+ * A combobox's rendered configuration without its value, '' for one that cannot be read.
+ *
+ * @param {Element} element
+ * @returns {{value: string, rest: string}}
+ */
+function configOf(element) {
+    try {
+        const {value = "", ...rest} = JSON.parse(element.getAttribute("data-combo") || "");
+        return {value: String(value), rest: JSON.stringify(rest)};
+    } catch {
+        return {value: "", rest: ""};
+    }
+}
+
+/**
+ * Takes the answer's value into a live list whose configuration is otherwise the same, see
+ * `data-combo-sent` above.
+ *
+ * @param {Element} current the live container
+ * @param {Element} next the rendered one
+ * @returns {boolean} false when the container is to be replaced
+ */
+function followValue(current, next) {
+    if (!next.hasAttribute(SENT_ATTRIBUTE) || !current.hasAttribute(SENT_ATTRIBUTE)) {
+        return false;
+    }
+    const combo = getComboboxFromElement(current);
+    const before = configOf(current);
+    const after = configOf(next);
+    if (combo === null || before.rest === "" || before.rest !== after.rest) {
+        return false;
+    }
+    if (combo.getValue() === next.getAttribute(SENT_ATTRIBUTE)) {
+        combo.setValue(after.value, true);
+    }
+    for (const name of ["data-combo", SENT_ATTRIBUTE]) {
+        current.setAttribute(name, next.getAttribute(name) ?? "");
+    }
+    return true;
+}
+
+/**
+ * Notes, for each `data-holds-place` box of a region, where one of its rows stands on the screen,
+ * and answers the step that puts it back there after the patch. A row that was wholly in view stays
+ * wholly in view, as where a question that appears under the list makes the list shorter.
+ *
+ * @param {Element} region
+ * @returns {() => void}
+ */
+function holdPlaces(region) {
+    const steps = Array.from(region.querySelectorAll("[data-holds-place]")).map((box) => {
+        const view = box.getBoundingClientRect();
+        const rows = Array.from(box.children);
+        const inView = (/** @type {Element} */ row) => row.getBoundingClientRect().bottom > view.top && row.getBoundingClientRect().top < view.bottom;
+        const focused = rows.find((row) => row.contains(document.activeElement));
+        const row = focused !== undefined && inView(focused) ? focused : rows.find(inView);
+        if (row === undefined) {
+            return () => {};
+        }
+        const at = row.getBoundingClientRect();
+        const offset = at.top - view.top;
+        const whole = at.top >= view.top && at.bottom <= view.bottom;
+        return () => {
+            if (!row.isConnected) {
+                return;
+            }
+            box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - offset;
+            const below = row.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+            if (whole && below > 0) {
+                box.scrollTop += below;
+            }
+        };
+    });
+    return () => steps.forEach((step) => step());
+}
 
 /**
  * @typedef {{target?: EventTarget|null, serverResponse?: string, shouldSwap?: boolean, isError?: boolean, selectOverride?: string, swapOverride?: string, liveMorphed?: boolean}} SwapDetail
@@ -178,6 +268,7 @@ export function patchLiveRegion(target, html, select = "", extra = {}) {
     }
 
     const held = heldFocus([target, ...swapped.map(({live}) => live), ...outOfBand.map(([live]) => live)]);
+    const putPlacesBack = holdPlaces(target);
     swapped.forEach((pair) => patchSwapOutOfBand(pair, options));
     outOfBand.forEach(([live, part]) => patchSwapOutOfBand({live, part, inner: false}, options));
     /** @type {string[]} */
@@ -194,6 +285,7 @@ export function patchLiveRegion(target, html, select = "", extra = {}) {
         morphElement(target, self, {...options, missing});
         window.htmx?.process(target);
     }
+    putPlacesBack();
     keepFocusNear(held);
     readWholeWhenIncomplete(target, missing);
     return true;

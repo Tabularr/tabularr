@@ -187,6 +187,7 @@ final class PlainScanFillsWhatItFindsTest extends RecordedSyncDatabaseTest
                 new \App\Connections\Registry\ConnectionRepository($this->main, $factory, $this->logger, self::createStub(\App\Connections\Registry\ConnectionTypeChangePurge::class), self::createStub(\App\Connections\Registry\ConnectionDataClearRepository::class)),
                 new ResultHandler($this->logger),
             ),
+            self::createStub(\App\MediaServer\Sync\RenamedSeriesEnds::class),
         );
 
         self::assertSame(1, $reads(new FakeMediaServerSyncAdapter($libraries(100)))->recordMisses([3], [MediaServerService::from('plex')], false));
