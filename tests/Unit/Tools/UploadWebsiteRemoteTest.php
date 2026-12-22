@@ -493,6 +493,14 @@ final class UploadWebsiteRemoteTest extends TestCase
         self::assertNotContains('upload: runtime older', $status);
         $checked = $this->remote($mode, 'verify', ['20261201T000200Z-c']);
         self::assertSame(0, $checked['code'], 'The link to the runtimes made an upload fail its check: ' . implode("\n", $checked['lines']));
+
+        // A rollback puts back an upload whose web root got its link before, so the runtimes stay served.
+        $back = $this->remote($mode, 'switch', ['20261201T000200Z-c', '1', 'back']);
+        self::assertSame(0, $back['code'], implode("\n", $back['lines']));
+        clearstatcache(true);
+        self::assertSame('20261201T000200Z-c', $this->served());
+        self::assertSame('the old zip', file_get_contents($this->home . '/domains/example.com/public_html/runtime/' . $old));
+        self::assertSame('the rebuilt zip', file_get_contents($this->home . '/domains/example.com/public_html/runtime/' . $new));
     }
 
     /** A web root that holds a folder named runtime is never given the link in its place. */
