@@ -108,7 +108,7 @@ final class MetadataMergeNfoAlbumTest extends LibraryMutationDatabaseTest
         $ids = $this->ids();
         self::assertSame([], array_intersect($ids, [self::ARTIST, self::GROUP, self::RELEASE]));
         self::assertContains(self::OTHER, $ids);
-        self::assertSame([['id_conflict' => 1]], $this->rows('SELECT id_conflict FROM nfo_titles'));
+        self::assertSame([['id_conflict' => 1]], $this->rows('SELECT EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles'));
     }
 
     public function testAFileTheTracksTagsContradictGivesNoneOfItsIds(): void
@@ -119,7 +119,7 @@ final class MetadataMergeNfoAlbumTest extends LibraryMutationDatabaseTest
         $this->merged();
 
         self::assertSame([null, self::OTHER, null], $this->ids());
-        self::assertSame([['id_conflict' => 1]], $this->rows('SELECT id_conflict FROM nfo_titles'));
+        self::assertSame([['id_conflict' => 1]], $this->rows('SELECT EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles'));
     }
 
     /** Lidarr is asked before the tags, so a file that agrees with it stands against them. */
@@ -132,7 +132,7 @@ final class MetadataMergeNfoAlbumTest extends LibraryMutationDatabaseTest
         $this->merged();
 
         self::assertSame([self::ARTIST, self::GROUP, self::RELEASE], $this->ids());
-        self::assertSame([['id_conflict' => 0]], $this->rows('SELECT id_conflict FROM nfo_titles'));
+        self::assertSame([['id_conflict' => 0]], $this->rows('SELECT EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles'));
     }
 
     /** The tags of a track name its release group in capitals, or several in one value, and its artist may be a guest. */
@@ -144,7 +144,7 @@ final class MetadataMergeNfoAlbumTest extends LibraryMutationDatabaseTest
         $this->merged();
 
         self::assertSame([self::ARTIST, self::GROUP, self::RELEASE], $this->ids());
-        self::assertSame([['id_conflict' => 0]], $this->rows('SELECT id_conflict FROM nfo_titles'));
+        self::assertSame([['id_conflict' => 0]], $this->rows('SELECT EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles'));
     }
 
     /** Another release of the same album is no other work. */
@@ -156,7 +156,7 @@ final class MetadataMergeNfoAlbumTest extends LibraryMutationDatabaseTest
         $this->merged();
 
         self::assertSame([self::ARTIST, self::GROUP, self::OTHER], $this->ids());
-        self::assertSame([['id_conflict' => 0]], $this->rows('SELECT id_conflict FROM nfo_titles'));
+        self::assertSame([['id_conflict' => 0]], $this->rows('SELECT EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles'));
     }
 
     public function testAnIdTheFileGaveLeavesOnceLidarrContradictsIt(): void
@@ -193,7 +193,7 @@ final class MetadataMergeNfoAlbumTest extends LibraryMutationDatabaseTest
         $this->merged([1, 2]);
 
         self::assertSame([null, null, null], $this->ids());
-        self::assertSame([['id_conflict' => 1], ['id_conflict' => 1]], $this->rows('SELECT id_conflict FROM nfo_titles ORDER BY media_title_id'));
+        self::assertSame([['id_conflict' => 1], ['id_conflict' => 1]], $this->rows('SELECT EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles ORDER BY media_title_id'));
     }
 
     /** A FLAC and an MP3 copy of one album name one release, and spell its title as their tools do. */
@@ -210,7 +210,7 @@ final class MetadataMergeNfoAlbumTest extends LibraryMutationDatabaseTest
 
         self::assertSame([self::ARTIST, self::GROUP, self::RELEASE], $this->ids());
         self::assertSame([self::ARTIST, self::GROUP, self::RELEASE], $this->ids(2), 'The other copy is merged with it.');
-        self::assertSame([['id_conflict' => 0], ['id_conflict' => 0]], $this->rows('SELECT id_conflict FROM nfo_titles ORDER BY media_title_id'));
+        self::assertSame([['id_conflict' => 0], ['id_conflict' => 0]], $this->rows('SELECT EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles ORDER BY media_title_id'));
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -244,7 +244,7 @@ final class MetadataMergeNfoAlbumTest extends LibraryMutationDatabaseTest
 
             // The artist's ID is the file's alone, and the tags give what they name.
             self::assertSame([null, null], [$this->ids()[0], $this->ids(2)[0]], implode(', ', $order));
-            self::assertSame([['id_conflict' => 1], ['id_conflict' => 1]], $this->rows('SELECT id_conflict FROM nfo_titles ORDER BY media_title_id'), implode(', ', $order));
+            self::assertSame([['id_conflict' => 1], ['id_conflict' => 1]], $this->rows('SELECT EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles ORDER BY media_title_id'), implode(', ', $order));
         }
     }
 

@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Extraction;
 
 use App\Config\SettingsRegistry;
 use App\Core\Files\FolderListing;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -123,6 +124,6 @@ class SubtitleTrackText
 
     private static function isMatroska(string $path): bool
     {
-        return strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'mkv';
+        return strtolower(TempDirectoryNames::extensionOf($path)) === 'mkv';
     }
 }

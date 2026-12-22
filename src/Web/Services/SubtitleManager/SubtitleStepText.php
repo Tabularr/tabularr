@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Files\TempDirectoryNames;
 use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\Web\Services\Subtitles\SubtitlePreviewState;
 
@@ -29,7 +30,7 @@ final readonly class SubtitleStepText
 
     public static function read(string $text, string $path, ?SourceFingerprint $fingerprint): self
     {
-        return self::readFromTrack($text, $path, pathinfo($path, PATHINFO_EXTENSION), $fingerprint);
+        return self::readFromTrack($text, $path, TempDirectoryNames::extensionOf($path), $fingerprint);
     }
 
     /** The text of a track read out of the video at `$path`, in the format of `$extension`. */

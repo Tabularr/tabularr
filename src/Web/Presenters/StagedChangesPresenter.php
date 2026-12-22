@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\FileTypeService;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\DurationFormatter;
@@ -212,7 +213,7 @@ final class StagedChangesPresenter
                 continue;
             }
             $name = basename($file->tempPath);
-            if (FileTypeService::getCategory(strtolower(pathinfo($name, PATHINFO_EXTENSION))) === FileTypeService::CATEGORY_SUBTITLE) {
+            if (FileTypeService::getCategory(strtolower(TempDirectoryNames::extensionOf($name))) === FileTypeService::CATEGORY_SUBTITLE) {
                 $names[] = $name;
             }
         }

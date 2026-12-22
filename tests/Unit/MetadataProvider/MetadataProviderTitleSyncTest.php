@@ -4413,7 +4413,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         return [
             $this->provider->fetched,
             $this->provider->converted,
-            array_map(static fn(array $row): string => implode(' ', array_map(static fn(string $column): string => RowCast::nullableString($row[$column] ?? null) ?? '-', ['media_title_id', 'match_kind', 'match_source', 'match_scheme', 'provider_id', 'id_conflict'])), $this->rows('SELECT * FROM metadataprovider_titles ORDER BY media_title_id')),
+            array_map(static fn(array $row): string => implode(' ', array_map(static fn(string $column): string => RowCast::nullableString($row[$column] ?? null) ?? '-', ['media_title_id', 'match_kind', 'match_source', 'match_scheme', 'provider_id', 'id_conflict'])), $this->rows('SELECT *, EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = metadataprovider_titles.media_title_id AND c.connection_id = metadataprovider_titles.connection_id) AS id_conflict FROM metadataprovider_titles ORDER BY media_title_id')),
         ];
     }
 
@@ -4444,7 +4444,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     /** @return array<string, mixed> */
     private function row(int $titleId): array
     {
-        $rows = $this->rows('SELECT metadataprovider_titles.*, episodes_fit, episodes_at_number, episodes_at_another, episodes_at_special, episodes_without_match, episodes_to_review, newest_episode_fits, episode_map_key FROM ' . EpisodeMapRows::FROM . ' WHERE media_title_id = ' . $titleId);
+        $rows = $this->rows('SELECT metadataprovider_titles.*, EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = metadataprovider_titles.media_title_id AND c.connection_id = metadataprovider_titles.connection_id) AS id_conflict, episodes_fit, episodes_at_number, episodes_at_another, episodes_at_special, episodes_without_match, episodes_to_review, newest_episode_fits, episode_map_key FROM ' . EpisodeMapRows::FROM . ' WHERE media_title_id = ' . $titleId);
         self::assertCount(1, $rows);
 
         return $rows[0];

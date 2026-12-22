@@ -615,7 +615,7 @@ final class MergeOrderPropertyTest extends TestCase
             'owed' => "SELECT subject_id AS media_title_id FROM scan_owed_work_items WHERE reason = 'title-merge' ORDER BY subject_id",
             'server_entries' => 'SELECT media_entry_id, connection_id, title FROM mediaserver_entries ORDER BY media_entry_id, connection_id',
             'server_volumes' => 'SELECT media_volume_id, connection_id, title FROM mediaserver_volumes ORDER BY media_volume_id, connection_id',
-            'server_titles' => 'SELECT media_title_id, connection_id, matched_another_work, echoes_nfo FROM mediaserver_titles ORDER BY media_title_id, connection_id',
+            'server_titles' => 'SELECT media_title_id, connection_id, matched_another_work, EXISTS (SELECT 1 FROM mediaserver_title_nfo_echoes e WHERE e.server_row_id = mediaserver_titles.id) AS echoes_nfo FROM mediaserver_titles ORDER BY media_title_id, connection_id',
         ] as $name => $sql) {
             $result = $this->db()->query($sql);
             self::assertNotFalse($result, $this->db()->lastErrorMsg());

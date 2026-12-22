@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Formatting;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -155,7 +156,9 @@ class AssFormattingPolicy implements SubtitleFormattingPolicy
         // Case-insensitive for the reason spelled out on
         // {@see SrtFormattingPolicy::getOutputFileName()}: a `.SRT` input that falls
         // through unchanged gets ASS text written over it under an SRT name.
-        $name = preg_replace('/\.srt$/i', '.ass', $inputFile) ?? $inputFile;
+        // A file that waits for its place keeps its waiting ending after the new extension.
+        $named = TempDirectoryNames::withoutWaitingEnding($inputFile);
+        $name = (preg_replace('/\.srt$/i', '.ass', $named) ?? $named) . substr($inputFile, strlen($named));
         return Result::successWithString($name, 'Output filename resolved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

@@ -9,6 +9,7 @@ use App\Core\Files\FileRead;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\OutputTempPathProvider;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -131,11 +132,11 @@ final class MediaSplitter
         }
         $anchor = $anchorResult->getValue();
         $ext = pathinfo($file, PATHINFO_EXTENSION);
-        $prefix = PathNormalizer::join(dirname($anchor), pathinfo($anchor, PATHINFO_FILENAME));
+        $prefix = PathNormalizer::join(dirname($anchor), pathinfo(TempDirectoryNames::withoutWaitingEnding($anchor), PATHINFO_FILENAME));
         // The segment muxer reads the output name as a pattern, so a literal percent sign in
-        // the path is doubled.
-        $template = str_replace('%', '%%', $prefix) . '_%03d.' . $ext;
-        $listPath = $prefix . self::LIST_SUFFIX;
+        // the path is doubled. Each part and the list wait unread, as the anchor's name does.
+        $template = str_replace('%', '%%', $prefix) . '_%03d.' . $ext . TempDirectoryNames::WAITING_ENDING;
+        $listPath = $prefix . self::LIST_SUFFIX . TempDirectoryNames::WAITING_ENDING;
         // A split stopped while ffmpeg cuts ends before it cleans up, so every name ffmpeg may
         // write is recorded as an output of the source first, which the stop and the next run on
         // the file remove. Each is given back once it is renamed or deleted.
@@ -378,7 +379,7 @@ final class MediaSplitter
     /** The path ffmpeg writes the segment at `$index` to. */
     private static function writtenSegment(string $prefix, string $ext, int $index): string
     {
-        return $prefix . '_' . str_pad((string) $index, 3, '0', STR_PAD_LEFT) . '.' . $ext;
+        return $prefix . '_' . str_pad((string) $index, 3, '0', STR_PAD_LEFT) . '.' . $ext . TempDirectoryNames::WAITING_ENDING;
     }
 
     /**
@@ -388,7 +389,7 @@ final class MediaSplitter
      */
     private function discardWritten(string $prefix, string $ext, int $episodeCount, int $from = 0): void
     {
-        $listPath = $prefix . self::LIST_SUFFIX;
+        $listPath = $prefix . self::LIST_SUFFIX . TempDirectoryNames::WAITING_ENDING;
         if ($this->deleteSegmentList($listPath)) {
             $this->outputTemps->release($listPath);
         }

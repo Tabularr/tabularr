@@ -976,7 +976,7 @@ class FileTransfer
             ))->withCause($staging)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $stagingPath = $stagingDirectory . DIRECTORY_SEPARATOR . FittedFileName::fit('', basename($destination), '.' . TempDirectoryNames::uniqueSegment());
+        $stagingPath = $stagingDirectory . DIRECTORY_SEPARATOR . TempDirectoryNames::stagingCopyName(basename($destination));
         $this->rememberStaging($stagingPath, $destination);
 
         $failure = $this->writeStaging($stagingPath, $contents);
@@ -2415,8 +2415,7 @@ class FileTransfer
 
         while ($attempts < SettingsRegistry::TRANSFER_RETRY_ATTEMPTS) {
             $attempts++;
-            $stagingPath = $stagingDirectory . DIRECTORY_SEPARATOR
-                . FittedFileName::fit('', basename($destination), '.' . TempDirectoryNames::uniqueSegment());
+            $stagingPath = $stagingDirectory . DIRECTORY_SEPARATOR . TempDirectoryNames::stagingCopyName(basename($destination));
 
             // Recorded before a byte is written, because the ladder can give up holding a
             // staging file it cannot delete. An NFS export withdrawn mid-copy ended the

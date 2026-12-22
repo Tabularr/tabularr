@@ -44,11 +44,12 @@ final class MetadataProviderGroupQueryTest extends LibraryMutationDatabaseTest
         }
         $this->file(200, 2, null);
 
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, id_conflict, title, year, original_language, genres_json,
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, title, year, original_language, genres_json,
                 fetched_at, episode_order, episode_order_request, episodes_fetched_at, created_at, updated_at)
-            VALUES (1, 3, 'themoviedb', '77', 'source_id', 1, 'Show', 2011, 'Tagalog', '[\"Drama\",\"Comedy\"]',
+            VALUES (1, 3, 'themoviedb', '77', 'source_id', 'Show', 2011, 'Tagalog', '[\"Drama\",\"Comedy\"]',
                 '" . self::NOW . "', 'aired', 'aired', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec(EpisodeMapRows::set(['episodes_fit' => 1], 'media_title_id = 1 AND connection_id = 3'));
+        $this->exec('INSERT INTO media_title_id_conflicts (media_title_id, connection_id) VALUES (1, 3)');
         foreach ([0, 1, 2] as $season) {
             $this->exec("INSERT INTO metadataprovider_volumes (media_title_id, connection_id, service, season_number, name, joined, fetched_at, created_at, updated_at)
                 VALUES (1, 3, 'themoviedb', {$season}, 'Book {$season}', 1, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");

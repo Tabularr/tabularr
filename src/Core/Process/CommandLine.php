@@ -151,7 +151,8 @@ final class CommandLine
      * The argument vector as {@see CommandRunner} spawns it.
      *
      * ffmpeg and ffprobe are given the formats they may read a file as, which
-     * {@see ToolInputFormats} lists. For one of the {@see ExternalTool}s on Windows, each argument past MAX_PATH is given the
+     * {@see ToolInputFormats} lists, and ffmpeg and mkvmerge the format of each file they write under
+     * a waiting name, which {@see ToolOutputFormats} states. For one of the {@see ExternalTool}s on Windows, each argument past MAX_PATH is given the
      * spelling {@see WindowsLongPath::forToolArgument()} makes, because a tool opens nothing
      * past it and succeeds, and mkvextract's `TID:path` has its path rewritten. Any other
      * program receives its arguments as given, because PHP opens no `\\?\UNC\` path.
@@ -165,7 +166,7 @@ final class CommandLine
         if ($tool === null) {
             return $this->argv;
         }
-        $limited = ToolInputFormats::limit($tool, $this->argv);
+        $limited = ToolOutputFormats::state($tool, ToolInputFormats::limit($tool, $this->argv));
         if (!$isWindows) {
             return $limited;
         }

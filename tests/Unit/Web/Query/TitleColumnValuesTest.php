@@ -164,7 +164,7 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
                 isset($ids[$field]) => $ids[$field],
                 in_array($field, ['created_at', 'updated_at'], true) => '2026-01-01 00:00:00',
                 str_ends_with($field, '_at') => "2026-02-0{$variant} 00:00:00",
-                $field === 'matched_another_work' || $field === 'echoes_nfo' => 0,
+                $field === 'matched_another_work' => 0,
                 preg_match('/^(has_|file_exists|file_accessible|monitored|explicit|quality_cutoff_not_met)/', $field) === 1 => $variant % 2,
                 $type === 'INTEGER' => $variant + 1,
                 $type === 'REAL' => $variant + 1.5,
