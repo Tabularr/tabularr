@@ -21,6 +21,7 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
@@ -206,6 +207,9 @@ final class LibraryStatisticsCalculator
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $runner;
 
+    /** Whether a read of the statistics being computed failed, which {@see computeLibraryStats()} reads. */
+    private bool $readFailed = false;
+
     public function __construct(
         MainDatabase                           $mainDatabase,
         private readonly LanguageUtils            $languageUtils,
@@ -218,15 +222,47 @@ final class LibraryStatisticsCalculator
         $this->runner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
     }
 
+    /**
+     * The statistics of one library, or null when a read of them failed, so the caller keeps the
+     * figures it had rather than save the ones a failed read left at zero or empty.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function computeLibraryStats(int $libraryId): ?array
+    {
+        $this->readFailed = false;
+        $stats = $this->computeStats($libraryId);
+
+        return $this->readFailed ? null : $stats;
+    }
+
+    /**
+     * Keeps whether a read failed, because each read below answers a failed read with no rows or
+     * zero so the rest of the statistics are still computed, which {@see computeLibraryStats()}
+     * must not take for the library's figures.
+     *
+     * @template T
+     * @param Result<T> $read
+     * @return Result<T>
+     */
+    private function noted(Result $read): Result
+    {
+        if ($read->isFailure()) {
+            $this->readFailed = true;
+        }
+
+        return $read;
+    }
+
     /** @return int[] Active, non-deleted library IDs, work folders left out */
     public function getAllLibraryIds(): array
     {
-        $fetchResult = $this->runner->fetchColumnList(
+        $fetchResult = $this->noted($this->runner->fetchColumnList(
             'SELECT id FROM libraries WHERE deleted_at IS NULL AND kind = :kind ORDER BY id',
             [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],
             'getAllLibraryIds',
             LogCategory::forClass(self::class),
-        );
+        ));
         return $fetchResult->isFailure() ? [] : $fetchResult->getValue();
     }
 
@@ -378,12 +414,12 @@ final class LibraryStatisticsCalculator
                 GROUP BY ext, bucket_key";
 
         /* sql-identifier: the library predicate is built by libraryScope() and the enrichment scope by EnrichmentScopePredicate, both over bound values */
-        $fetchResult = $this->runner->fetchAll(
+        $fetchResult = $this->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params) + $enrichable->bindings + $missingScope->bindings,
             'queryFileAggregates',
             LogCategory::forClass(self::class),
-        );
+        ));
 
         $fileCount = 0;
         $totalSizeBytes = 0;
@@ -519,12 +555,12 @@ final class LibraryStatisticsCalculator
                 GROUP BY " . implode(', ', $groupedColumns);
 
         /* sql-identifier: the library predicate is built by libraryScope() over bound values, and the grouped columns are this class's own literals */
-        $fetchResult = $this->runner->fetchAll(
+        $fetchResult = $this->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params),
             'queryTitleAggregates',
             LogCategory::forClass(self::class),
-        );
+        ));
         $rows = $fetchResult->isFailure() ? [] : $fetchResult->getValue();
 
         $titleCount = 0;
@@ -673,12 +709,12 @@ final class LibraryStatisticsCalculator
      */
     private function connectionTypesInUse(): array
     {
-        $fetched = $this->runner->fetchAll(
+        $fetched = $this->noted($this->runner->fetchAll(
             'SELECT DISTINCT type FROM connections WHERE id IN ' . ConnectionInUseSql::IN_USE_IDS,
             [],
             'connectionTypesInUse',
             LogCategory::forClass(self::class),
-        );
+        ));
 
         return $fetched->isFailure() ? [] : array_map(static fn(array $row): string => strtolower(RowCast::string($row['type'] ?? '')), $fetched->getValue());
     }
@@ -1123,13 +1159,13 @@ final class LibraryStatisticsCalculator
      */
     private function libraryIsMusic(int $libraryId): bool
     {
-        $fetchResult = $this->runner->fetchScalarInt(
+        $fetchResult = $this->noted($this->runner->fetchScalarInt(
             'SELECT COUNT(*) FROM library_paths
              WHERE library_id = :lib_id AND deleted_at IS NULL AND media_type = :music',
             [':lib_id' => [$libraryId, SQLITE3_INTEGER], ':music' => [MediaKind::Music->value, SQLITE3_TEXT]],
             'libraryIsMusic',
             LogCategory::forClass(self::class),
-        );
+        ));
         return $fetchResult->isSuccess() && $fetchResult->getValue() > 0;
     }
 
@@ -1175,12 +1211,12 @@ final class LibraryStatisticsCalculator
                 ORDER BY cnt DESC, val ASC
                 LIMIT " . $limit;
         /* sql-identifier: the column is quoted above and the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->runner->fetchAll(
+        $fetchResult = $this->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params),
             'queryTitleBreakdown',
             LogCategory::forClass(self::class),
-        );
+        ));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -1216,12 +1252,12 @@ final class LibraryStatisticsCalculator
                 ORDER BY cnt DESC, val ASC
                 LIMIT " . $limit;
         /* sql-identifier: the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->runner->fetchAll(
+        $fetchResult = $this->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params),
             'queryGenreBreakdown',
             LogCategory::forClass(self::class),
-        );
+        ));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -1269,12 +1305,12 @@ final class LibraryStatisticsCalculator
     private function queryScalar(string $sql, array $params = []): int
     {
         /* sql-identifier: every caller's statement is a literal over the library predicate and bound values */
-        $result = $this->runner->fetchScalarInt(
+        $result = $this->noted($this->runner->fetchScalarInt(
             $sql,
             $this->toBindings($params),
             'queryScalar',
             LogCategory::forClass(self::class),
-        );
+        ));
         return $result->isFailure() ? 0 : $result->getValue();
     }
 
@@ -1284,12 +1320,12 @@ final class LibraryStatisticsCalculator
     private function queryKeyValue(string $sql, string $keyCol, string $valueCol, array $params = []): array
     {
         /* sql-identifier: every caller's statement is a literal over the library predicate and bound values */
-        $fetchResult = $this->runner->fetchAll(
+        $fetchResult = $this->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params),
             'queryKeyValue',
             LogCategory::forClass(self::class),
-        );
+        ));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -1349,7 +1385,7 @@ final class LibraryStatisticsCalculator
         $recent = [0, 0];
         foreach ([0 => $titleSql, 1 => $fileSql] as $slot => $sql) {
             /* sql-identifier: the library predicate is built by libraryScope() over bound values, and the date expressions are LibraryAddedDates constants */
-            $fetchResult = $this->runner->fetchAll($sql, $bindings, 'queryGrowth', LogCategory::forClass(self::class));
+            $fetchResult = $this->noted($this->runner->fetchAll($sql, $bindings, 'queryGrowth', LogCategory::forClass(self::class)));
             if ($fetchResult->isFailure()) {
                 continue;
             }
@@ -1456,7 +1492,7 @@ final class LibraryStatisticsCalculator
         $bindings = [':lim' => [$limit, SQLITE3_INTEGER], ':album_kind' => [MediaKind::Music->titleKind(), SQLITE3_TEXT]] + $coverNames->bindings + $this->toBindings($params);
 
         /* sql-identifier: the library predicate is built by libraryScope() over bound values, the media-server predicates are built from the service enum, and the order is one of two literals */
-        $fetchResult = $this->runner->fetchAll($sql, $bindings, 'queryArtworkTitles', LogCategory::forClass(self::class));
+        $fetchResult = $this->noted($this->runner->fetchAll($sql, $bindings, 'queryArtworkTitles', LogCategory::forClass(self::class)));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -1581,7 +1617,7 @@ final class LibraryStatisticsCalculator
                 GROUP BY {$grouped}";
 
         /* sql-identifier: the table, alias and columns come from TRACK_TUPLE_COLUMNS, and the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->runner->fetchAll($sql, $this->toBindings($params), 'queryTrackTuples', LogCategory::forClass(self::class));
+        $fetchResult = $this->noted($this->runner->fetchAll($sql, $this->toBindings($params), 'queryTrackTuples', LogCategory::forClass(self::class)));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -1860,12 +1896,12 @@ final class LibraryStatisticsCalculator
                 ORDER BY cnt DESC, val ASC";
 
         /* sql-identifier: the table, alias and value expression come from this class's own maps, and the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->runner->fetchAll(
+        $fetchResult = $this->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params),
             'queryTrackValueGroups',
             LogCategory::forClass(self::class),
-        );
+        ));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -1942,7 +1978,7 @@ final class LibraryStatisticsCalculator
                 ORDER BY cnt DESC, mv.width ASC, mv.height ASC";
 
         /* sql-identifier: the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->runner->fetchAll($sql, $this->toBindings($params), 'queryResolutionBreakdown', LogCategory::forClass(self::class));
+        $fetchResult = $this->noted($this->runner->fetchAll($sql, $this->toBindings($params), 'queryResolutionBreakdown', LogCategory::forClass(self::class)));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -1990,7 +2026,7 @@ final class LibraryStatisticsCalculator
                 GROUP BY {$alias}.service_kind";
 
         /* sql-identifier: the table and alias come from this class's own maps, and the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->runner->fetchAll($sql, $this->toBindings($params), 'queryServiceKindBreakdown', LogCategory::forClass(self::class));
+        $fetchResult = $this->noted($this->runner->fetchAll($sql, $this->toBindings($params), 'queryServiceKindBreakdown', LogCategory::forClass(self::class)));
         if ($fetchResult->isFailure()) {
             return [];
         }
