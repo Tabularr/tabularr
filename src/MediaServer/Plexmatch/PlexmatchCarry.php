@@ -45,6 +45,33 @@ class PlexmatchCarry
         if ($records->isFailure() || $records->getValue() === []) {
             return [];
         }
+
+        return $this->planWithin($moves, $links);
+    }
+
+    /**
+     * The folders that hold the app's file, which alone a move can take along, so a run whose plan is
+     * read in pages asks {@see planWithin()} about the moves below each of them. None when the records
+     * cannot be read.
+     *
+     * @return list<string>
+     */
+    public function recordFolders(): array
+    {
+        $records = $this->records->all()->log($this->resultHandler, __METHOD__);
+
+        return $records->isFailure() ? [] : array_values(array_map(static fn(PlexmatchRecord $record): string => $record->folder, $records->getValue()));
+    }
+
+    /**
+     * {@see plan()} for moves a caller already read below the folders of {@see recordFolders()}.
+     *
+     * @param list<array{oldPath: string, newPath: string}> $moves
+     * @param list<string> $links
+     * @return array<string, PlexmatchFolderMove>
+     */
+    public function planWithin(array $moves, array $links): array
+    {
         /** @var array<string, array<string, string>> $byFolder the new path of each file, by its path in its title folder */
         $byFolder = [];
         foreach ($moves as $move) {

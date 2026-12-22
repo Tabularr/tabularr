@@ -939,8 +939,9 @@ final class RenameUndoLauncherTest extends TestCase
     }
 
     /**
-     * The plan an undo's run reads at its start is written down as that run's plan, so what reads the run's
-     * plan later, as Finish Stopped Renames does for the titles a stopped undo moved whole, reads its entries.
+     * The undo run writes the entries it reads at its start as its own rows, and the plan it writes down
+     * holds none, so what reads the run's plan later, such as the titles a stopped run moved whole, reads
+     * every entry a page at a time.
      */
     public function testTheUndoRunWritesThePlanItReadsAtItsStartAsItsOwn(): void
     {
@@ -948,7 +949,16 @@ final class RenameUndoLauncherTest extends TestCase
         mkdir("$folder/New", 0777, true);
         file_put_contents("$folder/New/moved.mkv", 'moved');
         $moves = [['old_path' => "$folder/Old/moved.mkv", 'new_path' => "$folder/New/moved.mkv"]];
+        $db = new \App\Core\Database\SqliteConnection(':memory:');
+        $main = self::createStub(\App\Core\Database\MainDatabase::class);
+        $main->method('getDb')->willReturn($db);
+        $logger = self::createStub(LoggerInterface::class);
+        self::assertTrue($db->exec("ATTACH DATABASE ':memory:' AS runtime"));
+        (new \App\Core\Database\Schema\CurrentSchema($main, new \App\Core\Database\Schema\SchemaDdlOperations($main, $logger)))->create();
+        self::assertTrue($db->exec("INSERT INTO jobs (id, task_key) VALUES (12, '61183c70')"));
+        $rows = \App\Tasks\Jobs\JobPlanEntryRepository::on((new \App\Core\Database\SqliteRunnerFactory())->createStatementRunner($db, $logger));
         $jobs = $this->createMock(TaskJobRepository::class);
+        $jobs->method('planEntries')->willReturn($rows);
         $written = [];
         $jobs->expects(self::once())->method('replacePlan')->willReturnCallback(static function (int $jobId, array $plan) use (&$written): Result {
             $written = [$jobId, $plan];
@@ -960,16 +970,18 @@ final class RenameUndoLauncherTest extends TestCase
         $results->method('groupListPageOfJob')->willReturnCallback(static fn(int $jobId, string $groupKey, string $listKey, ?int $before): Result => Result::successWithArray($before === null ? [['position' => 0, 'item' => $moves[0]]] : []));
         $files = self::createStub(MediaFileRepository::class);
         $files->method('findMediaFileIdentityByPath')->willReturn(Result::successWithArray(['id' => 41, 'deleted_at' => null]));
-        $logger = self::createStub(LoggerInterface::class);
         $moveBack = new MoveBackPlan($results, $files, self::createStub(StoppedMoveLibraryRows::class), new TaskRowMutationDispatcher(self::createStub(MercurePublisher::class), new ResultHandler($logger)), new ResultHandler($logger), $logger, $jobs);
 
         $plan = $moveBack->plan(['version' => 1, 'destination_dir' => "$folder/Old", 'entries' => [], 'undo_of' => 9, MovePlan::READS_MOVES_AT_START => true], 12);
 
         self::assertTrue($plan->isSuccess(), $plan->getMessage());
         self::assertSame(12, $written[0] ?? null);
-        $entries = Cast::toStringKeyedArray($written[1] ?? [])['entries'] ?? null;
-        self::assertSame([['media_file_id' => 41, 'path' => "$folder/New/moved.mkv", 'new_path' => "$folder/Old/moved.mkv"]], $entries);
-        self::assertFalse(MovePlan::readsMovesAtStart(Cast::toStringKeyedArray($written[1] ?? [])), 'the plan written down holds its entries');
+        self::assertArrayNotHasKey('entries', Cast::toStringKeyedArray($written[1] ?? []), 'the plan written down holds no entry');
+        self::assertFalse(MovePlan::readsMovesAtStart(Cast::toStringKeyedArray($written[1] ?? [])));
+        $page = $rows->pageByPath(12, null, 10);
+        self::assertTrue($page->isSuccess());
+        self::assertSame([['media_file_id' => 41, 'path' => "$folder/New/moved.mkv", 'new_path' => "$folder/Old/moved.mkv"]], array_column($page->getValue(), 'entry'), 'the run\'s rows hold its entries');
+        $db->close();
     }
 
     public function testFoldersAndThePlexmatchLinesGoBackWithTheirVideo(): void

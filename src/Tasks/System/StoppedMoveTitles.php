@@ -7,6 +7,8 @@ namespace App\Tasks\System;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Files\DiskOps;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -17,11 +19,13 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Owed\OwedWorkLedger;
 use App\MediaManager\MediaManagerChangeSink;
+use App\Tasks\Jobs\PlanEntriesInRows;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Plans\FileOpEntry;
-use App\Tasks\Plans\FoldersHoldingPath;
 use App\Tasks\Plans\MovedWholeFolders;
 use App\Tasks\Plans\MovePlan;
+use App\Tasks\Plans\PlanEntriesInMemory;
+use App\Tasks\Plans\PlanEntryIndex;
 
 /**
  * Tells Sonarr and Radarr the new folder of each title that a run of Move Files moved whole before it
@@ -34,7 +38,8 @@ use App\Tasks\Plans\MovePlan;
  * run held, so the title has its new folder before the scan looks at it. A title moved in part is not
  * told, and Sonarr and Radarr each get one request for each title, which is a change of the title's
  * folder and never a refresh of the series or the movie. The title in Tabularr gets its new folder
- * as at the end of a finished run, and so does a title of a run that asked no connection.
+ * as at the end of a finished run, and so does a title of a run that asked no connection. A run whose
+ * folders are on a share that gives no answer keeps its row until the share answers.
  */
 class StoppedMoveTitles
 {
@@ -48,6 +53,7 @@ class StoppedMoveTitles
         private readonly MediaManagerChangeSink $mediaManagers,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
+        private readonly UnreachableRootGuard $guard,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger);
     }
@@ -103,9 +109,30 @@ class StoppedMoveTitles
         if ($job->isFailure()) {
             return;
         }
-        $read = MovePlan::fromArray($job->getValue()->plan())->log($this->resultHandler, __METHOD__);
+        // The plan's entries are read a page at a time, because this runs in the background runner,
+        // whose memory is far less than the plan of a move of 200,000 files.
+        $rows = $this->jobs->planEntries()->count($jobId)->log($this->resultHandler, __METHOD__);
+        if ($rows->isFailure()) {
+            return;
+        }
+        $inPages = $rows->getValue() > 0;
+        $read = ($inPages ? MovePlan::withoutEntriesFromArray($job->getValue()->planChoices()) : MovePlan::fromArray($job->getValue()->plan()))
+            ->log($this->resultHandler, __METHOD__);
         $plan = $read->isSuccess() ? $read->getValue() : null;
-        $folders = $plan instanceof MovePlan ? $this->movedWhole($plan) : [];
+        $entries = !$plan instanceof MovePlan ? null
+            : ($inPages ? PlanEntriesInRows::of($this->jobs->planEntries(), $jobId, MovePlan::class, $this->resultHandler) : new PlanEntriesInMemory($plan->entries(), $plan->folderOf(...)));
+        // The folders the run moved files out of and into are asked through the guard first, as a request
+        // asks a share, because a move into a share that stopped answering is the kind a person stops,
+        // and a read of a hard NFS mount would hold the background runner until the share answers.
+        if ($plan instanceof MovePlan && !$this->answers([...$plan->pruneRoots, $plan->destinationDir])) {
+            $this->logger->notice('Run #' . $jobId . ' was stopped while it moved files on a share that does not answer, so Sonarr and Radarr hear of its titles once the share answers.', LogCategory::forClass(self::class));
+
+            return;
+        }
+        $folders = $plan instanceof MovePlan && $entries !== null ? $this->movedWhole($plan, $entries) : [];
+        if ($entries?->failed() === true) {
+            return;
+        }
         if ($plan instanceof MovePlan && $folders !== []) {
             $this->mediaManagers->beginRun();
             try {
@@ -125,32 +152,34 @@ class StoppedMoveTitles
     }
 
     /**
+     * Whether every one of `$folders` answered the guard, which a folder on a share that is silent does not.
+     *
+     * @param list<string> $folders
+     */
+    private function answers(array $folders): bool
+    {
+        $questions = [];
+        foreach (array_unique(array_filter($folders, static fn(string $folder): bool => $folder !== '')) as $folder) {
+            $questions[] = [DiskOps::IS_DIR, $folder];
+        }
+
+        return $questions === [] || count($this->guard->ask($questions)) === count($questions);
+    }
+
+    /**
      * The folders of the plan whose every file is at its new path and no longer at its old one.
      *
      * @return list<array{kind: string, oldPath: string, newPath: string}>
      */
-    private function movedWhole(MovePlan $plan): array
+    private function movedWhole(MovePlan $plan, PlanEntryIndex $entries): array
     {
-        $completed = [];
-        foreach ($plan->entries() as $entry) {
+        $completed = static function (FileOpEntry $entry) use ($plan): ?array {
             $oldPath = PathNormalizer::normalize($entry->path);
-            $newPath = PathNormalizer::normalize($entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)));
-            if (!file_exists(WindowsLongPath::forPhp($oldPath)) && is_file(WindowsLongPath::forPhp($newPath))) {
-                $completed[PathNormalizer::onDiskKey($oldPath)] = ['oldPath' => $oldPath, 'newPath' => $newPath];
-            }
-        }
-        $folders = FoldersHoldingPath::of($plan->pruneRoots);
-        /** @var array<string, list<FileOpEntry>> $below */
-        $below = [];
-        foreach ($plan->entries() as $entry) {
-            foreach ($folders->holding($entry->path) as $folder) {
-                $below[PathNormalizer::onDiskKey($folder)][] = $entry;
-            }
-        }
+            $newPath = PathNormalizer::normalize($plan->newPathOf($entry));
 
-        return array_column(
-            MovedWholeFolders::of($plan, $completed, static fn(string $root): array => $below[PathNormalizer::onDiskKey($root)] ?? []),
-            'change',
-        );
+            return !file_exists(WindowsLongPath::forPhp($oldPath)) && is_file(WindowsLongPath::forPhp($newPath)) ? ['oldPath' => $oldPath, 'newPath' => $newPath] : null;
+        };
+
+        return array_column(MovedWholeFolders::of($plan, $entries, $completed), 'change');
     }
 }

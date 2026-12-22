@@ -153,13 +153,16 @@ class LibraryChangeBroadcaster
      * are written down as told to them and `$mediaManagersTold` is called, before the media servers'
      * requests wait for their gap, so a run stopped in that wait asks Sonarr and Radarr nothing again.
      *
+     * The changed files are a list, or a closure that gives them a page at a time, as a move of
+     * 200,000 files gives them so as never to hold them all.
+     *
      * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
-     * @param list<string> $changedFilePaths
+     * @param list<string>|(Closure(): iterable<list<string>>) $changedFilePaths
      */
     public function afterMoveOrRename(
         array $pathChanges,
         bool $askConnections,
-        array $changedFilePaths,
+        array|Closure $changedFilePaths,
         ?TitleMoveWatch $watch = null,
         ?Closure $mediaManagersTold = null,
     ): void {
@@ -177,7 +180,9 @@ class LibraryChangeBroadcaster
         }
         $this->withUpdate($path, $askConnections, fn() => $this->mediaServerNotifier->afterMoveOrRename($pathChanges, $askConnections));
         if ($askConnections) {
-            $this->appChangeReads->record($changedFilePaths);
+            foreach (is_array($changedFilePaths) ? [$changedFilePaths] : $changedFilePaths() as $page) {
+                $this->appChangeReads->record($page);
+            }
         }
     }
 

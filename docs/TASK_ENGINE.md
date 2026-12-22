@@ -140,7 +140,8 @@ list of files or folders, the files a folder watcher's events named, and its pla
 the run's row in `jobs`, because SQLite writes a row whole for each change of one column, and a run's
 progress changes its row several times a second. A move of 50,000 files has a list and a plan of 30 MB,
 which each of those updates would write again. `jobs.target_count` and `jobs.has_plan` say what a run
-has there, and the launch writes both rows in one transaction.
+has there, and the launch writes both rows in one transaction. The entries of a plan are rows of
+`job_plan_entries`, one each, and `job_inputs.plan_json` holds the rest of the plan, as "Targets" below says.
 
 A `TaskJob` read from its row holds neither the list nor the plan. `targetPaths` reads the lists of
 every run of the same read with one query when the first of them is asked, `planChoices()` does the
@@ -219,7 +220,7 @@ says, so the file keeps its line and its history.
 
 Data lands in two places, with different lifetimes:
 
-- The main database holds the `jobs` metadata, `job_inputs`, `job_held_folders`, `job_path_locks`, `job_settings`, and the
+- The main database holds the `jobs` metadata, `job_inputs`, `job_plan_entries`, `job_held_folders`, `job_path_locks`, `job_settings`, and the
   durable `media_file_events` change log and `task_processed_files` memory. A job's
   inputs, settings, and locks go with it through their foreign keys, the change log and the memory
   keep their rows with the job cleared, and a job that still holds a staged output cannot
@@ -1479,17 +1480,39 @@ scope.
 
 A plan-driven task takes a third input beside targets and options. Its `#[Task]` names a
 `planClass` implementing `PlanInterface`, whose `fromArray()` validates untrusted JSON.
-`TaskHandler` validates the plan once at launch and stores it in `job_inputs.plan_json`, so an
-invalid plan never creates a job. `TaskJob` reads that text when `plan()` is first asked for, decodes it
-once, and keeps the array, because the plan of a move of 50,000 files is 21 MB of text and takes 48 MB
-more once decoded, and the background runner, which lists the running jobs again and again, has 128 MB in
-all. A list that shows what a plan says of the whole run asks `planChoices()`, which reads the plans of
-every listed run without their entries in one query. A plan with no explicit targets supplies them. In the
+`TaskHandler` validates the plan once at launch and stores it, so an invalid plan never creates a job.
+Each entry is a row of `job_plan_entries` with its place in the plan, its path, and the folder a move or
+a copy puts its file into, each in the spelling the run compares paths by, and `job_inputs.plan_json`
+holds the rest of the plan. `TaskJob::plan()` reads the whole plan with its entries back in their order
+when it is first asked for, decodes it once, and keeps the array, for a task whose plan is small. A list
+that shows what a plan says of the whole run asks `planChoices()`, which reads the plans of every listed
+run without their entries in one query. A plan with no explicit targets supplies them. In the
 worker, the registry is seeded with each entry's own path, so the task can say where a planned
 file is now, then each entry's path is re-resolved through `StaleTargetResolver`, except one the
 task says it knows the place of, and the registry is seeded again with the resolved paths, where
 `processItem()` finds its entry by the file's real path. A task
 with `requiresPlan` cannot launch without one and never appears in the Run Task modal.
+
+A plan class that implements `PlanReadInPagesInterface`, which `MovePlan` does, is read in pages, so a
+move of 200,000 files never holds its plan whole. Its worker is given the plan without its entries, and
+`BatchTaskAdapter` seeds `TaskPlanRegistry::initializeInPages()` with a `PlanEntriesInRows`, which reads
+the entries 2,000 at a time in the order of their path. The run's named files are the plan's paths a page
+at a time, each page re-resolved as a whole plan's paths are, and the registry looks up each file's entry
+in the page that starts at its path, because the run works its files in that order. A task reads the rest
+of the plan through `TaskPlanRegistry::index()`, a `PlanEntryIndex` that gives the entries in or below a
+folder, the entries that go into a folder, and every entry a page at a time, and answers the same from a
+plan held whole, as a test or the command line launches one. Move Files works out the folders it moves
+whole, the files it tells Sonarr, Radarr, and the media servers about, the `.plexmatch` it carries, the
+names it fits, and the files it leaves behind from those pages, and writes down only the names it fitted.
+`StoppedMoveTitles` reads a stopped move's plan the same way, because the background runner asks it.
+
+The dialog of Move Files writes the entries of a move of whole folders a page at a time into
+`PlanEntryDraft`, a temporary table of its request's own database connection, asks each page whether a
+destination is taken or not answering, asks the draft whether two files go to one path, and launches
+with the plan without its entries, `plan_from_draft`, and its folders as the run's list. `createJob()`
+gives the run the draft's rows in the transaction that inserts it. A retry of such a run copies its rows
+into the draft the same way. The run of the Undo of Move Files writes the entries it reads from the undone
+run's moves as the run's rows, a page of moves at a time, and its plan holds none.
 [Move Files](../site/content/manual/manage-tasks/move-files.md), [Copy Files](../site/content/manual/manage-tasks/copy-files.md), [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Import Files](../site/content/manual/manage-tasks/import-files.md), [Upload Files](../site/content/manual/manage-tasks/upload-files.md), [Upload Subtitles](../site/content/manual/subtitle-tasks/upload-subtitles.md), Rename
 Subtitles, and [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) require a plan. [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) and the other subtitle tasks
 accept one, which Edit Subtitles authors. A planner that has no confident plan
@@ -1543,7 +1566,11 @@ an SMB client answers the open from its cache, gets
 `app.log`. A slow file on a share that answers leaves its folder answering at once, so a slow
 task is never called waiting. "Every folder answered. The task goes on." follows when the
 folder answers before the worker writes again, and the worker's next write replaces either
-line. The duty never touches `updated_at`, which stays the worker's last write.
+line. The duty never touches `updated_at`, which stays the worker's last write. It reads a job's list a
+path at a time through `TaskJob::eachTargetPath()`, out of slices of 1 MB of the stored text, so a list as
+long as a move of 200,000 files never passes whole through the runner's 128 MB, which it once used up at
+each start beside such a move. SQLite's `json_each()` is not used there, because it parses the whole list
+first, which took the runner to 234 MB.
 
 A run's card on the Task Dashboard tells a working run from a stuck one through
 `RunWorkerPulseDuty`, which reads every running job each `RUN_WORKER_PULSE_SECONDS` and

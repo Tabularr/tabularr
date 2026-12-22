@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
@@ -919,8 +920,66 @@ class MediaLocationMoveRepository
             }
             $changed++;
         }
+        $entries = $this->rewriteQueuedPlanEntries($move, $runningJobId);
 
-        return Result::successWithInt($changed, 'Queued jobs moved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return $entries->isFailure() ? $entries : Result::successWithInt($changed, 'Queued jobs moved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Moves the entries of the plans of the same queued jobs, which are rows of `job_plan_entries`, a
+     * page at a time, with the keys each row is looked up by.
+     *
+     * @return Result<int> how many entries changed
+     */
+    private function rewriteQueuedPlanEntries(MediaLocationMove $move, ?int $runningJobId): Result
+    {
+        $changed = 0;
+        $after = [0, -1];
+        do {
+            $rows = $this->runner->fetchAll(
+                "SELECT e.job_id, e.seq, e.to_folder_key, e.entry_json FROM job_plan_entries e JOIN jobs j ON j.id = e.job_id
+                  WHERE j.status = 'queued' AND j.task_key <> COALESCE((SELECT task_key FROM jobs WHERE id = :running), '')
+                    AND (e.job_id, e.seq) > (:job, :seq)
+                  ORDER BY e.job_id, e.seq LIMIT 1000",
+                [':running' => [$runningJobId ?? 0, SQLITE3_INTEGER], ':job' => [$after[0], SQLITE3_INTEGER], ':seq' => [$after[1], SQLITE3_INTEGER]],
+                'rewriteQueuedPlanEntries read',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $after = [RowCast::int($row['job_id'] ?? 0), RowCast::int($row['seq'] ?? 0)];
+                $encoded = self::movedDocument(RowCast::string($row['entry_json'] ?? ''), $move);
+                if ($encoded->isFailure()) {
+                    return $encoded;
+                }
+                if ($encoded->getValue() === '') {
+                    continue;
+                }
+                $entry = Json::decodeArrayOrEmpty($encoded->getValue());
+                $folderKey = RowCast::nullableString($row['to_folder_key'] ?? null);
+                $folderKey = $folderKey === null ? null : ($move->rewriteKey($folderKey) ?? $folderKey);
+                $write = $this->runner->execute(
+                    'UPDATE job_plan_entries SET entry_json = :entry, path_key = :path, to_folder_key = :to WHERE job_id = :job AND seq = :seq',
+                    [
+                        ':entry' => [$encoded->getValue(), SQLITE3_TEXT],
+                        ':path' => [PathNormalizer::onDiskKey(Cast::toString($entry['path'] ?? '')), SQLITE3_TEXT],
+                        ':to' => [$folderKey, $folderKey === null ? SQLITE3_NULL : SQLITE3_TEXT],
+                        ':job' => [$after[0], SQLITE3_INTEGER],
+                        ':seq' => [$after[1], SQLITE3_INTEGER],
+                    ],
+                    'rewriteQueuedPlanEntries write',
+                    LogCategory::forClass(self::class),
+                );
+                if ($write->isFailure()) {
+                    return $write;
+                }
+                $changed++;
+            }
+        } while (count($rows->getValue()) === 1000);
+
+        return Result::successWithInt($changed, 'Queued plan entries moved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

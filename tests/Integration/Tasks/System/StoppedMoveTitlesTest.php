@@ -108,6 +108,25 @@ final class StoppedMoveTitlesTest extends TestCase
     }
 
     /**
+     * A run stopped while it moved files into a share that gives no answer keeps its row, and the share is
+     * asked only through the guard, so the background runner that asks this goes on with its other work.
+     */
+    public function testARunStoppedOnASilentShareKeepsItsRowUntilTheShareAnswers(): void
+    {
+        $share = '//nas882/media';
+        $plan = $this->plan($this->root . '/TV', $share . '/TV', ['Whole (2020)' => ['S01E01.mkv']]);
+        $disk = new \Tests\Support\Files\InProcessDiskQuestions();
+        $titles = $this->titles($plan, \Tests\Support\Files\ProbeGuardFactory::silentShare($share, $disk));
+
+        self::assertTrue($titles->open(self::JOB)->isSuccess());
+        $titles->tellOf(self::JOB);
+
+        self::assertSame([], $this->told);
+        self::assertSame(1, $this->owedRows(), 'The run keeps its row until the share answers.');
+        self::assertContains($share, $disk->asked);
+    }
+
+    /**
      * @param array<string, list<string>> $titles The files of each title folder, in its Season 01.
      * @return array<string, mixed>
      */
@@ -136,13 +155,14 @@ final class StoppedMoveTitlesTest extends TestCase
     }
 
     /** @param array<string, mixed> $plan */
-    private function titles(array $plan): StoppedMoveTitles
+    private function titles(array $plan, ?\App\Core\Files\UnreachableRootGuard $guard = null): StoppedMoveTitles
     {
         $logger = self::createStub(LoggerInterface::class);
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('getById')->willReturn(Result::successWithObject(
             TaskJob::fromRow(['id' => self::JOB, 'task_key' => '61183c70', 'status' => 'canceled', 'plan_json' => Json::encodeValue($plan)])->getValue(),
         ));
+        $jobs->method('planEntries')->willReturn(\App\Tasks\Jobs\JobPlanEntryRepository::on((new SqliteRunnerFactory())->createStatementRunner($this->db, $logger)));
         $managers = self::createStub(MediaManagerChangeSink::class);
         $managers->method('afterMoveOrRename')->willReturnCallback(function (array $changes, bool $update): void {
             $this->told[] = [$changes, $update];
@@ -156,6 +176,7 @@ final class StoppedMoveTitlesTest extends TestCase
             $managers,
             new ResultHandler($logger),
             $logger,
+            $guard ?? \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
     }
 

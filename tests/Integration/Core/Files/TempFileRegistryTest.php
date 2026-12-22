@@ -289,7 +289,7 @@ final class TempFileRegistryTest extends TestCase
         $sweeper = new TempDirectorySweeper(
             $config,
             new DirectoryTools($this->logger),
-            new \App\Core\Files\EndedOutputTemps($this->registry, $held, $policy, \Tests\Support\FileTransferFactory::crossDevice(), new ResultHandler($this->logger), $this->logger),
+            new \App\Core\Files\EndedOutputTemps($this->registry, $held, $policy, \Tests\Support\FileTransferFactory::crossDevice(), new ResultHandler($this->logger), $this->logger, \Tests\Support\Files\ProbeGuardFactory::probesEverything()),
             $this->logger,
         );
         $result = $sweeper->run();

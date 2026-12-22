@@ -106,6 +106,9 @@ final class PathActionControllerTest extends TestCase
     /** @var list<int>|null The files the table's filters show, or null when they hide none. */
     private ?array $shownIds = null;
 
+    /** The draft a move of whole folders writes its plan into, or null for a controller built without one. */
+    private ?\App\Tasks\Jobs\PlanEntryDraft $planDraft = null;
+
     /** How many times the table's filters were asked which files they show. */
     private int $filterQuestions = 0;
 
@@ -1081,6 +1084,41 @@ final class PathActionControllerTest extends TestCase
         ]));
 
         self::assertSame([$titlePath], $this->launchedPlan()['prune_roots'] ?? null);
+    }
+
+    /**
+     * A move of whole folders writes its entries into the draft of its request a page at a time and
+     * launches with the plan without them, naming its folders as what it works on, so the request never
+     * holds a plan of 200,000 files whole. Each file keeps its place below its folder's new one.
+     */
+    public function testAFolderMoveWritesItsEntriesIntoTheDraftAndNamesItsFolders(): void
+    {
+        $db = new \App\Core\Database\SqliteConnection(':memory:');
+        $main = self::createStub(\App\Core\Database\MainDatabase::class);
+        $main->method('getDb')->willReturn($db);
+        $this->planDraft = new \App\Tasks\Jobs\PlanEntryDraft($main, new \App\Core\Database\SqliteRunnerFactory(), $this->logger);
+        $rows = [];
+        for ($i = 1; $i <= 2_500; $i++) {
+            $rows[] = ['id' => $i, 'file_path' => sprintf('/media/tv/Show/Season %02d/e%04d.mkv', intdiv($i, 100) + 1, $i)];
+        }
+        $this->givenFolderFiles(['/media/tv/Show' => $rows]);
+        $this->captureLaunches();
+
+        $this->controller->moveDialogPost($this->post([
+            'folder_paths' => ['/media/tv/Show'], 'operation_mode' => 'folders', 'destination_path' => '/media/other',
+        ]));
+
+        $plan = $this->launchedPlan();
+        self::assertArrayNotHasKey('entries', $plan);
+        self::assertSame(['/media/tv/Show'], $plan['prune_roots'] ?? null);
+        self::assertTrue($this->launched[0]['plan_from_draft'] ?? false);
+        self::assertSame(['/media/tv/Show'], $this->launched[0]['target_paths'] ?? null);
+        self::assertSame(2_500, $db->querySingle('SELECT COUNT(*) FROM temp.job_plan_entry_draft'));
+        self::assertSame(
+            '{"media_file_id":7,"path":"/media/tv/Show/Season 01/e0007.mkv","new_path":"/media/other/Show/Season 01/e0007.mkv"}',
+            $db->querySingle("SELECT entry_json FROM temp.job_plan_entry_draft WHERE entry_json LIKE '%e0007.mkv%' AND entry_json NOT LIKE '%e00070%'"),
+        );
+        $db->close();
     }
 
     /** A folder no title holds is refused under the lock rather than moved as a folder. */
@@ -2854,6 +2892,7 @@ final class PathActionControllerTest extends TestCase
             $this->titleArt(),
             $this->folderCoverage(),
             $this->tableService(),
+            $this->planDraft,
         );
     }
 
