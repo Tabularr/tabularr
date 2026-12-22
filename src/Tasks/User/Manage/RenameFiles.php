@@ -11,6 +11,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderListing;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\LongNamePolicy;
+use App\Core\Logging\DiscardingLogger;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -49,6 +50,7 @@ use App\Tasks\Batch\Contracts\KeepsItsOwnUndoListInterface;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
+use App\Tasks\Batch\Contracts\WritesMovesAheadInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Processors\RingTurn;
@@ -136,7 +138,7 @@ use App\Tasks\User\Rename\TradingFile;
     acceptedSharedOptions: ['check_file_use'],
     optionsSchema      : [LongNamesTaskOption::FIELD],
 )]
-class RenameFiles extends AbstractBatchProcessor implements KeepsItsOwnUndoListInterface, KeepsFilesTogetherInterface, RunCompletionProcessorInterface, ProvidesOwnFilesInterface, UsesDetailedMediaInfoInterface
+class RenameFiles extends AbstractBatchProcessor implements KeepsItsOwnUndoListInterface, KeepsFilesTogetherInterface, RunCompletionProcessorInterface, ProvidesOwnFilesInterface, UsesDetailedMediaInfoInterface, WritesMovesAheadInterface
 {
     use SkipsSearchMatchedTitles;
 
@@ -344,6 +346,17 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsItsOwnUndoListI
 
     /** What an undo of a rename to an episode order carries along, null for any other plan. */
     private ?EpisodeRenameRun $renumberRun = null;
+
+    /**
+     * The renames {@see writeMovesAhead()} wrote into the run's list for Undo whose step has not taken them
+     * yet: the old path, the new path, and the sidecars that go with the file, by the normalized old path.
+     *
+     * @var array<string, array{string, string, list<SidecarMove>}>
+     */
+    private array $aheadRenames = [];
+
+    /** The run's results the renames written ahead went into, which {@see settleMovesAhead()} takes them out of. */
+    private ?TaskResultRecorder $aheadRecorder = null;
 
     /** Why such an undo renames nothing, or null when it may. */
     private ?string $renumberProblem = null;
@@ -600,6 +613,172 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsItsOwnUndoListI
         $fitted = $this->fittedName($plan, $path, $name, LongNamesTaskOption::override($this->taskRunOptions));
 
         return ($entry->newFolder !== '' ? $entry->newFolder : dirname($path)) . '/' . ($fitted->isSuccess() ? $fitted->getValue() : $name);
+    }
+
+    /**
+     * Writes the renames of a batch of files into the run's list for Undo before the first of them is
+     * renamed, each file's sidecars before it in the same write, and what Sonarr and Radarr record for the
+     * files, each with one sync, so a worker killed at any point leaves every rename it made in the list.
+     * The new name of each file is worked out as its own step works it out, from the plan and the disk,
+     * without a word in the log, because the step works it out again and logs what it finds. A file that
+     * trades names with others, which its trade writes down, a file whose new name another file holds, a
+     * run that renumbers episodes, which writes down each file's line as it moves, and a dry run write
+     * nothing ahead, and neither does a file whose name cannot be worked out, which its step skips.
+     */
+    #[\Override]
+    public function writeMovesAhead(array $paths, ?TaskResultRecorder $recorder): Result
+    {
+        $this->settleMovesAhead();
+        $plan = $this->taskPlanRegistry->getPlan();
+        if ($recorder === null || $this->runOptions->isDryRun() || !$plan instanceof RenamePlan || $this->renumberRunOf($plan) !== null) {
+            return Result::success('No rename is known ahead.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $renames = $this->renamesAheadOf($plan, $paths);
+        if ($renames === []) {
+            return Result::success('No rename is known ahead.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $kept = $this->fileRecords->keep(array_combine(array_column($renames, 0), array_column($renames, 1)), $plan->placeOfRenamedFiles(), $plan->undoOf)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            return $kept;
+        }
+        $this->aheadRecorder = $recorder;
+        $last = array_key_last($renames);
+        foreach ($renames as $key => [$oldPath, $newPath, $sidecars]) {
+            $written = [];
+            foreach ($sidecars as $sidecar) {
+                if (!RenameMoveList::recordSidecar($recorder, $sidecar->oldPath, $sidecar->newPath, $newPath)) {
+                    RenameMoveList::settleSidecars($recorder, $written, [], $newPath);
+                    $this->settleMovesAhead();
+
+                    return Result::databaseFailure('The data folder took no note of the renames ahead')->withCategory(LogCategory::forClass(self::class));
+                }
+                $written[] = $sidecar;
+            }
+            // The write that is synced to the disk takes the ones before it along.
+            if (!RenameMoveList::record($recorder, $oldPath, $newPath, isSynced: $key === $last)) {
+                RenameMoveList::settleSidecars($recorder, $written, [], $newPath);
+                $this->settleMovesAhead();
+
+                return Result::databaseFailure('The data folder took no note of the renames ahead')->withCategory(LogCategory::forClass(self::class));
+            }
+            $this->aheadRenames[$key] = [$oldPath, $newPath, $sidecars];
+        }
+
+        return Result::success('The renames of the batch are written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Takes each rename {@see writeMovesAhead()} wrote down whose file was not renamed out of the list for
+     * Undo again, with its sidecars that did not move, as for a file the run left out or stopped at before
+     * its step, which the batch processor asks for before the next batch is written down and at the end of
+     * the run.
+     */
+    #[\Override]
+    public function settleMovesAhead(): void
+    {
+        parent::settleMovesAhead();
+        $recorder = $this->aheadRecorder;
+        foreach ($this->aheadRenames as [$oldPath, $newPath, $sidecars]) {
+            if (!$this->renameLanded($oldPath, $newPath, false)) {
+                RenameMoveList::takeBack($recorder, $oldPath, $newPath);
+            }
+            RenameMoveList::settleSidecars($recorder, $sidecars, [], $newPath);
+        }
+        $this->aheadRenames = [];
+    }
+
+    /**
+     * The renames of `$paths` a batch writes down ahead, each with its new path and its sidecars, by the
+     * normalized old path, worked out with the log silenced, see {@see writeMovesAhead()}.
+     *
+     * @param list<string> $paths
+     * @return array<string, array{string, string, list<SidecarMove>}>
+     */
+    private function renamesAheadOf(RenamePlan $plan, array $paths): array
+    {
+        $logger = $this->logger;
+        $this->logger = new DiscardingLogger();
+        try {
+            $rings = $this->ringsOf($plan);
+            $renames = [];
+            foreach ($paths as $path) {
+                $entry = $this->taskPlanRegistry->entryForPath($path);
+                if (!$entry instanceof RenameEntry || isset($rings[$path])) {
+                    continue;
+                }
+                $named = $this->named($plan, $entry, $path, LogCategory::forClass(self::class));
+                if ($named instanceof Result || $this->trades->isTaken($path, $named->newPath())) {
+                    continue;
+                }
+                $sidecars = $plan->renameSidecars && $plan->undoOf === 0
+                    ? [...$named->sidecars, ...$this->sidecarFiles->folderMoves($path, $named->newPath())]
+                    : $named->sidecars;
+                if ($this->takenSidecar($sidecars) !== null) {
+                    continue;
+                }
+                $renames[PathNormalizer::normalize($path)] = [$path, $named->newPath(), $sidecars];
+            }
+
+            return $renames;
+        } finally {
+            $this->logger = $logger;
+        }
+    }
+
+    /**
+     * Takes the rename of the file at `$oldPath` that {@see writeMovesAhead()} wrote down, for its step: true
+     * when the list holds it as the step renames the file now, to `$newPath` with `$sidecars`, and false
+     * when it holds none, or another, which goes out of the list again so the step writes its own.
+     *
+     * @param list<SidecarMove> $sidecars
+     */
+    private function takeAheadRename(string $oldPath, string $newPath, array $sidecars, ?TaskResultRecorder $resultRecorder): bool
+    {
+        $key = PathNormalizer::normalize($oldPath);
+        $ahead = $this->aheadRenames[$key] ?? null;
+        unset($this->aheadRenames[$key]);
+        if ($ahead === null) {
+            return false;
+        }
+        if ($ahead[1] === $newPath && $ahead[2] == $sidecars) {
+            return true;
+        }
+        RenameMoveList::takeBack($resultRecorder, $ahead[0], $ahead[1]);
+        foreach ($ahead[2] as $sidecar) {
+            RenameMoveList::takeBackSidecar($resultRecorder, $sidecar->oldPath, $sidecar->newPath, $ahead[1]);
+        }
+
+        return false;
+    }
+
+    /**
+     * Takes a rename that {@see writeMovesAhead()} wrote down out of the list again, with its sidecars, when
+     * its step stops before the file is renamed. A rename the step wrote itself is not in the list yet then.
+     *
+     * @param list<SidecarMove> $sidecars
+     */
+    private function dropRename(bool $aheadWritten, ?TaskResultRecorder $resultRecorder, string $oldPath, string $newPath, array $sidecars): void
+    {
+        if ($aheadWritten) {
+            RenameMoveList::takeBack($resultRecorder, $oldPath, $newPath);
+            RenameMoveList::settleSidecars($resultRecorder, $sidecars, [], $newPath);
+        }
+    }
+
+    /**
+     * Takes a rename written down ahead back after the step that makes it threw, when nothing stands at the
+     * new path, and says whether it did, as {@see RenameMoveList::dropLastUnlessMade()} does for the rename
+     * the step wrote last.
+     */
+    private function takeBackUnlessMade(?TaskResultRecorder $resultRecorder, string $oldPath, string $newPath): bool
+    {
+        clearstatcache(true, WindowsLongPath::forPhp($newPath));
+        if (file_exists(WindowsLongPath::forPhp($newPath))) {
+            return false;
+        }
+        RenameMoveList::takeBack($resultRecorder, $oldPath, $newPath);
+
+        return true;
     }
 
     /** A run asks connections to rescan as its plan says, which the dialog or the Undo set, so its own Undo asks the same. */
@@ -1144,16 +1323,20 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsItsOwnUndoListI
         if ($item?->isFailure() === true) {
             return self::itemNotRead($item, $logCategory);
         }
+        // The batch may have written the rename and what the media manager records for it down ahead.
+        $aheadWritten = $this->takeAheadRename($realPath, $newPath, $sidecars, $resultRecorder);
         // What the media manager records for the file is written down too, so it has it again under the new name,
         // and an undo gives it the record it had before the run it undoes.
-        $kept = $this->fileRecords->keep([$realPath => $newPath], $plan->placeOfRenamedFiles(), $plan->undoOf)->log($this->resultHandler, __METHOD__);
-        if ($kept->isFailure()) {
+        $kept = $aheadWritten ? null : $this->fileRecords->keep([$realPath => $newPath], $plan->placeOfRenamedFiles(), $plan->undoOf)->log($this->resultHandler, __METHOD__);
+        if ($kept?->isFailure() === true) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($kept)->withCategory($logCategory);
         }
         // The sidecars are written down before the video moves, so a run stopped in between leaves
         // them for the next run to move rather than at a name no video has.
         $owed = $this->sidecarFiles->writeDownMoves($realPath, $newPath, $sidecars)->log($this->resultHandler, __METHOD__);
         if ($owed->isFailure()) {
+            $this->dropRename($aheadWritten, $resultRecorder, $realPath, $newPath, $sidecars);
+
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed)->withCategory($logCategory);
         }
         try {
@@ -1161,13 +1344,14 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsItsOwnUndoListI
             // written down and then refused would stand in the ledger as made.
             if ($renumberRun !== null && !$renumberRun->moving($realPath, $newPath)) {
                 $this->sidecarFiles->settle($owed->getValue());
+                $this->dropRename($aheadWritten, $resultRecorder, $realPath, $newPath, $sidecars);
 
                 return Result::fileSystemFailure('The data folder took no note of the rename')->withCategory($logCategory);
             }
             // Written first, with the sidecars that follow the file, because the process may end right
             // after the rename. A rename the list did not take is not made, because Undo could not find it.
-            $written = $this->sidecarFiles->movesWrittenDown($owed->getValue());
-            $listed = RenameMoveList::recordWithSidecars(
+            $written = $aheadWritten ? $sidecars : $this->sidecarFiles->movesWrittenDown($owed->getValue());
+            $listed = $aheadWritten || RenameMoveList::recordWithSidecars(
                 $resultRecorder,
                 $realPath,
                 $newPath,
@@ -1186,13 +1370,13 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsItsOwnUndoListI
                 $renamed = $this->renamed($taskRunFile, $realPath, $newPath)->log($this->resultHandler, __METHOD__);
             } finally {
                 // A step that threw short of the new name leaves no entry for the undo to list.
-                if ($renamed === null && RenameMoveList::dropLastUnlessMade($resultRecorder, $newPath)) {
+                if ($renamed === null && ($aheadWritten ? $this->takeBackUnlessMade($resultRecorder, $realPath, $newPath) : RenameMoveList::dropLastUnlessMade($resultRecorder, $newPath))) {
                     RenameMoveList::settleSidecars($resultRecorder, $written, [], $newPath);
                     $renumberRun?->stayed();
                 }
             }
             if ($renamed->isFailure()) {
-                RenameMoveList::dropLast($resultRecorder);
+                $aheadWritten ? RenameMoveList::takeBack($resultRecorder, $realPath, $newPath) : RenameMoveList::dropLast($resultRecorder);
                 RenameMoveList::settleSidecars($resultRecorder, $written, [], $newPath);
                 $renumberRun?->stayed();
                 $this->sidecarFiles->settle($owed->getValue());

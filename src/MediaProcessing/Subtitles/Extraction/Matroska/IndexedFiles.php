@@ -8,8 +8,9 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 
 /**
- * The files one index read writes, each open with the writer of its track's format, and the failure
- * that stopped the read, if one did.
+ * The files one index read writes, each track's open with the writer of its track's format, the
+ * failure that stopped the read, if one did, and why the read was left to mkvextract, if a writer
+ * stopped it.
  */
 final class IndexedFiles
 {
@@ -18,6 +19,12 @@ final class IndexedFiles
 
     /** @var array<int, resource> */
     private array $handles = [];
+
+    /** @var array<int, list<string>> every file the read created for each track */
+    private array $created = [];
+
+    /** Why a writer stopped the read so mkvextract reads the whole file, null when none did. */
+    public private(set) ?string $notByTheIndex = null;
 
     /** @var Result<null>|null */
     public private(set) ?Result $failure = null;
@@ -35,11 +42,21 @@ final class IndexedFiles
         return $this->writers[$id] ?? null;
     }
 
-    /** @param resource $handle */
-    public function opened(int $id, MkvExtractFormat $writer, $handle): void
+    /**
+     * @param resource $handle the file each block of the track is added to
+     * @param list<string> $created every file the read creates for the track, deleted with it
+     */
+    public function opened(int $id, MkvExtractFormat $writer, $handle, array $created): void
     {
         $this->writers[$id] = $writer;
         $this->handles[$id] = $handle;
+        $this->created[$id] = $created;
+    }
+
+    /** Keeps why a writer stopped the read, the first reason given. */
+    public function leaveToTheWholeFile(string $reason): void
+    {
+        $this->notByTheIndex ??= $reason;
     }
 
     /** Whether every byte reached the track's file. */
@@ -68,9 +85,12 @@ final class IndexedFiles
     public function delete(): void
     {
         $this->close();
-        foreach (array_keys($this->writers) as $id) {
-            @unlink(WindowsLongPath::forPhp($this->files[$id]));
+        foreach ($this->created as $files) {
+            foreach ($files as $file) {
+                @unlink(WindowsLongPath::forPhp($file));
+            }
         }
         $this->writers = [];
+        $this->created = [];
     }
 }

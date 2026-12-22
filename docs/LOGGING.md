@@ -132,7 +132,7 @@ renders the same way on every install.
 | `<log dir>/app.log` | Every process's lines, named by `main_log_filename`. A process filing under a task log sends only its warnings and errors here, through `AppLogSink`, because the task log already holds the rest. |
 | `<log dir>/database_errors.log`, `command_errors.log` | The detail of each `DatabaseException` and `CommandException`, written whatever the thresholds say. |
 | `<runtime dir>/live/job-<id>.log` | A running job's lines for the task log viewer, removed when the job ends. |
-| `<runtime dir>/live/job-<id>.active` | An empty file whose mtime is the job's last log line at any level, which `Logger::log()` touches through `LiveLogSink::markActive()` before any threshold decides, at most every `RUN_WORKER_ACTIVITY_MARK_SECONDS`, so the background runner can tell a working run from a silent one. It is removed when the job ends. |
+| `<runtime dir>/live/job-<id>.active` | An empty file whose mtime is the job's last log line at any level, which `Logger::log()` touches through `LiveLogSink::markActive()` before any threshold decides, at most every `RUN_WORKER_ACTIVITY_MARK_SECONDS`, so the background runner can tell a working run from a silent one, and the task log viewer says how long ago the run was last active. `LiveLogSink::lastActiveAt()` reads it beside the live file and the job row's last write. It is removed when the job ends. |
 | `<runtime dir>/boot-error.log` | `BootError`'s last resort, when the log directory cannot be written. |
 
 `FileLogSink` rotates a file when the next line would take it past `logging.max_log_file_mb`,

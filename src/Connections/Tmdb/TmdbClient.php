@@ -9,6 +9,7 @@ use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\MetadataProvider\MetadataProviderFailure;
 use App\MetadataProvider\MetadataProviderPass;
@@ -28,6 +29,13 @@ use App\MetadataProvider\MetadataProviderRequests;
  */
 final readonly class TmdbClient
 {
+    /**
+     * The `status_code` TMDB answers a page past the last page it serves with, "Invalid page".
+     * Such a page is a list longer than TMDB serves, so its failure is
+     * {@see MetadataProviderFailure::FeedDayUnlisted} rather than an answer Tabularr cannot read.
+     */
+    public const int INVALID_PAGE_STATUS_CODE = 22;
+
     private MetadataProviderRequester $requester;
 
     public function __construct(
@@ -156,6 +164,9 @@ final readonly class TmdbClient
         }
 
         $decoded = Json::decodeValue($response['body'], $jsonError);
+        if ($status >= 400 && is_array($decoded) && Cast::toInt($decoded['status_code'] ?? null) === self::INVALID_PAGE_STATUS_CODE) {
+            return self::failure('TMDB refused a page of ' . $path . ' as past the last page it serves.', MetadataProviderFailure::FeedDayUnlisted, LogLevel::Debug);
+        }
         if ($status >= 400 || !is_array($decoded)) {
             return self::failure(sprintf('TMDB answered %s with HTTP %d and %s.', $path, $status, is_array($decoded) ? 'an error' : 'no JSON'), MetadataProviderFailure::BadAnswer);
         }

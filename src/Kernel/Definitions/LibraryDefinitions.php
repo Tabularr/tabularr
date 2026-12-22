@@ -206,7 +206,8 @@ final class LibraryDefinitions
                 ->constructorParameter('stillWritten', get(\App\Library\FileUse\FileStillWritten::class))
                 ->constructorParameter('returnedTitle', get(\App\Library\Identity\ReturnedTitle::class))
                 ->constructorParameter('unfinishedTrades', get(\App\Library\Rename\UnfinishedTradeFiles::class))
-                ->constructorParameter('runHeldFolders', get(\App\Library\Scanner\RunHeldFolders::class)),
+                ->constructorParameter('runHeldFolders', get(\App\Library\Scanner\RunHeldFolders::class))
+                ->constructorParameter('rootGuard', get(\App\Core\Files\UnreachableRootGuard::class)),
             \App\Library\Scanner\FileChangeClassifier::class => autowire()
                 ->constructorParameter('unfinishedTrades', get(\App\Library\Rename\UnfinishedTradeFiles::class))
                 ->constructorParameter('runHeldFolders', get(\App\Library\Scanner\RunHeldFolders::class)),

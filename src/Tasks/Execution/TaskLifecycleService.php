@@ -267,11 +267,7 @@ class TaskLifecycleService
         }
 
         $options = $this->sameFileSource($job, self::PERSON, array_replace($this->relaunchOptions($job), ['dry_run' => false]));
-        $input = $foundFiles ? $this->foundFilesInput($job) : Result::successWithArray([
-            'target_paths' => $job->targetPaths,
-            'run_all' => $job->runsWholeScope(),
-            'plan' => $job->plan(),
-        ]);
+        $input = $foundFiles ? $this->foundFilesInput($job) : $this->wholeScopeInput($job);
         if ($input->isFailureOrNoOp()) {
             return $input->log($this->resultHandler, __METHOD__);
         }
@@ -287,10 +283,11 @@ class TaskLifecycleService
             'origin' => self::PERSON,
             'options' => $options,
             'plan' => $scope['plan'] ?? [],
+            'plan_from_draft' => $scope['plan_from_draft'] ?? null,
             'real_run_of_job_id' => $jobId,
             TaskJob::FOUND_BY_DRY_RUN_OPTION => $scope[TaskJob::FOUND_BY_DRY_RUN_OPTION] ?? null,
             'target_summary' => $scope['target_summary'] ?? null,
-        ], static fn(mixed $value, string $key): bool => !in_array($key, ['run_all', TaskJob::FOUND_BY_DRY_RUN_OPTION, 'target_summary'], true) || $value !== null, ARRAY_FILTER_USE_BOTH))->asAnswer()->log($this->resultHandler, __METHOD__);
+        ], static fn(mixed $value, string $key): bool => !in_array($key, ['run_all', 'plan_from_draft', TaskJob::FOUND_BY_DRY_RUN_OPTION, 'target_summary'], true) || $value !== null, ARRAY_FILTER_USE_BOTH))->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
             return $launch;
         }
@@ -368,6 +365,25 @@ class TaskLifecycleService
         $files = $found->getValue();
         $paths = array_values(array_unique(array_column($files, 'path')));
         $units = count(array_unique(array_filter(array_column($files, 'unit_id'))));
+        // A file is found in the plan by its path now or by the path the dry run listed, and the entries of
+        // a plan read in pages are copied from the dry run's rows into the draft of this request in SQL.
+        $drafted = $this->draftEntriesAt($job, [...array_column($files, 'path'), ...array_column($files, 'listed_path')]);
+        if ($drafted !== null) {
+            if ($drafted->isFailure()) {
+                return $drafted;
+            }
+            $planPaths = $drafted->getValue();
+            foreach ($files as $file) {
+                if (!isset($planPaths[PathNormalizer::onDiskKey($file['path'])]) && !isset($planPaths[PathNormalizer::onDiskKey($file['listed_path'])])) {
+                    $this->planDraft?->discard()->log($this->resultHandler, __METHOD__);
+
+                    return Result::invalidArgumentFailure('The files dry run #' . $job->id . ' found no longer match its plan, so it can run for real only on every file.', LogLevel::Notice)
+                        ->withCategory(LogCategory::forClass(self::class));
+                }
+            }
+
+            return Result::successWithArray(['target_paths' => array_values($planPaths), 'plan' => $job->planChoices(), 'plan_from_draft' => true, 'files' => count($paths), 'units' => $units]);
+        }
         $plan = $job->plan();
         $validated = $planClass::fromArray($plan)->log($this->resultHandler, __METHOD__);
         if ($validated->isFailure()) {
@@ -407,6 +423,54 @@ class TaskLifecycleService
         }
 
         return Result::successWithArray(['target_paths' => array_values(array_unique($planPaths)), 'plan' => $replanned->getValue(), 'files' => count($paths), 'units' => $units]);
+    }
+
+    /**
+     * The launch keys of Run for Real on every file of a dry run: its scope and its plan, whose entries a
+     * plan read in pages copies from the dry run's rows into the draft of this request in SQL, so the
+     * request never reads the plan of a move of 200,000 files whole.
+     *
+     * @return Result<array<string, mixed>>
+     */
+    private function wholeScopeInput(TaskJob $job): Result
+    {
+        $input = ['target_paths' => $job->targetPaths, 'run_all' => $job->runsWholeScope()];
+        $drafted = $this->planInPages($job) && $this->planDraft !== null ? $this->planDraft->fromRun($job->id)->log($this->resultHandler, __METHOD__) : null;
+        if ($drafted?->isFailure() === true) {
+            return $drafted;
+        }
+
+        return Result::successWithArray($drafted !== null && $drafted->getValue() > 0
+            ? $input + ['plan' => $job->planChoices(), 'plan_from_draft' => true]
+            : $input + ['plan' => $job->plan()]);
+    }
+
+    /** Whether the run's plan is read in pages, so a launch from it copies its entries from its rows. */
+    private function planInPages(TaskJob $job): bool
+    {
+        return $job->hasPlan && $this->planDraft !== null && is_a($this->taskRegistry->get($job->taskKey)?->getPlanClass() ?? '', PlanReadInPagesInterface::class, true);
+    }
+
+    /**
+     * Copies the entries of the run's plan at `$paths` from its rows into the draft of this request, for a
+     * run whose plan is read in pages, and gives the path of each entry it copied by the key it is found
+     * by, or null for a run whose plan is not read in pages, which the caller reads whole as before.
+     *
+     * @param list<string> $paths
+     * @return Result<array<string, string>>|null
+     */
+    private function draftEntriesAt(TaskJob $job, array $paths): ?Result
+    {
+        if (!$this->planInPages($job) || $this->planDraft === null) {
+            return null;
+        }
+        $given = $job->readInputs(true);
+        if ($given->isFailure()) {
+            return $given;
+        }
+        $copied = $this->planDraft->fromRunAt($job->id, array_values(array_map(PathNormalizer::onDiskKey(...), $paths)))->log($this->resultHandler, __METHOD__);
+
+        return $copied->isFailure() ? $copied : $this->planDraft->paths()->log($this->resultHandler, __METHOD__);
     }
 
     /** How the scope of a real run on the files a dry run found reads where a run's scope is named. */
@@ -574,15 +638,32 @@ class TaskLifecycleService
         }
         $origin = $kind === 'detailed' ? self::READ_DETAILED_AND_RETRY : self::PERSON;
 
-        $planResult = $this->planForPaths($job, $paths)->log($this->resultHandler, __METHOD__);
-        if ($planResult->isFailure()) {
-            return $planResult;
+        // The entries of the files of a plan read in pages are copied from the run's rows into the draft of
+        // this request in SQL, so a retry of a move of 200,000 files never reads its plan whole.
+        $drafted = $this->draftEntriesAt($job, $paths);
+        if ($drafted !== null) {
+            if ($drafted->isFailure()) {
+                return $drafted->log($this->resultHandler, __METHOD__);
+            }
+            $missing = array_diff_key(array_flip(array_map(PathNormalizer::onDiskKey(...), $paths)), $drafted->getValue());
+            if ($missing !== []) {
+                $this->planDraft?->discard()->log($this->resultHandler, __METHOD__);
+
+                return Result::invalidArgumentFailure('The files no longer match the plan of task #' . $job->id . ', so they cannot be retried.', LogLevel::Notice)
+                    ->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
+            }
+            $plan = $job->planChoices();
+        } else {
+            $planResult = $this->planForPaths($job, $paths)->log($this->resultHandler, __METHOD__);
+            if ($planResult->isFailure()) {
+                return $planResult;
+            }
+            $replanned = $this->planAgainFromDetailedReads($job, $planResult->getValue(), $kind === 'detailed')->log($this->resultHandler, __METHOD__);
+            if ($replanned->isFailure()) {
+                return $replanned;
+            }
+            $plan = $replanned->getValue();
         }
-        $plan = $this->planAgainFromDetailedReads($job, $planResult->getValue(), $kind === 'detailed')->log($this->resultHandler, __METHOD__);
-        if ($plan->isFailure()) {
-            return $plan;
-        }
-        $plan = $plan->getValue();
 
         $launch = $this->taskHandler->launch([
             'preset_ids'      => [],
@@ -593,9 +674,13 @@ class TaskLifecycleService
             'origin'          => $origin,
             'options'         => $this->relaunchOptions($job),
             'plan'            => $plan,
+            ...($drafted !== null ? ['plan_from_draft' => true] : []),
             'retry_of_job_id' => $jobId,
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
+            if ($drafted !== null) {
+                $this->planDraft?->discard()->log($this->resultHandler, __METHOD__);
+            }
             return $launch;
         }
         $this->reviewRetriedRun($jobId, $launch);

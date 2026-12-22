@@ -288,7 +288,7 @@ final readonly class JobPlanEntryRepository
         $entries = [];
         foreach ($rows->getValue() as $row) {
             /** @var array<string, mixed> $entry */
-            $entry = Json::decodeArrayOrEmpty(RowCast::string($row['entry_json'] ?? null));
+            $entry = Json::decodeStoredArrayOrEmpty(RowCast::string($row['entry_json'] ?? null));
             $entries[] = ['seq' => RowCast::int($row['seq'] ?? null), 'path_key' => RowCast::string($row['path_key'] ?? null), 'entry' => $entry];
         }
 

@@ -15,7 +15,8 @@ use App\Library\Extensions\AudioVideoExtensions;
 use App\Library\Scanner\MediaPartParser;
 
 /**
- * The title of a film kept loose that a side file beside it joins, on a Movie path or in a work folder.
+ * The title of a film or a video kept loose that a side file beside it joins, on a Movie path, an Other
+ * path, or in a work folder.
  *
  * A file that sits where a path keeps its title folders is a title of its own, which suits a
  * film kept loose. Its subtitle, NFO file, or poster sits there too, and would be a title of its
@@ -23,11 +24,11 @@ use App\Library\Scanner\MediaPartParser;
  * neither video nor audio takes the title path of the film whose name it starts with, and a
  * scan, a task, and the adopter of files without a title all give it that title. One that pairs
  * with no film keeps its own title path and makes no title, as {@see TitleMakingFileRule} decides.
- * A work folder keeps each video loose there as a title of its own too, so a side file kept loose
- * beside it joins its title in the same way, which puts a subtitle on its video's line. An Other
- * path keeps a title for each file, because nothing there says which files belong together, and a
- * Series path puts an episode's side file on its episode by its name. See docs/MEDIA_IDENTITY.md
- * "A side file of a film kept loose".
+ * A work folder and an Other path keep each video loose there as a title of its own too, so a side
+ * file kept loose beside it joins its title in the same way, because the name says which files belong
+ * together there as it does beside a film, which puts a subtitle on its video's line. A side file
+ * there that pairs with no video keeps a title of its own, and a Series path puts an episode's side
+ * file on its episode by its name. See docs/MEDIA_IDENTITY.md "A side file of a film kept loose".
  *
  * The film's name ends where the side file's name goes on with a dot, a hyphen, or an underscore,
  * which is how Plex and Kodi name a subtitle, an NFO file, and artwork: `Alien (1979).en.srt`,
@@ -60,7 +61,8 @@ class LooseSideFileTitles
 
     /**
      * The title path `$filePath` takes: its film's title path when it is a side file of a film
-     * kept loose on a Movie path or in a work folder, or a part of such a film on a Movie path, and
+     * kept loose on a Movie path, an Other path, or in a work folder, or a part of such a film on a
+     * Movie path, and
      * `$titlePath` otherwise.
      */
     public function titlePathOf(string $filePath, string $titlePath): string
@@ -95,8 +97,8 @@ class LooseSideFileTitles
     }
 
     /**
-     * Whether `$filePath` sits at its own title path on a Movie path or in a work folder and is
-     * neither video nor audio, so it joins a film's title, or on a Movie path makes none.
+     * Whether `$filePath` sits at its own title path on a Movie path, an Other path, or in a work
+     * folder and is neither video nor audio, so it joins a film's title, or on a Movie path makes none.
      */
     public function isLooseSideFile(string $filePath, string $titlePath): bool
     {
@@ -135,16 +137,15 @@ class LooseSideFileTitles
     }
 
     /**
-     * Whether `$path` lies on a Movie path or in a work folder, whose videos kept loose take the side
-     * files beside them. A work folder's type is unknown, so it is told by the entry that holds it.
+     * Whether `$path` lies on a Movie path, an Other path, or in a work folder, whose videos kept loose
+     * take the side files beside them. An Other path and a work folder have no kind, so a path of a
+     * library or a work folder with no kind is one of them, and a path outside them all is neither.
      */
     private function keepsFilmsLoose(string $path): bool
     {
-        if ($this->libraryRegistry->getMediaKindForPath($path) === MediaKind::Movie) {
-            return true;
-        }
+        $owner = $this->libraryRegistry->findLibraryOrWorkFolderPathForPath($path);
 
-        return ($this->libraryRegistry->findLibraryForPath($path)[0] ?? null)?->isWorkFolder() === true;
+        return $owner !== null && ($owner->kind() === MediaKind::Movie || $owner->kind() === null);
     }
 
     /**

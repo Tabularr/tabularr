@@ -2697,7 +2697,9 @@ line of the file it replaced wherever in the title that file was. A full scan as
 the files it did not list, and a narrowed scan, such as one the folder watcher starts, asks the disk only about the
 live files of the new file's place outside its folders. A held file has no row until then, so no page
 shows it on a line it would leave, and a scan that stops before its last piece leaves it for the next
-scan, which finds it new.
+scan, which finds it new. Each held file is asked about again before it is written, through
+`UnreachableRootGuard`, because it waited for the rest of the walk, and one the disk no longer holds, or
+whose share gives no answer, is left for the next scan rather than listed where nothing is.
 
 It passes [Am I allowed to add this?](#am-i-allowed-to-add-this): it reads nothing a scan did not
 read, because the walk and the piece's live rows are read already, and the disk is asked only about
@@ -3680,7 +3682,8 @@ a trade can begin or end while a scan runs.
 A picture or an nfo in a music library's artist folder has no title, as
 [MEDIA_IDENTITY.md "A file without a title"](MEDIA_IDENTITY.md#a-file-without-a-title) says, and
 costs a plain scan nothing. So has a file kept loose on a Movie path that is neither video nor
-audio and pairs with no film. One that pairs with a film takes the film's title, as
+audio and pairs with no film. One that pairs with a film takes the film's title, as a side file
+kept loose on an Other path or in a work folder takes the title of the video it pairs with, as
 [MEDIA_IDENTITY.md "A side file of a film kept loose joins the film's title"](MEDIA_IDENTITY.md#a-side-file-of-a-film-kept-loose-joins-the-films-title)
 says, and its title path is the film's on every scan, so an unchanged one is a fast-path hit too.
 Each scan reads the film of such a file with one range of the title path index for each name the

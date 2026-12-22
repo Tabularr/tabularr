@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -38,6 +38,7 @@ class HeldFolderScans
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly StoppedMoveTitles $stoppedMoves,
+        private readonly UnreachableRootGuard $guard,
     ) {}
 
     /** Lets library scans read the folder of a title the open run has finished, where it may. */
@@ -70,11 +71,20 @@ class HeldFolderScans
      */
     private function queue(int $jobId, array $folders): bool
     {
-        // A folder the run moved away whole is gone with every row it had.
-        $targets = array_values(array_filter(
-            $folders,
-            fn(string $folder): bool => file_exists(WindowsLongPath::forPhp($folder)) || $this->files->holdsLiveFileUnder($folder),
-        ));
+        // A folder the run moved away whole is gone with every row it had. Each folder is asked through
+        // the guard, because the background runner settles the folders of a killed run too, and a read
+        // of a hard NFS mount that stopped answering waits until the share answers. A folder whose share
+        // gives no answer keeps the run's rows, so a later settle queues its scan.
+        $targets = [];
+        foreach ($folders as $folder) {
+            $there = $this->guard->stat($folder);
+            if ($there === null) {
+                return false;
+            }
+            if ($there !== false || $this->files->holdsLiveFileUnder($folder)) {
+                $targets[] = $folder;
+            }
+        }
         if ($targets === []) {
             return true;
         }

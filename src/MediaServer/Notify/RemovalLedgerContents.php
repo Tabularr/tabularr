@@ -15,8 +15,9 @@ final readonly class RemovalLedgerContents
      * @param list<string> $told files removed that every server was asked about
      * @param list<array{connectionId: string, key: string}> $held requests that wait for the end of the run
      * @param array<string, true> $sent the requests that left for the untold files, by {@see requestKey()}
-     * @param list<array{from: string, to: string, arrived: bool, asksMediaManagers: bool}> $untoldMoves
-     *        the title folders files went from and to that no server was asked about, see {@see RemovalLedger::moving()}
+     * @param list<array{from: string, to: string, arrived: bool, asksMediaManagers: bool, wholeFolder?: bool}> $untoldMoves
+     *        the title folders files went from and to that no server was asked about, and whether the title folder
+     *        itself was renamed, see {@see RemovalLedger::moving()}
      * @param array<string, true> $rescannedElsewhere the title folders Finish Stopped Renames asks Sonarr and Radarr
      *        to rescan, see {@see RemovalLedger::recordsKept()}
      * @param array<string, list<array{string, string}>> $plannedFiles the files of each move that only

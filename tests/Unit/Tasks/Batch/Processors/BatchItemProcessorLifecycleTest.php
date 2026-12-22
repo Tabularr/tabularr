@@ -666,7 +666,7 @@ final class LifecycleFixtureProcessor extends AbstractBatchProcessor
 
 /** Writes nothing, and says each time it is asked to write the moves of files down ahead. */
 #[Task(key: 'fixture-ahead-writing', label: 'Ahead Writing', writesFiles: false, mutatesFiles: false)]
-final class AheadWritingFixtureProcessor extends AbstractBatchProcessor implements WritesMovesAheadInterface
+final class AheadWritingFixtureProcessor extends AbstractBatchProcessor implements \App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface, WritesMovesAheadInterface
 {
     /** @var list<string> */
     public array $events = [];

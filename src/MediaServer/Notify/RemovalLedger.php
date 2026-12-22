@@ -70,11 +70,13 @@ final class RemovalLedger
      * Files are about to go from the title folder `$from` to the title folder `$to`. `$arrived` says
      * the run brings `$to` everything it holds, as a title folder made for the move or one a title
      * comes back to whole, and `$asksMediaManagers` that the run moves the files itself, so the
-     * finished run would have asked Sonarr or Radarr to rescan `$to`.
+     * finished run would have asked Sonarr or Radarr to rescan `$to`. `$wholeFolder` says the title folder
+     * `$from` itself becomes `$to`, as a rename of a title folder makes it, whose modified time the
+     * finished run sets for Plex, see {@see MediaServerNotifier::afterMoveOrRename()}.
      */
-    public function moving(string $from, string $to, bool $arrived, bool $asksMediaManagers): void
+    public function moving(string $from, string $to, bool $arrived, bool $asksMediaManagers, bool $wholeFolder = false): void
     {
-        $this->append(self::MOVING, [$from, $to, $arrived ? self::YES : '0', $asksMediaManagers ? self::YES : '0']);
+        $this->append(self::MOVING, [$from, $to, $arrived ? self::YES : '0', $asksMediaManagers ? self::YES : '0', ...$wholeFolder ? [self::YES] : []]);
     }
 
     /**
@@ -160,7 +162,7 @@ final class RemovalLedger
         $held = [];
         $sent = [];
         $rescannedElsewhere = [];
-        /** @var array<string, array{from: string, to: string, arrived: bool, asksMediaManagers: bool}> $moves */
+        /** @var array<string, array{from: string, to: string, arrived: bool, asksMediaManagers: bool, wholeFolder: bool}> $moves */
         $moves = [];
         /** @var array<string, bool> $changes The title folders changed in place and not told, with whether Sonarr and Radarr are owed a rescan. */
         $changes = [];
@@ -191,8 +193,8 @@ final class RemovalLedger
                 continue;
             }
             $planned = null;
-            if (($kind === self::MOVING || $kind === self::PLANNED) && count($fields) === 4) {
-                $move = ['from' => $fields[0], 'to' => $fields[1], 'arrived' => $fields[2] === self::YES, 'asksMediaManagers' => $fields[3] === self::YES];
+            if (($kind === self::MOVING && (count($fields) === 4 || count($fields) === 5)) || ($kind === self::PLANNED && count($fields) === 4)) {
+                $move = ['from' => $fields[0], 'to' => $fields[1], 'arrived' => $fields[2] === self::YES, 'asksMediaManagers' => $fields[3] === self::YES, 'wholeFolder' => ($fields[4] ?? '0') === self::YES];
                 $key = $fields[0] . "\0" . $fields[1];
                 // A move written as it was made needs no file of it to have left.
                 if ($kind === self::MOVING) {
@@ -204,6 +206,7 @@ final class RemovalLedger
                 // A file the run moved after it told Sonarr and Radarr of the title is owed to them again.
                 if (isset($moves[$key])) {
                     $moves[$key]['asksMediaManagers'] = $moves[$key]['asksMediaManagers'] || $move['asksMediaManagers'];
+                    $moves[$key]['wholeFolder'] = $moves[$key]['wholeFolder'] || $move['wholeFolder'];
                 } else {
                     $moves[$key] = $move;
                 }
