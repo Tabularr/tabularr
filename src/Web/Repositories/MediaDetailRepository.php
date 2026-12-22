@@ -31,6 +31,7 @@ use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MediaTable\Fields\MediaFieldColumns;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderDetailFields;
@@ -383,12 +384,12 @@ class MediaDetailRepository
 
     /**
      * The title's TheTVDB and TMDB ids as the detail panel shows and links them, aliased
-     * `tvdb_id` and `tmdb_id`, with `mt` the title. See {@see MetadataProviderWinningRow::shownIdSql()}.
+     * `tvdb_id` and `tmdb_id`, with `mt` the title, as the ID columns show them. See {@see ShownTitleIdentity::idSql()}.
      */
     private static function shownIds(): string
     {
-        return MetadataProviderWinningRow::shownIdSql(ExternalIdScheme::Tvdb, 'mt.id', 'mt.tvdb_id') . ' AS tvdb_id, '
-            . MetadataProviderWinningRow::shownIdSql(ExternalIdScheme::Tmdb, 'mt.id', 'mt.tmdb_id') . ' AS tmdb_id';
+        return ShownTitleIdentity::idSql(ExternalIdScheme::Tvdb, 'mt.id', 'mt.tvdb_id') . ' AS tvdb_id, '
+            . ShownTitleIdentity::idSql(ExternalIdScheme::Tmdb, 'mt.id', 'mt.tmdb_id') . ' AS tmdb_id';
     }
 
     /**
@@ -444,11 +445,11 @@ class MediaDetailRepository
         }
 
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
-            /* sql-identifier: the winning row subquery and connectionIsOn() are literals MediaManagerWinningRow and MetadataProviderWinningRow build from their own constants */
-            'SELECT p.*, (SELECT value FROM shared_strings WHERE id = p.summary_id) AS summary,
+            /* sql-identifier: the winning row subquery, connectionIsOn(), and the map's columns are literals MediaManagerWinningRow, MetadataProviderWinningRow, and EpisodeMapTitles build from their own constants */
+            'SELECT p.*, ' . EpisodeMapTitles::selectSql('m') . ', (SELECT value FROM shared_strings WHERE id = p.summary_id) AS summary,
                     c.name AS connection_name, ' . MetadataProviderWinningRow::connectionIsOn('p.connection_id') . ' AS connection_in_use, mt.kind AS title_kind,
                     st.tvdb_id AS manager_tvdb_id, st.tmdb_id AS manager_tmdb_id
-               FROM metadataprovider_titles p
+               FROM metadataprovider_titles p' . EpisodeMapTitles::joinSql('p', 'm') . '
                JOIN media_titles mt ON mt.id = p.media_title_id
                LEFT JOIN connections c ON c.id = p.connection_id
                LEFT JOIN mediamanager_titles st ON st.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id') . '

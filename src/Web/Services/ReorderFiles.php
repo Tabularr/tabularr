@@ -448,7 +448,7 @@ readonly class ReorderFiles
      * every other file of it, such as part 2, moves with it, because the rename moves the files of
      * one episode together. A file on more than one episode stays where it is.
      *
-     * @param list<array{entryId: int, fileName: string, now: string}> $episodes The episodes with a file, each with the one it is on now.
+     * @param list<array{entryId: int, fileName: string, now: string, title: string}> $episodes The episodes with a file, each with the one it is on now and the title Tabularr gives it.
      * @param list<EpisodeRenameFile> $videos
      * @return list<ReorderFilesFile>
      */
@@ -469,7 +469,7 @@ readonly class ReorderFiles
             usort($held, static fn(EpisodeRenameFile $a, EpisodeRenameFile $b): int => strnatcasecmp(basename($a->path), basename($b->path)));
             $first = $held[0]->mediaFileId ?? 0;
             foreach ($held as $video) {
-                $files[] = new ReorderFilesFile($video->mediaFileId, basename($video->path), $episode['now'], $episode['now'], entryId: $episode['entryId'], follows: $video->mediaFileId === $first ? 0 : $first);
+                $files[] = new ReorderFilesFile($video->mediaFileId, basename($video->path), $episode['now'], $episode['now'], entryId: $episode['entryId'], follows: $video->mediaFileId === $first ? 0 : $first, title: $episode['title']);
             }
             foreach ($spanning[$episode['entryId']] ?? [] as $video) {
                 $codes = implode(', ', array_map(static fn(int $number): string => EpisodeCode::episode($video->season, $number), $video->episodes));

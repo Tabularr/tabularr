@@ -74,6 +74,7 @@ use App\Web\ValueCatalogs\CountryCatalog;
 use App\Web\ValueCatalogs\LanguageCatalog;
 use App\Web\ValueCatalogs\ProviderLocaleCatalog;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\MetadataProvider\FakeMetadataProviderEpisodes;
 use Tests\Support\MetadataProvider\FakeMetadataProviderTitles;
@@ -339,7 +340,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
     public function testTheRequestsOfASeriesThatDoesNotFitCountItsOrders(): void
     {
         $this->offerOrders(1);
-        $this->exec("UPDATE metadataprovider_titles SET episodes_fit = 0, episodes_at_number = 1, episodes_at_another = 0, episodes_without_match = 2 WHERE media_title_id = 1");
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 0, 'episodes_at_number' => 1, 'episodes_at_another' => 0, 'episodes_without_match' => 2], 'media_title_id = 1'));
 
         self::assertContains('Saving asks TMDB for the series again, 5 requests.', $this->said([1], new MetadataChoicePatch([MetadataChoicePart::CertificationCountry], null, null, 'MX')));
     }

@@ -39,6 +39,20 @@ final readonly class FileNamedOtherwise
     }
 
     /**
+     * Whether a file of a series no media manager manages is named for another episode than the one
+     * Tabularr has it on: its name gives neither `$orderTitle`, the episode's title in the order
+     * Tabularr numbers the series by, nor `$tabularrTitle`, the title Tabularr gives the episode, which
+     * Rename from Template writes and which another provider may give when it ranks first. The card's
+     * notice and Reorder Files read this one comparison, so they never disagree. An empty
+     * `$tabularrTitle` leaves the order's title alone to compare.
+     */
+    public static function namedForAnother(string $fileName, string $orderTitle, string $tabularrTitle): bool
+    {
+        return self::namesOther($fileName, [$orderTitle])
+            && (!self::tellsTitle($tabularrTitle) || self::namesOther($fileName, [$tabularrTitle]));
+    }
+
+    /**
      * Whether the season and episode numbers in a file name, such as S01E02, give an episode Sonarr does
      * not have the file on. A name that numbers only some of the file's episodes, as S01E02-03 gives
      * only S01E02, does not, and neither does a name with no such numbers or a file no Sonarr row names.

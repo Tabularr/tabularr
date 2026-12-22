@@ -24,6 +24,7 @@ use App\Library\Merge\MetadataSourceCounts;
 use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MediaTable\Fields\EpisodeOrdinal;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
+use App\MediaTable\Fields\ProviderEpisodeMapFields;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderDetailFields;
 use App\MetadataProvider\Support\MetadataProviderDetailLinks;
@@ -141,15 +142,18 @@ class DistinctFilterValueRepository
         // subgroup's suggestions are scoped. Unscoped, `plex_title.studio` offers studios
         // only Jellyfin wrote, which are values matching no row the filter can return.
         $providerSource = MetadataProviderColumnGroups::parse($source);
+        $mapField = ProviderEpisodeMapFields::holds($source, $field);
         $sourceScope = match (true) {
             $mediaServerSource !== null && $mediaServerSource['service'] !== null => ' AND service = ' . $mediaServerSource['service']->sqlLiteral(),
+            // A field of the episode map's row offers the values of the provider's rows alone.
+            $mapField && $table !== null => ' AND ' . ProviderEpisodeMapFields::groupScopeSql($source, (string) SqlIdentifier::quote($table)),
             $providerSource !== null => ' AND service = ' . MetadataProviderColumnGroups::sqlLiteral($providerSource['type']),
             default => '',
         };
         // Every read below that takes this scope names one table that holds `connection_id`
         // unqualified, the source's own or `mediaserver_libraries`, so the rows of a connection that
-        // is off offer nothing.
-        if ($table !== null && self::holdsConnections($table)) {
+        // is off offer nothing. The episode map's scope reads its provider rows' connections itself.
+        if ($table !== null && !$mapField && self::holdsConnections($table)) {
             $sourceScope .= ' AND ' . ConnectionInUseSql::predicate('connection_id');
         }
 

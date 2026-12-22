@@ -22,6 +22,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Models\MetadataProviderEpisode;
 use App\MetadataProvider\Models\MetadataProviderEpisodeFacts;
 use App\MetadataProvider\Models\MetadataProviderEpisodeList;
@@ -43,10 +44,6 @@ use App\MetadataProvider\Support\MetadataProviderWinningRow;
  */
 class MetadataProviderEpisodeRepository
 {
-    /** Owes the title's episode map a rebuild, which counts its files in the order again. */
-    public const string MAP_RESET = 'episodes_fit = NULL, episodes_at_number = NULL, episodes_at_another = NULL, episodes_at_special = NULL, '
-        . 'episodes_without_match = NULL, episodes_to_review = NULL, newest_episode_fits = NULL, episode_map_key = NULL';
-
     /** What the stored episodes were asked with, cleared with them. */
     private const string ASKED_RESET = 'episodes_asked_language = NULL, episodes_own_key = NULL';
 
@@ -141,12 +138,13 @@ class MetadataProviderEpisodeRepository
                     $reset = $this->runner->execute(
                         'UPDATE metadataprovider_titles SET episode_order = NULL, episode_order_name = NULL, episode_order_request = NULL,
                                 episode_order_source = NULL, episode_order_fell_back = 0, episode_orders_json = NULL,
-                                episodes_fetched_at = NULL, episodes_failure = NULL, ' . self::ASKED_RESET . ', ' . self::MAP_RESET . '
+                                episodes_fetched_at = NULL, episodes_failure = NULL, ' . self::ASKED_RESET . '
                           WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
                         self::pairBindings($pair['titleId'], $pair['connectionId']),
                         'metadata provider episode columns clear',
                         LogCategory::forClass(self::class),
                     );
+                    $reset = $reset->isFailure() ? $reset : $this->forgetMap($pair['titleId'], $pair['connectionId']);
                     if ($reset->isFailure()) {
                         $failure = $reset;
 
@@ -213,12 +211,13 @@ class MetadataProviderEpisodeRepository
                         return false;
                     }
                     $reset = $this->runner->execute(
-                        'UPDATE metadataprovider_titles SET episodes_fetched_at = NULL, episode_order_request = NULL, ' . self::ASKED_RESET . ', ' . self::MAP_RESET . '
+                        'UPDATE metadataprovider_titles SET episodes_fetched_at = NULL, episode_order_request = NULL, ' . self::ASKED_RESET . '
                           WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
                         self::pairBindings($titleId, $connectionId),
                         'expired metadata provider episode columns',
                         LogCategory::forClass(self::class),
                     );
+                    $reset = $reset->isFailure() ? $reset : $this->forgetMap($titleId, $connectionId);
                     if ($reset->isFailure()) {
                         $failure = $reset;
 
@@ -304,13 +303,14 @@ class MetadataProviderEpisodeRepository
      */
     public function panelState(int $titleId, string $service): Result
     {
-        /* sql-identifier: rowIdSql() is literal SQL over a literal column and a bound placeholder */
+        /* sql-identifier: rowIdSql() and joinSql() are literal SQL over literal aliases and a bound placeholder */
         $row = $this->runner->fetchOne(
             'SELECT mt.kind, mt.title_path, p.connection_id, p.episode_order, p.episode_order_name, p.episode_order_source,
                     p.episode_order_request, p.episode_order_fell_back, p.episode_orders_json, p.episodes_fetched_at, p.episodes_failure,
-                    p.episodes_at_number, p.episodes_at_another, p.episodes_without_match, p.episodes_to_review
+                    m.episodes_at_number, m.episodes_at_another, m.episodes_without_match, m.episodes_to_review
                FROM media_titles mt
-               LEFT JOIN metadataprovider_titles p ON p.id = ' . MetadataProviderWinningRow::rowIdSql('mt.id', ':service') . '
+               LEFT JOIN metadataprovider_titles p ON p.id = ' . MetadataProviderWinningRow::rowIdSql('mt.id', ':service')
+              . EpisodeMapTitles::joinSql('p', 'm') . '
               WHERE mt.id = :media_title_id',
             [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':service' => [$service, SQLITE3_TEXT]],
             'metadata provider episode panel state',
@@ -426,12 +426,13 @@ class MetadataProviderEpisodeRepository
                     episode_order_request = :episode_order_request, episode_order_source = :episode_order_source,
                     episode_order_fell_back = :episode_order_fell_back, episode_orders_json = :episode_orders_json,
                     episodes_asked_language = :episodes_asked_language, episodes_own_key = :episodes_own_key,
-                    episodes_fetched_at = :now, episodes_failure = NULL, ' . self::MAP_RESET . ', updated_at = :now
+                    episodes_fetched_at = :now, episodes_failure = NULL, updated_at = :now
               WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
             self::pairBindings($write->mediaTitleId, $write->connectionId) + $columns + [':now' => [$now, SQLITE3_TEXT]],
             'metadata provider episode columns',
             LogCategory::forClass(self::class),
         );
+        $columns = $columns->isFailure() ? $columns : $this->forgetMap($write->mediaTitleId, $write->connectionId);
 
         return $columns->isFailure() ? $columns : null;
     }
@@ -781,7 +782,7 @@ class MetadataProviderEpisodeRepository
                     WHERE media_title_id = :media_title_id AND connection_id = :connection_id'
                 : 'UPDATE metadataprovider_titles SET episode_order = NULL, episode_order_name = NULL, episode_order_request = NULL,
                           episode_order_source = :episode_order_source, episode_order_fell_back = 0,
-                          episode_orders_json = :episode_orders_json, episodes_fetched_at = NULL, episodes_failure = :failure, ' . self::ASKED_RESET . ', ' . self::MAP_RESET . ', updated_at = :now
+                          episode_orders_json = :episode_orders_json, episodes_fetched_at = NULL, episodes_failure = :failure, ' . self::ASKED_RESET . ', updated_at = :now
                     WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
             $bindings + [
                 ':failure'             => [$write->failure ?? 'The episode fetch failed.', SQLITE3_TEXT],
@@ -791,8 +792,27 @@ class MetadataProviderEpisodeRepository
             'metadata provider episode failure',
             LogCategory::forClass(self::class),
         );
+        if (!$keep && !$columns->isFailure()) {
+            $columns = $this->forgetMap($write->mediaTitleId, $write->connectionId);
+        }
 
         return $columns->isFailure() ? $columns : null;
+    }
+
+    /**
+     * Owes the title's episode map a rebuild for the connection, which counts its files in the
+     * order again, by forgetting what the map worked out for the provider row.
+     *
+     * @return Result<int>
+     */
+    private function forgetMap(int $titleId, int $connectionId): Result
+    {
+        return $this->runner->execute(
+            EpisodeMapTitles::FORGET_OF_PAIR,
+            self::pairBindings($titleId, $connectionId),
+            'metadata provider episode map forget',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

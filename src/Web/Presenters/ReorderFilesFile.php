@@ -24,6 +24,7 @@ final readonly class ReorderFilesFile
      * @param string $fixed The episodes the file is on where it cannot be moved here, as a file of two episodes, such as "S01E01-E02", '' for a file that can.
      * @param int $entryId The media entry of the file's episode, for a series no media manager manages, whose answers Tabularr keeps by episode, 0 otherwise.
      * @param int $follows The library id of the file this one moves with, 0 for a file with a list of its own. A later part of an episode, or another file Tabularr has on the same episode, goes where the first file goes, because the rename moves the files of one episode together.
+     * @param string $title The title Tabularr gives the episode the file is on, which Rename from Template writes, for a series no media manager manages, '' otherwise.
      */
     public function __construct(
         public int $id,
@@ -33,6 +34,7 @@ final readonly class ReorderFilesFile
         public string $fixed = '',
         public int $entryId = 0,
         public int $follows = 0,
+        public string $title = '',
     ) {}
 
     /** Whether the file is set to another episode than the one it is on now. */
@@ -49,6 +51,6 @@ final readonly class ReorderFilesFile
 
     public function withChoice(string $chosen): self
     {
-        return new self($this->id, $this->fileName, $this->now, $chosen, $this->fixed, $this->entryId, $this->follows);
+        return new self($this->id, $this->fileName, $this->now, $chosen, $this->fixed, $this->entryId, $this->follows, $this->title);
     }
 }

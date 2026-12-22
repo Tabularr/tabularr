@@ -15,6 +15,7 @@ use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -64,7 +65,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame(['Name', 'Date', 'Place'], json_decode(Cast::toString($rows[201]['proofs_json']), true));
         self::assertSame(1804.0, $this->rows('SELECT duration FROM media_entries WHERE id = 201')[0]['duration'], 'The provider numbers it S01E04.');
         self::assertSame([3, 3, 0, 0], $this->counts(3));
-        self::assertSame([['episodes_at_special' => 0]], $this->rows('SELECT episodes_at_special FROM metadataprovider_titles WHERE connection_id = 3'), 'No file at another number is a special.');
+        self::assertSame([['episodes_at_special' => 0]], $this->rows('SELECT episodes_at_special FROM ' . EpisodeMapRows::FROM . ' WHERE connection_id = 3'), 'No file at another number is a special.');
         self::assertSame([1 => 'Book 1', 2 => null], $this->volumeNames(), 'Season 2 of the files is not a season of the provider.');
     }
 
@@ -100,7 +101,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE mediamanager_entries SET title = 'Another Name', release_date = '2025-06-01' WHERE media_entry_id = 203");
         // A merge with older inputs writes the file's old match and a key of its own.
         $repository->meanwhile = function (): void {
-            $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'older'");
+            $this->exec(EpisodeMapRows::set(['episode_map_key' => 'older']));
             $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review' WHERE media_entry_id = 201");
         };
 
@@ -108,7 +109,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($rebuilt->isSuccess(), $rebuilt->getMessage());
         self::assertSame(['none', 'sure'], [$this->stored('themoviedb')[203]['state'], $this->stored('themoviedb')[201]['state']]);
-        self::assertNotSame('older', $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']);
+        self::assertNotSame('older', $this->rows('SELECT episode_map_key FROM ' . EpisodeMapRows::FROM)[0]['episode_map_key']);
         self::assertSame(0, $this->rebuild(), 'The key says what the rows hold.');
     }
 
@@ -143,7 +144,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
 
         $review = $this->rows("SELECT media_entry_id FROM metadataprovider_entry_matches WHERE state = 'review' AND joined = 0");
         self::assertNotSame([], $review);
-        self::assertSame(count($review), RowCast::int($this->rows('SELECT episodes_to_review FROM metadataprovider_titles')[0]['episodes_to_review']));
+        self::assertSame(count($review), RowCast::int($this->rows('SELECT episodes_to_review FROM ' . EpisodeMapRows::FROM)[0]['episodes_to_review']));
         self::assertSame(6 - count($review), array_sum(array_slice($this->counts(3), 0, 3)));
         self::assertSame(0, $this->counts(3)[3], 'A file to review does not fit.');
     }
@@ -153,11 +154,11 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     {
         $this->provider(3, 'themoviedb', $this->oneSeason());
         $this->merge();
-        $this->exec('UPDATE metadataprovider_titles SET episodes_to_review = NULL');
+        $this->exec(EpisodeMapRows::set(['episodes_to_review' => null]));
 
         $this->rebuild();
 
-        self::assertSame([['episodes_to_review' => 0]], $this->rows('SELECT episodes_to_review FROM metadataprovider_titles'));
+        self::assertSame([['episodes_to_review' => 0]], $this->rows('SELECT episodes_to_review FROM ' . EpisodeMapRows::FROM));
     }
 
     public function testAPersonsAnswerSurvivesARebuildAndJoins(): void
@@ -217,7 +218,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     {
         $this->provider(3, 'themoviedb', $this->oneSeason());
         $this->merge();
-        $this->exec('UPDATE metadataprovider_titles SET episodes_fit = NULL, episode_map_key = NULL');
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => null, 'episode_map_key' => null]));
         $this->exec('UPDATE metadataprovider_volumes SET joined = 0');
 
         $this->rebuild();
@@ -261,7 +262,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame(['Name', 'Date', 'Place', 'Number'], json_decode(Cast::toString($rows[201]['proofs_json']), true));
         self::assertSame(
             [['episode_order' => 'aired', 'episodes_at_number' => 6, 'episodes_to_review' => 0, 'episodes_fit' => 1]],
-            $this->rows('SELECT episode_order, episodes_at_number, episodes_to_review, episodes_fit FROM metadataprovider_titles'),
+            $this->rows('SELECT episode_order, episodes_at_number, episodes_to_review, episodes_fit FROM ' . EpisodeMapRows::FROM),
             'The order fits every file.',
         );
     }
@@ -288,7 +289,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame(array_fill_keys([101, 102, 103, 201, 202, 203], 1), array_map(static fn(array $row): mixed => $row['joined'], $rows), 'A match at its own number still gives its text.');
         self::assertSame(
             [['episode_order' => 'aired', 'episodes_to_review' => 6, 'episodes_fit' => 0]],
-            $this->rows('SELECT episode_order, episodes_to_review, episodes_fit FROM metadataprovider_titles'),
+            $this->rows('SELECT episode_order, episodes_to_review, episodes_fit FROM ' . EpisodeMapRows::FROM),
             'The order is not changed because of it.',
         );
         self::assertSame(0, $this->rebuild(), 'The key holds the mark, so a second rebuild writes nothing.');
@@ -306,15 +307,15 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     {
         $this->provider(4, 'thetvdb', $this->numbered());
         $this->merge();
-        $plain = $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key'];
+        $plain = $this->rows('SELECT episode_map_key FROM ' . EpisodeMapRows::FROM)[0]['episode_map_key'];
 
         $this->exec('UPDATE metadataprovider_titles SET order_randomized = 0');
         self::assertSame(0, $this->rebuild(), 'A mark of false is no mark.');
-        self::assertSame($plain, $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']);
+        self::assertSame($plain, $this->rows('SELECT episode_map_key FROM ' . EpisodeMapRows::FROM)[0]['episode_map_key']);
 
         $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1');
         $this->rebuild();
-        self::assertNotSame($plain, $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']);
+        self::assertNotSame($plain, $this->rows('SELECT episode_map_key FROM ' . EpisodeMapRows::FROM)[0]['episode_map_key']);
     }
 
     /** A map's key starts with the version of the matcher that built it, so a map an older one built is found by its key. */
@@ -325,11 +326,11 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $mark = 'v' . EpisodeMapBuilder::VERSION . ':';
 
         self::assertSame($mark, $this->builder()->keyMark());
-        self::assertStringStartsWith($mark, Cast::toString($this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']));
+        self::assertStringStartsWith($mark, Cast::toString($this->rows('SELECT episode_map_key FROM ' . EpisodeMapRows::FROM)[0]['episode_map_key']));
         $repository = new EpisodeMapRepository($this->main, $this->logger, $this->factory);
         self::assertSame([], $repository->seriesMatchedBefore($mark, 0, 10)->getValue());
 
-        $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'v1:" . str_repeat('0', 32) . "'");
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => 'v1:' . str_repeat('0', 32)]));
         self::assertSame([1], $repository->seriesMatchedBefore($mark, 0, 10)->getValue(), 'v1 is not v' . EpisodeMapBuilder::VERSION . ', and v1 is no start of v10.');
         self::assertSame([], $repository->seriesMatchedBefore($mark, 1, 10)->getValue(), 'The list goes on after the series given.');
     }
@@ -349,7 +350,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame(0, $rebuilt->getValue(), 'The matcher answers as before, so no match is written.');
         self::assertSame(['v' . (EpisodeMapBuilder::VERSION + 1) . ':'], array_values(array_unique(array_map(
             static fn(array $row): string => strstr(Cast::toString($row['episode_map_key']), ':', true) . ':',
-            $this->rows('SELECT episode_map_key FROM metadataprovider_titles'),
+            $this->rows('SELECT episode_map_key FROM ' . EpisodeMapRows::FROM),
         ))), 'Both providers\' maps are of the later version.');
         self::assertSame(0, $later->rebuild([1])->getValue());
         self::assertSame([], $this->rows("SELECT media_entry_id FROM metadataprovider_entry_matches WHERE updated_at <> '2000-01-01 00:00:00'"));
@@ -585,7 +586,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
             $match = $this->stored($service)[103];
             self::assertSame('review', $match['state'], $service);
             self::assertContains('Conflict', Cast::toStringList(json_decode(Cast::toString($match['proofs_json']), true)), $service);
-            self::assertSame(1, RowCast::int($this->rows("SELECT episodes_to_review FROM metadataprovider_titles WHERE connection_id = {$connectionId}")[0]['episodes_to_review']), $service);
+            self::assertSame(1, RowCast::int($this->rows('SELECT episodes_to_review FROM ' . EpisodeMapRows::FROM . " WHERE connection_id = {$connectionId}")[0]['episodes_to_review']), $service);
         }
         self::assertSame(0, $this->rebuild(), 'A second build writes nothing.');
 
@@ -618,7 +619,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
 
         self::assertSame($states, array_column($this->stored('themoviedb'), 'state', 'media_entry_id'));
         self::assertSame($counts, $this->counts(3));
-        self::assertSame(0, RowCast::int($this->rows('SELECT episodes_to_review FROM metadataprovider_titles')[0]['episodes_to_review']));
+        self::assertSame(0, RowCast::int($this->rows('SELECT episodes_to_review FROM ' . EpisodeMapRows::FROM)[0]['episodes_to_review']));
     }
 
     /**
@@ -629,7 +630,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     {
         $this->provider(3, 'themoviedb', $this->oneSeason());
         $this->merge();
-        $key = static fn(self $test): string => RowCast::string($test->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']);
+        $key = static fn(self $test): string => RowCast::string($test->rows('SELECT episode_map_key FROM ' . EpisodeMapRows::FROM)[0]['episode_map_key']);
         self::assertSame('v' . EpisodeMapBuilder::VERSION . ':' . self::PLAIN_KEY, $key($this), 'A series with no copy keeps its key.');
 
         $this->copy(1201, 201, 'S02E01.en.srt', 'srt');
@@ -743,7 +744,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $this->rebuild();
 
         self::assertSame(['person', '3'], [$this->stored('themoviedb')[103]['state'], $this->stored('themoviedb')[103]['provider_id']]);
-        self::assertSame(0, RowCast::int($this->rows('SELECT episodes_to_review FROM metadataprovider_titles')[0]['episodes_to_review']));
+        self::assertSame(0, RowCast::int($this->rows('SELECT episodes_to_review FROM ' . EpisodeMapRows::FROM)[0]['episodes_to_review']));
     }
 
     /**
@@ -789,7 +790,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
 
         $read = (new EpisodeMapRepository($this->main, $this->logger, $this->factory))->filesAndCopies(1)->getValue();
         self::assertSame([], $read->copies);
-        self::assertSame(0, RowCast::int($this->rows('SELECT episodes_to_review FROM metadataprovider_titles')[0]['episodes_to_review']));
+        self::assertSame(0, RowCast::int($this->rows('SELECT episodes_to_review FROM ' . EpisodeMapRows::FROM)[0]['episodes_to_review']));
     }
 
     /**
@@ -974,7 +975,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     /** @return array{0: int, 1: int, 2: int, 3: int} at number, at another, without a match, fit */
     private function counts(int $connectionId): array
     {
-        $row = $this->rows("SELECT episodes_at_number, episodes_at_another, episodes_without_match, episodes_fit FROM metadataprovider_titles WHERE connection_id = {$connectionId}")[0];
+        $row = $this->rows('SELECT episodes_at_number, episodes_at_another, episodes_without_match, episodes_fit FROM ' . EpisodeMapRows::FROM . " WHERE connection_id = {$connectionId}")[0];
 
         return [RowCast::int($row['episodes_at_number']), RowCast::int($row['episodes_at_another']), RowCast::int($row['episodes_without_match']), RowCast::int($row['episodes_fit'])];
     }

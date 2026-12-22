@@ -13,6 +13,7 @@ use App\Library\Merge\MetadataSourcePrecedence;
 use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -136,7 +137,7 @@ final class MetadataMergeProviderEpisodesTest extends LibraryMutationDatabaseTes
         self::assertSame(0, $this->episodesFit(), 'S02E01 is missing.');
         self::assertSame(
             [['episodes_to_review' => 2, 'episodes_without_match' => 1]],
-            $this->rows('SELECT episodes_to_review, episodes_without_match FROM metadataprovider_titles'),
+            $this->rows('SELECT episodes_to_review, episodes_without_match FROM ' . EpisodeMapRows::FROM),
             'Nothing says S01E01 is the same episode there, so a person does.',
         );
 
@@ -147,7 +148,8 @@ final class MetadataMergeProviderEpisodesTest extends LibraryMutationDatabaseTes
 
     public function testAnAbsoluteOrderFitsByAbsoluteNumber(): void
     {
-        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'absolute', episode_order_request = 'absolute', episodes_fit = 0");
+        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'absolute', episode_order_request = 'absolute'");
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 0]));
         $this->provider([[1, 1, 'Pilot', 1], [1, 2, 'Second', 2], [1, 3, 'Third', 3]]);
 
         $this->merge();
@@ -157,7 +159,7 @@ final class MetadataMergeProviderEpisodesTest extends LibraryMutationDatabaseTes
 
     private function episodesFit(): ?int
     {
-        return RowCast::nullableInt($this->rows('SELECT episodes_fit FROM metadataprovider_titles WHERE media_title_id = 1')[0]['episodes_fit'] ?? null);
+        return RowCast::nullableInt($this->rows('SELECT episodes_fit FROM ' . EpisodeMapRows::FROM . ' WHERE media_title_id = 1')[0]['episodes_fit'] ?? null);
     }
 
     /** @param list<array{0: int, 1: int, 2: int|null}> $entries season, number, absolute */

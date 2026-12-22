@@ -14,6 +14,7 @@ use App\MediaServer\MediaServerService;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\TitleDetailFields;
 use App\MetadataProvider\Details\LinkSite;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderDetailFields;
 use App\Web\Models\MediaQueryState;
@@ -556,6 +557,11 @@ final class FlatSortPlanOrderingTest extends TestCase
 
     private function seedProviderValue(string $type, string $grain, string $table, string $column, int $id, string|int|null $value, bool $numeric): void
     {
+        // A field of the episode map's row lives in its own table, keyed by the provider row.
+        $mapped = $grain === 'title' && EpisodeMapTitles::holds($column);
+        if ($mapped) {
+            $table = EpisodeMapTitles::TABLE;
+        }
         $this->insert('connections', ['id' => 30, 'config_key' => 'fixture30'], true);
         if ($column === 'match_kind') {
             $value = ['Beta' => 'search', 'BETA' => 'search', 'alpha' => 'converted_id', 'Gamma' => 'user', 'delta' => 'folder_id'][Cast::toString($value)] ?? 'source_id';
@@ -575,6 +581,12 @@ final class FlatSortPlanOrderingTest extends TestCase
         $info->finalize();
         $title = ['media_title_id' => $id, 'connection_id' => 30, 'service' => $type, 'provider_id' => (string) $id, 'match_kind' => 'source_id',
             'episode_order' => 'aired', 'episodes_fetched_at' => '2026-10-01 00:00:00'];
+        if ($mapped) {
+            $this->insert('metadataprovider_titles', $title, true);
+            $row = $this->ids('SELECT id FROM metadataprovider_titles WHERE media_title_id = :fixture_id AND connection_id = 30', [':fixture_id' => [$id, SQLITE3_INTEGER]])[0] ?? 0;
+            $this->insert($table, [$column => $value, 'provider_title_id' => $row]);
+            return;
+        }
         if ($grain === 'title') {
             $this->insert($table, [$column => $value] + $title);
             return;

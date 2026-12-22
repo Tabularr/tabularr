@@ -62,14 +62,15 @@ class EpisodeMapRepository
     public function titles(array $titleIds): Result
     {
         $in = SqlFragment::inList('p.media_title_id', $titleIds, new SqlPlaceholderAllocator());
-        /* sql-identifier: the winning subquery is a static title correlation */
+        /* sql-identifier: the winning subquery is a static title correlation, and the map's join a literal of EpisodeMapTitles */
         $rows = $this->runner->fetchAll(
-            'SELECT p.id, p.media_title_id, p.connection_id, p.service, p.episode_order, p.order_randomized, p.episode_map_key, p.episodes_fit, p.episodes_to_review,
+            'SELECT p.id, p.media_title_id, p.connection_id, p.service, p.episode_order, p.order_randomized, m.episode_map_key, m.episodes_fit, m.episodes_to_review,
                     CAST(p.tmdb_id AS TEXT) IS p.provider_id AS is_tmdb, CAST(p.tvdb_id AS TEXT) IS p.provider_id AS is_tvdb,
                     mt.title, p.title AS provider_title, mmt.title AS manager_title
                FROM metadataprovider_titles p
                JOIN media_titles mt ON mt.id = p.media_title_id AND mt.kind = :kind
-               LEFT JOIN mediamanager_titles mmt ON mmt.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id') . '
+               LEFT JOIN mediamanager_titles mmt ON mmt.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id')
+              . EpisodeMapTitles::joinSql('p', 'm') . '
               WHERE ' . $in->sql . ' AND p.episodes_fetched_at IS NOT NULL
                 AND p.id = ' . MetadataProviderWinningRow::episodesRowIdSql('p.media_title_id', 'p.service') . '
               ORDER BY p.media_title_id, p.connection_id',
@@ -95,13 +96,13 @@ class EpisodeMapRepository
      */
     public function seriesMatchedBefore(string $keyMark, int $afterTitleId, int $limit): Result
     {
-        /* sql-identifier: the winning subquery is a static title correlation */
+        /* sql-identifier: the winning subquery is a static title correlation, and the map's table a literal of EpisodeMapTitles */
         return $this->runner->fetchColumnList(
             'SELECT DISTINCT p.media_title_id
                FROM metadataprovider_titles p
                JOIN media_titles mt ON mt.id = p.media_title_id AND mt.kind = :kind
               WHERE p.media_title_id > :after AND p.episodes_fetched_at IS NOT NULL
-                AND (p.episode_map_key IS NULL OR substr(p.episode_map_key, 1, length(:mark)) <> :mark)
+                AND NOT EXISTS (SELECT 1 FROM ' . EpisodeMapTitles::TABLE . ' m WHERE m.provider_title_id = p.id AND substr(m.episode_map_key, 1, length(:mark)) = :mark)
                 AND p.id = ' . MetadataProviderWinningRow::episodesRowIdSql('p.media_title_id', 'p.service') . '
               ORDER BY p.media_title_id
               LIMIT :limit',
@@ -142,6 +143,31 @@ class EpisodeMapRepository
             RowCast::nullableString($row['air_date'] ?? null),
             RowCast::nullableFloat($row['duration'] ?? null),
         ), $rows->getValue()), 'Provider episodes read.', LogLevel::Debug);
+    }
+
+    /**
+     * The title Tabularr gives each episode of a series, the merged one that Rename from Template
+     * writes, by entry, an episode with no title left out.
+     *
+     * @return Result<array<int, string>>
+     */
+    public function entryTitles(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT id, name FROM media_entries WHERE media_title_id = :media_title_id AND name IS NOT NULL AND name <> ''",
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+            'episode titles of a series',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $titles = [];
+        foreach ($rows->getValue() as $row) {
+            $titles[RowCast::int($row['id'] ?? null)] = RowCast::string($row['name'] ?? null);
+        }
+
+        return Result::successWithArray($titles, 'Episode titles read.', LogLevel::Debug);
     }
 
     /**
@@ -1384,9 +1410,17 @@ class EpisodeMapRepository
     private function saveTitle(EpisodeMapWrite $write): Result
     {
         return $this->runner->execute(
-            'UPDATE metadataprovider_titles SET episodes_fit = :fit, episodes_at_number = :at_number, episodes_at_another = :at_another,
-                    episodes_at_special = :at_special, episodes_without_match = :without_match, episodes_to_review = :to_review, newest_episode_fits = :newest_fits, episode_map_key = :map_key
-              WHERE id = :id AND COALESCE(episode_map_key, \'\') = :read_key',
+            // The row is written only while the map's key is the one read, so a merge that wrote it
+            // since keeps what it wrote. A provider row the map never counted has no row, read as ''.
+            'INSERT INTO metadataprovider_episode_map_titles (provider_title_id, episodes_fit, episodes_at_number, episodes_at_another,
+                    episodes_at_special, episodes_without_match, episodes_to_review, newest_episode_fits, episode_map_key)
+             SELECT p.id, :fit, :at_number, :at_another, :at_special, :without_match, :to_review, :newest_fits, :map_key
+               FROM metadataprovider_titles p
+              WHERE p.id = :id AND COALESCE((SELECT m.episode_map_key FROM metadataprovider_episode_map_titles m WHERE m.provider_title_id = p.id), \'\') = :read_key
+             ON CONFLICT (provider_title_id) DO UPDATE SET episodes_fit = excluded.episodes_fit, episodes_at_number = excluded.episodes_at_number,
+                    episodes_at_another = excluded.episodes_at_another, episodes_at_special = excluded.episodes_at_special,
+                    episodes_without_match = excluded.episodes_without_match, episodes_to_review = excluded.episodes_to_review,
+                    newest_episode_fits = excluded.newest_episode_fits, episode_map_key = excluded.episode_map_key',
             [
                 ':read_key'      => [$write->title->mapKey, SQLITE3_TEXT],
                 ':fit'           => [$write->fits() ? 1 : 0, SQLITE3_INTEGER],

@@ -25,7 +25,7 @@ namespace App\Core\Database\Schema;
  * A table that also sets `changed` counts only an update that gives one of those columns a new
  * value, because a sync writes every column of each row it reads again, most of them with the
  * value the row already holds. The memo keeps a value only while every column it read is
- * counted. A table that names `only` counts the writes to the rows of that condition alone, and a value
+ * counted. A table that names `only` counts the writes to the rows whose column, the first of `only`, holds one of the values after it, and a value
  * is kept only while it reads no other row of the table, see {@see readsOnlyCountedRows()}. A row starts at a random count, so a runtime.db made again holds counts no worker kept
  * a value under. A restored backup holds the counts of the day it was made, which the writes after
  * the restore would climb back through, so `App\Backup\RestoreSettlement` moves every count of the
@@ -47,12 +47,14 @@ final class TableChangeCounts
      * update moves the count only when it gives one of those columns a new value, and with `only`,
      * the one value of a column whose rows are counted.
      *
-     * @var array<string, array{columns: list<string>|null, inserts: bool, changed?: bool, only?: array{string, string}}>
+     * @var array<string, array{columns: list<string>|null, inserts: bool, changed?: bool, only?: non-empty-list<string>}>
      */
     public const array MAIN = [
         // Metadata Priority ranks the providers whose cast a title shows, and the People fields count
-        // that cast. No other setting is read by a kept value, so saving one drops nothing.
-        'app_settings' => ['columns' => ['setting_key', 'setting_value', 'deleted_at'], 'inserts' => true, 'changed' => true, 'only' => ['setting_key', 'metadata.source_precedence']],
+        // that cast. Its main order and the Year field's own order rank the providers whose year a
+        // title without one of its own shows. No other setting is read by a kept value, so saving one
+        // drops nothing. See V373EpisodeMapTitles.
+        'app_settings' => ['columns' => ['setting_key', 'setting_value', 'deleted_at'], 'inserts' => true, 'changed' => true, 'only' => ['setting_key', 'metadata.source_precedence', 'metadata.field_precedence']],
         // The source a person put first for a title decides whose cast the title shows.
         'media_title_metadata_choices' => ['columns' => ['media_title_id', 'first_source'], 'inserts' => true, 'changed' => true],
         // properties_json and updated_at change on a connection's every sync.
@@ -72,7 +74,10 @@ final class TableChangeCounts
         // refetch_due_by on every row it reads, and every other column with the value it holds,
         // so only a new value counts, and whether a title was fetched counts through `fetched` and
         // `episodes_fetched`.
-        'metadataprovider_titles' => ['columns' => ['id', 'media_title_id', 'connection_id', 'service', 'provider_id', 'match_kind', 'match_source', 'match_scheme', 'match_external_id', 'match_score', 'id_conflict', 'title', 'original_title', 'year', 'release_date', 'original_language', 'original_language_code', 'origin_countries_json', 'spoken_languages_json', 'status', 'duration', 'certification', 'genres_json', 'studio', 'rating_tmdb', 'tvdb_id', 'tmdb_id', 'imdb_id', 'failed_at', 'failure', 'created_at', 'episode_order', 'episode_order_name', 'episode_order_request', 'episode_order_source', 'episode_order_fell_back', 'episode_orders_json', 'episodes_failure', 'episodes_fit', 'poster_path', 'backdrop_path', 'artwork_flags', 'banner_path', 'episodes_at_number', 'episodes_at_another', 'episodes_without_match', 'episode_map_key', 'summary_id', 'tagline', 'asked_language', 'asked_country', 'own_key', 'episodes_asked_language', 'episodes_own_key', 'newest_episode_fits', 'collection', 'episodes_to_review', 'networks_json', 'vote_count', 'wikidata_id', 'eidr_id', 'season_count', 'series_kind', 'in_production', 'last_air_date', 'next_air_date', 'next_season_number', 'next_episode_number', 'production_countries_json', 'homepage', 'adult', 'softcore', 'collection_id', 'budget', 'box_office', 'box_office_us', 'video', 'default_order_kind', 'order_randomized', 'slug', 'airs_days_json', 'airs_time', 'fetched', 'episodes_fetched'], 'inserts' => false, 'changed' => true],
+        'metadataprovider_titles' => ['columns' => ['id', 'media_title_id', 'connection_id', 'service', 'provider_id', 'match_kind', 'match_source', 'match_scheme', 'match_external_id', 'match_score', 'id_conflict', 'title', 'original_title', 'year', 'release_date', 'original_language', 'original_language_code', 'origin_countries_json', 'spoken_languages_json', 'status', 'duration', 'certification', 'genres_json', 'studio', 'rating_tmdb', 'tvdb_id', 'tmdb_id', 'imdb_id', 'failed_at', 'failure', 'created_at', 'episode_order', 'episode_order_name', 'episode_order_request', 'episode_order_source', 'episode_order_fell_back', 'episode_orders_json', 'episodes_failure', 'poster_path', 'backdrop_path', 'artwork_flags', 'banner_path', 'summary_id', 'tagline', 'asked_language', 'asked_country', 'own_key', 'episodes_asked_language', 'episodes_own_key', 'collection', 'networks_json', 'vote_count', 'wikidata_id', 'eidr_id', 'season_count', 'series_kind', 'in_production', 'last_air_date', 'next_air_date', 'next_season_number', 'next_episode_number', 'production_countries_json', 'homepage', 'adult', 'softcore', 'collection_id', 'budget', 'box_office', 'box_office_us', 'video', 'default_order_kind', 'order_randomized', 'slug', 'airs_days_json', 'airs_time', 'fetched', 'episodes_fetched'], 'inserts' => false, 'changed' => true],
+        // What the episode map works out for each provider row, which a pass writes again only
+        // when its key changed, with values that may be the ones the row holds. See V373EpisodeMapTitles.
+        'metadataprovider_episode_map_titles' => ['columns' => ['provider_title_id', 'episodes_fit', 'episodes_at_number', 'episodes_at_another', 'episodes_at_special', 'episodes_without_match', 'episodes_to_review', 'newest_episode_fits', 'episode_map_key'], 'inserts' => true, 'changed' => true],
         'media_entries' => ['columns' => null, 'inserts' => false],
         'media_title_details' => ['columns' => null, 'inserts' => true],
         'mediaserver_entries' => ['columns' => null, 'inserts' => false],
@@ -159,7 +164,7 @@ final class TableChangeCounts
      * main database or, with `$schema` 'runtime', in runtime.db. Each can run again and changes
      * nothing then.
      *
-     * @param array<string, array{columns: list<string>|null, inserts: bool, changed?: bool, only?: array{string, string}}> $tables
+     * @param array<string, array{columns: list<string>|null, inserts: bool, changed?: bool, only?: non-empty-list<string>}> $tables
      * @return list<string>
      */
     public static function statements(array $tables, string $schema = 'main'): array
@@ -181,7 +186,7 @@ final class TableChangeCounts
                 ? implode(' OR ', array_map(static fn(string $column): string => 'old.' . $column . ' IS NOT new.' . $column, $columns))
                 : '';
             $only = static fn(string ...$rows): string => isset($watch['only'])
-                ? implode(' OR ', array_map(static fn(string $row): string => $row . '.' . $watch['only'][0] . " = '" . $watch['only'][1] . "'", $rows))
+                ? implode(' OR ', array_map(static fn(string $row): string => self::onlySql($row, $watch['only']), $rows))
                 : '';
             $when = static fn(string ...$conditions): string => array_filter($conditions) === [] ? '' : ' WHEN ' . (count(array_filter($conditions)) === 1
                 ? implode('', $conditions)
@@ -212,9 +217,28 @@ final class TableChangeCounts
         if ($only === null) {
             return true;
         }
-        $asked = substr_count($statement, $only[0] . " = '" . $only[1] . "'");
+        $asked = 0;
+        foreach (array_slice($only, 1) as $value) {
+            $asked += substr_count($statement, $only[0] . " = '" . $value . "'");
+        }
 
         return $asked > 0 && substr_count($statement, $table) === $asked && substr_count($statement, $only[0]) === $asked;
+    }
+
+    /**
+     * The condition that the row `$row`, `old` or `new`, is one `$only` counts: its column, the
+     * first of `$only`, holds one of the values after it. One value is compared with `=`, as the
+     * triggers of a table that counted one row were written.
+     *
+     * @param non-empty-list<string> $only
+     */
+    private static function onlySql(string $row, array $only): string
+    {
+        $values = array_slice($only, 1);
+
+        return count($values) === 1
+            ? $row . '.' . $only[0] . " = '" . $values[0] . "'"
+            : $row . '.' . $only[0] . " IN ('" . implode("', '", $values) . "')";
     }
 
     /**

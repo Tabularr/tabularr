@@ -177,7 +177,7 @@ These fields of the *Title* source need more than their name says:
 
 | Field | What it holds |
 |---|---|
-| *TVDB ID* and *TMDB ID* | The ID the provider's data is based on, once Sonarr's or Radarr's other IDs confirm it. A filter or a sort uses the ID the media manager has |
+| *TVDB ID* and *TMDB ID* | The ID the provider's data is based on, once Sonarr's or Radarr's other IDs confirm it. A title with no ID of its own shows the ID of the TVDB or TMDB match that a search by its name found. A filter or a sort uses the ID the media manager has |
 | *First Source* | The source that comes first for the title |
 | *Metadata Choices* | What was chosen for this title alone, such as its episode order |
 | *Metadata Sources* | The sources the title's details came from, the source that gave the most first, as the bottom right of the media panel names them. Its filter finds the titles a source gave anything to. Sonarr's details come from TVDB, Radarr's from TMDB, and Lidarr's from MusicBrainz, so the column names that source right after Sonarr, Radarr, or Lidarr, as the media panel does, and a filter on one of those sources also finds the titles whose details came from its media manager |
