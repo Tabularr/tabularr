@@ -202,7 +202,7 @@ final class MediaServerSyncPipelineTest extends TestCase
         self::assertSame([2], $adapter->locatedTitleIds);
         self::assertSame([], $adapter->targetedRemoteIds);
         self::assertSame([], $adapter->walked);
-        self::assertCount(1, array_filter($logger->entries, static fn(array $entry): bool => $entry['level'] === LogLevel::Info && $entry['message'] === 'plex_main: 1 title was not located at their folders, so no library was read.'));
+        self::assertCount(1, array_filter($logger->entries, static fn(array $entry): bool => $entry['level'] === LogLevel::Info && $entry['message'] === 'plex_main: 1 title was not located at its folder, so no library was read.'));
     }
 
     public function testAForcePassStillWalksANeverSyncedSeries(): void

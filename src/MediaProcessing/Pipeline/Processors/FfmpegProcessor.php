@@ -230,7 +230,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Track title update failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Track title update failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
         if ($unread !== null) {
@@ -291,7 +291,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Track language update failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Track language update failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
         if ($unread !== null) {
@@ -366,7 +366,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Track edit failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Track edit failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
         if ($unread !== null) {
@@ -497,7 +497,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('AAC 6-channel layout fix failed: ' . $execResult->getMessage());
+            return Result::commandFailure('AAC 6-channel layout fix failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
         if ($unread !== null) {
@@ -808,7 +808,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Trimming failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Trimming failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
 

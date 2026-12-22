@@ -572,6 +572,43 @@ final class TaskProgressReporterTest extends TestCase
         );
     }
 
+    /**
+     * A stop that ends the worker, as Cancel and a time limit send it, writes the tally the reporter
+     * holds and has not flushed yet, because the canceled sentence on the Task Dashboard is made from
+     * the job's counts, and a tally that waits for the next write would leave the files the run
+     * finished last uncounted. A tally a write carried already is not written again.
+     */
+    public function testAStopWritesTheTallyTheNextFlushWouldHaveWritten(): void
+    {
+        /** @var list<string> $written */
+        $written = [];
+        $jobRepository = self::createStub(TaskJobLifecycleRepository::class);
+        $jobRepository->method('updateProgress')->willReturnCallback(static function (int $jobId, string $status, int $percent, ?string $line, ?string $raw = null, ?string $stages = null, ?int $file = null, ?TaskRunSummary $counts = null) use (&$written): Result {
+            $written[] = 'progress ' . ($counts === null ? '-' : $counts->evaluated);
+
+            return Result::success();
+        });
+        $jobRepository->method('updateRunningCounts')->willReturnCallback(static function (int $jobId, TaskRunSummary $counts) use (&$written): Result {
+            $written[] = 'stop ' . $jobId . ' ' . $counts->evaluated . ' of ' . $counts->total;
+
+            return Result::success();
+        });
+        $stop = new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class));
+        $mercurePublisher = self::createStub(MercurePublisher::class);
+        $mercurePublisher->method('publishTaskEvent')->willReturn(Result::success());
+        $reporter = new TaskProgressReporter(new SettableMonotonicClock(), $jobRepository, $mercurePublisher, self::createStub(ResultHandler::class), 42, 'find-abnormal-episode-size', runStopWrites: $stop);
+
+        $reporter->setResultCounts(new TaskRunSummary(12, 4, 0, 0, 0));
+        $reporter->emit('running', 30, 'Checking file 5 of 12.');
+        $reporter->setResultCounts(new TaskRunSummary(12, 5, 0, 0, 0));
+        // Inside the cadence window, so this line is dropped and the tally of 5 waits.
+        $reporter->emit('running', 35, 'Checking file 6 of 12.');
+        $stop->writeNow();
+        $stop->writeNow();
+
+        self::assertSame(['progress 4', 'stop 42 5 of 12'], $written);
+    }
+
     public function testATaskWithoutStagesPublishesNoChecklistAndClearsNothing(): void
     {
         $sawStagesArg = 'unset';

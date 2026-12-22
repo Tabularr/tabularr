@@ -801,6 +801,51 @@ final class EditTracksTest extends TestCase
         self::assertSame('mkvmerge left out 1 subtitle track.', $outcome->reviewReason);
     }
 
+    /** An applier whose FFmpeg copy into a MOV refuses, because the copy would lose a language QuickTime's table does not hold. */
+    private function applierWhoseMovCopyRefuses(): TrackEditApplier
+    {
+        $refusal = Result::invalidArgumentFailure(\App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::sentence('the language code "fil"'), LogLevel::Info, \App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::NotHeld);
+        $ffmpeg = self::createStub(FfmpegProcessor::class);
+        $ffmpeg->method('applyTrackEdits')->willReturn(Result::commandFailure('Track edit failed: refused')->withCause($refusal));
+
+        return new TrackEditApplier(
+            self::createStub(MkvPropEditProcessor::class),
+            self::createStub(MkvMergeProcessor::class),
+            $ffmpeg,
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            self::trackRecorder(),
+            new TrackLanguageNormalizer(new LanguageUtils()),
+            new TrackSourceMatcher(new TrackLanguageNormalizer(new LanguageUtils())),
+        );
+    }
+
+    /**
+     * A MOV whose copy would lose a language QuickTime's table does not hold, on a track the edit
+     * leaves, is made an MKV with its edit while Convert Unsupported Videos to MKV is on.
+     */
+    public function testAMovWhoseCopyWouldLoseALanguageIsConvertedWithTheOptionOn(): void
+    {
+        $this->taskRunOptions->initialize([TrackEditConversion::OPTION => true]);
+        $file = $this->aviEdit('en', 'D:/m/x.mov');
+
+        $outcome = $this->task($this->applierWhoseMovCopyRefuses(), $this->converter(Result::successWithObject(new MkvConverted('out.mkv', 1, 1, '')), 1))->processItem($file)->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame([true, 'Converted MOV to MKV and edited the tracks'], [$outcome->changed, $outcome->report?->summary]);
+    }
+
+    /** With the option off, such a MOV is skipped with the reason, which names the language and the option. */
+    public function testAMovWhoseCopyWouldLoseALanguageIsSkippedWithTheOptionOff(): void
+    {
+        $file = $this->aviEdit('en', 'D:/m/x.mov');
+
+        $outcome = $this->task($this->applierWhoseMovCopyRefuses(), $this->converter(Result::commandFailure('never'), 0))->processItem($file)->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame([true, NameMark::fromStars('A MOV file cannot hold this edit, because it cannot hold the language code "fil". Turn on *Convert Unsupported Videos to MKV* to edit it')], [$outcome->isSkipped(), $outcome->report?->summary]);
+    }
+
     /** Off, the video is skipped and the reason names the option, and nothing is converted. */
     public function testAnUnsupportedVideoIsSkippedWithTheOptionOff(): void
     {

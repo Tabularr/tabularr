@@ -98,7 +98,7 @@ An HEVC episode from a release encoded with open GOPs.
 |---|---|
 | *Skips* | 3 stream skips found, 30.0 s in all, over the limit of 0 |
 
-Below it, "First skip at 0:04:21", "Keyframes: 512", "Stream skip limit: 0", and the three skips, such as "0:04:21 for 10.0 s".
+Below it, "First skip at 0:04:21", and the three skips, such as "0:04:21 for 10.0 s".
 
 An HEVC episode encoded with closed GOPs.
 

@@ -24,6 +24,9 @@ final class FakeFileRecords implements MediaManagerFileRecords
     /** Why it does not answer, or '' while it does. */
     public string $silent = '';
 
+    /** @var list<int> The records that are on no episode, as Sonarr keeps a file's record after its episode went to another file. */
+    public array $onNothing = [];
+
     /**
      * @param array<string, int> $records The record's ID of each path, which is also its episode's ID and its group.
      * @param bool $changesTogether Whether it answers as Lidarr does for an album.
@@ -47,7 +50,7 @@ final class FakeFileRecords implements MediaManagerFileRecords
         $paths = [];
         foreach ($this->records as $path => $id) {
             $key = \App\Core\Utils\PathNormalizer::onDiskKey($path);
-            $byPath[$key] = [new ManagedFileRecord($id, [$id], new FileRecordDetails(releaseGroup: 'G' . $id))];
+            $byPath[$key] = [new ManagedFileRecord($id, in_array($id, $this->onNothing, true) ? [] : [$id], new FileRecordDetails(releaseGroup: 'G' . $id))];
             $paths[$key] = $path;
         }
 

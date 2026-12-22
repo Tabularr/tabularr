@@ -118,11 +118,7 @@ class ConnectionFirstFill implements ConnectionServingSave
         $queued = [];
         foreach ($libraryIdsByUpdate as $type => $libraryIds) {
             $gates = $type === '' ? ScanGates::forcePopulateServarr() : ScanGates::forcePopulateMediaServer((string) $type);
-            $this->logger->info(sprintf(
-                'A connection started serving %s, so %s is queued over them.',
-                CountFormatter::withNoun(count($libraryIds), 'library', 'libraries'),
-                LogText::name($gates->presetName()),
-            ), LogCategory::forClass(self::class));
+            $this->logger->info(self::queuedLine(count($libraryIds), $gates->presetName()), LogCategory::forClass(self::class));
             $launched = $this->libraryScanService->launchForLibraries($libraryIds, $gates, null, 'auto')
                 ->log($this->resultHandler, __METHOD__);
             if ($launched->isSuccess()) {
@@ -131,5 +127,16 @@ class ConnectionFirstFill implements ConnectionServingSave
         }
 
         return $queued;
+    }
+
+    /** The line of the libraries a connection started serving, which a scan is queued over. */
+    private static function queuedLine(int $libraries, string $scan): string
+    {
+        return sprintf(
+            'A connection started serving %s, so %s is queued over %s.',
+            CountFormatter::withNoun($libraries, 'library', 'libraries'),
+            LogText::name($scan),
+            CountFormatter::noun($libraries, 'it', 'them'),
+        );
     }
 }

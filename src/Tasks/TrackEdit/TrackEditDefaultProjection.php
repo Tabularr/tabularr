@@ -31,7 +31,7 @@ final class TrackEditDefaultProjection
 
     /**
      * What the edit writes into each kept track, in the kept order: its kind, the language it sets,
-     * or an empty string for a language it leaves, and each flag {@see MovTrackLimits::FLAGS} names
+     * or an empty string for a language it leaves, and each flag {@see MovTrackLimits::projectedFlags()} names
      * that it sets on or off, or null for one it leaves.
      *
      * A track the edit leaves keeps what the file holds, which the copy keeps as far as
@@ -45,7 +45,7 @@ final class TrackEditDefaultProjection
         $written = [];
         foreach ($entry->tracks as $spec) {
             $flags = [];
-            foreach (array_keys(MovTrackLimits::FLAGS) as $flag) {
+            foreach (MovTrackLimits::projectedFlags() as $flag) {
                 $flags[$flag] = ($spec->flags[$flag] ?? TrackFlagEdit::Leave)->value();
             }
             $written[] = ['kind' => $spec->streamKind->value, 'language' => $spec->languageEdit ?? '', 'flags' => $flags];

@@ -26,7 +26,7 @@ const LOCAL_TITLES = {
     last_audio_removed: "No audio track",
     invalid_plan: "Invalid track order",
     mp4_defaults_cleared: "MP4 defaults cleared",
-    mov_cannot_hold: "MOV cannot hold the edit",
+    mov_cannot_hold: "Format cannot hold the edit",
     preset_all_skipped: "Every file skipped",
     checks_unavailable: "Issue checks unavailable",
 };

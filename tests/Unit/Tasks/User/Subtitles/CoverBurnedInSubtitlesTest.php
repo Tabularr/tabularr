@@ -204,6 +204,23 @@ final class CoverBurnedInSubtitlesTest extends TestCase
         self::assertGreaterThan(0, $installed);
     }
 
+    /** A row says how many cues the cover holds and, as news, that it replaced an earlier cover, and no plain count of the gaps it closed. */
+    public function testTheRowSaysOnlyWhatIsNews(): void
+    {
+        $report = new \ReflectionMethod(CoverBurnedInSubtitles::class, 'report');
+        $task = (new \ReflectionClass(CoverBurnedInSubtitles::class))->newInstanceWithoutConstructor();
+
+        $closed = $report->invoke($task, 3, [1, 2], false, false);
+        $replaced = $report->invoke($task, 3, [1], true, false);
+
+        self::assertInstanceOf(\App\Tasks\Batch\Results\FileReport::class, $closed);
+        self::assertInstanceOf(\App\Tasks\Batch\Results\FileReport::class, $replaced);
+        self::assertSame([['Covered 3 cues', []], ['Covered 3 cues', ['Replaced the earlier cover']]], [
+            [$closed->summary, array_column($closed->details, 'text')],
+            [$replaced->summary, array_column($replaced->details, 'text')],
+        ]);
+    }
+
     public function testAnEarlierCoverGoesToTheTrashAndAnUnchangedOneStays(): void
     {
         $earlier = (new CoverAssWriter())->write([new CoverEvent(0, 1_000, 'earlier')], new CoverBoxStyle(bottomMargin: 40))->getValue();
@@ -214,7 +231,7 @@ final class CoverBurnedInSubtitlesTest extends TestCase
         $second = $this->covered($this->task()->processItem(new TaskRunFile($this->dir . '/Episode.en.srt')));
 
         self::assertTrue($first->changed);
-        self::assertSame('Replaced the earlier cover', $first->report?->details[1]->text ?? null);
+        self::assertSame('Replaced the earlier cover', $first->report?->details[0]->text ?? null);
         self::assertSame($earlier, file_get_contents($this->dir . '/trash/Episode.en.ass'));
         self::assertFalse($second->changed, 'An unchanged cover is not written again.');
         self::assertSame('The cover is up to date', $second->report?->summary);

@@ -7,13 +7,16 @@ namespace App\MediaServer\WatchHistory;
 use App\Core\Utils\Cast;
 
 /**
- * What a restore did, counted by account.
+ * What a restore did, counted by account. Each mark is one of the kinds, and `unseen` holds the
+ * marks a canceled run wrote and did not see the server show yet, see
+ * {@see WatchRestoreLine::NOT_SEEN_YET}. `written` counts apart from the kinds the marks the server
+ * was given and answered, whatever became of them after.
  *
- * @phpstan-type Counts array{name: string, same: int, changed: int, played_since: int, already_more: int, outside: int, not_found: int, failed: int}
+ * @phpstan-type Counts array{name: string, same: int, changed: int, played_since: int, already_more: int, outside: int, not_found: int, failed: int, unseen: int, written: int}
  */
 final class WatchRestoreReport
 {
-    private const array KINDS = ['same', 'changed', 'played_since', 'already_more', 'outside', 'not_found', 'failed'];
+    private const array KINDS = ['same', 'changed', 'played_since', 'already_more', 'outside', 'not_found', 'failed', 'unseen', 'written'];
 
     /** @var array<array-key, Counts> by account id */
     private array $counts = [];
@@ -23,14 +26,16 @@ final class WatchRestoreReport
 
     public function begin(string $accountId, string $name): void
     {
-        $this->counts[$accountId] ??= ['name' => $name, 'same' => 0, 'changed' => 0, 'played_since' => 0, 'already_more' => 0, 'outside' => 0, 'not_found' => 0, 'failed' => 0];
+        $this->counts[$accountId] ??= ['name' => $name, 'same' => 0, 'changed' => 0, 'played_since' => 0, 'already_more' => 0, 'outside' => 0, 'not_found' => 0, 'failed' => 0, 'unseen' => 0, 'written' => 0];
     }
 
     public function add(WatchRestoreLine $line): void
     {
         $this->begin($line->accountId, $line->account);
-        $this->counts[$line->accountId][match (true) {
+        $counts = $this->counts[$line->accountId];
+        $counts[match (true) {
             $line->action === null                              => 'not_found',
+            $line->problem === WatchRestoreLine::NOT_SEEN_YET   => 'unseen',
             $line->problem !== ''                               => 'failed',
             $line->action === WatchRestoreAction::Same          => 'same',
             $line->action === WatchRestoreAction::PlayedSince   => 'played_since',
@@ -38,6 +43,8 @@ final class WatchRestoreReport
             $line->action === WatchRestoreAction::OutsideTheSave => 'outside',
             $line->action === WatchRestoreAction::Change        => 'changed',
         }]++;
+        $counts['written'] += $line->written ? 1 : 0;
+        $this->counts[$line->accountId] = $counts;
     }
 
     public function addUnread(UnreadWatchAccount $account): void
@@ -107,7 +114,7 @@ final class WatchRestoreReport
         return $report;
     }
 
-    /** @param 'same'|'changed'|'played_since'|'already_more'|'outside'|'not_found'|'failed' $what */
+    /** @param 'same'|'changed'|'played_since'|'already_more'|'outside'|'not_found'|'failed'|'unseen'|'written' $what */
     public function total(string $what): int
     {
         return array_sum(array_column($this->counts, $what));

@@ -711,6 +711,50 @@ All notable changes to this project are documented here. The format follows
   of subtitles give Tesseract its batches side by side, as many as the number of tasks that may run
   at once allows. On a lab guest with 4 cores the 2,399 cues of one PGS track took 19 seconds rather
   than 62, with the same text for every cue.
+- **Tasks — Remove .plexmatch Files is labeled Removes files.** In *Run Task*, its label read "Adds
+  files", whose tooltip says the task writes new files, though it deletes the `.plexmatch` files that
+  Tabularr wrote. It now reads "Removes files", with the tooltip "Deletes files that Tabularr wrote and
+  leaves the videos as they are."
+- **Library — Write .plexmatch Files writes the file of a series Tabularr has not read yet.** When Sonarr
+  imports a series that no library scan has read, the run that the import trigger starts first reads
+  what a library scan reads for it, its row in Sonarr, its match in TMDB and TVDB, and the episode
+  orders TMDB offers, so that run writes the `.plexmatch` file before Plex adds the series, rather than
+  skipping it until a run after the next scan.
+- **Tasks — The monitor of Restore Watch History lists the marks it could not restore.** Below the counts,
+  *Marks Not Restored* lists each mark the server did not keep, with its episode, its account, and why,
+  so you can see which episodes to look at. The step's count says how many marks the run went through,
+  where it showed where its last batch began, such as 0 / 2 for a run that finished.
+
+- **UI — The Delete dialog's Dry Run is a button of its own.** The dialog that Move to Trash and
+  Delete Title open has a Dry Run button beside the red button that trashes or deletes, as Set
+  Episode Order and Restore Watch History have, so the red button always runs for real and Dry Run
+  always lists what would go to the trash and changes nothing. The Dry Run checkbox among the
+  choices is gone, and Edit Options on such a dry run opens the dialog on its choices.
+- **UI — A message or a status box at the top or the bottom of a card stands as far from the card's
+  edge as from its sides.** The install message of Tool Status on Settings, Media Tools sat against
+  the card's top border, and the results on Updates, Storage, Database, and Backups each kept a
+  different gap. Every such box now keeps the same room, and the settings rows do not move.
+- **Tasks — Edit Tracks treats the Original flag as no MP4, M4V, or MOV keeps it.** An edit that
+  turns the Original flag on in such a file makes an MKV while Convert Unsupported Videos to MKV is
+  on, and skips the file with the reason while it is off, because FFmpeg writes no Original flag
+  into those formats, so the run used to report a change the file did not keep. The track editor
+  says so as soon as you check the flag.
+- **Tasks — A copy of a MOV that would lose a track's language skips the file with the reason.** A
+  MOV that another program wrote can hold a language that QuickTime's own list does not have, such
+  as Filipino as `fil`, and every task that writes a MOV again with FFmpeg wrote that track with no
+  language. Such a task now skips the file with "A MOV file cannot hold the language code "fil".
+  Convert this video to MKV first", and Edit Tracks makes an MKV, which keeps the language, while
+  Convert Unsupported Videos to MKV is on.
+- **Tasks — A task's row in the Task Monitor says only what is news.** Check Keyframe Gaps and Check
+  Browser Stream Skips no longer repeat their limit, which the row's own line says, or count the
+  video's keyframes; Find Audio Start Offsets and Find Video Start Offsets no longer repeat the
+  minimum; Upload Files and Upload Subtitles say "Uploaded" without the file name the row already
+  shows; and Rebuild Frame Count Metadata, Cover Burned-in Subtitles, and Remove Empty Title Folders
+  leave out a plain count or a line their summary already says.
+- **Tasks — Only Edit Tracks puts the sentence about Convert Unsupported Videos to MKV in a run's
+  log.** Mark Commentary Tracks and Set Languages of Undetermined Audio Tracks, which have no such
+  option, say why they skip a file in their own words, and the sentence that names the option goes
+  to the debug level there.
 - **UI — The Task Monitor gives a finder's related files a tab of their own.** A finder that lists
   files beside what it found, such as the Changed files of Check Files Against Checksums or the
   Season peer files of Find Abnormal Episode Size, counts them under a tab named by that word
@@ -1606,6 +1650,40 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — A run that restores watch history series by series waits once for a server that keeps
+  no mark.** Write .plexmatch Files, Remove .plexmatch Files, Set Episode Order in Media Servers, and
+  Restore Watch History After Renames put the marks of each series back on their own, and each waited up
+  to a minute for a server that never kept the marks, about 100 minutes for 100 series. Once a run has
+  waited the whole minute on a server, its later series read their marks once more without the wait. A
+  server that takes marks late is still waited for.
+- **Tasks — A canceled Restore Watch History says what it wrote.** A restore you cancel while it waits for
+  the marks it wrote to show on the server now ends with a line such as "Canceled after 4 marks were
+  written. 4 were not seen on the server yet." on its row and in its monitor, where it kept its last
+  progress line. Read Missing MediaInfo, Read Detailed MediaInfo, Rebuild Episode Matches, and Rebuild File
+  Added Dates keep the closing line they end a canceled run with too.
+- **Connections — A joined file keeps the record of the part Sonarr shows.** Join Video Parts gave the
+  joined file the record of the first part Sonarr held any record of, so when you had imported a later
+  part for the episode, Sonarr's record of the earlier part, which is on no episode, won and the release
+  group and quality you set were lost. The joined file now takes the record of the part Sonarr shows on
+  the episode.
+
+- **Tasks — A canceled run's line on the Task Dashboard counts every file the run finished.** A run
+  stopped by Cancel, by its time limit, or by a stop it read without the signal could read
+  "Canceled after 4 files were checked." while its log and the Task Monitor said 5, because the line
+  counted the files of the run's last progress write. The run now writes its final count first.
+- **Tasks — The command that deletes Tabularr's data after a Linux removal can run again.** The
+  command that the removal of the .deb, the .rpm, or the Arch package prints deleted its own copy
+  on its first run, even when it left files you put in the data folder, so running it again after
+  you moved them out said "No such file or directory". It now stays until the data folder is gone.
+- **UI — Edit Tracks keeps checking a file while a track's language is one Tabularr does not know.**
+  A language such as "frzu" made the dialog say its issue checks were unavailable. The dialog now
+  names the unknown language as a problem of that track and keeps its other checks.
+- **Tasks — Find Unrecorded Trash Files records or deletes at least one file before its time limit
+  stops it.** A run whose time limit passed while it looked through a large trash stopped before its
+  first file at every run, so a limit shorter than that look recorded nothing.
+- **Diagnostics — A log line that refers back to a count of 1 reads in the singular.** Lines such as
+  "1 changed file waits on a library ..., so they are not read" now say "it", "its", and "this" for
+  a count of 1, as their verbs already did.
 - **Tasks — A move of whole folders no longer holds its plan whole, so its memory stays the same
   whatever the number of files.** The Move to Folder dialog built the plan of a move of whole folders
   in the request, so a move of 200,000 videos and 20,000 subtitles ran out of memory before it

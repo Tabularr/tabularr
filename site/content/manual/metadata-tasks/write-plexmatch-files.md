@@ -75,7 +75,7 @@ In [the task monitor](/manual/tasks/task-monitor) of a finished run, the view bu
 
 ### After an import
 
-A new episode has no line until the task runs again. To have that happen by itself, add a trigger under {page:Settings.Triggers} that runs this task when Sonarr imports a file. A new series gets its file in that run too, before Plex lists it, so Plex places every episode by its line when it adds the series. The task matches the new file before it plans the lines, by the episode Sonarr has it on once Sonarr lists the file, and until then by the episode's title in the file name and by what TMDB and Sonarr said of it before. Where that is not enough, the line comes with the next run after a library scan. Plex may show the new episode wrong for a moment, until the scan of the series folder that the task asks for.
+A new episode has no line until the task runs again. To have that happen by itself, add a trigger under {page:Settings.Triggers} that runs this task when Sonarr imports a file. A new series gets its file in that run too, before Plex lists it, so Plex places every episode by its line when it adds the series. For a series that Tabularr has not read yet either, the run first reads what a library scan reads for it: its row in Sonarr, its match in TMDB and TVDB, and the episode orders TMDB offers for it. The task matches the new file before it plans the lines, by the episode Sonarr has it on once Sonarr lists the file, and until then by the episode's title in the file name and by what TMDB and Sonarr said of it before. Where that is not enough, the line comes with the next run after a library scan. Plex may show the new episode wrong for a moment, until the scan of the series folder that the task asks for.
 
 ### After a rename
 

@@ -29,6 +29,8 @@ use Tests\Support\Tasks\CliSignalFunctions;
 final class BatchProgressBridgeCallbacksTest extends TestCase
 {
     private BatchProgressBridge $bridge;
+
+    private \App\Tasks\Batch\Progress\RunStopWrites $stopWrites;
     private int $outputLevel;
     /** @var array<string, list<mixed>> */
     private array $observed = [];
@@ -37,11 +39,11 @@ final class BatchProgressBridgeCallbacksTest extends TestCase
     protected function setUp(): void
     {
         $this->outputLevel = ob_get_level();
-        $this->observed = ['progress' => [], 'events' => [], 'statuses' => [], 'batches' => [], 'counts' => [], 'seeded' => [], 'discovered' => []];
+        $this->observed = ['progress' => [], 'events' => [], 'statuses' => [], 'batches' => [], 'counts' => [], 'seeded' => [], 'discovered' => [], 'stopCounts' => []];
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
         $repo = self::createStub(TaskJobLifecycleRepository::class);
-        foreach (['updateProgress' => 'progress', 'updateDiscoveryCounts' => 'counts', 'seedJobFiles' => 'seeded'] as $method => $key) {
+        foreach (['updateProgress' => 'progress', 'updateDiscoveryCounts' => 'counts', 'seedJobFiles' => 'seeded', 'updateRunningCounts' => 'stopCounts'] as $method => $key) {
             $repo->method($method)->willReturnCallback(function (...$args) use ($key): Result {
                 $this->observed[$key][] = $key === 'progress' ? array_slice($args, 0, 4) : $args;
                 return Result::successWithInt(1);
@@ -63,7 +65,7 @@ final class BatchProgressBridgeCallbacksTest extends TestCase
         }
         $files = self::createStub(TaskJobRepository::class);
         $files->method('getMediaFileRowsByPaths')->willReturn(Result::successWithArray(['/m/a.mkv' => ['id' => 101]]));
-        $this->bridge = new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), $repo, $publisher, $logger, $handler, new DiscoveredFilesRecorder($files, $repo, $publisher, $logger, $handler), new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class)));
+        $this->bridge = new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), $repo, $publisher, $logger, $handler, new DiscoveredFilesRecorder($files, $repo, $publisher, $logger, $handler), $this->stopWrites = new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class)));
     }
 
     /** Releases every output buffer the registered bridge owns. */
@@ -200,6 +202,28 @@ final class BatchProgressBridgeCallbacksTest extends TestCase
             $published[1][TaskProgressEvent::RESULT_COUNTS] ?? null,
             'cli-result-counts',
         );
+    }
+
+    /**
+     * A stop on the command line, Ctrl+C or the signal Cancel sends, writes the tally the next
+     * progress write would have carried before it marks the run canceled, because the canceled
+     * sentence on the Task Dashboard is made from the job's counts. A tally a write carried
+     * already is not written again.
+     */
+    public function testAStopWritesTheTallyNoProgressWriteCarriedYet(): void
+    {
+        $this->bridge->register(42, 'test-task', ['/m']);
+        $this->bridge->onResultCounts(new TaskRunSummary(12, 4, 0, 0, 0));
+        $this->bridge->onFileProgress('/m/a.mkv', 4, 12);
+        $this->stopWrites->writeNow();
+        $carried = count($this->observed['stopCounts']);
+        $this->bridge->onResultCounts(new TaskRunSummary(12, 5, 0, 0, 0));
+        $this->stopWrites->writeNow();
+
+        $stopCounts = $this->observed['stopCounts'];
+        $first = is_array($stopCounts[0] ?? null) ? $stopCounts[0] : [];
+        $last = $first[1] ?? null;
+        self::assertSame([0, 1, 42, 5], [$carried, count($stopCounts), $first[0] ?? null, $last instanceof TaskRunSummary ? $last->evaluated : null]);
     }
 
     /** An expired interval emits again and registration starts a fresh interval. */

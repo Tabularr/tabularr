@@ -281,11 +281,7 @@ class MediaServerOwedReads
             }
         }
         if ($unread !== $batch->unreadLibraryRows) {
-            $this->logger->verbose(sprintf(
-                '%s %s on a library a media server has scanned since, but its change feed named none of their titles, so they are not read and the scan counts toward their end.',
-                CountFormatter::withNoun(count($unread) - count($batch->unreadLibraryRows), 'changed file', 'changed files'),
-                count($unread) - count($batch->unreadLibraryRows) === 1 ? 'waits' : 'wait',
-            ), LogCategory::forClass(self::class));
+            $this->logger->verbose(self::unnamedLine(count($unread) - count($batch->unreadLibraryRows)), LogCategory::forClass(self::class));
         }
 
         return new MediaServerOwedReadBatch($batch->rows, $paths, $batch->readAt === '' ? DbClock::now() : $batch->readAt, $libraryRows, $held, $unread);
@@ -525,13 +521,7 @@ class MediaServerOwedReads
                     static fn(array $file): bool => $held->holds($file['file_path']),
                 ));
                 if (count($covered) < $inBound) {
-                    $this->logger->debug(sprintf(
-                        '%s: %d of %s %s outside its library folders, so no read waits on them.',
-                        LogText::name($server['label']),
-                        $inBound - count($covered),
-                        CountFormatter::withNoun($inBound, 'changed file', 'changed files'),
-                        $inBound - count($covered) === 1 ? 'lies' : 'lie',
-                    ), LogCategory::forClass(self::class));
+                    $this->logger->debug(self::outsideLine($server['label'], $inBound - count($covered), $inBound), LogCategory::forClass(self::class));
                 }
             }
             if ($covered === []) {
@@ -548,12 +538,7 @@ class MediaServerOwedReads
         }
 
         if ($written > 0) {
-            $this->logger->verbose(sprintf(
-                '%s not listed by a media server yet, %s in all; their titles are read again from %s.',
-                CountFormatter::withNoun(count($fileIds), 'changed file', 'changed files'),
-                CountFormatter::withNoun($written, 'read', 'reads'),
-                $firstReadAt,
-            ), LogCategory::forClass(self::class));
+            $this->logger->verbose(self::notListedLine(count($fileIds), $written, $firstReadAt), LogCategory::forClass(self::class));
         }
 
         return $written;
@@ -719,15 +704,7 @@ class MediaServerOwedReads
             $answered = $stillAnswered;
         }
         if ($answered !== [] || $late !== [] || $moved > 0 || $undecided !== []) {
-            $this->logger->debug(sprintf(
-                '%s: %s %s in a library this scan filled for the first time and the server has scanned, so no read waits on them; %s newer than that scan wait, %s of titles the server holds at another folder wait, and %s wait for a library state the server did not give.',
-                LogText::name($server['label']),
-                CountFormatter::withNoun(count($answered), 'changed file', 'changed files'),
-                count($answered) === 1 ? 'lies' : 'lie',
-                CountFormatter::format(count($late)),
-                CountFormatter::format($moved),
-                CountFormatter::format(count($undecided)),
-            ), LogCategory::forClass(self::class));
+            $this->logger->debug(self::firstFillLine($server['label'], count($answered), count($late), $moved, count($undecided)), LogCategory::forClass(self::class));
         }
 
         return ['kept' => $kept, 'undecided' => $undecided, 'answered' => $answered, 'late' => $late];
@@ -962,18 +939,11 @@ class MediaServerOwedReads
         }
         if ($firstFillAnswered !== []) {
             $this->endAnswered($firstFillAnswered);
-            $this->logger->verbose(sprintf(
-                'Ended %s of a first fill, because the server scanned the library after those files arrived and did not list them.',
-                CountFormatter::withNoun(count($firstFillAnswered), 'media-server read', 'media-server reads'),
-            ), LogCategory::forClass(self::class));
+            $this->logger->verbose(self::endedFirstFillLine(count($firstFillAnswered)), LogCategory::forClass(self::class));
         }
         $this->endAged($aged, $services);
         if ($moved !== []) {
-            $this->logger->verbose(sprintf(
-                '%s %s on a library a media server has scanned or changed since, so their titles are read again.',
-                CountFormatter::withNoun(count($moved), 'changed file', 'changed files'),
-                count($moved) === 1 ? 'waits' : 'wait',
-            ), LogCategory::forClass(self::class));
+            $this->logger->verbose(self::movedLine(count($moved)), LogCategory::forClass(self::class));
         }
 
         return [$moved, $held];
@@ -1508,5 +1478,80 @@ class MediaServerOwedReads
         $read = $this->libraryPathCache->getAll()->log($this->resultHandler, $origin);
 
         return $read->isFailure() ? null : MediaServerPathPolicy::fromLibraryPathRows($read->getValue());
+    }
+
+    /** The line of the changed files on a scanned library whose titles the server's change feed did not name. */
+    private static function unnamedLine(int $files): string
+    {
+        return sprintf(
+            '%s %s on a library a media server has scanned since, but the server\'s change feed %s.',
+            CountFormatter::withNoun($files, 'changed file', 'changed files'),
+            $files === 1 ? 'waits' : 'wait',
+            CountFormatter::noun($files, 'did not name its title, so it is not read and the scan counts toward its end', 'named none of their titles, so they are not read and the scan counts toward their end'),
+        );
+    }
+
+    /** The line of the changed files of a server that lie outside its library folders. */
+    private static function outsideLine(string $server, int $outside, int $inBound): string
+    {
+        return sprintf(
+            '%s: %d of %s %s outside its library folders, so no read waits on %s.',
+            LogText::name($server),
+            $outside,
+            CountFormatter::withNoun($inBound, 'changed file', 'changed files'),
+            $outside === 1 ? 'lies' : 'lie',
+            CountFormatter::noun($outside, 'it', 'them'),
+        );
+    }
+
+    /** The line of the changed files not listed by a server yet, whose titles are read again. */
+    private static function notListedLine(int $files, int $reads, string $from): string
+    {
+        return sprintf(
+            '%s not listed by a media server yet, %s in all; %s read again from %s.',
+            CountFormatter::withNoun($files, 'changed file', 'changed files'),
+            CountFormatter::withNoun($reads, 'read', 'reads'),
+            CountFormatter::noun($files, 'its title is', 'their titles are'),
+            $from,
+        );
+    }
+
+    /** The line of what a server's first scan of a library answered of the changed files that wait on it. */
+    private static function firstFillLine(string $server, int $answered, int $late, int $moved, int $undecided): string
+    {
+        return sprintf(
+            '%s: %s %s in a library this scan filled for the first time and the server has scanned, so no read waits on %s; %s newer than that scan %s, %s of titles the server holds at another folder %s, and %s %s for a library state the server did not give.',
+            LogText::name($server),
+            CountFormatter::withNoun($answered, 'changed file', 'changed files'),
+            $answered === 1 ? 'lies' : 'lie',
+            CountFormatter::noun($answered, 'it', 'them'),
+            CountFormatter::format($late),
+            $late === 1 ? 'waits' : 'wait',
+            CountFormatter::format($moved),
+            $moved === 1 ? 'waits' : 'wait',
+            CountFormatter::format($undecided),
+            $undecided === 1 ? 'waits' : 'wait',
+        );
+    }
+
+    /** The line of the reads of a first fill that ended, because the server scanned the library and did not list their files. */
+    private static function endedFirstFillLine(int $reads): string
+    {
+        return sprintf(
+            'Ended %s of a first fill, because the server scanned the library after %s.',
+            CountFormatter::withNoun($reads, 'media-server read', 'media-server reads'),
+            CountFormatter::noun($reads, 'its file arrived and did not list it', 'their files arrived and did not list them'),
+        );
+    }
+
+    /** The line of the changed files on a library a server scanned or changed since, whose titles are read again. */
+    private static function movedLine(int $files): string
+    {
+        return sprintf(
+            '%s %s on a library a media server has scanned or changed since, so %s read again.',
+            CountFormatter::withNoun($files, 'changed file', 'changed files'),
+            $files === 1 ? 'waits' : 'wait',
+            CountFormatter::noun($files, 'its title is', 'their titles are'),
+        );
     }
 }

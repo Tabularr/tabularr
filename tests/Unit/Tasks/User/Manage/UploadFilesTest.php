@@ -743,9 +743,9 @@ final class UploadFilesTest extends TestCase
         self::assertTrue($outcome->changed);
         self::assertFalse($outcome->wouldChange);
         self::assertFalse($outcome->matched);
-        self::assertSame('Uploaded ' . $name, $outcome->report?->summary);
+        self::assertSame('Uploaded', $outcome->report?->summary, 'The row names the file.');
         if ($case !== 'new') {
-            self::assertSame($case === 'replace' ? 'Replaced a.srt' : 'Kept both', $outcome->report->details[0]->text);
+            self::assertSame($case === 'replace' ? 'Replaced the file that was there' : 'Kept both', $outcome->report->details[0]->text);
         }
     }
 

@@ -7,6 +7,7 @@ namespace App\Tasks\Execution\Support;
 use App\Core\Events\EventFlusher;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 
 class TaskProgressReporterFactory
@@ -17,6 +18,7 @@ class TaskProgressReporterFactory
         private readonly MercurePublisher           $mercurePublisher,
         private readonly ResultHandler              $resultHandler,
         private readonly EventFlusher               $eventFlusher,
+        private readonly RunStopWrites              $runStopWrites,
     ) {}
 
     public function create(int $jobId, string $taskKey, ?int $mediaFileId = null): TaskProgressReporter
@@ -30,6 +32,7 @@ class TaskProgressReporterFactory
             $taskKey,
             $mediaFileId,
             $this->eventFlusher,
+            $this->runStopWrites,
         );
     }
 }

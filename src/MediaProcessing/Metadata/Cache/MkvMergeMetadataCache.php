@@ -349,11 +349,7 @@ class MkvMergeMetadataCache implements DatabaseInterface
         }
 
         if ($skippedUnreachable > 0) {
-            $this->logger->warning(sprintf(
-                "Kept %s in metadata cache '%s' because their parent folder is unreachable. The drive may be offline. These rows are not pruned.",
-                CountFormatter::withNoun($skippedUnreachable, 'row', 'rows'),
-                LogText::name($this->tableName),
-            ), LogCategory::forClass(self::class));
+            $this->logger->warning(self::keptLine($skippedUnreachable, $this->tableName), LogCategory::forClass(self::class));
         }
         $this->logger->debug(sprintf(
             "Pruned %s from metadata cache '%s'. This regenerable cache is separate from the media_files table.",
@@ -399,5 +395,17 @@ class MkvMergeMetadataCache implements DatabaseInterface
     private function executeWithRetry(SqliteStatement $stmt, string $context): SqliteResultSet|false
     {
         return $this->sqliteStatementRunner->executeWrite($stmt, 'MkvMergeMetadataCache ' . $this->tableName . ' ' . $context);
+    }
+
+    /** The warning of the cache rows kept because their parent folder cannot be reached. */
+    private static function keptLine(int $rows, string $table): string
+    {
+        return sprintf(
+            "Kept %s in metadata cache '%s' because %s parent folder is unreachable. The drive may be offline. %s not pruned.",
+            CountFormatter::withNoun($rows, 'row', 'rows'),
+            LogText::name($table),
+            CountFormatter::noun($rows, 'its', 'their'),
+            CountFormatter::noun($rows, 'This row is', 'These rows are'),
+        );
     }
 }

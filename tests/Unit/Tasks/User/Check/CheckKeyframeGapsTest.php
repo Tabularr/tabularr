@@ -43,10 +43,10 @@ final class CheckKeyframeGapsTest extends TestCase
         self::assertTrue($outcome->matched);
         self::assertSame('Longest keyframe gap 10.4 s, over 5.0 s', $outcome->report?->summary);
         self::assertSame(
-            ['Longest gap starts at 0:06', 'Keyframes: 3', 'Keyframe gap limit: 5.0 s'],
+            ['Longest gap starts at 0:06'],
             $this->texts($outcome->report),
         );
-        $tags = $outcome->report->details[3] ?? null;
+        $tags = $outcome->report->details[1] ?? null;
         self::assertNotNull($tags);
         self::assertSame('Long gaps', $tags->label);
         self::assertSame(FileReportTagTone::Found, $tags->tone);
@@ -58,7 +58,7 @@ final class CheckKeyframeGapsTest extends TestCase
         $outcome = $this->outcome($this->runTask(self::file(), ['max_gap_seconds' => 8]));
 
         self::assertTrue($outcome->matched);
-        self::assertSame([['text' => '1 gap over 8.0 s', 'title' => '']], $outcome->report?->details[3]->items);
+        self::assertSame([['text' => '1 gap over 8.0 s', 'title' => '']], $outcome->report?->details[1]->items);
     }
 
     public function testAGapEqualToTheLimitIsWithinIt(): void
@@ -77,7 +77,7 @@ final class CheckKeyframeGapsTest extends TestCase
         self::assertFalse($outcome->isSkipped());
         self::assertSame('No keyframe gap over 11.0 s', $outcome->report?->summary);
         self::assertSame(
-            ['Longest keyframe gap: 10.4 s', 'Longest gap starts at 0:06', 'Keyframes: 3', 'Keyframe gap limit: 11.0 s'],
+            ['Longest keyframe gap: 10.4 s', 'Longest gap starts at 0:06'],
             $this->texts($outcome->report),
         );
     }
@@ -91,7 +91,7 @@ final class CheckKeyframeGapsTest extends TestCase
 
         self::assertSame('Longest keyframe gap 12.0 s, over 5.0 s', $outcome->report?->summary);
         self::assertSame('Longest gap starts at 0:02', $outcome->report->details[0]->text);
-        self::assertSame([['text' => '2 gaps over 5.0 s', 'title' => '']], $outcome->report->details[3]->items);
+        self::assertSame([['text' => '2 gaps over 5.0 s', 'title' => '']], $outcome->report->details[1]->items);
     }
 
     public function testAPositionPastAnHourReadsAsHoursMinutesAndWholeSeconds(): void
@@ -103,7 +103,6 @@ final class CheckKeyframeGapsTest extends TestCase
 
         self::assertSame('Longest keyframe gap 12.0 s, over 5.0 s', $outcome->report?->summary);
         self::assertSame('Longest gap starts at 1:02:04', $outcome->report->details[0]->text);
-        self::assertSame('Keyframes: 1,865', $outcome->report->details[1]->text);
     }
 
     public function testTheDefaultLimitIsFifteenSeconds(): void
@@ -112,7 +111,7 @@ final class CheckKeyframeGapsTest extends TestCase
 
         self::assertSame(15.0, CheckKeyframeGaps::DEFAULT_MAX_GAP_SECONDS);
         self::assertSame('Longest keyframe gap 15.5 s, over 15.0 s', $outcome->report?->summary);
-        self::assertSame([['text' => '1 gap over 15.0 s', 'title' => '']], $outcome->report->details[3]->items);
+        self::assertSame([['text' => '1 gap over 15.0 s', 'title' => '']], $outcome->report->details[1]->items);
     }
 
     /** The option says why a long gap matters, so a person knows what the limit protects. */
@@ -153,7 +152,6 @@ final class CheckKeyframeGapsTest extends TestCase
 
         self::assertTrue($outcome->matched);
         self::assertSame('Longest keyframe gap 10.4 s, over 5.0 s', $outcome->report?->summary);
-        self::assertSame('Keyframes: 3', $outcome->report->details[1]->text);
     }
 
     /** A muxer that cues fewer keyframes than it writes must not show a gap that is not there. */
@@ -243,7 +241,6 @@ final class CheckKeyframeGapsTest extends TestCase
         self::assertTrue($outcome->matched);
         self::assertSame('Longest keyframe gap 12.0 s, over 5.0 s', $outcome->report?->summary);
         self::assertSame('Longest gap starts at 0:00', $outcome->report->details[0]->text);
-        self::assertSame('Keyframes: 2', $outcome->report->details[1]->text);
     }
 
     /**

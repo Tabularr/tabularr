@@ -723,7 +723,7 @@ final class SharedQuerySetsTest extends TestCase
     {
         $found = [];
         foreach ($logger->messagesAt(LogLevel::Debug) as $message) {
-            if (preg_match('/^Materialized \d+ rollups? \([^)]*\), (\d+) of them (?:found stored|kept from earlier)/', $message, $match) === 1) {
+            if (preg_match('/^Materialized \d+ rollups? \([^)]*\), and found (\d+) stored/', $message, $match) === 1) {
                 $found[] = (int) $match[1];
             }
         }

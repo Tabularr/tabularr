@@ -225,6 +225,27 @@ final class TrackMetadataIssueEvaluatorTest extends TestCase
         self::assertCount(0, $this->find(TrackIssueCode::MovCannotHold, $this->evaluate([$zulu], $this->source([$zulu], 'mov'))), 'A language the dialog leaves is the file\'s own.');
     }
 
+    /**
+     * No video of the MP4 family keeps the Original flag, so the dialog's check says so for an MP4,
+     * an M4V, and a MOV alike, in the file's own container, and an MKV holds it.
+     */
+    public function testNoVideoOfTheMp4FamilyHoldsTheOriginalFlag(): void
+    {
+        $english = $this->track(2, default: true);
+        $original = $this->track(2, default: true, flags: ['original' => true]);
+        $messages = [];
+        foreach (['mp4', 'm4v', 'mov', 'mkv'] as $container) {
+            $messages[$container] = array_map(static fn($issue): string => $issue->message, $this->find(TrackIssueCode::MovCannotHold, $this->evaluate([$original], $this->source([$english], $container))));
+        }
+
+        self::assertSame([
+            'mp4' => [NameMark::fromStars('An MP4 file cannot hold this edit, because it cannot hold the *Original* flag. Turn on *Convert Unsupported Videos to MKV* to edit it.')],
+            'm4v' => [NameMark::fromStars('An M4V file cannot hold this edit, because it cannot hold the *Original* flag. Turn on *Convert Unsupported Videos to MKV* to edit it.')],
+            'mov' => [NameMark::fromStars('A MOV file cannot hold this edit, because it cannot hold the *Original* flag. Turn on *Convert Unsupported Videos to MKV* to edit it.')],
+            'mkv' => [],
+        ], $messages);
+    }
+
     public function testMp4RefusalUsesActualDefaultProjection(): void
     {
         $track = $this->track(2, default: false);
