@@ -94,8 +94,9 @@ entrypoint, the Windows service and logon task, and the development wrapper.
    is gone and that started at or before that time ends `canceled`, with "The task stopped
    when the app was stopped. Run it again to finish it.", rather than failing as a crash.
    A Windows service stop ends the supervisor from outside, so WinSW's stop hook,
-   `deploy/windows/stop-service.ps1`, writes the record first and then ends the supervisor's
-   tree. "Stopping the Windows service" below has the rest of it.
+   `deploy/windows/stop-service.ps1`, writes the record first, asks the task workers to write what
+   they hold, and then ends the supervisor's tree. "Stopping the Windows service" below has the
+   rest of it.
 
 Everything platform-specific, such as signals, service managers, and container PID 1, lives
 in the supervisor.
@@ -123,19 +124,24 @@ WinSW runs `stop-service.ps1` for a stop, kills nothing itself, and reports the 
 stopped once both the supervisor and the script have ended. The script:
 
 1. Writes the stop record.
-2. Ends the processes the wrapper started, the whole tree, each after its children, and reads the
+2. Asks each task worker of this install to write the results its run holds and end, as SIGTERM
+   asks one on Linux, with a Ctrl+Break of the hidden console the worker runs in, which
+   `bin/windows/console-stop.php` sends, run by the worker's own program with the install's
+   `php.ini`. It waits up to 5 s for the workers it asked, and a worker that was not asked or did
+   not end is ended in the next steps. TASK_ENGINE.md "Job states" says how the worker takes it.
+3. Ends the processes the wrapper started, the whole tree, each after its children, and reads the
    tree again until nothing in it is left. A process is ended through a handle, and only while it
    is the one that was listed. With WMI stopped, or with no answer from it in 10 s, the list comes
    from the process API, and WMI is not asked again for a minute. With no list at all, the
    supervisor `supervisor.lock` names ends, and every process that runs a program in this
    install's `runtime` folder.
-3. Ends this install's detached processes, which have no parent left, by the script path on their
+4. Ends this install's detached processes, which have no parent left, by the script path on their
    command line.
-4. Removes `startup-issue.txt`, as `run-app.sh` does at a stop. A report another account holds
+5. Removes `startup-issue.txt`, as `run-app.sh` does at a stop. A report another account holds
    open cannot be removed, so the `served` marker tells every reader to ignore it. A supervisor
    that refused to start writes `runtime/refused-start` before it asks for its own stop, and that
    report stays, because it is why the service is down.
-5. Waits up to 10 s until `tabularr.out.log` and `tabularr.err.log` are closed. WinSW closes them
+6. Waits up to 10 s until `tabularr.out.log` and `tabularr.err.log` are closed. WinSW closes them
    once no process holds the supervisor's output. A WinSW that starts while its predecessor still
    has one open crashes after it has started its supervisor.
 

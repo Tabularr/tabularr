@@ -100,4 +100,36 @@ final class RunStopWritesTest extends TestCase
 
         return $signals;
     }
+
+    /**
+     * On Windows a Ctrl+Break that comes while a group is written waits until the write is done,
+     * as the signal mask keeps a stop waiting on Linux. Run at once, the handler rolled back the
+     * write the group had been taken out for and found nothing held, so the group was lost.
+     */
+    #[\PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily('Windows')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testOnWindowsAStopDuringAGroupWriteWaitsForTheWrite(): void
+    {
+        require dirname(__DIR__, 4) . '/Support/Tasks/CliSignalFunctions.php';
+        \Tests\Support\Tasks\CliSignalFunctions::$windowsConsole = true;
+        $steps = [];
+        self::assertTrue(\App\Core\Process\WindowsConsoleStop::onStop(static function (bool $ctrlC) use (&$steps): void {
+            $steps[] = $ctrlC ? 'Ctrl+C' : 'Ctrl+Break';
+        }));
+        $console = \Tests\Support\Tasks\CliSignalFunctions::$consoleHandlers[0] ?? null;
+        self::assertIsCallable($console);
+
+        $value = RunStopWrites::quietly(static function () use ($console, &$steps): string {
+            $console(\App\Core\Process\WindowsConsoleStop::CTRL_BREAK_EVENT);
+            $steps[] = 'the group is written';
+
+            return 'done';
+        });
+
+        self::assertSame('done', $value);
+        self::assertSame(['the group is written', 'Ctrl+Break'], $steps, 'The stop ran in the middle of the write.');
+        $console(0);
+        self::assertSame(['the group is written', 'Ctrl+Break', 'Ctrl+C'], $steps, 'A stop outside a write runs at once.');
+    }
 }
