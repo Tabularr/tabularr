@@ -35,8 +35,8 @@ adds features and changes the database. The new tasks are:
   card.** Install Update for the Mac app and the Linux packages comes inside this version, so it
   cannot install this version for you. Install the new package on Linux, or put the new app in place
   of the old one on a Mac, once more. From then on, Install Update on Settings → Status does it. On
-  Windows, Install Update downloads this version already, and a Windows service that runs with
-  administrator rights installs it too.
+  Windows, 0.2 can already download this version from Settings → Status, and a Windows service that
+  runs with administrator rights installs it too.
 - **Performance — The update keeps Tabularr closed for about two and a half minutes on a library of
   700,000 files.** On such a library and a computer with 4 cores and 6 GB of memory, the first page
   opened 144 seconds after the update started. 116 of them went to the backup that the update makes
