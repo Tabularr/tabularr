@@ -202,6 +202,22 @@ final class PinnedRuntimeDownloadTest extends TestCase
         self::assertStringContainsString('could not be read: curl: (37)', (string) preg_replace('/\s+/', ' ', $mac['text']), 'curl names a file it could not open with its error 37.');
     }
 
+    /** A checkout whose AppVersion names no website has no address for the website's copy, so both builds refuse before they download. */
+    public function testABuildRefusesAVersionThatNamesNoWebsite(): void
+    {
+        foreach (['macos', 'windows'] as $platform) {
+            $this->checkout($platform, self::PINNED, null);
+            $version = $this->dir . '/src/Core/AppVersion.php';
+            file_put_contents($version, (string) preg_replace('/^.*const string WEBSITE.*\n/m', '', (string) file_get_contents($version)));
+
+            $run = $platform === 'macos' ? $this->runMac() : $this->runWindows();
+
+            self::assertFalse($run['passed'], "The {$platform} build went on without a website: {$run['text']}");
+            self::assertStringContainsString('names no release or no website', $run['text']);
+            self::assertStringNotContainsString('downloading', $run['text']);
+        }
+    }
+
     public function testTheBuildsFetchOnlyWhatTheyAreNotGiven(): void
     {
         $installer = $this->read('deploy/windows/installer/build-installer.ps1');
