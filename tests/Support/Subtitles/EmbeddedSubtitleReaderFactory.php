@@ -32,12 +32,13 @@ final class EmbeddedSubtitleReaderFactory
         $logger ??= new SpyLogger();
 
         return new EmbeddedSubtitleReader(
-            new MatroskaSubtitleIndex($platform),
+            new MatroskaSubtitleIndex(),
             $toolPaths ?? ToolPaths::offPath(),
             $runner,
             new ResultHandler($logger),
             $logger,
             $clock ?? new SystemMonotonicClock(),
+            $platform,
         );
     }
 }

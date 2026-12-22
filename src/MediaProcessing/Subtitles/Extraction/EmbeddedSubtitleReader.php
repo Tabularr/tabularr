@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
@@ -46,6 +47,9 @@ use App\MediaProcessing\Subtitles\Extraction\Matroska\MkvExtractFormat;
  */
 class EmbeddedSubtitleReader
 {
+    private readonly HostPlatform $platform;
+
+    /** A test states the platform, and every other caller reads the running one. */
     public function __construct(
         private readonly MatroskaSubtitleIndex $index,
         private readonly ToolPathResolver $toolPaths,
@@ -53,11 +57,15 @@ class EmbeddedSubtitleReader
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly MonotonicClock $clock,
-    ) {}
+        ?HostPlatform $platform = null,
+    ) {
+        $this->platform = $platform ?? HostPlatform::current();
+    }
 
     /**
      * Writes subtitle tracks of an MKV into files as `mkvextract tracks` writes them, by the index
-     * where it holds every block, and with mkvextract over the whole file otherwise.
+     * where it holds every block, and with mkvextract over the whole file otherwise. A VobSub track
+     * named `x.idx` is written to `x.idx` and `x.sub`, as mkvextract writes it.
      *
      * @param array<int, string> $files each track's file, by mkvmerge's id of the track
      * @param null|\Closure(CommandLine): Result<mixed> $run runs mkvextract when the whole file is
@@ -70,21 +78,23 @@ class EmbeddedSubtitleReader
     {
         $started = $this->clock->now();
         $written = new IndexedFiles($files);
+        $newlines = MkvExtractFormat::windowsNewlines($this->platform->isWindows(), getenv('MTX_ALWAYS_USE_UNIX_NEWLINES'));
         $read = $this->index->read(
             $mkvPath,
             array_keys($files),
-            fn(array $tracks): bool => $this->startFiles($written, $tracks),
-            fn(int $id, MatroskaSubtitleFrame $frame): bool => $this->append($written, $id, $written->writer($id)?->frame($frame) ?? ''),
+            fn(array $tracks): bool => $this->startFiles($written, $tracks, $newlines),
+            fn(int $id, MatroskaSubtitleFrame $frame): bool => $this->addFrame($written, $id, $frame),
             $maxBytes,
         );
         if ($read->tracks !== null) {
             foreach ($read->tracks as $id => $track) {
-                $end = $written->writer($id)?->finish();
+                $writer = $written->writer($id);
+                $end = $writer?->finish();
                 if ($end === null) {
                     $read = IndexedSubtitleRead::notByTheIndex('two lines of track ' . $id . ' share a ReadOrder, which mkvextract puts in no set order', $read->bytesRead);
                     break;
                 }
-                if (!$this->append($written, $id, $end)) {
+                if (!$this->append($written, $id, $end) || !$this->writeVobSubIndex($written, $id)) {
                     break;
                 }
             }
@@ -106,7 +116,7 @@ class EmbeddedSubtitleReader
         }
         $written->delete();
         $this->logger->info('Reading ' . $tracks . ' of ' . LogText::path($mkvPath) . ' with mkvextract over the whole file, because '
-            . $read->reason . '.', LogCategory::forClass(self::class));
+            . ($written->notByTheIndex ?? $read->reason) . '.', LogCategory::forClass(self::class));
         $command = $this->toolPaths->commandLine(ExternalTool::MkvExtract)->with('tracks', $mkvPath);
         foreach ($files as $id => $file) {
             $command = $command->with($id . ':' . $file);
@@ -215,31 +225,84 @@ class EmbeddedSubtitleReader
      *
      * Every file is one mkvextract would write: a task's output temp file, which FileTransfer places
      * from, or a file of the embedded text cache or of a work folder under the data root. So it is
-     * created where the caller names, as mkvextract creates it, and never in a library folder.
+     * created where the caller names, as mkvextract creates it, and never in a library folder. A
+     * VobSub track's `.sub` file is created here and its `.idx` file once every block is read, as
+     * mkvextract creates them.
+     *
+     * Two tracks that would be written to one file are left to mkvextract, which writes such tracks
+     * into that file together.
      *
      * @param array<int, MatroskaSubtitleTrack> $tracks
      */
-    private function startFiles(IndexedFiles $written, array $tracks): bool
+    private function startFiles(IndexedFiles $written, array $tracks, bool $windowsNewlines): bool
     {
+        $writers = [];
+        $paths = [];
         foreach ($tracks as $id => $track) {
-            $writer = MkvExtractFormat::for($track);
-            if ($writer === null) {
+            $writer = MkvExtractFormat::for($track, $windowsNewlines);
+            $files = $writer?->files($written->file($id), $this->platform->isWindows());
+            if ($writer === null || $files === null) {
+                $written->leaveToTheWholeFile('the index way does not know the file names mkvextract gives track ' . $id);
+
                 return false;
             }
-            $file = $written->file($id);
+            foreach ($files as $file) {
+                $key = $this->platform->isWindows() ? strtolower(str_replace('\\', '/', $file)) : $file;
+                if (isset($paths[$key])) {
+                    $written->leaveToTheWholeFile('tracks ' . $paths[$key] . ' and ' . $id . ' are written to one file');
+
+                    return false;
+                }
+                $paths[$key] = $id;
+            }
+            $writers[$id] = [$writer, $files];
+        }
+        foreach ($writers as $id => [$writer, $files]) {
             error_clear_last();
             // mkvextract writes over a file of the same name, so the reader does too.
-            $handle = @fopen(WindowsLongPath::forPhp($file), 'wb');
+            $handle = @fopen(WindowsLongPath::forPhp($files[0]), 'wb');
             if ($handle === false) {
-                $written->fail(Result::fileSystemFailure('Could not write subtitle track ' . $id . ' to ' . LogText::path($file) . ': '
+                $written->fail(Result::fileSystemFailure('Could not write subtitle track ' . $id . ' to ' . LogText::path($files[0]) . ': '
                     . PhpErrorMessage::last('it cannot be created'))->withCategory(LogCategory::forClass(self::class)));
 
                 return false;
             }
-            $written->opened($id, $writer, $handle);
+            $written->opened($id, $writer, $handle, $files);
             if (!$this->append($written, $id, $writer->start())) {
                 return false;
             }
+        }
+
+        return true;
+    }
+
+    /** Adds a block to its track's file. False stops the read, with the failure or the reason kept. */
+    private function addFrame(IndexedFiles $written, int $id, MatroskaSubtitleFrame $frame): bool
+    {
+        $bytes = $written->writer($id)?->frame($frame);
+        if ($bytes === null) {
+            $written->leaveToTheWholeFile('a block of track ' . $id . ' is one mkvextract writes in no set way');
+
+            return false;
+        }
+
+        return $this->append($written, $id, $bytes);
+    }
+
+    /** Writes a VobSub track's `.idx` file, which mkvextract writes once every block is read. False with the failure kept. */
+    private function writeVobSubIndex(IndexedFiles $written, int $id): bool
+    {
+        $index = $written->writer($id)?->vobSubIndex();
+        $file = $written->writer($id)?->files($written->file($id), $this->platform->isWindows())[1] ?? null;
+        if ($index === null || $file === null) {
+            return true;
+        }
+        error_clear_last();
+        if (@file_put_contents(WindowsLongPath::forPhp($file), $index) !== strlen($index)) {
+            $written->fail(Result::fileSystemFailure('Could not write the index of subtitle track ' . $id . ' to ' . LogText::path($file) . ': '
+                . PhpErrorMessage::last('the write came back short'))->withCategory(LogCategory::forClass(self::class)));
+
+            return false;
         }
 
         return true;
