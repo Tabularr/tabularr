@@ -18,7 +18,8 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\ToolPaths;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 
 #[AllowMockObjectsWithoutExpectations]
 final class SubtitleExtractorUsingFfmpegTest extends TestCase
@@ -43,7 +44,7 @@ final class SubtitleExtractorUsingFfmpegTest extends TestCase
             $this->resultHandler,
             $this->subtitleHelper,
             $this->execCommand,
-            ToolPaths::offPath(),
+            EmbeddedSubtitleReaderFactory::with($this->execCommand),
         );
     }
 
@@ -96,6 +97,23 @@ final class SubtitleExtractorUsingFfmpegTest extends TestCase
 
         $this->assertTrue($result->isFailure());
         $this->assertStringContainsString('could not be read to its end', $result->getMessage());
+    }
+
+    /** The streams are read through the reader, whose log line says ffmpeg reads the whole file and why. */
+    public function testTheStreamsAreReadThroughTheReader(): void
+    {
+        $logger = new SpyLogger();
+        $extractor = new SubtitleExtractorUsingFfmpeg($this->resultHandler, $this->subtitleHelper, $this->execCommand, EmbeddedSubtitleReaderFactory::with($this->execCommand, $logger));
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mp4');
+        $this->execCommand->expects($this->once())->method('run')->willReturn(Result::success());
+        $this->execCommand->method('output')->willReturn('');
+
+        $this->assertTrue($extractor->extractSubtitles($taskRunFile, new SubtitleTrackCollection([$this->createTrack('/tmp/sub.srt')]))->isSuccess());
+        $this->assertSame(
+            ['Reading 1 subtitle track of /media/video.mp4 with ffmpeg over the whole file, because it is not a Matroska file.'],
+            array_map(static fn(array $entry): mixed => $entry['message'], $logger->entries),
+        );
     }
 
     // Successful extraction

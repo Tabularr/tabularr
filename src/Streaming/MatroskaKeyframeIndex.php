@@ -23,15 +23,9 @@ use App\Core\Utils\CountFormatter;
  */
 final class MatroskaKeyframeIndex
 {
-    private const int ID_EBML = 0x1A45DFA3;
-    private const int ID_SEGMENT = 0x18538067;
-    private const int ID_SEEK_HEAD = 0x114D9B74;
-    private const int ID_SEEK = 0x4DBB;
-    private const int ID_SEEK_ID = 0x53AB;
-    private const int ID_SEEK_POSITION = 0x53AC;
-    private const int ID_INFO = 0x1549A966;
-    private const int ID_TIMESTAMP_SCALE = 0x2AD7B1;
-    private const int ID_TRACKS = 0x1654AE6B;
+    private const int ID_SEEK_HEAD = MatroskaSegment::ID_SEEK_HEAD;
+    private const int ID_INFO = MatroskaSegment::ID_INFO;
+    private const int ID_TRACKS = MatroskaSegment::ID_TRACKS;
     private const int ID_TRACK_ENTRY = 0xAE;
     private const int ID_TRACK_NUMBER = 0xD7;
     private const int ID_TRACK_TYPE = 0x83;
@@ -44,27 +38,23 @@ final class MatroskaKeyframeIndex
     private const int ID_MATRIX_COEFFICIENTS = 0x55B1;
     private const int ID_TRANSFER_CHARACTERISTICS = 0x55BA;
     private const int ID_PRIMARIES = 0x55BB;
-    private const int ID_CLUSTER = 0x1F43B675;
+    private const int ID_CLUSTER = MatroskaBlock::ID_CLUSTER;
 
     /** The value Matroska and H.273 give a color field the encoder left unspecified. */
     private const int COLOR_UNSPECIFIED = 2;
-    private const int ID_CUES = 0x1C53BB6B;
+    private const int ID_CUES = MatroskaSegment::ID_CUES;
     private const int ID_CUE_POINT = 0xBB;
     private const int ID_CUE_TIME = 0xB3;
     private const int ID_CUE_TRACK_POSITIONS = 0xB7;
     private const int ID_CUE_TRACK = 0xF7;
 
     private const int TRACK_TYPE_VIDEO = 1;
-    private const int DEFAULT_TIMESTAMP_SCALE = 1000000;
 
     /** The most fields of one cue point that are read. A cue names each track once. */
     private const int MAX_CUE_FIELDS = 1000;
 
     /** How many top-level elements a scan steps over before it gives up. */
     private const int MAX_TOP_LEVEL_ELEMENTS = 200000;
-
-    /** The bytes one header read asks for, enough for the longest ID and size. */
-    private const int HEADER_BYTES = 12;
 
     /** The bytes each read from the file brings in, which serves the headers close after it. */
     private const int READ_AHEAD_BYTES = 4096;
@@ -100,7 +90,7 @@ final class MatroskaKeyframeIndex
     {
         $head = @file_get_contents(WindowsLongPath::forPhp($realFilePath), length: 4);
 
-        return is_string($head) && strlen($head) === 4 && EbmlReader::unsignedInt($head) === self::ID_EBML;
+        return is_string($head) && strlen($head) === 4 && EbmlReader::unsignedInt($head) === MatroskaSegment::ID_EBML;
     }
 
     /** @return Result<MatroskaVideoIndex|null> */
@@ -134,33 +124,18 @@ final class MatroskaKeyframeIndex
     /** @return Result<MatroskaVideoIndex|null> */
     private function scan(MediaFileWindow $window, int $fileBytes, bool $withCues): Result
     {
-        $head = $window->read(0, self::HEADER_BYTES);
-        if ($head === null) {
-            return self::readFailure(0);
+        $opened = MatroskaSegment::open($window, $fileBytes);
+        if ($opened->isFailure()) {
+            return $opened;
         }
-        $header = EbmlReader::elementHeaderAt($head, 0);
-        if ($header === null || $header['id'] !== self::ID_EBML || $header['size'] === null) {
+        $segment = $opened->getValue();
+        if ($segment === null) {
             return self::none();
         }
-        if ($header['size'] > $fileBytes - $header['length']) {
-            return self::pastTheEnd('The EBML header', 0);
-        }
-        $segmentPosition = $header['length'] + $header['size'];
-        $head = $window->read($segmentPosition, self::HEADER_BYTES);
-        if ($head === null) {
-            return self::readFailure($segmentPosition);
-        }
-        $segment = EbmlReader::elementHeaderAt($head, 0);
-        if ($segment === null || $segment['id'] !== self::ID_SEGMENT) {
-            return self::none();
-        }
-        $segmentStart = $segmentPosition + $segment['length'];
-        if ($segment['size'] !== null && $segment['size'] > $fileBytes - $segmentStart) {
-            return self::pastTheEnd('The Segment', $segmentPosition);
-        }
-        $segmentEnd = $segment['size'] === null ? $fileBytes : $segmentStart + $segment['size'];
+        $segmentStart = $segment->start;
+        $segmentEnd = $segment->end;
 
-        $timestampScale = self::DEFAULT_TIMESTAMP_SCALE;
+        $timestampScale = MatroskaSegment::DEFAULT_TIMESTAMP_SCALE;
         $videoTrack = null;
         $firstCluster = null;
         $cuesOffset = null;
@@ -174,9 +149,9 @@ final class MatroskaKeyframeIndex
                 $position = $cuesOffset;
                 $jumped = true;
             }
-            $head = $window->read($position, self::HEADER_BYTES);
+            $head = $window->read($position, MatroskaSegment::HEADER_BYTES);
             if ($head === null) {
-                return self::readFailure($position);
+                return MatroskaSegment::readFailure($position);
             }
             $element = EbmlReader::elementHeaderAt($head, 0);
             if ($element === null) {
@@ -192,7 +167,7 @@ final class MatroskaKeyframeIndex
             }
             $dataStart = $position + $element['length'];
             if ($size > $fileBytes - $dataStart) {
-                return self::pastTheEnd('An element', $position);
+                return MatroskaSegment::pastTheEnd('An element', $position);
             }
             $wanted = match ($id) {
                 self::ID_SEEK_HEAD => $withCues,
@@ -200,17 +175,17 @@ final class MatroskaKeyframeIndex
                 self::ID_INFO, self::ID_TRACKS => true,
                 default            => false,
             };
-            $payload = $wanted ? self::payload($window, $dataStart, $size) : '';
+            $payload = $wanted ? MatroskaSegment::payload($window, $dataStart, $size) : '';
             if ($payload === null) {
-                return self::readFailure($dataStart);
+                return MatroskaSegment::readFailure($dataStart);
             }
             if ($id === self::ID_SEEK_HEAD && $withCues && $cuesOffset === null) {
-                $cuesOffset = $this->cuesOffsetFromSeekHead($payload, $segmentStart, $fileBytes);
+                $cuesOffset = $segment->seekPositions($payload, $fileBytes)[self::ID_CUES] ?? null;
                 if ($cuesOffset === false) {
                     return Result::parsingFailure('The SeekHead at byte ' . CountFormatter::format($position) . ' names Cues past the end of the file', LogLevel::Warning);
                 }
             } elseif ($id === self::ID_INFO) {
-                $timestampScale = $this->timestampScale($payload) ?? $timestampScale;
+                $timestampScale = MatroskaSegment::timestampScale($payload) ?? $timestampScale;
             } elseif ($id === self::ID_TRACKS) {
                 $videoTrack = $this->firstVideoTrack($payload);
             } elseif ($id === self::ID_CUES && $withCues) {
@@ -257,67 +232,6 @@ final class MatroskaKeyframeIndex
     private static function none(): Result
     {
         return Result::successWithNullableObject(null, MatroskaVideoIndex::class);
-    }
-
-    /** @return Result<MatroskaVideoIndex|null> */
-    private static function pastTheEnd(string $what, int $position): Result
-    {
-        return Result::parsingFailure($what . ' at byte ' . CountFormatter::format($position) . ' runs past the end of the file', LogLevel::Warning);
-    }
-
-    /** @return Result<MatroskaVideoIndex|null> */
-    private static function readFailure(int $position): Result
-    {
-        return Result::fileSystemFailure('Could not read the file at byte ' . CountFormatter::format($position) . ': '
-            . PhpErrorMessage::last('the read came back short'));
-    }
-
-    /** Reads an element's payload, empty past the in-memory bound and null on a failed or short read. */
-    private static function payload(MediaFileWindow $window, int $position, int $size): ?string
-    {
-        if ($size <= 0 || $size > EbmlReader::MAX_ELEMENT_BYTES) {
-            return '';
-        }
-        $data = $window->read($position, $size);
-
-        return $data === null || strlen($data) !== $size ? null : $data;
-    }
-
-    /** The Cues' file offset, null when the SeekHead does not name them, false past the end. */
-    private function cuesOffsetFromSeekHead(string $payload, int $segmentStart, int $fileBytes): int|false|null
-    {
-        foreach (EbmlReader::children($payload) as $seek) {
-            if ($seek['id'] !== self::ID_SEEK) {
-                continue;
-            }
-            $seekId = null;
-            $seekPosition = null;
-            foreach (EbmlReader::children($seek['data']) as $field) {
-                if ($field['id'] === self::ID_SEEK_ID) {
-                    $seekId = EbmlReader::unsignedInt($field['data']);
-                } elseif ($field['id'] === self::ID_SEEK_POSITION) {
-                    $seekPosition = $field['data'];
-                }
-            }
-            if ($seekId === self::ID_CUES && $seekPosition !== null) {
-                $offset = EbmlReader::boundedInt($seekPosition, $fileBytes - $segmentStart);
-
-                return $offset === null ? false : $segmentStart + $offset;
-            }
-        }
-
-        return null;
-    }
-
-    private function timestampScale(string $payload): ?int
-    {
-        foreach (EbmlReader::children($payload) as $field) {
-            if ($field['id'] === self::ID_TIMESTAMP_SCALE) {
-                return EbmlReader::unsignedInt($field['data']);
-            }
-        }
-
-        return null;
     }
 
     /**

@@ -9,7 +9,7 @@ edge cases in matching sections.
 
 The engineering standards (architecture, Result pattern, SQL, Mercure, DI, testing) live in
 [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md), are binding, and are enforced by
-87 custom PHPStan rules. `PhpstanRuleInventoryTest` keeps that count, the registrations and
+88 custom PHPStan rules. `PhpstanRuleInventoryTest` keeps that count, the registrations and
 the doc's rules index in step, and this sentence with them.
 
 Before writing code, read that document's opening rules. Its table
@@ -284,6 +284,9 @@ time, a test that guards it. The guide's "Load-bearing invariants" states each i
 - Every media byte moves through `App\Core\Files\FileTransfer`. `rename()` and `copy()` are
   not callable in `App\` outside a reasoned allowlist.
   ([docs/FILE_TRANSFER.md](docs/FILE_TRANSFER.md))
+- Every read of a subtitle track inside a video goes through `EmbeddedSubtitleReader`, which reads an
+  MKV's track by its index where the index holds every block.
+  ([docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#reading-a-subtitle-track-inside-a-video--embeddedsubtitlereader-owns-every-read))
 - Single authorities own the data root, paths, dates, real-time, connections, media kinds,
   video resolutions, title artwork addresses, versions and settings. `AppDataRoot`,
   `PathNormalizer`, `DateFormatter`, `MercureTopics`, `ConnectionRegistry`, `MediaKind`,

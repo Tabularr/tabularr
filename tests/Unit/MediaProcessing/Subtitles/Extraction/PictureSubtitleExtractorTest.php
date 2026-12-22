@@ -21,8 +21,8 @@ use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
-use Tests\Support\ToolPaths;
 
 /**
  * A VobSub track of a container other than MKV is copied alone into a temp MKV beside the track's
@@ -46,6 +46,8 @@ final class PictureSubtitleExtractorTest extends TestCase
     private array $released = [];
 
     private float $free = 1e12;
+
+    private SpyLogger $logger;
 
     protected function setUp(): void
     {
@@ -153,6 +155,17 @@ final class PictureSubtitleExtractorTest extends TestCase
         self::assertSame(['.Film_track3_[und].remux.mkv', '.Film_track3_[und].idx', '.Film_track3_[und].sub'], $this->released);
     }
 
+    /** Both reads of a VobSub track of an MP4 go through the reader, whose log lines say which tool reads and why. */
+    public function testAVobSubTrackOfAnMp4IsReadThroughTheReader(): void
+    {
+        $result = $this->extractor(mkvextractSucceeds: true)->extract(new TaskRunFile($this->dir . '/Film.mp4'), new SubtitleTrackCollection([$this->vobSub($this->dir . '/.Film_track3_[und].idx')]));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $lines = implode("\n", array_map(static fn(array $entry): string => is_string($entry['message']) ? $entry['message'] : '', $this->logger->entries));
+        self::assertStringContainsString('Film.mp4 with ffmpeg over the whole file, because FFmpeg writes no VobSub file.', $lines);
+        self::assertStringContainsString('remux.mkv with mkvextract over the whole file, because', $lines);
+    }
+
     private function vobSub(string $idx): SubtitleTrack
     {
         $track = new SubtitleTrack();
@@ -180,7 +193,7 @@ final class PictureSubtitleExtractorTest extends TestCase
 
     private function extractor(bool $mkvextractSucceeds, ?string $ffmpegFailure = null): PictureSubtitleExtractor
     {
-        $logger = new SpyLogger();
+        $logger = $this->logger = new SpyLogger();
         $runner = self::createStub(CommandRunner::class);
         $runner->method('run')->willReturnCallback(function (CommandLine $command) use ($mkvextractSucceeds, $ffmpegFailure): Result {
             $argv = $command->argv();
@@ -209,7 +222,7 @@ final class PictureSubtitleExtractorTest extends TestCase
             self::createStub(SubtitleExtractorUsingMkvMerge::class),
             self::createStub(SubtitleExtractorUsingFfmpeg::class),
             $runner,
-            ToolPaths::offPath(),
+            EmbeddedSubtitleReaderFactory::with($runner, $logger),
             new TaskRunFileFactory(),
             self::createStub(SubtitleHelper::class),
             new ResultHandler($logger),

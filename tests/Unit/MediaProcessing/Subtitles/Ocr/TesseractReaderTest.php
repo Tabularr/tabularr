@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Ocr;
 
+use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\OutputRoom;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Process\ConcurrentCommands;
+use App\Core\Process\PhpCliCommand;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Ocr\PictureCue;
 use App\MediaProcessing\Subtitles\Ocr\TesseractReader;
@@ -37,6 +40,25 @@ final class TesseractReaderTest extends TestCase
 
         self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertSame($texts, $read->getValue());
+    }
+
+    /**
+     * Batches read side by side, as many as the task concurrency setting allows, by a stand-in for
+     * Tesseract that prints a fingerprint of each picture and ends after a random pause, so the
+     * processes end in any order. Every cue gets its own picture's text, in its place, whether the
+     * batches run in one wave or in several, and each process runs with one thread.
+     */
+    public function testBatchesReadSideBySideGiveEveryCueItsOwnTextInItsPlace(): void
+    {
+        $cues = array_map(static fn(int $i): PictureCue => new PictureCue($i * 1000, $i * 1000 + 900, 4, 2, pack('N', $i) . pack('N', $i * 7919)), range(0, 249));
+        $expected = array_map(static fn(PictureCue $cue): string => 'picture ' . md5($cue->pgm()) . ' threads 1', $cues);
+
+        foreach ([3, 2] as $atOnce) {
+            $read = $this->sideBySide($atOnce)->read($cues, 'eng', '/models', '/tmp/Movie.sup');
+
+            self::assertTrue($read->isSuccess(), $read->getMessage());
+            self::assertSame($expected, $read->getValue(), $atOnce . ' at once');
+        }
     }
 
     public function testEachCueKeepsItsTextWhenNoneIsEmpty(): void
@@ -170,7 +192,60 @@ final class TesseractReaderTest extends TestCase
             new ResultHandler(FileTransferFactory::silentLogger()),
             new OutputRoom($freeSpace ?? static fn(): float => 1e12),
             $temps ?? self::createStub(OutputTempPathProvider::class),
+            self::concurrency(1),
+            new ConcurrentCommands(),
         );
+    }
+
+    /** A reader whose Tesseract is a stand-in program, with `$atOnce` as the task concurrency setting. */
+    private function sideBySide(int $atOnce): TesseractReader
+    {
+        $folder = $this->createTemporaryDirectory('tesseract-stand-in');
+        $script = $folder . '/tesseract.php';
+        file_put_contents($script, <<<'PHP'
+            <?php
+            // Prints a fingerprint of each picture the list names, the page separator between them.
+            usleep(random_int(0, 200000));
+            $separator = '';
+            foreach ($argv as $i => $argument) {
+                if ($argument === '-c' && str_starts_with($argv[$i + 1] ?? '', 'page_separator=')) {
+                    $separator = substr($argv[$i + 1], strlen('page_separator='));
+                }
+            }
+            $pages = [];
+            foreach (file($argv[1], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $picture) {
+                $pages[] = 'picture ' . md5((string) file_get_contents($picture)) . ' threads ' . getenv('OMP_THREAD_LIMIT') . "\n";
+            }
+            echo implode($separator, $pages);
+            PHP);
+        $command = CommandLine::fromPrefix(PhpCliCommand::prefix())->with($script)->render();
+        if (DIRECTORY_SEPARATOR === '\\') {
+            $program = $folder . '/tesseract.cmd';
+            file_put_contents($program, '@' . $command . " %*\r\n");
+        } else {
+            $program = $folder . '/tesseract.sh';
+            file_put_contents($program, "#!/bin/sh\nexec " . $command . " \"$@\"\n");
+            chmod($program, 0o755);
+        }
+
+        return new TesseractReader(
+            ToolPaths::configured(['tesseract' => $program]),
+            self::createStub(CommandRunner::class),
+            TempPathProviderFactory::under($this->createTemporaryDirectory('tesseract-reader')),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            new OutputRoom(static fn(): float => 1e12),
+            self::createStub(OutputTempPathProvider::class),
+            self::concurrency($atOnce),
+            new ConcurrentCommands(),
+        );
+    }
+
+    private static function concurrency(int $atOnce): Config
+    {
+        $config = self::createStub(Config::class);
+        $config->method('maxParallelTasks')->willReturn($atOnce);
+
+        return $config;
     }
 
     private static function cue(int $index): PictureCue
