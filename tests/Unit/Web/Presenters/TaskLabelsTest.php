@@ -10,11 +10,14 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskEffect;
 use App\Tasks\Execution\Models\TaskOrigin;
+use App\Tasks\Execution\TaskClassScanner;
 use App\Tasks\Execution\TaskConnectionPreflight;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Fix\RebuildFrameCountMetadata;
 use App\Tasks\User\Manage\RenameFiles;
 use App\Tasks\User\Manage\UpdateMediaManagerFileLanguages;
+use App\Tasks\User\Metadata\RemovePlexmatchFiles;
 use App\Tasks\User\Rename\RenameFromMediaInfo;
 use App\Tasks\User\Rename\RenameFromTemplate;
 use App\Web\Presenters\ScriptTaskBadge;
@@ -70,6 +73,31 @@ final class TaskLabelsTest extends TestCase
     {
         self::assertSame('muted', TaskLabels::of(self::definition(writesFiles: false))[0]['tone']);
         self::assertSame(['Modifies', 'neutral'], [TaskLabels::of(self::definition())[0]['text'], TaskLabels::of(self::definition())[0]['tone']]);
+    }
+
+    /**
+     * A task that deletes only files Tabularr wrote says so in its effect, and no file of the
+     * library goes, so it shows no red Removes Files, even where it names the files it takes out.
+     */
+    public function testATaskThatDeletesOnlyTabularrsOwnFilesShowsNoRedRemovesFiles(): void
+    {
+        $texts = array_column(TaskLabels::of(self::definition(deletesWrittenFiles: true, takesFilesOut: true)), 'text');
+
+        self::assertSame([TaskEffect::RemovesFiles->label()], $texts);
+        self::assertContains(TaskLabels::REMOVES_FILES, array_column(TaskLabels::of(self::definition(takesFilesOut: true)), 'text'));
+        self::assertContains(TaskLabels::REMOVES_FILES, array_column(TaskLabels::of(self::definition(deletesWrittenFiles: true, removesFiles: true)), 'text'));
+    }
+
+    public function testRemovePlexmatchFilesShowsItsEffectAndNoRedRemovesFiles(): void
+    {
+        $scanner = new TaskClassScanner();
+        $attribute = $scanner->getAttribute(RemovePlexmatchFiles::class);
+        self::assertNotNull($attribute);
+
+        self::assertSame(
+            [['text' => 'Removes files', 'tone' => 'neutral', 'title' => 'Deletes files that Tabularr wrote and leaves the videos as they are.']],
+            TaskLabels::of(TaskRegistry::fromAttribute(RemovePlexmatchFiles::class, $attribute)),
+        );
     }
 
     public function testASystemTaskHasNoEffectLabel(): void
@@ -167,6 +195,9 @@ final class TaskLabelsTest extends TestCase
         string $scope = TaskDefinition::SCOPE_USER,
         array $connections = [],
         string $className = 'App\Tasks\User\MyTask',
+        bool $deletesWrittenFiles = false,
+        bool $takesFilesOut = false,
+        bool $removesFiles = false,
     ): TaskDefinition {
         return new TaskDefinition(
             key: 'a1b2c3d4',
@@ -188,6 +219,9 @@ final class TaskLabelsTest extends TestCase
             experimental: $experimental,
             deprecated: $deprecated,
             requiredConnections: $connections,
+            deletesWrittenFiles: $deletesWrittenFiles,
+            removesFiles: $removesFiles,
+            takesFilesOut: $takesFilesOut,
         );
     }
 }

@@ -39,7 +39,7 @@ final readonly class MediaManagerChangeSinks implements MediaManagerChangeSink
         return $watch;
     }
 
-    public function afterMoveOrRename(array $pathChanges, bool $updateMediaManager, ?TitleMoveWatch $watch = null): void
+    public function afterMoveOrRename(array|PathChanges $pathChanges, bool $updateMediaManager, ?TitleMoveWatch $watch = null): void
     {
         foreach ($this->sinks as $sink) {
             $sink->afterMoveOrRename($pathChanges, $updateMediaManager, $watch);

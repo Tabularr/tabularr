@@ -443,11 +443,13 @@ class TaskDefinition
     /**
      * Whether a run can take files or folders out of the library and put nothing in their place
      * under their names: the files it is given, when it declares removesFiles, or the files and
-     * folders it declares through takesFilesOut. Run Task labels such a task Removes Files.
+     * folders it declares through takesFilesOut. Run Task labels such a task Removes Files. A task
+     * that declares deletesWrittenFiles takes out only files Tabularr wrote, which its effect names,
+     * so what it declares through takesFilesOut does not count.
      */
     public function takesFilesOut(): bool
     {
-        return $this->removesFiles || $this->takesFilesOut;
+        return $this->removesFiles || ($this->takesFilesOut && !$this->deletesWrittenFiles);
     }
 
     /**

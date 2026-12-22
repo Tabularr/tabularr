@@ -54,4 +54,16 @@ final class GuardsTemporaryTransfersTest extends TestCase
         self::assertSame('original', file_get_contents($destination));
         self::assertFileDoesNotExist($source);
     }
+
+    public function testTheGuardedTransferSaysAFileWaitingInAHiddenFolderIsThere(): void
+    {
+        $root = $this->createTemporaryDirectory('transfer-guard');
+        mkdir($root . '/.tabularr-rename');
+        $waiting = $root . '/.tabularr-rename/Show - S01E01.mkv';
+        file_put_contents($waiting, 'video');
+        $guarded = $this->guardedTransfer($root, FileTransferFactory::sameDevice());
+
+        self::assertTrue($guarded->isThere($waiting));
+        self::assertFalse($guarded->isThere(dirname($waiting) . '/Show - S01E02.mkv'));
+    }
 }

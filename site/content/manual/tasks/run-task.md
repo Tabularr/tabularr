@@ -92,6 +92,8 @@ Irreversible is red, and so are the labels that can follow the first one, becaus
 | Replaces Tracks | A run takes subtitle tracks out of the video and puts SRT tracks or SRT files in their place, as the Convert tasks that make SRT do, and keeps the original video in the trash |
 | Removes Files | A run can take files or folders out of the library and put nothing in their place under their names, such as the parts a join puts together or the original a conversion to MKV replaces |
 
+A task whose first label is *Removes files* deletes only files that Tabularr wrote, so it never shows the red *Removes Files*.
+
 A few tasks have another label after these.
 
 | Label | Means |

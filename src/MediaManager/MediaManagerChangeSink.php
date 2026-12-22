@@ -33,11 +33,12 @@ interface MediaManagerChangeSink
     public function beforeTitleFolderMove(array $titlePaths, bool $updateMediaManager): TitleMoveWatch;
 
     /**
-     * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
+     * @param list<array{kind: string, oldPath: string, newPath: string}>|PathChanges $pathChanges the changes, whose
+     *     files may come a page at a time, as the end of a large move gives them; each title is asked once for all pages
      * @param bool $updateMediaManager Whether the services are told. The local title-folder identity is updated either way.
      * @param TitleMoveWatch|null $watch What {@see beforeTitleFolderMove()} returned, or null when the move took none.
      */
-    public function afterMoveOrRename(array $pathChanges, bool $updateMediaManager, ?TitleMoveWatch $watch = null): void;
+    public function afterMoveOrRename(array|PathChanges $pathChanges, bool $updateMediaManager, ?TitleMoveWatch $watch = null): void;
 
     /** @param list<string> $destinationPaths */
     public function afterCopy(array $destinationPaths): void;

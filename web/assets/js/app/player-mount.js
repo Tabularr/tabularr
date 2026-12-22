@@ -498,6 +498,107 @@ export function playbackErrorMessage(err, converted = false) {
 }
 
 /**
+ * @typedef {Object} TypeQuestion
+ * @property {string} asked the browser call, such as `MediaSource.isTypeSupported()`
+ * @property {string[]} types the MIME types the call asked about, with their codecs
+ * @property {*} answer what the browser answered, or the error it threw
+ */
+
+/**
+ * Every question the page asked the browser whether it plays a type, with the answer, keyed by
+ * the call and what it asked. Shaka keeps the browser's answers for the life of the page, so a
+ * later load asks nothing again, and a decode failure reports every question the page asked.
+ *
+ * @type {Map<string, TypeQuestion>}
+ */
+const typeQuestions = new Map();
+
+/** The calls {@link recordTypeQuestions} put in the place of the browser's own. @type {WeakSet<Function>} */
+const recordingCalls = new WeakSet();
+
+/**
+ * Has the browser's answers to whether it plays a type written down from now on, for
+ * {@link reportDecodeFailure}. Shaka asks `MediaSource.isTypeSupported()`, or
+ * `ManagedMediaSource.isTypeSupported()` where the browser has it, and
+ * `navigator.mediaCapabilities.decodingInfo()`, so each is wrapped once for the page, after
+ * shaka's polyfills, and answers as the browser does.
+ *
+ * @param {*} [scope] what holds the browser's calls, the page's global object by default
+ */
+export function recordTypeQuestions(scope = globalThis) {
+    for (const name of ["MediaSource", "ManagedMediaSource"]) {
+        const source = scope[name];
+        const ask = source?.isTypeSupported;
+        if (typeof ask !== "function" || recordingCalls.has(ask)) {
+            continue;
+        }
+        const asked = name + ".isTypeSupported()";
+        const recording = function (/** @type {string} */ type) {
+            const answer = ask.call(this, type);
+            typeQuestions.set(asked + "\0" + type, {asked, types: [String(type)], answer});
+
+            return answer;
+        };
+        recordingCalls.add(recording);
+        source.isTypeSupported = recording;
+    }
+    const capabilities = scope.navigator?.mediaCapabilities;
+    const decodingInfo = capabilities?.decodingInfo;
+    if (typeof decodingInfo !== "function" || recordingCalls.has(decodingInfo)) {
+        return;
+    }
+    const asked = "navigator.mediaCapabilities.decodingInfo()";
+    const recording = function (/** @type {*} */ configuration) {
+        const types = [configuration?.video?.contentType, configuration?.audio?.contentType].filter((type) => typeof type === "string");
+        const key = asked + "\0" + JSON.stringify(configuration ?? null);
+        return decodingInfo.call(this, configuration).then((/** @type {*} */ info) => {
+            typeQuestions.set(key, {asked, types, answer: {supported: info?.supported, smooth: info?.smooth, powerEfficient: info?.powerEfficient}});
+            return info;
+        }, (/** @type {*} */ error) => {
+            typeQuestions.set(key, {asked, types, answer: String(error)});
+            throw error;
+        });
+    };
+    recordingCalls.add(recording);
+    capabilities.decodingInfo = recording;
+}
+
+/**
+ * Shaka's codes for a stream the browser refused to decode: CONTENT_UNSUPPORTED_BY_BROWSER, when
+ * the browser said it plays none of the stream's codecs, and VIDEO_ERROR, when the video element
+ * failed on what it was given.
+ */
+const DECODE_FAILURES = new Set([4032, 3016]);
+
+/** The failures {@link reportDecodeFailure} wrote, so each is written once. @type {WeakSet<object>} */
+const reportedFailures = new WeakSet();
+
+/**
+ * Writes to the browser's console, once for each decode failure, the codecs shaka tried, each
+ * MIME type it asked the browser about, and each answer, so a person who meets one can send
+ * them. Any other failure writes nothing. Nothing a person reads on the page changes.
+ *
+ * @param {*} err the error shaka gave, from a load or from its error event
+ * @param {(line: string, details: {codecs: string[], questions: TypeQuestion[]}) => void} [log]
+ * @returns {boolean} whether it wrote the failure
+ */
+export function reportDecodeFailure(err, log = (line, details) => console.warn(line, details)) {
+    if (err === null || typeof err !== "object" || !DECODE_FAILURES.has(err.code) || reportedFailures.has(err)) {
+        return false;
+    }
+    reportedFailures.add(err);
+    const questions = [...typeQuestions.values()];
+    const codecs = [...new Set(questions.flatMap((question) => question.types)
+        .flatMap((type) => (/codecs="?([^";]+)"?/i.exec(type)?.[1] ?? "").split(","))
+        .map((codec) => codec.trim())
+        .filter((codec) => codec !== ""))];
+    log("[player] The browser did not decode the stream (shaka error " + err.code + "). Codecs shaka tried: "
+        + (codecs.length === 0 ? "none asked in this page" : codecs.join(", ")) + ". What the browser was asked, and its answers:", {codecs, questions});
+
+    return true;
+}
+
+/**
  * @typedef {Object} SubtitleSource
  * @property {"text"|"ass"|"bitmap"|"burn"} kind
  * @property {string} [url] where a text, ASS or bitmap track is fetched from
@@ -985,6 +1086,7 @@ export function mountVideoPlayer(host, options) {
 
         try {
             shaka.polyfill.installAll();
+            recordTypeQuestions();
             if (!shaka.Player.isBrowserSupported()) {
                 videoEl.src = nativeSrcUrl(audioIndex);
                 videoEl.load();
@@ -1010,6 +1112,7 @@ export function mountVideoPlayer(host, options) {
                         await loadStream(load, audioIndex, activeBurnTrack, activeBurnProfile, false);
                     }
                 } catch (err) {
+                    reportDecodeFailure(err);
                     // A file gone from under the player, as one copied over or renamed while it
                     // played, is refused for good, so the player says what happened to it. Any
                     // other refusal, such as a share that does not answer, may pass at the next kick.
@@ -1118,6 +1221,7 @@ export function mountVideoPlayer(host, options) {
             if (sessionAbort.signal.aborted) {
                 return;
             }
+            reportDecodeFailure(err);
             console.warn("[player] shaka init/load failed", err);
             if (!(canDirectPlay && activeBurnTrack === null)) {
                 // The HLS transcode failed, so it shows an error rather than assigning an
@@ -1496,6 +1600,7 @@ function watchStreamingErrors(player, videoEl, isCurrent, loadAgain) {
     };
     player.addEventListener("error", (event) => {
         const detail = /** @type {*} */ (event).detail;
+        reportDecodeFailure(detail);
         const isCritical = detail && detail.severity === shaka.util.Error.Severity.CRITICAL;
         const isNetwork = detail && detail.category === shaka.util.Error.Category.NETWORK;
         if (!isCritical || !isNetwork || attempts >= 5) {

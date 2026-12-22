@@ -742,6 +742,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The end of a large Move Files run holds a page of its changes.** A move that leaves
+  its folders in part, as one whose files are moved one by one does, tells Sonarr, Radarr, and the media
+  servers about each file a page of its plan at a time, and each of them is sent the same requests as
+  before. On a test machine with 1 GB of memory, a move of 88,000 files whose every show folder stayed
+  in part peaked at 158 MB in its run, where it took 384 MB before.
+- **UI — A video your browser cannot decode leaves a note in the browser's console.** When a video
+  does not play with "This browser cannot decode the video in this file.", the browser's console holds
+  one line with the codecs the player tried and what your browser answered about each, which you can
+  send with a report. Nothing on the page changes.
 - **Tasks — Run Info names the series, titles, and files a run's options hold.** The Task Monitor's
   Run Info showed a Set Episode Order run's series as their stored IDs, such as
   "12=order:tmdbGroup-5b29e5d40e0a265fed0027dd". It now names each series by its series title and
