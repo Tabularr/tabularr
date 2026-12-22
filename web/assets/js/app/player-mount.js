@@ -400,6 +400,12 @@ export function mountShakaControls(shakaLib, player, shakaHost, videoEl) {
             addSeekBar: true,
             controlPanelElements: ["play_pause", "time_and_duration", "spacer", "mute", "volume", "overflow_menu"],
             overflowMenuButtons: ["statistics"],
+            // Picture-in-Picture, which shaka's `p` key and the browser's own media controls
+            // open, uses the video element's own window. Shaka's Document Picture-in-Picture
+            // window copies the page's styles in as two `<style>` elements with no nonce, and
+            // that window keeps the page's policy, which refuses both, so its player was drawn
+            // unstyled and the console logged two style-src-elem errors.
+            documentPictureInPicture: {enabled: false},
         });
 
         return overlay;

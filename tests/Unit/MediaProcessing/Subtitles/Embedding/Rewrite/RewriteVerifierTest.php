@@ -152,6 +152,64 @@ final class RewriteVerifierTest extends TestCase
         $this->assertStringContainsString('track 4 has a different forced property', $result->getMessage());
     }
 
+    /**
+     * FFmpeg's MOV muxer writes `und` as no language, so a MOV whose video track says `und` reads
+     * back with none after any subtitle rewrite. In an MP4 or a MOV no language is `und`, so the
+     * rewrite passes, either way round.
+     */
+    public function testAnMp4TrackWhoseUndIsWrittenAsNoLanguagePasses(): void
+    {
+        $rewrites = [TrackRewrite::atSubtitleOrdinal(0)->withContent('/tmp/new.srt')];
+        $und = F::parse(F::withStream(F::json('mp4-mov-text.before'), 0, 'tags', 'language', 'und'), ffprobe: true);
+        $none = F::parse(F::withStream(F::json('mp4-mov-text.after'), 0, 'tags', 'language', null), ffprobe: true);
+
+        $written = $this->verifyLayouts($und, $rewrites, $none);
+        $read = $this->verifyLayouts(
+            F::parse(F::withStream(F::json('mp4-mov-text.before'), 0, 'tags', 'language', null), ffprobe: true),
+            $rewrites,
+            F::parse(F::withStream(F::json('mp4-mov-text.after'), 0, 'tags', 'language', 'und'), ffprobe: true),
+        );
+
+        $this->assertTrue($written->isSuccess(), $written->getMessage());
+        $this->assertTrue($read->isSuccess(), $read->getMessage());
+    }
+
+    /** A language that changed to another one in an MP4 still fails, whether or not the other is `und`. */
+    public function testAnMp4TrackWhoseLanguageChangedStillFails(): void
+    {
+        $rewrites = [TrackRewrite::atSubtitleOrdinal(0)->withContent('/tmp/new.srt')];
+        $before = F::parse(F::withStream(F::json('mp4-mov-text.before'), 0, 'tags', 'language', 'und'), ffprobe: true);
+
+        $result = $this->verifyLayouts($before, $rewrites, F::parse(F::json('mp4-mov-text.after'), ffprobe: true));
+
+        $this->assertTrue($result->isFailure());
+        $this->assertStringContainsString('track 0 has language eng where the plan has und', $result->getMessage());
+    }
+
+    /** In Matroska a track with no language is English, so a lost `und` still fails there. */
+    public function testAMatroskaTrackThatLostItsUndStillFails(): void
+    {
+        $before = F::parse(F::withTrackProperty(F::withTrackProperty(F::json('mkv-interleaved.before'), 3, 'language', 'und'), 3, 'language_ietf', 'und'));
+        $after = F::parse(F::withTrackProperty(F::withTrackProperty(F::json('mkv-interleaved.after'), 3, 'language', null), 3, 'language_ietf', null));
+
+        $result = $this->verifyLayouts($before, self::interleavedRewrites(), $after);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertStringContainsString('track 3 has language', $result->getMessage());
+    }
+
+    /**
+     * @param list<TrackRewrite> $rewrites
+     * @return Result<null>
+     */
+    private function verifyLayouts(ContainerLayout $before, array $rewrites, ContainerLayout $after): Result
+    {
+        $plan = PlannedTrack::forLayout($before, $rewrites);
+        $this->assertTrue($plan->isSuccess(), $plan->getMessage());
+
+        return new RewriteVerifier()->verify($before, $plan->getValue(), $after);
+    }
+
     /** @return list<TrackRewrite> */
     private static function interleavedRewrites(): array
     {
