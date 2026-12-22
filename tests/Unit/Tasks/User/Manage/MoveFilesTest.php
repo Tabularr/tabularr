@@ -944,7 +944,7 @@ final class MoveFilesTest extends TestCase
 
         self::assertSame(300, $small['changes']);
         self::assertSame(2_500, $large['changes']);
-        self::assertLessThanOrEqual(100, $large['largest page'], 'Each page of changes holds at most a page of the plan.');
+        self::assertLessThanOrEqual(100, $large['largestPage'], 'Each page of changes holds at most a page of the plan.');
         self::assertLessThan(512 * 1024, $large['peak'] - $small['peak'], sprintf('The end of the run held %d KB for 300 changed files and %d KB for 2,500.', intdiv($small['peak'], 1024), intdiv($large['peak'], 1024)));
     }
 
@@ -989,7 +989,7 @@ final class MoveFilesTest extends TestCase
      * Moves `$count` files that a run read in pages, 100 at a time, as files moved one by one rather than
      * in whole folders, and reads what the end of the run gives the broadcaster as a media manager reads it.
      *
-     * @return array{changes: int, largest page: int, peak: int}
+     * @return array{changes: int, largestPage: int, peak: int}
      */
     private function peakWhileTheEndGivesItsChanges(int $count): array
     {
@@ -1005,13 +1005,12 @@ final class MoveFilesTest extends TestCase
         $this->registry = new TaskPlanRegistry();
         $db = $this->seedInPages(['version' => 1, 'destination_dir' => $moved, 'ask_connections_to_rescan' => true, 'entries' => $entries], 100);
         unset($entries);
-        $told = ['changes' => 0, 'largest page' => 0, 'peak' => 0];
+        $told = ['changes' => 0, 'largestPage' => 0, 'peak' => 0];
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
-        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (mixed $changes) use (&$told): void {
-            $pages = is_array($changes) ? [$changes] : $changes->pages();
-            foreach ($pages as $page) {
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (PathChanges $changes) use (&$told): void {
+            foreach ($changes->pages() as $page) {
                 $told['changes'] += count($page);
-                $told['largest page'] = max($told['largest page'], count($page));
+                $told['largestPage'] = max($told['largestPage'], count($page));
             }
             $told['peak'] = memory_get_peak_usage();
         });
@@ -2174,7 +2173,10 @@ final class MoveFilesTest extends TestCase
         return $all;
     }
 
-    /** @param list<array{kind: string, oldPath: string, newPath: string}> $expected */
+    /**
+     * @param list<array{kind: string, oldPath: string, newPath: string}> $expected
+     * @return \PHPUnit\Framework\Constraint\Callback<PathChanges>
+     */
     private static function changesAre(array $expected): \PHPUnit\Framework\Constraint\Callback
     {
         return self::callback(static function (PathChanges $changes) use ($expected): bool {

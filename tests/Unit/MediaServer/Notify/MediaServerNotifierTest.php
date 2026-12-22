@@ -3002,7 +3002,7 @@ final class MediaServerNotifierTest extends TestCase
             ['kind' => 'file', 'oldPath' => $root . '/Old C/y3.mkv', 'newPath' => $root . '/New C/Season 02/y3.mkv'],
             ['kind' => 'file', 'oldPath' => $root . '/Movie A/w.mkv', 'newPath' => $root . '/Show E/Season 01/w.mkv'],
         ];
-        $sent = function (array|\App\MediaManager\PathChanges $changes) use ($notifier, $told, $toPlex): array {
+        $sent = function (\App\MediaManager\PathChanges $changes) use ($notifier, $told, $toPlex): array {
             $told->exchangeArray([]);
             $toPlex->exchangeArray([]);
             $notifier->beginRun();
@@ -3022,7 +3022,7 @@ final class MediaServerNotifierTest extends TestCase
             },
         );
 
-        $whole = $sent([$folder, ...$files]);
+        $whole = $sent(\App\MediaManager\PathChanges::of([$folder, ...$files]));
         $paged = $sent($inPages);
 
         self::assertSame($whole, $paged);
@@ -3102,7 +3102,7 @@ final class MediaServerNotifierTest extends TestCase
             public function __construct(private readonly LibraryPath $path) {}
 
             #[\Override]
-            public function findLibraryPathForPath(string $path): ?LibraryPath
+            public function findLibraryPathForPath(string $path): LibraryPath
             {
                 return $this->path;
             }
