@@ -95,7 +95,8 @@ class KeptFileRecords
      *
      * A join replaces several parts, and Sonarr and Radarr list at most one file for an episode or a movie, which
      * need not be the first part, so the joined file takes the record of the first part in their order that the
-     * media manager lists, or that Tabularr last read for a media manager that does not answer.
+     * media manager lists on its episode, movie, or tracks, or that Tabularr last read for a media manager that
+     * does not answer.
      *
      * @param list<string> $laterParts The paths of the other parts the output replaced, in their order.
      * @return Result<null>
@@ -111,8 +112,11 @@ class KeptFileRecords
     }
 
     /**
-     * The first of the parts that the media manager of its title lists, or that Tabularr last read for a media
-     * manager that does not answer, or null when it records none of them.
+     * The first of the parts whose record the media manager of its title lists on an episode, a movie, or tracks,
+     * else the first it holds any record of, or that Tabularr last read for a media manager that does not answer,
+     * or null when it records none of them. Sonarr keeps the record of a part it took off its episode, as when a
+     * person imported a later part for the episode, and that record is on nothing, so the part the person set
+     * comes first.
      *
      * @param non-empty-list<string> $parts
      */
@@ -121,15 +125,20 @@ class KeptFileRecords
         if (count($parts) === 1) {
             return $parts[0];
         }
+        $recorded = null;
         foreach ($parts as $part) {
             $titlePath = $this->titlePaths->getTitlePath($part);
             $records = $titlePath === '' ? null : $this->recordsOf($titlePath);
-            if ($records?->isSuccess() === true ? $records->getValue()->at($part) !== null : $records?->isFailure() === true && $this->knownOf($part) !== null) {
+            $record = $records?->isSuccess() === true ? $records->getValue()->at($part) : null;
+            if ($record !== null && $record->on !== []) {
                 return $part;
+            }
+            if ($record !== null || ($records?->isFailure() === true && $this->knownOf($part) !== null)) {
+                $recorded ??= $part;
             }
         }
 
-        return null;
+        return $recorded;
     }
 
     /**

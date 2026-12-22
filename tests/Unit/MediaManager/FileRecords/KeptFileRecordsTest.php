@@ -139,6 +139,42 @@ final class KeptFileRecordsTest extends TestCase
         self::assertSame([[7, $parts[$listed - 1], $joined, RenamedFilePlace::Held]], $this->given(0));
     }
 
+    /**
+     * Sonarr keeps the record of a part it took off its episode, as when a person imported a later part
+     * for the episode, so the joined file gets the record of the part Sonarr shows on the episode, the
+     * one the person set, and not the first part Sonarr holds any record of.
+     */
+    #[DataProvider('laterListedParts')]
+    public function testAJoinedFileGetsTheRecordOfThePartOnTheEpisodeOverAPartOnNone(int $listed): void
+    {
+        $parts = [];
+        foreach ([1, 2, 3] as $part) {
+            $parts[] = $this->file('E01 - part' . $part . '.mkv', match ($part) {
+                1       => 5,
+                $listed => 7,
+                default => 0,
+            });
+        }
+        $this->manager->onNothing = [5];
+        $joined = $this->title . '/E01.mkv';
+        $records = $this->records();
+        $records->beginRun();
+        array_map(unlink(...), $parts);
+        file_put_contents($joined, 'the joined file');
+
+        self::assertTrue($records->keepReplaced($parts[0], $joined, [$parts[1], $parts[2]])->isSuccess());
+
+        self::assertNull($records->settle($this->title));
+        self::assertSame([[7, $parts[$listed - 1], $joined, RenamedFilePlace::Held]], $this->given(0));
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function laterListedParts(): iterable
+    {
+        yield 'the middle part' => [2];
+        yield 'the last part' => [3];
+    }
+
     /** @return iterable<string, array{int, bool}> */
     public static function listedParts(): iterable
     {
