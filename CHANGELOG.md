@@ -105,7 +105,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- **Media Servers — Set Episode Order for one series has Dry Run.** The dialog that a series' card
+- **UI — Set Episode Order for one series has Dry Run.** The dialog that a series' card
   under Episode Matching opens, and the one Edit Options opens again from a dry run of one series,
   has Dry Run beside Set Order, as the dialog for several series has. It compares the series with the
   order you chose, writes the result to the task's log, and changes nothing.
