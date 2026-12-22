@@ -1654,6 +1654,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Metadata Providers — Get Recent Changes from Metadata Providers no longer fetches the whole
+  library again after a day TMDB listed too many changes.** Each day of TMDB's changes is read once,
+  for that day alone, where each read also took in the next day, and every page TMDB serves is read,
+  up to 1,000 a day. On a day TMDB lists more than it serves, as 1,704 pages of movie changes on
+  December 20, 2026, each movie is asked whether it changed that day, one request a movie, and only
+  the movies that did are fetched again, where before every movie and series was fetched again, about
+  six requests a title. A day TheTVDB cannot list in full fetches again only the titles of its own
+  kind. While a run checks titles, its line on the Task Dashboard says which day TMDB could not list,
+  and the task log keeps one warning with the day's number of pages.
+- **Tasks — The task log viewer no longer reads "Last line 3 h ago" while a run works.** It now says
+  how long ago the run was last active, by the newest line the run logged, debug lines included, or
+  the newest change to its line on the Task Dashboard, so a run that writes only debug lines no
+  longer looks stuck, and a run that did nothing for a long time still says so.
+
 - **Tasks — On Windows a canceled task, a task stopped by a stop of the Tabularr service, and a task
   stopped with Ctrl+C keep every file they finished.** A task writes the results of its quick files
   in groups, and on Windows Cancel, a stop of the service, and Ctrl+C in a console ended it at once,
