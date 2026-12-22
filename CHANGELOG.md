@@ -1768,10 +1768,6 @@ All notable changes to this project are documented here. The format follows
   episode by its file name. Where Sonarr lists the episode's file and not the sample, the sample is
   no second video of the episode, so the episode keeps its line and the sample gets none. The episode
   maps are built again after the update.
-- **Connections — Get Recent Changes from Metadata Providers sees the movies that changed on a day
-  TMDB listed too many changes.** A movie was asked about the day with the day as both ends of the
-  window, which TMDB answers with no change, so no movie was fetched again for such a day. Each
-  movie is now asked up to the next day, which TMDB answers with that day's changes.
 - **Library — A file that a task adds while a library scan of its folder runs is listed once.** A
   library scan decides that a file is new when it walks the folder and adds the file later, and Write
   .plexmatch Files adds every file of a series that Sonarr just imported while the folder watcher's
