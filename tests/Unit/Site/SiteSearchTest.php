@@ -190,6 +190,21 @@ final class SiteSearchTest extends TestCase
         self::assertContains('/manual/subtitle-tasks/convert-image-based-subtitles-to-srt-tracks', $urls);
     }
 
+    /**
+     * A task's search terms find its page but are not part of the text a result shows, because
+     * the excerpt is read as the page's own words, and "OCR Tesseract SUP bitmap" after its last
+     * sentence reads as a broken page.
+     */
+    public function testATaskPagesResultShowsNoneOfItsSearchTerms(): void
+    {
+        $hits = SiteData::load(self::SITE)->search()->search(SearchQuery::parse('bitmap'), 'manual')->hits;
+        $page = array_values(array_filter($hits, static fn(array $hit): bool => $hit['url'] === '/manual/subtitle-tasks/add-srt-files-from-image-based-subtitles'));
+
+        self::assertCount(1, $page);
+        self::assertStringNotContainsString('Tesseract SUP', $page[0]['text']);
+        self::assertStringNotContainsString('bitmap', strtolower($page[0]['text']));
+    }
+
     public function testEveryRecordLinksToAPageAndAnAnchorItHolds(): void
     {
         $data = SiteData::load(self::SITE);
