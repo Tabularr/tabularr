@@ -57,16 +57,34 @@ final class TaskTargetWait
      */
     public function foldersToAsk(array $targetPaths): array
     {
-        if ($targetPaths === []) {
+        return $this->foldersToAskOf(static function (\Closure $each) use ($targetPaths): void {
+            foreach ($targetPaths as $target) {
+                $each($target);
+            }
+        });
+    }
+
+    /**
+     * The same folders for targets that are handed over one at a time, so a list as long as a move of
+     * 200,000 files is never held whole to name the few folders it lives in.
+     *
+     * @param \Closure(\Closure(string): void): void $eachTarget Calls its argument once for each target, in order.
+     * @return list<string>
+     */
+    public function foldersToAskOf(\Closure $eachTarget): array
+    {
+        $roots = null;
+        $folders = [];
+        $first = null;
+        $eachTarget(function (string $target) use (&$roots, &$folders, &$first): void {
+            $roots ??= $this->libraryPathGuard->configuredLibraryRoots(includeWorkFolders: true);
+            $first ??= $target;
+            $folders[$this->holdingRoot($target, $roots) ?? $target] = true;
+        });
+        if ($first === null) {
             return [];
         }
-
-        $roots = $this->libraryPathGuard->configuredLibraryRoots(includeWorkFolders: true);
-        $folders = [];
-        foreach ($targetPaths as $target) {
-            $folders[$this->holdingRoot($target, $roots) ?? $target] = true;
-        }
-        $folders[$targetPaths[0]] = true;
+        $folders[$first] = true;
 
         return array_map('strval', array_keys($folders));
     }

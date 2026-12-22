@@ -13,7 +13,8 @@ use App\Core\Utils\RowCast;
  * row, as `INSERT INTO stored_runs (id, task_key, target_paths_json, plan_json) VALUES (…)`.
  *
  * The run goes to `jobs` with the marks the launch gives it, and the list, the plan, and the option
- * `watched_files` go to `job_inputs`. A column the insert leaves out takes the default `jobs` gives it. The view belongs to
+ * `watched_files` go to `job_inputs`, and the entries of the plan to `job_plan_entries`, as a launch stores
+ * them, so a plan read whole is the plan the insert gave. A column the insert leaves out takes the default `jobs` gives it. The view belongs to
  * the connection, and `last_insert_rowid()` does not see an insert through it, so a test names the id.
  */
 final class StoredRuns
@@ -21,6 +22,9 @@ final class StoredRuns
     public static function open(SqliteConnection $db): void
     {
         $db->exec(CurrentSchema::JOB_INPUTS);
+        foreach (CurrentSchema::JOB_PLAN_ENTRIES as $sql) {
+            $db->exec($sql);
+        }
         $columns = $db->query('PRAGMA table_info(jobs)');
         \assert($columns !== false);
         $names = [];
@@ -44,6 +48,11 @@ final class StoredRuns
                 INSERT OR REPLACE INTO job_inputs (job_id, target_paths_json, watched_files_json, plan_json)
                 SELECT * FROM (SELECT COALESCE(NEW.id, last_insert_rowid()) AS job_id, NULLIF(NEW.target_paths_json, '[]') AS targets, " . $watched . " AS watched, NEW.plan_json AS plan)
                  WHERE COALESCE(targets, watched, plan) IS NOT NULL;
+                INSERT INTO job_plan_entries (job_id, seq, path_key, to_folder_key, entry_json)
+                SELECT COALESCE(NEW.id, last_insert_rowid()), e.key, COALESCE(json_extract(e.value, '$.path'), ''), NULL, e.value
+                  FROM json_each(CASE WHEN json_valid(NEW.plan_json) AND json_type(NEW.plan_json, '$.entries') = 'array' THEN NEW.plan_json ELSE '{}' END, '$.entries') AS e;
+                UPDATE job_inputs SET plan_json = json_remove(plan_json, '$.entries')
+                 WHERE job_id = COALESCE(NEW.id, last_insert_rowid()) AND json_valid(plan_json) AND json_array_length(plan_json, '$.entries') > 0;
               END");
         \assert($made, $db->lastErrorMsg());
     }

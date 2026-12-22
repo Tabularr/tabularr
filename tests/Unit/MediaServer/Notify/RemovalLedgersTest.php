@@ -156,7 +156,9 @@ final class RemovalLedgersTest extends TestCase
         $all = $found->contents();
         self::assertCount(3, $all->untoldMoves, 'each move the batch planned is on the disk');
         self::assertSame([["$root/media/One/a.mkv", "$root/foreign/One/a.mkv"], ["$root/media/One/b.mkv", "$root/foreign/One/b.mkv"]], $all->plannedFiles["$root/media/One\0$root/foreign/One"]);
-        self::assertSame(["$root/foreign/One", "$root/foreign/Three"], array_column($all->withMovesMade()->untoldMoves, 'to'), 'Two lost nothing, so it is owed nothing');
+        $made = $all->withMovesMade(\Tests\Support\Files\ProbeGuardFactory::probesEverything());
+        self::assertNotNull($made, 'Every file answered.');
+        self::assertSame(["$root/foreign/One", "$root/foreign/Three"], array_column($made->untoldMoves, 'to'), 'Two lost nothing, so it is owed nothing');
         $found->finish();
     }
 
@@ -168,7 +170,9 @@ final class RemovalLedgersTest extends TestCase
         $ledger->moving('/nowhere/One', '/elsewhere/One', true, true);
 
         self::assertSame([], $ledger->contents()->plannedFiles);
-        self::assertCount(1, $ledger->contents()->withMovesMade()->untoldMoves);
+        $made = $ledger->contents()->withMovesMade(\Tests\Support\Files\ProbeGuardFactory::probesEverything());
+        self::assertNotNull($made);
+        self::assertCount(1, $made->untoldMoves);
         $ledger->finish();
     }
 

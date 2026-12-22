@@ -18,17 +18,20 @@ use App\Core\Utils\PathNormalizer;
 final readonly class MovedWholeFolders
 {
     /**
-     * @param array<string, array{oldPath: string, newPath: string}> $completed The plan's moves that are done, by the on-disk key of the old path.
-     * @param \Closure(string): list<FileOpEntry> $entriesBelow The plan's entries below a source folder.
-     * @return list<array{change: array{kind: string, oldPath: string, newPath: string}, coveredKeys: list<string>}>
+     * Each source folder of the plan that moved whole, with its change and the folder itself. The
+     * entries below each folder are read from `$entries` a page at a time, so a plan of any size is
+     * never held whole.
+     *
+     * @param \Closure(FileOpEntry): (array{oldPath: string, newPath: string}|null) $completed The move of an entry when it is done.
+     * @return list<array{change: array{kind: string, oldPath: string, newPath: string}, root: string}>
      */
-    public static function of(MovePlan $plan, array $completed, \Closure $entriesBelow): array
+    public static function of(MovePlan $plan, PlanEntryIndex $entries, \Closure $completed): array
     {
         $folders = [];
         foreach ($plan->pruneRoots as $root) {
-            $folder = self::folderChange($root, $plan, $completed, $entriesBelow($root));
+            $folder = self::folderChange($root, $plan, $completed, $entries->pagesBelow($root));
             if ($folder !== null) {
-                $folders[] = $folder;
+                $folders[] = ['change' => $folder, 'root' => $root];
             }
         }
 
@@ -36,46 +39,37 @@ final readonly class MovedWholeFolders
     }
 
     /**
-     * @param array<string, array{oldPath: string, newPath: string}> $completed
-     * @param list<FileOpEntry> $entries
-     * @return array{change: array{kind: string, oldPath: string, newPath: string}, coveredKeys: list<string>}|null
+     * @param \Closure(FileOpEntry): (array{oldPath: string, newPath: string}|null) $completed
+     * @param iterable<list<PlanEntryInterface>> $pages
+     * @return array{kind: string, oldPath: string, newPath: string}|null
      */
-    private static function folderChange(string $root, MovePlan $plan, array $completed, array $entries): ?array
+    private static function folderChange(string $root, MovePlan $plan, \Closure $completed, iterable $pages): ?array
     {
         $normalizedRoot = PathNormalizer::normalize($root);
         $destinationRoot = null;
-        $coveredKeys = [];
 
-        foreach ($entries as $entry) {
-            $oldPath = PathNormalizer::normalize($entry->path);
-            $key = PathNormalizer::onDiskKey($oldPath);
-            if (!isset($completed[$key])) {
-                return null;
+        foreach ($pages as $entries) {
+            foreach ($entries as $entry) {
+                if (!$entry instanceof FileOpEntry || $completed($entry) === null) {
+                    return null;
+                }
+                $oldPath = PathNormalizer::normalize($entry->path);
+                $relativePath = ltrim(substr($oldPath, strlen($normalizedRoot)), '/');
+                $suffix = '/' . $relativePath;
+                $newPath = PathNormalizer::normalize($plan->newPathOf($entry));
+                if ($relativePath === '' || !str_ends_with($newPath, $suffix)) {
+                    return null;
+                }
+
+                $candidateRoot = substr($newPath, 0, -strlen($suffix));
+                if ($destinationRoot !== null && !PathNormalizer::equalsOnDisk($destinationRoot, $candidateRoot)) {
+                    return null;
+                }
+
+                $destinationRoot = $candidateRoot;
             }
-
-            $relativePath = ltrim(substr($oldPath, strlen($normalizedRoot)), '/');
-            $suffix = '/' . $relativePath;
-            $newPath = PathNormalizer::normalize($entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)));
-            if ($relativePath === '' || !str_ends_with($newPath, $suffix)) {
-                return null;
-            }
-
-            $candidateRoot = substr($newPath, 0, -strlen($suffix));
-            if ($destinationRoot !== null && !PathNormalizer::equalsOnDisk($destinationRoot, $candidateRoot)) {
-                return null;
-            }
-
-            $destinationRoot = $candidateRoot;
-            $coveredKeys[] = $key;
         }
 
-        if ($destinationRoot === null) {
-            return null;
-        }
-
-        return [
-            'change'      => ['kind' => 'folder', 'oldPath' => $normalizedRoot, 'newPath' => $destinationRoot],
-            'coveredKeys' => $coveredKeys,
-        ];
+        return $destinationRoot === null ? null : ['kind' => 'folder', 'oldPath' => $normalizedRoot, 'newPath' => $destinationRoot];
     }
 }

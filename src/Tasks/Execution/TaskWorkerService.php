@@ -53,6 +53,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Logging\TaskLogRepository;
+use App\Tasks\Plans\PlanReadInPagesInterface;
 use App\Tasks\System\HeldFolderScans;
 
 class TaskWorkerService
@@ -492,7 +493,10 @@ class TaskWorkerService
 
         // A run without its list of files would work on its task's whole scope, and one without its plan
         // on files nobody chose, so a run whose stored list or plan cannot be read ends here.
-        $given = $job->readInputs()->log($this->resultHandler, __METHOD__);
+        // A plan whose task reads it in pages is read without its entries, which the run reads a page at
+        // a time, so a worker never holds the plan of a move of 200,000 files.
+        $planInPages = is_a($definition->getPlanClass() ?? '', PlanReadInPagesInterface::class, true);
+        $given = $job->readInputs($planInPages)->log($this->resultHandler, __METHOD__);
         if ($given->isFailure()) {
             $this->taskJobLifecycleRepository->markFinished($jobId, 'failed', ReaderMessage::of($given))->log($this->resultHandler, __METHOD__);
             $this->runEvents->finished($job->id, $job->origin, $definition, JobLifecycle::Failed->value, ReaderMessage::of($given), null);
@@ -632,7 +636,7 @@ class TaskWorkerService
             $options,
             $jobTargetPaths,
             null,  // jobs has no media_file_id column
-            $job->plan(),
+            $planInPages ? $job->planChoices() : $job->plan(),
             $job->triggerSource,
             $job->origin,
             $job->retryOfJobId,

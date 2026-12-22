@@ -33,12 +33,14 @@ use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Execution\Support\StoppedRunEvent;
+use App\Tasks\Jobs\PlanEntryDraft;
 use App\Tasks\Jobs\ReviewSource;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Logging\StoppedRunLog;
 use App\Tasks\Plans\PlanInterface;
+use App\Tasks\Plans\PlanReadInPagesInterface;
 use App\Tasks\Plans\PlanValidation;
 use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\User\Convert\EditTracks;
@@ -80,6 +82,8 @@ class TaskLifecycleService
         private readonly ?TrackEditLaunchPlanner $trackEditLaunchPlanner = null,
         private readonly ?EndedOutputTemps $endedOutputs = null,
         private readonly ?DryRunFoundFiles $foundFiles = null,
+        /** Where a retry of a run whose plan is read in pages copies its entries, see {@see PlanEntryDraft::fromRun()}. Optional for the tests that build the service without it, and the container names it. */
+        private readonly ?PlanEntryDraft $planDraft = null,
     ) {}
 
     /**
@@ -128,11 +132,24 @@ class TaskLifecycleService
 
         /** @var TaskJob $job */
         $job = $jobResult->getValue();
-        $given = $job->readInputs();
+        // A plan whose task reads it in pages is copied a row at a time into the draft of this request,
+        // so the retry of a move of 200,000 files holds none of its entries.
+        $planClass = $this->taskRegistry->get($job->taskKey)?->getPlanClass();
+        $planInPages = $job->hasPlan && $this->planDraft !== null && $job->targetPaths !== [] && is_a($planClass ?? '', PlanReadInPagesInterface::class, true);
+        $given = $job->readInputs($planInPages);
         if ($given->isFailure()) {
             return $given->log($this->resultHandler, __METHOD__);
         }
-        $plan = !$job->hasPlan ? Result::successWithArray([]) : $this->planAgainFromDetailedReads($job, $job->plan(), !TaskExecutionContext::isPersonOrScheduleSource($origin));
+        $drafted = $planInPages && $this->planDraft !== null ? $this->planDraft->fromRun($jobId)->log($this->resultHandler, __METHOD__) : Result::successWithInt(0);
+        if ($drafted->isFailure()) {
+            return $drafted;
+        }
+        $planInPages = $planInPages && $drafted->getValue() > 0;
+        $plan = match (true) {
+            !$job->hasPlan => Result::successWithArray([]),
+            $planInPages => Result::successWithArray($job->planChoices()),
+            default => $this->planAgainFromDetailedReads($job, $job->plan(), !TaskExecutionContext::isPersonOrScheduleSource($origin)),
+        };
         if ($plan->isFailure()) {
             return $plan->log($this->resultHandler, __METHOD__);
         }
@@ -155,6 +172,7 @@ class TaskLifecycleService
             // job behaves the same way. The launch whitelist re-sanitizes them.
             'options'         => $this->sameFileSource($job, $origin, $this->wholeRunRetryOptions($job)),
             'plan'            => $plan->getValue(),
+            ...($planInPages ? ['plan_from_draft' => true] : []),
             'retry_of_job_id' => $jobId,
             TaskJob::RUN_AGAIN_OPTION => true,
         ] + ($job->foundByDryRun() > 0 ? [

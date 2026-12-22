@@ -146,11 +146,15 @@ class MoveBackPlan
     }
 
     /**
-     * The whole plan of an undo whose launch left its entries to the start of the run, as
-     * {@see MovePlan::READS_MOVES_AT_START} marks it: `$plan` with its entries, each a file to move back
-     * newest move first, or the refusal that names why no file can be moved back. The plan is written
-     * down as the plan of run `$runJobId`, where that run has one, so what reads the run's plan later,
-     * such as the titles a stopped run moved whole, reads every entry.
+     * The plan of an undo whose launch left its entries to the start of the run, as
+     * {@see MovePlan::READS_MOVES_AT_START} marks it, or the refusal that names why no file can be moved
+     * back. Each entry is a file to move back, newest move first.
+     *
+     * For run `$runJobId` the entries are written as the run's rows a page of moves at a time, and the
+     * plan given back holds none, because the run reads them in pages, see
+     * {@see \App\Tasks\Plans\PlanReadInPagesInterface}, so neither the plan nor the run ever holds every
+     * entry. The plan is written down as the run's plan, so what reads it later, such as the titles a
+     * stopped run moved whole, reads every entry. Without a run, the plan holds its entries.
      *
      * @param array<string, mixed> $plan
      * @return Result<array<string, mixed>>
@@ -163,7 +167,14 @@ class MoveBackPlan
             return Result::databaseFailure('Task #' . $jobId . ' cannot be undone, because the database did not answer about its moves.')
                 ->withCause($group)->withCategory(LogCategory::forClass(self::class));
         }
+        $rows = $runJobId > 0 ? $this->taskJobRepository->planEntries() : null;
+        // An earlier start of the same run may have written some of them.
+        if ($rows !== null && $rows->deleteEntries($runJobId)->log($this->resultHandler, __METHOD__)->isFailure()) {
+            return Result::databaseFailure('Task #' . $jobId . ' cannot be undone, because the database did not answer about its moves.')->withCategory(LogCategory::forClass(self::class));
+        }
         $entries = [];
+        $count = 0;
+        $firstNewPath = '';
         $unrecorded = 0;
         foreach ($this->pages($jobId, $group->getValue()['folders']) as $page) {
             if ($page instanceof Result) {
@@ -174,9 +185,22 @@ class MoveBackPlan
             if ($entered instanceof Result) {
                 return $entered;
             }
-            array_push($entries, ...$entered);
+            if ($entered === []) {
+                continue;
+            }
+            $firstNewPath = $firstNewPath !== '' ? $firstNewPath : $entered[0]['new_path'];
+            if ($rows !== null) {
+                $written = $rows->insertEntries($runJobId, $entered, $count, static fn(array $entry): ?string => MovePlan::folderOfEntry($plan, $entry))->log($this->resultHandler, __METHOD__);
+                if ($written->isFailure()) {
+                    return Result::databaseFailure('Task #' . $jobId . ' cannot be undone, because the database did not answer about its moves.')
+                        ->withCause($written)->withCategory(LogCategory::forClass(self::class));
+                }
+            } else {
+                array_push($entries, ...$entered);
+            }
+            $count += count($entered);
         }
-        if ($entries === []) {
+        if ($count === 0) {
             return Result::invalidArgumentFailure(
                 $unrecorded === 0
                     ? 'The files that task #' . $jobId . ' moved are already back where they were.'
@@ -185,13 +209,16 @@ class MoveBackPlan
             )->withCategory(LogCategory::forClass(self::class));
         }
         unset($plan[MovePlan::READS_MOVES_AT_START]);
-        $plan['destination_dir'] = dirname($entries[0]['new_path']);
-        $plan['entries'] = $entries;
+        $plan['destination_dir'] = dirname($firstNewPath);
         if ($runJobId > 0) {
+            unset($plan['entries']);
+            // The run's rows hold the entries, so the plan written down and given back holds none.
             $this->taskJobRepository->replacePlan($runJobId, $plan)->log($this->resultHandler, __METHOD__);
+        } else {
+            $plan['entries'] = $entries;
         }
 
-        return Result::successWithArray($plan, 'Moving ' . count($entries) . ' files of task #' . $jobId . ' back.')
+        return Result::successWithArray($plan, 'Moving ' . $count . ' files of task #' . $jobId . ' back.')
             ->withCategory(LogCategory::forClass(self::class));
     }
 

@@ -291,16 +291,15 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         }
 
         // The structured, per-file plan (validated at launch by the task's planClass
-        // DTO). Stored as a JSON object; NULL when the task takes no plan.
-        $planJson = null;
+        // DTO). Its entries become rows of job_plan_entries, the entries of the draft of this
+        // connection when the launch wrote them there, and the rest is stored as a JSON object.
+        $plan = null;
         if (isset($payload['plan']) && is_array($payload['plan']) && $payload['plan'] !== []) {
-            /** @var array<string, mixed> $planArray */
-            $planArray = $payload['plan'];
-            $planJson = Json::encodeStored($planArray);
-            if ($planJson === null) {
-                return Result::invalidJsonFailure('Could not encode job_inputs.plan_json as JSON: ' . json_last_error_msg());
-            }
+            /** @var array<string, mixed> $plan */
+            $plan = $payload['plan'];
         }
+        $planFromDraft = $plan !== null && ($payload['plan_from_draft'] ?? false) === true;
+        $planFolderOf = ($payload['plan_entry_folder'] ?? null) instanceof \Closure ? $payload['plan_entry_folder'] : null;
 
         // The task's result words, layout and declared columns, so the run reads as it ran
         // after the task changes. A generic Find run declares its columns once it runs. A run
@@ -350,7 +349,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         $stmt->bindValue(':queue_message', $queueMessage, $queueMessage === null ? SQLITE3_NULL : SQLITE3_TEXT);
         // The list and the plan themselves go to job_inputs, in the transaction that inserts this row.
         $stmt->bindValue(':target_count', $targetCount, SQLITE3_INTEGER);
-        $stmt->bindValue(':has_plan', $planJson === null ? 0 : 1, SQLITE3_INTEGER);
+        $stmt->bindValue(':has_plan', $plan === null ? 0 : 1, SQLITE3_INTEGER);
         $triggerSource = Cast::toString($payload['trigger_source'] ?? 'manual');
         $stmt->bindValue(':trigger_source', $triggerSource, SQLITE3_TEXT);
         // The launch's origin, which a route whose caller picks the label sets. Every other
@@ -397,7 +396,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         $stmt->bindValue(':result_snapshot_json', $snapshotJson, SQLITE3_TEXT);
 
         $existingRealRunId = 0;
-        $create = function () use ($stmt, $payload, $targetPathsJson, $watchedFilesJson, $planJson, $realRunOfJobId, &$existingRealRunId): Result {
+        $create = function () use ($stmt, $payload, $targetPathsJson, $watchedFilesJson, $plan, $planFromDraft, $planFolderOf, $realRunOfJobId, &$existingRealRunId): Result {
             // A dry run is run for real once. The read sits inside the write transaction, so
             // two presses that both found no real run before their launch still make one.
             if ($realRunOfJobId > 0) {
@@ -427,7 +426,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             $writeResult->finalize();
 
             $jobId = (int) $this->db->lastInsertRowID();
-            $given = JobInputRepository::on($this->sqliteStatementRunner)->insert($jobId, $targetPathsJson, $watchedFilesJson, $planJson);
+            $given = JobInputRepository::on($this->sqliteStatementRunner)->insert($jobId, $targetPathsJson, $watchedFilesJson, $plan, $planFromDraft, $planFolderOf);
             if ($given->isFailure()) {
                 return $given;
             }
