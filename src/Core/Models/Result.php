@@ -81,10 +81,17 @@ final class Result
         return $this;
     }
 
-    /** @param self<mixed> $result */
+    /**
+     * Whether the chain from `$result` holds a failure for a {@see SkipReason}. Each result is read
+     * once, so a chain that leads back to itself ends.
+     *
+     * @param self<mixed> $result
+     */
     private static function skipsOnPurpose(self $result): bool
     {
-        for ($at = $result; $at !== null; $at = $at->cause) {
+        $seen = [];
+        for ($at = $result; $at !== null && !isset($seen[spl_object_id($at)]); $at = $at->cause) {
+            $seen[spl_object_id($at)] = true;
             if ($at->isFailure() && $at->failureReason instanceof SkipReason) {
                 return true;
             }
