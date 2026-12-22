@@ -158,8 +158,9 @@ The inventory never stats a file per row, because a stat on a dead share blocks 
 ## The embedded text cache
 
 Subtitle packets are interleaved through the file, so reading an embedded track demuxes the whole
-video, except where `EmbeddedSubtitleReader` reads an MKV's PGS, SubRip, SSA, or ASS tracks by the
-places the index gives for their blocks, and writes what mkvextract writes. CODING_STANDARDS
+video, except where `EmbeddedSubtitleReader` reads an MKV's PGS, VobSub, SubRip, SSA, or ASS tracks
+by the places the index gives for their blocks, on every platform, and writes what mkvextract writes
+there, the `.idx` and `.sub` files of a VobSub track and the line ends of a text file included. CODING_STANDARDS
 "Reading a subtitle track inside a video" says when it does.
 
 - `EmbeddedTextCache::lookup()` answers pending, ready, or failed for a video without waiting.

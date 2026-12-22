@@ -699,13 +699,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — Text subtitle tracks on Windows and VobSub tracks are read without reading the
+  whole video.** On Windows, a SubRip, SSA, or ASS track of an MKV that mkvmerge wrote is read from
+  the places the MKV's index gives for its lines, as on Linux and macOS, and written with the line ends
+  mkvextract writes on Windows. A VobSub track of such an MKV, the picture subtitles of a DVD, is read
+  the same way on every system, and its `.idx` and `.sub` files are the ones mkvextract writes. On a
+  Windows 11 lab guest the five text tracks of a 4.3 GB MKV took 1.0 second and 71 MB of the disk,
+  where mkvextract took 4.5 seconds and read all 4.3 GB. On a Linux lab guest the VobSub track of an
+  8.5 GB MKV took 3.2 seconds and 220 MB, where mkvextract took 4.1 seconds and read all 8.5 GB. A
+  VobSub track whose language or index header Tabularr cannot write as mkvextract does is read from
+  the whole file as before.
 - **Performance — A subtitle track inside an MKV is read without reading the whole video.** Every task
   that reads a subtitle track out of a video, the subtitle text Tabularr keeps for a page, and the
   Edit step read a PGS, SubRip, SSA, or ASS track of an MKV that mkvmerge wrote by the places its
   index gives for the track's blocks, and write the same file mkvextract writes. On a lab guest an
   8.5 GB MKV gave its PGS and SubRip tracks in 2.0 seconds from 220 MB of the disk, where mkvextract
-  took 7.7 seconds and read all 8.5 GB. A track the index does not place whole, a text track on
-  Windows, and every other codec and container are read from the whole file as before.
+  took 7.7 seconds and read all 8.5 GB. A track the index does not place whole and every other codec
+  and container are read from the whole file as before.
 - **Performance — Reading the text of image-based subtitles runs several Tesseract processes at
   once.** Convert Embedded Image-Based Subtitles to SRT Files and the other tasks that read pictures
   of subtitles give Tesseract its batches side by side, as many as the number of tasks that may run
