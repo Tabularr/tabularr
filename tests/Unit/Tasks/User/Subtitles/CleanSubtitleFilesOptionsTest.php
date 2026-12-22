@@ -180,4 +180,16 @@ final class CleanSubtitleFilesOptionsTest extends TestCase
             );
         }
     }
+
+    /**
+     * Clean Subtitle Files takes SSA by default, which the cleaner reads by the ASS rules, and a set
+     * saved before it did, which holds SRT and ASS, follows the new default.
+     */
+    public function testSsaIsCleanedByDefaultAndAnEarlierSetFollows(): void
+    {
+        $task = (new \ReflectionClass(\App\Tasks\User\Subtitles\CleanSubtitleFiles::class))->getAttributes(\App\Tasks\Contracts\Task::class)[0]->newInstance();
+
+        self::assertSame(['srt', 'ass', 'ssa'], $task->defaults['include_extensions']);
+        self::assertSame(['srt', 'ass'], $task->sharedOptionEarlierDefaults['include_extensions'][0]['value']);
+    }
 }
