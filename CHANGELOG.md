@@ -759,6 +759,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — Days TMDB cannot list cost one request a title, not one a day.** When TMDB lists
+  too many changes on a day to read them all, Get Recent Changes from Metadata Providers fetches each
+  of your movies again once, because a movie costs TMDB one request either way, and asks each series
+  once for every 14 such days, fetching only the series that changed. Before, it asked every title
+  about every such day, one request a title a day. On a test library of 28 movies and 20 series after
+  nine such days, a refresh sent 169 requests in 11 seconds where it sent 280 in 18 seconds.
 - **UI — The video player grows with your browser window.** The video player's window takes the
   largest size at which the whole picture fits the window, at the video's own shape, and follows the
   window when you resize it, so on a 4K screen a 16:9 video fills about 3,280 pixels of its width
@@ -1797,6 +1803,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A file the time limit stopped is left for the next run, not failed.** When a run's
+  *Time Limit Per Run* passed while a file was in work, such as a checksum read of a large file, the
+  file was marked failed with "Stopped after 8 seconds, the time limit per run." and logged as an
+  error, which made an Events page error. It now reads "Stopped at the time limit per run", is
+  logged at Info, and counts with the files the run did not reach. A file that fails for any other
+  reason, or that *Time Limit Per File* stopped, still fails.
+- **Tasks — Run Info names a TMDB episode group the media server no longer lists.** A Set Episode
+  Order run's series read, for example, "Black Clover: TMDB Episode Group" when Tabularr kept a read
+  of the series that no longer lists the group, though it holds the group's name. It now reads
+  "Black Clover: TMDB Arcs".
+- **Processing — A MOV that a subtitle task skips for its languages leaves nothing in the trash.**
+  Clean Embedded Subtitles on a MOV holding a language QuickTime cannot hold, such as Filipino, kept
+  the original and cleaned copies of its subtitle track in the trash although it left the video as
+  it was. Those copies are now taken back, in every subtitle task that takes tracks out before it
+  writes them back.
+- **Processing — A MOV whose video track says und is no longer refused by every subtitle rewrite.**
+  FFmpeg writes `und` in a MOV as no language, and the check of the rewritten file then failed with
+  "track 0 has language  where the plan has und", so Clean Embedded Subtitles and the other subtitle
+  tasks failed every such MOV. In a MOV or an MP4 no language now counts as `und`.
+- **UI — Picture-in-Picture of the video player no longer opens unstyled.** Shaka's `p` key and the
+  browser's media controls opened the player in a Picture-in-Picture window whose styles the page's
+  security policy refused, so the console logged two errors and the window's player was drawn
+  without the app's styles. Picture-in-Picture now uses the video's own window.
 - **Tasks — A canceled run whose every file was skipped counts the files it went through.** Cancel
   ends a task worker by its signal, which writes the tally the run held, but a skipped file never
   handed its count on, so Check Files Against Checksums over files with no checksum, canceled after

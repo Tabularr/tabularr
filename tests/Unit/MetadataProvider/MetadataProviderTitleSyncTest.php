@@ -2815,6 +2815,24 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame('write the next line at once', $progress->events[$read - 1], 'A day is read in requests that call no listener until it is read.');
     }
 
+    /**
+     * A window holds at most as many days as one ask takes, so two such days 14 days apart, a span
+     * of 15 days, are asked in two windows, and the series that changed on neither is not fetched.
+     */
+    public function testTwoUnlistedDaysFourteenDaysApartAreAskedInTwoWindows(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $this->heldSeries(1, $day(21) . ' 00:00:01');
+        $this->markCovered($day(21) . ' 00:00:00');
+        $this->provider->changes['series:' . $day(20)] = null;
+        $this->provider->changes['series:' . $day(6)] = null;
+
+        $this->refresh();
+
+        self::assertSame(['series:101:' . $day(20) . '..' . $day(20), 'series:101:' . $day(6) . '..' . $day(6)], $this->provider->dayChecks);
+        self::assertSame([], $this->provider->fetched);
+    }
+
     /** A series fetched after the unlisted day ended holds its change already, so it is not asked about the day. */
     public function testASeriesFetchedAfterTheUnlistedDayEndedIsNotAsked(): void
     {

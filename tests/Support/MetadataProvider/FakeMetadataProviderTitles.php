@@ -239,7 +239,11 @@ final class FakeMetadataProviderTitles implements MetadataProviderTitles
             }
             $key = $kind->value . ':' . $id . ':' . $firstDay . '..' . $lastDay;
             $this->dayChecks[] = $key;
-            $answer = $this->dayChanges[$key] ?? $this->dayChanges[$kind->value . ':' . $id] ?? false;
+            // A span past the kind's window is refused, as TMDB answers 422 for 15 days.
+            $span = intdiv((int) strtotime($lastDay . ' UTC') - (int) strtotime($firstDay . ' UTC'), 86400) + 1;
+            $answer = $span > ($this->askWindowDays[$kind->value] ?? 0)
+                ? MetadataProviderFailure::BadAnswer
+                : $this->dayChanges[$key] ?? $this->dayChanges[$kind->value . ':' . $id] ?? false;
             self::recordOnPass($pass, [], $answer instanceof MetadataProviderFailure ? $answer : null);
             $out[$index] = $answer instanceof MetadataProviderFailure
                 ? self::failure($answer)
