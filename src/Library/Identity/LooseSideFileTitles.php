@@ -6,6 +6,7 @@ namespace App\Library\Identity;
 
 use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -106,7 +107,7 @@ class LooseSideFileTitles
         if ($titlePath === '' || $normalized !== $titlePath) {
             return false;
         }
-        if ($this->audioVideoExtensions->contains((string) pathinfo($normalized, PATHINFO_EXTENSION))) {
+        if ($this->audioVideoExtensions->contains(FileExtension::of($normalized))) {
             return false;
         }
 
@@ -122,7 +123,7 @@ class LooseSideFileTitles
      */
     public function sideFilePrefix(string $filmTitlePath): ?string
     {
-        $extension = (string) pathinfo($filmTitlePath, PATHINFO_EXTENSION);
+        $extension = FileExtension::of($filmTitlePath);
         if ($extension === '' || !$this->audioVideoExtensions->contains($extension) || !$this->keepsFilmsLoose($filmTitlePath)) {
             return null;
         }
@@ -156,7 +157,7 @@ class LooseSideFileTitles
     {
         $normalized = PathNormalizer::normalize($filePath);
         if ($titlePath === '' || $normalized !== $titlePath
-            || !$this->audioVideoExtensions->contains((string) pathinfo($normalized, PATHINFO_EXTENSION))
+            || !$this->audioVideoExtensions->contains(FileExtension::of($normalized))
             || $this->mediaPartParser->stackPrefixes(basename($normalized), MediaKind::Movie) === []) {
             return false;
         }
@@ -294,7 +295,7 @@ class LooseSideFileTitles
     /** Whether `$titlePath` is a loose part, in `$folder`, of the film whose whole name is `$filmName`. */
     private function isPartOf(string $titlePath, string $folder, string $filmName): bool
     {
-        if (dirname($titlePath) !== $folder || !$this->audioVideoExtensions->contains((string) pathinfo($titlePath, PATHINFO_EXTENSION))) {
+        if (dirname($titlePath) !== $folder || !$this->audioVideoExtensions->contains(FileExtension::of($titlePath))) {
             return false;
         }
 

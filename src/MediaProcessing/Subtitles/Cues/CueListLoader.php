@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cues;
 
-use App\Core\Files\TrashDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -46,7 +46,7 @@ final readonly class CueListLoader
      */
     public function fromPath(string $path): Result
     {
-        $extension = TrashDirectoryNames::extensionOf($path);
+        $extension = strtolower(FileExtension::of($path));
         if (!self::canRead($extension)) {
             return Result::invalidFileExtensionFailure('Cannot read cues from ' . LogText::name(basename($path)) . '.')->withCategory(LogCategory::forClass(self::class));
         }

@@ -59,6 +59,8 @@ Together they choose the tracks the task reads, English SRT and ASS by default. 
 
 <!-- task:skips bc92b037 -->
 
+A MOV video with a track in a language that QuickTime's own list of languages does not hold, such as Filipino, is skipped with that reason in a dry run and in a real run, because the rewritten video would lose the language. Run {task:4c0462e8} on it first.
+
 A video left with a reason keeps every track as it was, and the details name each track under its own reason.
 
 ## What overrides it

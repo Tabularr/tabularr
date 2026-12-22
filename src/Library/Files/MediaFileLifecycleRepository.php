@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqliteTransactionRunner;
+use App\Core\Files\FileExtension;
 use App\Core\Files\VolumeIdentity;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -600,7 +601,7 @@ class MediaFileLifecycleRepository
         $newSize = (int) ($newStat['size'] ?? 0);
         $newMtime = (int) ($newStat['mtime'] ?? time());
         $newFilename = basename($newPath);
-        $newExtension = strtolower((string) pathinfo($newFilename, PATHINFO_EXTENSION));
+        $newExtension = strtolower(FileExtension::of($newFilename));
 
         $registration = $this->mediaWriteTransaction->run(function () use (
             $mediaItemId,
@@ -775,7 +776,7 @@ class MediaFileLifecycleRepository
         $newSize = (int) ($newStat['size'] ?? 0);
         $newMtime = (int) ($newStat['mtime'] ?? time());
         $newFilename = basename($newPath);
-        $newExtension = strtolower((string) pathinfo($newFilename, PATHINFO_EXTENSION));
+        $newExtension = strtolower(FileExtension::of($newFilename));
 
         $oldId = RowCast::int($original['media_file_id'] ?? 0);
         if ($oldId < 1) {
@@ -1030,7 +1031,7 @@ class MediaFileLifecycleRepository
         $newSize = $newStat === false ? $oldFile->fileSize : (int) ($newStat['size'] ?? 0);
         $newMtime = $newStat === false ? $oldFile->fileMtime : (int) ($newStat['mtime'] ?? time());
         $newFilename = basename($newPath);
-        $newExtension = strtolower((string) pathinfo($newFilename, PATHINFO_EXTENSION));
+        $newExtension = strtolower(FileExtension::of($newFilename));
         $edgeHash = $oldFile->edgeHash !== null && $oldFile->fileSize === $newSize && $oldFile->fileMtime === $newMtime
             ? $oldFile->edgeHash
             : $edgeHashOf($newPath);

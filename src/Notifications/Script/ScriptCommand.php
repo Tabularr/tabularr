@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Script;
 
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -53,7 +54,7 @@ final class ScriptCommand
             return self::command(CommandLine::create($path));
         }
 
-        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($name));
         if (!in_array($extension, self::WINDOWS_EXTENSIONS, true)) {
             return self::refused($name . ' cannot run on Windows, which runs .exe, .cmd, .bat, and .ps1 files.');
         }

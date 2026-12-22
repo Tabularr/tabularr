@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\Files;
 
+use App\Core\Files\FileExtension;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\LiveFileFinder;
@@ -70,7 +71,7 @@ final readonly class CurrentFile
             $now = $this->replacementOf($sent);
             if (is_array($entry) && $now !== null) {
                 $opened[$now->id] = $sent;
-                $entries[$at] = ['media_file_id' => $now->id, 'path' => $now->filePath, 'container' => strtolower(pathinfo($now->filePath, PATHINFO_EXTENSION))] + $entry;
+                $entries[$at] = ['media_file_id' => $now->id, 'path' => $now->filePath, 'container' => strtolower(FileExtension::of($now->filePath))] + $entry;
             }
         }
 

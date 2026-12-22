@@ -103,6 +103,16 @@ final class CoverPreviewTest extends TestCase
         self::assertSame('', $data['afterText']);
     }
 
+    /** Cover Burned-In Subtitles previews a staged SRT output and a trashed SRT copy as SRT files. */
+    public function testAStagedOrTrashedSrtFileIsCovered(): void
+    {
+        foreach (['/media/Show/.tmp/.episode.a1b2c3d4.en.srt.tabularr-part', '/media/.trash/Show/episode.en.srt.trashed'] as $name) {
+            $result = $this->preview->fromText(self::TWO_CUES, $name, CoverBurnedInSubtitles::DEFAULTS);
+
+            self::assertTrue($result->isSuccess(), $name . ': ' . $result->getMessage());
+        }
+    }
+
     public function testAnInvalidStyleAndAFileThatIsNotSrtFail(): void
     {
         $badColor = $this->preview->fromText(self::TWO_CUES, 'episode.en.srt', [...CoverBurnedInSubtitles::DEFAULTS, CoverTaskOptions::BOX_COLOR => 'black']);

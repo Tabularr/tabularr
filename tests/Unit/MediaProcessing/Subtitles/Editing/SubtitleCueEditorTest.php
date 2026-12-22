@@ -53,6 +53,29 @@ final class SubtitleCueEditorTest extends TestCase
     }
 
     /**
+     * A staged output waits under a name that ends in `.tabularr-part` and a trash copy under one that
+     * ends in `.trashed`, and Edit Cues opens either as the subtitle file it is, an ASS file read with
+     * its own events rather than as an SRT file.
+     */
+    #[DataProvider('waitingAndTrashedNames')]
+    public function testAStagedOrTrashedSubtitleOpensAsItsOwnFormat(string $name, string $text, int $count): void
+    {
+        $cues = $this->editor()->cues($text, $name);
+
+        self::assertTrue($cues->isSuccess(), $cues->getMessage());
+        self::assertCount($count, $cues->getValue());
+    }
+
+    /** @return iterable<string, array{string, string, int}> */
+    public static function waitingAndTrashedNames(): iterable
+    {
+        yield 'a staged SRT file' => ['/media/Movies/211 (2018)/.tmp/.211 (2018) {tmdb-500919} [Bluray-1080p] -iFT.a1b2c3d4.en.srt.tabularr-part', self::SRT, 3];
+        yield 'a staged ASS file' => ['/media/Movies/211 (2018)/.tmp/.211 (2018).a1b2c3d4.en.ass.tabularr-part', self::ASS, 2];
+        yield 'a trashed SRT file' => ['/media/.trash/Movies/211 (2018)/211 (2018).en.srt.trashed', self::SRT, 3];
+        yield 'a trashed ASS file' => ['/media/.trash/Movies/211 (2018)/211 (2018).en.ass.trashed', self::ASS, 2];
+    }
+
+    /**
      * The Edit step reads a subtitle of up to 100,000 cues in a web request, whose memory is 256 MB by
      * default, so a cue takes little more than its own values.
      */

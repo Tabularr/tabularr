@@ -7,10 +7,12 @@ namespace Tests\Unit\Tasks\User\Subtitles;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Subtitles\Editing\EditedTrackWriter;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
@@ -46,6 +48,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class EditEmbeddedSubtitlesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+
+    /** @var Result<null>|null What the rewriter answers a dry run's question, success when null. */
+    private ?Result $dryRunRefusal = null;
 
     private const string SRT = "1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n";
 
@@ -116,6 +121,18 @@ final class EditEmbeddedSubtitlesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertTrue($result->getValue()->wouldChange);
         self::assertSame('Would write 1 cue as it was edited into 1 subtitle track', $result->getValue()->report?->summary);
+        self::assertSame([[], []], [$this->muxes, $this->installed]);
+    }
+
+    /** A dry run over a MOV the rewrite would skip for a language its table lacks says so, as the real run skips it. */
+    public function testADryRunOverAMovTheRewriteWouldSkipIsTheRefusal(): void
+    {
+        $file = $this->video('mov');
+        $this->dryRunRefusal = Result::invalidArgumentFailure('A MOV file cannot hold the language code "fil". Convert this video to MKV first', LogLevel::Info, MovLanguageRefusal::NotHeld);
+
+        $result = $this->task($file, [['stream_order' => 2, 'unique_id' => '22', 'cues' => [$this->cues()[0]]]], dryRun: true)->processItem($file);
+
+        self::assertNotNull(MovLanguageRefusal::in($result), $result->getMessage());
         self::assertSame([[], []], [$this->muxes, $this->installed]);
     }
 
@@ -229,6 +246,7 @@ final class EditEmbeddedSubtitlesTest extends TestCase
             return Result::successWithString($this->dir . '/track-' . ++$count . '.' . $extension);
         });
         $rewriter = self::createStub(EmbeddedTrackRewriter::class);
+        $rewriter->method('checkInADryRun')->willReturnCallback(fn(): Result => $this->dryRunRefusal ?? Result::success());
         $rewriter->method('rewrite')->willReturnCallback(function (TaskRunFile $video, array $rewrites): Result {
             /** @var list<TrackRewrite> $rewrites */
             $this->muxes[] = $rewrites;

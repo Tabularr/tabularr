@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Subtitles;
 
 use App\Config\Config;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\OutputTempPathProvider;
@@ -149,7 +150,7 @@ class ConvertSubtitles extends AbstractBatchProcessor
         if ($this->admission->carriesLineChoices($source)) {
             return $this->lineChoiceSkip($source, LogCategory::forClass(self::class));
         }
-        $extension = strtolower(pathinfo($source, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($source));
         $target = strtolower(Cast::toString($this->taskOptions->get('target_format', self::DEFAULT_TARGET_FORMAT)));
         if (!ConvertPreview::converts($extension, $target)) {
             return ItemResult::unchanged(TaskSkip::of(self::NOT_CONVERTIBLE, from: strtoupper($extension), to: strtoupper($target)));

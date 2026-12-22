@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Embedding\Rewrite;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
@@ -44,7 +45,7 @@ class MatroskaCovers
     {
         $covers = [];
         foreach ($layout->covers as $position => $cover) {
-            $extension = strtolower(pathinfo($cover['name'], PATHINFO_EXTENSION));
+            $extension = strtolower(FileExtension::of($cover['name']));
             $path = TempDirectoryNames::besideWaiting($besidePath, '.cover' . $position . '.' . ($extension !== '' ? $extension : 'jpg'));
             $this->outputTempPaths->recordWritten($path, $sourcePath);
             $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)

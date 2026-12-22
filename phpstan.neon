@@ -986,6 +986,73 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        # A file that waits for its place, a staged output among them, ends in .tabularr-part after
+        # its own extension, and a trash copy ends in .trashed, so a reader that takes the last
+        # extension reads neither file as what it is. Every reader of what a file is reads
+        # FileExtension::of(), which reads the extension before either ending.
+        #
+        # The allowlist holds the readers that must see the ending itself, where it is what keeps a
+        # waiting or trashed file unread or a name whole, and the reads of paths that can be neither.
+        # An entry is a class, a Class::method, or a namespace that ends in a backslash.
+        class: Tests\PHPStan\Rules\FileExtensionMustBeReadThroughItsOwnerRule
+        arguments:
+            namespacePrefix: 'App\'
+            allowlist:
+                # The reader itself, the one place a pathinfo() extension read belongs.
+                - App\Core\Files\FileExtension
+                # A schema step does what it did when it shipped, and reads library paths of rows.
+                - App\Core\Database\Migration\
+                # Cache files under the data root, named by Tabularr, which can be neither.
+                - App\ImageCache\ArtworkCacheStore::deleteKeysUnder
+                # The library scan's filter and walk: the ending is what keeps a waiting or trashed
+                # file out of the library.
+                - App\Library\Exclusions\FileFilter::accepts
+                - App\Library\Scanner\Progress\WalkStep::fileClass
+                # What a media server is asked to read: a server reads a file by its last extension,
+                # so a waiting or trashed file is none of its files.
+                - App\MediaServer\Notify\MediaServerNotifier::afterScanLedger
+                - App\MediaServer\Notify\MediaServerNotifier::namesAFile
+                # Folder listings that find a library's own files beside a video or in a title folder,
+                # where the ending keeps a waiting or trashed file from being taken for one.
+                - App\Library\Artwork\ArtworkExporter::existingFiles
+                - App\MediaProcessing\Joining\PartSubtitleFinder::find
+                - App\MediaProcessing\Splitting\SplitCompanionFiles::of
+                - App\MediaProcessing\Splitting\SplitSubtitleCutter::sibling
+                - App\MediaProcessing\Subtitles\Embedding\SidecarSubtitleScanner::scan
+                - App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService::candidates
+                - App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService::subtitleNames
+                - App\MediaServer\Plexmatch\PlexmatchDisk::holdsVideo
+                - App\Nfo\Scan\NfoWalk::videosByStem
+                - App\Tasks\Execution\Support\TaskTargetExpander::findSiblings
+                - App\Tasks\User\Manage\RemoveReleaseLeftoverFiles::isNamedAfterMedia
+                - App\Web\Services\TitleFolderList::allRows
+                # Writers that take a name apart to build another name, which keeps whatever ending
+                # the name has: a waiting name keeps its ending and a trashed name its suffix.
+                - App\Core\Files\FileNameShortener::fit
+                - App\Core\Files\WholeWordShortener::fit
+                - App\Core\Files\FileNameTitle
+                - App\Core\Files\TempDirectoryNames::waitingNameOf
+                - App\Library\Cleanup\TrashPathProvider::variantDestination
+                - App\Library\Identity\LooseSideFileTitles::lowestTitledPart
+                - App\Library\Identity\MediaIdentityRepository::moveRows
+                - App\Library\Identity\StackedFilmName::joined
+                - App\Library\Rename\NameTrades::beside
+                - App\Library\Rename\NameTrades::freeName
+                - App\Library\Rename\SubtitleRenamePolicy
+                - App\MediaProcessing\Audio\Processors\AudioTempFileRegistry::getTempFile
+                - App\MediaProcessing\Metadata\VersionTagEditor::rebuildPath
+                - App\MediaProcessing\Splitting\MediaSplitter::cut
+                - App\MediaProcessing\Splitting\MediaSplitter::cutSource
+                - App\MediaProcessing\Splitting\SplitSubtitleCutter::partnerSuffix
+                - App\MediaProcessing\Subtitles\Inventory\EpisodeEvidenceParser::withoutExtension
+                - App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser::parse
+                - App\MediaProcessing\Subtitles\Naming\SubtitleFileNamer::rename
+                - App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner::namedAfter
+                - App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner::renamed
+                - App\Tasks\User\Rename\MediaManagerPartEndings::extension
+        tags:
+            - phpstan.rules.rule
+    -
         # rename() and copy() both lie across filesystems: PHP performs its own unverified
         # copy behind rename()'s EXDEV and reports nothing but true/false, so a "rename" of
         # a 30 GB file can be a 30 GB copy that nothing checked and that leaves a partial

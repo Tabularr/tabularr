@@ -61,6 +61,26 @@ final class TesseractReaderTest extends TestCase
         }
     }
 
+    /**
+     * With the task concurrency setting at 1 the one Tesseract process reads with one thread too, as
+     * each process side by side does, because Tesseract's OpenMP threads over every core read 400 cues
+     * in 35.70 s where one thread read them in 10.88 s, on two cores with the same peak memory.
+     */
+    public function testOneProcessAtATimeReadsWithOneThread(): void
+    {
+        $environments = [];
+        $reader = $this->reader(['One', 'Two'], onRun: static function (?array $environment) use (&$environments): void {
+            $environments[] = $environment;
+        });
+
+        $read = $reader->read([self::cue(0), self::cue(1)], 'eng', '/models', '/tmp/Movie.sup');
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        self::assertCount(1, $environments);
+        self::assertSame('1', $environments[0]['OMP_THREAD_LIMIT'] ?? null);
+        self::assertSame(getenv('PATH'), $environments[0]['PATH'] ?? null, 'the rest of the environment is this process\'s own');
+    }
+
     public function testEachCueKeepsItsTextWhenNoneIsEmpty(): void
     {
         $texts = ['One', 'Two', 'Three'];
@@ -146,7 +166,7 @@ final class TesseractReaderTest extends TestCase
      *
      * @param list<string> $texts
      * @param null|callable(string): float $freeSpace The temp disk's free bytes, plenty when null.
-     * @param null|\Closure(): void $onRun Called each time Tesseract runs, so a test sees whether it ran.
+     * @param null|\Closure(?array<string, string>): void $onRun Called with the environment each time Tesseract runs, so a test sees whether and how it ran.
      */
     private function reader(array $texts, ?string $temp = null, ?callable $freeSpace = null, ?\Closure $onRun = null, ?OutputTempPathProvider $temps = null): TesseractReader
     {
@@ -160,7 +180,7 @@ final class TesseractReaderTest extends TestCase
             public function run(CommandLine $command, ?array $environment = null, bool $logDebug = true, ?int $timeoutSeconds = null, int $maxOutputBytes = 0): Result
             {
                 if ($this->onRun !== null) {
-                    ($this->onRun)();
+                    ($this->onRun)($environment);
                 }
                 $argv = $command->argv();
                 $separator = "\f";

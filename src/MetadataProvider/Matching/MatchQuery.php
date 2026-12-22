@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MetadataProvider\Matching;
 
 use App\Config\Model\MediaKind;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
@@ -52,7 +53,7 @@ final readonly class MatchQuery
         $last = basename(PathNormalizer::normalize($titlePath));
         $folder = FolderIdParser::stripTokens($last);
         $folder = trim(preg_replace('/\s+/', ' ', $folder) ?? $folder);
-        ['title' => $name, 'year' => $year] = FileTypeService::isPrimaryMediaExtension(pathinfo($last, PATHINFO_EXTENSION))
+        ['title' => $name, 'year' => $year] = FileTypeService::isPrimaryMediaExtension(FileExtension::of($last))
             ? TitleMetadataParser::looseFileTitleAndYear($folder)
             : TitleMetadataParser::folderTitleAndYear($folder);
 

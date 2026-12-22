@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
@@ -16,6 +17,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Database\StoredSubtitleTracks;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Subtitles\Embedding\AddedSubtitleTracks;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
@@ -60,6 +62,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+
+    /** @var Result<null>|null What the rewriter answers a dry run's question, success when null. */
+    private ?Result $dryRunRefusal = null;
 
     private string $dir;
 
@@ -185,6 +190,17 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
         self::assertSame('Would add 1 SRT track read from an image-based subtitle', $outcome->report?->summary);
     }
 
+    /** A dry run over a MOV the rewrite would skip for a language its table lacks says so, as the real run skips it. */
+    public function testADryRunOverAMovTheRewriteWouldSkipIsTheRefusal(): void
+    {
+        $this->dryRunRefusal = Result::invalidArgumentFailure('A MOV file cannot hold the language code "fil". Convert this video to MKV first', LogLevel::Info, MovLanguageRefusal::NotHeld);
+
+        $result = $this->task([$this->track(3, 'eng')], true)->processItem(new TaskRunFile($this->video('Movie.mov')));
+
+        self::assertNotNull(MovLanguageRefusal::in($result), $result->getMessage());
+        self::assertSame([], $this->added);
+    }
+
     /** Finished Output defaults to Always Wait, as Split Multi-Episode Files declares it. */
     public function testFinishedOutputDefaultsToAlwaysWait(): void
     {
@@ -234,6 +250,7 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
         $ocr = self::createStub(PictureSubtitleOcr::class);
         $ocr->method('read')->willReturnCallback(static fn(string $path, OcrModel $model): Result => Result::successWithArray(['cues' => [[1000, 2500, "I'm here."]], 'unread' => 0]));
         $rewriter = self::createStub(EmbeddedTrackRewriter::class);
+        $rewriter->method('checkInADryRun')->willReturnCallback(fn(): Result => $this->dryRunRefusal ?? Result::success());
         $rewriter->method('addBeside')->willReturnCallback(function (TaskRunFile $video, array $additions): Result {
             $added = [];
             foreach ($additions as $addition) {

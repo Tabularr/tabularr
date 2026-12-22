@@ -127,6 +127,26 @@ body.preview-modal-open {
     min-height: 50vh;
 }
 
+/* The video player's window takes the largest size at which its whole picture fits the browser
+   window, which fitViewerToPicture() in app/preview-modals sets as --viewer-width and
+   --viewer-picture-height, so the picture fills the player at its own shape with no band beside
+   or below it. Before the first fit it is the viewer's 92vw. In full screen the browser sizes
+   the player. */
+.preview-modal-dialog--video {
+    width: var(--viewer-width, 92vw);
+    max-width: none;
+}
+
+.preview-modal-dialog--video .preview-shaka-host:not(:fullscreen) {
+    height: var(--viewer-picture-height, auto);
+    min-height: 0;
+    max-height: none;
+}
+
+.preview-modal-dialog--video .preview-shaka-host:not(:fullscreen) video {
+    max-height: none;
+}
+
 /* Shaka sizes the seek and volume tracks as content-box: a 4 to 5px bar plus
    transparent hit-area borders. The app's global `* { box-sizing: border-box }` lives
    in a later cascade layer than Shaka's stylesheet, so it wins and the 8px of borders

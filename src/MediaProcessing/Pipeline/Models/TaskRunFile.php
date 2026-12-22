@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Pipeline\Models;
 
 use App\Core\Exceptions\FileNotFoundException;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileStamp;
-use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -86,13 +86,13 @@ class TaskRunFile
 
     public function __construct(private readonly string $realPath)
     {
-        $pathInfo = pathinfo($this->realPath);
-        // A waiting copy a run edits is named for its format before its waiting ending.
-        $named = pathinfo(TempDirectoryNames::withoutWaitingEnding($this->realPath));
-        $this->dirName = $pathInfo['dirname'] ?? '';
-        $this->baseName = $pathInfo['basename'];
-        $this->fileName = $named['filename'];
-        $this->extension = strtolower($named['extension'] ?? '');
+        // A file that waits for its place, or a trash copy, is named for its format before the
+        // ending its name adds.
+        $realName = FileExtension::realName($this->realPath);
+        $this->dirName = dirname($this->realPath);
+        $this->baseName = basename($this->realPath);
+        $this->fileName = pathinfo($realName, PATHINFO_FILENAME);
+        $this->extension = strtolower(FileExtension::of($realName));
         $this->modifiedTimeSeconds = null;
         $this->fileSize = null;
     }

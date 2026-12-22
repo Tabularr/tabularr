@@ -8,6 +8,7 @@ use App\Config\AppSettingsRepository;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
 use App\Core\AppVersion;
+use App\Core\Files\FileExtension;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
@@ -379,7 +380,7 @@ class MediaTableController
         if ($pathIsFile === true) {
             return $this->retargetToParentDirectory($state, $request, 'FILE DETECTED');
         }
-        if ($pathIsFile !== false || pathinfo($state->path, PATHINFO_EXTENSION) === '') {
+        if ($pathIsFile !== false || FileExtension::of($state->path) === '') {
             return null;
         }
 

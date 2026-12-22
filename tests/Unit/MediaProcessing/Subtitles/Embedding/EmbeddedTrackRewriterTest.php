@@ -7,13 +7,18 @@ namespace Tests\Unit\MediaProcessing\Subtitles\Embedding;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Models\ResultSubtype;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
+use App\MediaProcessing\Pipeline\Services\Mp4TrackLanguages;
 use App\MediaProcessing\Subtitles\Embedding\AddedSubtitleTracks;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
@@ -74,6 +79,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
             UnreadSourceFactory::reading(),
             new SubtitleInsertionPlanFactory(),
             new MatroskaCovers($this->runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), $this->tempPaths),
+            new Mp4TrackLanguages(new LanguageUtils(), self::createStub(FfprobeClient::class)),
         );
     }
 
@@ -312,6 +318,47 @@ final class EmbeddedTrackRewriterTest extends TestCase
     }
 
     /**
+     * A MOV holding a track in a language QuickTime's table lacks, such as Filipino, would be written
+     * with the language lost and refused by the check of the output, so the rewrite and an addition
+     * skip it with the reason before an output is claimed or a tool runs, at Info, and a dry run asks
+     * the same question.
+     */
+    public function testAMovThatWouldLoseALanguageIsSkippedBeforeAnythingIsWritten(): void
+    {
+        $this->helper->method('writePlaceholderIfEmpty')->willReturn(Result::success());
+        $this->reader->method('read')->willReturn(Result::successWithObject(self::movWithFilipinoAudio()));
+        $this->tempPaths->expects($this->never())->method('forSource');
+        $this->runner->expects($this->never())->method('run');
+        $video = new TaskRunFile('/media/film.mov');
+
+        $rewritten = $this->rewriter->rewrite($video, [TrackRewrite::atSubtitleOrdinal(0)->withContent($this->contentPath)]);
+        $added = $this->rewriter->addBeside($video, [new SubtitleTrackAddition(TrackRewrite::atSubtitleOrdinal(0), $this->contentPath, 'English (Converted)')]);
+        $checked = $this->rewriter->checkInADryRun($video);
+
+        self::assertTrue($rewritten->isFailure() && $added->isFailure() && $checked->isFailure());
+        foreach (['rewrite' => $rewritten, 'addition' => $added, 'dry run' => $checked] as $what => $result) {
+            self::assertSame('A MOV file cannot hold the language code "fil". Convert this video to MKV first', MovLanguageRefusal::in($result)?->getMessage(), $what);
+            self::assertSame(LogLevel::Info, $result->getLogLevel(), $what);
+        }
+    }
+
+    /** An MP4 holds Filipino, so its dry run is asked nothing and reads nothing. */
+    public function testADryRunOfAnMp4ReadsNothing(): void
+    {
+        $this->reader->expects($this->never())->method('read');
+
+        self::assertTrue($this->rewriter->checkInADryRun(new TaskRunFile('/media/film.mp4'))->isSuccess());
+    }
+
+    /** A MOV whose tracks QuickTime's table holds passes the dry run's question. */
+    public function testADryRunOfAMovWhoseLanguagesItHoldsPasses(): void
+    {
+        $this->reader->method('read')->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mp4-mov-text.before')));
+
+        self::assertTrue($this->rewriter->checkInADryRun(new TaskRunFile('/media/film.mov'))->isSuccess());
+    }
+
+    /**
      * A Matroska file mkvmerge cannot read whole, which the reader gives back read with ffprobe, is
      * written with one ffmpeg run, after one that takes its cover out to attach it again, and its
      * output is read with ffprobe and proved against the plan. The cover's file is removed.
@@ -489,6 +536,16 @@ final class EmbeddedTrackRewriterTest extends TestCase
         });
 
         return $released;
+    }
+
+    /** The MP4 fixture with a second audio track in Filipino, as another program can write it into a MOV. */
+    private static function movWithFilipinoAudio(): ContainerLayout
+    {
+        $json = TrackRewriteFixtures::json('mp4-mov-text.before');
+        \assert(is_array($json['streams'] ?? null));
+        $json['streams'][] = ['index' => count($json['streams']), 'codec_name' => 'aac', 'codec_type' => 'audio', 'disposition' => ['default' => 0], 'tags' => ['language' => 'fil']];
+
+        return TrackRewriteFixtures::parse($json, true);
     }
 
     private static function subtitleChange(string $contentPath): TrackRewrite

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\FileUse;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -132,7 +133,7 @@ final class MediaCompletenessInspector
 
     public function inspect(string $path): CompletenessVerdict
     {
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($path));
         if (!in_array($extension, self::PROBEABLE_EXTENSIONS, true)) {
             return CompletenessVerdict::Unknown;
         }
@@ -219,7 +220,7 @@ final class MediaCompletenessInspector
      */
     private function endOfALengthFromZero(string $path, string $output): ?float
     {
-        if (!in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['mkv', 'webm'], true)
+        if (!in_array(strtolower(FileExtension::of($path)), ['mkv', 'webm'], true)
             || preg_match(self::LENGTH_AND_START, $output, $m) !== 1) {
             return null;
         }

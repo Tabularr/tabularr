@@ -12,6 +12,7 @@ use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -232,7 +233,7 @@ class MediaServerItemCopyRepository
     private static function isPlayable(string $path): bool
     {
         return in_array(
-            FileTypeService::getCategory(pathinfo($path, PATHINFO_EXTENSION)),
+            FileTypeService::getCategory(FileExtension::of($path)),
             [FileTypeService::CATEGORY_VIDEO, FileTypeService::CATEGORY_AUDIO],
             true,
         );

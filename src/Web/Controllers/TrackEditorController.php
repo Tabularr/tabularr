@@ -6,6 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
+use App\Core\Files\FileExtension;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -400,7 +401,7 @@ final class TrackEditorController
                     ))->withCategory(LogCategory::forClass(self::class));
                 }
             }
-            $container = strtolower((string) pathinfo($file->filePath, PATHINFO_EXTENSION));
+            $container = strtolower(FileExtension::of($file->filePath));
             $refusal = $converts ? null : (Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record))
                 ?? MovTrackLimits::refusalReason($container, TrackEditDefaultProjection::written($entry)));
             if ($refusal !== null) {

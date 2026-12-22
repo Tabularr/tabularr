@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Files\DiskOps;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
-use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
@@ -319,7 +319,7 @@ final class StagedFilesPresenter
         }
         $videoIndex = -1;
         foreach ($row->files as $index => $file) {
-            if ($file->role->holdsTemp() && FileTypeService::isPrimaryMediaExtension(TempDirectoryNames::extensionOf($file->tempPath))) {
+            if ($file->role->holdsTemp() && FileTypeService::isPrimaryMediaExtension(FileExtension::of($file->tempPath))) {
                 $videoIndex = $index;
                 break;
             }
@@ -360,7 +360,7 @@ final class StagedFilesPresenter
             'mediaFileId'  => $row->mediaFileId,
             'fileName'     => $sourceName,
             'path'         => PathNormalizer::forDisplay($row->sourcePath),
-            'extension'    => strtolower((string) pathinfo($sourceName, PATHINFO_EXTENSION)),
+            'extension'    => strtolower(FileExtension::of($sourceName)),
             'tags'         => $this->tags($row, $parts, $installing),
             'isSplit'      => $parts > 1,
             'originalBytes' => $replaced,
@@ -582,7 +582,7 @@ final class StagedFilesPresenter
             'copyPath'     => $waits ? PathNormalizer::forDisplay($file->tempPath) : $final,
             'copyTip'      => $waits ? 'Copy the full path where the file waits now. Accept installs it at ' . $final . '.' : 'Copy the full path',
             'copyLabel'    => $waits ? 'Copy the full path where ' . $name . ' waits now' : 'Copy the full path of ' . $name,
-            'extension'    => strtolower((string) pathinfo($name, PATHINFO_EXTENSION)),
+            'extension'    => strtolower(FileExtension::of($name)),
             'isPart'       => $file->role === StagedFileRole::Part,
             'startSeconds' => $file->startSeconds,
             'lengthSeconds' => $length,

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Pipeline\Processors;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\ProducedFile;
-use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -31,7 +31,6 @@ use App\MediaProcessing\Pipeline\Models\AddedAudioTrack;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
-use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackTitles;
 use App\MediaProcessing\Pipeline\Services\TrackEditOutputVerifier;
@@ -437,10 +436,9 @@ class FfmpegProcessor implements RemuxProcessorInterface
     {
         $checked = $this->streamCopy->checkBeforeTheCopy($inputPath, $this->tempExtension(), $command)->log($this->resultHandler, __METHOD__);
         if ($checked->isFailure()) {
-            // The refusal stays the cause, where the batch and the tasks find it as they do in a real run.
-            $level = MovLanguageRefusal::in($checked) !== null ? LogLevel::Info : LogLevel::Error;
-
-            return Result::commandFailure($checked->getMessage(), $level)->withCause($checked);
+            // The refusal stays the cause, where the batch and the tasks find it as they do in a real
+            // run, and a refusal keeps the failure at Info, as it does every failure that wraps it.
+            return Result::commandFailure($checked->getMessage())->withCause($checked);
         }
 
         return Result::dryRunNoOp($message);
@@ -1084,12 +1082,12 @@ class FfmpegProcessor implements RemuxProcessorInterface
             return strtolower($targetContainer);
         }
 
-        return strtolower((string) TempDirectoryNames::extensionOf($this->tempFile));
+        return strtolower((string) FileExtension::of($this->tempFile));
     }
 
     private function tempExtension(): string
     {
-        return strtolower((string) TempDirectoryNames::extensionOf($this->tempFile));
+        return strtolower((string) FileExtension::of($this->tempFile));
     }
 
     private function isMp4FamilyContainer(string $container): bool

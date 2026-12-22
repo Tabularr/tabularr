@@ -6,7 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
-use App\Core\Files\TrashDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -106,7 +106,7 @@ final class FileMediaInfoController
         $file = $read->getValue();
         $extension = $file === null
             ? ''
-            : ($file->fileExtension !== '' ? $file->fileExtension : (string) pathinfo($file->filename, PATHINFO_EXTENSION));
+            : ($file->fileExtension !== '' ? $file->fileExtension : FileExtension::of($file->filename));
         $record = $result->getValue();
         $playback = [
             // A player opens this file, which is not the one it asked for where that one was replaced.
@@ -273,7 +273,7 @@ final class FileMediaInfoController
      */
     private function mediainfoForPath(string $filePath, string $context, string $extension = ''): Response
     {
-        $extension = $extension !== '' ? $extension : TrashDirectoryNames::extensionOf($filePath);
+        $extension = $extension !== '' ? $extension : strtolower(FileExtension::of($filePath));
         $probed = $this->versions->probe($filePath, 0, $context)->log($this->resultHandler, __METHOD__);
         $playback = [
             'container_mime' => self::containerMime($extension),

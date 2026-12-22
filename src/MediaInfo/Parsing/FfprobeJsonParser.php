@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Parsing;
 
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -654,7 +655,7 @@ final class FfprobeJsonParser
             return null;
         }
 
-        $extension = pathinfo($filename, PATHINFO_EXTENSION);
+        $extension = FileExtension::of($filename);
 
         return $extension === '' ? null : strtolower($extension);
     }

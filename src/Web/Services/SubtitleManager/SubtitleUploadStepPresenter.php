@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services\SubtitleManager;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -116,7 +117,7 @@ final readonly class SubtitleUploadStepPresenter
             if (!in_array($type, ['full', 'forced', 'sdh'], true)) {
                 $type = 'full';
             }
-            $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+            $extension = strtolower(FileExtension::of($name));
             $convert = SubtitleFormat::fromExtension($extension)->convertsToSrtOnUpload();
             $videoStem = pathinfo($video->path, PATHINFO_FILENAME);
             $targetName = SubtitleFileNamer::compose(

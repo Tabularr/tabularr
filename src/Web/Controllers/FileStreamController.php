@@ -6,6 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Config\Config;
 use App\Core\Files\DirectoryWriteAccess;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -408,7 +409,7 @@ final class FileStreamController
             return ApiResponder::error('HLS asset not ready', 503, 'hls_pending');
         }
 
-        $ext = strtolower(Cast::toString(pathinfo($assetPath, PATHINFO_EXTENSION)));
+        $ext = strtolower(Cast::toString(FileExtension::of($assetPath)));
         $contentType = match ($ext) {
             'm3u8' => 'application/vnd.apple.mpegurl',
             'ts' => 'video/mp2t',

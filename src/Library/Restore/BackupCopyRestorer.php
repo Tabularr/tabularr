@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Restore;
 
 use App\Config\Cli\RunOptions;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\TransferFailure;
@@ -339,7 +340,7 @@ class BackupCopyRestorer
         $subtitle = new SubtitleTrack();
         $subtitle->setId($copy->track ?? 0);
         $subtitle->setLanguage($track->language);
-        $subtitle->setExtension(TrashDirectoryNames::extensionOf($copy->trashPath) ?: $track->format);
+        $subtitle->setExtension(strtolower(FileExtension::of($copy->trashPath)) ?: $track->format);
         $subtitle->setForced($track->forced);
         $subtitle->setHearingImpaired($track->sdh);
 

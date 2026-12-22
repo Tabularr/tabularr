@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Process;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\TempDirectoryNames;
 
 /**
@@ -129,7 +130,7 @@ final class ToolOutputFormats
      */
     private static function formatOf(array $options, string $output): array
     {
-        $extension = strtolower(TempDirectoryNames::extensionOf($output));
+        $extension = strtolower(FileExtension::of($output));
         $muxer = self::MUXERS[$extension] ?? null;
         if ($muxer === null) {
             return [];
@@ -172,7 +173,7 @@ final class ToolOutputFormats
         for ($at = 1; $at < $count - 1; $at++) {
             if (in_array($argv[$at], ['-o', '--output'], true)
                 && TempDirectoryNames::isWaitingName($argv[$at + 1])
-                && in_array(strtolower(TempDirectoryNames::extensionOf($argv[$at + 1])), self::WEBM_EXTENSIONS, true)) {
+                && in_array(strtolower(FileExtension::of($argv[$at + 1])), self::WEBM_EXTENSIONS, true)) {
                 return [...array_slice($argv, 0, $at), '--webm', ...array_slice($argv, $at)];
             }
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Files\FileExtension;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -72,7 +73,7 @@ final readonly class MixedEditSelectionResolver
             $read = $this->files->streamLiveFilesByIds(
                 array_values($ids),
                 static function (int $id, string $path) use (&$ids, &$folders, &$counted, $limit, $includeSubtitleFolders): bool {
-                    if ($includeSubtitleFolders && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), SubtitleFormat::EXTENSIONS, true)) {
+                    if ($includeSubtitleFolders && in_array(strtolower(FileExtension::of($path)), SubtitleFormat::EXTENSIONS, true)) {
                         unset($ids[$id]);
                         $folder = dirname($path);
                         $folders[$folder] = $folder;

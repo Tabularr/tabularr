@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackEdit;
 
+use App\Core\Files\FileExtension;
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
 use App\Library\Exclusions\ExtensionListParser;
@@ -49,7 +50,7 @@ final readonly class TrackEditConversion
     public static function isUnsupportedVideo(string $path): bool
     {
         return self::isConvertible($path)
-            && !VideoContainers::has(VideoContainers::EDIT_TRACKS, pathinfo($path, PATHINFO_EXTENSION));
+            && !VideoContainers::has(VideoContainers::EDIT_TRACKS, FileExtension::of($path));
     }
 
     /** Why a video whose format mkvmerge cannot read is not edited, with the format's name in the hole. */
@@ -58,7 +59,7 @@ final readonly class TrackEditConversion
     /** Whether the file is a video in a format that no conversion to MKV reads, such as a WMV. */
     public static function isUnreadableVideo(string $path): bool
     {
-        return SidecarFiles::isVideo(basename($path)) && VideoContainers::has(VideoContainers::NOT_CONVERTIBLE, pathinfo($path, PATHINFO_EXTENSION));
+        return SidecarFiles::isVideo(basename($path)) && VideoContainers::has(VideoContainers::NOT_CONVERTIBLE, FileExtension::of($path));
     }
 
     /** Whether the file is a video a run may convert, and neither a file of a disc folder nor in a format mkvmerge cannot read. */
@@ -140,6 +141,6 @@ final readonly class TrackEditConversion
         $extensions = $this->extensions(array_values(array_map(Cast::toString(...), is_array($listed) ? $listed : [$listed])));
 
         // An empty list is one that was cleared, and it takes every extension.
-        return $extensions === [] || VideoContainers::has($extensions, pathinfo($path, PATHINFO_EXTENSION));
+        return $extensions === [] || VideoContainers::has($extensions, FileExtension::of($path));
     }
 }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Extraction;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\LongNamePolicy;
-use App\Core\Files\TempDirectoryNames;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\LanguageUtils;
@@ -38,7 +38,7 @@ final readonly class ExtractedSubtitlePathPlanner
     public static function occupiedPaths(string $path): array
     {
         $paths = [$path];
-        if (strtolower(TempDirectoryNames::extensionOf($path)) === 'idx') {
+        if (strtolower(FileExtension::of($path)) === 'idx') {
             $paths[] = substr($path, 0, -3) . 'sub';
         }
 

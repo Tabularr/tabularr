@@ -391,9 +391,15 @@ needs anyway.
   for mkvmerge, with the ending last too. `WaitingNamesAreUnreadTest` holds every such name, and
   [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder) has the measurements. A
   file browser does not open a waiting file with a double click, because no program reads the ending.
-- `TempDirectoryNames::extensionOf()` reads a file's format from the extension before the ending, and
-  every reader of a waiting file takes its format from it: the processors, Staged Files and its preview
-  and Edit step, the subtitle converter, and a run that edits a waiting copy.
+- `FileExtension::of()` reads a file's format from the extension before the ending, and the same of a
+  trash copy before its `.trashed`, so every reader of what a file is takes its extension from it: the
+  processors, Staged Files with its players, comparisons, and MediaInfo, the Edit, Clean, Convert, Fix,
+  and Cover steps of View and Edit Subtitles on a staged output, the subtitle converter, a file's icon
+  and category, and a run that edits a waiting copy. `FileExtensionMustBeReadThroughItsOwnerRule` keeps
+  `pathinfo()` from reading an extension anywhere else, outside an allowlist of the readers that must
+  see the ending itself, which are the library scan's filter and walk, the folder listings that find a
+  library's own files, what a media server is asked to read, and the writers that build a name from a
+  name.
   `ToolOutputFormats` tells FFmpeg and mkvmerge the format of every file they write under a waiting
   name, in the arguments `CommandLine::spawnArgv()` gives each run, because FFmpeg chooses a container,
   a segment's container, Blu-ray's form of a transport stream, and a picture's encoder by the last
@@ -414,8 +420,8 @@ needs anyway.
   [MEDIA_SERVERS.md](MEDIA_SERVERS.md#library-scans-and-metadata-refreshes) lists.
 - An output that was waiting before an update keeps the name it had, which every row and ledger names
   in full, so nothing is renamed at an update. `TempDirectoryNames::sourcesOfAppOutput()` and
-  `isStagingCopyName()` know the names of every version, so do the sweeps, and `extensionOf()` reads a
-  name without the ending by its last extension. A browser upload that an earlier version began goes
+  `isStagingCopyName()` know the names of every version, so do the sweeps, and `FileExtension::of()`
+  reads a name without the ending by its last extension. A browser upload that an earlier version began goes
   on into its file under the name it had.
 - The real extension comes right before the ending. The eight random hex characters before it mark a
   file nobody meant to keep. At least one is a letter, so a date of

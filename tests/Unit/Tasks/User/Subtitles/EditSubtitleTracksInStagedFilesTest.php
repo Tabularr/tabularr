@@ -8,9 +8,11 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Subtitles\Editing\EditedTrackWriter;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
@@ -48,6 +50,9 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
         . "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
         . "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,the lamp is lit , friend .\n"
         . "Dialogue: 0,0:00:04.00,0:00:06.00,Default,,0,0,0,,Meet me at the dock\n";
+
+    /** @var Result<null>|null What the rewriter answers a dry run's question, success when null. */
+    private ?Result $dryRunRefusal = null;
 
     private string $dir = '';
     private string $video = '';
@@ -98,6 +103,19 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
         self::assertSame([[41, $this->copy, $this->dir . '/.tmp/new.mkv']], $this->replaced);
         self::assertSame($before, hash_file('sha256', $this->video), 'No byte of the video in the library changed.');
         self::assertFileDoesNotExist($rewrites[0]->contentPath ?? '', 'The track written for the mux is removed.');
+    }
+
+    /** A dry run over a copy the rewrite would skip for a language its table lacks says so, as the real run skips it. */
+    public function testADryRunOverACopyTheRewriteWouldSkipIsTheRefusal(): void
+    {
+        $cues = $this->cues();
+        $this->givenPlan([[...$cues[0], 'text' => 'The lamp is lit, friend.'], $cues[1]]);
+        $this->dryRunRefusal = Result::invalidArgumentFailure('A MOV file cannot hold the language code "fil". Convert this video to MKV first', LogLevel::Info, MovLanguageRefusal::NotHeld);
+
+        $result = $this->task(dryRun: true)->processItem(new TaskRunFile($this->copy));
+
+        self::assertNotNull(MovLanguageRefusal::in($result), $result->getMessage());
+        self::assertSame([], $this->muxes);
     }
 
     public function testACopyThatChangedAfterTheStepReadItIsLeftAsItIs(): void
@@ -193,17 +211,20 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
         $this->plans->initialize($plan->getValue(), [$this->copy => $plan->getValue()->entries()[0]]);
     }
 
-    private function task(): EditSubtitleTracksInStagedFiles
+    private function task(bool $dryRun = false): EditSubtitleTracksInStagedFiles
     {
         $logger = self::createStub(LoggerInterface::class);
         $config = self::createStub(Config::class);
-        $config->method('runOptions')->willReturn(new RunOptions([]));
+        $options = new RunOptions([]);
+        $options->setScriptDefaults(['dry_run' => $dryRun]);
+        $config->method('runOptions')->willReturn($options);
         $trackText = self::createStub(SubtitleTrackText::class);
         $trackText->method('read')->willReturnCallback(fn(string $path, int $track, string $format, bool $onFileClock = false): Result => $path === $this->copy && $track === 1 && $format === 'ass'
             ? Result::successWithString($this->shiftMs === 0 ? self::ASS : ($onFileClock ? self::onFileClock() : self::shown()))
             : Result::commandFailure('No such track'));
         $trackText->method('shiftMs')->willReturnCallback(fn(string $path): int => $path === $this->copy ? $this->shiftMs : 0);
         $rewriter = self::createStub(EmbeddedTrackRewriter::class);
+        $rewriter->method('checkInADryRun')->willReturnCallback(fn(): Result => $this->dryRunRefusal ?? Result::success());
         $rewriter->method('rewrite')->willReturnCallback(function (TaskRunFile $video, array $rewrites, ?string $outputFor = null): Result {
             /** @var list<TrackRewrite> $rewrites */
             self::assertSame($this->copy, $video->getRealPath());

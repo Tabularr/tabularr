@@ -26,7 +26,7 @@ enum RoomKind
     /** The kind of the file at `$path`, read from its extension in any case. */
     public static function ofPath(string $path): self
     {
-        return match (FileTypeService::getCategory(strtolower(pathinfo($path, PATHINFO_EXTENSION)))) {
+        return match (FileTypeService::getCategory(strtolower(FileExtension::of($path)))) {
             FileTypeService::CATEGORY_VIDEO, FileTypeService::CATEGORY_AUDIO, FileTypeService::CATEGORY_DISC => self::Media,
             FileTypeService::CATEGORY_SUBTITLE, FileTypeService::CATEGORY_TEXT, FileTypeService::CATEGORY_IMAGE => self::Small,
             default => self::Unknown,

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Checks;
 
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Process\WindowsLongPath;
 
 /**
@@ -34,7 +34,7 @@ final class VobSubPair
     /** The file of the same name with the other extension, in the lower or upper case, when one is on the disk. */
     private static function sibling(string $path, string $from, string $to): ?string
     {
-        $extension = TempDirectoryNames::extensionOf($path);
+        $extension = FileExtension::of($path);
         if (strtolower($extension) !== $from) {
             return null;
         }

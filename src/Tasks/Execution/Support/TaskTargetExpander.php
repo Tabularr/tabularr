@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Support;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -198,7 +199,7 @@ final class TaskTargetExpander
      */
     private function hasIncludedExtension(string $path, array $extSet): bool
     {
-        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $ext = strtolower(FileExtension::of($path));
         return isset($extSet[$ext]);
     }
 

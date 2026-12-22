@@ -67,8 +67,9 @@ that path, so restore, retention, and emptying the trash still find it, and
 A second file of the same name takes its counter before the original extension, as
 `a_1.mkv.trashed`. A backup keeps its variant marker, as `Show - S01E01.en.ORIGINAL.srt.trashed`,
 so a person in a file manager can tell the copies apart. `TrashDirectoryNames` holds the folder
-name, the suffix, and the helpers that strip it, and every name or extension shown to a user
-goes through `withoutSuffix()` or `extensionOf()`.
+name, the suffix, and the helpers that strip it. Every name shown to a user goes through
+`withoutSuffix()`, and every extension through `FileExtension::of()`, which reads the extension
+before the suffix, so a trash copy plays, previews, and shows its MediaInfo as the file it was.
 
 ## Invariants
 

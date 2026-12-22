@@ -7,6 +7,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
@@ -14,6 +15,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Subtitles\Analysis\AssStyling;
 use App\MediaProcessing\Subtitles\Analysis\AssSubtitleAnalyzer;
 use App\MediaProcessing\Subtitles\Cleaning\CleanFailure;
@@ -67,6 +69,9 @@ final class SubtitlesWorkflowTest extends TestCase
     /** @var Result<never>|null */
     private ?Result $namePlanRefusal = null;
 
+    /** @var Result<null>|null What the rewriter answers a dry run's question, success when null. */
+    private ?Result $dryRunCheck = null;
+
     /** @var Config&Stub */
     private Config $config;
     /** @var RunOptions&Stub */
@@ -101,6 +106,7 @@ final class SubtitlesWorkflowTest extends TestCase
         $this->rewriter->method('supports')->willReturnCallback(
             static fn(string $extension): bool => in_array(strtolower($extension), ['mkv', 'mp4', 'm4v', 'mov'], true),
         );
+        $this->rewriter->method('checkInADryRun')->willReturnCallback(fn(): Result => $this->dryRunCheck ?? Result::success());
         $this->fileInstaller = $this->createMock(FileInstaller::class);
         $this->fileInstaller->method('planNewVersionPath')->willReturnCallback(fn(): Result => $this->namePlanRefusal ?? Result::success());
         $this->trimmer = $this->createMock(SubtitleTrimmer::class);
@@ -428,6 +434,26 @@ final class SubtitlesWorkflowTest extends TestCase
         self::assertTrue($result->getValue()->isDryRun(), 'the run books this item as would-change');
         self::assertCount(1, $result->getValue()->cleaned);
         self::assertStringContainsString('1 of 1 tracks', $result->getMessage());
+    }
+
+    /**
+     * A dry run over a MOV that the rewrite would skip for a language QuickTime's table lacks says
+     * the file would be skipped and why, as the real run skips it, rather than that it would change.
+     */
+    public function testADryRunOverAMovTheRewriteWouldSkipIsTheRefusal(): void
+    {
+        $this->runOptions->method('isDryRun')->willReturn(true);
+        $this->extractorFfmpeg->method('extractSubtitles')->willReturn(Result::success());
+        $this->cleaner->method('cleanSubtitle')->willReturn(Result::dryRunNoOp('would clean'));
+        $this->rewriter->expects($this->never())->method('rewrite');
+        $this->dryRunCheck = Result::invalidArgumentFailure('A MOV file cannot hold the language code "fil". Convert this video to MKV first', LogLevel::Info, MovLanguageRefusal::NotHeld);
+
+        $result = $this->workflow->extractCleanEmbed(
+            new TaskRunFile('/media/show.mov'),
+            new SubtitleTrackCollection([$this->track($this->subtitleFile(substantive: true))]),
+        );
+
+        self::assertNotNull(MovLanguageRefusal::in($result), $result->getMessage());
     }
 
     /**

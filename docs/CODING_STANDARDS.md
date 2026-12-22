@@ -33,7 +33,7 @@ Read this header, then the sections the table below names for what your change t
 | A setting | [Settings storage](#settings-storage--one-owner-per-key), ["Automatic" settings](#automatic-settings--the-app-sizes-it-for-this-machine), [Caching](#caching--cross-worker-invalidation-appcorecache) |
 | A task | [Work that needs a connection](#work-that-needs-a-connection), [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
 | The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
-| A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Reading a subtitle track inside a video](#reading-a-subtitle-track-inside-a-video--embeddedsubtitlereader-owns-every-read), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
+| A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [A file's extension](#a-files-extension--fileextension-owns-every-read), [Reading a subtitle track inside a video](#reading-a-subtitle-track-inside-a-video--embeddedsubtitlereader-owns-every-read), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
 | A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [Tabularr draws its own menus](#tabularr-draws-its-own-menus), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
 | A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [Expensive reads](#expensive-reads), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
 | A spawned process or a platform branch | [Commands are argv lists](#commands-are-argv-lists--never-escapeshellarg), [The process environment](#the-process-environment), [The host platform](#the-host-platform) |
@@ -146,6 +146,7 @@ These rules hold for every change.
   - [Skip reasons — declared on the task](#skip-reasons--declared-on-the-task)
 - [Output-file identity — install through `FileInstaller`, never declare a replacement](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement)
 - [Moving a media file — `FileTransfer` owns every byte](#moving-a-media-file--filetransfer-owns-every-byte)
+  - [A file's extension — `FileExtension` owns every read](#a-files-extension--fileextension-owns-every-read)
 - [Reading a subtitle track inside a video — `EmbeddedSubtitleReader` owns every read](#reading-a-subtitle-track-inside-a-video--embeddedsubtitlereader-owns-every-read)
 - [Scheduling — the scheduler enqueues, it never executes](#scheduling--the-scheduler-enqueues-it-never-executes)
 - [Logging](#logging)
@@ -3493,6 +3494,21 @@ except where a no is tried again by a write, so that check only grows stricter.
 Enforced: `FileTransferMustBeUsedRule`, `FileCreationMustUseFileTransferRule`, and
 `IsWritableMustNotDecideRule`. See [FILE_TRANSFER.md](FILE_TRANSFER.md).
 
+### A file's extension — `FileExtension` owns every read
+
+A file that waits for its place, a staged output among them, ends in `.tabularr-part` after its own
+extension, and a trash copy ends in `.trashed`, so the last extension of either name says nothing of
+what the file is. `App\Core\Files\FileExtension::of()` reads the extension before either ending, and
+every reader of what a file is reads it there: its format, whether it can be edited, played,
+previewed, compared, or read for MediaInfo, its icon, and its category. A reader that must see the
+ending itself reads the last extension on its own, because the ending is what keeps such a file
+unread: the library scan's filter and walk, a folder listing that finds a library's own files, and
+what decides which files a media server reads. So does a writer that takes a name apart to build
+another, which keeps whatever ending the name has.
+
+Enforced: `FileExtensionMustBeReadThroughItsOwnerRule`, whose allowlist in `phpstan.neon` names each
+such reader with its reason.
+
 ---
 
 ## Reading a subtitle track inside a video — `EmbeddedSubtitleReader` owns every read
@@ -3713,7 +3729,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (88 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (89 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3751,6 +3767,7 @@ other in both directions, plus the count above.
 | `MediaTableStateMustUseRegistryRule` | `media_table.*` setting literals appear only inside `MediaControlRegistry` |
 | `ProcessOutcomeEffectInvariantsRule` | `ProcessOutcomeBuilder` sets effects only on an evaluated resolution, and never `changed` with `wouldChange` |
 | `FileMutationMustUseInstallerRule` | `installNewVersion()` and `getNewVersionPath()` are called only inside `FileInstaller` |
+| `FileExtensionMustBeReadThroughItsOwnerRule` | No `pathinfo()` read of an extension in `App\` or a view outside an allowlist, because a waiting or trashed name ends after the file's own extension and `FileExtension::of()` reads past the ending |
 | `FileTransferMustBeUsedRule` | No `rename()` or `copy()` in `App\` outside an allowlist of non-media callers, because media bytes move through `FileTransfer` |
 | `SubtitleTrackReadsGoThroughTheReaderRule` | No command line that extracts or streams a subtitle track out of a video outside `EmbeddedSubtitleReader` and an allowlist of remuxes, burns, and reads of other tracks |
 | `FileCreationMustUseFileTransferRule` | No `file_put_contents()`, writing `fopen()`, `touch()`, `mkdir()`, `tempnam()`, `link()` or `symlink()` in `App\` outside an allowlist of callers that never create anything in a library, because what lands there takes its folder's permissions through `FileTransfer` |

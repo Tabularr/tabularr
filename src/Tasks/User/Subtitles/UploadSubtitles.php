@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\LibraryPathSpelling;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionRunWatch;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\OutputRoom;
@@ -355,7 +356,7 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
             $this->logger->error('Could not create subtitle temp folder: ' . LogText::path($tempDir), LogCategory::forClass(self::class));
             return $this->notPlaced('Could not create a work folder beside the video');
         }
-        $sourceExtension = strtolower(pathinfo($entry->sourceName, PATHINFO_EXTENSION));
+        $sourceExtension = strtolower(FileExtension::of($entry->sourceName));
         // The ASS parser also handles SSA, but the converter names its output by replacing
         // .ass. Give an SSA scratch copy that extension so conversion produces an .srt.
         $scratchExtension = $sourceExtension === 'ssa' && $entry->convertToSrt ? 'ass' : $sourceExtension;

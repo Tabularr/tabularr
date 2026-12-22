@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ByteFormatter;
 use App\Tasks\Batch\Results\FileReport;
@@ -22,8 +22,8 @@ final class ConversionReport
 {
     public static function of(string $sourcePath, string $outputPath, ?int $sizeBefore, ?int $sizeAfter): FileReport
     {
-        $from = strtoupper(pathinfo($sourcePath, PATHINFO_EXTENSION));
-        $to = strtoupper(TempDirectoryNames::extensionOf($outputPath));
+        $from = strtoupper(FileExtension::of($sourcePath));
+        $to = strtoupper(FileExtension::of($outputPath));
         $report = FileReport::summary($from === $to || $from === '' ? 'Remuxed ' . $to : 'Converted ' . $from . ' to ' . $to);
 
         if ($sizeBefore === null || $sizeAfter === null || $sizeBefore <= 0) {
@@ -46,7 +46,7 @@ final class ConversionReport
     /** The container and source size a dry run would convert or remux. */
     public static function wouldConvert(string $sourcePath, string $targetExtension): FileReport
     {
-        $from = strtoupper(pathinfo($sourcePath, PATHINFO_EXTENSION));
+        $from = strtoupper(FileExtension::of($sourcePath));
         $to = strtoupper($targetExtension);
         $report = FileReport::summary($from === $to || $from === '' ? 'Would remux ' . $to : 'Would convert ' . $from . ' to ' . $to);
         $size = self::sizeOf($sourcePath);

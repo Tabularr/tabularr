@@ -87,6 +87,21 @@ final class CleanPreviewTest extends TestCase
         ]];
     }
 
+    /**
+     * View and Edit Subtitles cleans a staged output and a trash copy by the format before the
+     * ending their waiting or trashed name adds.
+     */
+    public function testAStagedOrTrashedFileCleansAsItsOwnFormat(): void
+    {
+        [$preview] = $this->pipeline();
+        foreach (['/media/Show/.tmp/.Fixture.a1b2c3d4.en.srt.tabularr-part', '/media/.trash/Show/Fixture.en.srt.trashed'] as $name) {
+            $result = $preview->fromText(self::SRT, $name);
+
+            self::assertTrue($result->isSuccess(), $name . ': ' . $result->getMessage());
+            self::assertSame(3, $result->getValue()['before']->count(), $name);
+        }
+    }
+
     /** @param array<string, 'keep'|'remove'> $overrides */
     #[DataProvider('cases')]
     public function testPreviewAfterMatchesFileCleanerBytes(string $source, string $name, array $overrides): void

@@ -193,7 +193,10 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
         try {
             $report = EditedTracksReport::of($written, $this->runOptions->isDryRun(), ' of the copy that waits in *Staged Files*');
             if ($this->runOptions->isDryRun()) {
-                return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
+                // A MOV the rewrite would skip for a language its table lacks is skipped here too.
+                $refused = $this->rewriter->checkInADryRun($taskRunFile)->log($this->resultHandler, __METHOD__);
+
+                return $refused->isFailure() ? $refused : Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
             }
 
             $rewritten = $this->rewriter->rewrite($taskRunFile, $written->rewrites, $waiting[0]->videoPath)->log($this->resultHandler, __METHOD__);

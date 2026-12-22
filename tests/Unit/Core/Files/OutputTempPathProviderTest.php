@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Files;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\DirectoryWriteAccess;
+use App\Core\Files\FileExtension;
 use App\Core\Files\HeldOutputTemps;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TempDirectoryNames;
@@ -70,7 +71,7 @@ final class OutputTempPathProviderTest extends TestCase
         $result = $this->provider(TempPlacement::Custom, '')->forDestination($folder . '/Movie.en.mka', $this->source);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(TempDirectoryNames::outputTempDirectoryFor($folder), dirname($result->getValue()));
-        self::assertSame('mka', TempDirectoryNames::extensionOf($result->getValue()));
+        self::assertSame('mka', FileExtension::of($result->getValue()));
         $lowSpace = $this->provider(freeSpace: 1023)->forDestination($folder . '/Movie.en.mka', $this->source);
         self::assertTrue($lowSpace->isFailure());
     }

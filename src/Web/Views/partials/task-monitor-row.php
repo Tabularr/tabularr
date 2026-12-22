@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
@@ -335,7 +335,7 @@ $runFiles = [];
 
 $originalExt = strtolower(ltrim((string) ($row['file_extension'] ?? ''), '.'));
 if ($originalExt === '') {
-    $originalExt = strtolower(ltrim(TempDirectoryNames::extensionOf($filePath), '.'));
+    $originalExt = strtolower(ltrim(FileExtension::of($filePath), '.'));
 }
 
 // The row's own file, while it is still the live file on disk. `deleted_at` is the
@@ -381,7 +381,7 @@ if ($laterLiveFile) {
 // The original, once the run moved it to trash, addressed by its row id, so the server
 // resolves the exact copy and can transcode it.
 if ($originalTrashedPath !== '' && $origFileId > 0) {
-    $tfExt = TrashDirectoryNames::extensionOf($originalTrashedPath);
+    $tfExt = strtolower(FileExtension::of($originalTrashedPath));
     if ($tfExt === '') {
         $tfExt = $originalExt;
     }
@@ -402,7 +402,7 @@ if ($originalTrashedPath !== '' && $origFileId > 0) {
 
 // The file the run produced in its place.
 if ($newFileId > 0) {
-    $newExt = strtolower(ltrim(TempDirectoryNames::extensionOf($newFilePath), '.'));
+    $newExt = strtolower(ltrim(FileExtension::of($newFilePath), '.'));
     if ($newExt === '') {
         $newExt = strtolower(ltrim((string) ($row['new_file_extension'] ?? ''), '.'));
     }
@@ -536,7 +536,7 @@ foreach (TrashCopyLabel::firstOriginalPerTrack($trashCopies) as $tsf) {
         continue;
     }
     $tsfRole = Cast::toString($tsf['role'] ?? '');
-    $tsfExt = TrashDirectoryNames::extensionOf($tsfFilename);
+    $tsfExt = strtolower(FileExtension::of($tsfFilename));
     $tsfVocabulary = TrashCopyRoleVocabulary::of($tsfRole);
     $tsfLabel = $tsfVocabulary['label'];
     $tsfState = TrashCopyLabel::track($tsf, $tsfExt);
