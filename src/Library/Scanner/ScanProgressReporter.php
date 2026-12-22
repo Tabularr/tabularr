@@ -635,7 +635,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             [$done, $total, $note, $figure] = $this->countsFor($step);
             // A waiting step's time runs on, so it is read before the row is drawn as waiting.
             $elapsedMs = $this->elapsedMsFor($step, $state);
-            if ($state === StageState::Done && $this->correctionsShown) {
+            if (($state === StageState::Done || $state === StageState::Partial) && $this->correctionsShown) {
                 [$done, $note] = $step->withCorrected($done, $note);
             }
             $waitsFor = $state === StageState::Active ? $this->waitSentence($step) : '';
@@ -732,6 +732,16 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
     public function recordCorrected(ScanPhase $phase, int $corrected, int $checked, int $failed = 0, bool $stopped = false): void
     {
         $this->step($phase)->recordCorrected($corrected, $checked, $failed, $stopped);
+    }
+
+    /**
+     * Notes that a pass of `$phase`'s source could not check some of its titles or files, or
+     * stopped before it reached them all, so the step's row ends with errors. See
+     * {@see ScanStep::recordProblems()}.
+     */
+    public function recordProblems(ScanPhase $phase, int $failed, bool $stopped): void
+    {
+        $this->step($phase)->recordProblems($failed, $stopped);
     }
 
     // An interlude row.
@@ -908,7 +918,11 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         if ($this->group !== null && $this->group->has($phase)) {
             // A lane that has closed is done. One held short of its end is still active, because
             // the pass that owns its remainder has not run yet.
-            return $this->group->isClosed($phase) ? StageState::Done : StageState::Active;
+            if (!$this->group->isClosed($phase)) {
+                return StageState::Active;
+            }
+
+            return ($this->steps[$phase->value] ?? null)?->hadProblems() === true ? StageState::Partial : StageState::Done;
         }
         $step = $this->steps[$phase->value] ?? null;
         if ($step === null) {
@@ -921,7 +935,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             return StageState::Skipped;
         }
         if ($step->finished) {
-            return StageState::Done;
+            return $step->hadProblems() ? StageState::Partial : StageState::Done;
         }
         // A step that works ahead of its stage, as a provider's lane, is active before its stage begins.
         if ($step->aheadRow() !== null) {

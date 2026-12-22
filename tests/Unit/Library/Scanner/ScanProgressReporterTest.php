@@ -915,9 +915,49 @@ final class ScanProgressReporterTest extends TestCase
         self::assertSame([10, 134], [$this->stage($reporter, 'thetvdb')->done, $this->stage($reporter, 'thetvdb')->total]);
         self::assertSame('TMDB checked no title. It could not check 12 titles, and it stopped answering before it checked the rest.', $this->stage($reporter, 'themoviedb')->note);
         self::assertSame([0, 134], [$this->stage($reporter, 'themoviedb')->done, $this->stage($reporter, 'themoviedb')->total]);
+        self::assertSame([StageState::Partial, StageState::Partial], [$this->stage($reporter, 'thetvdb')->state, $this->stage($reporter, 'themoviedb')->state], 'a row that could not check every title ends with errors');
 
         $reporter->recordCorrected($tvdb, 0, 3, 3, false);
         self::assertSame('TVDB checked 10 titles and corrected 1. It could not check 17 titles, and it stopped answering before it checked the rest.', $this->stage($reporter, 'thetvdb')->note);
+    }
+
+    /**
+     * A step whose source could not check every title, or stopped answering, ends with errors
+     * rather than with the check mark, on a plain scan and on a recheck, because a check mark says
+     * every check ran without a problem. A step whose pass ran clean keeps its check mark.
+     */
+    public function testAStepWhoseSourceFailedOrStoppedEndsWithErrors(): void
+    {
+        $tvdb = ScanPhases::of('thetvdb');
+        $tmdb = ScanPhases::of('themoviedb');
+        foreach ([ScanGates::scan(), ScanGates::deepScanAndUpdate()] as $gates) {
+            $reporter = $this->reporter($gates, ['thetvdb', 'themoviedb']);
+            foreach ([$tvdb, $tmdb] as $phase) {
+                $reporter->beginPhase($phase, 134);
+                $reporter->advance(134, 134);
+                $reporter->endPhase();
+            }
+            $reporter->recordProblems($tvdb, 14, true);
+            $reporter->recordProblems($tmdb, 0, false);
+
+            self::assertSame(StageState::Partial, $this->stage($reporter, 'thetvdb')->state);
+            self::assertSame(StageState::Done, $this->stage($reporter, 'themoviedb')->state);
+        }
+    }
+
+    /** A media server lane that could not read every title of its pass ends with errors once its group closes. */
+    public function testALaneWhoseServerFailedEndsWithErrors(): void
+    {
+        $plex = ScanPhases::of('plex');
+        $reporter = $this->reporter(ScanGates::scan());
+        $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), $plex], ScanPhase::mediaInfo());
+        $reporter->recordProblems($plex, 3, false);
+        $reporter->endLane($plex);
+        $reporter->endLane(ScanPhase::mediaInfo());
+        $reporter->endConcurrentGroup();
+
+        self::assertSame(StageState::Partial, $this->stage($reporter, 'plex')->state);
+        self::assertSame(StageState::Done, $this->stage($reporter, ScanPhase::mediaInfo()->value)->state);
     }
 
     /**

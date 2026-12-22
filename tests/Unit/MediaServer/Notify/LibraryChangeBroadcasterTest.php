@@ -95,6 +95,45 @@ final class LibraryChangeBroadcasterTest extends TestCase
         self::assertSame(['media managers', 'written down', 'caller', 'media servers'], $order);
     }
 
+    /**
+     * A move whose end stops between two pages of its changes, as a run stopped or killed there
+     * does, writes nothing down as told and sends the media servers nothing, so the moves stay owed
+     * to Sonarr, Radarr, and the servers alike and the next run, Finish Stopped Renames or the
+     * runner's owed requests, sends them. Sonarr and Radarr have heard of the first page's titles
+     * once, and hear of them once more then, which is a rescan of a title they hold already.
+     */
+    public function testAMoveThatStopsBetweenTwoPagesWritesNothingDownAsToldAndSendsTheServersNothing(): void
+    {
+        $asked = [];
+        // The run stops as the second page is read, which a stub that throws stands for.
+        $stop = self::createStub(\Countable::class);
+        $stop->method('count')->willThrowException(new \RuntimeException('the run stopped between two pages'));
+        $changes = \App\MediaManager\PathChanges::inPages(
+            [],
+            static function () use ($stop, &$asked): \Generator {
+                yield [['kind' => 'file', 'oldPath' => '/tv/One/a.mkv', 'newPath' => '/foreign/One/a.mkv']];
+                self::assertSame(['/foreign/One/a.mkv'], $asked, 'the first page reached Sonarr and Radarr');
+                $stop->count();
+            },
+            static fn(string $path): bool => true,
+        );
+        $mediaManagers = self::createStub(MediaManagerChangeSink::class);
+        $mediaManagers->method('afterMoveOrRename')->willReturnCallback(static function (\App\MediaManager\PathChanges $changes) use (&$asked): void {
+            foreach ($changes->filePages() as $page) {
+                foreach ($page as $change) {
+                    $asked[] = $change['newPath'];
+                }
+            }
+        });
+        $mediaServers = $this->createMock(MediaServerNotifier::class);
+        $mediaServers->expects(self::never())->method('mediaManagersTold');
+        $mediaServers->expects(self::never())->method('afterMoveOrRename');
+
+        $this->expectExceptionMessage('the run stopped between two pages');
+        (new LibraryChangeBroadcaster($mediaManagers, $mediaServers, self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class)))
+            ->afterMoveOrRename($changes, true, []);
+    }
+
     /** The wait before a title folder move shows as a media manager update and hands its watch on. */
     public function testTheTitleFolderWaitGoesThroughThePortUnderTheObserver(): void
     {

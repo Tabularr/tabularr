@@ -78,6 +78,36 @@ final class LiveLogSinkTest extends TestCase
     }
 
     /**
+     * The run's last active time, which the log viewer and the runner's check for a run that went
+     * silent both read, is the latest of its row's last write, its mark, and its live file. A run
+     * that writes only debug lines, which no file holds, reads as active by its mark, and a run that
+     * writes nothing, its row and its files left alone for minutes, reads as quiet since the last of them.
+     */
+    public function testTheLastActiveTimeIsTheLatestOfTheRowTheMarkAndTheLiveFile(): void
+    {
+        $clock = new \Tests\Support\Clock\SettableMonotonicClock(100.0);
+        $sink = new LiveLogSink($clock, $this->directory, currentJobId: static fn(): int => 5);
+        $tenMinutesAgo = time() - 600;
+        $rowWritten = gmdate('Y-m-d H:i:s', $tenMinutesAgo);
+
+        self::assertSame(0, $sink->lastActiveAt(5, ''), 'nothing to read');
+        self::assertSame($tenMinutesAgo, $sink->lastActiveAt(5, $rowWritten), 'a run that wrote only its row');
+
+        // Debug lines reach no file, but each line logged marks the run.
+        self::assertTrue(touch($sink->logFile(5), $tenMinutesAgo - 60));
+        $sink->markActive();
+        self::assertEqualsWithDelta(time(), $sink->lastActiveAt(5, $rowWritten), 2, 'a run that logs only debug lines is active');
+
+        // Minutes without a line, a row write, or a write to the live file.
+        self::assertTrue(touch($sink->activeFile(5), $tenMinutesAgo - 120));
+        self::assertSame($tenMinutesAgo, $sink->lastActiveAt(5, $rowWritten), 'a run that wrote nothing is quiet since its row was last written');
+        self::assertTrue(touch($sink->logFile(5), $tenMinutesAgo + 30));
+        self::assertSame($tenMinutesAgo + 30, $sink->lastActiveAt(5, $rowWritten), 'or since its live file grew');
+        self::assertSame(\App\Tasks\Jobs\RunWorkerPulse::WORKING, \App\Tasks\Jobs\RunWorkerPulse::read(5, \App\Core\Process\ProcessPresence::Running, $sink->lastActiveAt(5, $rowWritten), time())->state, 'ten minutes is short of the silent limit');
+        self::assertSame(\App\Tasks\Jobs\RunWorkerPulse::SILENT, \App\Tasks\Jobs\RunWorkerPulse::read(5, \App\Core\Process\ProcessPresence::Running, $sink->lastActiveAt(5, $rowWritten), time() + SettingsRegistry::RUN_WORKER_SILENT_LIMIT_SECONDS)->state);
+    }
+
+    /**
      * A worker logs before it takes a run, so the run's first line marks the run at once rather
      * than after the interval. On guest 565 on 2026-11-28 a run's first 30 s had no mark.
      */

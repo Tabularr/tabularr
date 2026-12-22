@@ -2146,6 +2146,52 @@ final class ScanEnrichmentRunnerTest extends TestCase
         }
     }
 
+    /**
+     * A media manager pass that could not sync some titles ends its step with errors, and a
+     * MediaInfo pass whose reads failed ends its step with errors, on a plain scan, because a check
+     * mark says every check ran without a problem.
+     */
+    public function testAPassThatFailedPartOfItsWorkEndsItsStepWithErrors(): void
+    {
+        $this->servarrSyncService->method('syncChangedTitles')->willReturn($this->servarrStats(failed: 2));
+        $gates = new ScanGates(populateServarr: true);
+        $progress = $this->reporterFor($gates);
+
+        $this->runEnrichment(
+            $gates,
+            rawDirs: ['/raw'],
+            cleanupDirs: ['/cleanup'],
+            state: $this->stateWithChangedTitles(['/title/changed']),
+            progress: $progress,
+        );
+
+        foreach (ScanPhase::mediaManagers() as $phase) {
+            self::assertSame(StageState::Partial, $this->stageState($progress, $phase), $phase->label());
+        }
+    }
+
+    /** A MediaInfo pass in which a file's read failed ends the MediaInfo step with errors, and one in which every read held keeps its check mark. */
+    public function testAMediaInfoPassWhoseReadFailedEndsItsStepWithErrors(): void
+    {
+        foreach ([1 => StageState::Partial, 0 => StageState::Done] as $failed => $expected) {
+            $state = new ScanState();
+            $state->queueMediaInfo(42);
+            $this->mediainfoService = $this->createMock(MediaInfoService::class);
+            $this->mediainfoService->method('populateForMediaFileIds')
+                ->willReturnCallback(function (array $ids, callable $onFile) use ($failed): array {
+                    $onFile(42, 'before');
+
+                    return ['failed' => $failed] + $this->infoStats();
+                });
+            $gates = new ScanGates(populateMediaInfo: true);
+            $progress = $this->reporterFor($gates);
+
+            $this->runEnrichment($gates, rawDirs: [], cleanupDirs: ['/lib'], state: $state, progress: $progress);
+
+            self::assertSame($expected, $this->stageState($progress, ScanPhase::mediaInfo()), $failed . ' failed');
+        }
+    }
+
     public function testForceServarrStillCoversTheWholeScannedScope(): void
     {
         // The other half of the contract: Scan & Update is where the library-wide gap
@@ -3993,9 +4039,12 @@ final class ScanEnrichmentRunnerTest extends TestCase
         );
     }
 
-    /** An owed read pass finishes the quick phase even when no title changed on disk. */
+    /**
+     * An owed read pass finishes the quick phase even when no title changed on disk: done, or done
+     * with errors when a title it read failed.
+     */
     #[DataProvider('recoveryOutcomes')]
-    public function testAQuickRecoveryReportsDoneForUnchangedOrFailedTitles(bool $failed): void
+    public function testAQuickRecoveryFinishesItsStepForUnchangedOrFailedTitles(bool $failed): void
     {
         $stats = new MediaManagerSyncStats();
         if ($failed) {
@@ -4015,7 +4064,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
         // Lidarr and the merge.
         self::assertCount(2, $progress->snapshot()->stages);
-        self::assertSame(StageState::Done, $progress->snapshot()->stages[0]->state);
+        self::assertSame($failed ? StageState::Partial : StageState::Done, $progress->snapshot()->stages[0]->state);
     }
 
     /** @return iterable<string, array{bool}> */
@@ -5474,11 +5523,12 @@ final class ScanEnrichmentRunnerTest extends TestCase
         self::fail($phase->value . ' is not in the plan at all');
     }
 
-    private function servarrStats(): MediaManagerSyncStats&Stub
+    private function servarrStats(int $failed = 0): MediaManagerSyncStats&Stub
     {
         $stats = self::createStub(MediaManagerSyncStats::class);
         $stats->method('changedRows')->willReturn(new ChangedRows());
         $stats->method('settledEveryTitle')->willReturn(true);
+        $stats->method('getFailed')->willReturn($failed);
 
         return $stats;
     }
