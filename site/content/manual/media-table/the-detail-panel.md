@@ -205,7 +205,7 @@ The form shows the connection's answer, so a connection that is off or doesn't h
 
 ## File Preview
 
-*Open* on a file's row, or Enter, shows the file in *File Preview* over the table. A video or an audio file plays, an image shows as it is, and a subtitle, NFO, or text file shows its text. Nothing in the preview changes the file, and Esc closes it.
+*Open* on a file's row, or Enter, shows the file in *File Preview* over the table. A video or an audio file plays, an image shows as it is, and a subtitle, NFO, or text file shows its text. Nothing in the preview changes the file, and Esc closes it. A video or an audio file whose name is too long for the title shows its whole name when you point at the title or reach it with Tab.
 
 A video streams from the server as it plays. The *Audio* and *Subs* lists at the top switch its audio track and its subtitles. For PGS, VobSub, or DVB subtitles, which are pictures, a button in the header opens *Bitmap Subtitles*. The choice there is remembered in this browser, and {setting:ui.player_bitmap_subtitle_mode} applies in any browser that hasn't made one. When this browser cannot draw a track, the badge beside the choice says why, and *Burn in at 480p* or *Burn in at Full Quality* draws it on the server instead.
 

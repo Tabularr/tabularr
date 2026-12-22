@@ -661,7 +661,9 @@ picture's height as `--viewer-width` and `--viewer-picture-height`, which the ru
 `.preview-modal-dialog--video` in `preview.css` read, and does it again when the browser window is
 resized, when the video reads its first frame, and when the player puts a new video element in place.
 A player in full screen is left to the browser. The audio player keeps the shell's medium size, and
-the players inside Edit Subtitles and Staged Files' Adjust Cuts keep their own rules.
+the players inside Edit Subtitles and Staged Files' Adjust Cuts keep their own rules. The window of a
+portrait video is narrower than most file names, so the title of the video player and of the audio
+player shows the whole name in a tooltip, by the pointer and by Tab.
 
 Picture-in-Picture, which Shaka's `p` key and the browser's own media controls open, uses the video
 element's own window, because `mountShakaControls()` turns Shaka's `documentPictureInPicture` off.
