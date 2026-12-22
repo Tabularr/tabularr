@@ -1429,8 +1429,8 @@ class MetadataProviderTitleSync
      * because the days count as read afterwards and no later refresh asks about them.
      *
      * Where {@see MetadataProviderTitles::titleChangeWindowDays()} names no window for the kind,
-     * every such title is fetched again once, however many such days there are. Otherwise each title is asked of its own change list over the such days that ended after
-     * its fetch, in windows of up to that many days: a window starts at the first such day left
+     * every such title is fetched again once, however many such days there are. Otherwise each
+     * title is asked of its own change list over the such days that ended after its fetch, in windows of up to that many days: a window starts at the first such day left
      * and ends at the last such day it reaches, so a gap of weeks costs a title one request a window
      * rather than one a day. A title found changed, or whose answer failed, is asked no more. Null
      * when the titles could not be read, so the days stay unread.

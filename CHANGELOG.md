@@ -1820,11 +1820,25 @@ All notable changes to this project are documented here. The format follows
   Order run's series read, for example, "Black Clover: TMDB Episode Group" when Tabularr kept a read
   of the series that no longer lists the group, though it holds the group's name. It now reads
   "Black Clover: TMDB Arcs".
-- **Processing — A MOV that a subtitle task skips for its languages leaves nothing in the trash.**
-  Clean Embedded Subtitles on a MOV holding a language QuickTime cannot hold, such as Filipino, kept
-  the original and cleaned copies of its subtitle track in the trash although it left the video as
-  it was. Those copies are now taken back, in every subtitle task that takes tracks out before it
-  writes them back.
+- **Tasks — A day TMDB cannot list costs nothing until it ended.** While TMDB listed too many
+  changes of the current day, each run of Get Recent Changes from Metadata Providers that day fetched
+  every movie and asked every series again, so a run every hour did it 24 times. The day is now left
+  for the first run after midnight UTC. A series whose answer failed also fetches its episode orders
+  again, which it missed until the series changed again.
+- **Processing — A subtitle task that leaves a video as it was leaves nothing in the trash.** Clean
+  Embedded Subtitles and the other tasks that take subtitle tracks out of a video kept the original,
+  cleaned, and converted copies of the tracks in the trash even when they never changed the video,
+  because the rewrite failed, changed nothing, or was refused, as a MOV holding a language QuickTime
+  cannot hold is, or because the run was stopped or reached a time limit. Those copies are now
+  deleted, those of a stopped run by Record Trash Moves. The copies of a video that was replaced, or
+  whose new version waits in Staged Files, stay.
+- **Tasks — Trim at the Joins puts its first mark on the first picture of the next part.** In a joined
+  file whose video starts after its sound, the dialog drew each join, and set the first mark, later than
+  the join by the time between the two, usually a frame or two, and showed the preview's times that much
+  late until a mark was set. It now reads where the video starts as it opens.
+- **Tasks — A copy in a trash whose drive is away keeps its record.** A task that took back a copy it
+  had kept in the trash counted a copy it could not see as deleted, so the Trash page never listed it
+  once the drive was back.
 - **Processing — A MOV whose video track says und is no longer refused by every subtitle rewrite.**
   FFmpeg writes `und` in a MOV as no language, and the check of the rewritten file then failed with
   "track 0 has language  where the plan has und", so Clean Embedded Subtitles and the other subtitle
