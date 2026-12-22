@@ -1691,11 +1691,6 @@ final class RenameFilesTest extends TestCase
 
         $engine = $transfer ?? FileTransferFactory::sameDevice();
         $guarded = $this->guardedTransfer($this->tmp, $engine);
-        // The guard leaves the question whether a path is there unanswered, which a stub answers with no, and a
-        // trade of names reads from the disk with it what waits in the hidden folder.
-        if ($guarded instanceof \PHPUnit\Framework\MockObject\Stub) {
-            $guarded->method('isThere')->willReturnCallback(static fn(string $path): bool => $engine->isThere($path));
-        }
 
         return new RenameFiles(
             $config,

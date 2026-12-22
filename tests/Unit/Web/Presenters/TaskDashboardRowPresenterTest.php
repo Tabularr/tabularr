@@ -305,15 +305,19 @@ final class TaskDashboardRowPresenterTest extends TestCase
         $series = ['result_snapshot_json' => '{"profile":"metadata","words":{"changed":"set","noun":"series","nouns":"series"},"layout":[]}'];
         $finder = ['result_snapshot_json' => '{"profile":"finder","words":{},"layout":[]}'];
         $inspection = ['result_snapshot_json' => '{"profile":"inspection","words":{},"layout":[]}'];
-        yield 'a task that changes files, before its first change' => [$canceled + ['result_evaluated' => 40], 'Canceled before any file was modified.'];
-        yield 'a task that changes files, after one change' => [$canceled + ['result_evaluated' => 40, 'result_changed' => 1], 'Canceled after 1 file was modified.'];
-        yield 'a task that changes files, after three changes' => [$canceled + ['result_evaluated' => 40, 'result_changed' => 3], 'Canceled after 3 files were modified.'];
+        yield 'a task that changes files, before its first change' => [$canceled + ['result_evaluated' => 40], 'Canceled after going through 40 files, before any file was modified.'];
+        yield 'a task that changes files, after one change' => [$canceled + ['result_evaluated' => 40, 'result_changed' => 1], 'Canceled after going through 40 files, and 1 file was modified.'];
+        yield 'a task that changes files, after three changes' => [$canceled + ['result_evaluated' => 40, 'result_changed' => 3], 'Canceled after going through 40 files, and 3 files were modified.'];
         yield 'a task that counts in its own noun, before its first change' => [$canceled + $series, 'Canceled before any series was set.'];
-        yield 'a task that counts in its own noun, after two changes' => [$canceled + $series + ['result_evaluated' => 5, 'result_changed' => 2], 'Canceled after 2 series were set.'];
-        yield 'a dry run, before it found a file to change' => [$canceled + ['options_json' => '{"dry_run":true}', 'result_evaluated' => 9], 'Canceled before it found any file that would be modified.'];
-        yield 'a dry run, after it found four files to change' => [$canceled + ['options_json' => '{"dry_run":true}', 'result_evaluated' => 9, 'result_would_change' => 4], 'Canceled after it found 4 files that would be modified.'];
+        yield 'a task that counts in its own noun, after two changes' => [$canceled + $series + ['result_evaluated' => 5, 'result_changed' => 2], 'Canceled after going through 5 files, and 2 series were set.'];
+        yield 'a dry run, before it found a file to change' => [$canceled + ['options_json' => '{"dry_run":true}', 'result_evaluated' => 9], 'Canceled after going through 9 files, before it found any file that would be modified.'];
+        yield 'a dry run, after it found four files to change' => [$canceled + ['options_json' => '{"dry_run":true}', 'result_evaluated' => 9, 'result_would_change' => 4], 'Canceled after going through 9 files, and it found 4 files that would be modified.'];
         yield 'a finder, before its first file' => [$canceled + $finder, 'Canceled before any file was checked.'];
         yield 'a finder, after it checked files' => [$canceled + $finder + ['result_evaluated' => 118, 'result_failed' => 2, 'result_matched' => 7], 'Canceled after 120 files were checked.'];
+        yield 'a task that changes files, when each file it went through changed' => [$canceled + ['result_evaluated' => 3, 'result_changed' => 3], 'Canceled after 3 files were modified.'];
+        yield 'a finder that skipped every file it went through' => [$canceled + $finder + ['result_skipped' => 12603], 'Canceled after going through 12,603 files, before any file was checked.'];
+        yield 'a finder that skipped some of the files it went through' => [$canceled + $finder + ['result_evaluated' => 10, 'result_skipped' => 5], 'Canceled after going through 15 files, and 10 files were checked.'];
+        yield 'a task that changes files, after it skipped the files it went through' => [$canceled + ['result_skipped' => 7], 'Canceled after going through 7 files, before any file was modified.'];
         yield 'an inspection, after one file' => [$canceled + $inspection + ['result_evaluated' => 1], 'Canceled after 1 file was processed.'];
     }
 

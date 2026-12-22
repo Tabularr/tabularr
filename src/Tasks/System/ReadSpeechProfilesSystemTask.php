@@ -243,6 +243,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
      */
     private function waitForExtractions(int $extracting, TaskExecutionContext $context, TaskProgressReporter $reporter): array
     {
+        $reporter->writeNextLine();
         $reporter->emit('running', 96, sprintf('Waiting for the tracks of %s to be extracted.', CountFormatter::withNoun($extracting, 'subtitle', 'subtitles')), null, 'info');
         $checked = 0;
         $until = $this->clock->now() + SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks;
 
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\Models\TaskEffect;
 use App\Tasks\Execution\TaskClassScanner;
 use App\Tasks\Execution\TaskRegistry;
 use App\Web\Presenters\BadgeTone;
@@ -132,13 +133,17 @@ final class TaskRemovalLabelsInventoryTest extends TestCase
         self::assertSame([], $unlabeled, 'These tasks remove tracks, so they declare removesTracks and Run Task labels them Removes Tracks, or Replaces Tracks when they put something in their place.');
     }
 
-    /** A task whose code names a trash output shows the label, so a new one cannot leave it out. */
+    /**
+     * A task whose code names a trash output shows the label, so a new one cannot leave it out. A
+     * task whose effect says it deletes only files Tabularr wrote takes no file of the library out,
+     * so it shows the effect alone.
+     */
     public function testATaskThatNamesATrashOutputShowsTheRemovesFilesLabel(): void
     {
         $definitions = $this->definitions();
         $unlabeled = [];
         foreach ($this->sourcesMatching(self::TRASH_OUTPUT) as $task) {
-            if (!in_array(TaskLabels::REMOVES_FILES, array_column(TaskLabels::of($definitions[$task]), 'text'), true)) {
+            if ($definitions[$task]->effect() !== TaskEffect::RemovesFiles && !in_array(TaskLabels::REMOVES_FILES, array_column(TaskLabels::of($definitions[$task]), 'text'), true)) {
                 $unlabeled[] = $task;
             }
         }

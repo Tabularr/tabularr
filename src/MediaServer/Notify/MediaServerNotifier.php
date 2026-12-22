@@ -29,6 +29,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\MediaManager\PathChanges;
 use App\MediaServer\Repositories\MediaServerItemCopyRepository;
 use App\MediaServer\Repositories\MediaServerLeftFolderRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
@@ -285,10 +286,10 @@ class MediaServerNotifier
      * into its title folders down as told, because a run stopped while the pacing holds a request
      * back has not told the servers yet, and what it owes is sent from outside it.
      *
-     * @param list<MediaServerEvent> $events
+     * @param list<MediaServerEvent>|(\Closure(): iterable<list<MediaServerEvent>>) $events
      * @param list<string> $folders
      */
-    private function dispatchThenTell(array $events, MediaServerSender $sender, array $folders): void
+    private function dispatchThenTell(array|\Closure $events, MediaServerSender $sender, array $folders): void
     {
         $failed = $this->batchesFailed;
         $this->dispatch($events, $sender);
@@ -624,7 +625,7 @@ class MediaServerNotifier
             return [];
         }
         $owed = [];
-        foreach ($this->batches($events, false, false, null, $keys) as $batch) {
+        foreach ($this->batches([$events], false, false, null, $keys) as $batch) {
             $connection = $batch['connection'];
             $client = $this->notifyClients->forType($connection->type);
             if ($client === null) {
@@ -710,7 +711,7 @@ class MediaServerNotifier
             }
         }
         $owed = [];
-        foreach ($this->batches($this->withRemovedFolders(array_values($events), $files, $takeAsGone), false, false, null, $keys) as $batch) {
+        foreach ($this->batches([$this->withRemovedFolders(array_values($events), $files, $takeAsGone)], false, false, null, $keys) as $batch) {
             $client = $this->notifyClients->forType($batch['connection']->type);
             if ($client === null || !$client->asksDifferentlyBesideACopy()) {
                 continue;
@@ -750,61 +751,63 @@ class MediaServerNotifier
      * Sonarr or Radarr for, because a folder another app renamed on its own reaches the servers
      * through {@see afterScanLedger()}, which sends at most a library scan.
      *
-     * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
+     * The changes are a list held whole, or {@see PathChanges} that give the files a page at a time, as
+     * the end of a large move gives them. Each page's events are added to what each server is sent, which
+     * is sent once every page is read, so a server is sent the same requests either way.
+     *
+     * @param list<array{kind: string, oldPath: string, newPath: string}>|PathChanges $pathChanges
      */
-    public function afterMoveOrRename(array $pathChanges, bool $notify): void
+    public function afterMoveOrRename(array|PathChanges $pathChanges, bool $notify): void
     {
-        $folders = [];
-        foreach ($pathChanges as $change) {
-            $isFolder = $change['kind'] === 'folder';
-            $folders[] = $isFolder ? $change['oldPath'] : dirname($change['oldPath']);
-            $folders[] = $isFolder ? $change['newPath'] : dirname($change['newPath']);
-        }
+        $changes = $pathChanges instanceof PathChanges ? $pathChanges : PathChanges::of($pathChanges);
+        $folders = $changes->changedFolders();
         if (!$notify) {
             $this->movesTold($folders);
             return;
         }
 
-        $events = [];
-        $brought = [];
-        foreach ($pathChanges as $change) {
-            $brought[PathNormalizer::onDiskKey(PathNormalizer::normalize($change['newPath']))] = true;
-        }
-        foreach ($pathChanges as $change) {
-            $oldPath = PathNormalizer::normalize($change['oldPath']);
-            $newPath = PathNormalizer::normalize($change['newPath']);
-            $isFolder = $change['kind'] === 'folder';
-            $newDirectory = $isFolder ? $newPath : dirname($newPath);
-            $newTitle = $this->titleFolderOf($newDirectory);
-            $timed = !$isFolder || $this->setFolderTimes($newPath);
-            $events[] = [
-                'sourcePath' => $oldPath,
-                'directory' => dirname($oldPath),
-                'type' => MediaServerUpdateType::Deleted,
-                'left' => ['from' => $isFolder ? $oldPath : dirname($oldPath), 'to' => [$newDirectory]],
-            ];
-            $created = [
-                'sourcePath' => $newPath,
-                'directory' => $newDirectory,
-                'type' => MediaServerUpdateType::Created,
-                // A title folder the change went to from another title's folder is one the server
-                // does not hold yet when it holds nothing but what the change brought, as a renamed
-                // title folder or a folder made for the move does. One that held files before is
-                // the server's to hold, as its last reading says.
-                'arrived' => $newTitle !== $this->titleFolderOf($isFolder ? $oldPath : dirname($oldPath))
-                    && !$this->holdsFilesNotBrought($newTitle, $brought),
-            ];
-            if (!$timed) {
-                $created['untimedFrom'] = $oldPath;
+        /** @var array<string, bool> $heldBefore by title folder, whether it holds a file the changes did not bring */
+        $heldBefore = [];
+        $events = function () use ($changes, &$heldBefore): \Generator {
+            foreach ($changes->pages() as $page) {
+                $events = [];
+                foreach ($page as $change) {
+                    $oldPath = PathNormalizer::normalize($change['oldPath']);
+                    $newPath = PathNormalizer::normalize($change['newPath']);
+                    $isFolder = $change['kind'] === 'folder';
+                    $newDirectory = $isFolder ? $newPath : dirname($newPath);
+                    $newTitle = $this->titleFolderOf($newDirectory);
+                    $timed = !$isFolder || $this->setFolderTimes($newPath);
+                    $events[] = [
+                        'sourcePath' => $oldPath,
+                        'directory' => dirname($oldPath),
+                        'type' => MediaServerUpdateType::Deleted,
+                        'left' => ['from' => $isFolder ? $oldPath : dirname($oldPath), 'to' => [$newDirectory]],
+                    ];
+                    $created = [
+                        'sourcePath' => $newPath,
+                        'directory' => $newDirectory,
+                        'type' => MediaServerUpdateType::Created,
+                        // A title folder the change went to from another title's folder is one the server
+                        // does not hold yet when it holds nothing but what the change brought, as a renamed
+                        // title folder or a folder made for the move does. One that held files before is
+                        // the server's to hold, as its last reading says. The disk does not change while the
+                        // events are made, so each title folder is read once.
+                        'arrived' => $newTitle !== $this->titleFolderOf($isFolder ? $oldPath : dirname($oldPath))
+                            && !($heldBefore[$newTitle] ??= $this->holdsFilesNotBrought($newTitle, $changes)),
+                    ];
+                    if (!$timed) {
+                        $created['untimedFrom'] = $oldPath;
+                    }
+                    $events[] = $created;
+                }
+                yield $events;
             }
-            $events[] = $created;
-        }
+        };
 
         $this->dispatchThenTell($events, MediaServerSender::MoveOrRename, $folders);
-        foreach ($pathChanges as $change) {
-            if ($change['kind'] === 'folder') {
-                $this->rememberLeftFolder(PathNormalizer::normalize($change['oldPath']), PathNormalizer::normalize($change['newPath']));
-            }
+        foreach ($changes->folders() as $change) {
+            $this->rememberLeftFolder(PathNormalizer::normalize($change['oldPath']), PathNormalizer::normalize($change['newPath']));
         }
     }
 
@@ -891,14 +894,13 @@ class MediaServerNotifier
     /**
      * Whether the title folder holds a file that none of the paths a change brought is or holds, so
      * the folder was there before the change. It stops at the first such file, and walks the whole
-     * folder only when everything in it came with the change.
-     *
-     * @param array<string, true> $brought the new paths of the change, as {@see PathNormalizer::onDiskKey()} gives them
+     * folder only when everything in it came with the change. The changes answer for each file,
+     * from the run's plan where they come in pages.
      */
-    private function holdsFilesNotBrought(string $titleFolder, array $brought): bool
+    private function holdsFilesNotBrought(string $titleFolder, PathChanges $changes): bool
     {
         $folder = WindowsLongPath::forPhp($titleFolder);
-        if (!is_dir($folder) || isset($brought[PathNormalizer::onDiskKey($titleFolder)])) {
+        if (!is_dir($folder) || $changes->isNewPath($titleFolder)) {
             return false;
         }
         try {
@@ -907,16 +909,7 @@ class MediaServerNotifier
                 if (!$entry instanceof \SplFileInfo || !$entry->isFile()) {
                     continue;
                 }
-                $path = PathNormalizer::normalize($entry->getPathname());
-                $came = false;
-                while (strlen($path) > strlen($titleFolder)) {
-                    if (isset($brought[PathNormalizer::onDiskKey($path)])) {
-                        $came = true;
-                        break;
-                    }
-                    $path = dirname($path);
-                }
-                if (!$came) {
+                if (!$changes->brought($entry->getPathname(), $titleFolder)) {
                     return true;
                 }
             }
@@ -1616,14 +1609,15 @@ class MediaServerNotifier
     }
 
     /**
-     * @param list<MediaServerEvent> $events
+     * @param list<MediaServerEvent>|(\Closure(): iterable<list<MediaServerEvent>>) $events the events, or a
+     *     closure that gives them a page at a time, all of which go into one batch for each server
      * @param MediaServerSender $sender The work that asked, which the client reads for a library's own folder.
      * @param bool $onRequest A person asked, so the connection's file change switch is not read.
      * @param string|null $onlyConnectionId Sends to that connection alone when set.
      * @param ServerKeys|null $keys The servers the connections reach, read now when not given.
      * @return list<string> The names of the connections sent to.
      */
-    private function dispatch(array $events, MediaServerSender $sender, bool $onRequest = false, bool $fromScan = false, ?string $onlyConnectionId = null, ?ServerKeys $keys = null): array
+    private function dispatch(array|\Closure $events, MediaServerSender $sender, bool $onRequest = false, bool $fromScan = false, ?string $onlyConnectionId = null, ?ServerKeys $keys = null): array
     {
         if ($events === [] || $this->runOptions->isDryRun()) {
             return [];
@@ -1638,13 +1632,14 @@ class MediaServerNotifier
         $gapMs = $this->config->settingInt('library.media_server_notify_gap_ms');
 
         $sent = [];
-        foreach ($this->batches($events, $onRequest, $fromScan, $onlyConnectionId, $keys) as $batch) {
+        $firstPath = null;
+        foreach ($this->batches(is_array($events) ? [$events] : $events(), $onRequest, $fromScan, $onlyConnectionId, $keys, $firstPath) as $batch) {
             try {
                 if ($this->sendBatch($batch['connection'], $batch['updates'], $gapMs, $keys, $sender)) {
                     $sent[] = ConnectionTypeCatalog::displayName($batch['connection']->name, $batch['connection']->type);
                 }
-                if ($this->owedAtRunEnd !== []) {
-                    $this->owedPath ??= $events[0]['sourcePath'];
+                if ($this->owedAtRunEnd !== [] && $firstPath !== null) {
+                    $this->owedPath ??= $firstPath;
                 }
             } catch (Throwable $e) {
                 $this->batchesFailed++;
@@ -1659,12 +1654,14 @@ class MediaServerNotifier
     }
 
     /**
-     * The events as each connection's server takes them, one update for each directory.
+     * The events as each connection's server takes them, one update for each directory. The events of
+     * every page go into the same updates, so a page holds only its own events.
      *
-     * @param list<MediaServerEvent> $events
+     * @param iterable<list<MediaServerEvent>> $eventPages
+     * @param string|null $firstPath set to the source path of the first event
      * @return array<string, array{connection: Connection, updates: list<MediaServerUpdate>}> by connection
      */
-    private function batches(array $events, bool $onRequest, bool $fromScan, ?string $onlyConnectionId, ServerKeys $keys): array
+    private function batches(iterable $eventPages, bool $onRequest, bool $fromScan, ?string $onlyConnectionId, ServerKeys $keys, ?string &$firstPath = null): array
     {
         /** @var array<string, array{connection: Connection, updates: array<string, MediaServerUpdate>}> $batches */
         $batches = [];
@@ -1680,68 +1677,71 @@ class MediaServerNotifier
         $inPlace = [];
         /** @var array<string, array<string, array<string, MediaServerItemRefresh>>> $refresh by connection, update key, and item ID, the items of a title whose folder kept its time */
         $refresh = [];
-        foreach ($events as $event) {
-            // A server that asks for title folders is sent one library scan of a title's folder,
-            // however many folders inside it changed. A folder that files left keeps its own,
-            // because a deletion is read there.
-            $titleFolder = in_array($event['type'], [MediaServerUpdateType::Created, MediaServerUpdateType::Modified], true) && !isset($event['left'])
-                ? $this->titleFolderOf($event['directory'])
-                : $event['directory'];
-            // A title that is one file with no title folder around it, as a movie directly in a
-            // library's own folder, is asked for by the folder that holds it, which is then gone
-            // only when that folder is.
-            $titleIsAFile = self::namesAFile($titleFolder);
-            if ($titleIsAFile) {
-                $titleFolder = PathNormalizer::normalize(dirname($titleFolder));
-            }
-            foreach ($this->connectionsForPath($event['sourcePath'], $onRequest, $fromScan) as $connection) {
-                if ($onlyConnectionId !== null && $connection->id !== $onlyConnectionId) {
-                    continue;
+        foreach ($eventPages as $events) {
+            foreach ($events as $event) {
+                $firstPath ??= $event['sourcePath'];
+                // A server that asks for title folders is sent one library scan of a title's folder,
+                // however many folders inside it changed. A folder that files left keeps its own,
+                // because a deletion is read there.
+                $titleFolder = in_array($event['type'], [MediaServerUpdateType::Created, MediaServerUpdateType::Modified], true) && !isset($event['left'])
+                    ? $this->titleFolderOf($event['directory'])
+                    : $event['directory'];
+                // A title that is one file with no title folder around it, as a movie directly in a
+                // library's own folder, is asked for by the folder that holds it, which is then gone
+                // only when that folder is.
+                $titleIsAFile = self::namesAFile($titleFolder);
+                if ($titleIsAFile) {
+                    $titleFolder = PathNormalizer::normalize(dirname($titleFolder));
                 }
-                $mapper = new PathMapper($connection->pathMappings);
-                $readsHeld = $this->notifyClients->forType($connection->type)?->readsHeldTitles() === true;
-                $reached = $readsHeld ? $this->reachedThroughItsTitle($event) : $event;
-                $asksForTitleFolders = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true;
-                $directory = $asksForTitleFolders ? $titleFolder : $reached['directory'];
-                // A server that reads the titles it holds is told whether the folder it is sent is gone,
-                // whichever work found it so, and not whether the file in it is.
-                $isGone = match (true) {
-                    $readsHeld                             => ($event['arrived'] ?? false) !== true && $this->isGone($directory),
-                    $asksForTitleFolders && $titleIsAFile => $this->isGone($titleFolder),
-                    default                                => $event['gone'] ?? false,
-                };
-                $titleOf = $readsHeld ? $this->heldTitleFolderOf($reached) : false;
-                $holdingTitle = $this->titleFolderHolding($directory);
-                $remoteTitles = $holdingTitle === null ? [] : $mapper->toRemoteCandidates($holdingTitle);
-                foreach ($mapper->toRemoteCandidates($directory) as $remoteDirectory) {
-                    $key = $event['type']->value . "\0" . PathNormalizer::normalize($remoteDirectory);
-                    $batches[$connection->id]['connection'] = $connection;
-                    $batches[$connection->id]['updates'][$key] ??= ['path' => $remoteDirectory, 'type' => $event['type']];
-                    $remoteTitle = array_find($remoteTitles, static fn(string $title): bool => PathNormalizer::isUnderRemoteRoot(PathNormalizer::toUnix($remoteDirectory), PathNormalizer::toUnix($title)));
-                    if ($remoteTitle !== null) {
-                        $batches[$connection->id]['updates'][$key]['title'] = $remoteTitle;
+                foreach ($this->connectionsForPath($event['sourcePath'], $onRequest, $fromScan) as $connection) {
+                    if ($onlyConnectionId !== null && $connection->id !== $onlyConnectionId) {
+                        continue;
                     }
-                    if (($event['arrived'] ?? false) === true) {
-                        $batches[$connection->id]['updates'][$key]['arrived'] = true;
-                    }
-                    if (isset($event['untimedFrom'])) {
-                        foreach ($this->heldItemIds($connection, [$event['directory'], $event['untimedFrom']]) as $id) {
-                            $refresh[$connection->id][$key][$id] = ['id' => $id, 'from' => $mapper->toRemoteCandidates($event['untimedFrom'])];
+                    $mapper = new PathMapper($connection->pathMappings);
+                    $readsHeld = $this->notifyClients->forType($connection->type)?->readsHeldTitles() === true;
+                    $reached = $readsHeld ? $this->reachedThroughItsTitle($event) : $event;
+                    $asksForTitleFolders = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true;
+                    $directory = $asksForTitleFolders ? $titleFolder : $reached['directory'];
+                    // A server that reads the titles it holds is told whether the folder it is sent is gone,
+                    // whichever work found it so, and not whether the file in it is.
+                    $isGone = match (true) {
+                        $readsHeld                             => ($event['arrived'] ?? false) !== true && $this->isGone($directory),
+                        $asksForTitleFolders && $titleIsAFile => $this->isGone($titleFolder),
+                        default                                => $event['gone'] ?? false,
+                    };
+                    $titleOf = $readsHeld ? $this->heldTitleFolderOf($reached) : false;
+                    $holdingTitle = $this->titleFolderHolding($directory);
+                    $remoteTitles = $holdingTitle === null ? [] : $mapper->toRemoteCandidates($holdingTitle);
+                    foreach ($mapper->toRemoteCandidates($directory) as $remoteDirectory) {
+                        $key = $event['type']->value . "\0" . PathNormalizer::normalize($remoteDirectory);
+                        $batches[$connection->id]['connection'] = $connection;
+                        $batches[$connection->id]['updates'][$key] ??= ['path' => $remoteDirectory, 'type' => $event['type']];
+                        $remoteTitle = array_find($remoteTitles, static fn(string $title): bool => PathNormalizer::isUnderRemoteRoot(PathNormalizer::toUnix($remoteDirectory), PathNormalizer::toUnix($title)));
+                        if ($remoteTitle !== null) {
+                            $batches[$connection->id]['updates'][$key]['title'] = $remoteTitle;
                         }
-                    }
-                    $heldAt[$connection->id][$key] = isset($heldAt[$connection->id][$key]) && $heldAt[$connection->id][$key] !== $titleOf ? false : $titleOf;
-                    $inPlace[$connection->id][$key] = ($event['inPlace'] ?? false) && ($inPlace[$connection->id][$key] ?? true);
-                    $gone[$connection->id][$key] = $isGone && ($gone[$connection->id][$key] ?? true);
-                    foreach ($event['removed'] ?? [] as $folder => $copies) {
-                        $names = $copies === null ? null : $this->namesOnServer($copies, $connection, $keys);
-                        foreach ($mapper->toRemoteCandidates((string) $folder) as $from) {
-                            $removed[$connection->id][$key][$from] = $names;
+                        if (($event['arrived'] ?? false) === true) {
+                            $batches[$connection->id]['updates'][$key]['arrived'] = true;
                         }
-                    }
-                    if (isset($event['left'])) {
-                        $names = $this->namesOnServer($event['left']['to'], $connection, $keys);
-                        foreach ($mapper->toRemoteCandidates($event['left']['from']) as $from) {
-                            $left[$connection->id][$key][$from] = ($left[$connection->id][$key][$from] ?? []) + $names;
+                        if (isset($event['untimedFrom'])) {
+                            foreach ($this->heldItemIds($connection, [$event['directory'], $event['untimedFrom']]) as $id) {
+                                $refresh[$connection->id][$key][$id] = ['id' => $id, 'from' => $mapper->toRemoteCandidates($event['untimedFrom'])];
+                            }
+                        }
+                        $heldAt[$connection->id][$key] = isset($heldAt[$connection->id][$key]) && $heldAt[$connection->id][$key] !== $titleOf ? false : $titleOf;
+                        $inPlace[$connection->id][$key] = ($event['inPlace'] ?? false) && ($inPlace[$connection->id][$key] ?? true);
+                        $gone[$connection->id][$key] = $isGone && ($gone[$connection->id][$key] ?? true);
+                        foreach ($event['removed'] ?? [] as $folder => $copies) {
+                            $names = $copies === null ? null : $this->namesOnServer($copies, $connection, $keys);
+                            foreach ($mapper->toRemoteCandidates((string) $folder) as $from) {
+                                $removed[$connection->id][$key][$from] = $names;
+                            }
+                        }
+                        if (isset($event['left'])) {
+                            $names = $this->namesOnServer($event['left']['to'], $connection, $keys);
+                            foreach ($mapper->toRemoteCandidates($event['left']['from']) as $from) {
+                                $left[$connection->id][$key][$from] = ($left[$connection->id][$key][$from] ?? []) + $names;
+                            }
                         }
                     }
                 }

@@ -206,7 +206,8 @@ final class TasksDefinitions
                 ->constructorParameter('libraryChangeBroadcaster', get(\App\MediaServer\Notify\LibraryChangeBroadcaster::class))
                 ->constructorParameter('taskNeeds', get(\App\Tasks\Execution\TaskNeeds::class))
                 ->constructorParameter('taskFileHistory', get(\App\Tasks\Execution\History\TaskFileHistoryRepository::class))
-                ->constructorParameter('jobs', get(\App\Tasks\Jobs\TaskJobRepository::class)),
+                ->constructorParameter('jobs', get(\App\Tasks\Jobs\TaskJobRepository::class))
+                ->constructorParameter('deadline', get(\App\Tasks\Execution\TaskDeadline::class)),
             SyncTitleTagsSystemTask::class                => autowire(),
             // Ask Connections to Rescan asks no media manager the run watch holds back, and PHP-DI
             // skips the optional parameter the tests leave out.

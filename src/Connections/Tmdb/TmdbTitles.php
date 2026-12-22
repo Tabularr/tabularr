@@ -11,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DateFormatter;
 use App\MetadataProvider\MetadataProviderFailure;
 use App\MetadataProvider\MetadataProviderPass;
 use App\MetadataProvider\MetadataProviderTitles;
@@ -162,7 +163,7 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         $pages = max(1, Cast::toInt($first->getValue()['total_pages'] ?? null));
         if ($pages > $limit) {
             return self::failure(
-                sprintf('TMDB lists %s pages of %s changes on %s, past the %s pages it serves.', number_format($pages), $kind->value, $day, number_format($limit)),
+                sprintf('TMDB lists %s pages of %s changes on %s, past the %s pages it serves.', number_format($pages), $kind->value, DateFormatter::storedDay($day), number_format($limit)),
                 MetadataProviderFailure::FeedDayUnlisted,
                 LogLevel::Debug,
             );
@@ -176,7 +177,7 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         foreach ($this->client->getMany($credential, $rest, $pass) as $page => $answer) {
             if ($answer->getFailureReason() === MetadataProviderFailure::FeedDayUnlisted) {
                 return self::failure(
-                    sprintf('TMDB listed %s pages of %s changes on %s and refused page %d.', number_format($pages), $kind->value, $day, $page),
+                    sprintf('TMDB listed %s pages of %s changes on %s and refused page %d.', number_format($pages), $kind->value, DateFormatter::storedDay($day), $page),
                     MetadataProviderFailure::FeedDayUnlisted,
                     LogLevel::Debug,
                 );
@@ -194,7 +195,7 @@ final readonly class TmdbTitles implements MetadataProviderTitles
     public function changedOnDay(Connection $connection, MediaKind $kind, array $providerIds, string $day, MetadataProviderPass $pass): array
     {
         $segment = TmdbTitleMapper::segment($kind);
-        $window = self::dayWindow($day);
+        $window = self::titleDayWindow($day);
         $out = [];
         $sends = [];
         foreach ($providerIds as $key => $id) {
@@ -228,6 +229,24 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         }
 
         return ['start_date' => $day, 'end_date' => $day];
+    }
+
+    /**
+     * The query that asks a title's own change list for one UTC day, `Y-m-d`, or null for a text that
+     * is no day. A title's change list counts its end date out, unlike a day's list of changes, which
+     * counts it in, so the day is asked up to the next day: asked with itself as both ends, a movie
+     * TMDB's list of the day named answers no change.
+     *
+     * @return array{start_date: string, end_date: string}|null
+     */
+    private static function titleDayWindow(string $day): ?array
+    {
+        $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $day, new \DateTimeZone('UTC'));
+        if ($start === false || $start->format('Y-m-d') !== $day) {
+            return null;
+        }
+
+        return ['start_date' => $day, 'end_date' => $start->modify('+1 day')->format('Y-m-d')];
     }
 
     /** @return Result<never> */

@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DateFormatter;
 use App\MetadataProvider\Matching\MatchQueryForm;
 use App\MetadataProvider\MetadataProviderFailure;
 use App\MetadataProvider\MetadataProviderPass;
@@ -196,7 +197,7 @@ final readonly class TvdbTitles implements MetadataProviderTitles
         $end = $since + 86_400;
         $oldest = new \DateTimeImmutable('today -' . self::UPDATES_WINDOW_DAYS . ' days', new \DateTimeZone('UTC'));
         if ($start < $oldest) {
-            return self::failure('TVDB keeps updates for 90 days, so ' . $day . ' cannot be read.', MetadataProviderFailure::FeedDayUnlisted);
+            return self::failure('TVDB keeps updates for 90 days, so ' . DateFormatter::storedDay($day) . ' cannot be read.', MetadataProviderFailure::FeedDayUnlisted);
         }
 
         $credential = TvdbCredential::forConnectionKey($connection->apiKey);
@@ -204,7 +205,7 @@ final readonly class TvdbTitles implements MetadataProviderTitles
         foreach ($entities as $entity) {
             for ($page = 0; ; $page++) {
                 if ($page >= self::UPDATES_PAGE_CAP) {
-                    return self::failure(sprintf('TVDB lists more than %d pages of %s updates on %s.', self::UPDATES_PAGE_CAP, $entity['type'], $day), MetadataProviderFailure::FeedDayUnlisted);
+                    return self::failure(sprintf('TVDB lists more than %d pages of %s updates on %s.', self::UPDATES_PAGE_CAP, $entity['type'], DateFormatter::storedDay($day)), MetadataProviderFailure::FeedDayUnlisted);
                 }
                 $answer = $this->client->get($credential, '/updates', ['since' => (string) $since, 'type' => $entity['type'], 'page' => (string) $page], $pass);
                 if ($answer->isFailure()) {

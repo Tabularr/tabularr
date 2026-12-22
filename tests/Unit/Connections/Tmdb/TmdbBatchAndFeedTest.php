@@ -137,6 +137,8 @@ final class TmdbBatchAndFeedTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertSame(MetadataProviderFailure::FeedDayUnlisted, $result->getFailureReason());
         self::assertCount(1, $http->sent);
+        // The day reads in the form the refresh's warning gives it, so the warning names it once.
+        self::assertSame('TMDB lists 1,001 pages of movie changes on Nov 12, 2026, past the 1,000 pages it serves.', $result->getMessage());
     }
 
     /** A day of as many pages as TMDB serves is read whole, its last page included. */
@@ -171,10 +173,15 @@ final class TmdbBatchAndFeedTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertSame(MetadataProviderFailure::FeedDayUnlisted, $result->getFailureReason(), $result->getMessage());
-        self::assertSame('TMDB listed 2 pages of movie changes on 2026-12-20 and refused page 2.', $result->getMessage());
+        self::assertSame('TMDB listed 2 pages of movie changes on Dec 20, 2026 and refused page 2.', $result->getMessage());
     }
 
-    /** A title's own change list is asked for the day alone, one request a title, and says whether the title changed that day. */
+    /**
+     * A title's own change list is asked for the day, one request a title, and says whether the title
+     * changed that day. TMDB counts a title's end date out, unlike a day's list, so the day is asked up
+     * to the next: on 2026-12-22 four movies TMDB's list of 2026-12-21 named answered no change asked
+     * 2026-12-21 to 2026-12-21, and their changes of that day asked 2026-12-21 to 2026-12-22.
+     */
     public function testEachTitleIsAskedWhetherItChangedOnTheDay(): void
     {
         $changed = [
@@ -192,7 +199,7 @@ final class TmdbBatchAndFeedTest extends TestCase
         self::assertTrue($answers[7]->getValue());
         self::assertFalse($answers[8]->getValue());
         self::assertSame(MetadataProviderFailure::NotFound, $answers[9]->getFailureReason());
-        self::assertStringContainsString('/movie/550/changes?start_date=2026-12-20&end_date=2026-12-20', $http->sent[0]['url']);
+        self::assertStringContainsString('/movie/550/changes?start_date=2026-12-20&end_date=2026-12-21', $http->sent[0]['url']);
         self::assertCount(3, $http->sent);
     }
 
@@ -203,7 +210,7 @@ final class TmdbBatchAndFeedTest extends TestCase
         $answers = $this->titles($http)->changedOnDay($this->connection(), MediaKind::Series, [1 => '1399'], '2026-12-20', new MetadataProviderPass());
 
         self::assertFalse($answers[1]->getValue());
-        self::assertStringContainsString('/tv/1399/changes?start_date=2026-12-20&end_date=2026-12-20', $http->sent[0]['url']);
+        self::assertStringContainsString('/tv/1399/changes?start_date=2026-12-20&end_date=2026-12-21', $http->sent[0]['url']);
     }
 
     public function testAProviderThatAnswersOnlyServerErrorsIsAskedNoMoreAfterTheLimit(): void

@@ -1535,6 +1535,11 @@ folder, the entries that go into a folder, and every entry a page at a time, and
 plan held whole, as a test or the command line launches one. Move Files works out the folders it moves
 whole, the files it tells Sonarr, Radarr, and the media servers about, the `.plexmatch` it carries, the
 names it fits, and the files it leaves behind from those pages, and writes down only the names it fitted.
+The end of its run gives the changes it tells about as `PathChanges`: the folders it moved whole, and the
+files of folders it moved in part a page of the plan at a time. The media servers are sent one request for
+each folder whatever page its files were in, and ask the plan's entries that go into a folder whether a file
+there came with the move, and Sonarr and Radarr rescan each title once across the pages, so every server and
+manager is sent what it is sent for a plan held whole.
 `StoppedMoveTitles` reads a stopped move's plan the same way, because the background runner asks it. Copy
 Files reads the names it fits from the entries that go into the copy's folder, the files a video never
 takes along from the entries in its folder, and tells the copies it made a page of the plan at a time.
@@ -1681,7 +1686,9 @@ closes capture, and discards incomplete output. A per-file stop lets the next fi
 A run limit prevents any further file from starting. Files not reached are `Skipped` with
 `FileReport::REASON_RUN_TIME_LIMIT`, including files in later batches. Finalization still
 runs, persists the counts, and ends the job as `JobLifecycle::Failed`. Its closing sentence
-names the duration, limit, and number of files done. A run fails this way only when the
+names the duration, the limit, and the files the run went through, the skipped ones too, with how
+many of them it checked where that is fewer, as "with 6,853 of 20,000 files gone through, 0
+checked", because a run over files it skips checks none and still goes through thousands. A run fails this way only when the
 limit stopped or skipped a file, which `TaskDeadline::markRunLimitApplied()` records. A
 clock that passes during the last file's install or the teardown stops nothing, and the run
 completes. A system task that fails after its limit passed reports the limit, and one that
@@ -2629,10 +2636,14 @@ none. A system task that Run Task does not offer shows no labels and has none.
   as an `OutputKind::Trash`, `TrashConsumed`, or `TrashJoined` output, an original its new version
   replaces under another name, as Convert to MKV and Edit Tracks' conversion to MKV replace one,
   and an empty folder Remove Empty Title Folders removes. A file replaced under its own name, as a
-  rewrite replaces a video, does not count, because its new version takes its place.
+  rewrite replaces a video, does not count, because its new version takes its place. A task that
+  declares `deletesWrittenFiles` shows no Removes Files for what it declares through
+  `takesFilesOut`, because it deletes only files Tabularr wrote, which its Removes files effect
+  names, and no file of the library goes. Remove .plexmatch Files is such a task.
 - The Irreversible effect takes the danger tone too, so no label looks riskier than it.
 - `TaskRemovalLabelsInventoryTest` holds the tasks of both labels, and fails a task that removes
-  tracks through the shared track removal, or names a trash output in its code, without its label.
+  tracks through the shared track removal, or names a trash output in its code, without its label,
+  unless its effect is Removes files.
   The labels come from the declarations and never from a list of names, so a new task gets its
   label from what it declares.
 - `lossy` marks a task that re-encodes audio or video, and adds a Lossy label after the effect and

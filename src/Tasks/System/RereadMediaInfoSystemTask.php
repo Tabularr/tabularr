@@ -94,6 +94,7 @@ class RereadMediaInfoSystemTask implements ExecutableTask
             'target_paths' => $resolvedPaths,
         ]);
 
+        $reporter->writeNextLine();
         $reporter->emit('running', MediaInfoTaskProgress::FIRST_PERCENT, 'Refreshing MediaInfo...', null, 'info');
 
         // The bar moves and the log gets a line as files are read, rather than both sitting
