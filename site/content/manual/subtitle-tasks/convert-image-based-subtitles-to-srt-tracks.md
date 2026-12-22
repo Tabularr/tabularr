@@ -60,6 +60,8 @@ Only image-based subtitle tracks in these languages become SRT tracks, English b
 
 <!-- task:skips fe2ebb3f -->
 
+A MOV video with a track in a language that QuickTime's own list of languages does not hold, such as Filipino, is skipped with that reason in a dry run and in a real run, because the rewritten video would lose the language. Run {task:4c0462e8} on it first.
+
 ## What overrides it
 
 <!-- task:overrides fe2ebb3f -->

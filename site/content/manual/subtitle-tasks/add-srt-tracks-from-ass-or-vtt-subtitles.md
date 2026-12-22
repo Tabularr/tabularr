@@ -75,6 +75,8 @@ Each new SRT track takes the *Default* flag of the track it was converted from, 
 
 <!-- task:skips b8e4abd5 -->
 
+A MOV video with a track in a language that QuickTime's own list of languages does not hold, such as Filipino, is skipped with that reason in a dry run and in a real run, because the rewritten video would lose the language. Run {task:4c0462e8} on it first.
+
 ## What overrides it
 
 <!-- task:overrides b8e4abd5 -->

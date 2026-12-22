@@ -85,6 +85,10 @@ be a failure, vanishes.
   `databaseReadOnlyFailure`, and `Notice` for `invalidArgumentFailure`, a refused value.
   `ResultHandler` maps the enum in one exhaustive `match`, so a new level is a PHPStan error and
   a mistyped level is impossible.
+- A failure reason that is a `SkipReason`, such as `MovLanguageRefusal`, says that a file is skipped on
+  purpose, so `withCause()` logs every failure that wraps it at Info when its own level is higher, and
+  a processor, a writer, or a task that wraps the refusal in its own message adds no Error line and no
+  row on the Events page. A failure for any other reason keeps its level.
 
 ```php
 // Bad: the return value and its message are discarded.
