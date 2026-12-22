@@ -1,3 +1,5 @@
+import path from "node:path";
+import {DatabaseSync} from "node:sqlite";
 import {expect, test} from "./fixtures.js";
 import {preparePage, themeOf, waitForHtmxQuiet} from "./visual-helpers.js";
 
@@ -29,44 +31,31 @@ async function expectStill(control, summary) {
     expect(await placeOf(control), "with What Detailed Adds closed again").toEqual(before);
 }
 
-/** The TMDB connection of these tests, which is turned off, so nothing of it reaches the service. */
-const TMDB = {id: "tmdb-visual", name: "TMDB", type: "themoviedb", enabled: "0", api_key: "0000000000000000000000000000d00d"};
-
-/**
- * Posts one save of the Connections settings page, as its dialog does.
- *
- * @param {import("@playwright/test").Page} page
- * @param {"upsert"|"delete"} action
- * @param {Record<string, string>} form
- */
-async function saveConnection(page, action, form) {
-    const csrf = await page.locator('meta[name="csrf-token"]').getAttribute("content") ?? "";
-    const response = await page.request.post(`/settings/connections/${action}`, {
-        form: {...form, _csrf: csrf},
-        headers: {"HX-Request": "true", "X-CSRF-Token": csrf},
-    });
-    expect(response.ok(), `${action} answered ${response.status()}: ${await response.text()}`).toBe(true);
-}
-
 /**
  * Setup offers Details to Keep only for a provider that has a connection, and the fixture has
- * none, because this build carries no TMDB key. The test adds a TMDB connection to its own
- * worker's database, which holds the connections, and removes it afterward, so the tests that run
- * after it on this worker see the fixture as it was.
+ * none, because this build carries no TMDB key. The test writes a TMDB connection that is turned
+ * off, which reaches no service, into the database of its own worker, and takes the row out
+ * afterward, so the tests that run after it on this worker see the fixture as it was. Settings →
+ * Connections would add and delete it too, but a delete there starts a task that clears the
+ * connection's data, and that task would then show on every picture of the Tasks page.
  */
-async function withTmdbConnection(page, theme, body) {
-    await preparePage(page, "/settings/connections", theme);
-    await saveConnection(page, "upsert", TMDB);
+async function withTmdbConnection(visualFixtureDir, body) {
+    const database = new DatabaseSync(path.join(visualFixtureDir, "tabularr.db"), {timeout: 5_000});
+    const remove = () => database.prepare("DELETE FROM connections WHERE config_key = ?").run("tmdb-visual");
     try {
+        remove();
+        database.prepare("INSERT INTO connections (config_key, name, type, enabled, api_key) VALUES (?, ?, ?, 0, ?)")
+            .run("tmdb-visual", "TMDB", "themoviedb", "0000000000000000000000000000d00d");
         await body();
     } finally {
-        await saveConnection(page, "delete", {id: TMDB.id});
+        remove();
+        database.close();
     }
 }
 
 for (const [width, height] of [[1920, 1080], [1366, 768]]) {
-    test(`Setup's Details to Keep control stays in place while What Detailed Adds opens at ${width}`, async ({page}, testInfo) => {
-        await withTmdbConnection(page, themeOf(testInfo), async () => {
+    test(`Setup's Details to Keep control stays in place while What Detailed Adds opens at ${width}`, async ({page, visualFixtureDir}, testInfo) => {
+        await withTmdbConnection(visualFixtureDir, async () => {
             await page.setViewportSize({width, height});
             await preparePage(page, "/setup/connections", themeOf(testInfo));
             const row = page.locator(".setup-row--sub").filter({has: page.locator('[name="details_kept[themoviedb]"]')});
