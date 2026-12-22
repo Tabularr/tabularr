@@ -955,6 +955,21 @@ describe('combobox label association', () => {
         expect(input.dataset.tooltip).toBe('French');
     });
 
+    it('shows the whole text of an option whose label is short of it, though the box cuts nothing', () => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        createComboBox({
+            container,
+            options: [{ value: '0', label: 'Commentary by the… [English]', title: 'Commentary by the Director [English]' }],
+            selectedValue: '0',
+            clippedTooltip: true,
+        });
+        const input = container.querySelector('.combobox-input');
+
+        input.dispatchEvent(new Event('mouseover', { bubbles: true }));
+        expect(input.dataset.tooltip).toBe('Commentary by the Director [English]');
+    });
+
     // The stylesheets light the icon from the input's hover and focus through `~`.
     it('puts the icon right after the input, behind the title', () => {
         container = document.createElement('div');

@@ -100,7 +100,7 @@ export function startingAudio(videoId, tracks, language, fallback, listened = nu
 /**
  * Draws the menu into `bar` for a video with more than one audio track, starting on `selected`,
  * and hides the bar otherwise. A pick switches the player's audio and is kept for the video. The
- * tooltip shows the whole name of a track the closed menu cuts.
+ * tooltip shows a track's whole name where its label shortens the title or the closed menu cuts it.
  *
  * @param {HTMLElement} bar
  * @param {number} videoId
@@ -120,7 +120,11 @@ export function drawAudioMenu(bar, videoId, tracks, selected, player, onPick = (
     const container = /** @type {HTMLElement} */ (bar.querySelector(".sm-audio-combo"));
     createComboBox({
         container,
-        options: tracks.map((track) => ({value: String(track.index), label: previewTrackLabel(track, "audio")})),
+        options: tracks.map((track) => {
+            const label = previewTrackLabel(track, "audio");
+            const whole = previewTrackLabel(track, "audio", 1, true);
+            return {value: String(track.index), label, ...(whole === label ? {} : {title: whole})};
+        }),
         selectedValue: String(selected),
         className: "combobox--xs",
         ariaLabel: "Audio",

@@ -671,8 +671,9 @@ a cue as a person edits it, so `createCueLayer()` in `app/player-mount` draws it
 top of the picture. Its size follows the width of the player rather than the browser window:
 `.preview-shaka-host` in `preview.css` is a size container, and its `--preview-subtitle-size` is about
 12.5px in the Small video, 17.5px in the Large one, and from about 1200px on 5 percent of the height of
-a 16:9 picture as wide as the player. It is never smaller than 12px. In full screen it is 5 percent of
-the screen's height at most, because a screen wider than 16:9 leaves black beside the picture. ASS
+a 16:9 picture as wide as the player. It is never smaller than `--text-micro`,
+about 11px, at which most lines of 42 characters still fit the 240px video of a narrow window. In full
+screen it is 5 percent of the screen's height at most, because a screen wider than 16:9 leaves black beside the picture. ASS
 subtitles and image-based ones are drawn by renderers of their own, which size them with the picture.
 
 ## Picture-in-Picture

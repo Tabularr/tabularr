@@ -794,9 +794,16 @@ td.sm-ep {
     flex: 1 1 auto;
     height: 100%;
     min-height: 0;
-    overflow: auto;
+    overflow: hidden;
     border-radius: var(--sm-vl-radius);
     background: var(--black);
+}
+
+/* The question whether to convert the video scrolls in a small box. The box itself never does, because a
+   scroll bar beside a player would narrow the picture. */
+.sm-step-screen > .preview-consent {
+    max-height: 100%;
+    overflow: auto;
 }
 
 /* The row stands on the ground of the panel, or of the preview column. */

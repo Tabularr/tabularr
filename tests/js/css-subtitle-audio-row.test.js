@@ -48,6 +48,11 @@ describe("the Audio menu below the video of a step", () => {
         expect(declared("buttons.css", ".btn--xs")).toMatchObject({height: "var(--ctl-height-xs)", "font-size": "var(--text-caption)"});
     });
 
+    it("never scrolls around a player, whose scroll bar would narrow the picture, only within the question whether to convert", () => {
+        expect(declared("subtitle-step.css", ".sm-step-screen").overflow).toBe("hidden");
+        expect(declared("subtitle-step.css", ".sm-step-screen > .preview-consent")).toMatchObject({"max-height": "100%", overflow: "auto"});
+    });
+
     it("goes with the video when a sentence takes the video's place", () => {
         expect(declared("subtitle-step.css", ".sm-step-player[data-refused] > .sm-audio").display).toBe("none");
         expect(declared("subtitle-step.css", ".sm-step-player[data-refused] > .sm-step-screen > :not(.sm-step-player-refusal)").display).toBe("none");

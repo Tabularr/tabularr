@@ -33,7 +33,8 @@ function declared(selector) {
  */
 function sizeAt(width, screenHeight = null) {
     const host = declared(".preview-shaka-host");
-    const vars = {...host, ...(screenHeight === null ? {} : declared(".preview-shaka-host:fullscreen"))};
+    const micro = /--text-micro:\s*([^;]+);/.exec(readFileSync("web/assets/css/app/tokens.css", "utf8"))?.[1];
+    const vars = {"--text-micro": micro, ...host, ...(screenHeight === null ? {} : declared(".preview-shaka-host:fullscreen"))};
     let value = declared(".preview-subtitle-overlay")["font-size"];
     while (value.includes("var(")) {
         value = value.replace(/var\((--[\w-]+)\)/g, (_, name) => vars[name]);
@@ -55,8 +56,8 @@ describe("the size of a subtitle's text", () => {
     it("is about 12.5 px in Small, 17.5 px in Large, and never below the app's smallest text", () => {
         expect(sizeAt(309)).toBeCloseTo(12.5, 0);
         expect(sizeAt(520)).toBeCloseTo(17.5, 0);
-        expect(sizeAt(240)).toBe(12);
-        expect(sizeAt(120)).toBe(12);
+        expect(sizeAt(240)).toBeCloseTo(10.9, 1);
+        expect(sizeAt(120)).toBeCloseTo(10.88, 2);
     });
 
     it("is about five percent of a 16:9 picture's height in a wide player", () => {

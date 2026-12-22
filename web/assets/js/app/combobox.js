@@ -66,7 +66,8 @@
  * caller escapes it and may mark a name in it. A filter that matches nothing says No matches.
  *
  * `clippedTooltip` shows the value whole in the app's own tooltip while the field cuts it, in place
- * of the native title every other field has, as the Audio menu beside a video does.
+ * of the native title every other field has, as the Audio menu below a video does. An option whose
+ * label is itself short of the whole text gives that text as its `title`, which the field shows then.
  */
 
 import {badgeClass, badgeHtml} from "app/badge";
@@ -1155,13 +1156,15 @@ export function createComboBox(config) {
     }
 
     /**
-     * Gives the field its value as a tooltip while it cuts the value, and none while the value fits. The
+     * Gives the field the chosen option's whole text as a tooltip, or its value while it cuts the value,
+     * and none while the value fits and is the whole text. The
      * field is measured as the pointer or the focus reaches it, because its width changes with the
      * place it stands in, and before app/tooltip hears the same event on the document.
      */
     function syncClippedTooltip() {
-        if (input.scrollWidth > input.clientWidth) {
-            input.dataset.tooltip = input.value;
+        const whole = (isMulti ? undefined : findOption(String(currentValue))?.title) ?? "";
+        if (whole !== "" || input.scrollWidth > input.clientWidth) {
+            input.dataset.tooltip = whole || input.value;
         } else {
             delete input.dataset.tooltip;
         }
