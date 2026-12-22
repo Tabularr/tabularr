@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution\Support;
 use App\Core\Progress\Stage;
 use App\Core\Progress\StageState;
 use App\Tasks\Execution\Support\StepStages;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\StageRows;
 
@@ -51,6 +52,37 @@ final class StepStagesTest extends TestCase
 
         self::assertSame(['Lab Jellyfin', 'partial', '1 account, 0 marks, 1 account not read'], $rows->rows()[0]);
         self::assertSame(['Lab Emby', 'active', ''], $rows->rows()[1]);
+    }
+
+    /**
+     * A step whose list of what failed holds rows ends with errors when it is ended as done, so no
+     * task can show the check mark of a step that did all its work over failures, and its count says
+     * how many of the items it went through did not fail. On develop 8b1c1ca59 Restore Watch History
+     * showed "done 4 / 4" with the check mark while all 4 marks failed.
+     */
+    #[DataProvider('failures')]
+    public function testAStepWhoseFailuresAreListedEndsWithErrorsAndCountsWhatHeld(int $failed, string $state, int $held): void
+    {
+        $rows = StageRows::watch();
+        $steps = StepStages::declare(['Restore marks', 'After'], $rows->reporter());
+        $steps->advance(4, 4);
+        $steps->listFailed('Marks Not Restored', ['Episode', 'Account', 'Why'], array_fill(0, $failed, ['S01E01', 'Robin', 'The server did not keep it.']));
+        $steps->done('1 account');
+
+        $stage = $steps->snapshot()->stages[0];
+        self::assertInstanceOf(Stage::class, $stage);
+        self::assertSame([StageState::from($state), $held, 4, '1 account'], [$stage->state, $stage->done, $stage->total, $stage->note]);
+        self::assertSame(['After', 'active', ''], $rows->rows()[1]);
+        $steps->done();
+        self::assertSame(['After', 'done', ''], $rows->rows()[1], 'The failures were the step\'s that ran when they were listed.');
+    }
+
+    /** @return iterable<string, array{int, string, int}> */
+    public static function failures(): iterable
+    {
+        yield 'every item failed' => [4, 'partial', 0];
+        yield 'one item failed' => [1, 'partial', 3];
+        yield 'nothing failed' => [0, 'done', 4];
     }
 
     public function testTheRunningStepCountsAndTheRunHasMetrics(): void

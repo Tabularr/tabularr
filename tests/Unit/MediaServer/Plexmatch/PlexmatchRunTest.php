@@ -81,7 +81,7 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
     /** @var list<string> the title folders read from the server again */
     private array $synced = [];
 
-    /** @var list<string> the series folders read as a library scan reads one it finds */
+    /** @var list<array{string, bool}> the series folders read as a library scan reads one it finds, each with whether its providers were read */
     private array $readSeries = [];
 
     /** What the reads of a series no scan has read write, as a scan's Sonarr sync and TMDB pass would, or null for none. */
@@ -788,8 +788,44 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         $result = $this->plexmatchRun()->write($this->folder);
 
         self::assertSame([PlexmatchResultKind::Done, 'Wrote 2 lines for 4 files'], [$result->kind, $result->summary], implode(' ', $result->details));
-        self::assertSame([$this->folder], $this->readSeries);
+        self::assertSame([[$this->folder, true]], $this->readSeries);
         self::assertSame(PlexmatchText::of(self::lines()), $this->file());
+    }
+
+    /**
+     * Sonarr imports the files of a series one by one and fires the trigger once for each, so the
+     * first run is handed one file while the others are on the disk already. A series no Plex server
+     * lists yet is read again before its lines are planned, every file in its folder, so the file holds
+     * every line before Plex's first library scan of the folder adds the series, because Plex places
+     * an episode only when it adds it.
+     */
+    public function testASeriesPlexDoesNotListYetHasEveryFileOfItsFolderReadBeforeItsLinesArePlanned(): void
+    {
+        $this->exec('DELETE FROM mediaserver_titles');
+        $this->walked('7');
+        $this->allowed = [];
+        $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 202");
+        $this->scanReads = function (): void {
+            $this->exec('UPDATE media_files SET deleted_at = NULL WHERE id = 202');
+        };
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Done, 'Wrote 2 lines for 4 files'], [$result->kind, $result->summary], implode(' ', $result->details));
+        self::assertSame([[$this->folder, false]], $this->readSeries);
+        self::assertSame(PlexmatchText::of(self::lines()), $this->file());
+    }
+
+    /** A dry run reads nothing, so it plans a series Plex does not list yet with the files Tabularr holds. */
+    public function testADryRunDoesNotReadTheFolderOfASeriesPlexDoesNotListYet(): void
+    {
+        $this->exec('DELETE FROM mediaserver_titles');
+        $this->walked('7');
+        $this->allowed = [];
+
+        $this->plexmatchRun(dryRun: true)->write($this->folder);
+
+        self::assertSame([], $this->readSeries);
     }
 
     /** A series a scan has read is not read again, so every other rule stays as it was, unread orders included. */
@@ -923,8 +959,8 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
     private function seriesReads(): NewTitleReads
     {
         $reads = self::createStub(NewTitleReads::class);
-        $reads->method('read')->willReturnCallback(function (string $titlePath): void {
-            $this->readSeries[] = $titlePath;
+        $reads->method('read')->willReturnCallback(function (string $titlePath, bool $providers): void {
+            $this->readSeries[] = [$titlePath, $providers];
             if ($this->scanReads !== null) {
                 ($this->scanReads)();
             }

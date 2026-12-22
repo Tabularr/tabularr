@@ -88,12 +88,13 @@ class PlexmatchRun
         if ($owner === PlexmatchOwner::SomeoneElse) {
             return $this->someoneElses($record);
         }
-        $places = $this->places($series, $titlePath);
-        if ($places instanceof PlexmatchResult) {
-            return $places;
+        $found = $this->places($series, $titlePath);
+        if ($found instanceof PlexmatchResult) {
+            return $found;
         }
+        ['places' => $places, 'listed' => $listed] = $found;
         if ($places !== [] && !$this->options->dryRun) {
-            $series = $this->current($this->readAsAScanWould($series));
+            $series = $this->current($this->readAsAScanWould($series, $listed));
         }
         $decided = $this->decider->decide($series, $places)->log($this->resultHandler, __METHOD__);
         if ($decided->isFailure()) {
@@ -151,7 +152,8 @@ class PlexmatchRun
      * series it adds. Plex's first library scan of the folder then adds the series and places every
      * episode by its line.
      *
-     * @return list<PlexmatchPlace>|PlexmatchResult the places, or why there are none to be had
+     * @return array{places: list<PlexmatchPlace>, listed: bool}|PlexmatchResult the places, with whether a
+     *         Plex server lists the series there, or why there are none to be had
      */
     private function places(PlexmatchSeries $series, string $titlePath): array|PlexmatchResult
     {
@@ -160,11 +162,11 @@ class PlexmatchRun
             return PlexmatchResult::failed($held);
         }
         if ($held->getValue()['places'] !== []) {
-            return $held->getValue()['places'];
+            return ['places' => $held->getValue()['places'], 'listed' => true];
         }
         $covering = $this->places->covering($series->id, $titlePath)->log($this->resultHandler, __METHOD__);
 
-        return $covering->isFailure() ? PlexmatchResult::failed($covering) : $covering->getValue();
+        return $covering->isFailure() ? PlexmatchResult::failed($covering) : ['places' => $covering->getValue(), 'listed' => false];
     }
 
     /**
@@ -190,16 +192,20 @@ class PlexmatchRun
     }
 
     /**
-     * The series once Tabularr has read what a library scan reads for a series it finds, for a series
-     * no scan has read yet, as one Sonarr just imported, whose run the import trigger starts before
-     * any scan. See {@see NewTitleReads}.
+     * The series once Tabularr has read its folder as a library scan reads a series it finds, for a
+     * series no Plex server lists yet or no scan has read yet, as one Sonarr just imported, whose run
+     * the import trigger starts before any scan. Sonarr imports the files of a series one by one and
+     * starts a run for each, so the first run is handed one file while the others are on the disk
+     * already, and Plex places an episode only when it adds it. Reading every file of the folder
+     * first lets that run write every line before Plex's first library scan of the folder. The
+     * metadata providers are read only for a series no scan has read. See {@see NewTitleReads}.
      */
-    private function readAsAScanWould(PlexmatchSeries $series): PlexmatchSeries
+    private function readAsAScanWould(PlexmatchSeries $series, bool $listed): PlexmatchSeries
     {
-        if (!$series->readByNoScan) {
+        if ($listed && !$series->readByNoScan) {
             return $series;
         }
-        $this->reads->read($series->titlePath);
+        $this->reads->read($series->titlePath, $series->readByNoScan);
         $again = $this->decider->series($series->id)->log($this->resultHandler, __METHOD__);
 
         return $again->isSuccess() && $again->getValue() instanceof PlexmatchSeries ? $again->getValue() : $series;
