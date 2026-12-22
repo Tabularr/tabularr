@@ -142,13 +142,29 @@ app_port() {
     esac
 }
 
+# The seconds a row waits for an app that updates its database. An upgrade's schema steps can take
+# longer than a start, and the app answers 503 meanwhile.
+UPDATE_WAIT=600
+
+# Whether the app on the port says its database update is running, which is what its 503 means then.
+database_updating() {
+    curl -s --max-time 5 "http://127.0.0.1:$1/migration-status" 2>/dev/null | grep -Eq '"status": *"running"'
+}
+
+# The app's answer within the seconds given, or nothing. A 503 while the database update runs is
+# waited through for up to UPDATE_WAIT seconds, and the row fails only past that.
 http_status() {
     waited=0
-    while [ "$waited" -le "$2" ]; do
+    while :; do
         code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:$1/" 2>/dev/null)"
         case "$code" in
         200 | 301 | 302 | 303 | 307 | 308 | 401 | 403) echo "$code"; return 0 ;;
         esac
+        if [ "$code" = 503 ] && database_updating "$1"; then
+            [ "$waited" -lt "$UPDATE_WAIT" ] || break
+        else
+            [ "$waited" -lt "$2" ] || break
+        fi
         sleep 2
         waited=$((waited + 2))
     done

@@ -140,6 +140,7 @@ final readonly class UploadConfig
 
     /**
      * @param list<string> $sshOptions Options for ssh before the host, such as `-F` and a file for a lab.
+     * @param list<string> $runtimes   Folders on this PC that hold pinned runtime files, which tabularr.com keeps.
      */
     public function __construct(
         public UploadSite $site,
@@ -156,12 +157,13 @@ final readonly class UploadConfig
         public array $sshOptions,
         public string $connect,
         public string $ca,
+        public array $runtimes = [],
     ) {}
 
     /** The same settings, with requests that trust the file of certificate authorities `$ca`, or curl's own store when it is ''. */
     public function withCa(string $ca): self
     {
-        return new self($this->site, $this->host, $this->port, $this->user, $this->folder, $this->uploads, $this->webRoot, $this->mode, $this->url, $this->keep, $this->ssh, $this->sshOptions, $this->connect, $ca);
+        return new self($this->site, $this->host, $this->port, $this->user, $this->folder, $this->uploads, $this->webRoot, $this->mode, $this->url, $this->keep, $this->ssh, $this->sshOptions, $this->connect, $ca, $this->runtimes);
     }
 
     /** The file it is read from when `--config` names none. */
@@ -220,6 +222,7 @@ final readonly class UploadConfig
             array_values(array_filter(is_array($all['ssh_options'] ?? null) ? $all['ssh_options'] : [], is_string(...))),
             $text('connect'),
             $text('ca'),
+            array_values(array_filter(is_array($one['runtimes'] ?? null) ? $one['runtimes'] : [], is_string(...))),
         );
         $problem = $config->problem();
 
@@ -252,6 +255,119 @@ final readonly class UploadConfig
     public function urlHost(): string
     {
         return (string) parse_url($this->url, PHP_URL_HOST);
+    }
+}
+
+/**
+ * The pinned runtime files that a build downloads rather than builds, the Windows zip and the macOS
+ * runtime, which tabularr.com keeps for every pin at `runtime/<sha256>/<file>`. A build asks that address
+ * after FrankenPHP's release and before this project's release, so a commit can be built whether or not a
+ * release was cut and after upstream replaced its file under the same tag. The SHA-256 in the address keeps
+ * a rebuilt file of the same name apart from the one an older commit pins, and no upload deletes either.
+ */
+final readonly class UploadRuntimes
+{
+    /** The folder under the web root that serves them, and beside the uploads on the host that keeps them. */
+    public const string FOLDER = 'runtime';
+
+    /**
+     * @param list<array{name: string, asset: string, sha256: string}> $pins    Each file by the name the website
+     *        serves it under, the name a build gives it, and its SHA-256.
+     * @param list<string>                                             $folders Where this PC keeps them, in order.
+     */
+    public function __construct(
+        public array $pins,
+        public array $folders,
+    ) {}
+
+    /**
+     * The pins of `deploy/frankenphp.json`, looked for in the checkout's build caches and then in `$folders`.
+     * A macOS pin that waits for a Mac's build names no file, so it carries nothing.
+     *
+     * @param list<string> $folders
+     */
+    public static function fromRepository(string $repository, array $folders): self|string
+    {
+        $pin  = json_decode((string) @file_get_contents($repository . '/deploy/frankenphp.json'), true);
+        $pins = [];
+        foreach (['windows', 'macos'] as $platform) {
+            $entry = is_array($pin) && is_array($pin[$platform] ?? null) ? $pin[$platform] : [];
+            if (isset($entry['pending'])) {
+                continue;
+            }
+            $name   = is_string($entry['published_as'] ?? null) ? $entry['published_as'] : '';
+            $asset  = is_string($entry['asset'] ?? null) ? $entry['asset'] : '';
+            $sha256 = is_string($entry['sha256'] ?? null) ? $entry['sha256'] : '';
+            if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/D', $name) !== 1 || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/D', $asset) !== 1 || preg_match('/^[0-9a-f]{64}$/D', $sha256) !== 1) {
+                return "deploy/frankenphp.json names no {$platform} runtime by its published_as name, asset, and SHA-256, so no runtime was carried.";
+            }
+            $pins[] = ['name' => $name, 'asset' => $asset, 'sha256' => $sha256];
+        }
+
+        return new self($pins, self::folders($repository, $folders));
+    }
+
+    /**
+     * The checkout's build caches and `deploy/macos/dist`, then the folders the settings file names.
+     *
+     * @param list<string> $folders
+     * @return list<string>
+     */
+    public static function folders(string $repository, array $folders): array
+    {
+        $root = rtrim(str_replace('\\', '/', $repository), '/');
+
+        return [$root . '/deploy/windows/installer/build-cache', $root . '/deploy/macos/build-cache', $root . '/deploy/macos/dist', ...array_map(static fn(string $folder): string => rtrim(str_replace('\\', '/', $folder), '/'), $folders)];
+    }
+
+    /**
+     * Where the website serves a pin, below its address, and the word the host's script takes for it.
+     *
+     * @param array{name: string, asset: string, sha256: string} $pin
+     */
+    public static function path(array $pin): string
+    {
+        return $pin['sha256'] . '/' . $pin['name'];
+    }
+
+    /**
+     * Each pinned file on this PC by `path()`, or which are missing and where they were looked for. A file is
+     * found under its published name or its asset name, in a folder or one folder below it, and only when
+     * its SHA-256 is the pin's.
+     *
+     * @return array<string, string>|string
+     */
+    public function locate(): array|string
+    {
+        $found   = [];
+        $missing = [];
+        foreach ($this->pins as $pin) {
+            $path = null;
+            foreach ($this->folders as $folder) {
+                $candidates = [];
+                foreach ([$pin['name'], $pin['asset']] as $name) {
+                    $candidates[] = $folder . '/' . $name;
+                    array_push($candidates, ...(glob($folder . '/*/' . $name, GLOB_NOSORT) ?: []));
+                }
+                foreach ($candidates as $candidate) {
+                    if (is_file($candidate) && hash_file('sha256', $candidate) === $pin['sha256']) {
+                        $path = $candidate;
+                        break 2;
+                    }
+                }
+            }
+            if ($path === null) {
+                $missing[] = "{$pin['name']} (sha256 {$pin['sha256']})";
+            } else {
+                $found[self::path($pin)] = $path;
+            }
+        }
+        if ($missing !== []) {
+            return 'These pinned runtime files are not on this PC, so nothing was uploaded: ' . implode(', ', $missing) . '. The command looks for each one by its name or the name a build gives it, in '
+                . implode(', ', $this->folders) . ', and in each folder one level below them. Copy each file into one of them, or name its folder under "runtimes" in the settings file.';
+        }
+
+        return $found;
     }
 }
 
@@ -627,6 +743,74 @@ final readonly class UploadLiveCheck
     }
 
     /**
+     * The status and headers of one address, without its body, which for a runtime is hundreds of megabytes.
+     *
+     * @return array{status: int, headers: array<string, list<string>>, body: string, error: string}
+     */
+    public function head(string $url): array
+    {
+        if ($this->fetcher !== null) {
+            return ($this->fetcher)($url);
+        }
+        $headers = [];
+        $curl    = curl_init($url);
+        if ($curl === false) {
+            return ['status' => 0, 'headers' => [], 'body' => '', 'error' => 'a bad URL'];
+        }
+        curl_setopt_array($curl, [
+            CURLOPT_NOBODY         => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_PROTOCOLS_STR  => 'http,https',
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_CONNECTTIMEOUT => 20,
+            CURLOPT_TIMEOUT        => 60,
+            CURLOPT_USERAGENT      => 'Tabularr website upload check',
+            CURLOPT_HEADERFUNCTION => static function (CurlHandle $handle, string $line) use (&$headers): int {
+                $parts = explode(':', $line, 2);
+                if (count($parts) === 2) {
+                    $headers[strtolower(trim($parts[0]))][] = trim($parts[1]);
+                }
+
+                return strlen($line);
+            },
+        ]);
+        if ($this->config->connect !== '') {
+            $host = $this->config->urlHost();
+            curl_setopt($curl, CURLOPT_CONNECT_TO, ["{$host}:443:{$this->config->connect}:443"]);
+        }
+        if ($this->config->ca !== '') {
+            curl_setopt($curl, CURLOPT_CAINFO, $this->config->ca);
+        }
+        curl_exec($curl);
+
+        return ['status' => (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), 'headers' => $headers, 'body' => '', 'error' => curl_error($curl)];
+    }
+
+    /**
+     * Reads the address of each pinned runtime, a line that starts with ok or FAIL for each.
+     *
+     * @param list<array{name: string, asset: string, sha256: string}> $pins
+     * @return list<string>
+     */
+    public function runtimes(array $pins): array
+    {
+        $lines = [];
+        foreach ($pins as $pin) {
+            $url    = $this->config->url . '/' . UploadRuntimes::FOLDER . '/' . UploadRuntimes::path($pin);
+            $answer = $this->head($url);
+            $lines[] = match (true) {
+                $answer['status'] === 0   => 'FAIL  ' . self::failure($url, $answer['error']),
+                $answer['status'] === 200 => "ok    {$url} is served, " . self::header($answer, 'content-length') . ' bytes.',
+                default                   => "FAIL  {$url} answers HTTP {$answer['status']}, so a build cannot download it from the website.",
+            };
+        }
+
+        return $lines;
+    }
+
+    /**
      * The host's PHP as the probe file reported it, or why it could not be read. `$status` is the HTTP status.
      *
      * @param-out int $status
@@ -843,6 +1027,9 @@ final class UploadRun
     /** @var list<string> */
     public array $out = [];
 
+    /** Why the run stopped, as it went to standard error, or '' while it has not. */
+    public string $refused = '';
+
     private UploadHost $host;
 
     private UploadLiveCheck $live;
@@ -853,9 +1040,13 @@ final class UploadRun
     /** @var Closure(int): void */
     private Closure $sleep;
 
+    /** The pinned runtimes tabularr.com keeps, or why `deploy/frankenphp.json` names none, read when first needed. */
+    private UploadRuntimes|string|null $runtimes;
+
     /**
      * @param array<string, string|true> $options
-     * @param (Closure(int): void)|null $sleep Waits a number of seconds, given by tests.
+     * @param (Closure(int): void)|null $sleep    Waits a number of seconds, given by tests.
+     * @param UploadRuntimes|null       $runtimes The pins and where this PC keeps them, given by tests.
      */
     public function __construct(
         private readonly UploadConfig $config,
@@ -864,7 +1055,9 @@ final class UploadRun
         private readonly int $now,
         ?UploadLiveCheck $live = null,
         ?Closure $sleep = null,
+        ?UploadRuntimes $runtimes = null,
     ) {
+        $this->runtimes = $runtimes;
         $this->run   = bin2hex(random_bytes(4));
         $this->host  = new UploadHost($config, $this->dryRun());
         $this->live  = $live ?? new UploadLiveCheck($config);
@@ -884,6 +1077,11 @@ final class UploadRun
         $preview = isset($this->options['preview']);
         $tree    = is_string($this->options['tree'] ?? null) ? rtrim($this->options['tree'], '/\\') : '';
         $this->say('1. Build');
+        // Every pinned runtime must be on this PC before anything is built, so a missing one stops the run at once.
+        $runtimes = $this->config->site === UploadSite::Site ? $this->locateRuntimes() : [];
+        if (is_string($runtimes)) {
+            return $this->refuse($runtimes);
+        }
         if ($tree === '') {
             $tree    = $this->scratch() . '/tree';
             $builder = $this->config->site->builder($this->repository, $tree, $this->config->webRoot, $preview);
@@ -947,6 +1145,13 @@ final class UploadRun
         if (!$this->dryRun()) {
             @unlink($archive);
         }
+        $next = 4;
+        if ($this->config->site === UploadSite::Site) {
+            if ($this->carryRuntimes($runtimes, $next) !== 0) {
+                return 1;
+            }
+            $next++;
+        }
         if ($preview) {
             $this->say("{$id} is a preview build, which waits and goes live only when a switch names it with --allow-preview.");
             foreach (is_array($stamp['reasons'] ?? null) ? $stamp['reasons'] : [] as $reason) {
@@ -964,7 +1169,102 @@ final class UploadRun
             return 0;
         }
 
-        return $this->switchTo($id, $tree, 4);
+        return $this->switchTo($id, $tree, $next);
+    }
+
+    /**
+     * Carries the pinned runtimes alone, for a pin that moved between two uploads of the website, then reads
+     * the address of each. It builds, stages, and switches nothing, so it may run from any branch.
+     */
+    public function runtimes(): int
+    {
+        if ($this->config->site !== UploadSite::Site) {
+            return $this->refuse("Only tabularr.com keeps the runtimes, so nothing was sent. Run: php tools/upload-website.php site runtimes");
+        }
+        $this->say('1. Find the runtimes on this PC');
+        $found = $this->locateRuntimes();
+        if (is_string($found)) {
+            return $this->refuse($found);
+        }
+        if ($this->carryRuntimes($found, 2) !== 0) {
+            return 1;
+        }
+        $this->say('3. Read the website');
+        $set = $this->runtimeSet();
+        if ($this->dryRun()) {
+            $this->say("  Reads {$this->config->url}/" . UploadRuntimes::FOLDER . '/<sha256>/<file> for each.');
+
+            return 0;
+        }
+        $lines = is_string($set) ? [] : $this->live->runtimes($set->pins);
+        $this->echo($lines);
+        $failed = count(array_filter($lines, static fn(string $line): bool => str_starts_with($line, 'FAIL')));
+
+        return $failed === 0 ? 0 : $this->refuse("{$failed} runtimes are on the host but not served. The lines above say what the website answered.");
+    }
+
+    /** The pins and where this PC keeps them, or why `deploy/frankenphp.json` names none. */
+    private function runtimeSet(): UploadRuntimes|string
+    {
+        return $this->runtimes ??= UploadRuntimes::fromRepository($this->repository, $this->config->runtimes);
+    }
+
+    /**
+     * Each pinned runtime on this PC by the word the host's script takes for it, or why one is not here.
+     *
+     * @return array<string, string>|string
+     */
+    private function locateRuntimes(): array|string
+    {
+        $set = $this->runtimeSet();
+        if (is_string($set)) {
+            return $set;
+        }
+        $found = $set->locate();
+        if (is_array($found)) {
+            foreach ($found as $word => $path) {
+                $this->say('  The runtime ' . basename($word) . ' is on this PC at ' . $path . '.');
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Sends each pinned runtime the host lacks, and has the host keep it once its SHA-256 is the pin's.
+     * Every upload's web root gets its link to them first. Nothing the host keeps is ever deleted, so a
+     * file an older commit pins stays.
+     *
+     * @param array<string, string> $found
+     */
+    private function carryRuntimes(array $found, int $step): int
+    {
+        $this->say("{$step}. Runtimes");
+        $result = $this->host->script('runtimes', array_keys($found));
+        $this->echo($result['lines']);
+        if ($result['code'] !== 0) {
+            return $this->refuse('The host could not list or link the runtimes, so none was sent. The lines above say why.');
+        }
+        foreach ($found as $word => $path) {
+            $name = basename($word);
+            if (in_array("runtime: {$word} there", $result['lines'], true)) {
+                $this->say("  {$name} is on the host already.");
+                continue;
+            }
+            $this->say("  Sends {$name}, " . number_format((int) @filesize($path)) . ' bytes.');
+            $sent = $this->host->send($path, $this->config->uploads . '/.incoming/runtime-' . dirname($word) . '.part');
+            $this->echo($sent['lines']);
+            if ($sent['code'] !== 0) {
+                return $this->refuse("{$name} did not arrive whole, so it was not kept. Run this again.");
+            }
+            $kept = $this->host->script('runtime', [$word]);
+            $this->echo($kept['lines']);
+            if ($kept['code'] !== 0) {
+                return $this->refuse("{$name} was not kept on the host. The line above says why. Run this again.");
+            }
+        }
+
+        return 0;
     }
 
     /** Switches to a waiting upload, or the newest one when `--to` names none. */
@@ -1072,19 +1372,27 @@ final class UploadRun
     public function check(string $tree = ''): int
     {
         if ($this->dryRun()) {
-            $this->say("  Reads {$this->config->url}/, http://, /.well-known/, hidden names, the headers" . ($this->config->site === UploadSite::Site ? ', and /updates.json' : '') . '.');
+            $this->say("  Reads {$this->config->url}/, http://, /.well-known/, hidden names, the headers" . ($this->config->site === UploadSite::Site ? ', /updates.json, and the address of each pinned runtime' : '') . '.');
 
             return 0;
         }
-        $lines = $this->live->check($tree);
-        $this->echo($lines);
+        $lines    = $this->live->check($tree);
+        $set      = $this->config->site === UploadSite::Site ? $this->runtimeSet() : null;
+        $runtimes = $set instanceof UploadRuntimes && !str_starts_with($lines[0] ?? '', 'FAIL  ' . UploadLiveCheck::UNREAD) ? $this->live->runtimes($set->pins) : [];
+        $this->echo([...$lines, ...$runtimes]);
         if (str_starts_with($lines[0] ?? '', 'FAIL  ' . UploadLiveCheck::UNREAD)) {
             // A rollback cannot mend a request that failed here, and it would throw away a good upload.
             return $this->refuse("Nothing is known about the live website yet. Put right what the line above names, then read it again with: php tools/upload-website.php {$this->config->site->value} check");
         }
-        $failed = count(array_filter($lines, static fn(string $line): bool => str_starts_with($line, 'FAIL')));
+        $failed  = count(array_filter($lines, static fn(string $line): bool => str_starts_with($line, 'FAIL')));
+        $missing = count(array_filter($runtimes, static fn(string $line): bool => str_starts_with($line, 'FAIL')));
+        // A rollback brings back no runtime, which the host keeps apart from every upload.
+        $carry = $missing === 0 ? '' : " {$missing} pinned runtimes are not served, so a build cannot download them from the website. Send them with: php tools/upload-website.php site runtimes";
+        if ($failed > 0) {
+            return $this->refuse("{$failed} checks of the live website failed. Fix them, or go back with: php tools/upload-website.php {$this->config->site->value} rollback" . ($carry === '' ? '' : ".{$carry}"));
+        }
 
-        return $failed === 0 ? 0 : $this->refuse("{$failed} checks of the live website failed. Fix them, or go back with: php tools/upload-website.php {$this->config->site->value} rollback");
+        return $missing === 0 ? 0 : $this->refuse(ltrim($carry));
     }
 
     /**
@@ -1293,6 +1601,10 @@ final class UploadRun
                 return "{$tree} holds {$kept}, which the host keeps between uploads. Nothing was uploaded.";
             }
         }
+        $runtimes = $this->config->webRoot . '/' . UploadRuntimes::FOLDER;
+        if ($this->config->site === UploadSite::Site && file_exists($tree . '/' . $runtimes)) {
+            return "{$tree} holds {$runtimes}, which the host keeps between uploads. Nothing was uploaded.";
+        }
 
         return $stamp;
     }
@@ -1353,6 +1665,7 @@ final class UploadRun
             $this->say($line);
         }
         $this->host->printed = [];
+        $this->refused       = $message;
         fwrite(STDERR, $message . "\n");
 
         return 1;

@@ -469,15 +469,31 @@ server_pid() {
 }
 
 # One HTTP probe, retried. Prints the status line's code, or nothing.
+# The seconds a row waits for an app that updates its database. An upgrade's schema steps can take
+# longer than a start, and the app answers 503 meanwhile.
+UPDATE_WAIT=600
+
+# Whether the app on the port says its database update is running, which is what its 503 means then.
+database_updating() {
+    curl -s --max-time 5 "http://127.0.0.1:$1/migration-status" 2>/dev/null | grep -Eq '"status": *"running"'
+}
+
+# The app's answer within the seconds given, or nothing. A 503 while the database update runs is
+# waited through for up to UPDATE_WAIT seconds, and the row fails only past that.
 http_status() {
     port="$1"
     deadline="$2"
     waited=0
-    while [ "$waited" -le "$deadline" ]; do
+    while :; do
         code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:$port/" 2>/dev/null)"
         case "$code" in
         200 | 301 | 302 | 303 | 307 | 308 | 401 | 403) echo "$code"; return 0 ;;
         esac
+        if [ "$code" = 503 ] && database_updating "$port"; then
+            [ "$waited" -lt "$UPDATE_WAIT" ] || break
+        else
+            [ "$waited" -lt "$deadline" ] || break
+        fi
         sleep 2
         waited=$((waited + 2))
     done
@@ -553,7 +569,7 @@ if row T2; then
             | grep -E '^\.?/opt/tabularr/(tests|data|docs)/|^\.?/opt/tabularr/config\.json$|^\.?/opt/tabularr/\.git' || true)"
         deploy_extra="$(echo "$listing" \
             | grep -E '/opt/tabularr/deploy/' \
-            | grep -Ev '/deploy/?$|/deploy/run-app\.sh$|/deploy/php\.posix\.ini$|/deploy/check-runtime-extensions\.php$|/deploy/notify-status\.php$' || true)"
+            | grep -Ev '/deploy/?$|/deploy/run-app\.sh$|/deploy/php\.posix\.ini$|/deploy/check-runtime-extensions\.php$|/deploy/notify-status\.php$|/deploy/tabularr-update\.php$|/deploy/put-back-settings\.php$|/deploy/delete-data-root\.sh$' || true)"
         owns_data="$(echo "$listing" | grep '/var/lib/tabularr' || true)"
         if [ -n "$bad" ]; then
             fail "artifact hygiene: package carries tests/, docs/, .git, config.json or data/"
@@ -741,12 +757,13 @@ if row T9; then
                 pass "shutdown intent: the app stopped serving and stayed down for 40s"
             fi
         fi
+        # A restarted container answers once its start is through, which took 21.4s on an emulated
+        # arm64 guest, so the row waits for it as T3 waits for a first start.
         $(runtime) restart "$CONTAINER" >/dev/null 2>&1
-        sleep 15
-        if app_responds; then
+        if [ -n "$(http_status "$(app_port)" 60)" ]; then
             pass "shutdown intent: an explicit start brings it back"
         else
-            fail "shutdown intent: an explicit start did NOT bring it back - the record outlived its one use"
+            fail "shutdown intent: an explicit start did NOT bring it back within 60s - the record outlived its one use"
         fi
     elif [ "$SHAPE" = podman ]; then
         exec_as_app sh -c 'echo shutdown > /data/runtime/power-intent' 2>/dev/null

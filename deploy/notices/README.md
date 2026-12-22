@@ -3,7 +3,8 @@
 `build.py` writes `THIRD-PARTY-NOTICES.txt` at the repository root, the file every package
 carries beside LICENSE and NOTICE and Settings → About serves. It lists every project a package
 bundles with the license text its license asks a copy to carry. `ThirdPartyNoticesTest` fails
-when an input moved and the file did not.
+when an input moved and the file did not, and when the file is not what `build` writes from its
+inputs, as after a hand edit. Change `components.json` or another input, never the file.
 
 ## What it reads
 
@@ -41,6 +42,10 @@ python deploy/notices/build.py collect-go
 python deploy/notices/build.py build
 ```
 
+`python deploy/notices/build.py check` writes nothing, and says whether `THIRD-PARTY-NOTICES.txt` and
+the spec's License tag are what `build` would write. `ThirdPartyNoticesTest` runs it where Python,
+cargo, and the Go cache are there, and is skipped with the reason where one is missing.
+
 `collect-go` fetches each Go module's license texts from pkg.go.dev and its NOTICE files from
 proxy.golang.org into a cache in the temporary folder, and skips the modules the cache holds.
 `build` needs no network once cargo has every crate.
@@ -52,6 +57,10 @@ proxy.golang.org into a cache in the temporary folder, and skips the modules the
   and update the versions of FrankenPHP, PHP, and the static libraries in `components.json`. List the
   sources of its GPL and LGPL parts in `runtime-sources.json` and run `runtime-sources.py --pin`.
   docs/PACKAGING.md "The Windows and macOS runtime files" says where the versions come from.
+  When Mercure or Vulcain moves, read its `COPYRIGHT` file again from
+  `https://proxy.golang.org/github.com/dunglas/<project>/@v/<version>.zip` into
+  `texts/<project>.COPYRIGHT`, and set its version in `components.json`, because the file holds a
+  statement under section 7(b) of the AGPL that every copy keeps.
 - `deploy/linux/frankenphp-build.json` changes a library's version. Its entry in the Linux
   runtime's section takes the same version, and its license file is read again from the source
   archive that build keeps.
