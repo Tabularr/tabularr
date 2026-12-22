@@ -159,6 +159,22 @@ final class PlexmatchPlannerTest extends TestCase
         self::assertCount(2, self::plan([$shorterEpisode, $sample(52.0)], [1 => ['a']], ['a' => [2, 33]])->files, 'Beside a shorter file, the sample is a video of the episode.');
     }
 
+    /**
+     * A sample of exactly the longest length a sample runs is a short one and gets no line, half a
+     * second longer it is a video of its episode, and beside an episode's file whose length is not
+     * read yet it is a video of its episode too.
+     */
+    public function testASampleOfTheLongestLengthIsShortAndOneBesideAnEpisodeOfUnknownLengthIsAVideo(): void
+    {
+        $longest = ReleaseSampleRule::DEFAULT_LONGEST_SAMPLE_MINUTES * 60.0;
+        $episode = static fn(?float $seconds): PlexmatchSourceFile => new PlexmatchSourceFile('Season 02/Show - S02E01.mkv', [1], ['2:1'], seconds: $seconds);
+        $sample = static fn(float $seconds): PlexmatchSourceFile => new PlexmatchSourceFile('Season 02/Show.S02E01.sample.mkv', [1], ['2:1'], sample: true, seconds: $seconds);
+
+        self::assertSame(['Season 02/Show - S02E01.mkv'], self::plan([$episode(1420.0), $sample($longest)], [1 => ['a']], ['a' => [2, 33]])->files);
+        self::assertCount(2, self::plan([$episode(1420.0), $sample($longest + 0.5)], [1 => ['a']], ['a' => [2, 33]])->files);
+        self::assertCount(2, self::plan([$episode(null), $sample(52.0)], [1 => ['a']], ['a' => [2, 33]])->files);
+    }
+
     /** A plan of the files Plex shows wrong leaves such a sample out too, so it gets no line at the place Plex shows its episode at. */
     public function testAPlanOfTheFilesPlexShowsWrongLeavesASampleOut(): void
     {

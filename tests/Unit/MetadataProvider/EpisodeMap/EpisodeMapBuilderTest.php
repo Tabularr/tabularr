@@ -659,6 +659,35 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A sample of exactly the longest length a sample runs is a short one, as Remove Release Leftover
+     * Files takes it, and a sample beside an episode's file whose length MediaInfo has not read yet is
+     * a copy of the episode, because nothing says the episode's file is the longer one.
+     */
+    public function testASampleOfTheLongestLengthIsShortAndOneBesideAnEpisodeOfUnknownLengthIsACopy(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->lengthOf(103, 1500.0);
+        $this->merge();
+        $this->copy(1103, 103, 'Some.Show.S01E03.sample.mkv');
+        $sampleLasts = function (float $seconds): void {
+            $this->exec('DELETE FROM mediainfo_general_tracks WHERE media_file_id = 1103');
+            $this->lengthOf(1103, $seconds);
+            $this->rebuild();
+        };
+
+        $sampleLasts(ReleaseSampleRule::DEFAULT_LONGEST_SAMPLE_MINUTES * 60.0);
+        self::assertSame('sure', $this->stored('themoviedb')[103]['state'], 'A sample of exactly five minutes is a short one.');
+        $sampleLasts(ReleaseSampleRule::DEFAULT_LONGEST_SAMPLE_MINUTES * 60.0 + 0.5);
+        self::assertSame('review', $this->stored('themoviedb')[103]['state'], 'Half a second longer, it is a copy.');
+
+        $sampleLasts(45.0);
+        self::assertSame('sure', $this->stored('themoviedb')[103]['state']);
+        $this->exec('DELETE FROM mediainfo_general_tracks WHERE media_file_id = 103');
+        $this->rebuild();
+        self::assertSame('review', $this->stored('themoviedb')[103]['state'], 'Beside an episode of unknown length, the sample is a copy.');
+    }
+
+    /**
      * Copies that give the episode's own title, give none, cut it short, or give only a placeholder,
      * whatever their kind of video file, change no match and no count. A subtitle beside the file,
      * and the second part of an episode split in two, are no copies, whatever their names say.
