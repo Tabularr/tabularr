@@ -111,7 +111,9 @@ can read files and a file-safe task can add an output, and neither fact selects 
 A Finder names its rows with `resultWords`: `match` for a file it found, `related` for a
 file it recorded as context and `not_match` for a file it checked and passed, as
 `['match' => 'Untracked', 'not_match' => 'Tracked']`. An omitted word is Found, Related, or
-Not a match. A run that found nothing reads "None untracked", which needs an adjective, so a
+Not a match. The task monitor's tabs of a Finder's run are its three words, and a related file,
+whose `job_files` row is not a match and holds task data or a group link, counts under the
+related word's tab rather than under the not-match word's, as `TaskMonitorTab::Related` reads it. A run that found nothing reads "None untracked", which needs an adjective, so a
 Finder whose match word is a noun also declares `none`, as `'none' => 'No skips'`, and the
 singular and plural it counts in, as `'noun' => 'skip', 'nouns' => 'skips'`, so its count reads
 "1 skip" and "3 skips" where the match word, a label, would read "1 skips". A task of any profile
@@ -300,7 +302,7 @@ its one closing sentence.
 | Outcome | For | Status |
 |---|---|---|
 | `TaskRunSummary` | A per-item run, built from its `ProcessState` | `completed`, or `completed_with_errors` when a file failed |
-| `SystemTaskOutcome` | A system task, which supplies its line and its `SystemTaskCount` | `completed`, or `completed_with_errors` when it says so |
+| `SystemTaskOutcome` | A system task, which supplies its line and its `SystemTaskCount` | `completed`, or `completed_with_errors` when it says so, or `canceled` for a run its time limit stopped whose next run goes on from its place, through `TaskDeadline::runLimitStop()` |
 | None | A payload-less success | `completed`, "Task completed." |
 
 `failed` is never derived from counts. It belongs to a run that could not reach normal

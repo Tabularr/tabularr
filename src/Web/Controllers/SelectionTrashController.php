@@ -46,6 +46,9 @@ use App\Web\Templating\ViewRenderer;
  */
 final class SelectionTrashController
 {
+    /** The boxes of the dialog that a post sends and Edit Options opens it with. */
+    private const array CHOICES = ['ask_connections_to_rescan', 'unmonitor_in_media_manager', 'remove_from_media_manager', 'add_list_exclusion', 'confirm_removal', 'dry_run'];
+
     public function __construct(
         private readonly SelectionTrashDialog $trashDialog,
         private readonly AppSettingsRepository $settings,
@@ -83,7 +86,24 @@ final class SelectionTrashController
             return Response::html(InlineStatus::error(ReaderMessage::of($description)));
         }
 
-        return $this->render($request, $selection, $description->getValue(), '', [], $titleLocked);
+        // Edit Options on a dry run opens the dialog on the run's choices, with Dry Run on.
+        return $this->render($request, $selection, $description->getValue(), '', $request->getBoolQuery('edit') ? self::editedChoices($request) : [], $titleLocked);
+    }
+
+    /**
+     * The choices Edit Options opens the dialog with, which the dry run made, each read from the
+     * query, with Dry Run on and Confirm Removal off, so a removal asks to be confirmed again.
+     *
+     * @return array<string, bool>
+     */
+    private static function editedChoices(Request $request): array
+    {
+        $choices = [];
+        foreach (self::CHOICES as $name) {
+            $choices[$name] = $request->getBoolQuery($name);
+        }
+
+        return ['confirm_removal' => false, 'dry_run' => true] + $choices;
     }
 
     /** POST /partials/ctx-dialog/trash */
@@ -148,13 +168,17 @@ final class SelectionTrashController
             $choices['ask_connections_to_rescan'],
             $choices['unmonitor_in_media_manager'],
             'manual',
+            $choices['dry_run'],
         );
         if ($launch->isFailureOrNoOp()) {
             $description['mode'] = $mode;
             return $this->render($request, $selection, $description, ReaderMessage::of($launch), $choices);
         }
 
-        $this->logger->info(sprintf(NameMark::fromStars('The *Delete* dialog queued %s for the trash in %s mode.'), CountFormatter::withNoun(count($ids), 'file', 'files'), $mode), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf(NameMark::fromStars('The *Delete* dialog queued %s%s for the trash in %s mode.'), $choices['dry_run'] ? 'a dry run of ' : '', CountFormatter::withNoun(count($ids), 'file', 'files'), $mode), LogCategory::forClass(self::class));
+        if ($choices['dry_run']) {
+            return $this->dryRunStarted($mode, self::jobId($launch->getValue()));
+        }
         // A folder leaves the table when the run empties it, which Files does only to a folder the
         // table shows whole.
         $folders = match (true) {
@@ -186,6 +210,7 @@ final class SelectionTrashController
                 'remove_from_media_manager' => $remove,
                 'add_list_exclusion' => $remove && $choices['add_list_exclusion'],
                 'ask_connections_to_rescan' => $choices['ask_connections_to_rescan'],
+                'dry_run' => $choices['dry_run'],
             ],
             'trigger_source' => 'manual',
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
@@ -195,11 +220,15 @@ final class SelectionTrashController
         }
 
         $this->logger->info(sprintf(
-            NameMark::fromStars('The *Delete* dialog queued %s with %s%s.'),
+            NameMark::fromStars('The *Delete* dialog queued %s%s with %s%s.'),
+            $choices['dry_run'] ? 'a dry run of ' : '',
             CountFormatter::withNoun(count($titles['titles']), 'title', 'titles'),
             CountFormatter::withNoun(count($titles['fileIds']), 'file', 'files'),
             $remove ? ', removing them from ' . LogText::name($titles['removal']['label']) : '',
         ), LogCategory::forClass(self::class));
+        if ($choices['dry_run']) {
+            return $this->dryRunStarted('titles', self::jobId($launch->getValue()));
+        }
 
         return $this->success('titles', $selection, $selection['files'], array_column($titles['titles'], 'path'), count($titles['fileIds']), self::jobId($launch->getValue()), count($titles['titles']));
     }
@@ -277,7 +306,10 @@ final class SelectionTrashController
             $description['mode'] = 'files';
         }
         $filters = $request->getQueryParams();
-        unset($filters['files'], $filters['folders'], $filters['titles'], $filters['mode'], $filters['title_locked'], $filters['files_locked']);
+        unset($filters['files'], $filters['folders'], $filters['titles'], $filters['mode'], $filters['title_locked'], $filters['files_locked'], $filters['edit']);
+        foreach (self::CHOICES as $name) {
+            unset($filters[$name]);
+        }
         $modeSwitch = SelectionTrashDialog::modeSwitch($description);
         if ($filesLocked) {
             $modeSwitch['options'] = array_values(array_filter($modeSwitch['options'], static fn(array $option): bool => $option['value'] === 'files'));
@@ -340,11 +372,24 @@ final class SelectionTrashController
         ], $this->logger);
     }
 
+    /**
+     * Fires `ctx:selectionTrashed` for a dry run, which moves nothing, so no row leaves the table
+     * and the selection stays, and the page opens the dry run's Task Monitor.
+     */
+    private function dryRunStarted(string $mode, int $jobId): Response
+    {
+        return JsonResponseHeader::withRowsInBody('ctx:selectionTrashed', [
+            'mode' => $mode,
+            'dryRun' => true,
+            'jobId' => $jobId,
+        ], ['fileIds' => [], 'folderPaths' => [], 'selectedFolders' => []], $this->logger);
+    }
+
     /** @return array<string, bool> */
     private static function choices(Request $request): array
     {
         $choices = [];
-        foreach (['ask_connections_to_rescan', 'unmonitor_in_media_manager', 'remove_from_media_manager', 'add_list_exclusion', 'confirm_removal'] as $name) {
+        foreach (self::CHOICES as $name) {
             // An unchecked box posts nothing, so absence is a no rather than a default.
             $choices[$name] = $request->getBoolInput($name, false);
         }

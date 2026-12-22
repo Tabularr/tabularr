@@ -52,6 +52,9 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
 
     private bool $cancel = false;
 
+    /** The run's deadline, or null for one with no time limit. */
+    private ?TaskDeadline $deadline = null;
+
     private FixedBackgroundRoom $room;
 
     protected function setUp(): void
@@ -167,6 +170,36 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
         self::assertSame('The changes reach 6 matches.', $this->runTask(new EpisodeMapBuilder($this->repository()), 1)->message);
     }
 
+    /**
+     * A run that reaches its Time Limit Per Run ends as Canceled with a line that says how many
+     * series it matched and that the next run goes on, and the next run takes up the rest.
+     */
+    public function testATimeLimitEndsTheRunAsCanceledAndTheNextRunGoesOnWhereItEnded(): void
+    {
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => 'older']));
+        $clock = new SettableMonotonicClock();
+        $this->deadline = new TaskDeadline($clock);
+        $this->deadline->beginSystemRun(1800);
+        $this->scanning = static function (int $look) use ($clock): bool {
+            $clock->advance(1800);
+
+            return false;
+        };
+
+        $stopped = $this->execute(new EpisodeMapBuilder($this->repository()), 1);
+
+        self::assertTrue($stopped->isSuccess(), $stopped->getMessage());
+        $outcome = $stopped->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('canceled', $outcome->terminalStatus());
+        self::assertSame(NameMark::fromStars('*Rebuild Episode Matches* stopped at its time limit of 30 minutes after it matched 1 of 3 series again, and the next run goes on from there. 3 matches of 1 series changed.'), $outcome->terminalMessage());
+        self::assertSame([2, 3], $this->repository()->seriesMatchedBefore('v' . EpisodeMapBuilder::VERSION . ':', 0, 10)->getValue());
+
+        $this->deadline = null;
+        $this->scanning = static fn(int $look): bool => false;
+        self::assertSame('The changes reach 6 matches.', $this->runTask(new EpisodeMapBuilder($this->repository()), 1)->message);
+    }
+
     public function testStopEndsTheRunBeforeTheNextStep(): void
     {
         $this->exec(EpisodeMapRows::set(['episode_map_key' => 'older']));
@@ -263,7 +296,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
             $this->mergeService($builder),
             $scans,
             $this->room,
-            new TaskDeadline(new SettableMonotonicClock()),
+            $this->deadline ?? new TaskDeadline(new SettableMonotonicClock()),
             self::createStub(ChangedRowsAnnouncer::class),
             $mercure,
             new ResultHandler($this->logger),

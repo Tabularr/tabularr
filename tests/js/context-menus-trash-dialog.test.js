@@ -33,6 +33,7 @@ vi.mock('app/task-picker', async (importOriginal) => ({
 }));
 
 import {openTrashDialog, wireCtxDialogHtmxEvents} from 'app/context-menus';
+import {openDryRunDialog} from 'app/dom';
 import {pendRemoval} from 'app/grid-pending';
 import {appState} from 'app/state';
 import {dialogAddress} from './support/dialog-request.js';
@@ -92,6 +93,43 @@ describe('openTrashDialog', () => {
         openTrashDialog([], [], {titleIds: [42], mode: 'titles', titleLocked: true});
 
         expect(requested().searchParams.get('title_locked')).toBe('1');
+    });
+
+    it('opens on a dry run of Move to Trash with its files and choices for Edit Options', () => {
+        openDryRunDialog({job_id: 7, task_key: 'trash', dialog: 'delete', options: {ask_connections_to_rescan: true, unmonitor_in_media_manager: false, dry_run: true},
+            targets: [{type: 'file', path: '/media/a.mkv', id: 11}, {type: 'folder', path: '/media/b'}, {type: 'file', path: '/media/c.mkv', id: 12}]});
+
+        const url = requested();
+        expect(url.searchParams.getAll('files[]')).toEqual(['11', '12']);
+        expect(url.searchParams.get('files_locked')).toBe('1');
+        expect(url.searchParams.has('title_locked')).toBe(false);
+        expect(url.searchParams.get('edit')).toBe('1');
+        expect(url.searchParams.get('ask_connections_to_rescan')).toBe('1');
+        expect(url.searchParams.has('unmonitor_in_media_manager')).toBe(false);
+    });
+
+    it('opens on Titles for a dry run of Delete Title', () => {
+        document.body.insertAdjacentHTML('beforeend', '<script type="application/json" id="task-keys">{"deleteTitle":"del"}</script>');
+        openDryRunDialog({job_id: 7, task_key: 'del', dialog: 'delete', options: {remove_from_media_manager: true}, targets: [{type: 'file', path: '/media/a.mkv', id: 11}]});
+
+        const url = requested();
+        expect(url.searchParams.get('title_locked')).toBe('1');
+        expect(url.searchParams.get('remove_from_media_manager')).toBe('1');
+    });
+
+    it('opens nothing for a dry run none of whose files is in the library, and says why', async () => {
+        const {toast} = await import('app/toast');
+        openDryRunDialog({job_id: 7, task_key: 'trash', dialog: 'delete', options: {}, targets: [],
+            notices: [{message: 'None of the files and folders of the dry run could be reached.', type: 'warning'}]});
+
+        expect(window.htmx.ajax).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith('None of the files and folders of the dry run could be reached.');
+    });
+
+    it('leaves a dry run of another dialog to that dialog', () => {
+        openDryRunDialog({job_id: 7, task_key: 'set-order', dialog: 'set-episode-order', options: {}, targets: [{type: 'file', path: '/media/a.mkv', id: 11}]});
+
+        expect(vi.mocked(window.htmx.ajax).mock.calls.map((call) => call[1])).not.toContain('/partials/ctx-dialog/trash/open');
     });
 });
 
@@ -195,6 +233,19 @@ describe('ctx:selectionTrashed status line', () => {
         }});
 
         expect(lastStatus()).toBe('Deleting 1 title. Trashing 3 files…');
+    });
+
+    it('leaves every row and the selection for a dry run and opens its Task Monitor', () => {
+        appState.selectedRowIds = new Set(['1']);
+        vi.mocked(pendRemoval).mockClear();
+        window.htmx = {ajax: vi.fn(() => Promise.resolve())};
+
+        fireServerEvent({'ctx:selectionTrashed': {mode: 'files', dryRun: true, jobId: 12, fileIds: [], folderPaths: [], selectedFolders: []}});
+
+        expect(pendRemoval).not.toHaveBeenCalled();
+        expect(appState.selectedRowIds.has('1')).toBe(true);
+        expect(window.htmx.ajax).toHaveBeenCalledWith('GET', '/partials/task-monitor/12', {target: '#task-log-modal-anchor', swap: 'innerHTML'});
+        delete window.htmx;
     });
 
     it('reports a launch that trashed nothing as an error', () => {

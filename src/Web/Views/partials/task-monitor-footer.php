@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Execution\DryRunEditDialog;
 use App\Tasks\Execution\EditDryRunOptions;
 use App\Tasks\Execution\FoundFilesOffer;
 use App\Tasks\Execution\History\TaskMonitorTab;
@@ -36,8 +37,9 @@ use App\Web\Presenters\ViewEscape;
  *
  * Edit Options… is quiet too and follows them. A dry run of a task Run Task starts offers it
  * while the dry run waits, works, or has ended, and it opens Run Task on the dry run's options,
- * files, and scope in place, so a person changes an option and starts a new dry run. It is not
- * offered while the dry run is being stopped.
+ * files, and scope in place, so a person changes an option and starts a new dry run. A dry run of
+ * a task its own dialog starts, such as Set Episode Order in Media Servers, opens that dialog on
+ * the dry run's choices instead. It is not offered while the dry run is being stopped.
  *
  * Once a later task retries the run, Open Task opens the newest retry in place of every retry
  * button, so the footer never offers the same retry twice, and a file left after that retry is
@@ -121,8 +123,9 @@ $footerEveryTip = 'Runs on everything the dry run ran on, not only the ' . $foot
 $footerEveryQuestion = $footerRealWhileWorking
     ? 'The dry run stops first. Then the task runs for real on everything the dry run runs on, including what it has not reached yet, so ' . $footerMany . ' can change.'
     : 'The task runs for real on everything dry run #' . $jobId . ' ran on and checks it all again, so ' . $footerMany . ' can change.';
-// Edit Options, which opens Run Task on the dry run's options, files, and scope.
-$footerEditOptions = $job !== null && EditDryRunOptions::isOffered($job, (bool) ($definition['task_picker_eligible'] ?? false));
+// Edit Options, which opens Run Task on the dry run's options, files, and scope, or the dialog
+// that starts the task on the dry run's choices.
+$footerEditOptions = $job !== null && EditDryRunOptions::isOffered($job, DryRunEditDialog::of(Cast::toString($definition['class_name'] ?? ''), (bool) ($definition['task_picker_eligible'] ?? false)) !== null);
 // The files the run left out because they wait for their Detailed MediaInfo.
 $footerDetailedWaits = Cast::toInt($detailedWaits ?? 0);
 $footerStaged = Cast::toInt($tabCounts[TaskMonitorTab::Staged->value] ?? 0);
