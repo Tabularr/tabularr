@@ -536,7 +536,9 @@ different files, and a task's name and its processed-file record say which one i
   such a file is checked by its stream index and the video's fingerprint, and ffmpeg writes new
   track and segment UIDs. `RewriteVerifier` compares every track's order, codec, flags, language,
   title, and tags, and each attachment, chapter, and file tag, and refuses an output that differs
-  with `FFMPEG_WOULD_LOSE` and what it would lose. Add Blank Forced Subtitle Tracks writes such a file
+  with `FFMPEG_WOULD_LOSE` and what it would lose. In the MP4 family it reads a track with no
+  language as `und`, because FFmpeg's MOV muxer writes `und` as no language, and in Matroska it does
+  not, because a Matroska track with no language is English. Add Blank Forced Subtitle Tracks writes such a file
   the same way, and Fix ASS Subtitle Playback, which remuxes with mkvmerge, still refuses it.
 - [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) cleans and fixes a working copy, and the source changes only on install.
 - [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) removes every overlap in an MP4, whose text track shows one cue at a

@@ -168,6 +168,12 @@ first row of the run's changes to the file's records when those rows stand for t
 | `failed_output` | `FixAudioDelay` | An output that failed the task's checks, with no `original_path` |
 | `rejected` | `StagedOutputDecisions` | A staged output the user rejected, with `original_path` set to the path it would have installed at |
 
+A MOV that `EmbeddedTrackRewriter` refuses for a language QuickTime's table lacks is left as it was,
+so `SubtitlesWorkflow` takes back the `extracted_subtitle`, `cleaned_subtitle`, and
+`converted_subtitle` copies that its pipeline kept of that file's tracks before the rewrite, the
+files through `TrashPathProvider::takeBackCopy()` and their records through
+`TaskRunFile::takeBackTrashFiles()`, and the Trash page lists none for a file the run did not change.
+
 `TrashCopyRole` names the roles. `TrashCopyRoleVocabulary` gives the label, the icon, and the
 explanation the task monitor and Settings, Trash show, and a role it lacks shows as Backup copy.
 

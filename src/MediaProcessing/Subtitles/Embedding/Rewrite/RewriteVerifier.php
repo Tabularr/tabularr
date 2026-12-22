@@ -160,7 +160,7 @@ final class RewriteVerifier
         if ($format === ContainerFormat::Matroska && $source->isSubtitle() && $written->zlibCompressed !== $source->zlibCompressed) {
             $problems[] = $label . ($source->zlibCompressed ? ' lost' : ' gained') . ' its zlib compression';
         }
-        if (!$this->languageMatches($planned, $written)) {
+        if (!$this->languageMatches($planned, $written, $format)) {
             $problems[] = $label . ' has language ' . $written->isoLanguage . ' where the plan has ' . $planned->properties->language;
         }
 
@@ -175,14 +175,18 @@ final class RewriteVerifier
 
     /**
      * An unchanged language compares the ISO codes both files report. A changed one matches
-     * either the IETF tag or the ISO code, because the muxer stores whichever it was given.
+     * either the IETF tag or the ISO code, because the muxer stores whichever it was given. In an
+     * MP4 or a MOV a track with no language is `und`, because FFmpeg's MOV muxer writes `und` as no
+     * language, so a MOV whose video track says `und` reads back with none. Matroska is left as it
+     * is, because a Matroska track with no language is English.
      */
-    private function languageMatches(PlannedTrack $planned, ContainerTrack $written): bool
+    private function languageMatches(PlannedTrack $planned, ContainerTrack $written, ContainerFormat $format): bool
     {
+        $code = static fn(string $language): string => $format !== ContainerFormat::Matroska && $language === '' ? 'und' : $language;
         if ($planned->properties->language === $planned->source->properties->language) {
-            return $written->isoLanguage === $planned->source->isoLanguage;
+            return $code($written->isoLanguage) === $code($planned->source->isoLanguage);
         }
 
-        return in_array($planned->properties->language, [$written->properties->language, $written->isoLanguage], true);
+        return in_array($code($planned->properties->language ?? ''), [$code($written->properties->language ?? ''), $code($written->isoLanguage)], true);
     }
 }

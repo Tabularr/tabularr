@@ -89,7 +89,7 @@ It names the track formats the task cleans, SRT and ASS by default, in every sea
 
 <!-- task:skips d306d14d -->
 
-A MOV video with a track in a language that QuickTime's own list of languages does not hold, such as Filipino, is skipped with that reason in a dry run and in a real run, because the rewritten video would lose the language. Run {task:4c0462e8} on it first.
+A MOV video with a track in a language that QuickTime's own list of languages does not hold, such as Filipino, is skipped with that reason in a dry run and in a real run, because the rewritten video would lose the language, and the run keeps no copy of its subtitle tracks in the trash. Run {task:4c0462e8} on it first.
 
 The run starts with *Skip Files in Use* on for this task, because it rewrites a whole video, which fails while a player or an encoder holds it.
 

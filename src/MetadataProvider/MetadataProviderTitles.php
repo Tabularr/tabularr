@@ -79,23 +79,33 @@ interface MetadataProviderTitles extends ConnectionPort
      * The ids of the titles of one kind the provider changed on one UTC day, `Y-m-d`.
      *
      * A failure whose reason is {@see MetadataProviderFailure::FeedDayUnlisted} is a day the
-     * provider cannot list in full, and the caller asks each title of that kind about the day
-     * through {@see changedOnDay()}. Any other failure, a status of 500 or a page that is no JSON
-     * included, is a read that failed, and the caller reads the day again later.
+     * provider cannot list in full, and the caller asks each title of that kind about such days
+     * through {@see changedBetween()}, or fetches it again where {@see titleChangeWindowDays()}
+     * answers null. Any other failure, a status of 500 or a page that is no JSON included, is a read
+     * that failed, and the caller reads the day again later.
      *
      * @return Result<list<string>>
      */
     public function changedIds(Connection $connection, MediaKind $kind, string $day, MetadataProviderPass $pass): Result;
 
     /**
-     * Whether each title changed on one UTC day, `Y-m-d`, asked of the title's own change list,
-     * for a day {@see changedIds()} cannot list in full. The answers are keyed as the provider ids
-     * are. A failed answer says nothing of the title, so the caller fetches that title in full.
-     * A provider that keeps no change list per title answers null, and the caller fetches every
-     * title of that kind it fetched before the day ended.
+     * The most days one ask of a title's own change list covers for the titles of one kind, or null
+     * when the caller asks no title of that kind and fetches again every one it fetched before the
+     * last day {@see changedIds()} could not list ended. A provider that keeps no change list per
+     * title answers null, and so does one whose fetch of a title of that kind costs no more
+     * requests than the ask, because the ask then saves nothing.
+     */
+    public function titleChangeWindowDays(MediaKind $kind): ?int;
+
+    /**
+     * Whether each title changed from `$firstDay` through `$lastDay`, UTC days `Y-m-d` that both
+     * count and span at most {@see titleChangeWindowDays()} days, asked of the title's own change
+     * list in one request a title, for days {@see changedIds()} cannot list in full. The answers
+     * are keyed as the provider ids are. A failed answer says nothing of the title, so the caller
+     * fetches that title in full.
      *
      * @param array<int, string> $providerIds Provider id by the caller's own key.
-     * @return array<int, Result<bool>>|null
+     * @return array<int, Result<bool>>
      */
-    public function changedOnDay(Connection $connection, MediaKind $kind, array $providerIds, string $day, MetadataProviderPass $pass): ?array;
+    public function changedBetween(Connection $connection, MediaKind $kind, array $providerIds, string $firstDay, string $lastDay, MetadataProviderPass $pass): array;
 }

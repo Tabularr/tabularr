@@ -114,12 +114,15 @@ final class TvdbTitlesTest extends TestCase
         self::assertSame('TVDB lists more than 200 pages of movies updates on ' . gmdate('M j, Y', $start) . '.', $result->getMessage());
     }
 
-    /** TheTVDB keeps no change list per title, so it answers that it has none and sends nothing. */
+    /** TheTVDB keeps no change list per title, so it names no window, and an ask sends nothing. */
     public function testNoTitleIsAskedAboutADayBecauseTheTvdbKeepsNoChangeListPerTitle(): void
     {
         $http = new ScriptedHttpClient([]);
 
-        self::assertNull($this->titles($http)->changedOnDay($this->connection(), MediaKind::Series, [1 => '81189'], gmdate('Y-m-d'), new MetadataProviderPass()));
+        self::assertNull($this->titles($http)->titleChangeWindowDays(MediaKind::Series));
+        self::assertNull($this->titles($http)->titleChangeWindowDays(MediaKind::Movie));
+        $answers = $this->titles($http)->changedBetween($this->connection(), MediaKind::Series, [1 => '81189'], gmdate('Y-m-d'), gmdate('Y-m-d'), new MetadataProviderPass());
+        self::assertSame(MetadataProviderFailure::NotFound, $answers[1]->getFailureReason());
         self::assertSame([], $http->sent);
     }
 

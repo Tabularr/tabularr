@@ -663,6 +663,13 @@ resized, when the video reads its first frame, and when the player puts a new vi
 A player in full screen is left to the browser. The audio player keeps the shell's medium size, and
 the players inside Edit Subtitles and Staged Files' Adjust Cuts keep their own rules.
 
+Picture-in-Picture, which Shaka's `p` key and the browser's own media controls open, uses the video
+element's own window, because `mountShakaControls()` turns Shaka's `documentPictureInPicture` off.
+Shaka's Document Picture-in-Picture window copies the page's styles in as two `<style>` elements with
+no nonce, and that window keeps the page's Content Security Policy, which refuses both, so in Edge
+and Chrome its player was drawn without the app's styles and the console logged two `style-src-elem`
+errors.
+
 ## Audio files
 
 No browser decodes DTS, AC-3, or TrueHD, so the audio preview converts such a file to AAC

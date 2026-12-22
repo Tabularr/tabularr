@@ -1423,7 +1423,10 @@ class BatchItemProcessor
             $this->processState->recordProtected($outcome->protectedBy);
         }
 
-        if ($outcome->resolution === ItemResolution::Skipped && $outcome->report?->summary === FileReport::REASON_RUN_TIME_LIMIT) {
+        // A file the run limit stopped counts with the files it left unreached, because the run did
+        // not go through it.
+        if ($outcome->resolution === ItemResolution::Skipped
+            && in_array($outcome->report?->summary, [FileReport::REASON_RUN_TIME_LIMIT, FileReport::REASON_RUN_TIME_LIMIT_STOPPED], true)) {
             $this->processState->incrementTotalSkippedRunTimeLimit();
         }
 

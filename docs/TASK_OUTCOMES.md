@@ -302,7 +302,8 @@ run went through more files than it counts, its skipped files among them, the li
 them, `Canceled after going through 40 files, and 3 files were renamed.` or `Canceled after going
 through 12,603 files, before any file was checked.`, because a run that skipped every file it went
 through still went through them. The time limit's line counts them the same way, `with 6,853 of
-20,000 files gone through, 0 checked`, through `TaskRunSummary::countsMessage()`.
+20,000 files gone through, 0 checked`, through `TaskRunSummary::countsMessage()`, and a file whose
+work the limit stopped counts with the files it did not reach, because the run did not go through it.
 
 ## Terminal status
 

@@ -203,6 +203,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: tier-3 feeder shared by the extraction tasks and their attribute defaults.',
         'Tasks/Batch/Results/FileReport.php::REASON_RUN_TIME_LIMIT'
             => 'STAY: a resolution reason shared by the engine and monitor, rather than a numeric limit.',
+        'Tasks/Batch/Results/FileReport.php::REASON_RUN_TIME_LIMIT_STOPPED'
+            => 'STAY: a resolution reason shared by the engine and monitor, rather than a numeric limit.',
         'Auth/ApiTokenExpiry.php::DEFAULT'
             => 'STAY: not a tunable, and caught only because an enum names its own fallback case '
              . 'DEFAULT. It is which of the four Expires choices a mint form opens on and an '

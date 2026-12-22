@@ -4338,6 +4338,12 @@ final class SettingsRegistry
      * with `status_code` 22, "Invalid page", while it is TMDB's limit.
      */
     public const int TMDB_CHANGE_LIST_PAGE_LIMIT = 1_000;
+
+    /**
+     * The most days TMDB takes in one ask of a title's own change list, `/tv/{id}/changes`, with
+     * the end date counted out: 14 answered and 15 was refused with HTTP 422 on 2026-12-22.
+     */
+    public const int TMDB_TITLE_CHANGE_WINDOW_DAYS = 14;
     /**
      * 429 answers in one metadata provider pass, retries counted, at which Settings, Status warns
      * that the provider throttles the app although the pass finished.

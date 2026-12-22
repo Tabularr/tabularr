@@ -95,15 +95,21 @@ final class FakeMetadataProviderTitles implements MetadataProviderTitles
     public array $feedReads = [];
 
     /**
-     * @var array<string, bool|MetadataProviderFailure> keyed `kind:id:day`, the answer a title's own
-     *      change list gives for that day, false when unset
+     * @var array<string, bool|MetadataProviderFailure> the answer a title's own change list gives,
+     *      keyed `kind:id:first..last` for one window or `kind:id` for every window, false when unset
      */
     public array $dayChanges = [];
 
     /** Whether the provider keeps a change list per title, as TMDB does and TheTVDB does not. */
     public bool $keepsTitleChanges = true;
 
-    /** @var list<string> each title asked about a day, `kind:id:day` */
+    /**
+     * @var array<string, int|null> by kind, the most days one ask of a title's change list covers, or
+     *      null for a kind whose titles are fetched again with no ask, as TMDB's movies are
+     */
+    public array $askWindowDays = ['movie' => null, 'series' => 14];
+
+    /** @var list<string> each title asked about days, `kind:id:first..last` */
     public array $dayChecks = [];
 
     public ?MetadataProviderLocale $locale = null;
@@ -218,20 +224,26 @@ final class FakeMetadataProviderTitles implements MetadataProviderTitles
             : Result::successWithArray($ids, '', LogLevel::Debug);
     }
 
-    public function changedOnDay(Connection $connection, MediaKind $kind, array $providerIds, string $day, MetadataProviderPass $pass): ?array
+    public function titleChangeWindowDays(MediaKind $kind): ?int
     {
-        if (!$this->keepsTitleChanges) {
-            return null;
-        }
+        return $this->keepsTitleChanges ? $this->askWindowDays[$kind->value] ?? null : null;
+    }
+
+    public function changedBetween(Connection $connection, MediaKind $kind, array $providerIds, string $firstDay, string $lastDay, MetadataProviderPass $pass): array
+    {
         $out = [];
         foreach ($providerIds as $index => $id) {
             if ($pass->isOver()) {
                 $out[$index] = self::failure(MetadataProviderFailure::PassEnded);
                 continue;
             }
-            $key = $kind->value . ':' . $id . ':' . $day;
+            $key = $kind->value . ':' . $id . ':' . $firstDay . '..' . $lastDay;
             $this->dayChecks[] = $key;
-            $answer = $this->dayChanges[$key] ?? false;
+            // A span past the kind's window is refused, as TMDB answers 422 for 15 days.
+            $span = intdiv((int) strtotime($lastDay . ' UTC') - (int) strtotime($firstDay . ' UTC'), 86400) + 1;
+            $answer = $span > ($this->askWindowDays[$kind->value] ?? 0)
+                ? MetadataProviderFailure::BadAnswer
+                : $this->dayChanges[$key] ?? $this->dayChanges[$kind->value . ':' . $id] ?? false;
             self::recordOnPass($pass, [], $answer instanceof MetadataProviderFailure ? $answer : null);
             $out[$index] = $answer instanceof MetadataProviderFailure
                 ? self::failure($answer)

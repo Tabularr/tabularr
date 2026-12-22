@@ -291,8 +291,16 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 // CommandRunner made the Events row of a tool that cannot run, which names the tool
                 // first, so the task's wrapper of it stays in the file's log.
                 $toolRefusal = $processResult->isFailure() ? self::toolRefusal($processResult) : null;
+                $refusal = $processResult->isFailure() ? self::longNameRefusal($processResult) : null;
+                $movRefusal = $processResult->isFailure() ? MovLanguageRefusal::in($processResult) : null;
+                // Work the run limit stopped is logged at Info, as a file the limit left unreached
+                // is, because an Error would make an Events page row for a stop the limit asked for.
+                $runLimitStop = $processResult->isFailure() && $refusal === null && $movRefusal === null && $toolRefusal === null
+                    && self::stoppedAtTheRunLimit($deadline);
                 if ($reportLine !== null || $toolRefusal !== null) {
                     $processResult = $processResult->withLogLevel(LogLevel::Verbose);
+                } elseif ($runLimitStop) {
+                    $processResult = $processResult->withLogLevel(LogLevel::Info);
                 }
                 $processResult->log($this->resultHandler, __METHOD__);
                 if ($reportLine !== null) {
@@ -325,8 +333,6 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                     }
                 }
 
-                $refusal = $processResult->isFailure() ? self::longNameRefusal($processResult) : null;
-                $movRefusal = $processResult->isFailure() ? MovLanguageRefusal::in($processResult) : null;
                 if ($this->itemProtection !== null && $this->itemClaim === null) {
                     // The claim refused the change, whatever the task made of that answer.
                     $batch->setOutcome($taskRunFile, ProcessOutcome::skippedProtected($this->itemProtection->policyName));
@@ -340,6 +346,8 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 } elseif ($toolRefusal !== null) {
                     // A tool this file needs cannot run, so the file waits for it rather than fails.
                     $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(self::toolRefusalReport($toolRefusal)));
+                } elseif ($runLimitStop) {
+                    self::leaveStoppedAtTheRunLimit($taskRunFile, $batch, $deadline);
                 } elseif ($processResult->isFailure()) {
                     // The failure's message is the reason the monitor shows under the file,
                     // so a reader does not have to open the per-file log to learn it.
@@ -397,7 +405,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 $this->logger->warning('Exception processing item: ' . $e->getMessage(), LogCategory::forClass(self::class));
                 $this->handleItemException($e, $taskRunFile, $batch);
                 $stopReason = self::timeLimitStopReason($deadline);
-                if ($stopReason !== null) {
+                if (self::stoppedAtTheRunLimit($deadline)) {
+                    self::leaveStoppedAtTheRunLimit($taskRunFile, $batch, $deadline);
+                } elseif ($stopReason !== null) {
                     $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary($stopReason)));
                 }
             } finally {
@@ -873,6 +883,25 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         return $category === null
             ? Result::successWithObject($outcome, str_replace($raw, $named, $result->getMessage()), $result->getLogLevel())
             : Result::successWithObject($outcome, str_replace($raw, $named, $result->getMessage()), $result->getLogLevel())->withCategory($category);
+    }
+
+    /**
+     * Whether the run's time limit, rather than the file's, passed while the file was in work, so the
+     * file's failure is the stop the limit asked for. A file starts only while the run has time left.
+     */
+    private static function stoppedAtTheRunLimit(?TaskDeadline $deadline): bool
+    {
+        return $deadline?->reachedLimit() === TimeLimit::PerRun;
+    }
+
+    /**
+     * Leaves a file whose work the run limit stopped for the next run, which does its work from the
+     * start, as it leaves a file the limit did not reach, and records that the limit applied.
+     */
+    private static function leaveStoppedAtTheRunLimit(TaskRunFile $taskRunFile, BatchContext $batch, ?TaskDeadline $deadline): void
+    {
+        $deadline?->markRunLimitApplied();
+        $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_RUN_TIME_LIMIT_STOPPED)));
     }
 
     /** The reason a failed file names when a time limit stopped it, or null when none did. */

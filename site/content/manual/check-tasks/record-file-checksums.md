@@ -76,7 +76,7 @@ It is off, because a file whose size and modified time stayed the same may hold 
 
 ### A first run takes as long as copying the library
 
-Every byte is read once, so a run over 10 TB on a disk that reads 150 MB/s takes about 19 hours. Start it on a library at a time, or by a schedule at night with *Time Limit Per Run*. A run that stops partway loses nothing, because the next run reads only the files that have no checksum yet.
+Every byte is read once, so a run over 10 TB on a disk that reads 150 MB/s takes about 19 hours. Start it on a library at a time, or by a schedule at night with *Time Limit Per Run*. A run that stops partway loses nothing, because the next run reads only the files that have no checksum yet. A file whose read the time limit stopped says *Stopped at the time limit per run*, and the next run reads it from the start.
 
 ### A file being written is left for later
 

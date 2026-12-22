@@ -896,6 +896,58 @@ final class SubtitlesWorkflowTest extends TestCase
         self::assertNull($item->getItemDataValue('__trash_files'));
     }
 
+    /**
+     * A MOV the rewrite refuses for a language QuickTime's table lacks is left as it was, so the
+     * copies the run kept in the trash of its tracks, the extracted original and the cleaned one,
+     * are taken back, files and records both, and the Trash page lists nothing for it. Copies the
+     * file had before the pipeline began stay.
+     */
+    public function testAMovTheRewriteRefusesTakesBackTheCopiesItsTracksLeftInTheTrash(): void
+    {
+        $trashDir = $this->makeTempDir();
+        $this->config->method('getTrashDir')->willReturn($trashDir);
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->extractorFfmpeg->method('extractSubtitles')->willReturn(Result::success());
+        $this->cleanerResultAfterWrite(Result::success());
+        $this->converter->method('convertSubtitle')->willReturn(Result::success());
+        $this->rewriter->method('rewrite')->willReturn(
+            Result::invalidArgumentFailure('A MOV file cannot hold the language code "fil". Convert this video to MKV first', LogLevel::Info, MovLanguageRefusal::NotHeld),
+        );
+        file_put_contents($trashDir . '/earlier.srt', 'kept by an earlier step');
+
+        foreach (['clean', 'convert'] as $pipeline) {
+            $item = new TaskRunFile('/media/show.mov');
+            $item->addTrashFile('original_subtitle', 'earlier.srt');
+            $run = $pipeline === 'clean'
+                ? $this->workflow->extractCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.4.srt'))]), finalize: false)
+                : $this->workflow->extractConvertCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt', finalize: false);
+
+            self::assertNotNull(MovLanguageRefusal::in($run), $pipeline . ': ' . $run->getMessage());
+            self::assertSame([['role' => 'original_subtitle', 'filename' => 'earlier.srt', 'track' => null, 'original_path' => null, 'track_info' => null]], $item->getItemDataValue('__trash_files'), $pipeline);
+            self::assertSame(['earlier.srt'], array_values(array_diff(scandir($trashDir) ?: [], ['.', '..'])), $pipeline . ' leaves no copy of a track in the trash.');
+        }
+    }
+
+    /** A rewrite that writes the MOV keeps the copies, as every other run does. */
+    public function testAMovTheRewriteWritesKeepsTheCopiesInTheTrash(): void
+    {
+        $trashDir = $this->makeTempDir();
+        $this->config->method('getTrashDir')->willReturn($trashDir);
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->extractorFfmpeg->method('extractSubtitles')->willReturn(Result::success());
+        $this->cleanerResultAfterWrite(Result::success());
+        $this->rewriter->method('rewrite')->willReturn(Result::successWithString('/media/.tmp/show.abcd1234.mov'));
+
+        $item = new TaskRunFile('/media/show.mov');
+        $run = $this->workflow->extractCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.4.srt'))]), finalize: false);
+
+        self::assertTrue($run->isSuccess(), $run->getMessage());
+        $kept = $item->getItemDataValue('__trash_files');
+        self::assertIsArray($kept);
+        self::assertCount(2, $kept, 'The original and the cleaned copy.');
+        self::assertCount(2, array_diff(scandir($trashDir) ?: [], ['.', '..']));
+    }
+
     /** The trim pipeline gates in the same place. */
     public function testADryRunOfTheTrimPipelineNeverRunsTheEmbedder(): void
     {

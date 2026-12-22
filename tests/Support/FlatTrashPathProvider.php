@@ -142,6 +142,14 @@ final class FlatTrashPathProvider extends TrashPathProvider
         return basename($absolutePath);
     }
 
+    /** Deletes the copy of that name in the flat trash folder, which toTrashRelative() names by its base name. */
+    public function takeBackCopy(string $entry): bool
+    {
+        $path = rtrim(($this->trashDir)(), '/\\') . '/' . basename($entry);
+
+        return !is_file($path) || unlink($path);
+    }
+
     public function getTrashRelativePath(string $realPath): string
     {
         return basename($realPath);

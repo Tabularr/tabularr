@@ -236,11 +236,20 @@ final readonly class TvdbTitles implements MetadataProviderTitles
 
     /**
      * TheTVDB keeps no change list per title, so a day its updates cannot list in full fetches
-     * every title of that kind fetched before the day ended.
+     * again every title of that kind fetched before the day ended.
      */
-    public function changedOnDay(Connection $connection, MediaKind $kind, array $providerIds, string $day, MetadataProviderPass $pass): ?array
+    public function titleChangeWindowDays(MediaKind $kind): ?int
     {
         return null;
+    }
+
+    /** TVDB keeps no change list per title, so every title's answer is a failure. */
+    public function changedBetween(Connection $connection, MediaKind $kind, array $providerIds, string $firstDay, string $lastDay, MetadataProviderPass $pass): array
+    {
+        return array_map(
+            static fn(string $id): Result => self::failure('TVDB keeps no change list for ' . $kind->value . ' "' . $id . '".', MetadataProviderFailure::NotFound, LogLevel::Debug),
+            $providerIds,
+        );
     }
 
     /** @return Result<never> */

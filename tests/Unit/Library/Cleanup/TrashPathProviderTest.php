@@ -333,6 +333,32 @@ final class TrashPathProviderTest extends TestCase
         );
     }
 
+    /**
+     * A copy the run takes back is deleted by the entry toTrashRelative() gave it, with the empty
+     * folders it leaves below the trash, and the trash root itself stays. A copy gone already counts
+     * as taken back, and an entry that names a file outside every trash deletes nothing.
+     */
+    public function testACopyTakenBackIsDeletedWithTheFoldersItLeavesEmpty(): void
+    {
+        $trashPathProvider = $this->createTrashPathProvider('sub_cleaner');
+        $realPath = $this->seriesDir . '/Show (2020)/Season 01/Show - S01E01.mov';
+        mkdir(dirname($realPath), 0777, true);
+        file_put_contents($realPath, 'video');
+        $copy = $trashPathProvider->getTrashVariantFile($realPath, $realPath, 'ORIGINAL', TrashFolder::of('CleanEmbeddedSubtitles'));
+        self::assertTrue($copy->isSuccess(), $copy->getMessage());
+        file_put_contents($copy->getValue(), 'track');
+        $entry = $trashPathProvider->toTrashRelative($copy->getValue());
+
+        self::assertTrue($trashPathProvider->takeBackCopy($entry));
+
+        self::assertFileDoesNotExist($copy->getValue());
+        self::assertDirectoryDoesNotExist($this->trashDir . '/CleanEmbeddedSubtitles');
+        self::assertDirectoryExists($this->trashDir);
+        self::assertTrue($trashPathProvider->takeBackCopy($entry), 'A copy gone already is taken back.');
+        self::assertFalse($trashPathProvider->takeBackCopy($realPath), 'A file outside every trash is never deleted.');
+        self::assertFileExists($realPath);
+    }
+
     /** A path outside the trash root is returned untouched rather than mangled. */
     public function testToTrashRelativeLeavesAForeignPathAlone(): void
     {
@@ -540,7 +566,7 @@ final class TrashPathProviderTest extends TestCase
      */
     public function testEveryMethodThatBuildsATrashPathRequiresATaskFolder(): void
     {
-        $buildsNoPath = ['__construct', 'unavailableReason', 'decidingFolder', 'prepareFolder', 'forgetMove', 'toTrashRelative', 'getTrashRelativePath'];
+        $buildsNoPath = ['__construct', 'unavailableReason', 'decidingFolder', 'prepareFolder', 'forgetMove', 'toTrashRelative', 'getTrashRelativePath', 'takeBackCopy'];
         $classes = [TrashPathProvider::class => $buildsNoPath, \App\Library\Cleanup\TrashFileMover::class => ['__construct', 'refusalFor', 'refusalBeforeMove', 'moveToTrash', 'removeFolders', 'putBack']];
         foreach ($classes as $class => $allowed) {
             foreach ((new \ReflectionClass($class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {

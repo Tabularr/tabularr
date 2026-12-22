@@ -514,8 +514,23 @@ describe('mountShakaControls()', () => {
 
         const overlay = mountShakaControls(fakeShaka(), {}, host, video);
 
-        expect(Object.keys(overlay.config).sort()).toEqual(['addSeekBar', 'controlPanelElements', 'overflowMenuButtons']);
+        expect(Object.keys(overlay.config).sort()).toEqual(['addSeekBar', 'controlPanelElements', 'documentPictureInPicture', 'overflowMenuButtons']);
         expect(overlay.config.addSeekBar).toBe(true);
+    });
+
+    /**
+     * Shaka's Picture-in-Picture, which its `p` key and the browser's own media controls open,
+     * draws the player in a Document Picture-in-Picture window into which it copies the page's
+     * styles as two `<style>` elements with no nonce. That window keeps the page's policy, which
+     * refuses both, so Edge and Chrome logged two style-src-elem errors and drew the window's
+     * player unstyled. The video element's own Picture-in-Picture copies no style.
+     */
+    it("keeps shaka's Picture-in-Picture to the video element's own window", () => {
+        const {host, video} = mountHost();
+
+        const overlay = mountShakaControls(fakeShaka(), {}, host, video);
+
+        expect(overlay.config.documentPictureInPicture).toEqual({enabled: false});
     });
 });
 

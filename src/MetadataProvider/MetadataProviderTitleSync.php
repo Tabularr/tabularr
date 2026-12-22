@@ -324,10 +324,12 @@ class MetadataProviderTitleSync
      *
      * The feed is read from the day every held title is covered through, its oldest fetch or the
      * feed's mark. Coverage older than the registry's window refetches every title fetched before
-     * the window. A day the provider cannot list in full for one kind costs only the titles of that
-     * kind fetched before the day ended: each is asked whether it changed that day, and the ones
-     * that did, and the ones whose answer failed, are refetched, or, from a provider that keeps no
-     * change list per title, every one of them is. A day whose read failed, because no answer came or the provider answered an
+     * the window. The days the provider cannot list in full for one kind cost only the titles of
+     * that kind fetched before the last of them ended: where the provider asks titles of that kind,
+     * each is asked once over each window of such days that ended after its fetch, and the ones that
+     * changed, and the ones whose answer failed, are refetched, and where it asks none, as TMDB asks
+     * no movie because a movie's fetch costs what an ask does, every one of them is refetched once.
+     * A day whose read failed, because no answer came or the provider answered an
      * error, stays unread, so the feed is covered only through its start and the next refresh
      * reads it again. Each refresh also
      * refetches every title past the age limit, the day's slice of those nearest it, and every title
@@ -363,7 +365,7 @@ class MetadataProviderTitleSync
 
         $force = [];
         $firstUnread = null;
-        // The days a kind could not be listed in full, each with what the provider said of it.
+        // The days each kind could not be listed in full, by kind, each with what the provider said of it.
         $unlisted = [];
         for ($day = $from; $day <= $today; $day = $day->modify('+1 day')) {
             // A day's list is read in requests that call no listener until the day is read.
@@ -373,7 +375,7 @@ class MetadataProviderTitleSync
             foreach ([MediaKind::Movie, MediaKind::Series] as $kind) {
                 $changed = $this->changedTitles($context, $titles, $kind, $day->format('Y-m-d'));
                 if ($changed instanceof Result && $changed->getFailureReason() === MetadataProviderFailure::FeedDayUnlisted) {
-                    $unlisted[] = ['kind' => $kind, 'day' => $day, 'detail' => $changed->getMessage()];
+                    $unlisted[$kind->value][] = ['day' => $day->format('Y-m-d'), 'detail' => $changed->getMessage()];
                     continue;
                 }
                 if ($changed instanceof Result) {
@@ -389,13 +391,14 @@ class MetadataProviderTitleSync
                 break;
             }
         }
-        foreach ($unlisted as $gap) {
+        foreach ($unlisted as $kind => $days) {
             if ($context->pass->isOver()) {
                 break;
             }
-            $found = $this->unlistedDayTitles($context, $titles, $gap['kind'], $gap['day']->format('Y-m-d'), $gap['detail'], $force, $progress);
+            $found = $this->unlistedDaysTitles($context, $titles, MediaKind::from($kind), $days, $force, $progress);
             if ($found === null) {
-                $firstUnread = $firstUnread === null ? $gap['day'] : min($firstUnread, $gap['day']);
+                $first = new \DateTimeImmutable($days[0]['day'], new \DateTimeZone('UTC'));
+                $firstUnread = $firstUnread === null ? $first : min($firstUnread, $first);
                 continue;
             }
             foreach ($found['changed'] as $titleId) {
@@ -1416,71 +1419,147 @@ class MetadataProviderTitleSync
     }
 
     /**
-     * The titles of one kind that changed on a day the provider cannot list in full, among the
-     * titles of that kind fetched before the day ended and not fetched already, with the titles
-     * whose answer failed apart. Each is asked of its own change list for that day, one request a
-     * title, so the day costs one request a title of its own kind rather than a full fetch of every
-     * title of every kind. From a provider that keeps no change list per title, every such title is
-     * an unknown one. Null when the titles could not be read, so the day stays unread.
+     * The titles of one kind that may have changed on the days the provider cannot list in full,
+     * among the titles of that kind fetched before the last of those days ended and not fetched
+     * already, with the titles whose answer failed apart.
      *
+     * Where {@see MetadataProviderTitles::titleChangeWindowDays()} names no window for the kind,
+     * every such title is an unknown one and is fetched again once, however many such days there
+     * are. Otherwise each title is asked of its own change list over the such days that ended after
+     * its fetch, in windows of up to that many days: a window starts at the first such day left
+     * and ends at the last such day it reaches, so a gap of weeks costs a title one request a window
+     * rather than one a day. A title found changed, or whose answer failed, is asked no more. Null
+     * when the titles could not be read, so the days stay unread.
+     *
+     * @param list<array{day: string, detail: string}> $days The days of the kind, oldest first, with what the provider said of each.
      * @param array<int, bool> $force The titles the refresh fetches already, which are not asked.
      * @return array{changed: list<int>, unknown: list<int>}|null
      */
-    private function unlistedDayTitles(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, MediaKind $kind, string $day, string $detail, array $force, WorkProgressListener $progress): ?array
+    private function unlistedDaysTitles(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, MediaKind $kind, array $days, array $force, WorkProgressListener $progress): ?array
     {
-        $dayEnd = (new \DateTimeImmutable($day . ' 00:00:00', new \DateTimeZone('UTC')))->modify('+1 day')->format('Y-m-d H:i:s');
-        $held = $this->rows->providerIdsFetchedBefore($context->connectionId, $kind, $dayEnd)->log($this->resultHandler, __METHOD__);
+        $dayNames = array_column($days, 'day');
+        $lastEnd = self::dayEnd($dayNames[count($dayNames) - 1]);
+        $held = $this->rows->providerIdsFetchedBefore($context->connectionId, $kind, $lastEnd)->log($this->resultHandler, __METHOD__);
         if ($held->isFailure()) {
             return null;
         }
-        $ids = array_diff_key($held->getValue(), $force);
-        $provider = $context->connection->name;
-        $titlesAsked = $kind === MediaKind::Series ? CountFormatter::withNoun(count($ids), 'series', 'series') : CountFormatter::withNoun(count($ids), 'movie', 'movies');
-        $tooMany = $provider . ' listed too many ' . $kind->value . ' changes on ' . DateFormatter::storedDay($day) . ' to read them all';
-        // An empty list sends nothing, and says whether the provider keeps a change list per title.
-        $asks = $titles->changedOnDay($context->connection, $kind, [], $day, $context->pass) !== null;
+        $held = array_diff_key($held->getValue(), $force);
+        $window = $titles->titleChangeWindowDays($kind);
+        $series = $kind === MediaKind::Series;
+        $titlesAsked = $series ? CountFormatter::withNoun(count($held), 'series', 'series') : CountFormatter::withNoun(count($held), 'movie', 'movies');
+        $one = count($dayNames) === 1;
+        $dayText = $one
+            ? DateFormatter::storedDay($dayNames[0])
+            : DateFormatter::storedDay($dayNames[0]) . ' to ' . DateFormatter::storedDay($dayNames[count($dayNames) - 1]);
+        $tooMany = sprintf(
+            '%s listed too many %s changes on %s to read them all',
+            $context->connection->name,
+            $kind->value,
+            $one ? $dayText : count($dayNames) . ' days from ' . $dayText,
+        );
+        $ended = $one ? 'that day ended' : 'the last of those days ended';
+        $details = implode(' ', array_column($days, 'detail'));
         $this->logger->warning(
-            $asks
-                ? sprintf('%s, so Tabularr asks the %s it fetched before that day ended whether each changed that day. %s', $tooMany, $titlesAsked, $detail)
-                : sprintf('%s, so Tabularr fetches again the %s it fetched before that day ended. %s', $tooMany, $titlesAsked, $detail),
+            $window !== null
+                ? sprintf('%s, so Tabularr asks the %s it fetched before %s whether each changed %s. %s', $tooMany, $titlesAsked, $ended, $one ? 'that day' : 'in those days', $details)
+                : sprintf('%s, so Tabularr fetches again the %s it fetched before %s. %s', $tooMany, $titlesAsked, $ended, $details),
             LogCategory::forClass(self::class),
         );
-        if (!$asks) {
-            $context->stats->unlistedDayTitles += count($ids);
+        if ($window === null) {
+            $context->stats->unlistedDayTitles += count($held);
 
-            return ['changed' => [], 'unknown' => array_keys($ids)];
+            return ['changed' => [], 'unknown' => array_keys($held)];
         }
+
+        // Each title's windows, oldest first, from the first such day that ended after its fetch.
+        $windows = [];
+        foreach ($held as $titleId => $title) {
+            $windows[$titleId] = self::askWindows(array_values(array_filter($dayNames, static fn(string $day): bool => self::dayEnd($day) > $title['fetchedAt'])), $window);
+        }
+        $windows = array_filter($windows, static fn(array $asks): bool => $asks !== []);
 
         // The line leads with what the run does and its count, because the Task Dashboard's row
         // shows two lines of it, and the warning above gives the reason in the run's log.
-        $dayText = DateFormatter::storedDay($day);
-        $note = 'Checking each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' for ' . $dayText;
+        $note = 'Checking each ' . ($series ? 'series' : 'movie') . ' for ' . $dayText;
+        $total = count($windows);
         // The line says why before the first answer, because a chunk of titles takes seconds to ask.
         LineChange::before($progress);
-        self::checkLine($progress, $note, $dayText, 0, count($ids), $kind);
+        self::checkLine($progress, $note, $dayText, 0, $total, $kind);
         $changed = [];
         $unknown = [];
         $done = 0;
-        foreach (array_chunk($ids, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true) as $chunk) {
-            if ($context->pass->isOver()) {
-                break;
+        $context->stats->unlistedDayChecks += $total;
+        // A pass that ended stops at the next chunk, which every round with a title left has.
+        for ($round = 0; $windows !== []; $round++) {
+            // This round's ask of each title still undecided, grouped by its window.
+            $asks = [];
+            foreach ($windows as $titleId => $titleWindows) {
+                $asks[implode('..', $titleWindows[$round])][$titleId] = $held[$titleId]['providerId'];
             }
-            $answered = $context->pass->answeredRequests();
-            foreach ($titles->changedOnDay($context->connection, $kind, $chunk, $day, $context->pass) ?? [] as $titleId => $answer) {
-                if ($answer->isSuccess() && $answer->getValue() === true) {
-                    $changed[] = $titleId;
-                } elseif ($answer->isFailure() && $answer->getFailureReason() !== MetadataProviderFailure::PassEnded) {
-                    $unknown[] = $titleId;
+            foreach ($asks as $span => $ids) {
+                [$first, $last] = explode('..', $span);
+                foreach (array_chunk($ids, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true) as $chunk) {
+                    if ($context->pass->isOver()) {
+                        break 3;
+                    }
+                    $answered = $context->pass->answeredRequests();
+                    foreach ($titles->changedBetween($context->connection, $kind, $chunk, $first, $last, $context->pass) as $titleId => $answer) {
+                        $lastWindow = count($windows[$titleId]) === $round + 1;
+                        if ($answer->isSuccess() && $answer->getValue() === true) {
+                            $changed[] = $titleId;
+                        } elseif ($answer->isFailure() && $answer->getFailureReason() !== MetadataProviderFailure::PassEnded) {
+                            $unknown[] = $titleId;
+                        } elseif (!$lastWindow) {
+                            continue;
+                        }
+                        unset($windows[$titleId]);
+                        $done++;
+                    }
+                    $context->stats->requests += $context->pass->answeredRequests() - $answered;
+                    self::checkLine($progress, $note, $dayText, $done, $total, $kind);
                 }
             }
-            $context->stats->requests += $context->pass->answeredRequests() - $answered;
-            $context->stats->unlistedDayChecks += count($chunk);
-            $done += count($chunk);
-            self::checkLine($progress, $note, $dayText, $done, count($ids), $kind);
         }
         $context->stats->unlistedDayTitles += count($changed) + count($unknown);
 
         return ['changed' => $changed, 'unknown' => $unknown];
+    }
+
+    /**
+     * The windows a title is asked over, each its first and last day: a window starts at the first
+     * day left and ends at the last day within `$windowDays` of it.
+     *
+     * @param list<string> $days The days the title is asked about, oldest first.
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function askWindows(array $days, int $windowDays): array
+    {
+        $windows = [];
+        $first = null;
+        $last = null;
+        $reach = '';
+        foreach ($days as $day) {
+            if ($first !== null && $day <= $reach) {
+                $last = $day;
+                continue;
+            }
+            if ($first !== null && $last !== null) {
+                $windows[] = [$first, $last];
+            }
+            $first = $last = $day;
+            $reach = (new \DateTimeImmutable($day, new \DateTimeZone('UTC')))->modify('+' . ($windowDays - 1) . ' days')->format('Y-m-d');
+        }
+        if ($first !== null && $last !== null) {
+            $windows[] = [$first, $last];
+        }
+
+        return $windows;
+    }
+
+    /** The instant a UTC day, `Y-m-d`, ends, as the database stores a fetch. */
+    private static function dayEnd(string $day): string
+    {
+        return (new \DateTimeImmutable($day . ' 00:00:00', new \DateTimeZone('UTC')))->modify('+1 day')->format('Y-m-d H:i:s');
     }
 
     /**

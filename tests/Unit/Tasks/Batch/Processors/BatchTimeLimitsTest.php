@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Batch\Processors;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -70,13 +71,13 @@ final class BatchTimeLimitsTest extends TestCase
     }
 
     /** @param \Closure(TaskRunFile): Result<ProcessOutcome> $work */
-    private function task(\Closure $work, int $delay = 0): DeadlineFixtureTask
+    private function task(\Closure $work, int $delay = 0, ?ResultHandler $handler = null): DeadlineFixtureTask
     {
         $options = self::createStub(RunOptions::class);
         $options->method('getDelaySeconds')->willReturn($delay);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($options);
-        $task = new DeadlineFixtureTask($config, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
+        $task = new DeadlineFixtureTask($config, self::createStub(LoggerInterface::class), $handler ?? self::createStub(ResultHandler::class));
         $task->work = $work;
         return $task;
     }
@@ -145,8 +146,9 @@ final class BatchTimeLimitsTest extends TestCase
                 $outcome = $batch->getOutcome($file);
                 self::assertNotNull($outcome);
                 if ($file === $files[0]) {
-                    self::assertTrue($outcome->isFailed());
-                    self::assertSame('Stopped after 5 seconds, the time limit per run.', $outcome->report?->summary);
+                    self::assertTrue($outcome->isSkipped(), 'A file the run limit stopped is left for the next run, as a file it did not reach.');
+                    self::assertSame(FileReport::REASON_RUN_TIME_LIMIT_STOPPED, $outcome->report?->summary);
+                    self::assertSame('Stopped at the time limit per run', $outcome->report->summary);
                 } else {
                     self::assertTrue($outcome->isSkipped());
                     self::assertSame(FileReport::REASON_RUN_TIME_LIMIT, $outcome->report?->summary);
@@ -154,22 +156,71 @@ final class BatchTimeLimitsTest extends TestCase
             }
         }
         self::assertSame(1, $calls);
+        self::assertTrue($deadline->runLimitApplied(), 'The run is one the limit stopped.');
         $state = new ProcessState();
         $state->setTotalItems(3);
-        $state->incrementTotalFailed();
-        $state->incrementTotalSkipped();
-        $state->incrementTotalSkipped();
-        $state->incrementTotalSkippedRunTimeLimit();
-        $state->incrementTotalSkippedRunTimeLimit();
+        foreach ($files as $ignored) {
+            $state->incrementTotalSkipped();
+            $state->incrementTotalSkippedRunTimeLimit();
+        }
         $state->markRunTimeLimitReached(5);
         $summary = TaskRunSummary::fromProcessState($state);
         self::assertSame($summary->total, $summary->evaluated + $summary->failed + $summary->skipped);
-        self::assertSame(2, $summary->notReached);
+        self::assertSame(3, $summary->notReached);
         self::assertSame(JobLifecycle::Failed, $summary->terminalLifecycle());
-        self::assertSame('Stopped after 5 seconds, the time limit per run, with 1 of 3 files gone through, 0 checked.', $summary->terminalMessage());
+        self::assertSame('Stopped after 5 seconds, the time limit per run, with 0 of 3 files gone through.', $summary->terminalMessage());
         $state->reset();
         self::assertSame(0, $state->getRunTimeLimitReachedSeconds());
         self::assertSame(0, $state->getTotalSkippedRunTimeLimit());
+    }
+
+    /**
+     * A file whose work the run limit stopped is logged at Info, as a file the limit left unreached
+     * is, because an Error makes an Events page row for a stop the limit asked for. A failure with
+     * time left, a file the per-file limit stopped, and a file in work when Stop was asked keep
+     * their own level and their failed result.
+     */
+    public function testOnlyAFileTheRunLimitStoppedIsLoggedAtInfo(): void
+    {
+        $cases = [
+            'run limit' => [5, 100, null, true],
+            'time left' => [100, 100, null, false],
+            'file limit' => [100, 5, null, false],
+            'stop asked' => [100, 100, true, false],
+        ];
+        foreach ($cases as $name => [$runLimit, $fileLimit, $stop, $stoppedAtTheLimit]) {
+            $clock = new SettableMonotonicClock();
+            $stored = false;
+            $deadline = $stop === null ? new TaskDeadline($clock) : $this->deadlineOfAJob($clock, static function () use (&$stored): bool {
+                return $stored;
+            });
+            $deadline->beginBatchRun($runLimit, $fileLimit);
+            $levels = [];
+            $handler = self::createStub(ResultHandler::class);
+            $handler->method('log')->willReturnCallback(static function (Result $result) use (&$levels): void {
+                $levels[] = $result->getLogLevel();
+            });
+            $task = $this->task(static function () use ($clock, &$stored, $stop): Result {
+                $clock->advance(5);
+                $stored = $stop === true;
+
+                return Result::fileSystemFailure('Could not read the file\'s checksum')
+                    ->withCause(Result::runtimeFailure('The checksum read stopped before the end of the file', LogLevel::Notice));
+            }, handler: $handler);
+            $file = new TaskRunFile('/one.mkv');
+            $batch = new BatchContext([$file]);
+            $batch->setDeadline($deadline);
+            $deadline->stopAsked();
+
+            $task->processBatch($batch);
+
+            $outcome = $batch->getOutcome($file);
+            self::assertNotNull($outcome, $name);
+            self::assertSame([$stoppedAtTheLimit ? LogLevel::Info : LogLevel::Error], $levels, $name);
+            self::assertSame($stoppedAtTheLimit, $outcome->isSkipped(), $name);
+            self::assertSame(!$stoppedAtTheLimit, $outcome->isFailed(), $name);
+            self::assertSame($stoppedAtTheLimit, $outcome->report?->summary === FileReport::REASON_RUN_TIME_LIMIT_STOPPED, $name);
+        }
     }
 
     public function testSkippedFilesDoNotAddDelays(): void

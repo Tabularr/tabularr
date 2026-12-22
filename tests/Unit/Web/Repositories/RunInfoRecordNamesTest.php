@@ -91,6 +91,38 @@ final class RunInfoRecordNamesTest extends TestCase
         ], $names);
     }
 
+    /**
+     * A TMDB episode group the server no longer lists reads as the group's name Tabularr holds, such
+     * as "TMDB Story Arcs", though Tabularr keeps a read of the series on that server, because the
+     * kept read names only the orders it lists. A series that is gone, and a group Tabularr holds no
+     * name of, read by their kind.
+     */
+    public function testAGroupTheKeptReadNoLongerListsReadsAsItsStoredName(): void
+    {
+        self::assertSucceeded($this->kept->keep(3, 13, new KeptOrderRead('server', 1, [self::show('The Movie Database (Sagas)')], [])));
+        self::assertSucceeded($this->kept->keep(3, 14, new KeptOrderRead('server', 1, [self::show('The Movie Database (Sagas)')], [])));
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'tmdb', 'TMDB', 'themoviedb')"), $this->db->lastErrorMsg());
+        self::assertTrue($this->db->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, members_json, fetched_at, created_at, updated_at)
+            VALUES (13, 1, 'themoviedb', 'alternate', '638e16530e64af00deabedd4', 'Story Arcs', '[]', '[]', 'now', 'now', 'now')"), $this->db->lastErrorMsg());
+
+        $names = $this->names->of(self::schema(SetEpisodeOrderSystemTask::class), [
+            SetEpisodeOrderSystemTask::OPTION_CONNECTION => ['3'],
+            SetEpisodeOrderSystemTask::OPTION_SERIES     => [
+                '99=order:tmdbGroup-638e16530e64af00deabedd4',
+                '13=order:tmdbGroup-638e16530e64af00deabedd4',
+                '14=order:tmdbGroup-aaaaaaaaaaaaaaaaaaaaaaaa',
+                '13=order:tmdbGroup-5b29e5d40e0a265fed0027dd',
+            ],
+        ]);
+
+        self::assertSame([SetEpisodeOrderSystemTask::OPTION_SERIES => [
+            'Removed Record: TMDB Episode Group',
+            'Naruto: TMDB Story Arcs',
+            'Hamtaro: TMDB Episode Group',
+            'Naruto: The Movie Database (Sagas)',
+        ]], $names);
+    }
+
     /** A title option of another task, and a file option, read the same way. */
     public function testTitlesAndFilesReadByTheirNames(): void
     {

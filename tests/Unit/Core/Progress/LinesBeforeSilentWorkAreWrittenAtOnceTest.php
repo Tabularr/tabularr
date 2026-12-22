@@ -59,7 +59,7 @@ final class LinesBeforeSilentWorkAreWrittenAtOnceTest extends TestCase
             ['src/Library/Scanner/LibraryScanner.php', "->note('rechecking every NFO file');"],
             ['src/MetadataProvider/MetadataProviderTitleSync.php', "->note('reading the list of changes for '"],
             ['src/MetadataProvider/MetadataProviderTitleSync.php', "->note('fetching the titles that changed and the titles due to be fetched again');"],
-            ['src/MetadataProvider/MetadataProviderTitleSync.php', "self::checkLine(\$progress, \$note, \$dayText, 0, count(\$ids), \$kind);"],
+            ['src/MetadataProvider/MetadataProviderTitleSync.php', "self::checkLine(\$progress, \$note, \$dayText, 0, \$total, \$kind);"],
             ['src/Connections/Plex/Services/PlexSyncService.php', "(\$ctx->sectionTitle, 'counting the episodes of each show')"],
             ['src/Connections/Plex/Services/PlexSyncService.php', "->note('reading full metadata for matched titles');"],
             ['src/Connections/Plex/Services/PlexSyncService.php', "->note('reading full metadata for matched episodes');"],

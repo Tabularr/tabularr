@@ -345,17 +345,31 @@ titles in the reference library on 2026-11-17.
   TMDB refuses with `status_code` 22, is a day TMDB cannot list in full, which TMDB's movie list
   for 2026-12-20 was, with 1,704 pages. TMDB has raised its limit before, so the setting's
   docblock says how to check it, and it is the one value to change when TMDB raises it again.
-- A day a provider cannot list in full for one kind costs only the titles of that kind fetched
-  before the day ended and not fetched already by the refresh. TMDB asks each of them about the
-  day at its own change list, `/movie/{id}/changes` or `/tv/{id}/changes`, one request a title, and
-  fetches in full only the titles that changed that day and the titles whose answer failed. A
-  title's list counts its end date out, unlike a day's list, so the title is asked from the day to
-  the next day: on 2026-12-22 four movies TMDB's list of 2026-12-21 named answered no change with
-  that day as both ends, and their changes of that day from 2026-12-21 to 2026-12-22. A series'
-  list names the changes of its seasons and episodes too.
-  TheTVDB keeps no change list per title, so a day its updates cannot list in full fetches every
-  title of that kind fetched before the day ended, and no title of the other kind. The run's line
-  leads with what it does and its count, "Checking 0 of 43 movies for Dec 20, 2026",
+- The days a provider cannot list in full for one kind cost only the titles of that kind fetched
+  before the last of those days ended and not fetched already by the refresh, and each such title
+  costs one request a window however many such days the gap holds.
+  `MetadataProviderTitles::titleChangeWindowDays()` says whether the provider asks a title of that
+  kind first. TMDB fetches each such movie again once, with no ask, because a movie's fetch is one
+  request with everything appended (`TmdbTitleMapper::appendsFor()`), as an ask is. TMDB asks each
+  such series at its own change list, `/tv/{id}/changes`, once over each window of up to 14 days of
+  such days that ended after the series' fetch, and fetches in full only the series that changed
+  and the series whose answer failed, because a series' fetch is that request, one more for each 20
+  seasons (`TmdbEpisodeMapper::SEASON_APPEND_CAP`), and one for each episode group it reads. A
+  window starts at the first such day left and ends at the last such day within 14 days of it, and
+  a series found changed, or whose answer failed, is asked no more. A title's list counts its end
+  date out, unlike a day's list, so a window is asked to the day after its last day: on 2026-12-22
+  four movies TMDB's list of 2026-12-21 named answered no change with that day as both ends, and
+  their changes of that day from 2026-12-21 to 2026-12-22. TMDB takes 14 days, end counted out, and
+  refuses 15 with HTTP 422, and over 14 days six series answered the same days as asked day by day
+  (2026-12-22). A series' list names the changes of its seasons and episodes too. On a guest with
+  28 movies and 20 series and the page limit set to 15, so that nine days of each kind could not be
+  listed, a refresh sent 169 requests in 11 s, where asking each title each day had sent 280 in
+  18 s, and a movie fetched again cost 51.6 ms against 48.0 ms for an ask, with no stored row
+  changed besides its times.
+  TheTVDB keeps no change list per title, so the days its updates cannot list in full fetch every
+  title of that kind fetched before the last of them ended, and no title of the other kind. The run's line
+  leads with what it does and its count, "Checking 0 of 43 series for Dec 20, 2026", or "Checking
+  0 of 43 series for Dec 13, 2026 to Dec 21, 2026" over several days,
   because the Task Dashboard's row shows two lines of it, and the task log keeps one warning that
   says why, with the day's pages and the titles it asks, the day named in one form. The line that
   reads a day's list, the line that says the run checks titles, and the line that says it fetches
