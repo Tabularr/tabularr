@@ -74,6 +74,30 @@ final class ReplacedFileKeepsItsLineAtTheScansEndTest extends EpisodeLibraryTest
         self::assertNotSame($otherLine, $this->item('Goedam - S01E02 - B.mkv'), 'A second copy beside a file outside the scan that stays starts a line of its own.');
     }
 
+    /**
+     * A new file the scan holds until its last piece is written only where it still is then: one that was
+     * deleted while a later piece was read gets no row, so the library never lists a file the disk does
+     * not hold, and the file beside it that stays is untouched.
+     */
+    public function testAHeldFileThatIsGoneBeforeTheLastPieceGetsNoRow(): void
+    {
+        $this->write($this->season('Season 1') . '/Goedam - S01E01 - A.mkv', str_repeat('a', 4000));
+        $this->write($this->season('Season 01') . '/Goedam - S01E09 - A.mkv', str_repeat('b', 4100));
+        $this->scanFolders([$this->series]);
+
+        $held = $this->write($this->season('Season 01') . '/Goedam - S01E02 - A.mkv', str_repeat('c', 4200));
+        $snapshots = $this->container()->get(LiveFileSnapshotRepository::class);
+        self::assertInstanceOf(LiveFileSnapshotRepository::class, $snapshots);
+        self::assertTrue(property_exists($snapshots, 'atTheLaterPiece'));
+        $snapshots->atTheLaterPiece = static function () use ($held): void {
+            self::assertTrue(unlink($held));
+        };
+        $this->scanFolders([$this->series]);
+
+        self::assertSame(0, $this->number("SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL AND filename = 'Goedam - S01E02 - A.mkv'"), 'The held file the disk no longer holds gets no row.');
+        self::assertSame(1, $this->number("SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL AND filename = 'Goedam - S01E09 - A.mkv'"));
+    }
+
     /** @param list<string> $folders */
     private function scanFolders(array $folders): void
     {
@@ -96,6 +120,9 @@ final class ReplacedFileKeepsItsLineAtTheScansEndTest extends EpisodeLibraryTest
                 /** @var list<int> How many rows of the new version the database held each time the walk read `Season 1`. */
                 public array $newVersionRowsAtTheLaterPiece = [];
 
+                /** What happens on the disk as the walk reads `Season 1`, once. */
+                public ?\Closure $atTheLaterPiece = null;
+
                 public function __construct(private readonly MainDatabase $main, LoggerInterface $logger, SqliteRunnerFactory $runners, private readonly string $series, private readonly string $title)
                 {
                     parent::__construct($main, $logger, $runners);
@@ -116,6 +143,11 @@ final class ReplacedFileKeepsItsLineAtTheScansEndTest extends EpisodeLibraryTest
                 public function getLiveFileSnapshotForScope(array $directories, array $files): LiveFileSnapshot
                 {
                     if ($directories === [$this->title . '/Season 1']) {
+                        $then = $this->atTheLaterPiece;
+                        $this->atTheLaterPiece = null;
+                        if ($then !== null) {
+                            $then();
+                        }
                         $this->newVersionRowsAtTheLaterPiece[] = RowCast::int($this->main->getDb()->querySingle("SELECT COUNT(*) FROM media_files WHERE filename = 'Goedam - S01E01 - 1080p.mkv'"));
                     }
 
