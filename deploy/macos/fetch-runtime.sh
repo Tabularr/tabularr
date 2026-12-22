@@ -94,8 +94,10 @@ trap 'rm -f "$PART"' EXIT
 SAID=""
 for url in "${URLS[@]}"; do
     log "downloading $url"
-    if ! curl -fsSL --retry 3 -o "$PART" "$url"; then
-        answer="$url could not be read"
+    # curl's last line on stderr is its reason, such as a 404 or a name that does not resolve, which the
+    # error repeats, because "could not be read" alone does not say which of them to put right.
+    if ! reason="$(curl -fsSL --retry 3 -o "$PART" "$url" 2>&1 | tail -n 1)"; then
+        answer="$url could not be read: ${reason:-curl gave no reason}"
     else
         actual="$(digest "$PART")"
         if [ "$actual" = "$EXPECTED" ]; then
