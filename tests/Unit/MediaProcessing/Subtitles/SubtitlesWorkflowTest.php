@@ -922,7 +922,7 @@ final class SubtitlesWorkflowTest extends TestCase
             $item->addTrashFile('original_subtitle', 'earlier.srt');
             $run = $pipeline === 'clean'
                 ? $this->workflow->extractCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.4.srt'))]), finalize: false)
-                : $this->workflow->extractConvertCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt', finalize: false);
+                : $this->workflow->extractConvertCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt', finalize: false);
 
             self::assertNotNull(MovLanguageRefusal::in($run), $pipeline . ': ' . $run->getMessage());
             self::assertSame([['role' => 'original_subtitle', 'filename' => 'earlier.srt', 'track' => null, 'original_path' => null, 'track_info' => null]], $item->getItemDataValue('__trash_files'), $pipeline);
@@ -974,7 +974,7 @@ final class SubtitlesWorkflowTest extends TestCase
         }
 
         self::assertSame($ending !== 'the rewrite changes nothing', $run->isFailure());
-        self::assertSame(str_contains($ending, 'throws'), $run->getMessage() === 'Thrown: The step stopped.');
+        self::assertSame(str_contains($ending, 'throws'), $run->getMessage() === 'Thrown: The step stopped.', $run->getMessage());
         $this->assertOnlyTheEarlierCopyIsLeft($item, $trashDir);
     }
 
@@ -1135,7 +1135,7 @@ final class SubtitlesWorkflowTest extends TestCase
         });
         return match ($pipeline) {
             'clean' => $this->workflow->extractCleanEmbed($item, $tracks),
-            'convert' => $this->workflow->extractConvertCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt'),
+            'convert' => $this->workflow->extractConvertCleanEmbed($item, new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt'),
             'fix' => $this->workflow->extractFixEmbed($item, $tracks, null, static function () use ($keep): Result {
                 $keep();
 
@@ -2036,7 +2036,17 @@ hello
 
         /** @var SubtitleFile&MockObject $file */
         $file = self::createStub(SubtitleFile::class);
-        $file->method('getRealPath')->willReturn($realFile);
+        // A conversion writes the track under its new ending, which the file then goes by, so the copies
+        // before and after it have names of their own, as in a real run.
+        $file->method('getRealPath')->willReturnCallback(static function () use (&$realFile): string {
+            return $realFile;
+        });
+        $file->method('updateFilePath')->willReturnCallback(static function (string $path) use (&$realFile): void {
+            if (!is_file($path)) {
+                copy($realFile, $path);
+            }
+            $realFile = $path;
+        });
         $file->method('getExtension')->willReturn('srt');
         $file->method('getBaseName')->willReturn('show.en.srt');
         $file->method('isModified')->willReturn($modified);
