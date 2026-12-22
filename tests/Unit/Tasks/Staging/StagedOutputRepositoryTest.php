@@ -189,6 +189,10 @@ final class StagedOutputRepositoryTest extends TestCase
 
         self::assertSame([TaskKeys::of(ConvertToMkv::class)], $repository->taskKeysWaitingAt('/tv/source.mkv')->getValue());
         self::assertSame([], $repository->taskKeysWaitingAt('/tv/other.mkv')->getValue());
+        self::assertTrue($repository->mayWaitAt('/tv/source.mkv', TaskKeys::of(ConvertToMkv::class)));
+        self::assertTrue($repository->mayWaitAt('/tv/source.mkv', ''), 'A run whose row is gone names no task, so any waiting output counts.');
+        self::assertFalse($repository->mayWaitAt('/tv/source.mkv', 'another'));
+        self::assertFalse($repository->mayWaitAt('/tv/other.mkv', ''));
     }
 
     /** A run finds its own task's rows at a path, whichever file row each waits for, and no other task's. */

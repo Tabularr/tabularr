@@ -359,6 +359,82 @@ final class TrashPathProviderTest extends TestCase
         self::assertFileExists($realPath);
     }
 
+    /**
+     * A trash whose drive is away holds a copy nobody can see, which is not a copy that is gone, so
+     * it is not taken back and its record stays for the day the drive is back.
+     */
+    public function testACopyInATrashThatDoesNotAnswerIsNotTakenBack(): void
+    {
+        $trashPathProvider = $this->createTrashPathProvider('sub_cleaner');
+        $entry = 'CleanEmbeddedSubtitles/Show (2020)/Show.ORIGINAL.srt.trashed';
+        rename($this->trashDir, $this->trashDir . '-away');
+
+        self::assertFalse($trashPathProvider->takeBackCopy($entry));
+
+        rename($this->trashDir . '-away', $this->trashDir);
+        self::assertTrue($trashPathProvider->takeBackCopy($entry), 'The trash answers and holds no such copy, as after a person deleted or restored it.');
+    }
+
+    /** An entry that climbs out of the trash, or names a link, deletes nothing, whatever it leads to. */
+    public function testAnEntryThatLeavesTheTrashOrNamesALinkDeletesNothing(): void
+    {
+        $trashPathProvider = $this->createTrashPathProvider('sub_cleaner');
+        mkdir($this->trashDir . '/CleanEmbeddedSubtitles', 0777, true);
+        $outside = dirname($this->trashDir) . '/kept-outside.srt';
+        file_put_contents($outside, 'a library file');
+
+        foreach (['CleanEmbeddedSubtitles/../../kept-outside.srt', $this->trashDir . '/../kept-outside.srt', $outside, 'kept-outside.srt', ''] as $entry) {
+            self::assertFalse($trashPathProvider->takeBackCopy($entry), $entry);
+        }
+        $link = $this->trashDir . '/CleanEmbeddedSubtitles/link.srt.trashed';
+        if (@symlink($outside, $link)) {
+            self::assertFalse($trashPathProvider->takeBackCopy('CleanEmbeddedSubtitles/link.srt.trashed'));
+            self::assertTrue(is_link($link), 'The link is a person\'s, so it stays too.');
+            unlink($link);
+        }
+
+        self::assertFileExists($outside);
+        unlink($outside);
+    }
+
+    /** A copy the disk will not delete is still in the trash, so it is not taken back. */
+    public function testACopyTheDiskWillNotDeleteIsNotTakenBack(): void
+    {
+        $trashPathProvider = $this->createTrashPathProvider('sub_cleaner');
+        $folder = $this->trashDir . '/CleanEmbeddedSubtitles';
+        mkdir($folder, 0777, true);
+        $copy = $folder . '/Show.ORIGINAL.srt.trashed';
+        file_put_contents($copy, 'track');
+        $windows = PHP_OS_FAMILY === 'Windows';
+        // Windows refuses to delete a read-only file, and Linux a file in a folder it cannot write.
+        chmod($windows ? $copy : $folder, $windows ? 0444 : 0555);
+
+        try {
+            if (!$windows && is_writable($folder)) {
+                self::markTestSkipped('The user running the tests may write any folder.');
+            }
+            self::assertFalse($trashPathProvider->takeBackCopy('CleanEmbeddedSubtitles/Show.ORIGINAL.srt.trashed'));
+            self::assertFileExists($copy);
+        } finally {
+            chmod($windows ? $copy : $folder, 0777);
+        }
+    }
+
+    /** Only the folders a copy leaves empty go, so a folder that holds another file stays with it. */
+    public function testAFolderThatHoldsAnotherFileStaysWhenACopyIsTakenBack(): void
+    {
+        $trashPathProvider = $this->createTrashPathProvider('sub_cleaner');
+        $title = $this->trashDir . '/CleanEmbeddedSubtitles/Show (2020)';
+        mkdir($title . '/Season 01', 0777, true);
+        file_put_contents($title . '/Season 01/a.ORIGINAL.srt.trashed', 'track');
+        file_put_contents($title . '/other.srt.trashed', 'another run\'s');
+
+        self::assertTrue($trashPathProvider->takeBackCopy('CleanEmbeddedSubtitles/Show (2020)/Season 01/a.ORIGINAL.srt.trashed'));
+
+        self::assertDirectoryDoesNotExist($title . '/Season 01');
+        self::assertFileExists($title . '/other.srt.trashed');
+    }
+
     /** A path outside the trash root is returned untouched rather than mangled. */
     public function testToTrashRelativeLeavesAForeignPathAlone(): void
     {

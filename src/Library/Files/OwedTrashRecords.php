@@ -37,7 +37,9 @@ class OwedTrashRecords implements TrashMoveRecords
         . "json_extract(o.detail, '$.anchor_path') AS anchor_path, json_extract(o.detail, '$.role') AS role, o.subject_id AS media_file_id, "
         . "json_extract(o.detail, '$.original_path') AS original_path, json_extract(o.detail, '$.held_title_path') AS held_title_path, "
         . "CAST(o.source AS INTEGER) AS job_id, json_extract(o.detail, '$.task_key') AS task_key, json_extract(o.detail, '$.owner_pid') AS owner_pid, "
-        . "json_extract(o.detail, '$.owner_start') AS owner_start, o.written_at AS created_at";
+        . "json_extract(o.detail, '$.owner_start') AS owner_start, o.written_at AS created_at, "
+        . "json_extract(o.detail, '$.video_size') AS video_size, json_extract(o.detail, '$.video_mtime') AS video_mtime, "
+        . "json_extract(o.detail, '$.video_identity') AS video_identity, json_extract(o.detail, '$.video_edges') AS video_edges";
 
     /** The rows of the trash records with the status and task of each one's run, `j`. */
     private const string FROM_O = "FROM scan_owed_work_items o
@@ -80,6 +82,7 @@ class OwedTrashRecords implements TrashMoveRecords
     {
         [$pid, $start] = $this->owner();
         $hint ??= new TrashRecordHint();
+        $video = $hint->videoBefore;
         $jobId = $hint->jobId > 0 ? $hint->jobId : max(0, (int) getenv('TASK_JOB_ID'));
 
         // The record is on disk before the file moves, so a power cut after the move finds it.
@@ -87,7 +90,8 @@ class OwedTrashRecords implements TrashMoveRecords
             "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
              VALUES (:reason, :job, :file, :trash,
                      json_object('source_path', :source, 'anchor_path', :anchor, 'role', :role, 'original_path', :original,
-                                 'held_title_path', :held, 'task_key', :task, 'owner_pid', :pid, 'owner_start', :start),
+                                 'held_title_path', :held, 'task_key', :task, 'owner_pid', :pid, 'owner_start', :start,
+                                 'video_size', :video_size, 'video_mtime', :video_mtime, 'video_identity', :video_identity, 'video_edges', :video_edges),
                      :created, :seq)
              ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET detail = excluded.detail, written_at = excluded.written_at, written_seq = excluded.written_seq
              RETURNING id",
@@ -105,6 +109,10 @@ class OwedTrashRecords implements TrashMoveRecords
                 ':task'     => [$hint->taskKey, SQLITE3_TEXT],
                 ':pid'      => [$pid, SQLITE3_INTEGER],
                 ':start'    => [$start, SQLITE3_TEXT],
+                ':video_size'     => [$video?->size, $video === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':video_mtime'    => [$video?->mtime, $video === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':video_identity' => [$video?->identity, $video?->identity === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':video_edges'    => [$video?->edges, $video?->edges === null ? SQLITE3_NULL : SQLITE3_TEXT],
                 ':created'  => [DbClock::now(), SQLITE3_TEXT],
             ],
             'owe trash record',
@@ -279,6 +287,37 @@ class OwedTrashRecords implements TrashMoveRecords
                " . self::FROM_O . ' AND o.subject_id = :file ORDER BY o.id',
             [':file' => [$mediaFileId, SQLITE3_INTEGER]],
             'owed trash records of a file',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+
+        return Result::successWithArray(
+            array_map(static fn(array $row): OwedTrashRecord => OwedTrashRecord::fromRow($row), $fetched->getValue()),
+            '',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The rows of the run `$jobId` for the file at `$path` that it moved aside so another could take
+     * its name, oldest first, as {@see after()} gives them.
+     *
+     * @return Result<list<OwedTrashRecord>>
+     */
+    public function setAsideAt(string $path, int $jobId): Result
+    {
+        $fetched = $this->runner->fetchAll(
+            'SELECT ' . self::COLUMNS_OF_O . ", j.status AS run_status, COALESCE(j.task_key, '') AS run_task_key
+               " . self::FROM_O . " AND o.source = :job AND json_extract(o.detail, '$.source_path') = :path
+                AND json_extract(o.detail, '$.role') = :role ORDER BY o.id",
+            [
+                ':job'  => [(string) $jobId, SQLITE3_TEXT],
+                ':path' => [PathNormalizer::normalize($path), SQLITE3_TEXT],
+                ':role' => [TrashCopyRole::REPLACED, SQLITE3_TEXT],
+            ],
+            'owed trash records of a file moved aside',
             LogCategory::forClass(self::class),
         );
         if ($fetched->isFailure()) {

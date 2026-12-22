@@ -257,7 +257,8 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $taskRunFile = $this->taskRunFile('C:/media/show/file.mkv');
         $held = null;
         $this->subtitlesWorkflow->expects($this->once())->method('finalize')
-            ->willReturnCallback(static function (TaskRunFile $file) use (&$held): Result {
+            ->willReturnCallback(static function (TaskRunFile $file, SubtitleTrackCollection $tracks, string $temp, ?int $copiesBefore) use (&$held): Result {
+                self::assertSame(0, $copiesBefore, 'An install that fails takes back the copies of the tracks the clean kept.');
                 $held = $file->holdsOutput();
 
                 return Result::success();

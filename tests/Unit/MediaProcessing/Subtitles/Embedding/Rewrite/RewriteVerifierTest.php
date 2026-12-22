@@ -186,6 +186,26 @@ final class RewriteVerifierTest extends TestCase
         $this->assertStringContainsString('track 0 has language eng where the plan has und', $result->getMessage());
     }
 
+    /**
+     * A track the plan gives another language is written with it, so one planned as English and
+     * written with no language fails, and so does one planned as `und` and written as English.
+     */
+    public function testAnMp4TrackWrittenWithoutItsPlannedLanguageFails(): void
+    {
+        $before = F::json('mp4-mov-text.before');
+        $after = F::json('mp4-mov-text.after');
+        $english = [TrackRewrite::atSubtitleOrdinal(0)->withContent('/tmp/new.srt')->withProperties(new TrackProperties(language: 'eng'))];
+        $und = [TrackRewrite::atSubtitleOrdinal(0)->withContent('/tmp/new.srt')->withProperties(new TrackProperties(language: 'und'))];
+
+        $lost = $this->verifyLayouts(F::parse(F::withStream($before, 1, 'tags', 'language', 'ger'), ffprobe: true), $english, F::parse(F::withStream($after, 1, 'tags', 'language', null), ffprobe: true));
+        $gained = $this->verifyLayouts(F::parse(F::withStream($before, 1, 'tags', 'language', 'ger'), ffprobe: true), $und, F::parse(F::withStream($after, 1, 'tags', 'language', 'eng'), ffprobe: true));
+
+        $this->assertTrue($lost->isFailure());
+        $this->assertStringContainsString('track 1 has language', $lost->getMessage());
+        $this->assertTrue($gained->isFailure());
+        $this->assertStringContainsString('track 1 has language eng where the plan has und', $gained->getMessage());
+    }
+
     /** In Matroska a track with no language is English, so a lost `und` still fails there. */
     public function testAMatroskaTrackThatLostItsUndStillFails(): void
     {

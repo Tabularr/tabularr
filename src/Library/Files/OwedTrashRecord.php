@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Files;
 
+use App\Core\Files\FileStamp;
 use App\Core\Utils\RowCast;
 
 /**
@@ -14,7 +15,8 @@ use App\Core\Utils\RowCast;
  * to, which differs for a backup of an extracted track. The process that moves the file is
  * named by its id and start mark, with the run it worked for when there is one.
  * `$runStatus` and `$runTaskKey` are that run's, read with the row, and null and '' when it is
- * gone.
+ * gone. `$videoBefore` is the video at `$anchorPath` before the change the copy was kept for, as
+ * {@see TrashRecordHint} says, or null for every other copy.
  */
 final readonly class OwedTrashRecord
 {
@@ -34,6 +36,7 @@ final readonly class OwedTrashRecord
         public string  $createdAt,
         public ?string $runStatus = null,
         public string  $runTaskKey = '',
+        public ?FileStamp $videoBefore = null,
     ) {}
 
     /** @param array<string, mixed> $row */
@@ -55,6 +58,12 @@ final readonly class OwedTrashRecord
             RowCast::string($row['created_at'] ?? ''),
             RowCast::nullableString($row['run_status'] ?? null),
             RowCast::string($row['run_task_key'] ?? ''),
+            isset($row['video_size'], $row['video_mtime']) ? new FileStamp(
+                RowCast::int($row['video_size']),
+                RowCast::int($row['video_mtime']),
+                RowCast::nullableInt($row['video_identity'] ?? null),
+                RowCast::nullableString($row['video_edges'] ?? null),
+            ) : null,
         );
     }
 }

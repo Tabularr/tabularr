@@ -50,7 +50,7 @@ final class OwedTrashMovesOfFileRecorder implements OwedTrashMovesOfFile, Trashe
         $now = time();
         foreach ($found->getValue() as $record) {
             if ($owners->isOver($record, $now) && !isset($held->getValue()[PathNormalizer::onDiskKey($record->trashPath)])) {
-                $this->settler->settle($record, $record->runTaskKey)->log($this->resultHandler, __METHOD__);
+                $this->settler->settle($record, $record->runTaskKey, $record->videoBefore !== null && $this->stagedOutputs->mayWaitAt($record->anchorPath, $record->runTaskKey))->log($this->resultHandler, __METHOD__);
             }
         }
     }

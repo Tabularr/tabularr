@@ -243,6 +243,18 @@ class StagedOutputRepository implements HeldOutputTemps
     }
 
     /**
+     * Whether an output of the task waits in place of the file at `$path`, or of any task when
+     * `$taskKey` is ''. A read that fails answers true, so a caller that deletes what a waiting
+     * output needs deletes nothing.
+     */
+    public function mayWaitAt(string $path, string $taskKey): bool
+    {
+        $keys = $this->taskKeysWaitingAt($path);
+
+        return $keys->isFailure() || ($taskKey === '' ? $keys->getValue() !== [] : in_array($taskKey, $keys->getValue(), true));
+    }
+
+    /**
      * Whether an output of this task waits for any file, which the unique key on the task and
      * the file answers without reading the table.
      *

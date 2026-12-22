@@ -516,13 +516,14 @@ class TaskRunFile
     }
 
     /**
-     * Takes back the copies this run kept in the trash for the file after the first `$kept`, as
-     * a step that kept them and then left the file as it was does. A copy `$takeBack` cannot take
-     * back keeps its record, so the Trash page still lists the file that stays.
+     * Takes back the copies of the file's tracks this run kept in the trash after the first `$kept`,
+     * as a step that kept them and then left the file as it was does. A copy of the file itself
+     * names no track and is never taken back, and a copy `$takeBack` cannot take back keeps its
+     * record, so the Trash page still lists the file that stays.
      *
      * @param \Closure(string): bool $takeBack Takes back the copy an entry's `filename` names.
      */
-    public function takeBackTrashFiles(int $kept, \Closure $takeBack): void
+    public function takeBackTrackCopies(int $kept, \Closure $takeBack): void
     {
         $existing = $this->itemData['__trash_files'] ?? [];
         if (!is_array($existing) || count($existing) <= $kept) {
@@ -530,7 +531,7 @@ class TaskRunFile
         }
         $left = array_slice($existing, 0, $kept);
         foreach (array_slice($existing, $kept) as $entry) {
-            if (!is_array($entry) || !is_string($entry['filename'] ?? null) || !$takeBack($entry['filename'])) {
+            if (!is_array($entry) || !isset($entry['track']) || !is_string($entry['filename'] ?? null) || !$takeBack($entry['filename'])) {
                 $left[] = $entry;
             }
         }
