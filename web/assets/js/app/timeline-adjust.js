@@ -540,14 +540,24 @@ function controlsHtml(data) {
 }
 
 /**
- * The playhead on a strip, where the preview is, hidden while it is outside the strip.
+ * The playhead on a strip, where the preview is, hidden while it is outside the strip. Its handle
+ * below the strip is a slider of its own, apart from the cut's handle above it, which a person drags
+ * or steps with the keys.
  * @param {number} from
  * @param {number} to
  * @returns {string}
  */
 function playheadHtml(from, to) {
     const outside = dialog.playhead < from || dialog.playhead > to;
-    return `<span class="tla-playhead" aria-hidden="true" style="left: ${share(dialog.playhead, from, to)}"${outside ? " hidden" : ""}></span>`;
+    const duration = dialog.data?.duration ?? 0;
+    return `<span class="tla-playhead" style="left: ${share(dialog.playhead, from, to)}"${outside ? " hidden" : ""}>`
+        + `<span class="tla-playhead-grip" role="slider" tabindex="0" aria-label="Playhead" aria-valuemin="0" aria-valuemax="${duration}"`
+        + ` aria-valuenow="${dialog.playhead}" aria-valuetext="${escapeHtml(at(dialog.playhead))}" data-tooltip="${escapeHtml(playheadTooltip())}"></span></span>`;
+}
+
+/** @returns {string} the tooltip of the playhead's handle, with where it is and the keys it takes */
+function playheadTooltip() {
+    return `Playhead at ${at(dialog.playhead)}. Drag it, or move it with the arrow keys by a frame, with Shift by a second, and with Page Up and Page Down by five seconds.`;
 }
 
 /**
@@ -816,6 +826,12 @@ function placePlayhead() {
         const to = Number(strip.dataset.to);
         line.style.left = share(dialog.playhead, from, to);
         line.hidden = dialog.playhead < from || dialog.playhead > to;
+        const grip = line.querySelector(".tla-playhead-grip");
+        if (grip instanceof HTMLElement) {
+            grip.setAttribute("aria-valuenow", String(dialog.playhead));
+            grip.setAttribute("aria-valuetext", at(dialog.playhead));
+            grip.dataset.tooltip = playheadTooltip();
+        }
     });
 }
 
@@ -856,7 +872,7 @@ function clickStrip(event) {
         return;
     }
     const strip = target.closest("[data-tla-strip]");
-    if (!(strip instanceof HTMLElement) || target.closest("button, .tla-marker") !== null) {
+    if (!(strip instanceof HTMLElement) || target.closest("button, .tla-marker, .tla-playhead-grip") !== null) {
         return;
     }
     const from = Number(strip.dataset.from);
@@ -917,7 +933,8 @@ function changed(event) {
  */
 function stepWithKeys(event) {
     const marker = event.target;
-    if (!(marker instanceof HTMLElement) || !marker.classList.contains("tla-marker")) {
+    const isGrip = marker instanceof HTMLElement && marker.classList.contains("tla-playhead-grip");
+    if (!(marker instanceof HTMLElement) || (!marker.classList.contains("tla-marker") && !isGrip)) {
         return;
     }
     const steps = {ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1, PageDown: -5, PageUp: 5};
@@ -926,8 +943,13 @@ function stepWithKeys(event) {
         return;
     }
     event.preventDefault();
-    const index = Number(marker.dataset.index);
     const size = event.key.startsWith("Page") ? 1 : (event.shiftKey ? 1 : dialog.frame);
+    if (isGrip) {
+        // The playhead's handle stays where it is through the step, so it keeps the focus.
+        stepPlayhead(Math.round(step * size * 1000) / 1000);
+        return;
+    }
+    const index = Number(marker.dataset.index);
     moveCut(index, dialog.cuts[index] + step * size);
     document.querySelector(`#timeline-adjust-modal .tla-marker[data-index="${dialog.selected}"]`)?.focus();
 }
@@ -938,6 +960,10 @@ function stepWithKeys(event) {
  */
 function startDrag(event) {
     const marker = event.target;
+    if (marker instanceof HTMLElement && marker.classList.contains("tla-playhead-grip")) {
+        dragPlayhead(event, marker);
+        return;
+    }
     if (!(marker instanceof HTMLElement) || !marker.classList.contains("tla-marker")) {
         return;
     }
@@ -972,6 +998,43 @@ function startDrag(event) {
         }, 0);
         moveCut(index, dialog.cuts[index]);
         document.querySelector(`#timeline-adjust-modal .tla-marker[data-index="${dialog.selected}"]`)?.focus();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+}
+
+/**
+ * Drags the playhead by its handle on either strip. The line follows the pointer, and the preview goes
+ * there once the handle is let go, because a stream that copies the video starts again at each seek.
+ * @param {PointerEvent} event
+ * @param {HTMLElement} grip
+ */
+function dragPlayhead(event, grip) {
+    const strip = grip.closest("[data-tla-strip]");
+    if (!(strip instanceof HTMLElement)) {
+        return;
+    }
+    event.preventDefault();
+    const from = Number(strip.dataset.from);
+    const to = Number(strip.dataset.to);
+    const box = strip.getBoundingClientRect();
+    const line = grip.parentElement;
+    let seconds = dialog.playhead;
+    const move = (/** @type {PointerEvent} */ moved) => {
+        seconds = Math.round((from + (Math.min(Math.max(moved.clientX - box.left, 0), box.width) / Math.max(box.width, 1)) * (to - from)) * 1000) / 1000;
+        if (line instanceof HTMLElement) {
+            line.style.left = share(seconds, from, to);
+        }
+    };
+    const end = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        dialog.dragged = true;
+        window.setTimeout(() => {
+            dialog.dragged = false;
+        }, 0);
+        setPlayhead(seconds, false);
+        grip.focus();
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);

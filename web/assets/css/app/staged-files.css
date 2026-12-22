@@ -944,8 +944,11 @@
     }
 }
 
-/* The playhead is where the preview is: a blue line with a head above the strip, as Edit
- * Subtitles draws its own, which a click on an empty spot of the strip moves. */
+/*
+ * The playhead is where the preview is: a blue line, as Edit Subtitles draws its own, which a click on
+ * an empty spot of the strip moves. Its handle hangs below the strip, apart from the cut's handle above
+ * it, so the two are never in each other's way.
+ */
 .tla-playhead {
     position: absolute;
     top: -4px;
@@ -957,14 +960,22 @@
     pointer-events: none;
 }
 
-.tla-playhead::before {
-    content: "";
+.tla-playhead-grip {
     position: absolute;
-    top: 0;
-    left: -6px;
-    border-top: 6px solid var(--playhead);
-    border-right: 5px solid transparent;
-    border-left: 5px solid transparent;
+    bottom: -10px;
+    left: -8px;
+    width: 14px;
+    height: 10px;
+    border-radius: var(--radius-sm);
+    background: var(--playhead);
+    cursor: ew-resize;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.tla-playhead-grip:focus-visible {
+    outline: 2px solid var(--accent-highlight);
+    outline-offset: 2px;
 }
 
 .tla-black:hover,
@@ -1011,7 +1022,7 @@
 .tla-scale {
     display: flex;
     justify-content: space-between;
-    margin-top: var(--space-3);
+    margin-top: var(--space-7);
     color: var(--text-muted);
     font-size: var(--text-caption);
 }

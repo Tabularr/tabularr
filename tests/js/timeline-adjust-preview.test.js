@@ -233,6 +233,45 @@ describe('The preview in the timeline dialog', () => {
     });
 });
 
+describe('The playhead handle', () => {
+    it('sits below each strip, apart from the cut handle above it, and moves the playhead and never the cut by a drag or the keys', async () => {
+        await opened();
+
+        const grips = document.querySelectorAll('#timeline-adjust-modal [data-tla-strip] .tla-playhead-grip');
+        expect(grips).toHaveLength(2);
+        const grip = document.querySelector('#timeline-adjust-modal .tla-stretch .tla-playhead-grip');
+        if (!(grip instanceof HTMLElement)) {
+            throw new Error('No playhead handle');
+        }
+        expect(grip.getAttribute('role')).toBe('slider');
+        expect(grip.getAttribute('aria-label')).toBe('Playhead');
+        expect(grip.getAttribute('aria-valuetext')).toBe('5:00.50');
+        expect(grip.getAttribute('data-tooltip')).toBe('Playhead at 5:00.50. Drag it, or move it with the arrow keys by a frame, with Shift by a second, and with Page Up and Page Down by five seconds.');
+
+        grip.focus();
+        grip.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true}));
+        expect(player.at()).toBe(301.5);
+        expect(cutAt()).toBe(300);
+        expect(document.activeElement?.classList.contains('tla-playhead-grip')).toBe(true);
+
+        const strip = document.querySelector('#timeline-adjust-modal .tla-stretch');
+        if (!(strip instanceof HTMLElement)) {
+            throw new Error('No stretch');
+        }
+        strip.getBoundingClientRect = () => /** @type {DOMRect} */ ({left: 0, width: 300, top: 0, height: 64, right: 300, bottom: 64, x: 0, y: 0, toJSON: () => ({})});
+        grip.dispatchEvent(new MouseEvent('pointerdown', {bubbles: true, clientX: 165}));
+        window.dispatchEvent(new MouseEvent('pointermove', {clientX: 240}));
+        window.dispatchEvent(new MouseEvent('pointerup', {clientX: 240}));
+        strip.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: 240}));
+        // The stretch runs from 285 to 315, so 240 of 300 pixels is 309.
+        expect(player.at()).toBe(309);
+        expect(cutAt()).toBe(300);
+
+        const styles = readFileSync('web/assets/css/app/staged-files.css', 'utf8');
+        expect(styles).toMatch(/\.tla-playhead-grip \{[^}]*bottom: -[\d]+px;/);
+    });
+});
+
 describe('The stretch strip and the text of the timeline dialog', () => {
     it('writes the kind of each black screen inside its box on the stretch strip, on one line or two as the box is wide', async () => {
         await opened();
