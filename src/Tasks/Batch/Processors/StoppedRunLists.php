@@ -7,6 +7,7 @@ namespace App\Tasks\Batch\Processors;
 use App\Core\Files\FileTransfer;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
@@ -181,8 +182,8 @@ class StoppedRunLists
                     $this->logger->info(sprintf(
                         'Run #%d was stopped in the middle of a rename that changes only the letter case, so Tabularr gave %s its new name %s.',
                         $run->note->jobId,
-                        basename($oldPath),
-                        basename($newPath),
+                        LogText::name(basename($oldPath)),
+                        LogText::name(basename($newPath)),
                     ), LogCategory::forClass(self::class));
                 }
             }
