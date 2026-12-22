@@ -31,8 +31,25 @@ final class UploadStagingTest extends TestCase
     public function testTheStagingPathIsInsideTheFoldersTempDirectory(): void
     {
         self::assertTrue(TempDirectoryNames::isInsideOutputTemp($this->staging));
-        self::assertSame('upload-0123456789abcdef-0003.upload', basename($this->staging));
+        self::assertSame('.upload-0123456789abcdef-0003.tabularr-part', basename($this->staging));
         self::assertTrue(TempDirectoryNames::isOutputTempDirectory(dirname($this->staging)));
+        self::assertSame('0123456789abcdef', UploadStaging::stagingIdOf(basename($this->staging)));
+        self::assertSame('0123456789abcdef', UploadStaging::stagingIdOf(basename(UploadStaging::markerPathFor($this->staging))));
+    }
+
+    /** An upload that an earlier version began goes on into the file it began, under that file's name. */
+    public function testAnUploadAnEarlierVersionBeganKeepsItsFile(): void
+    {
+        $earlier = $this->folder . '/.tmp/upload-fedcba9876543210-0001.upload';
+        mkdir(dirname($earlier));
+        file_put_contents($earlier, 'abc');
+
+        self::assertSame($earlier, UploadStaging::pathFor($this->folder, 'fedcba9876543210', 1));
+        self::assertSame(3, $this->subject->receivedBytes(UploadStaging::pathFor($this->folder, 'fedcba9876543210', 1)));
+        self::assertSame('fedcba9876543210', UploadStaging::stagingIdOf('upload-fedcba9876543210-0001.upload'));
+        self::assertSame('fedcba9876543210', UploadStaging::stagingIdOf('upload-fedcba9876543210-0001.upload.complete'));
+        self::assertNull(UploadStaging::stagingIdOf('upload-fedcba9876543210-0001.mkv'));
+        self::assertSame('.upload-fedcba9876543210-0002.tabularr-part', basename(UploadStaging::pathFor($this->folder, 'fedcba9876543210', 2)));
     }
 
     public function testCreateMakesAnEmptyFileThatIsNotComplete(): void

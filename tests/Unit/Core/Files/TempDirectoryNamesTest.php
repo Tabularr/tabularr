@@ -85,6 +85,8 @@ final class TempDirectoryNamesTest extends TestCase
         yield 'an output' => ['Heat.a1b2c3d4.mkv', true];
         yield 'one of several' => ['Show.S01E01-E02.a1b2c3d4.part1.mkv', true];
         yield 'a file being copied' => ['Heat (1995).mkv.0000000f', true];
+        yield 'an output that waits' => ['.Heat.a1b2c3d4.mkv.tabularr-part', true];
+        yield 'a file being copied that waits' => ['.Heat (1995).mkv.0000000f.tabularr-part', true];
         yield 'a date' => ['Home.20230115.mkv', false];
         yield 'a plain name' => ['Heat.mkv', false];
         yield 'capitals' => ['Show.A1B2C3D4.mkv', false];
@@ -101,6 +103,8 @@ final class TempDirectoryNamesTest extends TestCase
     public static function namesAMoveMakes(): iterable
     {
         yield 'a staging copy' => ['Heat (1995).mkv.0000000f', true, false];
+        yield 'a staging copy that waits' => ['.Heat (1995).mkv.0000000f.tabularr-part', true, false];
+        yield 'an output that waits' => ['.Heat (1995).1a2b3c4d.mkv.tabularr-part', false, false];
         yield 'a set-aside source' => ['Heat (1995).mkv.1a2b3c4d.move-finishing', false, true];
         yield 'an output' => ['Heat (1995).1a2b3c4d.mkv', false, false];
         yield 'a plain name' => ['Heat (1995).mkv', false, false];
@@ -206,25 +210,46 @@ final class TempDirectoryNamesTest extends TestCase
         yield 'cut to fit' => [FittedFileName::fit('', $long, '.a1b2c3d4.mkv'), [$long . '.mkv', str_repeat('x', 249) . '.mkv'], [$long . '.mkv']];
         yield 'a waiting name cut to fit' => [TempDirectoryNames::waitingName($long, '.a1b2c3d4.mkv'), [$long . '.mkv', str_repeat('x', 249) . '.mkv'], [$long . '.mkv']];
         yield 'a staged copy cut to fit' => [FittedFileName::fit('', $long . '.mkv', '.a1b2c3d4'), [$long . '.mkv'], [$long . '.mkv']];
+        yield 'an output that waits with its ending' => ['.Movie.a1b2c3d4.mkv.tabularr-part', ['Movie.mkv', 'Other.mkv'], ['Movie.mkv']];
+        yield 'a conversion that waits with its ending' => ['.Movie.a1b2c3d4.mp4.tabularr-part', ['Movie.mkv'], ['Movie.mkv']];
+        yield 'a staged copy that waits with its ending' => ['.Movie.mkv.a1b2c3d4.tabularr-part', ['Movie.mkv'], ['Movie.mkv']];
+        yield 'a staged copy that waits, cut to fit' => [TempDirectoryNames::waitingName($long . '.mkv', '.a1b2c3d4'), [$long . '.mkv', $long . '.mp4'], [$long . '.mkv']];
+        yield 'the ending alone' => ['.Movie.mkv.tabularr-part', ['Movie.mkv'], []];
     }
 
     /** @return iterable<string, array{string, string, string}> The stem, the rest of the name, and the waiting name. */
     public static function waitingNames(): iterable
     {
-        yield 'an output' => ['Movie.2020', '.a1b2c3d4.mkv', '.Movie.2020.a1b2c3d4.mkv'];
-        yield 'a name that starts with a dot' => ['.Movie', '.a1b2c3d4.mkv', '..Movie.a1b2c3d4.mkv'];
+        yield 'an output' => ['Movie.2020', '.a1b2c3d4.mkv', '.Movie.2020.a1b2c3d4.mkv.tabularr-part'];
+        yield 'a name that starts with a dot' => ['.Movie', '.a1b2c3d4.mkv', '..Movie.a1b2c3d4.mkv.tabularr-part'];
         // Samba refuses every name that starts with "._" where its Mac support is on.
-        yield 'a name that starts with an underscore' => ['_Movie', '.a1b2c3d4.mkv', '.-_Movie.a1b2c3d4.mkv'];
+        yield 'a name that starts with an underscore' => ['_Movie', '.a1b2c3d4.mkv', '.-_Movie.a1b2c3d4.mkv.tabularr-part'];
+        yield 'a staged copy' => ['Movie.mkv', '.a1b2c3d4', '.Movie.mkv.a1b2c3d4.tabularr-part'];
     }
 
     /**
-     * Plex reads each file of a folder that a library scan names, a hidden folder included, unless the
-     * file's own name starts with a dot.
+     * Plex reads each file of a folder that a library scan names, a hidden folder included, and on
+     * 2026-12-22 it listed a waiting subtitle file whose name started with a dot. No server reads a file
+     * whose name ends in an extension it does not know, so a waiting name ends in one, after the file's
+     * own extension.
      */
     #[DataProvider('waitingNames')]
-    public function testAWaitingNameStartsWithADotAndKeepsItsExtensionLast(string $stem, string $rest, string $expected): void
+    public function testAWaitingNameStartsWithADotAndEndsInTheWaitingEnding(string $stem, string $rest, string $expected): void
     {
-        self::assertSame($expected, TempDirectoryNames::waitingName($stem, $rest));
+        $name = TempDirectoryNames::waitingName($stem, $rest);
+
+        self::assertSame($expected, $name);
+        self::assertTrue(TempDirectoryNames::isWaitingName($name));
+        self::assertSame(ltrim(strrchr($rest, '.') ?: '', '.'), TempDirectoryNames::extensionOf('/media/Movies/.tmp/' . $name));
+    }
+
+    /** A file that waits under the name an earlier version gave it is read by its last extension. */
+    public function testANameAnEarlierVersionGaveIsReadAsItIs(): void
+    {
+        self::assertFalse(TempDirectoryNames::isWaitingName('.Movie.a1b2c3d4.mkv'));
+        self::assertSame('mkv', TempDirectoryNames::extensionOf('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv'));
+        self::assertSame('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv', TempDirectoryNames::withoutWaitingEnding('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv'));
+        self::assertSame('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv.chapters.xml.tabularr-part', TempDirectoryNames::besideWaiting('/media/Movies/.tmp/.Movie.a1b2c3d4.mkv', '.chapters.xml'));
     }
 
     public function testAWaitingNameNearTheLimitStillFitsAndKeepsItsExtension(): void
@@ -233,10 +258,10 @@ final class TempDirectoryNamesTest extends TestCase
             $name = TempDirectoryNames::waitingName(str_repeat($letter, 251), '.a1b2c3d4.mkv');
 
             // The longest endings tools add: FFmpeg's segment list, the joiner's chapters, and a picture.
-            foreach (['_segments.csv', '.chapters.xml', '.cover12.jpeg', '.track.mkv'] as $added) {
+            foreach (['_segments.csv', '.chapters.xml', '.cover12.jpeg', '.track12.mkv'] as $added) {
                 self::assertLessThanOrEqual(255, strlen($name . $added));
             }
-            self::assertMatchesRegularExpression('/^\.[^_].*~[0-9a-f]{8}\.a1b2c3d4\.mkv$/', $name);
+            self::assertMatchesRegularExpression('/^\.[^_].*~[0-9a-f]{8}\.a1b2c3d4\.mkv\.tabularr-part$/', $name);
         }
     }
 

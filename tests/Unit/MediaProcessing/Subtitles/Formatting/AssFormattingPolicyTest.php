@@ -134,6 +134,14 @@ final class AssFormattingPolicyTest extends TestCase
         $this->assertSame('/tmp/sub.ass', $result->getValue());
     }
 
+    /** A file that waits for its place is converted into one that waits, under its new format's name. */
+    public function testGetOutputFileNameKeepsTheWaitingEnding(): void
+    {
+        $result = $this->policy->getOutputFileName('/media/.tmp/.received-1.srt.tabularr-part');
+        $this->assertTrue($result->isSuccess());
+        $this->assertSame('/media/.tmp/.received-1.ass.tabularr-part', $result->getValue());
+    }
+
     public function testGetOutputFileNameLeavesAssUnchanged(): void
     {
         $result = $this->policy->getOutputFileName('/tmp/sub.ass');

@@ -423,7 +423,7 @@ $TabularrDataKinds = @{
     'startup' = @{ Files = '((startup\-issue\.txt|served)(\.\d+\.tmp)?)' }
     'received' = @{ Dirs = @(, @('[0-9a-f]{32}', 'receivedfiles')) }
     'receivedfiles' = @{ Files = '([0-9a-f]{32}\.json)'; Own = @{ '.tmp' = 'uploads' } }
-    'uploads' = @{ Files = '(upload\-[0-9a-f]{32}\-\d+\.upload(\.complete)?|\.ignore)' }
+    'uploads' = @{ Files = '((\.)?upload\-[0-9a-f]{32}\-\d+(\.upload|\.tabularr\-part)(\.complete)?|\.ignore)' }
     'texts' = @{ Files = '(\.queue\-lock|\.worker\-\d+\.lock|\.worker\-\d+\.reserved)'; Dirs = @(, @('\d+\-\d+\-\d+', 'text')) }
     'text' = @{ Files = '(\.lock|[A-Za-z0-9._-]+\.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)(\.styling)?(\.[0-9a-f]+\.tmp)?)' }
     'updates' = @{ Files = '(Tabularr\-[A-Za-z0-9._-]+(\-setup\.exe|\.dmg)(\.part)?|setup\.log|update\-app\.log|update\-app\.run|setup\-outcome\-[A-Za-z0-9._-]+\.txt(\.new)?|root\-update\-request)'; Own = @{ 'tray' = 'tray' } }

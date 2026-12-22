@@ -504,13 +504,14 @@ enforces.
   and unlinks the source last. `rename()` and `copy()` are not callable in `App\` outside a
   reasoned allowlist, `FileTransferMustBeUsedRule`, and `FileInstaller` owns the identity
   transition on top of it. A task writes its output beside the file it replaces, as
-  `<source dir>/.tmp/.<stem>.<8 hex>.<ext>` under the default `temp_placement=beside`, which makes
+  `<source dir>/.tmp/.<stem>.<8 hex>.<ext>.tabularr-part` under the default `temp_placement=beside`, which makes
   the install a rename rather than a cross-device copy. `TempPathProvider` keeps the app's own
   scratch under the data root and nothing else. `.tmp/` is invisible to the walk, the scan
   policy, and the watcher, and the one spelling lives in `TempDirectoryNames`. The folder alone does
   not keep a file out of Plex, so every name given to a file that is not in its place yet comes from
-  `TempDirectoryNames::waitingName()` or has an ending that no media server reads, which
-  `WaitingNamesAreUnreadTest` holds.
+  `TempDirectoryNames::waitingName()`, which starts it with a dot and ends it in `.tabularr-part`, an
+  ending no media server, media manager, or player reads, and `WaitingNamesAreUnreadTest` holds it.
+  `ToolOutputFormats` tells FFmpeg and mkvmerge the format such a name's own extension names.
   ([FILE_TRANSFER.md](FILE_TRANSFER.md))
 - Every file name the app writes is fitted by `LongNamePolicy` before it reaches the disk. Only
   the title is cut, a folder is never shortened, and Restore, Undo, and put back keep the exact

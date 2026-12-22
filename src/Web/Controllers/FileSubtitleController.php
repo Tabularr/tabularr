@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -191,7 +192,7 @@ final class FileSubtitleController
         }
         $filePath = $located;
 
-        $ext = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : (string) pathinfo($filePath, PATHINFO_EXTENSION), '.'));
+        $ext = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : TempDirectoryNames::extensionOf($filePath), '.'));
 
         return $this->vttResponse($filePath, $ext);
     }
@@ -261,12 +262,12 @@ final class FileSubtitleController
             return ApiResponder::error('This staged output is not a subtitle file.', 404, 'not_found');
         }
 
-        return $this->vttResponse($subject->path, strtolower(pathinfo($subject->path, PATHINFO_EXTENSION)));
+        return $this->vttResponse($subject->path, strtolower(TempDirectoryNames::extensionOf($subject->path)));
     }
 
     private static function isSubtitleFile(string $path): bool
     {
-        return in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::SUBTITLE_FILE_EXTENSIONS, true);
+        return in_array(strtolower(TempDirectoryNames::extensionOf($path)), self::SUBTITLE_FILE_EXTENSIONS, true);
     }
 
     /** A subtitle file the caller has checked, read once and sent as WebVTT. */

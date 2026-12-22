@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Inventory;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LogText;
@@ -46,7 +47,7 @@ final readonly class ExternalSubtitleReader
         }
 
         $cueCount = null;
-        if (CueListLoader::canRead(pathinfo($source->path, PATHINFO_EXTENSION))) {
+        if (CueListLoader::canRead(TempDirectoryNames::extensionOf($source->path))) {
             $cues = $this->cueListLoader->fromPath($source->path)->log($this->resultHandler, __METHOD__);
             $cueCount = $cues->isSuccess() ? $cues->getValue()->count() : null;
         }

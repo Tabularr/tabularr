@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
+use App\Core\Files\TempDirectoryNames;
 use App\MediaProcessing\Subtitles\Inventory\ExternalSubtitleReader;
 use App\Tasks\Plans\SubtitleEmbedEntry;
 use App\Tasks\Plans\SubtitleEmbedPlan;
@@ -85,7 +86,7 @@ final readonly class SubtitleEmbedPlanAdmission
         foreach ($entry->files as $file) {
             $sidecars[] = [
                 'path' => $file->path,
-                'extension' => strtolower(pathinfo($file->path, PATHINFO_EXTENSION)),
+                'extension' => strtolower(TempDirectoryNames::extensionOf($file->path)),
                 'language' => $file->language,
                 'forced' => $file->forced,
                 'hearing' => $file->hearingImpaired,

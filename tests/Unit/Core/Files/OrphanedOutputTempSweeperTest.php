@@ -153,8 +153,8 @@ final class OrphanedOutputTempSweeperTest extends TestCase
     public function testADayOldUploadLeftByACrashGoesWithItsCompletionMarker(): void
     {
         $age = SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60;
-        $staged = $this->aged(UploadStaging::FILE_PREFIX . '0123456789abcdef-0000' . UploadStaging::FILE_EXTENSION, $age);
-        $finished = $this->aged(UploadStaging::FILE_PREFIX . '0123456789abcdef-0001' . UploadStaging::FILE_EXTENSION, $age);
+        $staged = $this->aged('.' . UploadStaging::FILE_PREFIX . '0123456789abcdef-0000' . TempDirectoryNames::WAITING_ENDING, $age);
+        $finished = $this->aged('upload-0123456789abcdef-0001.upload', $age);
         $marker = $this->aged(basename(UploadStaging::markerPathFor($finished)), $age);
 
         self::assertSame(3, $this->sweeper()->sweep([$this->tmp]));
@@ -171,10 +171,10 @@ final class OrphanedOutputTempSweeperTest extends TestCase
     public function testEveryFileOfAnUploadStaysWhileAnyOfItsFilesIsStillWritten(): void
     {
         $old = SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60;
-        $waiting = $this->aged(UploadStaging::FILE_PREFIX . 'aaaaaaaaaaaaaaaa-0000' . UploadStaging::FILE_EXTENSION, $old);
+        $waiting = $this->aged('.' . UploadStaging::FILE_PREFIX . 'aaaaaaaaaaaaaaaa-0000' . TempDirectoryNames::WAITING_ENDING, $old);
         $marker = $this->aged(basename(UploadStaging::markerPathFor($waiting)), $old);
-        $writing = $this->aged(UploadStaging::FILE_PREFIX . 'aaaaaaaaaaaaaaaa-0001' . UploadStaging::FILE_EXTENSION, 5);
-        $abandoned = $this->aged(UploadStaging::FILE_PREFIX . 'bbbbbbbbbbbbbbbb-0000' . UploadStaging::FILE_EXTENSION, $old);
+        $writing = $this->aged('.' . UploadStaging::FILE_PREFIX . 'aaaaaaaaaaaaaaaa-0001' . TempDirectoryNames::WAITING_ENDING, 5);
+        $abandoned = $this->aged('.' . UploadStaging::FILE_PREFIX . 'bbbbbbbbbbbbbbbb-0000' . TempDirectoryNames::WAITING_ENDING, $old);
 
         self::assertSame(1, $this->sweeper()->sweep([$this->tmp]));
         self::assertFileExists($waiting);
@@ -192,9 +192,9 @@ final class OrphanedOutputTempSweeperTest extends TestCase
     public function testAnUploadWhoseTaskHasNotEndedKeepsItsFilesHoweverOld(): void
     {
         $old = 3 * SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS;
-        $arrived = $this->aged(UploadStaging::FILE_PREFIX . 'cccccccccccccccc-0000' . UploadStaging::FILE_EXTENSION, $old);
+        $arrived = $this->aged('.' . UploadStaging::FILE_PREFIX . 'cccccccccccccccc-0000' . TempDirectoryNames::WAITING_ENDING, $old);
         $marker = $this->aged(basename(UploadStaging::markerPathFor($arrived)), $old);
-        $ended = $this->aged(UploadStaging::FILE_PREFIX . 'dddddddddddddddd-0000' . UploadStaging::FILE_EXTENSION, $old);
+        $ended = $this->aged('.' . UploadStaging::FILE_PREFIX . 'dddddddddddddddd-0000' . TempDirectoryNames::WAITING_ENDING, $old);
         $registry = self::createStub(TempFileRegistry::class);
         $registry->method('isRecorded')->willReturn(Result::successWithBool(false));
 
@@ -212,7 +212,7 @@ final class OrphanedOutputTempSweeperTest extends TestCase
     public function testAQueueThatCannotBeReadKeepsEveryUploadButNotOtherOutputs(): void
     {
         $old = 3 * SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS;
-        $upload = $this->aged(UploadStaging::FILE_PREFIX . 'eeeeeeeeeeeeeeee-0000' . UploadStaging::FILE_EXTENSION, $old);
+        $upload = $this->aged('.' . UploadStaging::FILE_PREFIX . 'eeeeeeeeeeeeeeee-0000' . TempDirectoryNames::WAITING_ENDING, $old);
         $output = $this->aged('Movie.a1b2c3d4.mkv', $old);
         $registry = self::createStub(TempFileRegistry::class);
         $registry->method('isRecorded')->willReturn(Result::successWithBool(false));

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles;
 
+use App\Core\Files\TempDirectoryNames;
+
 class SubtitleFile
 {
     private string $realPath;
@@ -49,10 +51,12 @@ class SubtitleFile
     {
         $this->realPath = $realPath;
         $pathInfo = pathinfo($this->realPath);
+        // A file that waits for its place is named for its format before its waiting ending.
+        $named = pathinfo(TempDirectoryNames::withoutWaitingEnding($this->realPath));
         $this->dirName = (string) ($pathInfo['dirname'] ?? '');
         $this->baseName = $pathInfo['basename'];
-        $this->fileName = $pathInfo['filename'];
-        $this->extension = strtolower($pathInfo['extension'] ?? '');
+        $this->fileName = $named['filename'];
+        $this->extension = strtolower($named['extension'] ?? '');
     }
 
     public function getCleanerData(): SubtitleCleanerFileData
