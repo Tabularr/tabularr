@@ -100,6 +100,12 @@ class LiveFileRegistrar
      * is inserted with no item. A title this call creates first takes the files without a title
      * waiting in its folder, through {@see UntitledFileAdopter}.
      *
+     * A path the library lists already inserts nothing, and the row that lists it is returned, because a
+     * library scan decides a file is new when it walks it and writes it later, while a task may register
+     * the same file in between, as Write .plexmatch Files does for every file of a series Sonarr just
+     * imported while the folder watcher's scan of the folder runs. The read runs inside the caller's
+     * write, which holds the database's write lock, so the two writers land the file on its line once.
+     *
      * A set $ownFileId names the row this file had before, live or removed, where a rename or a move is
      * known, or the row of the file it replaced under the same name. The file goes on with that row's
      * line, see {@see resolveItem()}.
@@ -111,6 +117,10 @@ class LiveFileRegistrar
         \assert($scanned->titleMetadata !== null);
         \assert($scanned->now !== null);
 
+        $live = $this->liveRowAt($scanned->filePath);
+        if ($live !== null) {
+            return $live;
+        }
         $titled = $this->titleOf($scanned, $knownTitleId);
         if ($titled->isFailure()) {
             return $titled;
@@ -148,6 +158,32 @@ class LiveFileRegistrar
         }
 
         return Result::successWithObject(new RegisteredFileRow($mediaFileId, $mediaItemId, $title->id, $title->existedBefore, $adoptedFileIds, $movedEpisodes, $leftTitleId));
+    }
+
+    /**
+     * The live row that lists `$filePath` as {@see insertNewFileRow()} returns a row it wrote, or null
+     * when none does. A read the database did not answer is a failure, so the caller writes nothing.
+     *
+     * @return Result<RegisteredFileRow>|null
+     */
+    private function liveRowAt(string $filePath): ?Result
+    {
+        $read = $this->mediaFileRepository->liveRowOfPath($filePath)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $row = $read->getValue();
+        if ($row === null) {
+            return null;
+        }
+        $this->logger->verbose('Not written again, the library lists the file already: ' . LogText::path($filePath), LogCategory::forClass(self::class));
+
+        return Result::successWithObject(new RegisteredFileRow(
+            RowCast::int($row['media_file_id'] ?? null),
+            RowCast::int($row['media_item_id'] ?? null),
+            RowCast::int($row['media_title_id'] ?? null),
+            true,
+        ));
     }
 
     /**

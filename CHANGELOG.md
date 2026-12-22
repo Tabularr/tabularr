@@ -1741,6 +1741,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A file that a task adds while a library scan of its folder runs is listed once.** A
+  library scan decides that a file is new when it walks the folder and adds the file later, and Write
+  .plexmatch Files adds every file of a series that Sonarr just imported while the folder watcher's
+  scan of the same folder may run, so the same file could be listed twice. Whichever adds the file
+  second now finds it listed and adds nothing.
 - **Connections — Get Recent Changes from Metadata Providers no longer fetches the whole
   library again after a day TMDB listed too many changes.** Each day of TMDB's changes is read once,
   for that day alone, where each read also took in the next day, and every page TMDB serves is read,
