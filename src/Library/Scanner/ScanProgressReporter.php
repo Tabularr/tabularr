@@ -309,6 +309,10 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         $step->startedAt ??= $this->phaseStartedAt;
         $this->reachedIndex = max($this->reachedIndex, $this->plan->positionOf($phase) - 1);
         $this->logMemory($phase, 'begin');
+        // A step's opening line is written at once, because the step's first work, such as a
+        // request to a server or a walk of the library, may call nothing for a while, and the line
+        // the step before ended with falls within the cadence of this one.
+        $this->writeNextLine();
         $this->publish();
     }
 
@@ -399,6 +403,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         if ($counter === null || !$this->plan->spendsByTime) {
             return;
         }
+        $this->writeNextLine();
         $this->note('counting the new titles');
         if (!$this->work->walkReturned()) {
             foreach ($counter->fillSeconds($this->plan, $this->work->walkRoots, $this->work->givenNoPaths) as $phase => $seconds) {

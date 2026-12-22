@@ -19,6 +19,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Progress\LineChange;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
@@ -1420,6 +1421,7 @@ final class MediaServerSyncPipeline
         } else {
             // Named, because this runs after the page counter has stopped moving and can take
             // minutes on a large connection.
+            LineChange::before($progress);
             $progress->note('forgetting the items the server no longer lists');
             // A library removed on the server is never walked again, so its rows join the
             // sweep here, and none of them was seen, so all of them go. A pass over the
@@ -1508,6 +1510,7 @@ final class MediaServerSyncPipeline
      */
     private function sweepProvenLibrary(MediaServerSyncRun $run, Connection $connection, MediaServerLibrary $library, MediaServerSyncStats $stats, WorkProgressListener $progress): array
     {
+        LineChange::before($progress);
         $progress->note(sprintf('forgetting the items no longer listed in %s', $run->progressName($library->name)));
         $titleIds = $this->sweepRepository->titleIdsWithStaleRows($run->connectionId, $run->runNow, [$library->id]);
         $swept = $this->sweepRepository->sweepStale($run->connectionId, $run->runNow, [$library->id]);

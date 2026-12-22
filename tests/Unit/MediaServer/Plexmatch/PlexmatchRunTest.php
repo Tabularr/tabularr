@@ -117,6 +117,28 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         self::assertSame([], $this->saves());
     }
 
+    /**
+     * 904 1: a release sample beside an episode's file, which no media manager lists while Sonarr
+     * lists the episode's file, gets no line and is no file of the run, and the episode keeps its line,
+     * where on lab guest 1688 neither got one and Plex placed the episode by its file name.
+     */
+    public function testAReleaseSampleBesideAListedFileGetsNoLine(): void
+    {
+        $sample = $this->folder . '/Season 02/Some.Show.S02E01.sample.mkv';
+        file_put_contents($sample, 'video');
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (901, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (201, 901, 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (901, 901, '{$sample}', 'Some.Show.S02E01.sample', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr')");
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (201, 1, 'sonarr', '201', '" . self::NOW . "', '" . self::NOW . "')");
+
+        $result = $this->plexmatchRun(dryRun: true)->write($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Would, 'Would write 2 lines for 4 files'], [$result->kind, $result->summary]);
+        self::assertSame(PlexmatchText::of(self::lines()), $result->file);
+    }
+
     public function testALiveRunWritesHasPlexReadItAndPutsTheWatchHistoryBack(): void
     {
         $result = $this->plexmatchRun()->write($this->folder);

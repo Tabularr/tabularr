@@ -152,6 +152,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         if (!$dryRun) {
             $stages->activate('queued-push');
             $reporter->forceNextStageFlush();
+            $reporter->writeNextLine();
             $reporter->emit('running', 20, 'Sending queued tag changes.', null, 'info');
             $drained = $this->drainEverything($reporter, 20, 35, $sends);
             $drained->log($this->resultHandler, __METHOD__);
@@ -181,6 +182,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         if ($refreshRemote) {
             $stages->activate('remote-sync');
             $reporter->forceNextStageFlush();
+            $reporter->writeNextLine();
             $reporter->emit('running', 40, 'Reading tags from the connected applications.', null, 'info');
             $synced = $this->tagSyncRunner->run($connectionIds, $dryRun, $notRead);
             $synced->log($this->resultHandler, __METHOD__);
@@ -215,6 +217,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             $stages->activate('inbound');
         }
         $reporter->forceNextStageFlush();
+        $reporter->writeNextLine();
         $reporter->emit('running', 60, $dryRun ? 'Skipping the record of connected tags in the preview.' : 'Recording the tags of each connection.', null, 'info');
         // A media server's items that no read answered since the update are read first, because
         // its sync reads an item again only when the item changed there. The read stops between
@@ -251,6 +254,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
 
         $stages->activate('outbound');
         $reporter->forceNextStageFlush();
+        $reporter->writeNextLine();
         $reporter->emit('running', 75, 'Comparing each connection with the tags here.', null, 'info');
         $differences = $dryRun
             ? Result::successWithInt(0, 'A preview compares nothing.', LogLevel::Debug)
@@ -276,6 +280,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         if (!$dryRun) {
             $stages->activate('final-push');
             $reporter->forceNextStageFlush();
+            $reporter->writeNextLine();
             $reporter->emit('running', 85, 'Pushing tag changes to the connected applications.', null, 'info');
             $sentLater = $this->drainEverything($reporter, 85, 98, $sends);
             $sentLater->log($this->resultHandler, __METHOD__);

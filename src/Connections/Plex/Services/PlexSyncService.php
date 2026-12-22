@@ -19,6 +19,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Progress\LineChange;
 use App\Core\Progress\ProgressCount;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -541,6 +542,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $failedBefore = $run->stats->getPagesFailed();
 
         // Every show with its count, one request a page.
+        LineChange::before($run->progress);
         $run->progress->note(MediaServerWalkProgress::stage($ctx->sectionTitle, 'counting the episodes of each show'));
         /** @var array<string, array{count: int|null, updated: int, path: string}> $listed keyed by '#' and the rating key */
         $listed = [];
@@ -805,9 +807,11 @@ final class PlexSyncService implements MediaServerSyncAdapter
      */
     public function finishWalks(object $session, MediaServerSyncRun $run): void
     {
+        LineChange::before($run->progress);
         $run->progress->note('reading full metadata for matched titles');
         $this->enrichSectionWalkTitles($run, $session);
         if ($session->leafTargets !== null) {
+            LineChange::before($run->progress);
             $run->progress->note('reading full metadata for matched episodes');
             $this->enrichSectionWalkLeaves($run, $session->leafTargets, $session->checkFiles);
         }
@@ -1323,6 +1327,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $answered = [];
         $foreign = null;
         $failedBefore = $run->stats->getPagesFailed();
+        LineChange::before($run->progress);
         $run->progress->note(MediaServerWalkProgress::stage($ctx->sectionTitle, sprintf('reading the tracks of %s by their Plex IDs', CountFormatter::withNoun(count($asked), 'album', 'albums'))));
         // The probe is the first page of the first request, so it is read once.
         $unread = $probe;
@@ -1474,6 +1479,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         }
         /** @var array<string, true> $writtenTracks */
         $writtenTracks = [];
+        LineChange::before($run->progress);
         $run->progress->note(MediaServerWalkProgress::stage($ctx->sectionTitle, 'reading the tracks of the artist folders'));
         foreach ($serverFolders as $serverFolder) {
             $this->writer->eachListedItem(

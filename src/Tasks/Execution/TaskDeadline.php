@@ -103,6 +103,15 @@ class TaskDeadline implements CommandDeadline
         return $this->stopAsked;
     }
 
+    /**
+     * Whether the run already read a Stop through {@see stopAsked()}, without reading the job's row
+     * again, so a Stop pressed after the run reached its last file is no stop of the run.
+     */
+    public function stopWasRead(): bool
+    {
+        return $this->stopAsked;
+    }
+
     /** Clears the deadline and its job binding before the next job. */
     public function releaseJob(): void
     {

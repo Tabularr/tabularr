@@ -13,6 +13,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Repositories\MediaManagerArtistFolderRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Progress\LineChange;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\Cast;
@@ -1144,6 +1145,7 @@ class LidarrArtistResolver
             $bypassCache ? 'queued last' : 'skipped',
         ), LogCategory::forClass(self::class));
         $probeTotal = count($toProbe);
+        LineChange::before($progress);
         $progress->note(sprintf('probing Lidarr artist locations: 0 of %s artists', CountFormatter::format($probeTotal)));
 
         /** @var array<string, list<int>> $folderToArtists */
