@@ -26,6 +26,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
 use App\Library\Files\MediaFileScopeRepository;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Services\LibrariesAndConnectionsStart;
 use App\Library\Services\LibrariesKeptAside;
 use App\MediaServer\MediaServerIdentityRefresh;
@@ -301,6 +302,43 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         $settings = $this->db()->querySingle("SELECT settings_json FROM connections WHERE config_key = 'plex'");
         self::assertIsString($settings);
         self::assertStringContainsString('watch_history', $settings);
+    }
+
+    /**
+     * A person who removes every library and every connection and then starts a new database gets
+     * none of them back, because each removal wrote the copy from what the database held then, so
+     * the copy the new database reads holds none.
+     */
+    public function testANewDatabaseAfterEveryLibraryAndConnectionWasRemovedStaysEmpty(): void
+    {
+        $this->writeConfig(5, null, null);
+        file_put_contents($this->copyPath(), json_encode([
+            'format'      => LibrariesAndConnectionsCopy::FORMAT,
+            'connections' => $this->connections(),
+            'libraries'   => $this->libraries(['Movies', 'Shows']),
+        ], JSON_THROW_ON_ERROR));
+        $this->open();
+        self::assertTrue($this->start()->run()->isSuccess());
+        self::assertSame(['movies', 'shows'], $this->liveLibraries());
+        $save = $this->container()->get(LibrariesAndConnectionsSave::class);
+        self::assertInstanceOf(LibrariesAndConnectionsSave::class, $save);
+
+        $libraries = $save->saveLibraries([], requirePathsExist: false, keepUnsubmittedWorkFolders: false);
+        self::assertTrue($libraries->isSuccess(), $libraries->getMessage());
+        $connections = $save->saveConnections([], ['plex', 'radarr']);
+        self::assertTrue($connections->isSuccess(), $connections->getMessage());
+        self::assertSame([[], []], [$this->liveLibraries(), $this->liveConnections()]);
+        $copy = $this->readJson($this->copyPath());
+        self::assertSame([[], []], [is_array($copy['libraries'] ?? null) ? $copy['libraries'] : null, $this->sortedKeys($copy['connections'] ?? null)], 'The removals wrote the copy empty.');
+
+        $this->db()->close();
+        foreach (glob($this->databaseFolder . '/tabularr.db*') ?: [] as $file) {
+            unlink($file);
+        }
+        $this->open();
+        self::assertTrue($this->start()->run()->isSuccess());
+
+        self::assertSame([[], []], [$this->liveLibraries(), $this->liveConnections()]);
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MetadataMergeService;
+use App\Library\Scanner\NewTitleReads;
 use App\MediaServer\MediaServerPause;
 use App\MediaServer\Notify\RescanConnections;
 use App\MediaServer\SeriesWriters\SeriesWriters;
@@ -40,6 +41,7 @@ class PlexmatchRunFactory
         private readonly MediaServerPause $pause,
         private readonly PlexmatchNoLineRepository $noLines,
         private readonly RescanConnections $rescanConnections,
+        private readonly NewTitleReads $reads,
     ) {}
 
     /** @return Result<PlexmatchRun> */
@@ -65,6 +67,7 @@ class PlexmatchRunFactory
             $this->resultHandler,
             $this->writers,
             $this->noLines,
+            $this->reads,
         ), '', LogLevel::Debug);
     }
 }

@@ -17,6 +17,7 @@ enum TaskEffect: string
     case Irreversible = 'irreversible';
     case Renames = 'renames';
     case Modifies = 'modifies';
+    case RemovesFiles = 'removes-files';
     case AddsFiles = 'adds-files';
     case ConnectedApps = 'connected-apps';
     case LibraryData = 'library-data';
@@ -30,6 +31,7 @@ enum TaskEffect: string
             self::Irreversible  => 'Irreversible',
             self::Renames       => 'Renames',
             self::Modifies      => 'Modifies',
+            self::RemovesFiles  => 'Removes files',
             self::AddsFiles     => 'Adds files',
             self::ConnectedApps => 'Connected apps',
             self::LibraryData   => 'Library data',
@@ -45,6 +47,7 @@ enum TaskEffect: string
             self::Irreversible  => 'Changes each file where it stands, keeps no copy of the original, and has no undo.',
             self::Renames       => 'Changes file or folder names and leaves their contents as they are.',
             self::Modifies      => NameMark::fromStars('Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in *File History*.'),
+            self::RemovesFiles  => 'Deletes files that Tabularr wrote and leaves the videos as they are.',
             self::AddsFiles     => 'Writes new files and leaves the files it reads as they are.',
             self::ConnectedApps => 'Changes Sonarr, Radarr, Lidarr, or a media server, and no file.',
             self::LibraryData   => 'Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file.',

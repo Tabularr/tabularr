@@ -699,6 +699,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Remove .plexmatch Files is labeled Removes files.** In *Run Task*, its label read "Adds
+  files", whose tooltip says the task writes new files, though it deletes the `.plexmatch` files that
+  Tabularr wrote. It now reads "Removes files", with the tooltip "Deletes files that Tabularr wrote and
+  leaves the videos as they are."
+- **Library — Write .plexmatch Files writes the file of a series Tabularr has not read yet.** When Sonarr
+  imports a series that no library scan has read, the run that the import trigger starts first reads
+  what a library scan reads for it, its row in Sonarr, its match in TMDB and TVDB, and the episode
+  orders TMDB offers, so that run writes the `.plexmatch` file before Plex adds the series, rather than
+  skipping it until a run after the next scan.
+- **Tasks — The monitor of Restore Watch History lists the marks it could not restore.** Below the counts,
+  *Marks Not Restored* lists each mark the server did not keep, with its episode, its account, and why,
+  so you can see which episodes to look at. The step's count says how many marks the run went through,
+  where it showed where its last batch began, such as 0 / 2 for a run that finished.
+
 - **UI — The Task Monitor gives a finder's related files a tab of their own.** A finder that lists
   files beside what it found, such as the Changed files of Check Files Against Checksums or the
   Season peer files of Find Abnormal Episode Size, counts them under a tab named by that word
@@ -1593,6 +1607,23 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Connections — A run that restores watch history series by series waits once for a server that keeps
+  no mark.** Write .plexmatch Files, Remove .plexmatch Files, Set Episode Order in Media Servers, and
+  Restore Watch History After Renames put the marks of each series back on their own, and each waited up
+  to a minute for a server that never kept the marks, about 100 minutes for 100 series. Once a run has
+  waited the whole minute on a server, its later series read their marks once more without the wait. A
+  server that takes marks late is still waited for.
+- **Tasks — A canceled Restore Watch History says what it wrote.** A restore you cancel while it waits for
+  the marks it wrote to show on the server now ends with a line such as "Canceled after 4 marks were
+  written. 4 were not seen on the server yet." on its row and in its monitor, where it kept its last
+  progress line. Read Missing MediaInfo, Read Detailed MediaInfo, Rebuild Episode Matches, and Rebuild File
+  Added Dates keep the closing line they end a canceled run with too.
+- **Connections — A joined file keeps the record of the part Sonarr shows.** Join Video Parts gave the
+  joined file the record of the first part Sonarr held any record of, so when you had imported a later
+  part for the episode, Sonarr's record of the earlier part, which is on no episode, won and the release
+  group and quality you set were lost. The joined file now takes the record of the part Sonarr shows on
+  the episode.
 
 - **Tasks — A move of whole folders no longer holds its plan whole, so its memory stays the same
   whatever the number of files.** The Move to Folder dialog built the plan of a move of whole folders

@@ -464,6 +464,9 @@ percent bar, and a checklist that checks off work that never happened is the mis
 exists to remove. `Partial` is not `Done` either. A step that finished and left part of its work
 undone, such as a Save Watch History server with an account it could not read, ends through
 `StepStages::doneWithErrors()`, and the panel shows it "done with errors" under a warning sign.
+A run that could not do some of its work lists each piece with why through `StepStages::listFailed()`,
+which `StageSnapshot::$failed` carries under the counts, the first 200 rows and how many more, as
+Restore Watch History lists each mark the server did not keep.
 
 Batch runs declare outbound update rows when the run or file operation plan enables Servarr
 updates or media server notifications. `LibraryChangeBroadcaster` reports each send from the

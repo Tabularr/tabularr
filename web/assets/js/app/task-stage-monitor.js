@@ -333,6 +333,54 @@ function removeDroppedRows(list, stages) {
 }
 
 /**
+ * Draws what the run could not do, a row each, as task-monitor-stages.php draws it on the first
+ * paint, and hides it while the payload holds none.
+ *
+ * @param {unknown} failed The payload's list: its title, columns, rows, and how many more there were.
+ */
+function renderFailed(failed) {
+    const section = /** @type {HTMLElement | null} */ (document.querySelector("[data-stage-failed]"));
+    if (!section) {
+        return;
+    }
+    const list = failed && typeof failed === "object" ? /** @type {{title?: unknown, columns?: unknown, rows?: unknown, more?: unknown}} */ (failed) : {};
+    const columns = Array.isArray(list.columns) ? list.columns.map(String) : [];
+    const rows = Array.isArray(list.rows) ? list.rows.filter(Array.isArray) : [];
+    const more = Number.isFinite(list.more) ? Number(list.more) : 0;
+    section.hidden = rows.length === 0;
+    const title = section.querySelector("[data-stage-failed-title]");
+    if (title) {
+        title.textContent = typeof list.title === "string" ? list.title : "";
+    }
+    const head = section.querySelector("[data-stage-failed-head]");
+    if (head) {
+        head.replaceChildren(...columns.map((column) => {
+            const cell = document.createElement("th");
+            cell.textContent = column;
+            return cell;
+        }));
+    }
+    const body = section.querySelector("[data-stage-failed-rows]");
+    if (body) {
+        body.replaceChildren(...rows.map((row) => {
+            const line = document.createElement("tr");
+            line.append(...row.map((value, index) => {
+                const cell = document.createElement("td");
+                cell.dataset.label = columns[index] ?? "";
+                cell.textContent = String(value);
+                return cell;
+            }));
+            return line;
+        }));
+    }
+    const moreLine = /** @type {HTMLElement | null} */ (section.querySelector("[data-stage-failed-more]"));
+    if (moreLine) {
+        moreLine.hidden = more <= 0;
+        moreLine.textContent = more > 0 ? `${formatCount(more)} ${more === 1 ? "more is" : "more are"} not listed.` : "";
+    }
+}
+
+/**
  * Applies a checklist to the rendered rows.
  *
  * It patches by key. It builds every row where the list is empty, which {@link buildRows}
@@ -430,6 +478,8 @@ export function applyStageSnapshot(payload) {
         });
         metrics.hidden = metrics.childElementCount === 0;
     }
+
+    renderFailed(payload.failed);
 
     // The tail is work belonging to no stage, such as the scan's convergence merge, which
     // runs after every phase has closed. It is hidden while empty, so the row appears only

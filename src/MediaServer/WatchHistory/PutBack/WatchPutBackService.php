@@ -333,6 +333,9 @@ class WatchPutBackService
         $again = false;
         $waiting = [];
         $byServer = [];
+        // The run's restores share it, so a server that kept no mark through one part's wait is
+        // not waited for again by each part after it.
+        $listed = new RunWatchAccounts();
         foreach ($contents->parts as $part) {
             if ($part->owes()) {
                 $byServer[$part->connectionKey][] = $part;
@@ -342,7 +345,7 @@ class WatchPutBackService
             if ($stop()) {
                 break;
             }
-            $done = $this->putServerBack((string) $connectionKey, $parts, $contents->titlePaths, $contents->isParked(), $stop, $say, $pause, $notRead);
+            $done = $this->putServerBack((string) $connectionKey, $parts, $contents->titlePaths, $contents->isParked(), $stop, $say, $pause, $notRead, $listed);
             $problems = [...$problems, ...$done['problems']];
             $notes = [...$notes, ...$done['notes']];
             $waiting = [...$waiting, ...$done['waiting']];
@@ -374,10 +377,11 @@ class WatchPutBackService
      * @param callable(): bool $stop
      * @param callable(string): void $say
      * @param callable(): void $pause
+     * @param RunWatchAccounts $listed What the run's restores share of each server.
      * @return array{report: WatchRestoreReport|null, problems: list<string>, notes: list<string>, again: bool, waiting: list<array{save: string, shown: list<string>, without: list<string>}>}
      *         Whether another try may mend a problem, and what waits for a server that is not asked to read the change.
      */
-    private function putServerBack(string $connectionKey, array $parts, array $titlePaths, bool $parked, callable $stop, callable $say, callable $pause, ConnectionsNotRead $notRead): array
+    private function putServerBack(string $connectionKey, array $parts, array $titlePaths, bool $parked, callable $stop, callable $say, callable $pause, ConnectionsNotRead $notRead, RunWatchAccounts $listed): array
     {
         $connection = $this->servers->find($connectionKey);
         $history = $connection === null ? null : $this->histories->forType($connection->type);
@@ -432,7 +436,7 @@ class WatchPutBackService
             }
             /** @var array<string, LibraryScanAnswer> $unasked */
             $unasked = [];
-            $step = $this->step($part, $save->limitedTo($seriesIds), $connection, $history, $baseUrl, $accounts->getValue(), $titlePaths, $parked, $stop, $say, $pause, $notes, $unasked);
+            $step = $this->step($part, $save->limitedTo($seriesIds), $connection, $history, $baseUrl, $accounts->getValue(), $titlePaths, $parked, $stop, $say, $pause, $notes, $unasked, $listed);
             $put = $step()->log($this->resultHandler, __METHOD__);
             if ($unasked !== []) {
                 $problems = [...$problems, ...self::notAsked($connection, $unasked)];
@@ -466,8 +470,9 @@ class WatchPutBackService
             $this->logger->info(LogText::name($connection->name) . ' dropped marks that were put back, so they were put back again.', LogCategory::forClass(self::class));
         }
 
-        // A mark the server refused is still where the rename left it, so the save stays owed.
-        $refused = $report !== null && $report->total('failed') > 0;
+        // A mark the server refused is still where the rename left it, and one a canceled run did
+        // not see the server show yet may be, so the save stays owed.
+        $refused = $report !== null && $report->total('failed') + $report->total('unseen') > 0;
 
         return ['report' => $report, 'problems' => $problems, 'notes' => $notes, 'again' => $again || $refused, 'waiting' => $waiting];
     }
@@ -487,9 +492,10 @@ class WatchPutBackService
      * @param callable(): void $pause
      * @param list<string> $notes
      * @param array<string, LibraryScanAnswer> $unasked The titles whose files the server does not list and is not asked to read, which are left out.
+     * @param RunWatchAccounts $listed What the run's restores share of the server.
      * @return \Closure(): Result<WatchRestoreReport>
      */
-    private function step(WatchPutBackPart $part, WatchHistorySave $save, Connection $connection, MediaServerWatchHistory $history, string $baseUrl, array $accounts, array $titlePaths, bool $parked, callable $stop, callable $say, callable $pause, array &$notes, array &$unasked): \Closure
+    private function step(WatchPutBackPart $part, WatchHistorySave $save, Connection $connection, MediaServerWatchHistory $history, string $baseUrl, array $accounts, array $titlePaths, bool $parked, callable $stop, callable $say, callable $pause, array &$notes, array &$unasked, RunWatchAccounts $listed): \Closure
     {
         $since = $this->clock->now();
         $files = [];
@@ -502,7 +508,7 @@ class WatchPutBackService
 
         $held = $save->seriesIds;
 
-        return function () use ($part, &$save, &$held, $connection, $history, $baseUrl, $accounts, $titlePaths, $parked, $since, $files, $stop, $say, $pause, $savedSplit, &$scanned, &$told, &$notes, &$unasked): Result {
+        return function () use ($part, &$save, &$held, $connection, $history, $baseUrl, $accounts, $titlePaths, $parked, $since, $files, $stop, $say, $pause, $savedSplit, &$scanned, &$told, &$notes, &$unasked, $listed): Result {
             $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $held, $part, $titlePaths, $parked, $since, $stop, $say, $pause, $scanned, $unasked);
             if ($waited->isFailure()) {
                 return $waited;
@@ -533,6 +539,7 @@ class WatchPutBackService
                     } : null,
                     $stop,
                     static fn(string $account, int $done, int $of) => $say(sprintf('Putting back the marks of %s on %s.', $account, $connection->name)),
+                    $listed,
                 );
                 if ($restored->isFailure()) {
                     return Result::runtimeFailure(LogText::name($connection->name) . ' did not take the marks. ' . ReaderMessage::of($restored), LogLevel::Warning)->withCause($restored)->withCategory(LogCategory::forClass(self::class));

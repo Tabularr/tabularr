@@ -805,7 +805,9 @@ gives each file its record back, for every task that renames a managed file thro
 - Every task whose output replaces a file at another path, at Install and through Accept in Staged Files:
   a conversion under another extension, such as Convert to MKV of an MP4, a version tag that gives a
   remuxed file a new file name, and Join Video Parts, whose joined file takes the record of the first part that
-  Sonarr or Radarr lists, because each lists at most one file of an episode or a movie, and that need not be the first part.
+  Sonarr or Radarr lists on an episode or a movie, because each lists at most one file of an episode or a movie, and that
+  need not be the first part. Sonarr keeps the record of a part it took off its episode, as after a person imported a
+  later part for it, and that record is on nothing, so it counts only where no part's record is on an episode.
   `OutputFileReconciler` calls `keepReplaced()` once the output is in place, because only then is there a
   file to know it by, and the media manager still records the old path until its library scan
 

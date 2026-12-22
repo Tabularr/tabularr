@@ -113,6 +113,7 @@ final class SettingsListRowHeightTest extends TestCase
         'partials/set-episode-order/episodes.php',
         'partials/set-episode-order/several.php',
         'partials/subtitle-preview.php',
+        'partials/task-monitor-stages.php',
     ];
 
     /**
