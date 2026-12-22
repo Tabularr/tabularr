@@ -207,9 +207,6 @@ final class LibraryStatisticsCalculator
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $runner;
 
-    /** Whether a read of the statistics being computed failed, which {@see computeLibraryStats()} reads. */
-    private bool $readFailed = false;
-
     public function __construct(
         MainDatabase                           $mainDatabase,
         private readonly LanguageUtils            $languageUtils,
@@ -222,6 +219,18 @@ final class LibraryStatisticsCalculator
         $this->runner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
     }
 
+    /** @return int[] Active, non-deleted library IDs, work folders left out */
+    public function getAllLibraryIds(): array
+    {
+        $fetchResult = $this->runner->fetchColumnList(
+            'SELECT id FROM libraries WHERE deleted_at IS NULL AND kind = :kind ORDER BY id',
+            [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],
+            'getAllLibraryIds',
+            LogCategory::forClass(self::class),
+        );
+        return $fetchResult->isFailure() ? [] : $fetchResult->getValue();
+    }
+
     /**
      * The statistics of one library, or null when a read of them failed, so the caller keeps the
      * figures it had rather than save the ones a failed read left at zero or empty.
@@ -230,40 +239,10 @@ final class LibraryStatisticsCalculator
      */
     public function computeLibraryStats(int $libraryId): ?array
     {
-        $this->readFailed = false;
-        $stats = $this->computeStats($libraryId);
+        $reads = new ReadFailures();
+        $stats = $this->compute($reads, $libraryId);
 
-        return $this->readFailed ? null : $stats;
-    }
-
-    /**
-     * Keeps whether a read failed, because each read below answers a failed read with no rows or
-     * zero so the rest of the statistics are still computed, which {@see computeLibraryStats()}
-     * must not take for the library's figures.
-     *
-     * @template T
-     * @param Result<T> $read
-     * @return Result<T>
-     */
-    private function noted(Result $read): Result
-    {
-        if ($read->isFailure()) {
-            $this->readFailed = true;
-        }
-
-        return $read;
-    }
-
-    /** @return int[] Active, non-deleted library IDs, work folders left out */
-    public function getAllLibraryIds(): array
-    {
-        $fetchResult = $this->noted($this->runner->fetchColumnList(
-            'SELECT id FROM libraries WHERE deleted_at IS NULL AND kind = :kind ORDER BY id',
-            [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],
-            'getAllLibraryIds',
-            LogCategory::forClass(self::class),
-        ));
-        return $fetchResult->isFailure() ? [] : $fetchResult->getValue();
+        return $reads->failed() ? null : $stats;
     }
 
     /**
@@ -273,16 +252,27 @@ final class LibraryStatisticsCalculator
      */
     public function computeStats(?int $libraryId): array
     {
+        return $this->compute(new ReadFailures(), $libraryId);
+    }
+
+    /**
+     * {@see computeStats()}, each read noting in `$reads` whether it failed, because each answers a
+     * failed read with no rows or zero so the rest of the statistics are still computed.
+     *
+     * @return array<string, mixed>
+     */
+    private function compute(ReadFailures $reads, ?int $libraryId): array
+    {
         [$libCond, $params] = self::libraryScope($libraryId);
 
         // A music library uses a finer sub-100 MB breakdown, because a track is a few MB
         // and one "< 100 MB" bucket would swallow nearly the whole library.
-        $sizeBuckets = $libraryId !== null && $this->libraryIsMusic($libraryId)
+        $sizeBuckets = $libraryId !== null && $this->libraryIsMusic($reads, $libraryId)
             ? self::MUSIC_SIZE_BUCKETS
             : self::SIZE_BUCKETS;
 
         // One grouped sweep of media_files covers every file-level number.
-        $fileAggregates = $this->queryFileAggregates($libCond, $params, $sizeBuckets);
+        $fileAggregates = $this->queryFileAggregates($reads, $libCond, $params, $sizeBuckets);
         $fileCount = $fileAggregates['file_count'];
         $totalSizeBytes = $fileAggregates['total_size_bytes'];
         $averageFileSizeBytes = $fileCount > 0 ? (int) round($totalSizeBytes / $fileCount) : 0;
@@ -290,6 +280,7 @@ final class LibraryStatisticsCalculator
         // Distinct parent directories (file_path minus filename). Not foldable into the
         // sweep above: COUNT(DISTINCT …) inside a GROUP BY counts per group, not overall.
         $folderCount = $this->queryScalar(
+            $reads,
             "SELECT COUNT(DISTINCT SUBSTR(mf.file_path, 1, MAX(1, LENGTH(mf.file_path) - LENGTH(mf.filename) - 1)))
              FROM media_files mf
              WHERE {$libCond}mf.deleted_at IS NULL",
@@ -298,21 +289,22 @@ final class LibraryStatisticsCalculator
 
         // Weekly growth and the 30-day counts, dated by the sources rather than by
         // created_at. See LibraryAddedDates.
-        $growth = $this->queryGrowth($libCond, $params, LibraryAddedDates::recentSince());
+        $growth = $this->queryGrowth($reads, $libCond, $params, LibraryAddedDates::recentSince());
 
         // One grouped sweep of the scope's titles covers the title breakdowns, the three
         // coverage maps and every title-grain count.
-        $titleAggregates = $this->queryTitleAggregates($libCond, $params);
+        $titleAggregates = $this->queryTitleAggregates($reads, $libCond, $params);
         $titleCount = $titleAggregates['title_count'];
         $mediaServerCoverage = $titleAggregates['media_server_coverage'];
 
         $categoryStats = $this->buildCategoryStats($fileAggregates['extension_counts'], self::STORE_N);
 
         // Track-level statistics: video/audio/text format+language breakdowns.
-        $trackStats = $this->computeTrackStats($libCond . self::FEATURES_ONLY, $params, self::STORE_N);
+        $trackStats = $this->computeTrackStats($reads, $libCond . self::FEATURES_ONLY, $params, self::STORE_N);
 
         // Subtitle coverage: titles with at least one text track vs total titles
         $titlesWithSubs = $this->queryScalar(
+            $reads,
             "SELECT COUNT(DISTINCT mi.media_title_id)
              FROM media_items mi
              INNER JOIN media_files mf ON mf.media_item_id = mi.id
@@ -324,8 +316,8 @@ final class LibraryStatisticsCalculator
             ? (int) round(($titlesWithSubs / $titleCount) * 100)
             : 0;
 
-        $recentTitles = $this->queryArtworkTitles($libraryId, false, self::SHELF_N);
-        $backdropTitles = $this->queryArtworkTitles($libraryId, true, self::BACKDROP_CANDIDATES_N);
+        $recentTitles = $this->queryArtworkTitles($reads, $libraryId, false, self::SHELF_N);
+        $backdropTitles = $this->queryArtworkTitles($reads, $libraryId, true, self::BACKDROP_CANDIDATES_N);
 
         return [
             'computed_at'                 => date('c'),
@@ -383,7 +375,7 @@ final class LibraryStatisticsCalculator
      *     size_distribution: list<array{key: string, label: string, min: int, max: int|null, file_count: int, total_size_bytes: int}>
      * }
      */
-    private function queryFileAggregates(string $libCond, array $params, array $buckets): array
+    private function queryFileAggregates(ReadFailures $reads, string $libCond, array $params, array $buckets): array
     {
         $cases = [];
         foreach ($buckets as $bucket) {
@@ -414,7 +406,7 @@ final class LibraryStatisticsCalculator
                 GROUP BY ext, bucket_key";
 
         /* sql-identifier: the library predicate is built by libraryScope() and the enrichment scope by EnrichmentScopePredicate, both over bound values */
-        $fetchResult = $this->noted($this->runner->fetchAll(
+        $fetchResult = $reads->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params) + $enrichable->bindings + $missingScope->bindings,
             'queryFileAggregates',
@@ -510,7 +502,7 @@ final class LibraryStatisticsCalculator
      *     metadata_provider_coverage: array<string, array<string, array{total: int, linked: int}>>
      * }
      */
-    private function queryTitleAggregates(string $libCond, array $params): array
+    private function queryTitleAggregates(ReadFailures $reads, string $libCond, array $params): array
     {
         $serviceColumns = [];
         foreach (MediaServerService::cases() as $service) {
@@ -555,7 +547,7 @@ final class LibraryStatisticsCalculator
                 GROUP BY " . implode(', ', $groupedColumns);
 
         /* sql-identifier: the library predicate is built by libraryScope() over bound values, and the grouped columns are this class's own literals */
-        $fetchResult = $this->noted($this->runner->fetchAll(
+        $fetchResult = $reads->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params),
             'queryTitleAggregates',
@@ -658,7 +650,7 @@ final class LibraryStatisticsCalculator
         // A media manager type joins only while a connection of it is in use, so a Sonarr that is
         // off leaves the list as a media server that is off does, rather than showing every
         // series as not linked to it.
-        $typesInUse = $this->connectionTypesInUse();
+        $typesInUse = $this->connectionTypesInUse($reads);
         $mediaManagerCoverage = [];
         foreach (ConnectionRole::MediaManager->types() as $type) {
             $kind = ConnectionTypes::find($type)?->libraryKind?->titleKind();
@@ -707,9 +699,9 @@ final class LibraryStatisticsCalculator
      *
      * @return list<string>
      */
-    private function connectionTypesInUse(): array
+    private function connectionTypesInUse(ReadFailures $reads): array
     {
-        $fetched = $this->noted($this->runner->fetchAll(
+        $fetched = $reads->noted($this->runner->fetchAll(
             'SELECT DISTINCT type FROM connections WHERE id IN ' . ConnectionInUseSql::IN_USE_IDS,
             [],
             'connectionTypesInUse',
@@ -819,37 +811,38 @@ final class LibraryStatisticsCalculator
      */
     public function computeBreakdown(string $dimension, ?int $libraryId): array
     {
+        $reads = new ReadFailures();
         [$libCond, $params] = self::libraryScope($libraryId);
         $trackCond = $libCond . self::FEATURES_ONLY;
 
         return match ($dimension) {
-            'title.kinds' => $this->computeTitleBreakdown('kind', $libCond, $params),
-            'title.statuses' => $this->computeTitleBreakdown('status', $libCond, $params),
-            'title.certifications' => $this->computeTitleBreakdown('certification', $libCond, $params),
-            'title.original_languages' => $this->computeTitleBreakdown('original_language', $libCond, $params),
-            'title.release_years' => $this->computeTitleBreakdown('release_year', $libCond, $params),
-            'title.studios' => $this->computeTitleBreakdown('studio', $libCond, $params),
-            'title.genres' => $this->computeGenreBreakdown($libCond, $params),
-            'video.codecs' => $this->computeFormatBreakdown('mediainfo_video_tracks', $trackCond, $params),
-            'video.format_profiles' => $this->computeColumnBreakdown('mediainfo_video_tracks', 'format_profile', $trackCond, $params),
-            'video.format_levels' => $this->computeColumnBreakdown('mediainfo_video_tracks', 'format_level', $trackCond, $params),
-            'video.resolutions' => $this->computeResolutionBreakdown($trackCond, $params),
-            'video.display_aspect_ratios' => $this->computeColumnBreakdown('mediainfo_video_tracks', 'display_aspect_ratio', $trackCond, $params),
-            'video.frame_rates' => $this->computeColumnBreakdown('mediainfo_video_tracks', 'frame_rate', $trackCond, $params),
-            'video.colour_primaries' => $this->computeColumnBreakdown('mediainfo_video_tracks', 'colour_primaries', $trackCond, $params),
-            'audio.languages' => $this->computeLanguageBreakdown('mediainfo_audio_tracks', $trackCond, $params),
-            'audio.codecs' => $this->computeFormatBreakdown('mediainfo_audio_tracks', $trackCond, $params),
-            'audio.format_commercials' => $this->computeColumnBreakdown('mediainfo_audio_tracks', 'format_commercial_if_any', $trackCond, $params),
-            'audio.channels' => $this->computeColumnBreakdown('mediainfo_audio_tracks', 'channels', $trackCond, $params),
-            'audio.channel_layouts' => $this->computeColumnBreakdown('mediainfo_audio_tracks', 'channel_layout', $trackCond, $params),
-            'audio.bit_rate_modes' => $this->computeColumnBreakdown('mediainfo_audio_tracks', 'bit_rate_mode', $trackCond, $params),
-            'audio.bit_depths' => $this->computeColumnBreakdown('mediainfo_audio_tracks', 'bit_depth', $trackCond, $params),
-            'audio.sampling_rates' => $this->computeColumnBreakdown('mediainfo_audio_tracks', 'sampling_rate', $trackCond, $params),
-            'audio.service_kinds' => $this->computeServiceKindBreakdown('mediainfo_audio_tracks', $trackCond, $params),
-            'text.languages' => $this->computeLanguageBreakdown('mediainfo_text_tracks', $trackCond, $params),
-            'text.codecs' => $this->computeFormatBreakdown('mediainfo_text_tracks', $trackCond, $params),
-            'text.service_kinds' => $this->computeServiceKindBreakdown('mediainfo_text_tracks', $trackCond, $params),
-            default => $this->computeExtensionBreakdown($dimension, $libCond, $params),
+            'title.kinds' => $this->computeTitleBreakdown($reads, 'kind', $libCond, $params),
+            'title.statuses' => $this->computeTitleBreakdown($reads, 'status', $libCond, $params),
+            'title.certifications' => $this->computeTitleBreakdown($reads, 'certification', $libCond, $params),
+            'title.original_languages' => $this->computeTitleBreakdown($reads, 'original_language', $libCond, $params),
+            'title.release_years' => $this->computeTitleBreakdown($reads, 'release_year', $libCond, $params),
+            'title.studios' => $this->computeTitleBreakdown($reads, 'studio', $libCond, $params),
+            'title.genres' => $this->computeGenreBreakdown($reads, $libCond, $params),
+            'video.codecs' => $this->computeFormatBreakdown($reads, 'mediainfo_video_tracks', $trackCond, $params),
+            'video.format_profiles' => $this->computeColumnBreakdown($reads, 'mediainfo_video_tracks', 'format_profile', $trackCond, $params),
+            'video.format_levels' => $this->computeColumnBreakdown($reads, 'mediainfo_video_tracks', 'format_level', $trackCond, $params),
+            'video.resolutions' => $this->computeResolutionBreakdown($reads, $trackCond, $params),
+            'video.display_aspect_ratios' => $this->computeColumnBreakdown($reads, 'mediainfo_video_tracks', 'display_aspect_ratio', $trackCond, $params),
+            'video.frame_rates' => $this->computeColumnBreakdown($reads, 'mediainfo_video_tracks', 'frame_rate', $trackCond, $params),
+            'video.colour_primaries' => $this->computeColumnBreakdown($reads, 'mediainfo_video_tracks', 'colour_primaries', $trackCond, $params),
+            'audio.languages' => $this->computeLanguageBreakdown($reads, 'mediainfo_audio_tracks', $trackCond, $params),
+            'audio.codecs' => $this->computeFormatBreakdown($reads, 'mediainfo_audio_tracks', $trackCond, $params),
+            'audio.format_commercials' => $this->computeColumnBreakdown($reads, 'mediainfo_audio_tracks', 'format_commercial_if_any', $trackCond, $params),
+            'audio.channels' => $this->computeColumnBreakdown($reads, 'mediainfo_audio_tracks', 'channels', $trackCond, $params),
+            'audio.channel_layouts' => $this->computeColumnBreakdown($reads, 'mediainfo_audio_tracks', 'channel_layout', $trackCond, $params),
+            'audio.bit_rate_modes' => $this->computeColumnBreakdown($reads, 'mediainfo_audio_tracks', 'bit_rate_mode', $trackCond, $params),
+            'audio.bit_depths' => $this->computeColumnBreakdown($reads, 'mediainfo_audio_tracks', 'bit_depth', $trackCond, $params),
+            'audio.sampling_rates' => $this->computeColumnBreakdown($reads, 'mediainfo_audio_tracks', 'sampling_rate', $trackCond, $params),
+            'audio.service_kinds' => $this->computeServiceKindBreakdown($reads, 'mediainfo_audio_tracks', $trackCond, $params),
+            'text.languages' => $this->computeLanguageBreakdown($reads, 'mediainfo_text_tracks', $trackCond, $params),
+            'text.codecs' => $this->computeFormatBreakdown($reads, 'mediainfo_text_tracks', $trackCond, $params),
+            'text.service_kinds' => $this->computeServiceKindBreakdown($reads, 'mediainfo_text_tracks', $trackCond, $params),
+            default => $this->computeExtensionBreakdown($reads, $dimension, $libCond, $params),
         };
     }
 
@@ -857,12 +850,13 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return array{rows: list<array{label: string, value: string, count: int}>, unique_values: int, base_total: int}
      */
-    private function computeTitleBreakdown(string $column, string $libCond, array $params): array
+    private function computeTitleBreakdown(ReadFailures $reads, string $column, string $libCond, array $params): array
     {
-        $rows = $this->queryTitleBreakdown($column, $libCond, $params, SettingsRegistry::LIBRARY_STATS_BREAKDOWN_MAX_ROWS);
+        $rows = $this->queryTitleBreakdown($reads, $column, $libCond, $params, SettingsRegistry::LIBRARY_STATS_BREAKDOWN_MAX_ROWS);
         $quotedColumn = self::titleColumnSql($column);
         /* sql-identifier: the column is one of queryTitleBreakdown()'s allowed names, quoted above */
         $uniqueValues = $this->queryScalar(
+            $reads,
             "SELECT COUNT(DISTINCT {$quotedColumn})
              FROM media_titles mt
              LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id
@@ -877,7 +871,7 @@ final class LibraryStatisticsCalculator
         return [
             'rows' => $this->toLabelCountRows($rows, 'label'),
             'unique_values' => $uniqueValues,
-            'base_total' => $this->queryTitleTotal($libCond, $params),
+            'base_total' => $this->queryTitleTotal($reads, $libCond, $params),
         ];
     }
 
@@ -885,10 +879,11 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return array{rows: list<array{label: string, value: string, count: int}>, unique_values: int, base_total: int}
      */
-    private function computeGenreBreakdown(string $libCond, array $params): array
+    private function computeGenreBreakdown(ReadFailures $reads, string $libCond, array $params): array
     {
-        $rows = $this->queryGenreBreakdown($libCond, $params, SettingsRegistry::LIBRARY_STATS_BREAKDOWN_MAX_ROWS);
+        $rows = $this->queryGenreBreakdown($reads, $libCond, $params, SettingsRegistry::LIBRARY_STATS_BREAKDOWN_MAX_ROWS);
         $uniqueValues = $this->queryScalar(
+            $reads,
             "SELECT COUNT(DISTINCT CAST(genre.value AS TEXT))
              FROM media_titles mt
              LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id
@@ -902,7 +897,7 @@ final class LibraryStatisticsCalculator
         return [
             'rows' => $this->toLabelCountRows($rows, 'label'),
             'unique_values' => $uniqueValues,
-            'base_total' => $this->queryTitleTotal($libCond, $params),
+            'base_total' => $this->queryTitleTotal($reads, $libCond, $params),
         ];
     }
 
@@ -910,10 +905,10 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return array{rows: list<array{label: string, value: string, count: int}>, unique_values: int, base_total: int}
      */
-    private function computeFormatBreakdown(string $table, string $libCond, array $params): array
+    private function computeFormatBreakdown(ReadFailures $reads, string $table, string $libCond, array $params): array
     {
         $alias = $this->tableAlias($table);
-        $groups = $this->queryTrackValueGroups($table, "{$alias}.format", $libCond, $params);
+        $groups = $this->queryTrackValueGroups($reads, $table, "{$alias}.format", $libCond, $params);
         $values = self::groupsWithAValue($groups, allowEmptyString: true);
 
         return [
@@ -930,10 +925,10 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return array{rows: list<array{label: string, value: string, count: int}>, unique_values: int, base_total: int}
      */
-    private function computeColumnBreakdown(string $table, string $column, string $libCond, array $params): array
+    private function computeColumnBreakdown(ReadFailures $reads, string $table, string $column, string $libCond, array $params): array
     {
         $alias = $this->tableAlias($table);
-        $groups = $this->queryTrackValueGroups($table, "{$alias}.\"{$column}\"", $libCond, $params);
+        $groups = $this->queryTrackValueGroups($reads, $table, "{$alias}.\"{$column}\"", $libCond, $params);
         $values = self::groupsWithAValue($groups, allowEmptyString: false);
 
         return [
@@ -950,12 +945,13 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return array{rows: list<array{label: string, value: string, count: int}>, unique_values: int, base_total: int}
      */
-    private function computeLanguageBreakdown(string $table, string $libCond, array $params): array
+    private function computeLanguageBreakdown(ReadFailures $reads, string $table, string $libCond, array $params): array
     {
         $alias = $this->tableAlias($table);
         // COALESCE puts the NULL tracks in the 'und' bucket, so every group carries a
         // value and the group count is the distinct-value count.
         $groups = $this->queryTrackValueGroups(
+            $reads,
             $table,
             "COALESCE({$alias}.language_normalized, 'und')",
             $libCond,
@@ -986,13 +982,13 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return array{rows: list<array{label: string, value: string, count: int}>, unique_values: int, base_total: int}
      */
-    private function computeResolutionBreakdown(string $libCond, array $params): array
+    private function computeResolutionBreakdown(ReadFailures $reads, string $libCond, array $params): array
     {
-        $allRows = $this->queryResolutionBreakdown($libCond, $params, PHP_INT_MAX);
+        $allRows = $this->queryResolutionBreakdown($reads, $libCond, $params, PHP_INT_MAX);
         return [
             'rows' => $this->toLabelCountRows(array_slice($allRows, 0, SettingsRegistry::LIBRARY_STATS_BREAKDOWN_MAX_ROWS), 'label'),
             'unique_values' => count($allRows),
-            'base_total' => $this->queryTrackTotal('mediainfo_video_tracks', $libCond, $params),
+            'base_total' => $this->queryTrackTotal($reads, 'mediainfo_video_tracks', $libCond, $params),
         ];
     }
 
@@ -1000,13 +996,13 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return array{rows: list<array{label: string, value: string, count: int}>, unique_values: int, base_total: int}
      */
-    private function computeServiceKindBreakdown(string $table, string $libCond, array $params): array
+    private function computeServiceKindBreakdown(ReadFailures $reads, string $table, string $libCond, array $params): array
     {
-        $allRows = $this->queryServiceKindBreakdown($table, $libCond, $params, PHP_INT_MAX);
+        $allRows = $this->queryServiceKindBreakdown($reads, $table, $libCond, $params, PHP_INT_MAX);
         return [
             'rows' => $this->toLabelCountRows(array_slice($allRows, 0, SettingsRegistry::LIBRARY_STATS_BREAKDOWN_MAX_ROWS), 'label'),
             'unique_values' => count($allRows),
-            'base_total' => $this->queryTrackTotal($table, $libCond, $params),
+            'base_total' => $this->queryTrackTotal($reads, $table, $libCond, $params),
         ];
     }
 
@@ -1014,7 +1010,7 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return array{rows: list<array{label: string, value: string, count: int}>, unique_values: int, base_total: int}
      */
-    private function computeExtensionBreakdown(string $dimension, string $libCond, array $params): array
+    private function computeExtensionBreakdown(ReadFailures $reads, string $dimension, string $libCond, array $params): array
     {
         $prefix = 'files.extensions.';
         if (!str_starts_with($dimension, $prefix)) {
@@ -1027,7 +1023,7 @@ final class LibraryStatisticsCalculator
         }
 
         $counts = [];
-        foreach ($this->queryAllExtensionCounts($libCond, $params) as $extension => $count) {
+        foreach ($this->queryAllExtensionCounts($reads, $libCond, $params) as $extension => $count) {
             if ($this->extensionGroupService->panelCategoryOf((string) $extension) === $category) {
                 $counts[$extension] = $count;
             }
@@ -1069,9 +1065,10 @@ final class LibraryStatisticsCalculator
     }
 
     /** @param array<string, mixed> $params */
-    private function queryTitleTotal(string $libCond, array $params): int
+    private function queryTitleTotal(ReadFailures $reads, string $libCond, array $params): int
     {
         return $this->queryScalar(
+            $reads,
             "SELECT COUNT(DISTINCT mi.media_title_id)
              FROM media_items mi
              INNER JOIN media_files mf ON mf.media_item_id = mi.id
@@ -1081,10 +1078,11 @@ final class LibraryStatisticsCalculator
     }
 
     /** @param array<string, mixed> $params */
-    private function queryTrackTotal(string $table, string $libCond, array $params): int
+    private function queryTrackTotal(ReadFailures $reads, string $table, string $libCond, array $params): int
     {
         $alias = $this->tableAlias($table);
         return $this->queryScalar(
+            $reads,
             "SELECT COUNT(*) FROM {$table} {$alias}
              INNER JOIN media_files mf ON mf.id = {$alias}.media_file_id
              WHERE {$libCond}mf.deleted_at IS NULL",
@@ -1105,9 +1103,10 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return array<string, int>
      */
-    private function queryAllExtensionCounts(string $libCond, array $params): array
+    private function queryAllExtensionCounts(ReadFailures $reads, string $libCond, array $params): array
     {
         return $this->queryKeyValue(
+            $reads,
             "SELECT LOWER(mf.file_extension) AS ext, COUNT(*) AS cnt
              FROM media_files mf
              WHERE {$libCond}mf.deleted_at IS NULL AND mf.file_extension != ''
@@ -1157,9 +1156,9 @@ final class LibraryStatisticsCalculator
      * All Libraries, which passes a null id, is never music, because it is merged per
      * library upstream.
      */
-    private function libraryIsMusic(int $libraryId): bool
+    private function libraryIsMusic(ReadFailures $reads, int $libraryId): bool
     {
-        $fetchResult = $this->noted($this->runner->fetchScalarInt(
+        $fetchResult = $reads->noted($this->runner->fetchScalarInt(
             'SELECT COUNT(*) FROM library_paths
              WHERE library_id = :lib_id AND deleted_at IS NULL AND media_type = :music',
             [':lib_id' => [$libraryId, SQLITE3_INTEGER], ':music' => [MediaKind::Music->value, SQLITE3_TEXT]],
@@ -1191,7 +1190,7 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return list<array{label: string, value: string, count: int}>
      */
-    private function queryTitleBreakdown(string $column, string $libCond, array $params, int $limit): array
+    private function queryTitleBreakdown(ReadFailures $reads, string $column, string $libCond, array $params, int $limit): array
     {
         $allowed = ['kind', 'status', 'certification', 'original_language', 'release_year', 'studio'];
         if (!in_array($column, $allowed, true)) {
@@ -1211,7 +1210,7 @@ final class LibraryStatisticsCalculator
                 ORDER BY cnt DESC, val ASC
                 LIMIT " . $limit;
         /* sql-identifier: the column is quoted above and the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->noted($this->runner->fetchAll(
+        $fetchResult = $reads->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params),
             'queryTitleBreakdown',
@@ -1238,7 +1237,7 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return list<array{label: string, value: string, count: int}>
      */
-    private function queryGenreBreakdown(string $libCond, array $params, int $limit): array
+    private function queryGenreBreakdown(ReadFailures $reads, string $libCond, array $params, int $limit): array
     {
         $sql = "SELECT CAST(genre.value AS TEXT) AS val, COUNT(DISTINCT mt.id) AS cnt
                 FROM media_titles mt
@@ -1252,7 +1251,7 @@ final class LibraryStatisticsCalculator
                 ORDER BY cnt DESC, val ASC
                 LIMIT " . $limit;
         /* sql-identifier: the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->noted($this->runner->fetchAll(
+        $fetchResult = $reads->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params),
             'queryGenreBreakdown',
@@ -1302,10 +1301,10 @@ final class LibraryStatisticsCalculator
     }
 
     /** @param array<string, mixed> $params */
-    private function queryScalar(string $sql, array $params = []): int
+    private function queryScalar(ReadFailures $reads, string $sql, array $params = []): int
     {
         /* sql-identifier: every caller's statement is a literal over the library predicate and bound values */
-        $result = $this->noted($this->runner->fetchScalarInt(
+        $result = $reads->noted($this->runner->fetchScalarInt(
             $sql,
             $this->toBindings($params),
             'queryScalar',
@@ -1317,10 +1316,10 @@ final class LibraryStatisticsCalculator
     /** @param array<string, mixed> $params
      * @return array<string, int>
      */
-    private function queryKeyValue(string $sql, string $keyCol, string $valueCol, array $params = []): array
+    private function queryKeyValue(ReadFailures $reads, string $sql, string $keyCol, string $valueCol, array $params = []): array
     {
         /* sql-identifier: every caller's statement is a literal over the library predicate and bound values */
-        $fetchResult = $this->noted($this->runner->fetchAll(
+        $fetchResult = $reads->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params),
             'queryKeyValue',
@@ -1353,7 +1352,7 @@ final class LibraryStatisticsCalculator
      *     months: array<string, array{0: int, 1: int, 2: int}>, undated_titles: int,
      *     undated_files: int, recent_titles: int, recent_files: int, since: int}
      */
-    private function queryGrowth(string $libCond, array $params, int $since): array
+    private function queryGrowth(ReadFailures $reads, string $libCond, array $params, int $since): array
     {
         $titleSql = 'SELECT ' . LibraryAddedDates::weekStartSql('t.added_at') . ' AS week, '
                             . LibraryAddedDates::monthSql('t.added_at') . " AS month,
@@ -1385,7 +1384,7 @@ final class LibraryStatisticsCalculator
         $recent = [0, 0];
         foreach ([0 => $titleSql, 1 => $fileSql] as $slot => $sql) {
             /* sql-identifier: the library predicate is built by libraryScope() over bound values, and the date expressions are LibraryAddedDates constants */
-            $fetchResult = $this->noted($this->runner->fetchAll($sql, $bindings, 'queryGrowth', LogCategory::forClass(self::class)));
+            $fetchResult = $reads->noted($this->runner->fetchAll($sql, $bindings, 'queryGrowth', LogCategory::forClass(self::class)));
             if ($fetchResult->isFailure()) {
                 continue;
             }
@@ -1430,7 +1429,7 @@ final class LibraryStatisticsCalculator
      *
      * @return list<array{id: int, title: string, title_path: string, kind: string, added_at: int|null, media_manager_remote_id: int|null}>
      */
-    private function queryArtworkTitles(?int $libraryId, bool $random, int $limit): array
+    private function queryArtworkTitles(ReadFailures $reads, ?int $libraryId, bool $random, int $limit): array
     {
         [$libCond, $params] = self::libraryScope($libraryId);
         // Every media server the artwork route can read from is a source here, so a library
@@ -1492,7 +1491,7 @@ final class LibraryStatisticsCalculator
         $bindings = [':lim' => [$limit, SQLITE3_INTEGER], ':album_kind' => [MediaKind::Music->titleKind(), SQLITE3_TEXT]] + $coverNames->bindings + $this->toBindings($params);
 
         /* sql-identifier: the library predicate is built by libraryScope() over bound values, the media-server predicates are built from the service enum, and the order is one of two literals */
-        $fetchResult = $this->noted($this->runner->fetchAll($sql, $bindings, 'queryArtworkTitles', LogCategory::forClass(self::class)));
+        $fetchResult = $reads->noted($this->runner->fetchAll($sql, $bindings, 'queryArtworkTitles', LogCategory::forClass(self::class)));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -1524,12 +1523,12 @@ final class LibraryStatisticsCalculator
      * @param array<string, bool|float|int|string> $params
      * @return array<string, array<string, mixed>>
      */
-    private function computeTrackStats(string $libCond, array $params, int $limit): array
+    private function computeTrackStats(ReadFailures $reads, string $libCond, array $params, int $limit): array
     {
         return [
-            'video' => $this->computeTrackStatsFor('mediainfo_video_tracks', $libCond, $params, $limit),
-            'audio' => $this->computeTrackStatsFor('mediainfo_audio_tracks', $libCond, $params, $limit),
-            'text'  => $this->computeTrackStatsFor('mediainfo_text_tracks', $libCond, $params, $limit),
+            'video' => $this->computeTrackStatsFor($reads, 'mediainfo_video_tracks', $libCond, $params, $limit),
+            'audio' => $this->computeTrackStatsFor($reads, 'mediainfo_audio_tracks', $libCond, $params, $limit),
+            'text'  => $this->computeTrackStatsFor($reads, 'mediainfo_text_tracks', $libCond, $params, $limit),
         ];
     }
 
@@ -1540,9 +1539,9 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return array<string, mixed>
      */
-    private function computeTrackStatsFor(string $table, string $libCond, array $params, int $limit): array
+    private function computeTrackStatsFor(ReadFailures $reads, string $table, string $libCond, array $params, int $limit): array
     {
-        $tuples = $this->queryTrackTuples($table, $libCond, $params);
+        $tuples = $this->queryTrackTuples($reads, $table, $libCond, $params);
 
         $total = 0;
         foreach ($tuples as $tuple) {
@@ -1589,7 +1588,7 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return list<array{count: int, values: array<string, mixed>}>
      */
-    private function queryTrackTuples(string $table, string $libCond, array $params): array
+    private function queryTrackTuples(ReadFailures $reads, string $table, string $libCond, array $params): array
     {
         $alias = $this->tableAlias($table);
         $columns = self::TRACK_TUPLE_COLUMNS[$table] ?? [];
@@ -1617,7 +1616,7 @@ final class LibraryStatisticsCalculator
                 GROUP BY {$grouped}";
 
         /* sql-identifier: the table, alias and columns come from TRACK_TUPLE_COLUMNS, and the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->noted($this->runner->fetchAll($sql, $this->toBindings($params), 'queryTrackTuples', LogCategory::forClass(self::class)));
+        $fetchResult = $reads->noted($this->runner->fetchAll($sql, $this->toBindings($params), 'queryTrackTuples', LogCategory::forClass(self::class)));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -1884,7 +1883,7 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return list<array{value: string|null, count: int}> Ordered count desc, value asc.
      */
-    private function queryTrackValueGroups(string $table, string $valueExpr, string $libCond, array $params): array
+    private function queryTrackValueGroups(ReadFailures $reads, string $table, string $valueExpr, string $libCond, array $params): array
     {
         $alias = $this->tableAlias($table);
 
@@ -1896,7 +1895,7 @@ final class LibraryStatisticsCalculator
                 ORDER BY cnt DESC, val ASC";
 
         /* sql-identifier: the table, alias and value expression come from this class's own maps, and the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->noted($this->runner->fetchAll(
+        $fetchResult = $reads->noted($this->runner->fetchAll(
             $sql,
             $this->toBindings($params),
             'queryTrackValueGroups',
@@ -1968,7 +1967,7 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return list<array{label: string, count: int}>
      */
-    private function queryResolutionBreakdown(string $libCond, array $params, int $limit): array
+    private function queryResolutionBreakdown(ReadFailures $reads, string $libCond, array $params, int $limit): array
     {
         $sql = "SELECT /* bulk-read-allow: one row per distinct resolution */ mv.width, mv.height, mv.frame_rate, COUNT(*) AS cnt
                 FROM mediainfo_video_tracks mv
@@ -1978,7 +1977,7 @@ final class LibraryStatisticsCalculator
                 ORDER BY cnt DESC, mv.width ASC, mv.height ASC";
 
         /* sql-identifier: the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->noted($this->runner->fetchAll($sql, $this->toBindings($params), 'queryResolutionBreakdown', LogCategory::forClass(self::class)));
+        $fetchResult = $reads->noted($this->runner->fetchAll($sql, $this->toBindings($params), 'queryResolutionBreakdown', LogCategory::forClass(self::class)));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -2014,7 +2013,7 @@ final class LibraryStatisticsCalculator
      * @param array<string, mixed> $params
      * @return list<array{label: string, value: string, count: int}>
      */
-    private function queryServiceKindBreakdown(string $table, string $libCond, array $params, int $limit): array
+    private function queryServiceKindBreakdown(ReadFailures $reads, string $table, string $libCond, array $params, int $limit): array
     {
         $alias = $this->tableAlias($table);
 
@@ -2026,7 +2025,7 @@ final class LibraryStatisticsCalculator
                 GROUP BY {$alias}.service_kind";
 
         /* sql-identifier: the table and alias come from this class's own maps, and the library predicate is built by libraryScope() over bound values */
-        $fetchResult = $this->noted($this->runner->fetchAll($sql, $this->toBindings($params), 'queryServiceKindBreakdown', LogCategory::forClass(self::class)));
+        $fetchResult = $reads->noted($this->runner->fetchAll($sql, $this->toBindings($params), 'queryServiceKindBreakdown', LogCategory::forClass(self::class)));
         if ($fetchResult->isFailure()) {
             return [];
         }
@@ -2044,13 +2043,13 @@ final class LibraryStatisticsCalculator
         }
 
         // Add Default / Forced counts.
-        $defaultCount = $this->queryBoolCount($table, 'default', $libCond, $params);
+        $defaultCount = $this->queryBoolCount($reads, $table, 'default', $libCond, $params);
         if ($defaultCount > 0) {
             $counts['__default__'] = $defaultCount;
             $labels['__default__'] = 'Default';
         }
 
-        $forcedCount = $this->queryBoolCount($table, 'forced', $libCond, $params);
+        $forcedCount = $this->queryBoolCount($reads, $table, 'forced', $libCond, $params);
         if ($forcedCount > 0) {
             $counts['__forced__'] = $forcedCount;
             $labels['__forced__'] = 'Forced';
@@ -2070,11 +2069,12 @@ final class LibraryStatisticsCalculator
      *
      * @param array<string, mixed> $params
      */
-    private function queryBoolCount(string $table, string $column, string $libCond, array $params): int
+    private function queryBoolCount(ReadFailures $reads, string $table, string $column, string $libCond, array $params): int
     {
         $alias = $this->tableAlias($table);
 
         return $this->queryScalar(
+            $reads,
             "SELECT COUNT(*) FROM {$table} {$alias}
              INNER JOIN media_files mf ON mf.id = {$alias}.media_file_id
              WHERE {$libCond}mf.deleted_at IS NULL AND {$alias}.\"{$column}\" = 1",
