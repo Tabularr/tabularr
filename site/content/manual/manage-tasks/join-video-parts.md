@@ -110,7 +110,7 @@ A run that stops in between, because Tabularr was stopped or the computer went o
 
 <!-- task:needs 5819ec84 -->
 
-The trash has to be able to take every part. The folder needs free space for all the parts together, because the joined file is written in full before they leave.
+The trash has to be able to take every part. The folder needs free space for all the parts together, because the joined file is written in full before they leave. A trim with *Exact Cuts* also needs room for the stretches it keeps once more, because it writes each one by itself before it joins them. When the disk has no room for that, the stretches are cut on keyframes instead, and the log gives the space the disk has and the space the trim needs.
 
 A run on a library or a folder finds its files in the library. A film or an episode in parts is found through part 1, and any other part, even one the run names, is left for part 1's join.
 

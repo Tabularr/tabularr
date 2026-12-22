@@ -73,6 +73,10 @@ class SplitPartWriter
         }
 
         $isMp4 = in_array($extension, self::MP4, true);
+        $hides = $isMp4 ? $this->ffprobe->hidesFirstFrames($path)->log($this->resultHandler, __METHOD__) : Result::successWithBool(false);
+        if ($hides->isFailure()) {
+            return Result::commandFailure('The first frame could not be read')->withCause($hides);
+        }
         $covers = [];
         $statistics = [];
         $attachments = 0;
@@ -104,7 +108,7 @@ class SplitPartWriter
         }
 
         return Result::successWithObject(
-            new SplitSource($path, $durationSeconds, $covers, $chapters->getValue(), $statistics, $attachments, $disposition ?? '0', $isMp4),
+            new SplitSource($path, $durationSeconds, $covers, $chapters->getValue(), $statistics, $attachments, $disposition ?? '0', $isMp4, $hides->getValue()),
             '',
             LogLevel::Debug,
         );

@@ -80,6 +80,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
             new SubtitleInsertionPlanFactory(),
             new MatroskaCovers($this->runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), $this->tempPaths),
             new Mp4TrackLanguages(new LanguageUtils(), self::createStub(FfprobeClient::class)),
+            \Tests\Support\Mp4DolbyVisionFactory::streamCopy(),
         );
     }
 
@@ -305,6 +306,8 @@ final class EmbeddedTrackRewriterTest extends TestCase
             ->willReturn(Result::successWithString($this->outputPath));
         $this->runner->expects($this->once())->method('run')
             ->with($this->callback(static fn(CommandLine $command): bool => $command->program() === 'ffmpeg'
+                // The source is Dolby Vision, whose record FFmpeg writes into an MP4 only when told to.
+                && ($command->argv()[(int) array_search('-strict', $command->argv(), true) + 1] ?? '') === 'unofficial'
                 && array_slice($command->argv(), -3, 2) === ['-f', 'mp4']))
             ->willReturnCallback(function (CommandLine $command): Result {
                 file_put_contents((string) array_last($command->argv()), 'mp4');

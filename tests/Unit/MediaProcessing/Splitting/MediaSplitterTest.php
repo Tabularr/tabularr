@@ -324,7 +324,7 @@ final class MediaSplitterTest extends TestCase
         return $runner;
     }
 
-    private function splitterWith(CommandRunner $runner, OutputTempPathProvider $temps): MediaSplitter
+    private function splitterWith(CommandRunner $runner, OutputTempPathProvider $temps, ?\App\MediaProcessing\Splitting\ExactCutter $exact = null): MediaSplitter
     {
         $logger = FileTransferFactory::silentLogger();
 
@@ -338,7 +338,7 @@ final class MediaSplitterTest extends TestCase
             $temps,
             namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
             partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
-            exactCutter: \Tests\Support\ExactCutterFactory::unread(),
+            exactCutter: $exact ?? \Tests\Support\ExactCutterFactory::unread(),
         );
     }
 
@@ -423,5 +423,80 @@ final class MediaSplitterTest extends TestCase
 
         self::assertSame([], $parts);
         self::assertStringContainsString(PathNormalizer::forDisplay($path) . ': Read of ', $logger->messagesAt(LogLevel::Warning)[0] ?? '');
+    }
+
+    /**
+     * An MP4 whose edit list hides its first frames is cut in its own times, so the segment list and
+     * the cuts count from its first picture and part 1 keeps an edit list that hides the frames. Every
+     * other file is moved to start at zero.
+     */
+    public function testAFileThatHidesItsFirstFramesIsCutInItsOwnTimes(): void
+    {
+        foreach ([[true, 'disabled'], [false, 'make_zero']] as [$hides, $expected]) {
+            $writer = self::createStub(SplitPartWriter::class);
+            $writer->method('read')->willReturnCallback(
+                static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', true, $hides)),
+            );
+            $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+            $ran = [];
+            $runner = self::createStub(CommandRunner::class);
+            $runner->method('run')->willReturnCallback(static function (CommandLine $command) use (&$ran): Result {
+                $ran = $command->argv();
+
+                return Result::commandFailure('ffmpeg exited 1');
+            });
+
+            $result = $this->splitter($runner, writer: $writer)->cut($this->source('Show - S01E01-E02.mp4'), [70.719], self::EPISODES, 138.0, new SplitOptions());
+
+            self::assertTrue($result->isFailure());
+            self::assertSame($expected, $ran[array_search('-avoid_negative_ts', $ran, true) + 1] ?? null);
+        }
+    }
+
+    /**
+     * An exact split writes the video of one part at a time as pieces beside the parts, so it asks
+     * room for its largest part on top of the source, and a split on keyframes asks for the source alone.
+     */
+    public function testAnExactSplitAsksRoomForItsLargestPartBesideTheSource(): void
+    {
+        $source = $this->dir . '/Show - S01E01-E02.mkv';
+        file_put_contents($source, str_repeat('x', 1000));
+        $point = new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0);
+        $plans = [
+            [new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [$point], places: [600]), 600],
+            [new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [$point]), 1000],
+            [\App\MediaProcessing\Splitting\ExactCutPlan::refused('because its video is interlaced'), 0],
+            [null, 0],
+        ];
+        foreach ($plans as [$plan, $expected]) {
+            $temps = new RecordingOutputTemps($this->tmp);
+            $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+            $cutter->method('writeVideo')->willReturn(Result::commandFailure('stopped here'));
+            $result = $this->splitterWith($this->ffmpegWriting(2, fails: true), $temps, $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
+
+            self::assertTrue($result->isFailure());
+            self::assertSame($expected, $temps->pieceBytes[0]);
+        }
+    }
+
+    /** The seconds re-encoded before the first keyframe of a file that hides its first frames are part 1's. */
+    public function testTheFirstPartOfAnExactSplitCountsTheSecondsReencodedAtItsStart(): void
+    {
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('writeVideo')->willReturn(Result::successWithArray(['list' => $this->tmp . '/list.txt', 'pieces' => []]));
+        $cutter->method('partCommand')->willReturnCallback(static fn(string $from, mixed $plan, ?int $start, ?int $end, array $streams, string $list, string $output): CommandLine => CommandLine::create('ffmpeg')->with($output));
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(static function (CommandLine $command): Result {
+            file_put_contents((string) array_last($command->argv()), 'part');
+
+            return Result::success();
+        });
+        $point = new \App\MediaProcessing\Splitting\ExactCutPoint(68.92, 70.72, 45, 68.92, 0);
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [$point], null, new \App\MediaProcessing\Splitting\ExactCutPoint(0.0, 3.52, 88, 0.0, 0));
+
+        $result = $this->splitter($runner, exact: $cutter)->cut($this->source('Show - S01E01-E02.mp4'), [68.92], self::EPISODES, 138.0, new SplitOptions(exact: $plan));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([3.52, 1.8], array_map(static fn(SplitSegment $segment): ?float => $segment->reencodedSeconds, $result->getValue()));
     }
 }
