@@ -1664,6 +1664,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Write .plexmatch Files writes a line for every file of a new series before Plex adds it.**
+  Sonarr imports the files of a series one at a time and starts the import trigger's run for each, so
+  the first run knew only the first file, and Plex added the others by their file names at the library
+  scan that run asked for, and kept them there. A run for a series that Plex does not list yet now reads
+  every video already in the series folder first, so its file holds every line before Plex adds the
+  series.
+- **Tasks — A step whose work failed in part no longer shows a check mark.** Restore Watch History
+  showed its Restore marks step done, with a check mark and every mark counted, when the server kept
+  none of the marks. Such a step now reads done with errors under a warning sign, and its count says
+  how many marks the server kept.
 - **Tasks — On Windows a canceled task, a task stopped by a stop of the Tabularr service, and a task
   stopped with Ctrl+C keep every file they finished.** A task writes the results of its quick files
   in groups, and on Windows Cancel, a stop of the service, and Ctrl+C in a console ended it at once,
