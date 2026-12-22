@@ -1521,7 +1521,10 @@ The dialogs of Move Files and Copy Files write the entries of a move or a copy o
 destination is taken or not answering, asks the draft whether two files go to one path, and launches
 with the plan without its entries, `plan_from_draft`, and its folders as the run's list. `createJob()`
 gives the run the draft's rows in the transaction that inserts it. A retry of such a run copies its rows
-into the draft the same way. The run of the Undo of Move Files writes the entries it reads from the undone
+into the draft the same way, and so does Run for Real of such a dry run. Retry Failed Files, Retry Blocked
+Files, Retry Deferred Files, Read Detailed MediaInfo and Retry, and Run for Real on the files a dry run
+found copy only the rows of the files they run on, picked in SQL by the key of each file's path
+(`PlanEntryDraft::fromRunAt()`), so none of them reads the plan whole. The run of the Undo of Move Files writes the entries it reads from the undone
 run's moves as the run's rows, a page of moves at a time, and its plan holds none.
 [Move Files](../site/content/manual/manage-tasks/move-files.md), [Copy Files](../site/content/manual/manage-tasks/copy-files.md), [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Import Files](../site/content/manual/manage-tasks/import-files.md), [Upload Files](../site/content/manual/manage-tasks/upload-files.md), [Upload Subtitles](../site/content/manual/subtitle-tasks/upload-subtitles.md), Rename
 Subtitles, and [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) require a plan. [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) and the other subtitle tasks
