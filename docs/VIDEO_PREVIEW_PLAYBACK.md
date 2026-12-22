@@ -654,7 +654,9 @@ and `st{id}o{index}` for a staged output, so two kinds never share a session.
 The video player's window takes the largest size at which the whole picture, at the file's own
 shape, fits the browser window beside the window's header and the track bar, so the picture fills the
 player with no black band beside or below it but the film's own letterbox. `fitViewerToPicture()` in
-`app/preview-modals` measures what the window holds around the picture each time, sets the window's width and the
+`app/preview-modals` measures what the window holds around the picture each time, and what its body
+scrolls once the window stops at its largest size, as a track bar that wraps in the narrow window of a
+portrait video makes it do, sets the window's width and the
 picture's height as `--viewer-width` and `--viewer-picture-height`, which the rules of
 `.preview-modal-dialog--video` in `preview.css` read, and does it again when the browser window is
 resized, when the video reads its first frame, and when the player puts a new video element in place.

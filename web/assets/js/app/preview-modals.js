@@ -190,13 +190,15 @@ function fitViewerToPicture(dialog, body) {
         const aspect = player !== null && player.videoWidth > 0 && player.videoHeight > 0
             ? player.videoWidth / player.videoHeight
             : DEFAULT_ASPECT;
-        // Twice, because a track bar that wraps at the first width is taller at the second.
+        // Twice, because a track bar that wraps at the first width is taller at the second. What the
+        // body cannot hold counts too, because the window stops growing at its largest size and its
+        // body then scrolls the rest, which its own height leaves out.
         for (let pass = 0; pass < 2; pass++) {
             const size = pictureSize({
                 windowWidth: view.innerWidth,
                 windowHeight: view.innerHeight,
                 chromeWidth: dialog.offsetWidth - host.clientWidth,
-                chromeHeight: dialog.offsetHeight - host.offsetHeight,
+                chromeHeight: dialog.offsetHeight + Math.max(0, body.scrollHeight - body.clientHeight) - host.offsetHeight,
                 aspect,
             });
             dialog.style.setProperty("--viewer-width", (size.width + dialog.offsetWidth - host.clientWidth) + "px");

@@ -652,7 +652,7 @@ class BatchProcessor
             $perfMark = PerfTrace::mark();
             try {
                 $after = 0;
-                while (!$this->deadline->stopAsked()) {
+                while (true) {
                     if ($grouped) {
                         $page = $list->pageInOrder($after);
                         $rows = $page->isSuccess() ? $page->getValue()['rows'] : [];
@@ -666,7 +666,9 @@ class BatchProcessor
                         $this->logger->error('The run stopped before its next files, because their list could not be read: ' . $page->getMessage(), LogCategory::forClass(self::class));
                         break;
                     }
-                    if ($rows === []) {
+                    // Stop is asked only before a page the run would work, so a Stop that comes after
+                    // the run's last file is no stop of the run, which reached every file.
+                    if ($rows === [] || $this->deadline->stopAsked()) {
                         break;
                     }
                     $rows = array_values(array_filter($rows, static fn(array $row): bool => $together->isLeft($row['path'])));
@@ -681,7 +683,7 @@ class BatchProcessor
                         break;
                     }
                 }
-                if ($this->deadline->stopAsked()) {
+                if ($this->deadline->stopWasRead()) {
                     $this->logger->info('Stop was asked, so the files that are left are not started.', LogCategory::forClass(self::class));
                 }
             } finally {

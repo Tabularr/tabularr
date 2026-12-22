@@ -23,11 +23,16 @@ final class FileExtension
 {
     /**
      * The extension of the file at `$path` without its dot and in the case the name has it: the one
-     * before the ending of a waiting name or a trashed name, and the last one of any other name.
+     * before the ending of a waiting name or a trashed name, and the last one of any other name. It
+     * is read from the file name alone, so a name that is only an ending names no extension, whatever
+     * the folder above it is named.
      */
     public static function of(string $path): string
     {
-        return pathinfo(self::realName($path), PATHINFO_EXTENSION);
+        $slash = max((int) strrpos($path, '/'), (int) strrpos($path, '\\'));
+        $name = self::realName(str_contains($path, '/') || str_contains($path, '\\') ? substr($path, $slash + 1) : $path);
+
+        return $name === '' ? '' : pathinfo($name, PATHINFO_EXTENSION);
     }
 
     /**

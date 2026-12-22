@@ -1820,6 +1820,16 @@ All notable changes to this project are documented here. The format follows
   screen, as the split puts it by default, ran its line through the "Black Screen" written in the box.
   The name now takes the wider side of the box, on one line or two as that side has room.
 
+- **Tasks — A Stop pressed after a run's last file no longer leaves its Process files step
+  unended.** A run that works on its files a page at a time asked once more whether Stop was pressed
+  after its last file, so a Stop pressed as the run finished showed Process files as stopped, as for a
+  run that did not reach every file. The run now asks only before a page it would still work on, so
+  such a run keeps the check mark over Process files.
+- **UI — A portrait video fits the video player's window with nothing to scroll.** In a window as
+  narrow as a portrait picture, the Audio and Subs lists wrap to a second row, which the player's
+  window did not count once it reached its largest height, so the picture ran past the bottom of the
+  browser window and a scroll bar appeared beside it. The window now counts the second row, so the
+  whole picture shows.
 - **Tasks — A canceled run whose every file was skipped counts the files it went through.** Cancel
   ends a task worker by its signal, which writes the tally the run held, but a skipped file never
   handed its count on, so Check Files Against Checksums over files with no checksum, canceled after

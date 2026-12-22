@@ -764,14 +764,64 @@ final class BatchRunResultsTest extends TestCase
     }
 
     /**
+     * A Stop stored after the run worked its last file is no stop of the run, because the run
+     * reached every file, so the run never reads it and its Process files step is done. A Stop
+     * stored between two batches is read before the next batch, which the run never starts.
+     */
+    public function testAStopAfterTheLastFileIsNoStopOfTheRunAndOneBetweenTwoBatchesIs(): void
+    {
+        $options = ['run_all' => true, 'batch_mode' => BatchMode::SEASON, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+        $stop = function (): void {
+            $this->db()->exec('UPDATE jobs SET cancel_requested_at = CURRENT_TIMESTAMP WHERE id = ' . self::JOB);
+        };
+        $this->clearJob();
+        $this->service(RunOptions::class)->beginRun($options);
+        $items = 0;
+        RunResultsTask::$onItem = static function () use (&$items): void {
+            $items++;
+        };
+        try {
+            $this->runStoppable(new RunResultsSeasonTask($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), SearchMode::FILESYSTEM), null, null);
+            $total = $items;
+            self::assertGreaterThan(2, $total);
+
+            $this->clearJob();
+            $this->service(RunOptions::class)->beginRun($options);
+            $items = 0;
+            RunResultsTask::$onItem = static function () use (&$items, $total, $stop): void {
+                if (++$items === $total) {
+                    $stop();
+                }
+            };
+            $last = new RunResultsSeasonTask($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), SearchMode::FILESYSTEM);
+            $read = $this->runStoppable($last, null, null);
+        } finally {
+            RunResultsTask::$onItem = null;
+        }
+        self::assertSame($total, $items, 'The run worked every file.');
+        self::assertFalse($read, 'A Stop stored after the last file is not read as a stop of the run.');
+
+        $this->clearJob();
+        $this->service(RunOptions::class)->beginRun($options);
+        $between = new RunResultsSeasonTask($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), SearchMode::FILESYSTEM);
+        $read = $this->runStoppable($between, null, static function () use ($between, $stop): void {
+            if (count($between->batches) === 1) {
+                $stop();
+            }
+        });
+        self::assertTrue($read, 'A Stop stored during the first batch is read before the second.');
+        self::assertCount(1, $between->batches);
+    }
+
+    /**
      * Runs a task by pages with a real stage list and a Stop the run reads at once: `$onUnits`
      * runs after the run wrote the season rows of its first page of titles, and `$onBatch` after
-     * each batch it starts.
+     * each batch it starts. It answers whether the run read a Stop.
      *
      * @param (\Closure(): void)|null $onUnits
      * @param (\Closure(): void)|null $onBatch
      */
-    private function runStoppable(RunResultsTask $task, ?\Closure $onUnits, ?\Closure $onBatch): void
+    private function runStoppable(RunResultsTask $task, ?\Closure $onUnits, ?\Closure $onBatch): bool
     {
         $container = $this->container;
         self::assertNotNull($container);
@@ -789,6 +839,8 @@ final class BatchRunResultsTest extends TestCase
         ob_start();
         try {
             $factory->create($task, $listener, listsGoneFiles: true)->run(self::JOB);
+
+            return $deadline->stopWasRead();
         } finally {
             ob_end_clean();
             $deadline->releaseJob();
