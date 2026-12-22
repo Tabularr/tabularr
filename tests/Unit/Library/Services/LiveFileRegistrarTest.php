@@ -130,6 +130,8 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
         self::assertSucceeded((new CacheSchema($this->logger))->ensure($this->db));
         $this->folderCounts = new FolderGroupCountCacheRepository($this->main, $this->logger, $this->factory);
         $this->repo = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path until the test says so, as a new file's insert first asks.
+        $this->repo->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $this->lifecycleRepo = $this->createMock(MediaFileLifecycleRepository::class);
         $this->resolver = $this->createMock(MediaItemIdentityResolver::class);
         $this->titleParser = $this->createMock(TitleMetadataParser::class);
@@ -543,6 +545,7 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
 
         $capturedItemIds = [];
         $mediaRepo = self::createStub(MediaFileRepository::class);
+        $mediaRepo->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaLifecycleRepo = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRepo->method('findLiveFileByPath')->willReturnOnConsecutiveCalls(FileRowLookup::found(null), FileRowLookup::found(['media_file_id' => 1, 'media_item_id' => 900]));
         $mediaLifecycleRepo->method('insertMediaFile')->willReturnCallback(
