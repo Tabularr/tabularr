@@ -6,6 +6,7 @@ namespace App\Web\Services\SubtitleManager;
 
 use App\Config\SettingsRegistry;
 use App\Core\Files\DiskOps;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
@@ -88,7 +89,7 @@ final readonly class SubtitleSourceDetailsReader
 
     private function external(SubtitleSource $source): SubtitleSourceDetails
     {
-        $extension = pathinfo($source->path, PATHINFO_EXTENSION);
+        $extension = TempDirectoryNames::extensionOf($source->path);
         if ($source->isImageBased() || !CueListLoader::canRead($extension)) {
             $fingerprint = $this->externalReader->fingerprint($source->path)->log($this->resultHandler, __METHOD__);
 

@@ -152,7 +152,7 @@ final class PartJoinerTest extends TestCase
 
         self::assertStringContainsString('00:00:13.026000000', $this->writtenChapters);
         self::assertStringContainsString('<ChapterString>Part 1</ChapterString>', $this->writtenChapters);
-        self::assertSame([$joined->tempPath, '--chapters', $joined->tempPath . '.chapters.xml'], array_last($this->commands));
+        self::assertSame([$joined->tempPath, '--chapters', $joined->tempPath . '.chapters.xml.tabularr-part'], array_last($this->commands));
         self::assertSame(['M - cd1.1.mkv'], self::namesIn($this->folder . '/.tmp'));
     }
 

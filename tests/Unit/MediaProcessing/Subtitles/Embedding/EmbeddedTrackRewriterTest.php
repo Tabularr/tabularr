@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Subtitles\Embedding;
 
 use App\Core\Files\OutputTempPathProvider;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
@@ -169,8 +170,8 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->helper->expects($this->once())->method('addTempFile')->with($this->outputPath);
         $this->helper->expects($this->once())->method('writePlaceholderIfEmpty')->with($this->contentPath)->willReturn(Result::success());
         // A run stopped by a signal removes only what is recorded, so the track file is while it is there.
-        $this->tempPaths->expects($this->once())->method('recordWritten')->with($this->contentPath . '.track.mkv', '/media/film.mkv');
-        $this->tempPaths->expects($this->once())->method('release')->with($this->contentPath . '.track.mkv');
+        $this->tempPaths->expects($this->once())->method('recordWritten')->with($this->trackFile(5), '/media/film.mkv');
+        $this->tempPaths->expects($this->once())->method('release')->with($this->trackFile(5));
         $programs = [];
         $this->runner->expects($this->exactly(3))->method('run')
             ->willReturnCallback(function (CommandLine $command) use (&$programs): Result {
@@ -188,7 +189,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->assertTrue($result->isSuccess(), $result->getMessage());
         $this->assertSame($this->outputPath, $result->getValue());
         $this->assertSame(['mkvmerge', 'mkvpropedit', 'mkvmerge'], $programs);
-        $this->assertFileDoesNotExist($this->contentPath . '.track.mkv');
+        $this->assertFileDoesNotExist($this->trackFile(5));
         // Track 5, the third subtitle track, got new text, and its text before is the same track
         // of the video the run read. Track 1 changed only its flags, so it holds no new text.
         $this->assertEquals([new WrittenSubtitleTrack(2, 'English', 'srt', 2, 'srt', true)], $video->writtenSubtitleTracks());
@@ -244,7 +245,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->assertTrue($result->isFailure());
         $this->assertStringContainsString('could not be read to its end', $result->getMessage());
         $this->assertFileDoesNotExist($this->outputPath);
-        $this->assertSame($extension === 'mkv' ? [$this->contentPath . '.track.mkv', $this->outputPath] : [$this->outputPath], $released->getArrayCopy());
+        $this->assertSame($extension === 'mkv' ? [$this->trackFile(1), $this->outputPath] : [$this->outputPath], $released->getArrayCopy());
     }
 
     public function testAFailedRemuxDiscardsTheOutputAndTheTrackFile(): void
@@ -266,8 +267,8 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->assertSame(ResultSubtype::CommandFailure, $result->getSubtype());
         $this->assertStringContainsString('Writing the rewritten file failed: mkvmerge failed with exit code 2: Error: no space left', $result->getMessage());
         $this->assertFileDoesNotExist($this->outputPath);
-        $this->assertSame([$this->contentPath . '.track.mkv', $this->outputPath], $released->getArrayCopy());
-        $this->assertFileDoesNotExist($this->contentPath . '.track.mkv');
+        $this->assertSame([$this->trackFile(5), $this->outputPath], $released->getArrayCopy());
+        $this->assertFileDoesNotExist($this->trackFile(5));
     }
 
     public function testAnOutputThatFailsVerificationIsDiscarded(): void
@@ -286,7 +287,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->assertTrue($result->isFailure());
         $this->assertSame(ResultSubtype::UnexpectedValueFailure, $result->getSubtype());
         $this->assertFileDoesNotExist($this->outputPath);
-        $this->assertSame([$this->contentPath . '.track.mkv', $this->outputPath], $released->getArrayCopy());
+        $this->assertSame([$this->trackFile(5), $this->outputPath], $released->getArrayCopy());
     }
 
     public function testAnMp4RewriteIsOneFfmpegRunIntoAnOutputOfTheSameContainer(): void
@@ -323,8 +324,8 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->reader->expects($this->once())->method('readWithFfprobe')->with($this->outputPath)
             ->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-dvb-ffprobe.after')));
         $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
-        $this->tempPaths->expects($this->once())->method('recordWritten')->with($this->outputPath . '.cover0.jpg', '/media/film.mkv');
-        $this->tempPaths->expects($this->once())->method('release')->with($this->outputPath . '.cover0.jpg');
+        $this->tempPaths->expects($this->once())->method('recordWritten')->with(TempDirectoryNames::besideWaiting($this->outputPath, '.cover0.jpg'), '/media/film.mkv');
+        $this->tempPaths->expects($this->once())->method('release')->with(TempDirectoryNames::besideWaiting($this->outputPath, '.cover0.jpg'));
         $muxes = [];
         $this->runner->expects($this->exactly(2))->method('run')
             ->willReturnCallback(function (CommandLine $command) use (&$muxes): Result {
@@ -339,7 +340,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
 
         $this->assertTrue($result->isSuccess(), $result->getMessage());
         $this->assertSame($this->outputPath, $result->getValue());
-        $cover = $this->outputPath . '.cover0.jpg';
+        $cover = TempDirectoryNames::besideWaiting($this->outputPath, '.cover0.jpg');
         $this->assertSame(['ffmpeg', '-y', '-i', '/media/film.mkv', '-map', '0:6', '-c', 'copy', '-frames:v', '1', '-f', 'image2', $cover], $muxes[0]);
         $this->assertSame(['-attach', $cover, '-metadata:s:t:1', 'mimetype=image/jpeg', '-metadata:s:t:1', 'filename=cover.jpg', '-f', 'matroska', $this->outputPath], array_slice($muxes[1], -9));
         $this->assertFileDoesNotExist($cover);
@@ -511,5 +512,11 @@ final class EmbeddedTrackRewriterTest extends TestCase
         if ($command->program() === 'mkvmerge' && ($argv[1] ?? '') === '-o') {
             file_put_contents($argv[2], 'mkv');
         }
+    }
+
+    /** The file a replacement track is wrapped in, beside the output under a name no server reads. */
+    private function trackFile(int $index): string
+    {
+        return TempDirectoryNames::besideWaiting($this->outputPath, '.track' . $index . '.mkv');
     }
 }

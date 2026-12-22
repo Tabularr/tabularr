@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
@@ -334,7 +335,7 @@ $runFiles = [];
 
 $originalExt = strtolower(ltrim((string) ($row['file_extension'] ?? ''), '.'));
 if ($originalExt === '') {
-    $originalExt = strtolower(ltrim((string) pathinfo($filePath, PATHINFO_EXTENSION), '.'));
+    $originalExt = strtolower(ltrim(TempDirectoryNames::extensionOf($filePath), '.'));
 }
 
 // The row's own file, while it is still the live file on disk. `deleted_at` is the
@@ -401,7 +402,7 @@ if ($originalTrashedPath !== '' && $origFileId > 0) {
 
 // The file the run produced in its place.
 if ($newFileId > 0) {
-    $newExt = strtolower(ltrim((string) pathinfo($newFilePath, PATHINFO_EXTENSION), '.'));
+    $newExt = strtolower(ltrim(TempDirectoryNames::extensionOf($newFilePath), '.'));
     if ($newExt === '') {
         $newExt = strtolower(ltrim((string) ($row['new_file_extension'] ?? ''), '.'));
     }

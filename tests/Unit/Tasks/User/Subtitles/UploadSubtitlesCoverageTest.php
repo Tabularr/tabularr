@@ -400,8 +400,8 @@ final class UploadSubtitlesCoverageTest extends TestCase
         $this->receive('received.' . $extension);
         $this->entry['convert_to_srt'] = true;
         $this->plan();
-        $input = dirname($this->video) . '/.tmp/.received-' . $this->received->id . '.' . ($extension === 'ssa' ? 'ass' : $extension);
-        $output = dirname($this->video) . '/.tmp/.received-' . $this->received->id . '.srt';
+        $input = dirname($this->video) . '/.tmp/.received-' . $this->received->id . '.' . ($extension === 'ssa' ? 'ass' : $extension) . '.tabularr-part';
+        $output = dirname($this->video) . '/.tmp/.received-' . $this->received->id . '.srt.tabularr-part';
         $pipeline = $this->createMock(SubtitleConversionPipeline::class);
         $pipeline->expects(self::once())->method('convertSubtitle')
             ->with(self::callback(static fn(SubtitleFile $file): bool => PathNormalizer::normalize($file->getRealPath()) === $input))

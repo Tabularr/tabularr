@@ -43,6 +43,15 @@ final class TaskRunFileTest extends TestCase
         $this->assertSame('Film', $this->item->getFileName());
     }
 
+    /** A waiting copy a run edits is of the format its name gives before the waiting ending. */
+    public function testAWaitingCopyIsOfTheFormatBeforeItsEnding(): void
+    {
+        $item = new TaskRunFile('/media/movies/Film (2020)/.tmp/.Film.a1b2c3d4.MKV.tabularr-part');
+
+        self::assertSame('mkv', $item->getExtension());
+        self::assertSame('.Film.a1b2c3d4', $item->getFileName());
+    }
+
     public function testGetExtensionIsLowerCased(): void
     {
         $item = new TaskRunFile('/tmp/VIDEO.MKV');

@@ -6,6 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Config\AppSettingsRepository;
 use App\Config\SettingsRegistry;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LiveLogSink;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -1639,7 +1640,7 @@ class TaskPartialsController
             if ($fileExt === '') {
                 $filePath = Cast::toString($file['file_path'] ?? '');
                 if ($filePath !== '') {
-                    $fileExt = strtolower(Cast::toString(pathinfo($filePath, PATHINFO_EXTENSION)));
+                    $fileExt = strtolower(Cast::toString(TempDirectoryNames::extensionOf($filePath)));
                 }
             }
             $file['file_icon_html'] = $this->fileIconService->renderIconHtml(

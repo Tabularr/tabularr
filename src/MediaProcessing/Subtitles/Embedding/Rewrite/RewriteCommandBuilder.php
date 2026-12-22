@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Embedding\Rewrite;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Process\CommandLine;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
@@ -81,7 +82,7 @@ final readonly class RewriteCommandBuilder
         $command = $command->with($sourcePath);
         foreach ($plan->additions as $addition) {
             $contentPath = (string) $addition->contentPath;
-            $extension = strtolower(pathinfo($contentPath, PATHINFO_EXTENSION));
+            $extension = strtolower(TempDirectoryNames::extensionOf($contentPath));
             $command = $command
                 ->withWhen(SubtitleFormat::fromExtension($extension)->readsWithCharset(), '--sub-charset', '0:UTF-8')
                 ->withAll($this->mkvMergePropertyOptions(0, $addition->properties, null))
@@ -103,7 +104,7 @@ final readonly class RewriteCommandBuilder
     public function matroskaTrackFile(PlannedTrack $track, string $trackFile): CommandLine
     {
         $contentPath = (string) $track->contentPath;
-        $extension = strtolower(pathinfo($contentPath, PATHINFO_EXTENSION));
+        $extension = strtolower(TempDirectoryNames::extensionOf($contentPath));
 
         return $this->toolPaths->commandLine(ExternalTool::MkvMerge)
             ->with('-o', $trackFile)

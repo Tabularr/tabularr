@@ -165,7 +165,7 @@ final class UploadControllerTest extends TestCase
             'files' => [['name' => 'payload.php', 'size' => 10], ['name' => 'empty.srt', 'size' => 0]],
         ]));
         $this->assertJsonResponse($response, 200, ['ok' => true, 'data' => ['job_id' => 12, 'chunk_bytes' => SettingsRegistry::UPLOAD_CHUNK_BYTES, 'files' => 2, 'bytes' => 10]]);
-        $paths = glob($this->folder . '/.tmp/*') ?: [];
+        $paths = glob($this->folder . '/.tmp/.upload-*') ?: [];
         self::assertSame([3, [0, 0, 0], []], [count($paths), array_map(filesize(...), $paths), glob($this->folder . '/*.*') ?: []]);
     }
 
@@ -425,7 +425,7 @@ final class UploadControllerTest extends TestCase
         $taskHandler = $this->createMock(TaskHandler::class);
         $taskHandler->expects(self::once())->method('launch')->willReturnCallback(
             function () use (&$staged): Result {
-                $staged = glob($this->folder . '/.tmp/upload-*-0000.upload') ?: [];
+                $staged = glob($this->folder . '/.tmp/.upload-*-0000.tabularr-part') ?: [];
 
                 return Result::successWithArray(['job_id' => 12]);
             },

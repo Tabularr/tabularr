@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Files\FileRead;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputTempPathProvider;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -43,7 +44,7 @@ class PartJoiner
     /** The joined file may be this much off the parts' lengths together, for each part. */
     private const float SECONDS_OFF_PER_PART = 1.0;
 
-    /** The chapter file beside the temp output, named after it. */
+    /** The chapter file beside the temp output, named after it, see {@see TempDirectoryNames::besideWaiting()}. */
     private const string CHAPTER_FILE_SUFFIX = '.chapters.xml';
 
     private const string WARNING_LINE = '/^Warning:\s*(.+)$/m';
@@ -274,7 +275,7 @@ class PartJoiner
         }
         $trimmed = $joined->trimmedTo($temp, $landed, $duration);
         if (trim($chapters->getValue()) !== '') {
-            $file = $temp . self::CHAPTER_FILE_SUFFIX;
+            $file = TempDirectoryNames::besideWaiting($temp, self::CHAPTER_FILE_SUFFIX);
             $saved = $this->fileTransfer->writeFile($file, JoinedChapters::moved($chapters->getValue(), $trimmed->outputTime(...)), TransferOptions::labeled('joined-chapters'))
                 ->log($this->resultHandler, __METHOD__);
             $edited = $saved->isFailure() ? $saved : $this->execCommand
@@ -446,7 +447,7 @@ class PartJoiner
             return Result::success('No part has chapters of its own.', LogLevel::Debug);
         }
 
-        $file = $temp . self::CHAPTER_FILE_SUFFIX;
+        $file = TempDirectoryNames::besideWaiting($temp, self::CHAPTER_FILE_SUFFIX);
         $saved = $this->fileTransfer->writeFile($file, JoinedChapters::xml($byPart, $starts), TransferOptions::labeled('joined-chapters'))
             ->log($this->resultHandler, __METHOD__);
         $edited = $saved->isFailure() ? $saved : $this->execCommand
@@ -491,7 +492,7 @@ class PartJoiner
      */
     private function chapterXmlOf(string $path, string $temp): Result
     {
-        $file = $temp . self::CHAPTER_FILE_SUFFIX;
+        $file = TempDirectoryNames::besideWaiting($temp, self::CHAPTER_FILE_SUFFIX);
         $extracted = $this->execCommand
             ->run($this->toolPaths->commandLine(ExternalTool::MkvExtract)->with($path, 'chapters', $file))
             ->log($this->resultHandler, __METHOD__);

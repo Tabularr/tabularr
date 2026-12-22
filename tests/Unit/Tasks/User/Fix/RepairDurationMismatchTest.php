@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\User\Fix;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -942,7 +943,8 @@ final class RepairDurationMismatchTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(dirname($source) . '/.tmp', str_replace('\\', '/', dirname($written)));
-        self::assertSame(['mp4', 'trimmed video bytes', 'original video bytes'], [pathinfo($written, PATHINFO_EXTENSION), file_get_contents($written), file_get_contents($source)]);
+        self::assertSame(['mp4', 'trimmed video bytes', 'original video bytes'], [TempDirectoryNames::extensionOf($written), file_get_contents($written), file_get_contents($source)]);
+        self::assertStringEndsWith(TempDirectoryNames::WAITING_ENDING, $written);
     }
 
     /** @return iterable<string, array{array<string, mixed>, float}> */
