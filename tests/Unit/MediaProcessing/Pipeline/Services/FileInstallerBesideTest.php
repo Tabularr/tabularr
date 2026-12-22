@@ -67,6 +67,25 @@ final class FileInstallerBesideTest extends TestCase
         );
     }
 
+    /**
+     * An output that waits in Staged Files, whose text a person may have corrected there, stays at its
+     * temp when its install fails, as a directory at its name makes it fail, so the next Accept can
+     * place it. A run that installs at once keeps nothing of its failed output.
+     */
+    public function testAStagedOutputStaysAtItsTempWhenItsInstallFails(): void
+    {
+        mkdir($this->dir . '/Episode.en.ass');
+        $item = new TaskRunFile($this->dir . '/Episode.en.srt');
+
+        $kept = $this->installer()->installBeside($item, $this->dir . '/output.ass', $this->dir . '/Episode.en.ass', keepOutput: true);
+
+        self::assertTrue($kept->isFailure());
+        self::assertSame('new', @file_get_contents($this->dir . '/output.ass'));
+
+        $this->installer()->installBeside($item, $this->dir . '/output.ass', $this->dir . '/Episode.en.ass');
+        self::assertFileDoesNotExist($this->dir . '/output.ass');
+    }
+
     public function testADryRunAndTheItemsOwnNameAreRefused(): void
     {
         $item = new TaskRunFile($this->dir . '/Episode.en.srt');

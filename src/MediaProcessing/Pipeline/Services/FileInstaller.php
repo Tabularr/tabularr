@@ -842,9 +842,14 @@ class FileInstaller
      * the trash in the swap {@see installNewVersion()} makes, and the item records it as a
      * trash file so a restore finds it.
      *
+     * An output that waits in Staged Files is kept at `$tempFile` when its install fails, as
+     * {@see installHeldVersion()} keeps its own, because its row names it and a person may have
+     * corrected its text there, so the next Accept places it.
+     *
+     * @param bool $keepOutput Whether a failed install leaves the output at `$tempFile`.
      * @return Result<string>
      */
-    public function installBeside(TaskRunFile $taskRunFile, string $tempFile, string $destination): Result
+    public function installBeside(TaskRunFile $taskRunFile, string $tempFile, string $destination, bool $keepOutput = false): Result
     {
         if ($this->runOptions->isDryRun()) {
             return Result::invalidArgumentFailure('installBeside called during a dry run.', LogLevel::Error)
@@ -853,7 +858,7 @@ class FileInstaller
         if (!is_file(WindowsLongPath::forPhp($tempFile))) {
             return Result::fileNotFoundFailure('Output file was not created: ' . LogText::path($tempFile))->withCategory(LogCategory::forClass(self::class));
         }
-        $unusable = $this->refuseUnusableOutput($tempFile, false);
+        $unusable = $this->refuseUnusableOutput($tempFile, $keepOutput);
         if ($unusable !== null) {
             return $unusable;
         }
@@ -887,8 +892,13 @@ class FileInstaller
             $trashFile,
             $destination,
             $taskRunFile->getTransferProgressCallback(),
+            $keepOutput,
         )->log($this->resultHandler, __METHOD__);
-        $this->outputTempPathProvider->release($tempFile);
+        // An output a failed install kept is still the caller's, and its record keeps the sweep of
+        // unrecorded temps away from it.
+        if ($installed->isSuccess() || !$keepOutput) {
+            $this->outputTempPathProvider->release($tempFile);
+        }
         if ($installed->isFailure()) {
             return Result::fileSystemFailure('Could not replace ' . basename($destination) . ': ' . $installed->getMessage());
         }
