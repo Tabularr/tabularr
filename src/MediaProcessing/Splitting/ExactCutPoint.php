@@ -32,6 +32,9 @@ final readonly class ExactCutPoint
      * @param int $headFrames The frames from the frame at the cut to that keyframe, re-encoded at the start of the part after it.
      * @param float $tailFrom The time of the first frame re-encoded at the end of the part before, or the frame at the cut when none is.
      * @param int $tailFrames The frames re-encoded at the end of the part before.
+     * @param bool $toTheEnd Whether no keyframe follows the frame at the cut before the file ends,
+     *        so the part after it is re-encoded to the end and nothing of it is copied, and
+     *        `$nextKeyframe` is where the file's last frame ends.
      */
     public function __construct(
         public float $frame,
@@ -39,16 +42,19 @@ final readonly class ExactCutPoint
         public int $headFrames,
         public float $tailFrom,
         public int $tailFrames,
+        public bool $toTheEnd = false,
     ) {}
 
     /**
      * The exact cut at `$cut`, or null when the packets read near it hold no frame at or after it,
-     * no keyframe at or after that frame, or no keyframe before it, which an exact cut needs.
+     * no keyframe before it, or no keyframe at or after that frame in a file that goes on past them.
+     * In a file that ends within the packets read, as `$endOfFile` says, a cut after the last
+     * keyframe re-encodes the part after it to the end.
      *
      * @param list<array{float, bool}> $packets Each video packet near the cut in decoding order,
      *        its time and whether it is a keyframe.
      */
-    public static function at(float $cut, array $packets): ?self
+    public static function at(float $cut, array $packets, bool $endOfFile = false): ?self
     {
         $times = array_map(static fn(array $packet): float => $packet[0], $packets);
         $frame = self::firstFrom($times, $cut);
@@ -58,8 +64,16 @@ final readonly class ExactCutPoint
         $keyframes = array_map(static fn(array $packet): float => $packet[0], array_values(array_filter($packets, static fn(array $packet): bool => $packet[1])));
         $next = self::firstFrom($keyframes, $frame);
         $before = array_values(array_filter(array_keys($packets), static fn(int $index): bool => $packets[$index][1] && $packets[$index][0] < $frame - self::SAME_FRAME));
-        if ($next === null || $before === []) {
+        if (($next === null && !$endOfFile) || $before === []) {
             return null;
+        }
+        $toTheEnd = $next === null;
+        if ($next === null) {
+            // The part after the cut is re-encoded to the end, which is one frame past the last.
+            $sorted = $times;
+            sort($sorted);
+            $step = count($sorted) > 1 ? ($sorted[count($sorted) - 1] - $sorted[0]) / (count($sorted) - 1) : 0.0;
+            $next = round($sorted[count($sorted) - 1] + $step, 3);
         }
         // In decoding order from the last keyframe shown before the frame at the cut.
         $from = array_slice($times, $before[count($before) - 1]);
@@ -80,13 +94,41 @@ final readonly class ExactCutPoint
         $unique = array_values(array_unique(array_map(static fn(float $time): string => sprintf('%.4f', $time), $times)));
         $count = static fn(float $from, float $to): int => count(array_filter($unique, static fn(string $time): bool => (float) $time >= $from - self::SAME_FRAME && (float) $time < $to - self::SAME_FRAME));
 
-        return new self($frame, $next, $count($frame, $next), $tailFrom, $count($tailFrom, $frame));
+        return new self($frame, $next, $count($frame, $next), $tailFrom, $count($tailFrom, $frame), $toTheEnd);
+    }
+
+    /**
+     * Why the packets read near `$cut` allow no exact cut, as the end of a sentence, such as "because
+     * no keyframe lies within 15 seconds after the cut at 22:05.4", for a cut {@see at()} answers
+     * null for.
+     *
+     * @param list<array{float, bool}> $packets
+     */
+    public static function why(float $cut, array $packets, int $reach, string $at): string
+    {
+        $before = array_filter($packets, static fn(array $packet): bool => $packet[1] && $packet[0] < $cut - self::SAME_FRAME);
+
+        return $before === []
+            ? sprintf('because no keyframe lies within %d seconds before the cut at %s', $reach, $at)
+            : sprintf('because no keyframe lies within %d seconds after the cut at %s', $reach, $at);
     }
 
     /** The seconds this cut re-encodes, before it and after it. */
     public function reencodedSeconds(): float
     {
-        return max(0.0, $this->nextKeyframe - $this->tailFrom);
+        return $this->headSeconds() + $this->tailSeconds();
+    }
+
+    /** The seconds re-encoded at the start of the part after the cut, from the cut to the next keyframe. */
+    public function headSeconds(): float
+    {
+        return max(0.0, $this->nextKeyframe - $this->frame);
+    }
+
+    /** The seconds re-encoded at the end of the part before the cut. */
+    public function tailSeconds(): float
+    {
+        return max(0.0, $this->frame - $this->tailFrom);
     }
 
     /** @param list<float> $times */

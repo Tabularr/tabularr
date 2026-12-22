@@ -67,6 +67,8 @@ final class ExactCutPointTest extends TestCase
         self::assertSame(60.2, $inTheMiddle->tailFrom);
         self::assertSame(54, $inTheMiddle->headFrames);
         self::assertEqualsWithDelta(2.2, $inTheMiddle->reencodedSeconds(), 0.0001);
+        self::assertEqualsWithDelta(2.16, $inTheMiddle->headSeconds(), 0.0001);
+        self::assertEqualsWithDelta(0.04, $inTheMiddle->tailSeconds(), 0.0001);
     }
 
     public function testACutOnAKeyframeReencodesNothingAfterIt(): void
@@ -90,6 +92,28 @@ final class ExactCutPointTest extends TestCase
         self::assertSame(57.52, $point->tailFrom);
         self::assertSame(2, $point->tailFrames);
         self::assertSame(0, $point->headFrames);
+    }
+
+    /** A cut after the last keyframe of a file that ends within reach re-encodes the part after it to the end. */
+    public function testACutAfterTheLastKeyframeOfAFileReencodesThePartAfterItToTheEnd(): void
+    {
+        // Two groups from 110.4, the last keyframe at 115.2, and the last frame at 119.96.
+        $packets = self::closedGroups(110.4, 2, 120);
+
+        self::assertNull(ExactCutPoint::at(115.4, $packets));
+        $point = ExactCutPoint::at(115.4, $packets, true);
+        self::assertNotNull($point);
+        self::assertTrue($point->toTheEnd);
+        self::assertSame(115.4, $point->frame);
+        // Frames 115.4 to 119.96 are 115, and the file ends one frame after the last.
+        self::assertSame(115, $point->headFrames);
+        self::assertSame(120.0, $point->nextKeyframe);
+    }
+
+    public function testWhyACutIsNotExactNamesTheSideWithNoKeyframe(): void
+    {
+        self::assertSame('because no keyframe lies within 15 seconds after the cut at 1:55.4', ExactCutPoint::why(115.4, [[110.4, true], [115.2, true]], 15, '1:55.4'));
+        self::assertSame('because no keyframe lies within 15 seconds before the cut at 0:10.0', ExactCutPoint::why(10.0, [[12.0, true]], 15, '0:10.0'));
     }
 
     public function testACutWithNoKeyframeAfterItOrNoneBeforeItInReachIsNotExact(): void

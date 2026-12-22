@@ -218,7 +218,7 @@ class PartJoiner
      *
      * With `$exactCuts`, each stretch kept starts and ends at its marks instead: {@see ExactCutter}
      * writes each one by itself, re-encoding only the frames between a mark and the next keyframe,
-     * and FFmpeg's concat demuxer joins them. A file Exact Cuts does not cut, and a stretch it could
+     * and mkvmerge appends them. A file Exact Cuts does not cut, and a stretch it could
      * not write, is cut on keyframes as above, and the join's note says which and why.
      *
      * @param non-empty-list<string> $paths The parts, for where the new temp file goes.
@@ -361,11 +361,13 @@ class PartJoiner
         $chapters = $this->chapterXmlOf($joined->tempPath, $joined->tempPath)->log($this->resultHandler, __METHOD__);
         $streams = $this->ffprobe->streamData($joined->tempPath, true)->log($this->resultHandler, __METHOD__);
         if ($chapters->isFailure() || $streams->isFailure()) {
+            $this->logger->warning('Exact Cuts could not read the chapters or the tracks of the joined file, so the stretches are cut on keyframes.', LogCategory::forClass(self::class));
+
             return Result::logicFailure(self::EXACT_FAILED);
         }
         $written = $this->exactStretches($joined, $paths, $plan, $marks, $kept, $streams->getValue());
         if ($written->isFailure()) {
-            $this->logger->warning($written->getMessage());
+            $this->logger->warning('Exact Cuts could not write the stretches at their marks, so they are cut on keyframes: ' . $written->getMessage(), LogCategory::forClass(self::class));
 
             return Result::logicFailure(self::EXACT_FAILED);
         }
@@ -375,16 +377,31 @@ class PartJoiner
         $expected = array_sum(array_map(static fn(array $stretch): float => $stretch[1] - $stretch[0], $landed));
         if ($output === null || abs($duration - $expected) > self::SECONDS_OFF_PER_PART * count($landed)) {
             $this->discard($temp);
+            $this->logger->warning(sprintf(
+                'Exact Cuts wrote a trimmed file %s long, while the stretches kept are %s together, so the stretches are cut on keyframes.',
+                DurationFormatter::position($duration),
+                DurationFormatter::position($expected),
+            ), LogCategory::forClass(self::class));
 
             return Result::logicFailure(self::EXACT_FAILED);
         }
+        // A mark that starts a stretch kept re-encodes the seconds after it, and one that ends a stretch
+        // kept the frames before it that need a frame past it. A mark that re-encoded nothing goes unsaid.
+        $starts = array_map(static fn(array $stretch): string => sprintf('%.3F', round($stretch[0], 3)), $kept);
+        $ends = array_map(static fn(array $stretch): string => sprintf('%.3F', round($stretch[1], 3)), $kept);
         $each = [];
         foreach ($plan->points as $position => $point) {
-            $each[] = sprintf('%s at %s', self::secondsWords($plan->reencodedSeconds()[$position] ?? 0.0), DurationFormatter::cutTenths($point->frame));
+            $mark = sprintf('%.3F', $marks[$position] ?? 0.0);
+            $seconds = (in_array($mark, $starts, true) ? $point->headSeconds() : 0.0) + (in_array($mark, $ends, true) ? $point->tailSeconds() : 0.0);
+            if ($seconds >= 0.05) {
+                $each[] = sprintf('%s at %s', self::secondsWords($seconds), DurationFormatter::cutTenths($point->frame));
+            }
         }
         $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : 'Exact Cuts re-encoded ' . ListWords::joined($each) . '.');
         $chaptered = $this->withChapters($trimmed, $chapters->getValue());
         if ($chaptered->isFailure()) {
+            $this->logger->warning('Exact Cuts could not write the chapters of the trimmed file, so the stretches are cut on keyframes.', LogCategory::forClass(self::class));
+
             return Result::logicFailure(self::EXACT_FAILED);
         }
         $this->discard($joined->tempPath);
@@ -437,18 +454,15 @@ class PartJoiner
             }
             $landed[] = [$fromIndex === null ? $from : $plan->points[$fromIndex]->frame, $toIndex === null ? $to : $plan->points[$toIndex]->frame];
         }
-        $list = TempDirectoryNames::besideWaiting($temp, '-stretches.txt');
-        $made[] = $list;
-        $this->outputTemps->recordWritten($list, $paths[0]);
-        // The concat demuxer reads a quote in a name as a quote closed, an escaped one, and one opened again.
-        $lines = array_map(static fn(string $path): string => "file '" . str_replace("'", "'\\''", $path) . "'", $stretches);
-        $saved = $this->fileTransfer->writeFile($list, implode("\n", $lines) . "\n", TransferOptions::labeled('exact-trim-stretches'))->log($this->resultHandler, __METHOD__);
-        if ($saved->isFailure()) {
-            return $this->dropStretches($made, $temp, $saved);
+        // mkvmerge appends each stretch where the one before it ends, so the frames and the sound run
+        // on across each mark. FFmpeg's concat demuxer dropped the first frames of a later stretch,
+        // whose video starts a few hundredths after its sound, as a lab guest measured. Each later
+        // stretch leaves out its attachments, which the first one holds.
+        $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)->with('-o', $temp, '--no-chapters', $stretches[0]);
+        foreach (array_slice($stretches, 1) as $stretch) {
+            $command = $command->with('+', '--no-attachments', '--no-chapters', $stretch);
         }
-        $joinedStretches = $this->execCommand->run($this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-y', '-f', 'concat', '-safe', '0', '-i', $list, '-map', '0', '-map_chapters', '-1', '-c', 'copy', '-f', 'matroska', $temp))
-            ->log($this->resultHandler, __METHOD__);
+        $joinedStretches = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
         foreach ($made as $path) {
             $this->delete($path);
             $this->outputTemps->release($path);
@@ -456,7 +470,7 @@ class PartJoiner
         if ($joinedStretches->isFailureOrNoOp() || !is_file(WindowsLongPath::forPhp($temp))) {
             $this->discard($temp);
 
-            return Result::commandFailure('FFmpeg could not join the stretches cut at their marks')->withCause($joinedStretches);
+            return Result::commandFailure('mkvmerge could not join the stretches cut at their marks')->withCause($joinedStretches);
         }
 
         return Result::successWithArray(['temp' => $temp, 'landed' => $landed]);

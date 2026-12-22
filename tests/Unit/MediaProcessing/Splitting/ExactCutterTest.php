@@ -60,7 +60,9 @@ final class ExactCutterTest extends TestCase
         // Packets shown before the keyframe at 62.4 are left out, in the file's own times, 0.021 later.
         self::assertContains("noise=drop='lt(pts*tb\\,62.420500)',setts=pts=PTS+10/TB:dts=DTS+10/TB", $copy);
         $head = $this->command('-head.ts');
-        self::assertSame(['-seek_timestamp', '1', '-ss', '60.220500'], array_slice($head, array_search('-seek_timestamp', $head, true), 4));
+        // The file starts at 0, so the seek is the frame's own time, less half a thousandth.
+        self::assertSame(['-ss', '60.220500', '-i'], array_slice($head, array_search('-ss', $head, true), 3));
+        self::assertNotContains('-seek_timestamp', $head);
         self::assertContains("select='gte(t\\,60.220500)'", $head);
         self::assertSame('55', $head[array_search('-frames:v', $head, true) + 1]);
         // The copied keyframe is read at 72.421, its own time 10 seconds later, so the head starts 2.2 seconds before it.
@@ -68,6 +70,34 @@ final class ExactCutterTest extends TestCase
         self::assertContains('1/90000', $head);
         $pieces = (string) file_get_contents($dir . '/part.mp4-pieces.txt.tabularr-part');
         self::assertSame([$dir . '/part.mp4-head.ts.tabularr-part', $dir . '/part.mp4-copy.ts.tabularr-part'], array_values(array_filter(explode("\n", $pieces))));
+    }
+
+    /** A file that starts at 0.08 seconds is sought that much less far, because FFmpeg counts a seek and the frames it drops from the file's own start. */
+    public function testTheReencodeOfAFileThatStartsAfterZeroIsSoughtFromItsStart(): void
+    {
+        $this->firstPacket = '62.880000,';
+        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.08, 0.08, [new ExactCutPoint(50.72, 52.8, 52, 50.6, 3)]);
+        $dir = $this->createTemporaryDirectory('exact-cutter');
+        $this->cutter()->writeVideo('/media/joined.mkv', $plan, 0, null, $dir . '/part.mkv.tabularr-part', static function (): void {});
+
+        $head = $this->command('-head.ts');
+        self::assertSame(['-ss', '50.719500', '-i'], array_slice($head, array_search('-ss', $head, true), 3));
+        self::assertContains("select='gte(t\\,50.799500)'", $head);
+    }
+
+    /** A part that starts after the file's last keyframe is re-encoded to the end, and nothing of it is copied. */
+    public function testAPartAfterTheLastKeyframeIsReencodedToTheEnd(): void
+    {
+        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.0, 0.0, [new ExactCutPoint(115.4, 120.08, 117, 115.4, 0, true)]);
+        $dir = $this->createTemporaryDirectory('exact-cutter');
+        $written = [];
+        $result = $this->cutter()->writeVideo('/media/Show.mkv', $plan, 0, null, $dir . '/part.mkv.tabularr-part', function (string $path) use (&$written): void {
+            $written[] = basename($path);
+        });
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(['part.mkv-head.ts.tabularr-part', 'part.mkv-pieces.txt.tabularr-part'], $written);
+        self::assertSame('117', $this->command('-head.ts')[array_search('-frames:v', $this->command('-head.ts'), true) + 1]);
     }
 
     public function testAReencodedPieceTakesTheTimesTheCopyReadsWhereTheyDifferFromFfprobes(): void
@@ -92,10 +122,12 @@ final class ExactCutterTest extends TestCase
 
         $argv = $this->cutter()->partCommand('/media/Show.mp4', $plan, 0, 1, $streams, '/tmp/pieces.txt', '/tmp/part.mp4')->argv();
 
-        self::assertSame(['-seek_timestamp', '1', '-itsoffset', '-60.240000', '-ss', '60.240000', '-t', '59.760000', '-i', '/media/Show.mp4'], array_slice($argv, 3, 10));
-        self::assertSame(['-itsoffset', '-70.240000', '-i', 'concatf:/tmp/pieces.txt'], array_slice($argv, 13, 4));
-        self::assertSame(['-map', '0:0', '-map', '1:v:0', '-map', '0:2', '-map_metadata:s:v:0', '0:s:1'], array_slice($argv, 17, 8));
-        self::assertSame(['-copypriorss', '0', '-tag:v', 'hvc1', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -7));
+        self::assertSame(['-seek_timestamp', '1', '-itsoffset', '-60.240000', '-ss', '60.240000', '-i', '/media/Show.mp4'], array_slice($argv, 3, 8));
+        self::assertSame(['-itsoffset', '-70.240000', '-i', 'concatf:/tmp/pieces.txt'], array_slice($argv, 11, 4));
+        self::assertSame(['-map', '0:0', '-map', '1:v:0', '-map', '0:2', '-map_metadata:s:v:0', '0:s:1'], array_slice($argv, 15, 8));
+        // The part ends at the next cut on the output's own times, never on the input's.
+        self::assertSame(['-copypriorss', '0', '-tag:v', 'hvc1', '-t', '59.760000', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -9));
+        self::assertSame(1, count(array_keys($argv, '-t', true)));
     }
 
     public function testAnFfmpegWithoutTheFiltersOrTheEncoderKeepsTheCutACopyMakes(): void

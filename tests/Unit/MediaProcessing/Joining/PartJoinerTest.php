@@ -383,7 +383,7 @@ final class PartJoinerTest extends TestCase
     }
 
     /**
-     * With Exact Cuts each stretch kept is written by itself at its marks and FFmpeg joins them, the
+     * With Exact Cuts each stretch kept is written by itself at its marks and mkvmerge appends them, the
      * stretches kept are the marks themselves, and the join says what each mark re-encoded.
      */
     public function testExactCutsKeepEachStretchFromMarkToMarkAndSayWhatEachReencoded(): void
@@ -404,10 +404,16 @@ final class PartJoinerTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([[0.0, 5.0], [7.0, 18.05]], $result->getValue()->kept);
-        self::assertSame('Exact Cuts re-encoded 1.2 seconds at 0:05.0 and 0.8 seconds at 0:07.0.', $result->getValue()->trimNote);
+        // The mark at 5 seconds ends the first stretch kept and needs no frame past it, so it re-encoded
+        // nothing, and the one at 7 starts the second, re-encoding the 0.8 seconds to its keyframe.
+        self::assertSame('Exact Cuts re-encoded 0.8 seconds at 0:07.0.', $result->getValue()->trimNote);
         $ffmpeg = array_values(array_filter($this->commands, static fn(array $arguments): bool => $arguments[0] === '-y'));
         self::assertSame(['stretch start to 0', 'stretch 1 to end'], [$ffmpeg[0][1], $ffmpeg[1][1]]);
-        self::assertSame(['-y', '-f', 'concat', '-safe', '0'], array_slice($ffmpeg[2], 0, 5));
+        $append = array_values(array_filter($this->commands, static fn(array $arguments): bool => $arguments[0] === '-o'));
+        self::assertCount(1, $append);
+        self::assertSame(['--no-chapters', '+', '--no-attachments', '--no-chapters'], [$append[0][2], $append[0][4], $append[0][5], $append[0][6]]);
+        self::assertStringContainsString('-stretch0.mkv', $append[0][3]);
+        self::assertStringContainsString('-stretch1.mkv', $append[0][7]);
         self::assertFalse(in_array('--split', array_merge(...$this->commands), true), 'mkvmerge cut nothing on keyframes');
         self::assertFileDoesNotExist($joined->tempPath);
     }

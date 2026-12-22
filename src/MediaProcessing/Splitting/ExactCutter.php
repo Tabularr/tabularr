@@ -84,13 +84,12 @@ class ExactCutter
                 return $read;
             }
             $start = $read->getValue()['start'];
-            $point = ExactCutPoint::at($cut, $read->getValue()['packets']);
+            $packets = $read->getValue()['packets'];
+            // Packets that stop well short of the window's end are the end of the file.
+            $last = $packets === [] ? $cut : max(array_map(static fn(array $packet): float => $packet[0], $packets));
+            $point = ExactCutPoint::at($cut, $packets, $last < $cut + self::REACH_SECONDS - 1.0);
             if ($point === null) {
-                return Result::successWithObject(ExactCutPlan::refused(sprintf(
-                    'because no keyframe lies within %d seconds of the cut at %s on both sides',
-                    (int) self::REACH_SECONDS,
-                    DurationFormatter::cutTenths($cut),
-                )), '', LogLevel::Debug);
+                return Result::successWithObject(ExactCutPlan::refused(ExactCutPoint::why($cut, $packets, (int) self::REACH_SECONDS, DurationFormatter::cutTenths($cut))), '', LogLevel::Debug);
             }
             $points[] = $point;
         }
@@ -128,22 +127,29 @@ class ExactCutter
         $end = $to === null ? null : $plan->points[$to];
         $copyFrom = $start?->nextKeyframe;
         $copyTo = $end?->tailFrom;
-        if ($copyFrom !== null && $copyTo !== null && $copyFrom >= $copyTo - ExactCutPoint::SAME_FRAME) {
+        $toTheEnd = $start !== null && $start->toTheEnd;
+        if (!$toTheEnd && $copyFrom !== null && $copyTo !== null && $copyFrom >= $copyTo - ExactCutPoint::SAME_FRAME) {
             return Result::logicFailure('The part is shorter than the stretch between its keyframes, so no frame of it is copied');
         }
         $pieces = [];
-        $copy = TempDirectoryNames::besideWaiting($beside, '-copy.ts');
-        $written($copy);
-        $copied = $this->run($this->copyCommand($source, $plan, $copyFrom, $copyTo, $copy), 'Could not copy the video between the cuts');
-        if ($copied->isFailure()) {
-            return $copied;
+        $copy = null;
+        $shift = 0.0;
+        // A part that starts after the file's last keyframe is re-encoded to the end, and nothing of
+        // it is copied.
+        if (!$toTheEnd) {
+            $copy = TempDirectoryNames::besideWaiting($beside, '-copy.ts');
+            $written($copy);
+            $copied = $this->run($this->copyCommand($source, $plan, $copyFrom, $copyTo, $copy), 'Could not copy the video between the cuts');
+            if ($copied->isFailure()) {
+                return $copied;
+            }
+            // FFmpeg's copy can read a file's times a little apart from ffprobe's, so each re-encoded
+            // piece takes its times from the copied piece beside it. The copy of the first part starts
+            // on the file's first packet, whose time is the file's own.
+            $expected = ($copyFrom === null ? $this->firstPacketTime($source) ?? $plan->start : $copyFrom + $plan->start) + self::OFFSET;
+            $shown = $this->firstPacketTime($copy);
+            $shift = $shown === null ? 0.0 : $shown - $expected;
         }
-        // FFmpeg's copy can read a file's times a little apart from ffprobe's, so each re-encoded
-        // piece takes its times from the copied piece beside it.
-        // The copy of the first part starts on the file's first packet, whose time is the file's own.
-        $expected = ($copyFrom === null ? $this->firstPacketTime($source) ?? $plan->start : $copyFrom + $plan->start) + self::OFFSET;
-        $shown = $this->firstPacketTime($copy);
-        $shift = $shown === null ? 0.0 : $shown - $expected;
         if ($start !== null && $start->headFrames > 0) {
             $head = TempDirectoryNames::besideWaiting($beside, '-head.ts');
             $written($head);
@@ -153,7 +159,9 @@ class ExactCutter
             }
             $pieces[] = $head;
         }
-        $pieces[] = $copy;
+        if ($copy !== null) {
+            $pieces[] = $copy;
+        }
         if ($end !== null && $end->tailFrames > 0) {
             $tail = TempDirectoryNames::besideWaiting($beside, '-tail.ts');
             $written($tail);
@@ -194,9 +202,6 @@ class ExactCutter
         if ($begin !== null) {
             $command = $command->with('-seek_timestamp', '1', '-itsoffset', self::seconds(-$begin), '-ss', self::seconds($begin));
         }
-        if ($finish !== null) {
-            $command = $command->with('-t', self::seconds($finish - ($begin ?? $plan->formatStart)));
-        }
         $command = $command->with('-i', $source)
             ->with('-itsoffset', self::seconds(-(($begin ?? 0.0) + self::OFFSET)), '-i', 'concatf:' . $list);
         foreach ($streams as $position => $stream) {
@@ -207,6 +212,13 @@ class ExactCutter
         $command = $command->with('-map_metadata:s:v:0', '0:s:' . $videoIndex, '-map_chapters', '-1', '-c', 'copy', '-copypriorss', '0');
         if (Cast::toString($plan->stream['codec_tag_string'] ?? '') === 'hvc1') {
             $command = $command->with('-tag:v', 'hvc1');
+        }
+
+        // The part ends at the next cut, measured on the output's own times, which start at the cut.
+        // An input's length counted from a seek with the times kept was not kept to: a part between
+        // two cuts held the sound to the end of the file, as a lab guest measured.
+        if ($finish !== null) {
+            $command = $command->with('-t', self::seconds($finish - ($begin ?? 0.0)));
         }
 
         return $command->with('-avoid_negative_ts', 'make_zero', $output);
@@ -280,7 +292,11 @@ class ExactCutter
         $anchor = $raw + self::OFFSET + $shift;
 
         return $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-y', '-copyts', '-seek_timestamp', '1', '-ss', self::seconds($raw - $half), '-i', $source, '-map', '0:v:0')
+            // FFmpeg seeks and drops the frames decoded before the seek counting from the file's own
+            // start, so a file that starts at 0.08 seconds is sought that much less far. A seek by
+            // timestamp still dropped the frames to 0.08 seconds past the time, two frames, as a lab
+            // guest measured.
+            ->with('-y', '-copyts', '-ss', self::seconds(max(0.0, $raw - $plan->formatStart - $half)), '-i', $source, '-map', '0:v:0')
             ->with('-vf', sprintf("select='gte(t\\,%.6F)'", $raw - $half), '-fps_mode', 'passthrough', '-frames:v', (string) $frames)
             ->withAll(ExactCutEncoder::arguments($plan->stream, $plan->sideData, $frames))
             // A fine time base keeps the first frame's time to the microsecond, where the frame rate's would round it.

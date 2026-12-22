@@ -514,6 +514,9 @@ final class SplitMultiEpisodeFileTest extends TestCase
         self::assertSame(NameMark::of('Exact Cuts') . ' could not re-encode the video, so each part starts on the first keyframe at or after its cut. The log of this run says why.', $note->invoke(null, $plan, $copied));
         self::assertSame(NameMark::of('Exact Cuts') . ' re-encoded 1.2 seconds at 30:00.0.', $note->invoke(null, $plan, $exact));
         self::assertNull($note->invoke(null, null, $exact));
+        // A cut on a keyframe that re-encoded nothing goes unsaid.
+        $onKeyframe = new \App\MediaProcessing\Splitting\ExactCutPlan([], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1800.0, 1800.0, 0, 1800.0, 0)]);
+        self::assertNull($note->invoke(null, $onKeyframe, $exact));
     }
 
     /** An exact cutter that cuts any file at `$frame`, whose next keyframe is at `$keyframe`. */

@@ -404,9 +404,16 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         if ($segments !== null && $segments !== [] && $segments[array_key_last($segments)]->reencodedSeconds === null) {
             return sprintf(self::EXACT_FAILED, NameMark::of(ExactCutsOption::LABEL));
         }
+        // A cut on a keyframe whose part before it needs no frame past it re-encodes nothing and goes unsaid.
         $each = [];
         foreach ($exact->points as $position => $point) {
-            $each[] = sprintf('%s at %s', self::reencodedWords($exact->reencodedSeconds()[$position] ?? 0.0), DurationFormatter::cutTenths($point->frame));
+            $seconds = $exact->reencodedSeconds()[$position] ?? 0.0;
+            if ($seconds >= 0.05) {
+                $each[] = sprintf('%s at %s', self::reencodedWords($seconds), DurationFormatter::cutTenths($point->frame));
+            }
+        }
+        if ($each === []) {
+            return null;
         }
 
         return sprintf($segments === null ? self::EXACT_WOULD_REENCODE : self::EXACT_REENCODED, NameMark::of(ExactCutsOption::LABEL), ListWords::joined($each));
