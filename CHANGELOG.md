@@ -1648,6 +1648,10 @@ All notable changes to this project are documented here. The format follows
   installer build and the macOS build stopped. tabularr.com now keeps the Windows zip and the macOS
   runtime of every pin, and both builds download the pinned file from it after FrankenPHP's release and
   before Tabularr's own, so every commit builds whether or not a release was cut.
+- **Deploy — Setup shows the checkbox that deletes your data whole.** When Setup runs on an installed
+  Tabularr, the checkbox under Remove wrapped to a second line that the list cut off, so the first
+  click on it only scrolled the list. The list is now as tall as its rows, so one click checks the
+  box, and Setup says "Tabularr was removed." as the uninstaller does.
 - **Deploy — THIRD-PARTY-NOTICES.txt carries Mercure's and Vulcain's COPYRIGHT files.** Each holds a
   statement under section 7(b) of the AGPL that every copy keeps, and Mercure's adds its library
   exception, so the file now prints both whole beside the license text of their Go modules.

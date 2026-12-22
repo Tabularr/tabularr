@@ -1596,11 +1596,43 @@ begin
     + ' running Setup again.';
 end;
 
+// The height of the maintenance page's list, which holds the two options and, below Remove, the
+// checkbox that deletes the data, so every row shows whole and the first click on the checkbox
+// checks it rather than scrolls the list. The checkbox's caption wraps to as many lines as the
+// list's width, the font, and the display's scale give it, so it is measured: a static text of
+// the page's font, as wide as the room the list gives a checkbox below an option, is given the
+// caption and then one line, and their heights after AutoSize are those of the rows' text. The
+// room is the list's width less the indent and the box of a checkbox below an option and less a
+// scroll bar, so the measure wraps no later than the list does. Each row adds the space the list
+// keeps above and below its text, and the list adds its border.
+function MaintenanceListHeight(Page: TInputOptionWizardPage; const CheckCaption: String): Integer;
+var
+  Probe: TNewStaticText;
+  OneLine: Integer;
+begin
+  Probe := TNewStaticText.Create(Page);
+  try
+    Probe.Parent := Page.Surface;
+    Probe.Left := 0;
+    Probe.Top := 0;
+    Probe.Width := Page.CheckListBox.Width - ScaleX(64);
+    Probe.WordWrap := True;
+    Probe.AutoSize := True;
+    Probe.Caption := 'Remove';
+    OneLine := Probe.Height;
+    Probe.Caption := CheckCaption;
+    Result := 2 * (OneLine + ScaleY(8)) + Probe.Height + ScaleY(8) + ScaleY(6);
+  finally
+    Probe.Free;
+  end;
+end;
+
 procedure InitializeWizard();
 var
   ExistingVersion: String;
   Verdict: String;
   RepairCaption: String;
+  DeleteDataCaption: String;
   DataNote: TNewStaticText;
   Note: TNewStaticText;
   Direction: Integer;
@@ -1661,14 +1693,13 @@ begin
   // A child of the remove radio, so it is disabled unless removal is selected and cannot be
   // armed by someone who is upgrading. It is unchecked by default, because keeping the data
   // is the outcome nobody regrets.
-  DeleteDataIndex := MaintenancePage.CheckListBox.AddCheckBox(
-    'Also delete my library database, settings, logs, backups, and the tools Tabularr downloaded',
-    '', 1, False, True, False, False, nil);
+  DeleteDataCaption := 'Also delete my library database, settings, logs, backups, and the tools Tabularr downloaded';
+  DeleteDataIndex := MaintenancePage.CheckListBox.AddCheckBox(DeleteDataCaption, '', 1, False, True, False, False, nil);
 
   MaintenancePage.SelectedValueIndex := MaintenanceRepairIndex;
 
-  // Room under the list for the notes below it.
-  MaintenancePage.CheckListBox.Height := ScaleY(70);
+  // As tall as its rows, and no taller, so the notes below it start right under it.
+  MaintenancePage.CheckListBox.Height := MaintenanceListHeight(MaintenancePage, DeleteDataCaption);
 
   DataNote := TNewStaticText.Create(MaintenancePage);
   DataNote.Parent := MaintenancePage.Surface;
@@ -1862,12 +1893,12 @@ begin
     ExtractTemporaryFile('setup-delete-data-root.ps1');
     LeftData := DeleteStoredData(ExpandConstant('{tmp}'));
     if GetArrayLength(LeftData) = 0 then
-      MsgBox('{#AppName} has been removed, with everything it stored in ' + DataRoot + '.', mbInformation, MB_OK)
+      MsgBox('{#AppName} was removed, with everything it stored in ' + DataRoot + '.', mbInformation, MB_OK)
     else
-      ShowLeftData('{#AppName} has been removed. Its data was deleted, except what is listed here:', LeftData);
+      ShowLeftData('{#AppName} was removed. Its data was deleted, except what is listed here:', LeftData);
   end
   else
-    MsgBox('{#AppName} has been removed.' + #13#10 + #13#10
+    MsgBox('{#AppName} was removed.' + #13#10 + #13#10
       + 'Your library database, settings, logs, backups, and the tools Tabularr downloaded are still in ' + DataRoot + '.',
       mbInformation, MB_OK);
 

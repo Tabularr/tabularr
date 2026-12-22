@@ -584,8 +584,10 @@ final class UploadWebsiteTest extends TestCase
         $sent = (string) file_get_contents($log);
         self::assertStringContainsString("sh -s -- runtimes domains/example.com domains/example.com.uploads public_html symlink none {$windows} {$mac}", $sent);
         self::assertSame(1, substr_count($sent, 'cat > '), 'A file the host keeps was sent again.');
-        self::assertStringContainsString('cat > domains/example.com.uploads/.incoming/runtime-' . hash('sha256', 'the mac runtime') . '.part', $sent);
-        self::assertStringContainsString("sh -s -- runtime domains/example.com domains/example.com.uploads public_html symlink none {$mac}", $sent);
+        // The file arrives under a name of this run's own, and the host keeps the file of that run alone, so two
+        // runs that send one pin at once never write into the file the other checks and keeps.
+        self::assertSame(1, preg_match('~cat > domains/example\.com\.uploads/\.incoming/runtime-' . hash('sha256', 'the mac runtime') . '-([0-9a-f]{8})\.part~', $sent, $part), $sent);
+        self::assertStringContainsString("sh -s -- runtime domains/example.com domains/example.com.uploads public_html symlink none {$mac} {$part[1]}", $sent);
         self::assertLessThan(strpos($sent, 'sh -s -- runtime domains'), (int) strpos($sent, 'cat > '));
         self::assertSame(['https://example.com/runtime/' . $windows, 'https://example.com/runtime/' . $mac], $read);
         self::assertContains('  ok    https://example.com/runtime/' . $mac . ' is served, 15 bytes.', $run->out);
@@ -855,6 +857,40 @@ final class UploadWebsiteTest extends TestCase
         self::assertStringStartsWith('Run composer install in ', $out);
         self::assertStringEndsWith(', because its vendor/ was installed before the class PresetSite\Host\HostCheck that this command needs.', $out);
         self::assertStringNotContainsString("\n", $out, 'One sentence on one line.');
+    }
+
+    /**
+     * The command takes `site runtimes`, which looks for the pinned runtimes on this PC before it sends anything,
+     * and its dry run of `check` says that it reads the address of each pinned runtime.
+     */
+    public function testTheCommandTakesSiteRuntimesAndItsCheckReadsTheRuntimes(): void
+    {
+        $dir      = $this->createTemporaryDirectory('upload-runtimes-command');
+        $settings = $dir . '/website-upload.json';
+        file_put_contents($settings, (string) json_encode(['websites' => ['site' => ['runtimes' => [$dir]] + self::settings()]]));
+        $run = static function (string ...$words) use ($settings): array {
+            $process = proc_open([PHP_BINARY, self::REPOSITORY . '/tools/upload-website.php', ...array_values($words), '--dry-run', '--config=' . $settings], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            self::assertIsResource($process);
+            $out = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+
+            return [proc_close($process), $out];
+        };
+
+        [$code, $out] = $run('site', 'runtimes');
+        self::assertStringNotContainsString('Usage:', $out);
+        self::assertStringContainsString('1. Find the runtimes on this PC', $out);
+        if ($code === 1) {
+            // A checkout whose build caches lack a pinned file stops before anything is sent.
+            self::assertStringContainsString('These pinned runtime files are not on this PC, so nothing was uploaded', $out);
+        } else {
+            self::assertSame(0, $code, $out);
+        }
+
+        [$code, $out] = $run('site', 'check');
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('/updates.json, and the address of each pinned runtime.', $out);
     }
 
     public function testTheCaFileOptionWinsOverTheSettingAndMustBeAFile(): void

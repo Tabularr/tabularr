@@ -26,6 +26,9 @@ final class UploadWebsiteRemoteTest extends TestCase
 
     private const string SCRIPT = __DIR__ . '/../../../tools/upload-website-remote.sh';
 
+    /** The run that sends a runtime in these tests, as the command names each of its runs. */
+    private const string RUN = 'c0ffee00';
+
     private string $home = '';
 
     protected function setUp(): void
@@ -388,6 +391,10 @@ final class UploadWebsiteRemoteTest extends TestCase
         file_put_contents($incoming . '/20261130T000000Z-old.tgz.part', str_repeat('x', 4096));
         touch($incoming . '/20261130T000000Z-old.tgz.part', time() - 600);
         file_put_contents($incoming . '/20261201T000000Z-busy.tgz.part', 'a send that is still writing');
+        // A runtime is hundreds of megabytes, so what a broken send of one left goes too.
+        file_put_contents($incoming . '/runtime-' . hash('sha256', 'the mac runtime') . '-0badc0de.part', str_repeat('x', 4096));
+        touch($incoming . '/runtime-' . hash('sha256', 'the mac runtime') . '-0badc0de.part', time() - 600);
+        file_put_contents($incoming . '/runtime-' . hash('sha256', 'the mac runtime') . '-5e0d1e55.part', 'a runtime that is still arriving');
         $archive = $this->createTemporaryDirectory('upload-send') . '/a.tgz';
         file_put_contents($archive, 'archive');
         $config = UploadConfig::fromArray(UploadSite::Presets, ['host' => 'example.com', 'user' => 'u1', 'folder' => 'domains/example.com', 'url' => 'https://example.com'], []);
@@ -400,6 +407,8 @@ final class UploadWebsiteRemoteTest extends TestCase
 
         self::assertFileDoesNotExist($incoming . '/20261130T000000Z-old.tgz.part');
         self::assertFileExists($incoming . '/20261201T000000Z-busy.tgz.part');
+        self::assertFileDoesNotExist($incoming . '/runtime-' . hash('sha256', 'the mac runtime') . '-0badc0de.part');
+        self::assertFileExists($incoming . '/runtime-' . hash('sha256', 'the mac runtime') . '-5e0d1e55.part');
         self::assertSame('archive', file_get_contents($incoming . '/20261201T000100Z-a.tgz.part'));
     }
 
@@ -428,19 +437,21 @@ final class UploadWebsiteRemoteTest extends TestCase
         $pin  = hash('sha256', 'the mac runtime') . '/frankenphp-9.9.9-tabularr-mac-arm64';
         $part = $this->arrive('the mac runtime', 'a runtime cut short');
 
-        $refused = $this->remote('symlink', 'runtime', [$pin]);
+        $refused = $this->remote('symlink', 'runtime', [$pin, self::RUN]);
         self::assertSame(1, $refused['code']);
         self::assertStringContainsString('frankenphp-9.9.9-tabularr-mac-arm64 arrived as another file (sha256 ' . hash('sha256', 'a runtime cut short') . '), so nothing was kept', implode("\n", $refused['lines']));
         self::assertFileDoesNotExist($part);
         self::assertFileDoesNotExist($this->home . '/domains/example.com.uploads/runtime/' . $pin);
 
         $this->arrive('the mac runtime', 'the mac runtime');
-        $kept = $this->remote('symlink', 'runtime', [$pin]);
+        $kept = $this->remote('symlink', 'runtime', [$pin, self::RUN]);
         self::assertSame(0, $kept['code'], implode("\n", $kept['lines']));
         self::assertContains("runtime: {$pin} kept", $kept['lines']);
         self::assertSame('the mac runtime', file_get_contents($this->home . '/domains/example.com.uploads/runtime/' . $pin));
         self::assertSame(0o644, fileperms($this->home . '/domains/example.com.uploads/runtime/' . $pin) & 0o777);
-        self::assertSame(1, $this->remote('symlink', 'runtime', ['../../x/frankenphp'])['code'], 'A word that is no pin named a path.');
+        self::assertSame(1, $this->remote('symlink', 'runtime', ['../../x/frankenphp', self::RUN])['code'], 'A word that is no pin named a path.');
+        $this->arrive('the mac runtime', 'the mac runtime');
+        self::assertSame(1, $this->remote('symlink', 'runtime', [$pin, '../../x'])['code'], 'A word that is no run named a path.');
     }
 
     /**
@@ -459,7 +470,7 @@ final class UploadWebsiteRemoteTest extends TestCase
         self::assertSame(0, $listed['code'], implode("\n", $listed['lines']));
         self::assertContains("runtime: {$old} missing", $listed['lines']);
         $this->arrive('the old zip', 'the old zip');
-        self::assertSame(0, $this->remote($mode, 'runtime', [$old])['code']);
+        self::assertSame(0, $this->remote($mode, 'runtime', [$old, self::RUN])['code']);
         self::assertContains("runtime: {$old} there", $this->remote($mode, 'runtimes', [$old])['lines']);
         // PHP remembers that the web root was a folder before the switch made it a link, as a web server's PHP does.
         clearstatcache(true);
@@ -471,7 +482,7 @@ final class UploadWebsiteRemoteTest extends TestCase
             self::assertSame(0, $this->remote($mode, 'switch', [$id, '1'])['code']);
         }
         $this->arrive('the rebuilt zip', 'the rebuilt zip');
-        self::assertSame(0, $this->remote($mode, 'runtime', [$new])['code']);
+        self::assertSame(0, $this->remote($mode, 'runtime', [$new, self::RUN])['code']);
 
         clearstatcache(true);
         self::assertSame('20261201T000300Z-d', $this->served());
@@ -482,6 +493,14 @@ final class UploadWebsiteRemoteTest extends TestCase
         self::assertNotContains('upload: runtime older', $status);
         $checked = $this->remote($mode, 'verify', ['20261201T000200Z-c']);
         self::assertSame(0, $checked['code'], 'The link to the runtimes made an upload fail its check: ' . implode("\n", $checked['lines']));
+
+        // A rollback puts back an upload whose web root got its link before, so the runtimes stay served.
+        $back = $this->remote($mode, 'switch', ['20261201T000200Z-c', '1', 'back']);
+        self::assertSame(0, $back['code'], implode("\n", $back['lines']));
+        clearstatcache(true);
+        self::assertSame('20261201T000200Z-c', $this->served());
+        self::assertSame('the old zip', file_get_contents($this->home . '/domains/example.com/public_html/runtime/' . $old));
+        self::assertSame('the rebuilt zip', file_get_contents($this->home . '/domains/example.com/public_html/runtime/' . $new));
     }
 
     /** A web root that holds a folder named runtime is never given the link in its place. */
@@ -496,12 +515,31 @@ final class UploadWebsiteRemoteTest extends TestCase
         self::assertSame('x', file_get_contents($this->home . '/domains/example.com.uploads/' . $id . '/public_html/runtime/x.zip'));
     }
 
-    /** Writes what arrived of a runtime sent for the pin of `$pinned`, as the command's send leaves it. */
-    private function arrive(string $pinned, string $content): string
+    /**
+     * A runtime is kept from the file its own run sent. A second run that sends the same pin at the same time
+     * writes into a file of its own, so the file the first run checks and keeps is never the one the second
+     * still writes, and the second run's file is left to it.
+     */
+    public function testARuntimeIsKeptFromTheFileItsOwnRunSent(): void
+    {
+        $pin    = hash('sha256', 'the mac runtime') . '/frankenphp-9.9.9-tabularr-mac-arm64';
+        $mine   = $this->arrive('the mac runtime', 'the mac runtime', 'a1a1a1a1');
+        $theirs = $this->arrive('the mac runtime', 'the mac run', 'b2b2b2b2');
+
+        $kept = $this->remote('symlink', 'runtime', [$pin, 'a1a1a1a1']);
+
+        self::assertSame(0, $kept['code'], implode("\n", $kept['lines']));
+        self::assertSame('the mac runtime', file_get_contents($this->home . '/domains/example.com.uploads/runtime/' . $pin));
+        self::assertFileDoesNotExist($mine);
+        self::assertSame('the mac run', file_get_contents($theirs), 'The file another run still writes was taken.');
+    }
+
+    /** Writes what arrived of a runtime sent for the pin of `$pinned` by the run `$run`, as the command's send leaves it. */
+    private function arrive(string $pinned, string $content, string $run = self::RUN): string
     {
         $incoming = $this->home . '/domains/example.com.uploads/.incoming';
         @mkdir($incoming, 0o700, true);
-        $part = $incoming . '/runtime-' . hash('sha256', $pinned) . '.part';
+        $part = $incoming . '/runtime-' . hash('sha256', $pinned) . '-' . $run . '.part';
         file_put_contents($part, $content);
         chmod($part, 0o600);
 
