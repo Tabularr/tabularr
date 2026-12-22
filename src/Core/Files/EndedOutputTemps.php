@@ -31,6 +31,12 @@ use App\Core\Utils\ResultHandler;
  * stays, and a list of staged outputs that cannot be read removes nothing. A file in a library
  * set to read only stays with its row. The source a finished move set aside is a whole copy of a
  * person's file, so {@see FileTransfer::settleSetAsideSource()} decides about it.
+ *
+ * Each file is asked about through {@see UnreachableRootGuard} first, as a request asks a share,
+ * because the background runner removes them when it ends a run whose worker is gone, and the output
+ * of a move into a share that stopped answering is on that share: a read of a hard NFS mount would
+ * hold the runner until the share answers. A file whose share gives no answer keeps its row for the
+ * next time.
  */
 class EndedOutputTemps
 {
@@ -41,6 +47,7 @@ class EndedOutputTemps
         private readonly FileTransfer     $fileTransfer,
         private readonly ResultHandler    $resultHandler,
         private readonly LoggerInterface  $logger,
+        private readonly UnreachableRootGuard $guard,
     ) {}
 
     /**
@@ -99,6 +106,7 @@ class EndedOutputTemps
             return new RemovedOutputs();
         }
         $held = $heldResult->getValue();
+        $answered = $this->answeredPaths(array_map('strval', array_keys($rows)));
 
         $files = 0;
         $pictureFolders = 0;
@@ -107,7 +115,7 @@ class EndedOutputTemps
                 continue;
             }
 
-            if (isset($held[PathNormalizer::onDiskKey($path)])) {
+            if (isset($held[PathNormalizer::onDiskKey($path)]) || !isset($answered[$path])) {
                 continue;
             }
 
@@ -153,6 +161,26 @@ class EndedOutputTemps
         }
 
         return new RemovedOutputs($files, $pictureFolders);
+    }
+
+    /**
+     * The paths whose disk answered a question about them through the guard, by path, which leaves
+     * out each path on a share that gave no answer.
+     *
+     * @param list<string> $paths
+     * @return array<string, true>
+     */
+    private function answeredPaths(array $paths): array
+    {
+        $answers = $this->guard->ask(array_map(static fn(string $path): array => [DiskOps::STAT, $path], $paths));
+        $answered = [];
+        foreach ($paths as $index => $path) {
+            if (array_key_exists($index, $answers)) {
+                $answered[$path] = true;
+            }
+        }
+
+        return $answered;
     }
 
     /**

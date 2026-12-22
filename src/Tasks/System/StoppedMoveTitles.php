@@ -7,6 +7,8 @@ namespace App\Tasks\System;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Files\DiskOps;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -36,7 +38,8 @@ use App\Tasks\Plans\PlanEntryIndex;
  * run held, so the title has its new folder before the scan looks at it. A title moved in part is not
  * told, and Sonarr and Radarr each get one request for each title, which is a change of the title's
  * folder and never a refresh of the series or the movie. The title in Tabularr gets its new folder
- * as at the end of a finished run, and so does a title of a run that asked no connection.
+ * as at the end of a finished run, and so does a title of a run that asked no connection. A run whose
+ * folders are on a share that gives no answer keeps its row until the share answers.
  */
 class StoppedMoveTitles
 {
@@ -50,6 +53,7 @@ class StoppedMoveTitles
         private readonly MediaManagerChangeSink $mediaManagers,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
+        private readonly UnreachableRootGuard $guard,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger);
     }
@@ -117,6 +121,14 @@ class StoppedMoveTitles
         $plan = $read->isSuccess() ? $read->getValue() : null;
         $entries = !$plan instanceof MovePlan ? null
             : ($inPages ? PlanEntriesInRows::of($this->jobs->planEntries(), $jobId, MovePlan::class, $this->resultHandler) : new PlanEntriesInMemory($plan->entries(), $plan->folderOf(...)));
+        // The folders the run moved files out of and into are asked through the guard first, as a request
+        // asks a share, because a move into a share that stopped answering is the kind a person stops,
+        // and a read of a hard NFS mount would hold the background runner until the share answers.
+        if ($plan instanceof MovePlan && !$this->answers([...$plan->pruneRoots, $plan->destinationDir])) {
+            $this->logger->notice('Run #' . $jobId . ' was stopped while it moved files on a share that does not answer, so Sonarr and Radarr hear of its titles once the share answers.', LogCategory::forClass(self::class));
+
+            return;
+        }
         $folders = $plan instanceof MovePlan && $entries !== null ? $this->movedWhole($plan, $entries) : [];
         if ($entries?->failed() === true) {
             return;
@@ -137,6 +149,21 @@ class StoppedMoveTitles
             ), LogCategory::forClass(self::class));
         }
         $this->close($jobId)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Whether every one of `$folders` answered the guard, which a folder on a share that is silent does not.
+     *
+     * @param list<string> $folders
+     */
+    private function answers(array $folders): bool
+    {
+        $questions = [];
+        foreach (array_unique(array_filter($folders, static fn(string $folder): bool => $folder !== '')) as $folder) {
+            $questions[] = [DiskOps::IS_DIR, $folder];
+        }
+
+        return $questions === [] || count($this->guard->ask($questions)) === count($questions);
     }
 
     /**
