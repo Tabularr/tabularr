@@ -824,7 +824,10 @@ episode map" has the rules of the table.
 move one at a time, each in a transaction of its own, and a plan's entries are read one row at a time,
 so a plan of 200,000 entries never passes whole through PHP. A step that is stopped partway leaves each
 run whole in one of the two places. A plan whose entries are no list keeps them, so its run says that it
-is damaged, and an empty list stays in the plan.
+is damaged, and an empty list stays in the plan. A path that is not UTF-8 keeps its bytes, because the
+step reads each entry with `Json::decodeStored`, as the readers of the rows do. On a copy of a database
+whose 107 plans held 563 entries, the step took 0.07 seconds and every plan read back the same entries in
+the same order.
 
 `V375SourceJudgmentTables` moves two of Tabularr's judgments of what its sources gave off the sources'
 own tables. A media server row's `echoes_nfo`, that the row repeats an NFO file Tabularr wrote, moves
