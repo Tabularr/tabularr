@@ -187,7 +187,7 @@ A run that locked titles or summaries in Plex, Jellyfin, or Emby offers *Undo Lo
 
 ## The task log
 
-The log button opens the run's log: when it was queued, started, and finished, its last line, and then everything the task wrote. *Copy Log* copies the whole log. *Back to Monitor*, at the bottom left, takes you back to the run when you came from its monitor. A run that wrote nothing says so.
+The log button opens the run's log: when it was queued, started, and finished, its last line, and then everything the task wrote. While the run works, the top of the log says how long ago the run was last active, which counts every line the run wrote, debug lines included, and every change to its line on the [Task Dashboard](task-dashboard.md), so a run that writes only debug lines does not look stuck. *Copy Log* copies the whole log. *Back to Monitor*, at the bottom left, takes you back to the run when you came from its monitor. A run that wrote nothing says so.
 
 ## Dismiss a task alert
 

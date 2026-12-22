@@ -6,6 +6,7 @@ namespace App\Core\Logging;
 
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\MonotonicClock;
 
@@ -75,6 +76,24 @@ final class LiveLogSink implements LogSink
     public function activeFile(int $jobId): string
     {
         return $this->directory() . '/job-' . $jobId . '.active';
+    }
+
+    /**
+     * When the run last showed it was working, as a Unix time: the latest of its row's last write
+     * `$rowWrittenAt`, naive UTC, which every change to its card's line makes, the mark every line
+     * it logs leaves, debug lines included, and its live file's last write. It is 0 when none of
+     * them can be read. A run that writes only debug lines, which no file holds, reads as working
+     * by its mark.
+     */
+    public function lastActiveAt(int $jobId, string $rowWrittenAt): int
+    {
+        $times = [$rowWrittenAt !== '' ? (DbClock::parse($rowWrittenAt) ?? 0) : 0];
+        foreach ([$this->activeFile($jobId), $this->logFile($jobId)] as $file) {
+            clearstatcache(true, $file);
+            $times[] = (int) @filemtime($file);
+        }
+
+        return max($times);
     }
 
     /**

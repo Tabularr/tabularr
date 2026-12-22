@@ -17,8 +17,11 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\ChangeCountListener;
+use App\Core\Progress\LineChangeListener;
+use App\Core\Progress\ProgressCount;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
@@ -321,8 +324,10 @@ class MetadataProviderTitleSync
      *
      * The feed is read from the day every held title is covered through, its oldest fetch or the
      * feed's mark. Coverage older than the registry's window refetches every title fetched before
-     * the window. A day the provider cannot list in full refetches every title fetched before
-     * that day ended. A day whose read failed, because no answer came or the provider answered an
+     * the window. A day the provider cannot list in full for one kind costs only the titles of that
+     * kind fetched before the day ended: each is asked whether it changed that day, and the ones
+     * that did, and the ones whose answer failed, are refetched, or, from a provider that keeps no
+     * change list per title, every one of them is. A day whose read failed, because no answer came or the provider answered an
      * error, stays unread, so the feed is covered only through its start and the next refresh
      * reads it again. Each refresh also
      * refetches every title past the age limit, the day's slice of those nearest it, and every title
@@ -358,16 +363,18 @@ class MetadataProviderTitleSync
 
         $force = [];
         $firstUnread = null;
+        // The days a kind could not be listed in full, each with what the provider said of it.
+        $unlisted = [];
         for ($day = $from; $day <= $today; $day = $day->modify('+1 day')) {
-            $progress->note('reading the change feed for ' . $day->format('Y-m-d'));
+            $progress->note('reading the list of changes for ' . self::dayText($day->format('Y-m-d')));
             $context->stats->feedDays++;
             foreach ([MediaKind::Movie, MediaKind::Series] as $kind) {
                 $changed = $this->changedTitles($context, $titles, $kind, $day->format('Y-m-d'));
-                if ($changed === MetadataProviderFailure::FeedDayUnlisted) {
-                    $staleBefore = max($staleBefore ?? '', $day->modify('+1 day')->format('Y-m-d H:i:s'));
+                if ($changed instanceof Result && $changed->getFailureReason() === MetadataProviderFailure::FeedDayUnlisted) {
+                    $unlisted[] = ['kind' => $kind, 'day' => $day, 'detail' => $changed->getMessage()];
                     continue;
                 }
-                if ($changed instanceof MetadataProviderFailure) {
+                if ($changed instanceof Result) {
                     $firstUnread ??= $day;
                     continue;
                 }
@@ -378,6 +385,23 @@ class MetadataProviderTitleSync
             }
             if ($context->pass->isOver()) {
                 break;
+            }
+        }
+        foreach ($unlisted as $gap) {
+            if ($context->pass->isOver()) {
+                break;
+            }
+            $found = $this->unlistedDayTitles($context, $titles, $gap['kind'], $gap['day']->format('Y-m-d'), $gap['detail'], $force, $progress);
+            if ($found === null) {
+                $firstUnread = $firstUnread === null ? $gap['day'] : min($firstUnread, $gap['day']);
+                continue;
+            }
+            foreach ($found['changed'] as $titleId) {
+                $force[$titleId] = true;
+                $context->feedChanged[$titleId] = true;
+            }
+            foreach ($found['unknown'] as $titleId) {
+                $force[$titleId] = true;
             }
         }
         $context->stats->feedTitles = count($force);
@@ -413,6 +437,8 @@ class MetadataProviderTitleSync
         }
         $this->addOwed($context, $force);
 
+        self::lineChanges($progress);
+        $progress->note('fetching the titles that changed and the titles due to be fetched again');
         $this->work($context, $titles, $force, $progress);
         if (!$context->pass->isOver()) {
             $this->markFeedCovered($context, $firstUnread === null ? $context->startedAt : $firstUnread->format('Y-m-d H:i:s'));
@@ -1364,27 +1390,123 @@ class MetadataProviderTitleSync
 
     /**
      * The movie and series titles one kind's changed ids name and that were last fetched before
-     * the day ended, or the failure that kept the day from being read whole: `FeedDayUnlisted`
-     * when the provider cannot list it in full. A title fetched after the day ended, as by a
-     * refresh that stopped partway, holds the day's change already.
+     * the day ended, or the failure that kept the day from being read whole, whose reason is
+     * `FeedDayUnlisted` when the provider cannot list it in full. A title fetched after the day
+     * ended, as by a refresh that stopped partway, holds the day's change already.
      *
-     * @return list<int>|MetadataProviderFailure
+     * @return list<int>|Result<never>
      */
-    private function changedTitles(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, MediaKind $kind, string $day): array|MetadataProviderFailure
+    private function changedTitles(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, MediaKind $kind, string $day): array|Result
     {
         $answered = $context->pass->answeredRequests();
         $changed = $titles->changedIds($context->connection, $kind, $day, $context->pass)->log($this->resultHandler, __METHOD__);
         $context->stats->requests += $context->pass->answeredRequests() - $answered;
         if ($changed->isFailure()) {
-            $reason = $changed->getFailureReason();
-
-            return $reason instanceof MetadataProviderFailure ? $reason : MetadataProviderFailure::Unreachable;
+            return $changed->getFailureReason() instanceof MetadataProviderFailure
+                ? Result::invalidArgumentFailure($changed->getMessage(), LogLevel::Debug, $changed->getFailureReason())
+                : Result::invalidArgumentFailure($changed->getMessage(), LogLevel::Debug, MetadataProviderFailure::Unreachable);
         }
         // A title fetched after the day ended holds its change already.
         $dayEnd = (new \DateTimeImmutable($day . ' 00:00:00', new \DateTimeZone('UTC')))->modify('+1 day')->format('Y-m-d H:i:s');
         $titles = $this->rows->titleIdsWithProviderIds($context->connectionId, $kind, $changed->getValue(), $dayEnd)->log($this->resultHandler, __METHOD__);
 
         return $titles->isSuccess() ? $titles->getValue() : [];
+    }
+
+    /**
+     * The titles of one kind that changed on a day the provider cannot list in full, among the
+     * titles of that kind fetched before the day ended and not fetched already, with the titles
+     * whose answer failed apart. Each is asked of its own change list for that day, one request a
+     * title, so the day costs one request a title of its own kind rather than a full fetch of every
+     * title of every kind. From a provider that keeps no change list per title, every such title is
+     * an unknown one. Null when the titles could not be read, so the day stays unread.
+     *
+     * @param array<int, bool> $force The titles the refresh fetches already, which are not asked.
+     * @return array{changed: list<int>, unknown: list<int>}|null
+     */
+    private function unlistedDayTitles(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, MediaKind $kind, string $day, string $detail, array $force, WorkProgressListener $progress): ?array
+    {
+        $dayEnd = (new \DateTimeImmutable($day . ' 00:00:00', new \DateTimeZone('UTC')))->modify('+1 day')->format('Y-m-d H:i:s');
+        $held = $this->rows->providerIdsFetchedBefore($context->connectionId, $kind, $dayEnd)->log($this->resultHandler, __METHOD__);
+        if ($held->isFailure()) {
+            return null;
+        }
+        $ids = array_diff_key($held->getValue(), $force);
+        $provider = $context->connection->name;
+        $titlesAsked = $kind === MediaKind::Series ? CountFormatter::withNoun(count($ids), 'series', 'series') : CountFormatter::withNoun(count($ids), 'movie', 'movies');
+        $tooMany = $provider . ' listed too many ' . $kind->value . ' changes on ' . self::dayText($day) . ' to read them all';
+        // An empty list sends nothing, and says whether the provider keeps a change list per title.
+        $asks = $titles->changedOnDay($context->connection, $kind, [], $day, $context->pass) !== null;
+        $this->logger->warning(
+            $asks
+                ? sprintf('%s, so Tabularr asks the %s it fetched before that day ended whether each changed that day. %s', $tooMany, $titlesAsked, $detail)
+                : sprintf('%s, so Tabularr fetches again the %s it fetched before that day ended. %s', $tooMany, $titlesAsked, $detail),
+            LogCategory::forClass(self::class),
+        );
+        if (!$asks) {
+            $context->stats->unlistedDayTitles += count($ids);
+
+            return ['changed' => [], 'unknown' => array_keys($ids)];
+        }
+
+        $note = $tooMany . ', so each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' is checked for that day';
+        // The line says why before the first answer, because a chunk of titles takes seconds to ask.
+        self::lineChanges($progress);
+        self::checkLine($progress, $note, 0, count($ids), $kind);
+        $changed = [];
+        $unknown = [];
+        $done = 0;
+        foreach (array_chunk($ids, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true) as $chunk) {
+            if ($context->pass->isOver()) {
+                break;
+            }
+            $answered = $context->pass->answeredRequests();
+            foreach ($titles->changedOnDay($context->connection, $kind, $chunk, $day, $context->pass) ?? [] as $titleId => $answer) {
+                if ($answer->isSuccess() && $answer->getValue() === true) {
+                    $changed[] = $titleId;
+                } elseif ($answer->isFailure() && $answer->getFailureReason() !== MetadataProviderFailure::PassEnded) {
+                    $unknown[] = $titleId;
+                }
+            }
+            $context->stats->requests += $context->pass->answeredRequests() - $answered;
+            $context->stats->unlistedDayChecks += count($chunk);
+            $done += count($chunk);
+            self::checkLine($progress, $note, $done, count($ids), $kind);
+        }
+        $context->stats->unlistedDayTitles += count($changed) + count($unknown);
+
+        return ['changed' => $changed, 'unknown' => $unknown];
+    }
+
+    /**
+     * The line of a day's check with its own count of the titles asked, as a walk inside the step
+     * counts, so the count leaves the line when the next line, which has none, replaces it.
+     */
+    private static function checkLine(WorkProgressListener $progress, string $note, int $done, int $total, MediaKind $kind): void
+    {
+        $unit = $kind === MediaKind::Series ? 'series' : CountFormatter::noun($total, 'movie', 'movies');
+        $count = new ProgressCount($note, $done, $total, $unit);
+        $progress->note($note . ': ' . $count->figure(), 0.0, $count);
+    }
+
+    /**
+     * Asks the listener to write the next line at once, because it says the refresh moved to work
+     * that calls no listener until its first chunk of titles is done.
+     */
+    private static function lineChanges(WorkProgressListener $progress): void
+    {
+        if ($progress instanceof LineChangeListener) {
+            $progress->writeNextLine();
+        }
+    }
+
+    /**
+     * A UTC day, `Y-m-d`, as a person reads it in a stored line, such as "Dec 20, 2026", in one
+     * form whatever the date setting, because the line is read later than it is written.
+     */
+    private static function dayText(string $day): string
+    {
+        return new DateFormatter(DateFormatter::FORMAT_LOCALE, 'UTC', 'en-US')->day($day);
     }
 
     /**

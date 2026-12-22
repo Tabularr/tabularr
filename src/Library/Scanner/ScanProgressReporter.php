@@ -7,6 +7,7 @@ namespace App\Library\Scanner;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Progress\ChangeCountListener;
+use App\Core\Progress\LineChangeListener;
 use App\Core\Progress\ProgressCount;
 use App\Core\Progress\Stage;
 use App\Core\Progress\StageSnapshot;
@@ -55,7 +56,7 @@ use Override;
  * An instance is per-scan and short-lived, because {@see LibraryScanner} builds one at the top
  * of `scan()`, so no state survives into the next scan on a long-lived FrankenPHP worker.
  */
-final class ScanProgressReporter implements WorkProgressListener, ChangeCountListener, ScanStepHost
+final class ScanProgressReporter implements WorkProgressListener, ChangeCountListener, LineChangeListener, ScanStepHost
 {
     /**
      * How long a step may go without its unit count changing before the message starts reporting
@@ -547,6 +548,15 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         $this->lastChangeAt = $this->clock->now();
         $step->changedAt = $this->lastChangeAt;
         $this->publish();
+    }
+
+    /** The next line goes to the listener's own writer at once, when the listener has one. */
+    #[Override]
+    public function writeNextLine(): void
+    {
+        if ($this->listener instanceof LineChangeListener) {
+            $this->listener->writeNextLine();
+        }
     }
 
     /** The running step's count of what it changed, which a source tells the steps priced by it. */

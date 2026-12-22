@@ -773,8 +773,9 @@ function record_tmdb(
         'A series search by name and first air year.',
         static fn(): mixed => $titles->searches($connection, [['kind' => MediaKind::Series, 'name' => 'Game of Thrones', 'year' => 2011]], $locale, new MetadataProviderPass())[0],
     );
+    // TMDB counts the end date in, so a day is asked with itself as both ends, as TmdbTitles asks.
     $day = gmdate('Y-m-d', time() - 86400);
-    $window = ['start_date' => $day, 'end_date' => gmdate('Y-m-d'), 'page' => '1'];
+    $window = ['start_date' => $day, 'end_date' => $day, 'page' => '1'];
     $recorder->direct(
         'changes-series',
         'Page one of a day of series changes: 100 ids a page, with total_pages for the rest.',
@@ -783,7 +784,7 @@ function record_tmdb(
     );
     $recorder->direct(
         'changes-movie',
-        'Page one of a day of movie changes, which runs to about 186 pages.',
+        'Page one of a day of movie changes, which ran to 55 to 62 pages a day in mid December 2026.',
         $credential->url('/movie/changes', $window),
         $credential->headers(),
     );

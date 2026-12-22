@@ -26,7 +26,10 @@ use App\Core\Cache\CachePaths;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Progress\LineChangeListener;
 use App\Core\Progress\NullWorkProgress;
+use App\Core\Progress\ProgressCount;
+use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
@@ -115,6 +118,7 @@ use Tests\Support\MainDatabaseWrites;
 use Tests\Support\MetadataProvider\FakeMetadataProviderEpisodes;
 use Tests\Support\MetadataProvider\FakeMetadataProviderTitles;
 use Tests\Support\RecordingSleeper;
+use Tests\Support\RecordingWorkProgress;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ThrowingOperation;
@@ -2635,20 +2639,127 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame(['series:10'], $this->provider->fetched);
     }
 
-    public function testADayTheProviderCannotListRefetchesTheTitlesFetchedBeforeItEnded(): void
+    /**
+     * A day of movie changes the provider cannot list in full costs only movies: each movie
+     * fetched before the day ended is asked of its own change list for that day, and only the ones
+     * that changed, and the ones whose answer failed, are fetched again. No series is asked or
+     * fetched for it.
+     */
+    public function testADayTheProviderCannotListAsksEachTitleOfItsKindAndFetchesOnlyTheOnesThatChanged(): void
     {
         $today = gmdate('Y-m-d');
-        $this->title(1, '/movies/Film', 'movie');
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, created_at, updated_at) VALUES (1, 3, 'themoviedb', '10', 'source_id', '" . $today . " 00:00:01', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->askedAsNow();
-        $this->sonarr(1, ['tmdb_id' => 10]);
-        $this->exec("UPDATE connections SET properties_json = '{\"change_feed_through\":\"" . $today . " 00:00:00\"}' WHERE id = 3");
+        $before = $today . ' 00:00:01';
+        foreach ([1, 2, 3] as $titleId) {
+            $this->heldMovie($titleId, $before);
+            $this->provider->titles['movie:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Movie, 'Film ' . $titleId);
+        }
+        $this->heldSeries(4, $before);
+        $this->markCovered($today . ' 00:00:00');
         $this->provider->changes['movie:' . $today] = null;
-        $this->provider->titles['movie:10'] = FakeMetadataProviderTitles::title('10', MediaKind::Movie, 'Film');
+        $this->provider->dayChanges['movie:101:' . $today] = true;
+        $this->provider->dayChanges['movie:103:' . $today] = MetadataProviderFailure::BadAnswer;
+        $this->logger = $spy = new SpyLogger();
+        $progress = new RecordingWorkProgress();
+
+        $result = $this->service()->refreshChanged($this->connection(), $progress);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(['movie:101:' . $today, 'movie:102:' . $today, 'movie:103:' . $today], $this->sorted($this->provider->dayChecks), 'Each movie is asked once, and no series.');
+        self::assertSame(['movie:101', 'movie:103'], $this->sorted($this->provider->fetched), 'The movie that changed and the movie whose answer failed are fetched, and the series is not.');
+        self::assertSame(3, $result->getValue()->unlistedDayChecks);
+        self::assertSame(2, $result->getValue()->unlistedDayTitles);
+        self::assertStringContainsString('Days too long to list: 3 titles checked for the day, 2 of them fetched again because they changed or gave no answer.', $result->getValue()->summary('TMDB'));
+        $day = (new \DateTimeImmutable($today))->format('M j, Y');
+        $warnings = $spy->messagesAt(LogLevel::Warning);
+        self::assertCount(1, $warnings, implode("\n", $warnings));
+        self::assertStringStartsWith('TMDB listed too many movie changes on ' . $day . ' to read them all, so Tabularr asks the 3 movies it fetched before that day ended whether each changed that day.', $warnings[0]);
+        self::assertContains('TMDB listed too many movie changes on ' . $day . ' to read them all, so each movie is checked for that day: 0 of 3 movies', $progress->lines, 'The line says why before the first movie is asked.');
+        self::assertContains('TMDB listed too many movie changes on ' . $day . ' to read them all, so each movie is checked for that day: 3 of 3 movies', $progress->lines);
+        self::assertContains('reading the list of changes for ' . $day, $progress->lines);
+        self::assertContains('fetching the titles that changed and the titles due to be fetched again', $progress->lines, 'The line says the run fetches titles rather than reads a day.');
+    }
+
+    /**
+     * The line that says the refresh checks each title, and the line that says it fetches, are
+     * each written at once, because the work after each calls no listener for a while, and a line
+     * given within a few tenths of a second of the one before would wait until then.
+     */
+    public function testEachLineThatChangesTheWorkIsWrittenAtOnce(): void
+    {
+        $today = gmdate('Y-m-d');
+        $this->heldMovie(1, $today . ' 00:00:01');
+        $this->markCovered($today . ' 00:00:00');
+        $this->provider->changes['movie:' . $today] = null;
+        $progress = new class implements WorkProgressListener, LineChangeListener {
+            /** @var list<string> */
+            public array $events = [];
+
+            public function advance(int $done, int $total, string $detail = ''): void
+            {
+                $this->events[] = $detail;
+            }
+
+            public function note(string $detail, float $unitFraction = 0.0, ?ProgressCount $count = null): void
+            {
+                $this->events[] = $detail;
+            }
+
+            public function writeNextLine(): void
+            {
+                $this->events[] = 'write the next line at once';
+            }
+        };
+
+        $result = $this->service()->refreshChanged($this->connection(), $progress);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $day = (new \DateTimeImmutable($today))->format('M j, Y');
+        $check = array_search('TMDB listed too many movie changes on ' . $day . ' to read them all, so each movie is checked for that day: 0 of 1 movie', $progress->events, true);
+        $fetch = array_search('fetching the titles that changed and the titles due to be fetched again', $progress->events, true);
+        self::assertIsInt($check);
+        self::assertIsInt($fetch);
+        self::assertSame('write the next line at once', $progress->events[$check - 1]);
+        self::assertSame('write the next line at once', $progress->events[$fetch - 1]);
+    }
+
+    /** A title fetched after the unlisted day ended holds its change already, so it is not asked about the day. */
+    public function testATitleFetchedAfterTheUnlistedDayEndedIsNotAsked(): void
+    {
+        $yesterday = gmdate('Y-m-d', time() - 86400);
+        $this->heldMovie(1, $yesterday . ' 10:00:00');
+        $this->heldMovie(2, gmdate('Y-m-d') . ' 00:00:01');
+        $this->markCovered($yesterday . ' 00:00:00');
+        $this->provider->changes['movie:' . $yesterday] = null;
 
         $this->refresh();
 
-        self::assertSame(['movie:10'], $this->provider->fetched);
+        self::assertSame(['movie:101:' . $yesterday], $this->provider->dayChecks);
+        self::assertSame([], $this->provider->fetched);
+    }
+
+    /**
+     * From a provider that keeps no change list per title, as TheTVDB, a day it cannot list in
+     * full fetches again every title of that day's kind fetched before it ended, and no title of
+     * the other kind.
+     */
+    public function testADayAProviderWithoutTitleChangeListsCannotListFetchesOnlyItsOwnKind(): void
+    {
+        $today = gmdate('Y-m-d');
+        $this->heldMovie(1, $today . ' 00:00:01');
+        $this->provider->titles['movie:101'] = FakeMetadataProviderTitles::title('101', MediaKind::Movie, 'Film 1');
+        $this->heldSeries(2, $today . ' 00:00:01');
+        $this->markCovered($today . ' 00:00:00');
+        $this->provider->keepsTitleChanges = false;
+        $this->provider->changes['movie:' . $today] = null;
+        $this->logger = $spy = new SpyLogger();
+
+        $stats = $this->refresh();
+
+        self::assertSame(['movie:101'], $this->provider->fetched);
+        self::assertSame([], $this->provider->dayChecks);
+        self::assertSame(1, $stats->unlistedDayTitles);
+        self::assertStringContainsString('Days too long to list: 1 title fetched again.', $stats->summary('TMDB'));
+        self::assertStringContainsString('so Tabularr fetches again the 1 movie it fetched before that day ended.', implode("\n", $spy->messagesAt(LogLevel::Warning)));
     }
 
     public function testAPassWhoseAnswersCannotBeWrittenAsksTheProviderForNoFurtherChunk(): void
@@ -4456,6 +4567,16 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $providerId = (string) (100 + $titleId);
         $this->title($titleId, '/movies/Film ' . $titleId, 'movie');
         $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, created_at, updated_at) VALUES ({$titleId}, 3, 'themoviedb', '{$providerId}', 'source_id', '{$fetchedAt}', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->askedAsNow();
+        $this->sonarr($titleId, ['tmdb_id' => (int) $providerId]);
+    }
+
+    /** A series title held by connection 3 under provider id `100 + $titleId`, its row and episodes fetched at `$fetchedAt`. */
+    private function heldSeries(int $titleId, string $fetchedAt): void
+    {
+        $providerId = (string) (100 + $titleId);
+        $this->title($titleId, '/tv/Show ' . $titleId);
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episodes_fetched_at, created_at, updated_at) VALUES ({$titleId}, 3, 'themoviedb', '{$providerId}', 'source_id', '{$fetchedAt}', '{$fetchedAt}', '" . self::NOW . "', '" . self::NOW . "')");
         $this->askedAsNow();
         $this->sonarr($titleId, ['tmdb_id' => (int) $providerId]);
     }
