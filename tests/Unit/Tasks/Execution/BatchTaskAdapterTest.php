@@ -248,6 +248,63 @@ final class BatchTaskAdapterTest extends TestCase
         ];
     }
 
+    /**
+     * A run whose files failed ends Process Files with errors, because the run's own tally says
+     * so when its files are worked through, and one whose files all held ends it with the check mark.
+     *
+     * @return iterable<string, array{int, string}>
+     */
+    public static function failedFiles(): iterable
+    {
+        yield 'a file failed' => [1, 'partial'];
+        yield 'every file held' => [0, 'done'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('failedFiles')]
+    public function testTheProcessStepSaysWhetherFilesOfTheRunFailed(int $failed, string $state): void
+    {
+        $processor = self::createStub(ProcessorInterface::class);
+        $instantiator = self::createStub(TaskInstantiator::class);
+        $instantiator->method('instantiate')->willReturn($processor);
+        $factory = self::createStub(BatchProcessorFactory::class);
+        $factory->method('create')->willReturn(self::createStub(\App\Tasks\Batch\Processors\BatchProcessor::class));
+        $provider = null;
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('setStageSnapshotProvider')->willReturnCallback(
+            static function (?callable $value) use (&$provider): void {
+                $provider = $value;
+            },
+        );
+        $finalizer = self::createStub(BatchTaskFinalizer::class);
+        $finalizer->method('failedCount')->willReturn($failed);
+        $finalizer->method('finalize')->willReturn(\App\Core\Models\Result::successWithObject(
+            new \App\Tasks\Execution\Models\TaskRunSummary(1, 1 - $failed, $failed, 0, 0),
+        ));
+        $adapter = $this->createAdapter(
+            masterOptions: new RunOptions([]),
+            catalog: $this->createCatalog(['task' => ['class' => 'Some\\Processor', 'defaults' => []]]),
+            instantiator: $instantiator,
+            finalizer: $finalizer,
+            factory: $factory,
+        );
+        $previous = getenv('TASK_JOB_ID');
+        try {
+            putenv('TASK_JOB_ID=42');
+            $adapter->execute(new TaskExecutionContext(42, 'task', ['target_paths' => ['/media/a.mkv']], [], null), $reporter);
+        } finally {
+            putenv($previous === false ? 'TASK_JOB_ID' : 'TASK_JOB_ID=' . $previous);
+        }
+
+        self::assertIsCallable($provider);
+        $snapshot = $provider();
+        self::assertInstanceOf(\App\Core\Progress\StageSnapshot::class, $snapshot);
+        $states = [];
+        foreach ($snapshot->stages as $stage) {
+            $states[$stage->key] = $stage->state->value;
+        }
+        self::assertSame($state, $states['process']);
+    }
+
     /** The run's option is on by default, so the stage is left out only when both say no. */
     #[\PHPUnit\Framework\Attributes\DataProvider('stageOptions')]
     public function testThePublishedStagesHonorTheRunsAndThePlansChoice(bool $ask, bool $planAsk): void

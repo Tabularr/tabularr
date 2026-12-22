@@ -24,6 +24,11 @@ final class BatchRunStages
     /** Discovery is announced once per batch, and only the first announcement moves the list. */
     private bool $discovered = false;
 
+    /** How many files the run had worked through, and of how many, when it last said so. */
+    private int $progressedDone = 0;
+
+    private int $progressedTotal = 0;
+
     /** The run's line once every file was worked through, while its results are written. */
     public const string FINALIZING_LINE = 'Task processing is complete. Finalizing the task.';
 
@@ -75,6 +80,8 @@ final class BatchRunStages
     /** One more file of the run has been worked through. */
     public function progressed(int $current, int $total): void
     {
+        $this->progressedDone = $current;
+        $this->progressedTotal = $total;
         $this->stages->advance(self::PROCESS, $current, $total);
     }
 
@@ -98,10 +105,22 @@ final class BatchRunStages
         $this->stages->complete(self::CONNECTIONS);
     }
 
-    /** Every file has been worked through, and the run's results are being written. */
-    public function processed(): void
+    /**
+     * Every file has been worked through, and the run's results are being written. A run where
+     * `$failed` files failed ends Process Files with errors, with its count saying how many of the
+     * files it worked through held, because a check mark says every file was worked through
+     * without a problem.
+     */
+    public function processed(int $failed): void
     {
-        $this->stages->complete(self::PROCESS);
+        if ($failed > 0) {
+            if ($this->progressedTotal > 0) {
+                $this->stages->advance(self::PROCESS, max(0, $this->progressedDone - $failed), $this->progressedTotal);
+            }
+            $this->stages->completeWithErrors(self::PROCESS, '');
+        } else {
+            $this->stages->complete(self::PROCESS);
+        }
         foreach ($this->stages->snapshot()->stages as $stage) {
             if ($stage->key === self::CONNECTIONS && $stage->state === StageState::Pending) {
                 $this->stages->skip(self::CONNECTIONS);

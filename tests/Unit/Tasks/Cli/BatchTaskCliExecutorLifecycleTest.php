@@ -52,6 +52,8 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
     private array $observed = [];
     /** @var list<int> */
     private array $recordedSettings = [];
+    /** @var list<string> The stage lists the run's progress writes carried, in order. */
+    private array $stagesWritten = [];
 
     /** Saves the caller's environment and starts an empty job observation record. */
     protected function setUp(): void
@@ -100,6 +102,25 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
             'overrides' => [['dry_run' => $dryRun]],
             'result' => $status === 'completed' ? [true, 'Batch task completed.', 'BatchTaskCliExecutor'] : [false, $message, 'BatchTaskCliExecutor'], 'environment' => '9', 'output_level' => $this->outputLevel,
         ], $this->snapshot($result), 'owned-summary');
+    }
+
+    /**
+     * A console run's Process Files ends with errors when files of the run failed and with the
+     * check mark when every file held, in the stage list it writes once its files are worked through.
+     */
+    #[DataProvider('summaries')]
+    public function testTheProcessStepSaysWhetherFilesOfTheRunFailed(TaskRunSummary $summary, string $status, string $message, string $sentence, bool $dryRun, bool $isFailureCount): void
+    {
+        $this->executor($summary)->execute('test-task', ['dry_run' => $dryRun]);
+
+        $written = $this->stagesWritten[0] ?? null;
+        self::assertIsString($written);
+        $problem = null;
+        $states = [];
+        foreach (\App\Core\Progress\StageSnapshot::fromJson($written, $problem)->stages as $stage) {
+            $states[$stage->key] = $stage->state->value;
+        }
+        self::assertSame($summary->failed > 0 ? 'partial' : 'done', $states['process'] ?? null);
     }
 
     /** Supplies successful, partial failure, and dry run summaries.
@@ -256,6 +277,9 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
             $repo->method($method)->willReturnCallback(function (...$args) use ($key): Result {
                 // A progress write is read by its first four values, and a sweep by the job and the
                 // status, because its file in flight is left to the sweep to read.
+                if ($key === 'progress' && is_string($args[5] ?? null)) {
+                    $this->stagesWritten[] = $args[5];
+                }
                 $this->observed[$key][] = match ($key) {
                     'progress' => array_slice($args, 0, 4),
                     'swept' => array_slice($args, 0, 2),
@@ -290,6 +314,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
             return $batch;
         });
         $finalizer = self::createStub(BatchTaskFinalizer::class);
+        $finalizer->method('failedCount')->willReturn($summary->failed);
         $finalizer->method('finalize')->willReturnCallback(function (int $jobId, string $taskName) use ($summary): Result {
             $this->observed['finalized'][] = [$jobId, $taskName];
             return Result::successWithObject($summary);

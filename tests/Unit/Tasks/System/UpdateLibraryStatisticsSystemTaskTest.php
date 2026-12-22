@@ -307,6 +307,43 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         ], $timeline);
     }
 
+    /** A library whose statistics could not be saved ends its step with errors, and the others keep their check marks. */
+    public function testALibraryWhoseStatisticsWereNotSavedEndsWithErrors(): void
+    {
+        /** @var (callable(): StageSnapshot)|null $provider */
+        $provider = null;
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('setStageSnapshotProvider')->willReturnCallback(
+            static function (?callable $p) use (&$provider): void {
+                $provider = $p;
+            },
+        );
+        $service = self::createStub(LibraryStatisticsService::class);
+        $service->method('statisticsLibraryIds')->willReturn([7, 8]);
+        $service->method('computeAndSave')->willReturnCallback(static function (?int $libraryId, ?\Closure $onProgress): array {
+            $onProgress?->__invoke(1, 2, 7, false);
+            $onProgress?->__invoke(2, 2, 8, true);
+
+            return ['title_count' => 1, 'file_count' => 2];
+        });
+        $task = new UpdateLibraryStatisticsSystemTask(
+            $service,
+            self::createStub(LoggerInterface::class),
+            $this->publisher(),
+            self::createStub(LibraryRepository::class),
+            deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+        );
+
+        self::assertTrue($task->execute($this->context(), $reporter)->isSuccess());
+
+        self::assertNotNull($provider);
+        $states = [];
+        foreach ($provider()->stages as $stage) {
+            $states[$stage->key] = $stage->state;
+        }
+        self::assertSame(['library-7' => StageState::Partial, 'library-8' => StageState::Done], $states);
+    }
+
     /** The rows are named from the libraries table, not numbered. */
     public function testEachStageIsLabeledWithItsLibraryName(): void
     {

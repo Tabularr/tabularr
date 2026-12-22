@@ -155,7 +155,7 @@ final class BatchProgressBridgeTest extends TestCase
             $this->bridge->onUpdateStarted('/media/Show');
             $this->bridge->onUpdateWaits(10, 'Plex');
             $this->bridge->onUpdateFinished();
-            $stages->processed();
+            $stages->processed(0);
             $this->bridge->writeSteps(95, \App\Tasks\Execution\Support\BatchRunStages::FINALIZING_LINE);
         } finally {
             $this->bridge->teardown();

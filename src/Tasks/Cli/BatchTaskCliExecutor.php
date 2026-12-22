@@ -185,7 +185,7 @@ final class BatchTaskCliExecutor
         // the run, through App\Tasks\Batch\Progress\TaskRowMutationDispatcher, so there is
         // no final history-rescan pass here.
         if ($stages !== null) {
-            $stages->processed();
+            $stages->processed($this->finalizer->failedCount());
             $this->progressBridge->writeSteps(95, BatchRunStages::FINALIZING_LINE);
         }
 
