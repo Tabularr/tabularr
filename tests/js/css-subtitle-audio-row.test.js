@@ -48,6 +48,20 @@ describe("the Audio menu below the video of a step", () => {
         expect(declared("buttons.css", ".btn--xs")).toMatchObject({height: "var(--ctl-height-xs)", "font-size": "var(--text-caption)"});
     });
 
+    it("rounds the corners of the video's box and of Convert's sample, which are square in Small at the column's edges", () => {
+        const small = declared("subtitle-step-layout.css", '.sm-vl[data-video-size="small"] .sm-vl-slot', "sm-vl (width >= 900px)");
+        expect([declared("subtitle-step-layout.css", ".sm-vl")["--sm-vl-radius"], small["--sm-vl-radius"]]).toEqual(["var(--radius-lg)", "0"]);
+        expect(declared("subtitle-step.css", ".sm-step-screen")["border-radius"]).toBe("var(--sm-vl-radius)");
+        expect(declared("subtitle-step-convert.css", ".sm-cv-frame")["border-radius"]).toBe("var(--sm-vl-radius)");
+    });
+
+    it("lines up with the buttons below it in Small", () => {
+        const column = "sm-vl (width >= 900px)";
+        const buttons = declared("subtitle-step-layout.css", '.sm-vl[data-video-size="small"] .sm-vl-controls', column);
+        const row = declared("subtitle-step-layout.css", '.sm-vl[data-video-size="small"] .sm-audio', column);
+        expect(buttons.padding).toBe(`var(--space-4) ${row["padding-inline"]}`);
+    });
+
     it("never scrolls around a player, whose scroll bar would narrow the picture, only within the question whether to convert", () => {
         expect(declared("subtitle-step.css", ".sm-step-screen").overflow).toBe("hidden");
         expect(declared("subtitle-step.css", ".sm-step-screen > .preview-consent")).toMatchObject({"max-height": "100%", overflow: "auto"});

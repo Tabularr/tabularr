@@ -246,6 +246,7 @@ describe('the optional video of step 2', () => {
         expect(decideVideoPlayback).not.toHaveBeenCalled();
         expect(host.hidden).toBe(false);
         expect(host.querySelector('.empty-state--error')?.textContent).toBe(sentence);
+        expect(host.querySelector('.empty-state--error')?.closest('.sm-step-screen')?.parentElement).toBe(host);
 
         showVideo(root, false);
         showVideo(root, true);
