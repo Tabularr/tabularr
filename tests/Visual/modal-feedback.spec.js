@@ -29,6 +29,23 @@ async function footerLayout(footer) {
     });
 }
 
+/**
+ * The footer's layout once the dialog has stopped moving. A dialog that just opened can still take
+ * its fonts and its fields' heights, which recenters it and moves its footer by a few pixels, so a
+ * layout read at once would differ from the next one with no feedback shown.
+ */
+async function settledFooterLayout(footer) {
+    await footer.page().evaluate(() => document.fonts.ready);
+    let last = "";
+    await expect(async () => {
+        const seen = JSON.stringify(await footerLayout(footer));
+        const still = seen === last;
+        last = seen;
+        expect(still).toBe(true);
+    }).toPass({intervals: [100], timeout: 7_500});
+    return JSON.parse(last);
+}
+
 /** A connection test's timeout, padded so it wraps beside the buttons of a narrow dialog. */
 const LONG_MESSAGE = "Plex unreachable: Connection timed out after 10013 milliseconds while the server at "
     + "media-server.example.com answered nothing on port 32400";
@@ -114,7 +131,7 @@ for (const [type, preset] of [["column", "9001"], ["filter", "9004"], ["style", 
             element.dispatchEvent(new Event("input", {bubbles: true}));
         }, type);
         await expect(save).toBeEnabled();
-        const before = await footerLayout(footer);
+        const before = await settledFooterLayout(footer);
         await save.click();
         await expect(modal.locator(`#${type}-builder-status`)).toHaveText("Preset saved.");
         await expect(save).toBeDisabled();
@@ -159,7 +176,7 @@ for (const standalone of [true, false]) {
         const name = root.locator("#track-preset-name");
         await name.fill(`${await name.inputValue()} edited`);
         await expect(save).toBeEnabled();
-        const before = await footerLayout(footer);
+        const before = await settledFooterLayout(footer);
         await save.click();
         await expect(root.locator("#track-preset-builder-status")).toHaveText("Preset saved.");
         await expect(save).toBeDisabled();
@@ -198,7 +215,7 @@ for (const section of ["connections", "libraries", "schedules", "tags", "backups
             });
             if (await status.evaluate((element) => element.parentElement.getClientRects().length > 0)) {
                 const footer = status.locator("..");
-                const before = await footerLayout(footer);
+                const before = await settledFooterLayout(footer);
                 await status.evaluate(async (element) => {
                     const {setModalMessageEl} = await import("app/settings-editor-core");
                     setModalMessageEl(element, "Changes saved.", "success");
