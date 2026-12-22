@@ -694,6 +694,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Deploy — The GitHub build of the macOS and Linux aarch64 runtimes signs what it built in a job of
+  its own.** Only that job, which runs no code of the build, may ask for the token that attests a
+  file as the workflow's, so no build step, build script, or source it downloads can attest a file
+  of its own choosing. The build rig checks each file's attestation as before.
 - **UI — The Task Monitor gives a finder's related files a tab of their own.** A finder that lists
   files beside what it found, such as the Changed files of Check Files Against Checksums or the
   Season peer files of Find Abnormal Episode Size, counts them under a tab named by that word
@@ -1589,6 +1593,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — On Windows a canceled task, a task stopped by a stop of the Tabularr service, and a task
+  stopped with Ctrl+C keep every file they finished.** A task writes the results of its quick files
+  in groups, and on Windows Cancel, a stop of the service, and Ctrl+C in a console ended it at once,
+  so the files it finished in its last moment lost their result, 69 of 4,369 files in one measured
+  stop of the service. Each now asks the task to write what it holds first, as on Linux and macOS,
+  and a task run from a console that Ctrl+C stops ends canceled, with the files it did not reach
+  marked so, as it does on Linux, rather than failed.
 - **Tasks — A move of whole folders no longer holds its plan whole, so its memory stays the same
   whatever the number of files.** The Move to Folder dialog built the plan of a move of whole folders
   in the request, so a move of 200,000 videos and 20,000 subtitles ran out of memory before it
