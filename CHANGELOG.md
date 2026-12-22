@@ -1813,8 +1813,8 @@ All notable changes to this project are documented here. The format follows
 
 - **Tasks — A file or series that needs nothing no longer counts as blocked.** Write .plexmatch
   Files said that a series was blocked when every file was already at its own episode number, or
-  when no file had a sure episode, and Update Media Manager File Languages said it of a file it left
-  because Allow Partial Language Updates is off. Such a file or series is no longer counted as
+  when no file had a sure episode, and Set Audio Languages in Media Manager said it of a file it
+  left because Allow Partial Language Updates is off. Such a file or series is no longer counted as
   blocked, no longer listed on the Blocked tab, and no longer run again by Retry Blocked. A run of
   Write .plexmatch Files from before the update keeps the count it stored.
 - **Tasks — A file the time limit stopped is left for the next run, not failed.** When a run's
