@@ -18,9 +18,16 @@ const TIMELINE = vi.hoisted(() => ({
 const player = vi.hoisted(() => ({
     /** @type {*} */ options: null, /** @type {HTMLElement|null} */ host: null, /** @type {number[]} */ seeks: [], destroyed: 0, playing: false,
     /** @type {HTMLVideoElement|null} */ video: null,
-    /** @returns {number} where the preview is: its last seek, or where it started */
+    /**
+     * Where the preview is, in the dialog's times: its last seek, or where it started. Once the
+     * keyframes' answer names a frame of 0.04 seconds, which every test waits for, the preview is
+     * sent one frame less 0.55 thousandths past the time, inside the first frame at or after it,
+     * whether it starts after the answer or seeks when the answer comes, and this takes it back off.
+     * @returns {number}
+     */
     at() {
-        return this.seeks.length > 0 ? this.seeks[this.seeks.length - 1] : this.options?.startSeconds;
+        const sent = this.seeks.length > 0 ? this.seeks[this.seeks.length - 1] : this.options?.startSeconds;
+        return Math.round((sent - 0.03945) * 1e6) / 1e6;
     },
 }));
 
@@ -282,15 +289,15 @@ describe('The stretch strip and the text of the timeline dialog', () => {
     it('writes the kind of each black screen inside its box on the stretch strip, on one line or two as the box is wide', async () => {
         await opened();
 
-        const label = document.querySelector('#timeline-adjust-modal .tla-stretch .tla-black .tla-box-label');
+        const label = document.querySelector('#timeline-adjust-modal .tla-stretch .tla-black .tla-box-label .tla-box-label__text');
         expect([...(label?.children ?? [])].map((part) => part.textContent)).toEqual(['Black', 'Screen']);
         expect(document.querySelector('#timeline-adjust-modal .tla-overview .tla-box-label')).toBeNull();
         expect(document.querySelector('#timeline-adjust-modal .tla-stretch .tla-scene .tla-box-label')).toBeNull();
         expect(document.querySelector('#timeline-adjust-modal .tla-stretch .tla-black')?.getAttribute('data-tooltip')).toBe('Black screen from 4:50.00 to 4:52.00');
         const styles = readFileSync('web/assets/css/app/staged-files.css', 'utf8');
         expect(styles).toMatch(/container: tla-box \/ inline-size;/);
-        expect(styles).toMatch(/@container tla-box \(width >= [\d.]+em\) \{\s*\.tla-black \.tla-box-label \{[^}]*flex-direction: column;/);
-        expect(styles).toMatch(/@container tla-box \(width >= [\d.]+em\) \{\s*\.tla-black \.tla-box-label \{[^}]*flex-direction: row;/);
+        expect(styles).toMatch(/@container tla-box \(width >= [\d.]+em\) \{\s*\.tla-black \.tla-box-label__text \{[^}]*flex-direction: column;/);
+        expect(styles).toMatch(/@container tla-box \(width >= [\d.]+em\) \{\s*\.tla-black \.tla-box-label__text \{[^}]*flex-direction: row;/);
     });
 
     it('says in one sentence what the dialog is for and keeps the keys in the marker tooltip', async () => {

@@ -248,6 +248,7 @@ class PartJoiner
             }
             $note = $exact->getMessage();
         }
+        /** @var list<array{float, float, list<string>}> $landed Each stretch kept, with what the join's row says of where it moved. */
         $landed = [];
         foreach ($kept as [$from, $to]) {
             $start = $this->keyframeAtOrAfter($joined->tempPath, $from, $joined->durationSeconds);
@@ -255,10 +256,41 @@ class PartJoiner
             if ($start->isFailure() || $end->isFailure()) {
                 return Result::commandFailure('Could not read the keyframes of the joined file')->withCause($start->isFailure() ? $start : $end);
             }
-            if ($end->getValue() - $start->getValue() > 0.0005) {
-                $landed[] = [$start->getValue(), $end->getValue()];
+            // mkvmerge starts a stretch only on a keyframe, so one that starts after the last keyframe
+            // starts on it, which keeps a little more, and one that ends after it runs on to the end of
+            // the file, where mkvmerge ends it.
+            $said = [];
+            $startAt = $start->getValue();
+            if ($startAt === null) {
+                $before = $this->keyframeBefore($joined->tempPath, $from);
+                if ($before->isFailure()) {
+                    return Result::commandFailure('Could not read the keyframes of the joined file')->withCause($before);
+                }
+                $startAt = $before->getValue();
+                $earlier = rtrim(rtrim(number_format(max(0.0, $from - $startAt), 2, '.', ''), '0'), '.');
+                $said[] = sprintf('The stretch kept from %s starts %s %s earlier, on the last keyframe before it, because no keyframe follows it.', DurationFormatter::cutTenths($from), $earlier, $earlier === '1' ? 'second' : 'seconds');
             }
+            $endAt = $end->getValue();
+            if ($endAt === null) {
+                $endAt = $joined->durationSeconds;
+                $said[] = sprintf('The stretch kept up to %s runs on to the end of the file, because no keyframe follows it.', DurationFormatter::cutTenths($to));
+            }
+            if ($endAt - $startAt <= 0.0005) {
+                continue;
+            }
+            // A stretch that runs on to the end of the file holds every stretch after it, whose own start goes unsaid.
+            $last = array_key_last($landed);
+            if ($last !== null && $startAt < $landed[$last][1] - 0.0005) {
+                $landed[$last][1] = max($landed[$last][1], $endAt);
+                continue;
+            }
+            $landed[] = [$startAt, $endAt, $said];
         }
+        $moved = array_merge(...array_map(static fn(array $stretch): array => $stretch[2], $landed));
+        if ($moved !== []) {
+            $note = trim($note . ' ' . implode(' ', $moved));
+        }
+        $landed = array_map(static fn(array $stretch): array => [$stretch[0], $stretch[1]], $landed);
         if ($landed === []) {
             return Result::invalidArgumentFailure('Every stretch of the joined file would be cut out, so nothing is left to keep.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -507,9 +539,10 @@ class PartJoiner
 
     /**
      * The first keyframe at or after `$seconds` in the video of `$path`, or `$seconds` itself at the
-     * start or the end of the file, where the stream begins or ends.
+     * start or the end of the file, where the stream begins or ends, or null when no keyframe follows
+     * `$seconds` within the 30 seconds read after it.
      *
-     * @return Result<float>
+     * @return Result<float|null>
      */
     private function keyframeAtOrAfter(string $path, float $seconds, float $duration): Result
     {
@@ -522,7 +555,24 @@ class PartJoiner
         }
         $found = array_find($read->getValue()['times'], static fn(float $time): bool => $time >= $seconds - 0.0005);
 
-        return Result::successWithFloat($found === null ? min($duration, $seconds) : min($duration, $found));
+        return $found === null ? Result::success('No keyframe follows', LogLevel::Debug) : Result::successWithFloat(min($duration, $found));
+    }
+
+    /**
+     * The last keyframe before `$seconds` in the video of `$path`, which ffprobe reads from the
+     * keyframe at or before a second earlier, or 0 when it reads none.
+     *
+     * @return Result<float>
+     */
+    private function keyframeBefore(string $path, float $seconds): Result
+    {
+        $read = $this->ffprobe->videoPackets($path, $seconds - 1.0, $seconds)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $before = array_filter($read->getValue()['packets'], static fn(array $packet): bool => $packet[1] && $packet[0] < $seconds - 0.0005);
+
+        return Result::successWithFloat($before === [] ? 0.0 : max(array_map(static fn(array $packet): float => $packet[0], $before)));
     }
 
     /** A time as mkvmerge reads it in a split, in whole milliseconds, such as "600000ms". */

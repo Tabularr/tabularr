@@ -17,6 +17,15 @@ use App\Core\Utils\NameMark;
  * or with interlaced video, keeps the cut a stream copy makes, on a keyframe, and {@see refusal()}
  * says why. Every re-encoded stretch starts on a keyframe of its own, holds no other keyframe, and
  * carries its parameter sets with it, because the copied frames after it carry the source's own.
+ *
+ * Dolby Vision profile 8, whose metadata lies over an HDR10, SDR, or HLG picture, is re-encoded with
+ * the metadata of each frame, which FFmpeg 7.1 reads from the source's frames and libx265 writes into
+ * the re-encoded ones when `-dolbyvision` is on, as a lab guest measured on every re-encoded frame
+ * of a profile 8.1 file (the private verify/exact-cuts-dolby-vision-trims-and-the-preview-2026-12-22).
+ * The other kinds keep the keyframe cut, because the re-encoded seconds would lose what makes them:
+ * profile 5 has no HDR10 picture beneath its metadata and FFmpeg cannot set the profile for its
+ * re-encode, profile 7 has an enhancement layer a re-encode of the base layer cannot hold, and no
+ * option of FFmpeg 7.1 passes HDR10+ metadata to libx265, which the guest measured too.
  */
 final class ExactCutEncoder
 {
@@ -41,14 +50,33 @@ final class ExactCutEncoder
     /** The constant quality each encoder re-encodes at, a little above what most releases use, so the seconds look like the copied frames beside them. */
     private const array QUALITY = ['h264' => '16', 'hevc' => '18'];
 
+    /** The side data ffprobe reports a stream's Dolby Vision configuration in. */
+    public const string DOLBY_VISION = 'DOVI configuration record';
+
+    /** The side data ffprobe reports a frame's HDR10+ metadata in. */
+    private const string HDR10_PLUS = 'HDR Dynamic Metadata SMPTE2094-40 (HDR10+)';
+
+    /**
+     * The most bits a second and the largest buffer, in kilobits, the Main tier of each H.265 level
+     * allows, by the level ffprobe gives, thirty times its number, which x265 needs for Dolby Vision.
+     */
+    private const array HEVC_MAIN_TIER_KBITS = [
+        30 => 128, 60 => 1500, 63 => 3000, 90 => 6000, 93 => 10000, 120 => 12000, 123 => 20000,
+        150 => 25000, 153 => 40000, 156 => 60000, 180 => 60000, 183 => 120000, 186 => 240000,
+    ];
+
+    /** The buffer x265 is given for Dolby Vision when the stream names no level, that of level 5.1. */
+    private const int DEFAULT_KBITS = 40000;
+
     /**
      * Why a file keeps the cut a stream copy makes, as the end of a sentence such as "because Exact
      * Cuts re-encodes only H.264 and H.265 video, and the video of this file is VP9", or null when
      * Exact Cuts cuts it.
      *
      * @param array<string, mixed> $stream The first video stream, as ffprobe reports it.
+     * @param array<string, array<string, mixed>> $sideData Its side data by type, from the stream and its first frame.
      */
-    public static function refusal(array $stream): ?string
+    public static function refusal(array $stream, array $sideData = []): ?string
     {
         $codec = Cast::toString($stream['codec_name'] ?? '');
         if (!isset(self::CODECS[$codec])) {
@@ -64,8 +92,34 @@ final class ExactCutEncoder
         if (($known[$profile] ?? null) === null) {
             return 'because ' . NameMark::of('Exact Cuts') . ' does not re-encode ' . self::CODECS[$codec] . ' video of the ' . ($profile === '' ? 'unnamed' : $profile) . ' profile';
         }
+        $dolbyVision = self::dolbyVisionProfile($sideData);
+        if ($dolbyVision === 5) {
+            return 'because the video of this file is Dolby Vision profile 5, whose colors ' . NameMark::of('Exact Cuts') . ' cannot keep in the seconds it re-encodes';
+        }
+        if ($dolbyVision === 7 || Cast::toInt($sideData[self::DOLBY_VISION]['el_present_flag'] ?? 0) === 1) {
+            return 'because the video of this file is Dolby Vision profile 7, whose enhancement layer ' . NameMark::of('Exact Cuts') . ' cannot keep in the seconds it re-encodes';
+        }
+        if ($dolbyVision !== null && ($dolbyVision !== 8 || $codec !== 'hevc')) {
+            return sprintf('because the video of this file is Dolby Vision profile %d, which %s does not re-encode', $dolbyVision, NameMark::of('Exact Cuts'));
+        }
+        if (isset($sideData[self::HDR10_PLUS])) {
+            return 'because ' . NameMark::of('Exact Cuts') . ' cannot keep the HDR10+ metadata of this file in the seconds it re-encodes';
+        }
 
         return null;
+    }
+
+    /**
+     * The Dolby Vision profile of the stream whose side data is `$sideData`, or null when it has no
+     * Dolby Vision.
+     *
+     * @param array<string, array<string, mixed>> $sideData
+     */
+    public static function dolbyVisionProfile(array $sideData): ?int
+    {
+        $record = $sideData[self::DOLBY_VISION] ?? null;
+
+        return $record === null ? null : Cast::toInt($record['dv_profile'] ?? 0);
     }
 
     /**
@@ -108,6 +162,13 @@ final class ExactCutEncoder
             // ffprobe gives an H.265 level as thirty times its number, 93 for level 3.1.
             $params[] = sprintf('level-idc=%.1F', $level / 30);
         }
+        $dolbyVision = self::dolbyVisionProfile($sideData) === 8;
+        if ($dolbyVision) {
+            // x265 writes Dolby Vision only with a buffer and a rate, so the re-encode takes the most
+            // the stream's level allows on the Main tier, which every decoder of that level plays.
+            $kbits = self::HEVC_MAIN_TIER_KBITS[$level] ?? self::DEFAULT_KBITS;
+            array_push($params, sprintf('vbv-maxrate=%d', $kbits), sprintf('vbv-bufsize=%d', $kbits));
+        }
         $mastering = $sideData['Mastering display metadata'] ?? null;
         if ($mastering !== null && isset($mastering['red_x'])) {
             $params[] = 'master-display=' . self::masterDisplay($mastering);
@@ -119,6 +180,9 @@ final class ExactCutEncoder
             $params[] = 'hdr10=1';
         }
         array_push($arguments, '-x265-params', implode(':', array_values(array_unique($params))));
+        if ($dolbyVision) {
+            array_push($arguments, '-dolbyvision', '1');
+        }
 
         return $arguments;
     }

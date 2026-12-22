@@ -141,7 +141,11 @@ class FfprobeClient
      * stream recorded from a television tuner can start hours from zero, and a window read as if
      * its timestamps started at zero holds no keyframe of it.
      *
-     * @return Result<array{times: list<float>, frame: float}>
+     * `video_start` is how far after the start of the whole file its video starts, in seconds, which
+     * a browser counts its times from, so the timeline dialog's preview shows the frame at a time
+     * counted from the video's start that much later in the browser's own times.
+     *
+     * @return Result<array{times: list<float>, frame: float, video_start: float}>
      */
     public function keyframeTimes(string $path, float $from, float $to): Result
     {
@@ -149,7 +153,7 @@ class FfprobeClient
         if ($read->isFailure()) {
             return $read;
         }
-        ['frame' => $frame, 'packets' => $packets] = $read->getValue();
+        ['frame' => $frame, 'packets' => $packets, 'start' => $start, 'fileStart' => $fileStart] = $read->getValue();
         $times = [];
         foreach ($packets as [$time, $key]) {
             if ($key && $time >= max(0.0, $from) && $time <= $to) {
@@ -158,17 +162,17 @@ class FfprobeClient
         }
         sort($times);
 
-        return Result::successWithArray(['times' => array_values(array_unique($times, SORT_REGULAR)), 'frame' => $frame], 'keyframeTimes', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(['times' => array_values(array_unique($times, SORT_REGULAR)), 'frame' => $frame, 'video_start' => round($start - $fileStart, 6)], 'keyframeTimes', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
      * Every packet of the first video stream in $path from the keyframe at or before `$from` to
-     * `$to` seconds, in decoding order, each with its time and whether it is a keyframe, and the
-     * stream's start time and the length of one of its frames, as {@see keyframeTimes()} reads
-     * them. A time is counted from the stream's start, to the thousandth, and a packet with no
+     * `$to` seconds, in decoding order, each with its time and whether it is a keyframe, the
+     * stream's start time, the start time of the whole file, and the length of one of the stream's
+     * frames, as {@see keyframeTimes()} reads them. A time is counted from the stream's start, to the thousandth, and a packet with no
      * time is left out. An exact cut reads which frames need which from the order.
      *
-     * @return Result<array{start: float, frame: float, packets: list<array{float, bool}>}>
+     * @return Result<array{start: float, fileStart: float, frame: float, packets: list<array{float, bool}>}>
      */
     public function videoPackets(string $path, float $from, float $to): Result
     {
@@ -177,7 +181,7 @@ class FfprobeClient
         if ($stream->isFailure()) {
             return $stream;
         }
-        ['start' => $start, 'frame' => $frame] = $stream->getValue();
+        ['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame] = $stream->getValue();
 
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
             ->with(
@@ -218,7 +222,7 @@ class FfprobeClient
             }
         }
 
-        return Result::successWithArray(['start' => $start, 'frame' => $frame, 'packets' => $packets], 'videoPackets', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame, 'packets' => $packets], 'videoPackets', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -264,16 +268,16 @@ class FfprobeClient
     }
 
     /**
-     * The start time of the first video stream in $path, in its own timestamps, and the length of
-     * one of its frames from its frame rate, or 0 when the rate is not known. A stream with no
-     * start time starts at 0.
+     * The start time of the first video stream in $path, in its own timestamps, the start time of
+     * the whole file, and the length of one of the stream's frames from its frame rate, or 0 when
+     * the rate is not known. A stream or a file with no start time starts at 0.
      *
-     * @return Result<array{start: float, frame: float}>
+     * @return Result<array{start: float, fileStart: float, frame: float}>
      */
     private function videoStreamTiming(string $path): Result
     {
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
-            ->with('-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate,start_time', '-print_format', 'json', $path);
+            ->with('-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate,start_time:format=start_time', '-print_format', 'json', $path);
 
         $execResult = $this->execCommand->run($command, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
         $stdout = $this->execCommand->stdout();
@@ -283,7 +287,7 @@ class FfprobeClient
             return Result::commandFailure('ffprobe could not read the video stream of: ' . LogText::path($path));
         }
 
-        /** @var array{streams?: array<int, array<string, mixed>>}|null $decoded */
+        /** @var array{streams?: array<int, array<string, mixed>>, format?: array<string, mixed>}|null $decoded */
         $decoded = Json::decodeValue($stdout, $jsonError);
         $stream = is_array($decoded) && is_array($decoded['streams'][0] ?? null) ? $decoded['streams'][0] : null;
         if ($stream === null) {
@@ -295,8 +299,10 @@ class FfprobeClient
             $frame = round((int) $parts[2] / (int) $parts[1], 6);
         }
         $start = is_numeric($stream['start_time'] ?? null) ? (float) $stream['start_time'] : 0.0;
+        $format = is_array($decoded['format'] ?? null) ? $decoded['format'] : [];
+        $fileStart = is_numeric($format['start_time'] ?? null) ? (float) $format['start_time'] : $start;
 
-        return Result::successWithArray(['start' => $start, 'frame' => $frame], 'videoStreamTiming', LogLevel::Debug);
+        return Result::successWithArray(['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame], 'videoStreamTiming', LogLevel::Debug);
     }
 
     /**
