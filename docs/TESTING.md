@@ -115,7 +115,6 @@ A static sweep flags these shapes, and each is correct where it appears.
 | Reflection that invokes a protected hook | The test then asserts real database or filesystem state. |
 | Reflection into `SchemaMigrator::MIN_SUPPORTED_VERSION` | The constant is private by design, so nothing outside the migrator branches on the floor. |
 | `expectNotToPerformAssertions()` on a Null Object | Doing nothing is its whole contract. |
-| `expectNotToPerformAssertions()` in `BootstrapDefinitionTest` | It collects failures and fails once with an aggregated report. |
 | `markTestSkipped()` behind `SUBFIXER_GOLDEN_REGEN=1` | It is an explicit regeneration flag that ordinary runs leave off. |
 | One environment-gated test in a file that pins both answers from literals | `KeyframeProberTest` pins both ffprobe reply shapes and probes the real binary once. |
 | `ContainerDefinitionsResolveTest` reading promoted properties | The container is the only place a missing optional collaborator shows. |

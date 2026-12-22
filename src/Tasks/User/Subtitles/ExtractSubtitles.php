@@ -131,7 +131,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ['key' => 'overwrite_existing', 'type' => 'checkbox', 'label' => 'Replace Existing Output Files',
             'description' => "A file that holds an extracted file's name moves to the trash. When the option is off, that file stays, and its track is not extracted.", 'heading' => 'Output Files', 'folded' => true],
         ['key' => 'clean_subtitle_text', 'type' => 'checkbox', 'label' => 'Clean Extracted Subtitles',
-            'description' => 'Extracted SRT and ASS subtitles are cleaned before placement. WebVTT and image subtitles are placed as extracted.', 'heading' => 'Cleaning'],
+            'description' => 'Extracted SRT, ASS, and SSA subtitles are cleaned before placement. WebVTT and image subtitles are placed as extracted.', 'heading' => 'Cleaning'],
         [...SubtitleCleaningTaskOption::FIELD, 'heading' => 'Cleaning'],
     ],
     mutatesFiles : false,

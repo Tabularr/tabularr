@@ -134,7 +134,7 @@ final class ExactCutterTest extends TestCase
     public function testAnFfmpegWithoutTheFiltersOrTheEncoderKeepsTheCutACopyMakes(): void
     {
         $ffprobe = self::createStub(FfprobeClient::class);
-        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main'], 'sideData' => [], 'formatStart' => 0.0]));
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2]));
         $this->listing = "noise\nsetts\n concatf\n V....D libx264 H.264\n";
         self::assertSame('because the FFmpeg Tabularr runs has no H.265 encoder, libx265', $this->cutter($ffprobe)->refusal('/media/Show.mkv'));
 
@@ -182,7 +182,7 @@ final class ExactCutterTest extends TestCase
         $ffprobe = self::createStub(FfprobeClient::class);
         $sideData = [ExactCutEncoder::DOLBY_VISION => ['dv_profile' => 8, 'dv_bl_signal_compatibility_id' => 1]];
         $ffprobe->method('videoFacts')->willReturnCallback(static function () use (&$sideData): Result {
-            return Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main 10'], 'sideData' => $sideData, 'formatStart' => 0.0]);
+            return Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main 10'], 'sideData' => $sideData, 'formatStart' => 0.0, 'streamCount' => 2]);
         });
         $this->listing = "noise\nsetts\n concatf\n V....D libx265 H.265\n";
         self::assertSame(
@@ -233,5 +233,77 @@ final class ExactCutterTest extends TestCase
         $runner->method('output')->willReturn('');
 
         return new ExactCutter($ffprobe ?? self::createStub(FfprobeClient::class), $runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), FileTransferFactory::sameDevice());
+    }
+
+    /**
+     * An MP4 cut by a stream copy at no keyframe hides the frames from the keyframe before its first
+     * picture, so the first part of an exact cut re-encodes from that picture to the next keyframe. The
+     * re-encode reads the file from its first packet, because a seek to the start passes over the
+     * hidden keyframe the picture is decoded from.
+     */
+    public function testTheFirstPartOfAFileThatHidesItsFirstFramesIsReencodedFromItsFirstPicture(): void
+    {
+        $planned = $this->cutter($this->hiding([[-1.28, true], [-1.24, false], [0.0, false], [0.04, false], [3.52, true]]))->plan('/media/Show.mp4', [60.2]);
+
+        self::assertTrue($planned->isSuccess(), $planned->getMessage());
+        $plan = $planned->getValue();
+        self::assertNull($plan->refusal);
+        self::assertNotNull($plan->opening);
+        self::assertSame([0.0, 3.52, 2], [$plan->opening->frame, $plan->opening->nextKeyframe, $plan->opening->headFrames]);
+        self::assertSame(3.52, $plan->openingSeconds());
+
+        $this->firstPacket = '13.520000,';
+        $dir = $this->createTemporaryDirectory('exact-cutter');
+        self::assertTrue($this->cutter()->writeVideo('/media/Show.mp4', $plan, null, 0, $dir . '/part.mp4.tabularr-part', static function (): void {})->isSuccess());
+        $head = $this->command('-head.ts');
+        self::assertNotContains('-ss', $head);
+        self::assertContains("select='gte(t\\,-0.000500)'", $head);
+        self::assertSame('2', $head[array_search('-frames:v', $head, true) + 1]);
+        self::assertContains('setts=pts=PTS-STARTPTS+10.000000/TB:dts=DTS-STARTPTS+10.000000/TB', $head);
+        // The copy starts on the first keyframe shown, so no hidden frame is in the part.
+        self::assertContains("noise=drop='lt(pts*tb\\,3.519500)+gte(pts*tb\\,60.199500)',setts=pts=PTS+10/TB:dts=DTS+10/TB", $this->command('-copy.ts'));
+    }
+
+    /** A first picture that is a keyframe needs no re-encode, and one with no keyframe in reach keeps the cuts a copy makes. */
+    public function testAFirstPictureOnAKeyframeIsCopiedAndOneWithNoKeyframeInReachIsNotCutExactly(): void
+    {
+        $onKeyframe = $this->cutter($this->hiding([[-1.28, true], [-1.24, false], [0.0, true], [0.04, false]]))->plan('/media/Show.mp4', [60.2]);
+        self::assertTrue($onKeyframe->isSuccess(), $onKeyframe->getMessage());
+        self::assertNull($onKeyframe->getValue()->refusal);
+        self::assertNull($onKeyframe->getValue()->opening);
+
+        $far = $this->cutter($this->hiding([[-1.28, true], [0.0, false], [0.04, false]]))->plan('/media/Show.mp4', [60.2]);
+        self::assertTrue($far->isSuccess(), $far->getMessage());
+        self::assertSame('because no keyframe lies within the first 15 seconds of the file', $far->getValue()->refusal);
+    }
+
+    /** The plan keeps the byte each part starts at, from the same packets the cut was worked out from. */
+    public function testThePlanKeepsTheByteOfEachCut(): void
+    {
+        $ffprobe = $this->hiding([]);
+
+        self::assertSame([4000], $this->cutter($ffprobe)->plan('/media/Show.mkv', [60.2])->getValue()->places);
+    }
+
+    /**
+     * An H.264 file with a cut at 60.2 seconds, whose edit list hides frames when `$first` names the
+     * packets read from its first one.
+     *
+     * @param list<array{float, bool}> $first
+     */
+    private function hiding(array $first): FfprobeClient
+    {
+        $ffprobe = self::createStub(FfprobeClient::class);
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High', 'pix_fmt' => 'yuv420p'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2]));
+        $ffprobe->method('hidesFirstFrames')->willReturn(Result::successWithBool($first !== []));
+        $ffprobe->method('videoPackets')->willReturnCallback(static fn(string $path, ?float $from): Result => Result::successWithArray([
+            'start' => 0.0,
+            'fileStart' => 0.0,
+            'frame' => 0.04,
+            'packets' => $from === null ? $first : [[57.6, true], [60.2, false], [62.4, true], [75.0, false]],
+            'places' => $from === null ? array_fill(0, count($first), null) : [[1000, 800], [4000, 100], [5000, 900], [9000, 10]],
+        ]));
+
+        return $ffprobe;
     }
 }

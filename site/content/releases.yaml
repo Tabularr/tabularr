@@ -59,10 +59,10 @@ platforms:
       3. Install the media tools with [Homebrew](https://brew.sh), in Terminal.
 
          ```console title="Terminal"
-         $ brew install ffmpeg media-info mkvtoolnix fswatch
+         $ brew install ffmpeg media-info mkvtoolnix fswatch tesseract
          ```
 
-         Then open Tabularr's menu bar icon and choose *Stop Server*, then *Start Server*, so the server finds the new tools.
+         Tabularr finds the new tools by itself within a minute.
     note: "Homebrew can install the same server without the menu bar app, with the media tools, for use in a browser, as [Homebrew on a Mac](/guides/getting-started/homebrew-on-a-mac) shows. A Mac with an Intel processor runs the Docker image in Docker Desktop instead."
 
   - id: deb

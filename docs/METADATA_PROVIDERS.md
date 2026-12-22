@@ -238,7 +238,7 @@ rule in full.
 - Each provider keeps its own throttle, its own owed rows, and its own lane, so TMDB and TheTVDB
   run at the same time.
 - A pass works its titles in chunks of `METADATA_PROVIDER_TITLE_CHUNK`, 300, and fetches and saves
-  a chunk's episode lists `METADATA_PROVIDER_EPISODE_SLICE`, 24 series, at a time, because the lists
+  a chunk's episode lists `METADATA_PROVIDER_EPISODE_SLICE`, 20 series, at a time, because the lists
   of 300 long series held at once grew the TMDB lane past 900 MB, and PHP keeps a process's highest
   point until it ends. Every title of one provider ID goes in the same slice, so the ID is asked once.
 - The job log's line for each provider counts the titles it fetched again because a source moved
@@ -760,7 +760,7 @@ retries. An adapter calls `recordAnswer()` with every status it gets, a retried 
 the pass counts the answers and the 429s of any provider.
 
 - A provider that is down often still answers, with a 502 or a 503 from the server in front of it,
-  so `METADATA_PROVIDER_SERVER_ERROR_LIMIT`, 24, such answers in a row end the pass as a provider
+  so `METADATA_PROVIDER_SERVER_ERROR_LIMIT`, 20, such answers in a row end the pass as a provider
   that stopped answering. The titles not yet asked stay owed with no failure counted against them,
   where a pass that asked on would have counted one failed answer for every title of the library.
   The limit is two batches, because one batch can hold a few records that the provider fails every
@@ -1565,7 +1565,7 @@ disagrees.
   wrong episode. Where the server shows the file under IDs no match of Tabularr names, the file is
   shown right when the server's episode title is Sonarr's whole title, case, punctuation, colons, and
   spacing aside, `EpisodeTitleAgreement::shownAgrees()`, `HeldEpisode::whyNotKnown()`, and
-  `ShownEpisodeRepository::agreeingWithSonarr()`, and otherwise it is not known because of those IDs,
+  `ShownEpisodeRepository::markOf()`, and otherwise it is not known because of those IDs,
   never because Tabularr is not sure of its episode. A server shows whole titles, so a title that is
   only the start of Sonarr's names another episode, and a placeholder such as "Episode 3" on either
   side says only a number, so neither shows the file right.

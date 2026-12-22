@@ -29,8 +29,10 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
  * {@see writeVideo()} writes the video of one part as pieces in MPEG transport streams, which keep
  * the parameter sets of each piece in its own frames: the re-encoded frames from the part's cut to
  * the next keyframe, the copied frames from that keyframe, and the re-encoded frames at the end of
- * the part that need a frame past its end. {@see partCommand()} joins the pieces to the part's other
- * tracks, which are copied from the source between the two cuts.
+ * the part that need a frame past its end. The first part of an MP4 whose edit list hides the frames
+ * before its first picture starts with re-encoded frames too, where that picture is no keyframe,
+ * because a copy would need the hidden keyframe before it. {@see partCommand()} joins the pieces to
+ * the part's other tracks, which are copied from the source between the two cuts.
  *
  * Every piece is written {@see OFFSET} seconds later than the source has it, so no time in a
  * transport stream is below zero, and each re-encoded piece takes its times from the copied piece
@@ -72,12 +74,21 @@ class ExactCutter
         if ($facts->isFailure()) {
             return $facts;
         }
-        ['stream' => $stream, 'sideData' => $sideData, 'formatStart' => $formatStart] = $facts->getValue();
+        ['stream' => $stream, 'sideData' => $sideData, 'formatStart' => $formatStart, 'streamCount' => $streamCount] = $facts->getValue();
         $refusal = ExactCutEncoder::refusal($stream, $sideData) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
         if ($refusal !== null) {
             return Result::successWithObject(ExactCutPlan::refused($refusal), '', LogLevel::Debug);
         }
+        $opened = $this->opening($path);
+        if ($opened->isFailure()) {
+            return $opened;
+        }
+        ['opening' => $opening, 'refusal' => $refusal] = $opened->getValue();
+        if ($refusal !== null) {
+            return Result::successWithObject(ExactCutPlan::refused($refusal), '', LogLevel::Debug);
+        }
         $points = [];
+        $places = [];
         $start = 0.0;
         foreach ($cuts as $cut) {
             $read = $this->ffprobe->videoPackets($path, $cut - self::REACH_SECONDS, $cut + self::REACH_SECONDS)->log($this->resultHandler, __METHOD__);
@@ -93,9 +104,40 @@ class ExactCutter
                 return Result::successWithObject(ExactCutPlan::refused(ExactCutPoint::why($cut, $packets, (int) self::REACH_SECONDS, DurationFormatter::cutTenths($cut))), '', LogLevel::Debug);
             }
             $points[] = $point;
+            $place = ExactCutPoint::placeOf($point->frame, $packets, $read->getValue()['places'], $streamCount);
+            $places = $places === null || $place === null ? null : [...$places, $place];
         }
 
-        return Result::successWithObject(new ExactCutPlan($stream, $sideData, $start, $formatStart, $points), '', LogLevel::Debug);
+        return Result::successWithObject(new ExactCutPlan($stream, $sideData, $start, $formatStart, $points, null, $opening, $places), '', LogLevel::Debug);
+    }
+
+    /**
+     * Where the first part starts when the file's edit list hides the frames before its first picture
+     * and that picture is no keyframe, so the frames from it to the next keyframe are re-encoded. A
+     * file that hides nothing, or whose first picture is a keyframe, needs none. A file with no
+     * keyframe within reach of its first picture keeps the cuts a stream copy makes, as `refusal` says.
+     *
+     * @return Result<array{opening: ?ExactCutPoint, refusal: ?string}>
+     */
+    private function opening(string $path): Result
+    {
+        $hides = $this->ffprobe->hidesFirstFrames($path)->log($this->resultHandler, __METHOD__);
+        if ($hides->isFailure()) {
+            return $hides;
+        }
+        if (!$hides->getValue()) {
+            return Result::successWithArray(['opening' => null, 'refusal' => null], '', LogLevel::Debug);
+        }
+        $read = $this->ffprobe->videoPackets($path, null, self::REACH_SECONDS)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $point = ExactCutPoint::at(0.0, $read->getValue()['packets']);
+
+        return Result::successWithArray([
+            'opening' => $point === null || $point->headFrames === 0 ? null : $point,
+            'refusal' => $point === null ? sprintf('because no keyframe lies within the first %d seconds of the file', (int) self::REACH_SECONDS) : null,
+        ], '', LogLevel::Debug);
     }
 
     /**
@@ -124,7 +166,7 @@ class ExactCutter
      */
     public function writeVideo(string $source, ExactCutPlan $plan, ?int $from, ?int $to, string $beside, callable $written): Result
     {
-        $start = $from === null ? null : $plan->points[$from];
+        $start = $from === null ? $plan->opening : $plan->points[$from];
         $end = $to === null ? null : $plan->points[$to];
         $copyFrom = $start?->nextKeyframe;
         $copyTo = $end?->tailFrom;
@@ -304,13 +346,16 @@ class ExactCutter
         $raw = $from + $plan->start;
         $half = 0.0005;
         $anchor = $raw + self::OFFSET + $shift;
+        // The first picture is read from the file's first packet with no seek, because a seek to the
+        // start of an MP4 passes over the hidden keyframe it is decoded from.
+        $seek = $from <= ExactCutPoint::SAME_FRAME ? [] : ['-ss', self::seconds(max(0.0, $raw - $plan->formatStart - $half))];
 
         return $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             // FFmpeg seeks and drops the frames decoded before the seek counting from the file's own
             // start, so a file that starts at 0.08 seconds is sought that much less far. A seek by
             // timestamp still dropped the frames to 0.08 seconds past the time, two frames, as a lab
             // guest measured.
-            ->with('-y', '-copyts', '-ss', self::seconds(max(0.0, $raw - $plan->formatStart - $half)), '-i', $source, '-map', '0:v:0')
+            ->with('-y', '-copyts')->withAll($seek)->with('-i', $source, '-map', '0:v:0')
             ->with('-vf', sprintf("select='gte(t\\,%.6F)'", $raw - $half), '-fps_mode', 'passthrough', '-frames:v', (string) $frames)
             ->withAll(ExactCutEncoder::arguments($plan->stream, $plan->sideData, $frames))
             // A fine time base keeps the first frame's time to the microsecond, where the frame rate's would round it.

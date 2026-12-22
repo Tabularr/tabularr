@@ -113,7 +113,7 @@ final class SettingsToolsController
      * One render-ready row per external tool.
      *
      * The label and the line saying what stops working come from {@see ExternalTool}
-     * rather than a table here. The health list names the same six tools, and a second copy
+     * rather than a table here. The health list names the same tools, and a second copy
      * of that vocabulary is a copy that drifts.
      *
      * @param array<string, mixed> $values The page's loaded settings.

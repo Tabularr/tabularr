@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Splitting;
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
+use App\MediaProcessing\Pipeline\Services\Mp4DolbyVision;
 
 /**
  * The encoder an exact cut re-encodes its few seconds with, set as the copied stream is set, so the
@@ -21,7 +22,8 @@ use App\Core\Utils\NameMark;
  * Dolby Vision profile 8, whose metadata lies over an HDR10, SDR, or HLG picture, is re-encoded with
  * the metadata of each frame, which FFmpeg 7.1 reads from the source's frames and libx265 writes into
  * the re-encoded ones when `-dolbyvision` is on, as a lab guest measured on every re-encoded frame
- * of a profile 8.1 file (the private verify/exact-cuts-dolby-vision-trims-and-the-preview-2026-12-22).
+ * of a profile 8.1 file, over HDR10, an 8.2 file, over SDR, and an 8.4 file, over HLG (the private
+ * verify/exact-cuts-edit-lists-room-and-dolby-vision-copies-2026-12-22).
  * The other kinds keep the keyframe cut, because the re-encoded seconds would lose what makes them:
  * profile 5 has no HDR10 picture beneath its metadata and FFmpeg cannot set the profile for its
  * re-encode, profile 7 has an enhancement layer a re-encode of the base layer cannot hold, and no
@@ -51,7 +53,7 @@ final class ExactCutEncoder
     private const array QUALITY = ['h264' => '16', 'hevc' => '18'];
 
     /** The side data ffprobe reports a stream's Dolby Vision configuration in. */
-    public const string DOLBY_VISION = 'DOVI configuration record';
+    public const string DOLBY_VISION = Mp4DolbyVision::RECORD;
 
     /** The side data ffprobe reports a frame's HDR10+ metadata in. */
     private const string HDR10_PLUS = 'HDR Dynamic Metadata SMPTE2094-40 (HDR10+)';

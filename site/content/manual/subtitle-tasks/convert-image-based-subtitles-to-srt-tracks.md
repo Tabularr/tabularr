@@ -20,7 +20,7 @@ The task reads each image-based track with Tesseract exactly as {task:2cb5ac23} 
 Tesseract misreads some cues, so the new video always waits in [Staged Files](/manual/tasks/staged-files) for you to check its SRT tracks before it takes the original's place, whatever *Finished Output* says. {task:38fe7369} gives what was measured of the misreadings in each language.
 
 <!-- fold What is a staged copy? -->
-The task writes a new copy of the video with the SRT tracks and leaves the original as it is. The copy waits in a hidden `.tmp` folder beside the video, under a name that starts with a dot so that no library and no media server lists it, until you accept it, when it takes the original's place and the original goes to the trash, or reject it, when it goes to the trash itself.
+The task writes a new copy of the video with the SRT tracks and leaves the original as it is. The copy waits in a hidden `.tmp` folder beside the video, under a name that starts with a dot and ends in `.tabularr-part`, so that no library and no media server lists it, until you accept it, when it takes the original's place and the original goes to the trash, or reject it, when it goes to the trash itself.
 <!-- /fold -->
 
 ## How it works
