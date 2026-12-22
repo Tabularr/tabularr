@@ -694,6 +694,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Rename from MediaInfo reads only video files.** Its tags describe a video, so a run on a
+  folder now takes only the video files in it, through its Required Extensions option `@video`, and
+  passes over the music and other files beside the episodes.
+- **Library — A subtitle loose on an Other path belongs to the title of its video.** A scan made a
+  title of each file directly in a library path of the Other kind or in a work folder, so a
+  subtitle, an NFO file, or a picture named after a video beside it, such as `birthday.en.srt`
+  beside `birthday.mp4`, became a title of its own. It now joins the video's title, as it does on a
+  Movie path, and the next scan moves such a file to its video's title, while the title it had
+  stays with no file.
 - **UI — The Task Monitor gives a finder's related files a tab of their own.** A finder that lists
   files beside what it found, such as the Changed files of Check Files Against Checksums or the
   Season peer files of Find Abnormal Episode Size, counts them under a tab named by that word
@@ -1589,6 +1598,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Copy Files of whole folders no longer holds its plan whole.** The Copy Files dialog
+  built the plan of a copy of whole folders in the request, and the run held it whole while it
+  worked. The dialog now writes the plan a page at a time, and the run reads it a page at a time.
+- **Tasks — Retry Failed, Retry Blocked, Retry Deferred, and Run for Real of a large run no longer
+  read its whole plan.** Each takes the files it runs again from the run's own list a page at a
+  time, so a retry of some files of a move of many folders holds the same memory whatever the size
+  of the move.
+- **Tasks — Undo of a stopped Rename Files run knows every file it renamed.** Rename Files wrote
+  each rename down for Undo after it made it, with a disk sync for each file. It now writes the
+  renames of its next 64 files down before it makes them, each file's subtitles first, with one
+  sync for the batch, so Undo of a run that stopped in the middle gives every file it renamed its
+  old name back.
+- **Tasks — Finish Stopped Renames gives a file a stopped case-only rename left behind its new
+  name.** A rename that changes only the letter case, on a disk or share that tells no letter case
+  apart, passes through a temporary name ending in `.case-rename-in-progress`, and a run that
+  stopped between the two steps left the file under that name, where no app found it. Finish
+  Stopped Renames now gives it its new name.
+- **Connections — Plex lists the subtitles of a title whose folder a stopped run renamed.** When a
+  run stopped after it renamed a title folder whole, the background runner sent Plex the library
+  scan the run owed but set no folder times, so Plex did not read the subtitles in the folder again.
+  It now sets the folder times before that library scan, and where Allow Setting Folder Times is
+  off, it asks Plex for a metadata refresh of that one title once Plex lists it at its new folder.
 - **Tasks — A move of whole folders no longer holds its plan whole, so its memory stays the same
   whatever the number of files.** The Move to Folder dialog built the plan of a move of whole folders
   in the request, so a move of 200,000 videos and 20,000 subtitles ran out of memory before it
