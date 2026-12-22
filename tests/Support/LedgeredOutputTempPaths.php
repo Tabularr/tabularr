@@ -32,7 +32,7 @@ final class LedgeredOutputTempPaths extends OutputTempPathProvider
     public function __construct(private readonly string $path) {}
 
     #[\Override]
-    public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
+    public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null, int $pieceBytes = 0): Result
     {
         $this->outstanding[$this->path] = true;
 

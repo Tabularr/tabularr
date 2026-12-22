@@ -113,7 +113,11 @@ All notable changes to this project are documented here. The format follows
   profile, level, pixel format, colors, and HDR10 metadata. It cuts H.264 and H.265 video, and a
   file of another codec, or with interlaced video, is cut on keyframes as before, with the reason on
   its row. The row says how many seconds each cut re-encoded. Join Video Parts' Trim at the Joins
-  cuts at its marks the same way, with the same option.
+  cuts at its marks the same way, with the same option. The first part of an MP4 whose edit list
+  hides its first frames, as an MP4 cut without encoding has, starts on the first picture the file
+  shows, with the seconds up to its first keyframe re-encoded and counted on the row. The split
+  checks for the room it needs before it writes anything: the size of the file, and its largest part
+  once more for the pieces of video it joins.
 - **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins say how a part starts.** Each has an
   Exact Cuts switch that starts as the run had the option and that Apply sends, and a callout under
   the strips that says where the part after the selected cut starts and why: exactly at the cut, with
@@ -124,7 +128,8 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Exact Cuts keeps Dolby Vision in the seconds it re-encodes.** In a Dolby Vision profile
   8 file, whose metadata lies over an HDR10, SDR, or HLG picture, each re-encoded frame keeps the
   Dolby Vision metadata of the frame it replaces, and each part keeps the Dolby Vision record a
-  player reads, which a part of such a file lost before, so the whole part played as plain HDR10. A
+  player reads, which a part of such a file lost before, so the whole part played as plain HDR10.
+  Every re-encoded frame was measured on files of profile 8.1, 8.2, and 8.4. A
   profile 5 file, which has no HDR10 picture beneath its metadata, a profile 7 file, whose
   enhancement layer a re-encode cannot hold, and a file with HDR10+ metadata, which FFmpeg passes
   to no encoder, are cut on keyframes, with the reason on their row.
@@ -1833,6 +1838,21 @@ All notable changes to this project are documented here. The format follows
   browser's media controls opened the player in a Picture-in-Picture window whose styles the page's
   security policy refused, so the console logged two errors and the window's player was drawn
   without the app's styles. Picture-in-Picture now uses the video's own window.
+- **Tasks — A Dolby Vision MP4 or M4V keeps its Dolby Vision record in every copy.** A player reads
+  the record to show Dolby Vision, and FFmpeg writes it into an MP4 only when told to. A new track
+  title, language, or order, an added audio track, a fixed AAC layout, embedded or changed subtitles,
+  a split on keyframes, and Convert to MP4 all wrote the file without it, so the video played as plain
+  HDR10, and a profile 5 video in the wrong colors. FFmpeg cannot write the record into a MOV, so a
+  copy into a MOV still loses it.
+- **Tasks — A split on keyframes follows the edit list of an MP4 that hides its first frames.** In an
+  MP4 cut without encoding, the first part showed the frames the file hides, and the row gave each
+  part's start later than the file's own time, by as long as the hidden frames last. The first part
+  now keeps them hidden, and the row gives the file's own time. A split with Exact Cuts off, and one
+  of a file Exact Cuts does not re-encode, is cut this way.
+- **Tasks — Trim at the Joins finds the next keyframe however far it stands.** Where a stretch kept on
+  keyframes ended at a mark with no keyframe in the 30 seconds after it, the trim took the mark as
+  one after the file's last keyframe, so the stretch ran on to the end of the file and what you cut
+  out stayed in it. The trim now looks for the keyframe to the end of the file.
 - **Tasks — Trim at the Joins keeps a stretch that starts after the joined file's last keyframe.**
   With Exact Cuts off, a stretch kept that starts after the last keyframe now starts on that
   keyframe, which keeps a little more, because a copy can only start on a keyframe and none follows

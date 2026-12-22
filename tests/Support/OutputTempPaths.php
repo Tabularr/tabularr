@@ -31,7 +31,7 @@ final class OutputTempPaths
             public function __construct(private readonly string $path) {}
 
             #[\Override]
-            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
+            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null, int $pieceBytes = 0): Result
             {
                 return Result::successWithString($this->path);
             }
@@ -64,7 +64,7 @@ final class OutputTempPaths
             public function __construct(private readonly string $message) {}
 
             #[\Override]
-            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
+            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null, int $pieceBytes = 0): Result
             {
                 return Result::fileSystemFailure($this->message);
             }
@@ -99,7 +99,7 @@ final class OutputTempPaths
             public function __construct(private readonly string $directory) {}
 
             #[\Override]
-            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
+            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null, int $pieceBytes = 0): Result
             {
                 $this->issued++;
                 $stem = pathinfo($sourcePath, PATHINFO_FILENAME);
@@ -113,9 +113,9 @@ final class OutputTempPaths
 
             /** @param non-empty-list<string> $sourcePaths */
             #[\Override]
-            public function forSources(array $sourcePaths, string $extension): Result
+            public function forSources(array $sourcePaths, string $extension, int $pieceBytes = 0): Result
             {
-                return $this->forSource($sourcePaths[0], $extension);
+                return $this->forSource($sourcePaths[0], $extension, pieceBytes: $pieceBytes);
             }
 
             #[\Override]

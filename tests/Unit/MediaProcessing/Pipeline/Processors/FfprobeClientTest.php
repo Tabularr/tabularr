@@ -513,13 +513,13 @@ final class FfprobeClientTest extends TestCase
     {
         $this->runAnswers([
             '{"streams":[{"r_frame_rate":"25/1","start_time":"0.021000"}]}',
-            '{"packets":[{"pts_time":"57.621000","flags":"K__"},{"pts_time":"57.781000","flags":"___"},{"pts_time":"57.701000","flags":"___"},{"flags":"___"},{"dts_time":"57.741000","flags":"___"}]}',
+            '{"packets":[{"pts_time":"57.621000","flags":"K__","pos":"4000","size":"900"},{"pts_time":"57.781000","flags":"___"},{"pts_time":"57.701000","flags":"___"},{"flags":"___"},{"dts_time":"57.741000","flags":"___"}]}',
         ]);
 
         $result = $this->client->videoPackets(self::PATH, 45.0, 75.0);
 
         self::assertTrue($result->isSuccess());
-        self::assertSame(['start' => 0.021, 'fileStart' => 0.021, 'frame' => 0.04, 'packets' => [[57.6, true], [57.76, false], [57.68, false], [57.72, false]]], $result->getValue());
+        self::assertSame(['start' => 0.021, 'fileStart' => 0.021, 'frame' => 0.04, 'packets' => [[57.6, true], [57.76, false], [57.68, false], [57.72, false]], 'places' => [[4000, 900], null, null, null]], $result->getValue());
         self::assertStringContainsString('-read_intervals 45.021%75.021', $this->commands[1]);
     }
 
@@ -531,7 +531,7 @@ final class FfprobeClientTest extends TestCase
     {
         $this->runAnswers([
             '{"frames":[{"side_data_list":[{"side_data_type":"Mastering display metadata","red_x":"34000/50000"},{"side_data_type":"Content light level metadata","max_content":1000}]}],'
-            . '"streams":[{"index":0,"codec_name":"hevc","profile":"Main 10","side_data_list":[{"side_data_type":"DOVI configuration record","dv_profile":8}]}],"format":{"start_time":"-0.021000"}}',
+            . '"streams":[{"index":0,"codec_name":"hevc","profile":"Main 10","side_data_list":[{"side_data_type":"DOVI configuration record","dv_profile":8}]}],"format":{"start_time":"-0.021000","nb_streams":3}}',
         ]);
 
         $result = $this->client->videoFacts(self::PATH);
@@ -542,6 +542,7 @@ final class FfprobeClientTest extends TestCase
         self::assertSame(['DOVI configuration record', 'Mastering display metadata', 'Content light level metadata'], array_keys($facts['sideData']));
         self::assertSame('34000/50000', $facts['sideData']['Mastering display metadata']['red_x']);
         self::assertSame(-0.021, $facts['formatStart']);
+        self::assertSame(3, $facts['streamCount']);
         self::assertStringContainsString('-select_streams v:0 -read_intervals %+#1 -show_streams -show_format -show_frames', $this->commands[0]);
     }
 
@@ -651,5 +652,36 @@ final class FfprobeClientTest extends TestCase
         $this->runner->method('stdout')->willReturnCallback(static function () use (&$last): string {
             return $last;
         });
+    }
+
+    /**
+     * The frames an MP4's edit list hides before its first picture have times below zero, and a seek
+     * to the start passes over them, so a read from the file's first packet names no start time.
+     */
+    public function testVideoPacketsFromTheFilesFirstPacketAreReadWithNoSeek(): void
+    {
+        $this->runAnswers([
+            '{"streams":[{"r_frame_rate":"25/1","start_time":"0.000000"}]}',
+            '{"packets":[{"pts_time":"-1.280000","flags":"KD_"},{"pts_time":"0.000000","flags":"___"},{"pts_time":"3.520000","flags":"K__"}]}',
+        ]);
+
+        $result = $this->client->videoPackets(self::PATH, null, 15.0);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([[-1.28, true], [0.0, false], [3.52, true]], $result->getValue()['packets']);
+        self::assertStringContainsString('-read_intervals %15.000', $this->commands[1]);
+    }
+
+    /** A first packet before the stream's own start is one the edit list hides. */
+    public function testAFileHidesItsFirstFramesWhenItsFirstPacketComesBeforeTheStreamsStart(): void
+    {
+        $this->runAnswers([
+            '{"packets":[{"pts_time":"-1.280000"}],"streams":[{"start_time":"0.000000"}]}',
+            '{"packets":[{"pts_time":"0.080000"}],"streams":[{"start_time":"0.080000"}]}',
+        ]);
+
+        self::assertTrue($this->client->hidesFirstFrames(self::PATH)->getValue());
+        self::assertFalse($this->client->hidesFirstFrames(self::PATH)->getValue());
+        self::assertStringContainsString('-read_intervals %+#1', $this->commands[0]);
     }
 }
