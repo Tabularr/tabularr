@@ -1765,12 +1765,12 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A canceled run whose every file was skipped counts the files it went through.** Cancel
   ends a task worker by its signal, which writes the tally the run held, but a skipped file never
   handed its count on, so Check Files Against Checksums over files with no checksum, canceled after
-  13,906 files, read "Canceled before any file was checked." It now reads "Canceled after going
-  through 13,906 files, before any file was checked."
-- **Tasks — A run stopped at its time limit shows its Process files step stopped.** Such a run showed
-  a check mark over Process files, although it did not reach every file. The step now stays unended,
-  which the Task Monitor shows as stopped, and Finish shows as not reached, for every task that works
-  on files.
+  thousands of files, read "Canceled before any file was checked." It now reads, for example,
+  "Canceled after going through 16,450 files, before any file was checked."
+- **Tasks — A run stopped at its time limit no longer checks off its Process files step.** Such a run
+  showed a check mark over Process files and Finish, although it did not reach every file. The step
+  now stays unended, which the Task Monitor shows as failed, as the run is, and Finish shows as not
+  reached, for every task that works on files.
 - **Connections — A short release sample beside an episode no media manager lists no longer costs the
   episode its .plexmatch line.** A sample such as `Show.S02E01.sample.mkv` of 5 minutes or less,
   beside a longer file of its episode, made the episode one to review where Sonarr listed neither,
