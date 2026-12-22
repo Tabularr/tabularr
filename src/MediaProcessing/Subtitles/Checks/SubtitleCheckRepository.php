@@ -85,13 +85,18 @@ class SubtitleCheckRepository
                 AND tt.stream_order IS NOT NULL";
 
     /**
-     * The keys of the tasks that write a subtitle file beside the one they read, whose `added` event
-     * in `media_file_events` says that Tabularr made the file: Accept Staged Output, Add SRT Files
-     * from Image-Based Subtitles, Convert Subtitles, Copy Files, Cover Burned-In Subtitles, Join
-     * Video Parts, and Split Multi-Episode Files. A script task stages nothing, so what Accept
-     * Staged Output added is always Tabularr's.
+     * The start of a subquery that finds the row `v` a task of Tabularr's gave a file it made from a
+     * file of its run, by the `added` event of the run, which names that file in `made_from`. The id
+     * that follows names the file, which can have a newer row than `v` at the same path, as after its
+     * date was set or a task rewrote it. A file a rename or a move brought into the library names no
+     * file, and a script task is a person's own.
      */
-    public const array WRITERS_OF_SUBTITLE_FILES = ['484d8c6c', '38fe7369', 'a5f62764', '24498c2a', '47b73511', '5819ec84', '0dd0c39e'];
+    private const string MADE_FROM_A_FILE = "(SELECT 1 FROM media_files f JOIN media_files v ON v.file_path = f.file_path JOIN media_file_events e ON e.new_media_file_id = v.id
+                     WHERE e.kind = 'added' AND json_extract(e.details_json, '$.made_from') IS NOT NULL
+                       AND NOT EXISTS (SELECT 1 FROM script_tasks s WHERE s.task_key = e.task_key) AND f.id = ";
+
+    /** The id of the video a track row `n` was first listed in, or last changed in, which its key names. */
+    private const string VIDEO_OF_KEY = 'CAST(substr(n.subtitle_hash, 7) AS INTEGER)';
 
     /**
      * The condition of a row `n` that waits only because Tabularr's own work put it on the page,
@@ -102,34 +107,32 @@ class SubtitleCheckRepository
      *
      * - A subtitle Extract Subtitles wrote, unless its video was replaced from outside since a
      *   person checked it.
-     * - A track inside a video a task made, by its source, when it was listed after the video it was
-     *   first listed in came, because a track that was a subtitle file before it was embedded keeps
-     *   the earlier time of the file. A track of a cut video stays when the title holds another
-     *   track that arrived from outside, or a subtitle file a run was the first to see, because it
-     *   can be a part of that one. A track of a video a script task made stays too.
-     * - A subtitle file a task wrote beside another, by the `added` event of its file, when it was
-     *   listed as the file came. One cut from a subtitle that waited keeps that one's earlier time.
+     * - A track inside a video a task made, by its source, when it was listed after the video its key
+     *   names came, because a track that was a subtitle file before it was embedded keeps the earlier
+     *   time of the file. A track of a cut video stays when the title holds a track from outside in a
+     *   video a task made, or a subtitle file a run was the first to see, because it can be a later
+     *   part of that one. A track of a video a script task made stays too.
+     * - A subtitle file a task made from another, by the event of its run, when it was listed as the
+     *   file came. One cut from a subtitle that waited keeps that one's earlier time.
      *
      * A row a person checked or ignored always stays. So does a waiting row nothing tells apart: a
-     * subtitle file a task wrote and another task rewrote since, a track a task retimed after a
-     * person checked it, and a file a run was the first to see, which arrived from outside.
+     * subtitle file a task wrote that was renamed since, a track a task retimed after a person
+     * checked it, and a file a run was the first to see, which arrived from outside.
      */
     public const string MADE_BY_TABULARR = "(n.checked_at IS NULL AND n.ignored_at IS NULL AND n.source_kind IN ('extraction', 'task') AND CASE
             WHEN n.source_kind = 'extraction' THEN n.reason_kind <> 'video_changed'
             WHEN n.track_number IS NOT NULL THEN n.reason_kind IN ('new', 'video_cut')
-                AND n.listed_at >= (SELECT v.created_at FROM media_files v WHERE v.id = CAST(substr(n.subtitle_hash, 7) AS INTEGER))
-                AND NOT EXISTS (SELECT 1 FROM media_file_events e JOIN script_tasks s ON s.task_key = e.task_key WHERE e.new_media_file_id = CAST(substr(n.subtitle_hash, 7) AS INTEGER))
+                AND n.listed_at >= (SELECT v.created_at FROM media_files v WHERE v.id = " . self::VIDEO_OF_KEY . ')
+                AND NOT EXISTS (SELECT 1 FROM media_file_events e JOIN script_tasks s ON s.task_key = e.task_key WHERE e.new_media_file_id = ' . self::VIDEO_OF_KEY . ")
                 AND (n.reason_kind = 'new' OR NOT EXISTS (
                     SELECT 1 FROM media_items own JOIN media_items other ON other.media_title_id = own.media_title_id
                       JOIN media_new_subtitles o ON o.media_item_id = other.id
-                     WHERE own.id = n.media_item_id
-                       AND CASE WHEN o.track_number IS NULL THEN o.source_kind = 'task'
-                           AND NOT EXISTS (SELECT 1 FROM media_file_events w WHERE w.new_media_file_id = o.media_file_id AND w.kind = 'added' AND w.task_key IN ('484d8c6c', '38fe7369', 'a5f62764', '24498c2a', '47b73511', '5819ec84', '0dd0c39e'))
-                       ELSE o.source_kind NOT IN ('task', 'extraction') END))
-            ELSE n.reason_kind = 'new' AND EXISTS (
-                SELECT 1 FROM media_files f JOIN media_file_events e ON e.new_media_file_id = f.id
-                 WHERE f.id = n.media_file_id AND e.kind = 'added' AND e.task_key IN ('484d8c6c', '38fe7369', 'a5f62764', '24498c2a', '47b73511', '5819ec84', '0dd0c39e')
-                   AND n.listed_at BETWEEN f.created_at AND datetime(f.created_at, '+10 minutes'))
+                     WHERE own.id = n.media_item_id AND CASE WHEN o.track_number IS NULL
+                           THEN o.source_kind = 'task' AND NOT EXISTS " . self::MADE_FROM_A_FILE . "o.media_file_id)
+                           ELSE o.source_kind NOT IN ('task', 'extraction')
+                                AND EXISTS (SELECT 1 FROM media_file_events made WHERE made.new_media_file_id = CAST(substr(o.subtitle_hash, 7) AS INTEGER)) END))
+            ELSE n.reason_kind = 'new' AND EXISTS " . self::MADE_FROM_A_FILE . "n.media_file_id
+                       AND n.listed_at BETWEEN v.created_at AND datetime(v.created_at, '+10 minutes'))
         END)";
 
     /** The condition of a row the page holds, which every read of the rows of `n` carries. */

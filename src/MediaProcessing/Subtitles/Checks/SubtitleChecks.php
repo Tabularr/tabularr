@@ -1081,13 +1081,16 @@ class SubtitleChecks
             }
         }
         $stems = array_map(static fn(CheckedFile $part): string => SidecarFiles::stem(basename($part->path)), array_values(array_filter($parts, self::isVideo(...))));
-        foreach ($video === null ? [] : $joinedFileIds as $joinedId) {
+        if ($video === null) {
+            return Result::success('The joined video is gone.', LogLevel::Debug)->withCategory(self::category());
+        }
+        $stem = SidecarFiles::stem(basename($video->path));
+        foreach ($joinedFileIds as $joinedId) {
             $joined = $this->repository->file($joinedId);
             if ($joined->isFailure()) {
                 return $joined;
             }
             $file = $joined->getValue();
-            $stem = SidecarFiles::stem(basename($video->path));
             if ($file === null || !str_starts_with(basename($file->path), $stem)) {
                 continue;
             }
@@ -1172,12 +1175,13 @@ class SubtitleChecks
         if ($file->isFailure()) {
             return $file;
         }
-        $video = $file->getValue() === null ? null : $this->videoOf($file->getValue());
-        if ($video?->isFailure() === true) {
-            return $video;
+        $subtitle = $file->getValue();
+        if ($subtitle === null) {
+            return $this->carry($row, null, $id);
         }
+        $video = $this->videoOf($subtitle);
 
-        return $this->carry($row, $video?->getValue(), $id);
+        return $video->isFailure() ? $video : $this->carry($row, $video->getValue(), $id);
     }
 
     /**
@@ -1684,7 +1688,10 @@ class SubtitleChecks
         $now = DbClock::now();
 
         return $this->repository->atomically(function () use ($rows, $checked, $newVideo, $now): Result {
-            foreach ($newVideo === null ? [] : $checked as $row) {
+            foreach ($checked as $row) {
+                if ($newVideo === null) {
+                    break;
+                }
                 $saved = $this->repository->saveCheck($row->mediaItemId, false, $row->subtitleHash, (string) $newVideo->edgeHash, $newVideo->size, SubtitleCheckKind::Carried, $now);
                 if ($saved->isFailure()) {
                     return $saved;

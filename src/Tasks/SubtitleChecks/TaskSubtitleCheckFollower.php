@@ -8,7 +8,6 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
-use App\MediaProcessing\Subtitles\Checks\VideoRewrite;
 use App\Tasks\Batch\Results\MediaMutationFact;
 use App\Tasks\Batch\Results\MediaMutationKind;
 use App\Tasks\Triggers\Trigger;

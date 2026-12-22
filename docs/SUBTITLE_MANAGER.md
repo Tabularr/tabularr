@@ -1345,9 +1345,9 @@ List Existing Subtitles, takes it.
 |---|---|
 | From Extract Subtitles, unless its video was replaced from outside after a person checked it | Leaves it out, by its source |
 | A track with the source `task`, a cut or an added one, listed after the video it was first listed in came | Leaves it out, by its source, its key, and the time its video came |
-| A track of a cut video in a title that also holds a track from outside, or a subtitle file a run was the first to see | Keeps it, because it can be a later part of that one |
-| A subtitle file with the source `task` whose file has the `added` event of a task that writes a subtitle beside another | Leaves it out, by the event in `media_file_events` |
-| A subtitle file with the source `task` and no such event | Keeps it, because a run that was the first to see a file gave it the same source, and so did a task's file that another task rewrote since |
+| A track of a cut video in a title that also holds a track from outside in a video a task made, or a subtitle file a run was the first to see | Keeps it, because it can be a later part of that one |
+| A subtitle file with the source `task` at a path where a task made a file, which an `added` event in `media_file_events` with `made_from` says, listed as that file came | Leaves it out, by the event |
+| A subtitle file with the source `task` and no such event | Keeps it, because a run that was the first to see a file gave it the same source, and so did a task's file that was renamed since |
 | A track with the source `task` that a task retimed after a person checked it, and a track of a video a script task made | Keeps it |
 | Any row from a scan, Bazarr, an upload, or a listing, whatever a task did to it since | Keeps it |
 
@@ -2083,7 +2083,7 @@ fixes it. `NewSubtitleAlertsTest` holds the step of every alert the page shows.
 | Long lines, Text errors (`check:long_lines`, `check:text_errors`) | Fix |
 | Reads as French as a warning, or French, no tag as a note (`language`) | Label |
 | May be forced (`may_be_forced`) | Label |
-| Ends late, Starts after video, Stops early, a timing comparison that found a change, Video changed, Video cut, Timing changed | Basic Sync |
+| Ends late, Starts after video, Stops early, a timing comparison that found a change, Video changed | Basic Sync |
 | Not read yet, No cues, Cues unreadable, Video not measured, a comparison that waits or is not sure, File replaced, Lines missing | None |
 
 Every alert of the row and of the strip is an alert chip, which `AlertChip` draws and

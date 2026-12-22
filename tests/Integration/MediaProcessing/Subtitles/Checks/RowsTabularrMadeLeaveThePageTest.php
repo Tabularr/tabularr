@@ -16,14 +16,6 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleSelection;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSettings;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckRepository;
-use App\Tasks\Execution\TaskRegistry;
-use App\Tasks\User\Manage\AcceptStagedOutput;
-use App\Tasks\User\Manage\CopyFiles;
-use App\Tasks\User\Manage\JoinVideoParts;
-use App\Tasks\User\Manage\SplitMultiEpisodeFile;
-use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
-use App\Tasks\User\Subtitles\ConvertSubtitles;
-use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
 
@@ -37,6 +29,9 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
     use BootsTheAppOnItsOwnRoot;
 
     private const string FILE_CAME = '2026-12-08 13:33:19';
+
+    /** A key no built-in task has. */
+    private const string TASK = 'a-task-key';
 
     private int $title = 0;
 
@@ -59,10 +54,24 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
         $this->row('a track a task added', 'task', 'new', track: 3);
         $this->row('an extracted subtitle', 'extraction', 'new');
         $this->row('an extracted subtitle a task retimed after a person checked it', 'extraction', 'timing_changed');
-        $this->row('a subtitle a task wrote', 'task', 'new', addedBy: SubtitleCheckRepository::WRITERS_OF_SUBTITLE_FILES[1]);
+        $this->row('a subtitle a task wrote', 'task', 'new', madeByATask: true);
 
         self::assertSame([], $this->shown());
         self::assertSame(0, $this->waiting());
+    }
+
+    /** A file whose date was set, or that another task rewrote, has a newer row at its path, and the run's event names the first one. */
+    public function testASubtitleATaskWroteLeavesThePageAfterItsFileGotANewRow(): void
+    {
+        $row = $this->row('a subtitle a task wrote', 'task', 'new', madeByATask: true);
+        $db = $this->appDb();
+        self::assertTrue($db->exec("UPDATE media_files SET deleted_at = '2026-12-10 10:00:00', deleted_reason = 'changed'"));
+        self::assertTrue($db->exec("INSERT INTO media_files (media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT media_item_id, library_id, file_path, filename, file_extension, 12, 2, '2026-12-10 10:00:00' FROM media_files"));
+        self::assertTrue($db->exec('UPDATE media_new_subtitles SET media_file_id = ' . $db->lastInsertRowID() . ' WHERE id = ' . $row));
+        $this->row('a track of a part a split cut', 'task', 'video_cut', track: 2);
+
+        self::assertSame([], $this->shown());
     }
 
     public function testEveryOtherRowStays(): void
@@ -72,8 +81,8 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
             $this->row('Bazarr downloaded it and a task cut its video after a person checked it', 'bazarr', 'video_cut'),
             $this->row('a scan found it and a task retimed it after a person checked it', 'scan', 'timing_changed'),
             $this->row('a run was the first to see it', 'task', 'new'),
-            $this->row('a part of a subtitle that waited from an earlier day', 'task', 'new', addedBy: SubtitleCheckRepository::WRITERS_OF_SUBTITLE_FILES[6], listedAt: '2026-12-01 10:00:00'),
-            $this->row('a script brought it', 'task', 'new', addedBy: 'feedf00d'),
+            $this->row('a part of a subtitle that waited from an earlier day', 'task', 'new', madeByATask: true, listedAt: '2026-12-01 10:00:00'),
+            $this->row('a rename was the first to see it', 'task', 'new', madeByATask: false),
             $this->row('an extracted subtitle a person checked, whose video was then replaced', 'extraction', 'video_changed'),
             $this->row('a task retimed the track after a person checked it', 'task', 'timing_changed', track: 2),
             $this->row('a file from outside embedded later', 'task', 'new', track: 2, listedAt: '2026-12-01 10:00:00'),
@@ -88,21 +97,27 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
     /** A track of a cut video can be a later part of one that arrived from outside, which a title that holds such a track cannot tell. */
     public function testATrackOfACutVideoStaysWhereTheTitleHoldsATrackFromOutside(): void
     {
-        $first = $this->row('the first part', 'embedded', 'video_cut', track: 2);
+        $arrived = $this->row('another episode a scan found', 'embedded', 'new', track: 2);
+        $this->row('a part whose original the page did not hold', 'task', 'video_cut', track: 2);
+        self::assertSame([$arrived], $this->shown(), 'A track of a video no task made says nothing about a cut one.');
+
+        $this->title = $this->titleRow('Split');
+        $first = $this->row('the first part', 'embedded', 'video_cut', track: 2, madeByATask: true);
         $second = $this->row('the second part', 'task', 'video_cut', track: 2);
         $this->title = $this->titleRow('Other');
         $this->row('a part of another title', 'task', 'video_cut', track: 2);
 
-        self::assertSame([$first, $second], $this->shown());
+        self::assertSame([$arrived, $first, $second], $this->shown());
     }
 
     /** A script task is a person's own, so the track of a video it made stays. */
     public function testATrackOfAVideoAScriptMadeStays(): void
     {
-        self::assertTrue($this->appDb()->exec("INSERT INTO script_tasks (file_name, task_key, state) VALUES ('MyScript.php', 'feedf00d', 'on')"));
-        $row = $this->row('a track of a script', 'task', 'new', track: 2, addedBy: 'feedf00d');
+        self::assertTrue($this->appDb()->exec("INSERT INTO script_tasks (file_name, task_key, state) VALUES ('MyScript.php', '" . self::TASK . "', 'on')"));
+        $track = $this->row('a track of a script', 'task', 'new', track: 2, madeByATask: true);
+        $file = $this->row('a subtitle of a script', 'task', 'new', madeByATask: true);
 
-        self::assertSame([$row], $this->shown());
+        self::assertSame([$track, $file], $this->shown());
     }
 
     /** A row that left the page is as if it was never there, so a listing of the library can list its subtitle. */
@@ -162,18 +177,6 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
         self::assertFalse($alerts->anyOwed(self::settings(), 'rules')->getValue());
     }
 
-    /** The condition names the tasks by their keys, because this layer knows no task. */
-    public function testTheKeysAreThoseOfTheTasksThatWriteASubtitleBesideAnother(): void
-    {
-        $registry = $this->service(TaskRegistry::class);
-        $tasks = [AcceptStagedOutput::class, AddSrtFilesFromImageBasedSubtitles::class, ConvertSubtitles::class, CopyFiles::class, CoverBurnedInSubtitles::class, JoinVideoParts::class, SplitMultiEpisodeFile::class];
-
-        self::assertSame(array_map($registry->keyFor(...), $tasks), SubtitleCheckRepository::WRITERS_OF_SUBTITLE_FILES);
-        foreach (SubtitleCheckRepository::WRITERS_OF_SUBTITLE_FILES as $key) {
-            self::assertStringContainsString("'" . $key . "'", SubtitleCheckRepository::MADE_BY_TABULARR);
-        }
-    }
-
     private function kinds(int $id, int $kinds): NewSubtitleAlertRow
     {
         $row = $this->appDb()->querySingle('SELECT subtitle_hash, listed_at FROM media_new_subtitles WHERE id = ' . $id, true);
@@ -210,8 +213,11 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
         return $this->appDb()->lastInsertRowID();
     }
 
-    /** Adds a file of its own episode with its row on the page, and returns the row's id. */
-    private function row(string $what, string $source, string $reason, ?int $track = null, ?string $addedBy = null, string $listedAt = self::FILE_CAME, bool $checked = false, bool $ignored = false): int
+    /**
+     * Adds a file of its own episode with its row on the page, and returns the row's id. A run added
+     * the file when `$madeByATask` is given, and made it from a file of its own when it is true.
+     */
+    private function row(string $what, string $source, string $reason, ?int $track = null, ?bool $madeByATask = null, string $listedAt = self::FILE_CAME, bool $checked = false, bool $ignored = false): int
     {
         $db = $this->appDb();
         self::assertTrue($db->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ({$this->title}, 'media', '2026-11-01 10:00:00', '2026-11-01 10:00:00')"));
@@ -220,8 +226,9 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
         self::assertTrue($db->exec("INSERT INTO media_files (media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             VALUES ({$item}, 2, '/tv/{$what}.{$extension}', '{$what}.{$extension}', '{$extension}', 10, 1, '" . self::FILE_CAME . "')"), $db->lastErrorMsg());
         $file = $db->lastInsertRowID();
-        if ($addedBy !== null) {
-            self::assertTrue($db->exec("INSERT INTO media_file_events (media_file_id, new_media_file_id, task_key, kind) VALUES ({$file}, {$file}, '{$addedBy}', 'added')"));
+        if ($madeByATask !== null) {
+            $details = $madeByATask ? "'{\"made_from\":1}'" : 'NULL';
+            self::assertTrue($db->exec("INSERT INTO media_file_events (media_file_id, new_media_file_id, task_key, kind, details_json) VALUES ({$file}, {$file}, '" . self::TASK . "', 'added', {$details})"));
         }
         $hash = $track === null ? 'content of ' . $file : 'track:' . $file . ':uid:7';
         $number = $track ?? 'NULL';
