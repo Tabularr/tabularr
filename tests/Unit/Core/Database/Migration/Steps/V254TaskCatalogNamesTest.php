@@ -25,7 +25,11 @@ final class V254TaskCatalogNamesTest extends LibraryMutationDatabaseTest
     private const string SERVICES = V254TaskCatalogNames::STREAMING_SERVICES;
 
     /** The tasks of the step's table that were renamed again later, by key, with the name they have now. */
-    private const array RENAMED_AGAIN = ['09d9afa7' => 'Export Table View as CSV'];
+    private const array RENAMED_AGAIN = [
+        '09d9afa7' => 'Export Table View as CSV',
+        '5ae46524' => 'Convert ASS Subtitles to SRT Tracks',
+        '4f522198' => 'Convert VTT Subtitles to SRT Tracks',
+    ];
 
     public function testTheNamesTheAppGaveFollowTheLabels(): void
     {
