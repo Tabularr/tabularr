@@ -2365,7 +2365,7 @@
         "e3d29fdc": {
             "label": "Convert Image-Based Subtitles to SRT Files",
             "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it. When you accept them in Staged Files, the image-based tracks are removed from the video.",
-            "icon": "fa-closed-captioning"
+            "icon": "fa-file-word"
         },
         "e40c0c9c": {
             "label": "Convert to MP4",
@@ -2495,7 +2495,7 @@
         "fe2ebb3f": {
             "label": "Convert Image-Based Subtitles to SRT Tracks",
             "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text, and each becomes an SRT track in the place of the image-based track. The video waits in Staged Files for a person to check the new tracks.",
-            "icon": "fa-glasses"
+            "icon": "fa-arrow-right-arrow-left"
         }
     },
     "pages": {
