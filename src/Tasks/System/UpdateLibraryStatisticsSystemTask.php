@@ -12,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Progress\SimpleStageReporter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Statistics\LibraryStatisticsService;
 use App\Realtime\Mercure\Events\LibraryStatsReadyEvent;
@@ -82,7 +83,14 @@ class UpdateLibraryStatisticsSystemTask implements ExecutableTask
 
         $reporter->emit('running', 10, 'Updating the statistics of ' . $label . '.', null, 'info');
 
-        $onProgress = null;
+        // The libraries whose statistics could not be read or saved, whose figures the Media page keeps.
+        /** @var list<int> $notUpdated */
+        $notUpdated = [];
+        $onProgress = static function (int $completed, int $total, ?int $currentLibraryId = null, bool $saved = true) use (&$notUpdated): void {
+            if (!$saved && $currentLibraryId !== null) {
+                $notUpdated[] = $currentLibraryId;
+            }
+        };
         if ($libraryId === null) {
             // This is the second producer of a stage checklist, and the reason the contract
             // lives in App\Core\Progress rather than in the scanner. This task's steps are
@@ -120,7 +128,10 @@ class UpdateLibraryStatisticsSystemTask implements ExecutableTask
 
             // An all-libraries run loops through every library and reports progress after
             // each one, so the task chip does not appear stuck.
-            $onProgress = static function (int $completed, int $total, ?int $currentLibraryId = null, bool $saved = true) use ($reporter, $stages, $libraryIds): void {
+            $onProgress = static function (int $completed, int $total, ?int $currentLibraryId = null, bool $saved = true) use ($reporter, $stages, $libraryIds, &$notUpdated): void {
+                if (!$saved && $currentLibraryId !== null) {
+                    $notUpdated[] = $currentLibraryId;
+                }
                 if ($currentLibraryId !== null) {
                     // A library whose statistics could not be saved ends with errors, because a
                     // check mark says its figures are the ones the Media page now shows.
@@ -179,9 +190,21 @@ class UpdateLibraryStatisticsSystemTask implements ExecutableTask
         // a number the reader has to count the columns of.
         // The titles counted are the run's count, which the results bar shows, and the files stay
         // in the line, because they count another thing.
+        // A library whose statistics could not be read or saved is named, and the run ends with
+        // errors, because the Media page still shows the figures that library had before.
+        $notUpdatedSentence = '';
+        if ($notUpdated !== []) {
+            $names = $this->libraryRepository->loadNameMap();
+            $notUpdatedSentence = sprintf(
+                ' The statistics of %s could not be updated, so the Media page keeps the figures it had for %s.',
+                ListWords::joined(array_map(static fn(int $id): string => isset($names[$id]) && $names[$id] !== '' ? 'the library ' . LogText::name(Cast::toString($names[$id])) : 'library #' . $id, $notUpdated)),
+                count($notUpdated) === 1 ? 'it' : 'them',
+            );
+        }
         $outcome = new SystemTaskOutcome(
-            sprintf('Updated the statistics of %s, with %s.', $label, CountFormatter::withNoun($fileCount, 'file', 'files')),
-            false,
+            sprintf('Updated the statistics of %s, with %s.', $label, CountFormatter::withNoun($fileCount, 'file', 'files')) . $notUpdatedSentence,
+            $notUpdated !== [],
+            withErrors: $notUpdated !== [],
             count: SystemTaskCount::all($titleCount, 'title', 'titles', 'counted'),
         );
         $message = $outcome->terminalMessage();

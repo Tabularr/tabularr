@@ -1786,6 +1786,20 @@ All notable changes to this project are documented here. The format follows
   information at every step that reports it, as it is in a dry run, and a failure for any other reason
   keeps its level.
 
+- **Library — A step of a library scan whose source could not check every title or file ends with
+  errors.** When Read MediaInfo could not read some files, or Sonarr, Radarr, Lidarr, a media server,
+  or a metadata provider could not be read for some titles or stopped answering, the step's row in the
+  Task Monitor showed the check mark. It now shows the warning sign of a step done with errors, on
+  a plain scan and on a recheck alike.
+- **Tasks — Update Library Statistics keeps a library's figures when it cannot read them.** A read of
+  a library's statistics that failed was saved as if the library held nothing, so the Media page
+  showed its files and titles as zero, and the run ended with the check mark. The library now keeps
+  the figures it had, its step ends with errors, and the run ends with errors and names the library.
+- **Tasks — Sync Title Tags' Record connected tags ends with errors when a media server could not be
+  read.** The first read of a media server since the update that failed waits for the next run, and
+  the step showed the check mark while it waited.
+- **Docs — A task's page in the website's search shows the page's own words.** A result for a task
+  found by one of its search terms, such as OCR, ended its text with those terms.
 - **Tasks — A task's line says what it does when it starts long work.** A line written within a few
   tenths of a second of the line before waited for the next one, so the Task Dashboard kept showing
   the work before, such as "Compacted search indexes." while Optimize Databases vacuumed the main

@@ -86,7 +86,10 @@ class LibraryStatisticsService
                 return Result::successWithArray(['_is_stale' => true], 'No cache yet lib=' . $libraryId, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
 
-            $stats = $this->calculator->computeStats($libraryId);
+            $stats = $this->calculator->computeLibraryStats($libraryId);
+            if ($stats === null) {
+                return Result::databaseFailure('The statistics of library ' . $libraryId . ' could not be read.')->withCategory(LogCategory::forClass(self::class));
+            }
             $this->cache->save($libraryId, $stats)->log($this->resultHandler, __METHOD__);
             return Result::successWithArray($stats, 'Stats computed lib=' . $libraryId, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
@@ -137,19 +140,24 @@ class LibraryStatisticsService
      *
      * @param ?\Closure(): bool $shouldStop Stops between libraries without aggregating partial work.
      * @param ?\Closure(int $completed, int $total, int $libraryId, bool $saved): void $onProgress
-     *        Called after each library is processed when $libraryId is null.
-     *        Receives (completedCount, totalCount, libraryId, saved) so the caller can derive a
-     *        percentage and check off the library that just finished, or say that its
-     *        statistics could not be saved. Not called for a single-library computation.
+     *        Called after each library is processed, the one library of a single-library
+     *        computation included. Receives (completedCount, totalCount, libraryId, saved) so the
+     *        caller can derive a percentage and check off the library that just finished, or say
+     *        that its statistics could not be read or saved, in which case the figures it had
+     *        before are kept.
      *
      * @return array<string, mixed>
      */
     public function computeAndSave(?int $libraryId, ?\Closure $onProgress = null, ?\Closure $shouldStop = null): array
     {
         if ($libraryId !== null) {
-            $stats = $this->calculator->computeStats($libraryId);
-            $this->cache->save($libraryId, $stats)->log($this->resultHandler, __METHOD__);
-            return $stats;
+            $stats = $this->calculator->computeLibraryStats($libraryId);
+            $saved = $stats !== null && $this->cache->save($libraryId, $stats)->log($this->resultHandler, __METHOD__)->isSuccess();
+            if ($onProgress !== null) {
+                $onProgress(1, 1, $libraryId, $saved);
+            }
+
+            return $stats ?? [];
         }
 
         // Warm all individual library caches so getStats(null) aggregates instantly.
@@ -160,8 +168,10 @@ class LibraryStatisticsService
             if ($shouldStop !== null && $shouldStop()) {
                 return [];
             }
-            $libStats = $this->calculator->computeStats($id);
-            $saved = $this->cache->save($id, $libStats)->log($this->resultHandler, __METHOD__)->isSuccess();
+            // A library whose statistics could not be read keeps the figures it had, because
+            // saving what a failed read left would show its files and titles as zero.
+            $libStats = $this->calculator->computeLibraryStats($id);
+            $saved = $libStats !== null && $this->cache->save($id, $libStats)->log($this->resultHandler, __METHOD__)->isSuccess();
             $completed++;
             if ($onProgress !== null) {
                 // The id is the third argument, so a two-parameter callback still works

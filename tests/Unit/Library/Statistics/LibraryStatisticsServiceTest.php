@@ -342,6 +342,31 @@ final class LibraryStatisticsServiceTest extends TestCase
     }
 
     /**
+     * A library whose statistics could not be read is not saved, so the Media page keeps the
+     * figures it had, and its progress says so, because a read that failed answers no rows, and
+     * saving what it left would show the library's video tracks as none. Here the read of the
+     * video tracks fails, because their table is gone, while every other read answers.
+     */
+    public function testComputeAndSaveKeepsTheFiguresOfALibraryWhoseStatisticsCouldNotBeRead(): void
+    {
+        $this->seedOneLibraryWithOneTitle(1);
+        self::assertTrue($this->db->exec('DROP TABLE mediainfo_video_tracks'));
+        $this->cache->expects($this->never())->method('save');
+
+        $saved = [];
+        $this->service()->computeAndSave(null, static function (int $completed, int $total, int $libraryId, bool $wasSaved) use (&$saved): void {
+            $saved[$libraryId] = $wasSaved;
+        });
+        $single = [];
+        $this->service()->computeAndSave(1, static function (int $completed, int $total, int $libraryId, bool $wasSaved) use (&$single): void {
+            $single[$libraryId] = $wasSaved;
+        });
+
+        self::assertSame([1 => false], $saved);
+        self::assertSame([1 => false], $single, 'a run for the one library says so too');
+    }
+
+    /**
      * Warming all libraries returns the aggregate of what it just computed, not the
      * first library's payload. The caller is the system task, and the numbers it reads
      * off this become the run's closing line on the dashboard. "all libraries: N
