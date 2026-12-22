@@ -289,6 +289,7 @@ final class FileMutationClaimTest extends TestCase
         $result = (new FileMutationClaim($this->folderRepo($held, $inWork, null), $this->logger(), 7, $deadline, 1000))
             ->acquireFolder('/tv/Show', static fn(): array => ['/tv/Show/a.mkv', '/tv/Show/b.mkv'], 60);
 
+        self::assertTrue($result->isSuccess());
         self::assertFalse($result->getValue()->isHeld());
         self::assertSame(0, $result->getValue()->waitedSeconds);
     }

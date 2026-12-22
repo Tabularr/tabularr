@@ -91,7 +91,7 @@ final class FfprobeCommandRunner
         );
         // A task's time limit that ended the probe is no fault of the file or of ffprobe.
         if (WorkStops::in($run) !== null) {
-            return $run;
+            return Result::commandFailure('ffprobe did not finish reading: ' . $filePath)->withCause($run);
         }
 
         if ($this->commandRunner->timedOut()) {
