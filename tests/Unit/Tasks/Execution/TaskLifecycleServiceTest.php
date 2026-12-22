@@ -650,7 +650,16 @@ final class TaskLifecycleServiceTest extends TestCase
             $probe->holdsAGroup($records);
             PHP);
         $command = '"' . PHP_BINARY . '" "' . $worker . '" "' . dirname(__DIR__, 4) . '" "' . $directory . '"';
-        self::assertTrue(\App\Tasks\Execution\TaskWorkerLauncher::spawnOnWindows($command, $directory . '/worker.log', [])->isSuccess());
+        // The spawn writes its script under the data root's runtime folder.
+        putenv(\App\Config\AppDataRoot::ENV_VAR . '=' . $directory . '/data');
+        \App\Config\AppDataRoot::resetForTests();
+        try {
+            $spawned = \App\Tasks\Execution\TaskWorkerLauncher::spawnOnWindows($command, $directory . '/worker.log', []);
+        } finally {
+            putenv(\App\Config\AppDataRoot::ENV_VAR);
+            \App\Config\AppDataRoot::resetForTests();
+        }
+        self::assertTrue($spawned->isSuccess(), $spawned->getMessage());
         $pid = 0;
         for ($attempt = 0; $attempt < 300 && $pid === 0; $attempt++) {
             usleep(100_000);

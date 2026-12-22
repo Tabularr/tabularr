@@ -47,6 +47,15 @@ final class WindowsConsoleStop
     /** The helper's path under the program folder. */
     public const string HELPER = 'bin/windows/console-stop.php';
 
+    /** The handler {@see onStop()} set, or null while this process takes no stop. */
+    private static ?Closure $handler = null;
+
+    /** How many {@see quietly()} calls run now, one inside another. */
+    private static int $quiet = 0;
+
+    /** The stop that came while {@see quietly()} ran, as whether it was a Ctrl+C, or null. */
+    private static ?bool $waiting = null;
+
     private function __construct() {}
 
     /**
@@ -72,14 +81,53 @@ final class WindowsConsoleStop
         if (!self::takesStops()) {
             return false;
         }
+        self::$handler = $handler;
         try {
-            return sapi_windows_set_ctrl_handler(static function (int $event) use ($handler): void {
-                $handler($event !== self::CTRL_BREAK_EVENT);
+            return sapi_windows_set_ctrl_handler(static function (int $event): void {
+                self::take($event !== self::CTRL_BREAK_EVENT);
             });
             // @phpstan-ignore catch.swallowedException
         } catch (\Throwable) {
             // PHP refuses a handler outside its main thread, so the process keeps Windows' own handling.
             return false;
+        }
+    }
+
+    /**
+     * Runs `$work` with a stop waiting until the work is done, as `RunStopWrites::quietly()` keeps
+     * the stop signals waiting on Linux, so the handler never runs in the middle of a write it
+     * would otherwise lose. A stop that came meanwhile runs the handler once the outermost call ends.
+     *
+     * @template T
+     * @param Closure(): T $work
+     * @return T
+     */
+    public static function quietly(Closure $work): mixed
+    {
+        self::$quiet++;
+        try {
+            return $work();
+        } finally {
+            self::$quiet--;
+            if (self::$quiet === 0 && self::$waiting !== null) {
+                $ctrlC = self::$waiting;
+                self::$waiting = null;
+                self::take($ctrlC);
+            }
+        }
+    }
+
+    /** Runs the handler for a stop, or keeps the stop for later while {@see quietly()} runs. */
+    private static function take(bool $ctrlC): void
+    {
+        if (self::$quiet > 0) {
+            self::$waiting ??= $ctrlC;
+
+            return;
+        }
+        $handler = self::$handler;
+        if ($handler !== null) {
+            $handler($ctrlC);
         }
     }
 
@@ -90,6 +138,8 @@ final class WindowsConsoleStop
      */
     public static function stopTaking(): void
     {
+        self::$handler = null;
+        self::$waiting = null;
         if (!self::takesStops()) {
             return;
         }

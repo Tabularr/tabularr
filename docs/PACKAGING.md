@@ -605,10 +605,10 @@ Mac.
 | What | How |
 |---|---|
 | The commit it builds | the one the run starts on: the branch picked under Run workflow, or a pushed release tag `v*`. A release's commit is on GitHub before its build there |
-| What it may write | `id-token` and `attestations`, for the attestation, and nothing else. It holds no secret: the provider keys and the signing identity never reach it |
+| What it may write | `id-token` and `attestations`, for the attestation, in its `attest` job alone, which runs no command and no code of the build, only `actions/download-artifact` and `actions/attest-build-provenance`. The two build jobs only read, so no build step, third-party build script, or source it downloads can ask for the run's token. It holds no secret: the provider keys and the signing identity never reach it |
 | The checks on the runner | `deploy/macos/check-runtime.php`, which the build runs, then `.github/ci/runtime-checks.sh` on each runtime: the six build gates a runtime runs alone, the Mercure hub that `bin/render-caddyfile.php` renders and `frankenphp validate` reads, and `tools/runtime-reach.php`. The window's own `cargo test` runs too, and each file's lowest macOS is read |
 | What it uploads | two artifacts, `linux-aarch64` and `macos`, each with its check logs, kept 5 days |
-| The attestation | `actions/attest-build-provenance` signs every runtime, sources tar, window, and launcher with the run's identity through Sigstore |
+| The attestation | the `attest` job downloads the artifact of each build job that passed, and `actions/attest-build-provenance` signs every runtime, sources tar, window, and launcher in it with the run's identity through Sigstore. A build job that failed still uploads its logs, and nothing it made is attested |
 
 Nothing a run made is used before its attestation is checked on the build rig, as a re-pin checks
 upstream's asset: fetch the bundle from
