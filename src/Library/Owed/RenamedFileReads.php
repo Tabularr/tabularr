@@ -16,6 +16,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Library\Files\DeleteReason;
 
@@ -133,21 +134,24 @@ class RenamedFileReads
 
     /**
      * The series of those among these files that a rename gave their path, whether or not a media
-     * server has listed them since.
+     * server has listed them since. A rename from before any read that can still be owed is left out,
+     * because a large library holds a renamed file in many of its series, and the first read of a
+     * server that was just added would judge each of them again for nothing.
      *
      * @param list<int> $mediaFileIds
      * @return Result<list<int>>
      */
     public function titlesOf(array $mediaFileIds): Result
     {
+        $since = DbClock::fromTimestamp(time() - (SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS + 1) * 86_400);
         $titles = [];
         foreach (array_chunk(array_values(array_unique($mediaFileIds)), self::FILES_PER_READ) as $chunk) {
             $ids = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             $rows = $this->runner->fetchAll(
                 /* sql-identifier: the IN list is bound placeholders, and madeByARename() is literal SQL over literal aliases */
                 'SELECT DISTINCT mi.media_title_id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id
-                  WHERE mf.id IN (' . $ids->sql . ') AND mf.deleted_at IS NULL AND ' . self::madeByARename(),
-                $ids->bindings + self::renameBindings(),
+                  WHERE mf.id IN (' . $ids->sql . ') AND mf.deleted_at IS NULL AND mf.created_at >= :since AND ' . self::madeByARename(),
+                $ids->bindings + self::renameBindings() + [':since' => [$since, SQLITE3_TEXT]],
                 'series of renamed files',
                 LogCategory::forClass(self::class),
             );

@@ -223,6 +223,24 @@ final class MediaServerOwedReadsTest extends TestCase
         yield 'Sonarr, found by a scan' => [false];
     }
 
+    /** A file renamed long before a server was added is one the server never listed, so its series is not judged again and no page is told. */
+    public function testARenameFromLongAgoTellsNoPage(): void
+    {
+        $this->seedTitleChain(10, '/m/Shows/Ten', '/m/Shows/Ten/Old.mkv');
+        $this->guard = $this->createMock(\App\Library\EpisodeGuard\EpisodeGuard::class);
+        $this->guard->expects(self::never())->method('check');
+        $service = $this->service();
+        $file = $this->rename('Old.mkv', 'New.mkv');
+        self::assertTrue($this->connection->exec("UPDATE media_files SET created_at = '2026-01-01 00:00:00' WHERE id = {$file}"));
+        self::assertTrue($this->connection->exec("UPDATE media_files SET deleted_at = '2026-01-01 00:00:00' WHERE filename = 'Old.mkv'"));
+
+        $service->recordMisses([$file], [MediaServerService::from('plex')], false);
+        self::assertSame([], $this->updatingOn());
+        $this->makeEveryRowDue();
+        $service->settle($service->due(), self::READ);
+        self::assertSame([], $this->published);
+    }
+
     /** A server that gives no answer, or that no timed read can confirm, holds back no count, and neither does a file that is new. */
     public function testAServerThatCannotBeReadAndANewFileHoldBackNoCount(): void
     {
