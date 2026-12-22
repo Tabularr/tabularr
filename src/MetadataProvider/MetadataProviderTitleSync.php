@@ -1535,7 +1535,7 @@ class MetadataProviderTitleSync
     {
         $this->logger->info(sprintf(
             '%s listed too many %s changes on %s to read them all. The day has not ended, so the first refresh after it ends, at midnight UTC, finds the %s that changed. %s',
-            $context->connection->name,
+            LogText::name($context->connection->name),
             $kind->value,
             DateFormatter::storedDay($day),
             $kind === MediaKind::Series ? 'series' : 'movies',
