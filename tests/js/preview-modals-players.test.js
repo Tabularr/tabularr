@@ -129,6 +129,30 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+describe('the size of the player window', () => {
+    it('lets a video player window grow to its picture and follows the browser window until it closes', async () => {
+        answer(VIDEO_INFO);
+        const listens = vi.spyOn(window, 'addEventListener');
+
+        openPreviewModal(5, 'mkv', 'Film.mkv');
+        await mountedPlayer();
+
+        expect(document.querySelector('.preview-modal-dialog')?.classList.contains('preview-modal-dialog--video')).toBe(true);
+        expect(listens.mock.calls.some(([type]) => type === 'resize')).toBe(true);
+    });
+
+    it('keeps the audio player window at its own size', async () => {
+        answer(DTS_INFO);
+
+        openPreviewModal(5, 'dts', 'Track.dts');
+
+        await vi.waitFor(() => expect(convertAudioInto).toHaveBeenCalled());
+        const dialog = document.querySelector('.preview-modal-dialog');
+        expect(dialog?.classList.contains('preview-modal-dialog--video')).toBe(false);
+        expect(dialog?.classList.contains('modal-size--md')).toBe(true);
+    });
+});
+
 describe('the Staged Files player', () => {
     it('reads embedded subtitles and converts through the staged output, never a library row', async () => {
         answer(VIDEO_INFO);

@@ -1,0 +1,105 @@
+/**
+ * Tests for player-window-fit.js: the video player's window grows with the browser window to the
+ * largest size at which the whole picture fits, at the picture's own shape, and follows the
+ * browser window when it is resized.
+ *
+ * Mirrors: web/assets/js/app/player-window-fit.js
+ */
+
+import {afterEach, describe, expect, it} from 'vitest';
+import {fitViewerToPicture, pictureSize} from 'app/player-window-fit';
+
+/** The header and the track bar above the picture, and the window's borders, in pixels. */
+const CHROME = {chromeWidth: 2, chromeHeight: 90};
+
+describe('pictureSize', () => {
+    it.each([
+        // A window of 3840 by 2160 gives a 16:9 picture far more than the old 1200 px.
+        [3840, 2160, 16 / 9, 3372, 1896],
+        [1920, 1080, 16 / 9, 1606, 903],
+        [1280, 800, 16 / 9, 1148, 645],
+        // A wide film is as wide as the window lets it be, and its height follows.
+        [3840, 2160, 2.39, 3530, 1476],
+        [1280, 800, 2.39, 1175, 491],
+        // A 4:3 picture is as tall as the window lets it be.
+        [3840, 2160, 4 / 3, 2529, 1896],
+        [1280, 800, 4 / 3, 861, 645],
+    ])('fits a picture in a window of %i by %i at shape %f', (windowWidth, windowHeight, aspect, width, height) => {
+        const size = pictureSize({windowWidth, windowHeight, aspect, ...CHROME});
+
+        expect(size).toEqual({width, height});
+        expect(size.width + CHROME.chromeWidth).toBeLessThanOrEqual(windowWidth * 0.92);
+        expect(size.height + CHROME.chromeHeight).toBeLessThanOrEqual(windowHeight * 0.92);
+    });
+
+    it('draws a picture of no known shape at 16:9', () => {
+        expect(pictureSize({windowWidth: 1920, windowHeight: 1080, aspect: 0, ...CHROME}))
+            .toEqual(pictureSize({windowWidth: 1920, windowHeight: 1080, aspect: 16 / 9, ...CHROME}));
+    });
+});
+
+describe('fitViewerToPicture', () => {
+    /** @type {() => void} */
+    let stop = () => {};
+
+    afterEach(() => {
+        stop();
+        document.body.innerHTML = '';
+    });
+
+    /**
+     * A preview window whose header and bar take 90 px above a host of the given size, as a browser
+     * lays it out, which jsdom does not.
+     */
+    function viewer() {
+        const dialog = document.createElement('div');
+        const body = document.createElement('div');
+        body.innerHTML = '<div class="preview-shaka-host"><video></video></div>';
+        dialog.appendChild(body);
+        document.body.appendChild(dialog);
+        const host = /** @type {HTMLElement} */ (body.querySelector('.preview-shaka-host'));
+        const video = /** @type {HTMLVideoElement} */ (body.querySelector('video'));
+        const px = (value) => Number.parseFloat(value || '0');
+        Object.defineProperty(host, 'clientWidth', {get: () => px(dialog.style.getPropertyValue('--viewer-width')) - 2 || 1200});
+        Object.defineProperty(host, 'offsetHeight', {get: () => px(dialog.style.getPropertyValue('--viewer-picture-height')) || 675});
+        Object.defineProperty(dialog, 'offsetWidth', {get: () => host.clientWidth + 2});
+        Object.defineProperty(dialog, 'offsetHeight', {get: () => host.offsetHeight + 90});
+
+        return {dialog, body, video};
+    }
+
+    function resizeWindow(width, height) {
+        Object.defineProperty(window, 'innerWidth', {configurable: true, value: width});
+        Object.defineProperty(window, 'innerHeight', {configurable: true, value: height});
+        window.dispatchEvent(new Event('resize'));
+    }
+
+    it('sizes the window to the picture and follows the browser window and the picture', () => {
+        resizeWindow(3840, 2160);
+        const {dialog, body, video} = viewer();
+
+        stop = fitViewerToPicture(dialog, body);
+
+        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('3374px');
+        expect(dialog.style.getPropertyValue('--viewer-picture-height')).toBe('1896px');
+
+        Object.defineProperty(video, 'videoWidth', {configurable: true, value: 1920});
+        Object.defineProperty(video, 'videoHeight', {configurable: true, value: 1440});
+        video.dispatchEvent(new Event('loadedmetadata'));
+        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('2531px');
+
+        resizeWindow(1280, 800);
+        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('863px');
+        expect(dialog.style.getPropertyValue('--viewer-picture-height')).toBe('645px');
+    });
+
+    it('stops following the browser window once the preview closes', () => {
+        resizeWindow(1920, 1080);
+        const {dialog, body} = viewer();
+        fitViewerToPicture(dialog, body)();
+
+        resizeWindow(3840, 2160);
+
+        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('1608px');
+    });
+});

@@ -1,3 +1,4 @@
+import {fitViewerToPicture} from "app/player-window-fit";
 import {previewTrackLabel} from "app/track-label";
 import {requestJson} from "app/json-request";
 import {format} from "app/byte-formatter";
@@ -99,11 +100,17 @@ function isPreviewableExtension(fileExtension) {
 /**
  * Shrinks the preview dialog around the audio player.
  *
- * The default viewer geometry of 92vw up to 1200 px is sized for a video frame. An audio
- * player has a fixed natural width, and a dialog stretched past it reads as a card floating
- * inside a second, larger box, so audio takes the shell's medium size, 640 px.
+ * The default viewer geometry is 92vw up to 1200 px. An audio player has a fixed natural width,
+ * and a dialog stretched past it reads as a card floating inside a second, larger box, so audio
+ * takes the shell's medium size, 640 px.
  */
 const AUDIO_DIALOG_CLASS = "modal-size--md";
+
+/**
+ * Lets the video player's window take the size its picture fits the browser window at, which
+ * {@link fitViewerToPicture} sets, in place of the viewer's 1200 px.
+ */
+const VIDEO_DIALOG_CLASS = "preview-modal-dialog--video";
 const BITMAP_SUBTITLE_MODE_STORAGE_KEY = "mediaUi.bitmapSubtitleMode";
 const BITMAP_SUBTITLE_MODE_JS = "js";
 const BITMAP_SUBTITLE_MODE_BURN_PREVIEW = "burn_preview";
@@ -115,6 +122,8 @@ let activePreviewSessionAbort = null;
 let activePreviewPlayer = null;
 /** @type {import("app/escape-layers").EscapeLayer|null} */
 let previewEscapeLayer = null;
+/** What stops the video player's window following the browser window, while a video is open. */
+let stopViewerFit = () => {};
 /** @type {import("app/escape-layers").EscapeLayer|null} */
 let cliViewerEscapeLayer = null;
 
@@ -141,6 +150,8 @@ function closePreviewModal() {
 
     previewEscapeLayer?.release();
     previewEscapeLayer = null;
+    stopViewerFit();
+    stopViewerFit = () => {};
 
     // Destroying the player stops its stream and its HLS sessions, rather than dropping them
     // mid-transfer.
@@ -313,7 +324,8 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
     // Where playback starts, in seconds. Staged Files uses it for a part's last 30 seconds.
     const _startSeconds = Math.max(0, Number(urlConfig?.startSeconds ?? 0) || 0);
 
-    const {body} = buildPreviewShell(filename);
+    const {overlay, body} = buildPreviewShell(filename, VIDEO_DIALOG_CLASS);
+    stopViewerFit = fitViewerToPicture(/** @type {HTMLElement} */ (overlay.querySelector(".preview-modal-dialog")), body);
     body.innerHTML = loadingStateHtml("Loading player…", {fill: true});
 
     // shaka and JASSUB are fetched on first open rather than on every page load, so this is
