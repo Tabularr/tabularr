@@ -86,7 +86,8 @@ lists their URLs, each only when its file exists.
 ## Embedded subtitle endpoint
 
 `GET /ui/files/{mediaFileId}/embedded-subtitle?track=N&format=…` streams one subtitle track
-of a library file through ffmpeg, mapped as `0:s:N`. It starts a process, so it takes the
+of a library file through ffmpeg, mapped as `0:s:N`, with the command `EmbeddedSubtitleReader`
+builds, because every read of a subtitle track inside a video goes through it. It starts a process, so it takes the
 page's token in its query as `_csrf`, and `app/preview-modals` adds it to every track address.
 
 | `format` | Output | Reader |

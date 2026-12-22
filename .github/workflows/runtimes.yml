@@ -1,7 +1,8 @@
 # Builds the two runtimes and the window that no machine of the maintainer's builds: the Linux aarch64
 # runtime on GitHub's arm64 runner, and the macOS runtime and the desktop window on GitHub's Apple
-# silicon runner, from the commit the run starts on. Each job then runs the checks that need no
-# signature on what it built, keeps their log, attests every file it built, and uploads them.
+# silicon runner, from the commit the run starts on. Each build job then runs the checks that need
+# no signature on what it built, keeps their log, and uploads them, and the attest job downloads
+# the files of each build that passed and attests them.
 #
 # The maintainer starts it with the Run workflow button, or by pushing a release tag. It holds no
 # secret: the Mac app is assembled, signed, and notarized on the maintainer's build rig, and the
@@ -14,12 +15,13 @@ on:
   push:
     tags: ['v*']
 
-# The attestation signs each file with the run's own identity, which needs the OpenID token, and
-# stores the result with the repository. Nothing else is written.
+# The build jobs only read. The attestation signs each file with the run's own identity, which
+# needs the OpenID token, and stores the result with the repository, so only the attest job, which
+# runs no code of the build, may ask for the token and write an attestation. A build step, a
+# third-party build script, or a source it downloads therefore cannot attest a file of its own
+# choosing as this workflow's.
 permissions:
   contents: read
-  id-token: write
-  attestations: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -36,12 +38,6 @@ jobs:
           persist-credentials: false
       - name: Build and check
         run: bash .github/ci/runtime-build.sh linux-aarch64 "$RUNNER_TEMP/out"
-      - name: Attest
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            ${{ runner.temp }}/out/frankenphp-linux-aarch64
-            ${{ runner.temp }}/out/frankenphp-linux-aarch64-sources.tar
       - name: Upload
         if: ${{ success() || failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -64,14 +60,6 @@ jobs:
         run: bash .github/ci/runtime-build.sh macos-window "$RUNNER_TEMP/out"
       - name: Build and check the runtime
         run: bash .github/ci/runtime-build.sh macos-runtime "$RUNNER_TEMP/out"
-      - name: Attest
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            ${{ runner.temp }}/out/frankenphp-mac-arm64
-            ${{ runner.temp }}/out/frankenphp-mac-arm64-sources.tar
-            ${{ runner.temp }}/out/TabularrShell
-            ${{ runner.temp }}/out/launcher/Tabularr
       - name: Upload
         if: ${{ success() || failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -81,3 +69,45 @@ jobs:
           retention-days: 5
           compression-level: 0
           if-no-files-found: error
+
+  # A build that failed still uploads its logs, and what it built is not attested, so each part is
+  # downloaded and attested only when its own job passed.
+  attest:
+    name: Attest what each build made
+    needs: [linux-aarch64, macos]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download the Linux aarch64 runtime
+        if: ${{ needs.linux-aarch64.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-aarch64
+          path: ${{ runner.temp }}/linux-aarch64
+      - name: Attest the Linux aarch64 runtime
+        if: ${{ needs.linux-aarch64.result == 'success' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/linux-aarch64/frankenphp-linux-aarch64
+            ${{ runner.temp }}/linux-aarch64/frankenphp-linux-aarch64-sources.tar
+      - name: Download the macOS runtime and window
+        if: ${{ needs.macos.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos
+          path: ${{ runner.temp }}/macos
+      - name: Attest the macOS runtime and window
+        if: ${{ needs.macos.result == 'success' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/macos/frankenphp-mac-arm64
+            ${{ runner.temp }}/macos/frankenphp-mac-arm64-sources.tar
+            ${{ runner.temp }}/macos/TabularrShell
+            ${{ runner.temp }}/macos/launcher/Tabularr

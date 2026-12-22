@@ -14,7 +14,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * The workflows on GitHub run a stranger's code, so each one reads, holds no secret, and runs only
  * what a full commit hash or a digest names. The build of the runtimes runs only the maintainer's
  * own commits, by its button or a release tag, and may write nothing but the attestation of what it
- * built. The sign-off check runs on real git.
+ * built, which a job of its own writes, so no build step can ask for the token that signs it. The
+ * sign-off check runs on real git.
  */
 final class GithubChecksTest extends TestCase
 {
@@ -27,6 +28,18 @@ final class GithubChecksTest extends TestCase
      * request never starts one.
      */
     private const array BUILDS = ['runtimes.yml'];
+
+    /**
+     * The job of a build that attests what the other jobs built. It alone may ask for the run's
+     * OpenID token and write an attestation, and it runs no code of the build.
+     */
+    private const string ATTEST_JOB = 'attest';
+
+    /** The permissions of the attest job, and of no other job. */
+    private const array ATTEST_PERMISSIONS = ['contents' => 'read', 'id-token' => 'write', 'attestations' => 'write'];
+
+    /** The actions the attest job runs, and nothing else. */
+    private const array ATTEST_ACTIONS = ['actions/download-artifact', 'actions/attest-build-provenance'];
 
     /** How many days a build keeps what it uploads. The build rig takes the files the same day. */
     private const int MOST_RETENTION_DAYS = 7;
@@ -71,13 +84,14 @@ final class GithubChecksTest extends TestCase
     #[DataProvider('workflowProvider')]
     public function testAWorkflowReadsAndHoldsNoSecret(string $text, array $workflow): void
     {
-        $permissions = self::isBuild($workflow)
-            ? ['contents' => 'read', 'id-token' => 'write', 'attestations' => 'write']
-            : ['contents' => 'read'];
-        self::assertSame($permissions, $workflow['permissions'] ?? null);
+        self::assertSame(['contents' => 'read'], $workflow['permissions'] ?? null, 'Every build step could ask for the token that signs an attestation.');
         self::assertDoesNotMatchRegularExpression('/\bsecrets\b|github\.token|GITHUB_TOKEN/', preg_replace('/^\s*#.*$/m', '', $text) ?? '');
         foreach (self::jobs($workflow) as $name => $job) {
-            self::assertArrayNotHasKey('permissions', $job, "$name takes the workflow's permissions.");
+            if (self::isBuild($workflow) && $name === self::ATTEST_JOB) {
+                self::assertSame(self::ATTEST_PERMISSIONS, $job['permissions'] ?? null, 'The attest job asks for the token and writes the attestation.');
+            } else {
+                self::assertArrayNotHasKey('permissions', $job, "$name takes the workflow's permissions.");
+            }
             self::assertArrayNotHasKey('environment', $job);
             self::assertArrayHasKey('timeout-minutes', $job, "$name must end by itself.");
             $runner = $job['runs-on'] ?? null;
@@ -91,7 +105,9 @@ final class GithubChecksTest extends TestCase
     public function testEveryActionIsPinnedAndNoCheckoutKeepsTheToken(string $text, array $workflow): void
     {
         $checkouts = 0;
+        $running = 0;
         foreach (self::jobs($workflow) as $job) {
+            $running += array_filter(self::steps($job), static fn(array $step): bool => isset($step['run'])) === [] ? 0 : 1;
             foreach (self::steps($job) as $step) {
                 if (!isset($step['uses'])) {
                     continue;
@@ -106,7 +122,33 @@ final class GithubChecksTest extends TestCase
                 }
             }
         }
-        self::assertSame(count(self::jobs($workflow)), $checkouts);
+        self::assertSame($running, $checkouts, 'Every job that runs a command checks the commit out, and only such a job.');
+    }
+
+    /**
+     * The attest job runs no command and checks nothing out, only the pinned actions that download
+     * what the builds uploaded and attest it, so nothing of the build runs where the token is, and
+     * it waits for every build job.
+     */
+    public function testOnlyAJobThatRunsNoCodeOfTheBuildMayAskForTheSigningToken(): void
+    {
+        foreach (array_filter(self::workflowProvider(), static fn(array $found): bool => self::isBuild($found[1])) as $name => [, $workflow]) {
+            $jobs = self::jobs($workflow);
+            self::assertArrayHasKey(self::ATTEST_JOB, $jobs, "$name attests in a job of its own.");
+            $attest = $jobs[self::ATTEST_JOB];
+            $builds = array_values(array_diff(array_keys($jobs), [self::ATTEST_JOB]));
+            self::assertSame($builds, $attest['needs'] ?? null, "$name attests once every build job has ended.");
+            foreach (self::steps($attest) as $step) {
+                self::assertArrayNotHasKey('run', $step, "$name runs a command where the token is.");
+                self::assertIsString($step['uses'] ?? null);
+                self::assertContains(explode('@', $step['uses'])[0], self::ATTEST_ACTIONS, "$name runs another action where the token is.");
+            }
+            foreach ($builds as $build) {
+                foreach (self::steps($jobs[$build]) as $step) {
+                    self::assertStringStartsNotWith('actions/attest-build-provenance@', is_string($step['uses'] ?? null) ? $step['uses'] : '', "$name $build attests in the job that built.");
+                }
+            }
+        }
     }
 
     /**
@@ -127,40 +169,59 @@ final class GithubChecksTest extends TestCase
     }
 
     /**
-     * A build attests every file the build rig takes from it before it uploads them, and keeps
-     * the upload a few days, because the rig refuses a file its attestation does not name.
+     * Each build job uploads what it built and keeps the upload a few days, and the attest job
+     * downloads each job's upload and attests every file the build rig takes from it, only when
+     * that job passed, because the rig refuses a file its attestation does not name, and a failed
+     * build still uploads its logs.
      */
     public function testABuildAttestsWhatItUploadsAndKeepsItAFewDays(): void
     {
         $builds = array_filter(self::workflowProvider(), static fn(array $found): bool => self::isBuild($found[1]));
         self::assertSame(self::BUILDS, array_keys($builds));
         foreach ($builds as $name => [, $workflow]) {
-            foreach (self::jobs($workflow) as $jobName => $job) {
-                $attested = null;
-                $uploaded = null;
+            $jobs = self::jobs($workflow);
+            $uploads = [];
+            foreach ($jobs as $jobName => $job) {
+                if ($jobName === self::ATTEST_JOB) {
+                    continue;
+                }
                 foreach (self::steps($job) as $step) {
                     $uses = is_string($step['uses'] ?? null) ? $step['uses'] : '';
                     $with = is_array($step['with'] ?? null) ? $step['with'] : [];
-                    if (str_starts_with($uses, 'actions/attest-build-provenance@')) {
-                        self::assertNull($uploaded, "$name $jobName attests before it uploads.");
-                        self::assertIsString($with['subject-path'] ?? null);
-                        $attested = array_values(array_filter(array_map('trim', explode("\n", $with['subject-path']))));
-                    }
                     if (str_starts_with($uses, 'actions/upload-artifact@')) {
                         self::assertIsInt($with['retention-days'] ?? null, "$name $jobName names how long it keeps its upload.");
                         self::assertGreaterThan(0, $with['retention-days']);
                         self::assertLessThanOrEqual(self::MOST_RETENTION_DAYS, $with['retention-days']);
-                        self::assertIsString($with['path'] ?? null);
-                        $uploaded = rtrim($with['path'], '/') . '/';
+                        self::assertIsString($with['name'] ?? null);
+                        $uploads[$with['name']] = $jobName;
                     }
                 }
-                self::assertNotNull($attested, "$name $jobName attests what it built.");
-                self::assertNotSame([], $attested);
-                self::assertNotNull($uploaded, "$name $jobName uploads what it built.");
-                foreach ($attested as $subject) {
-                    self::assertStringStartsWith($uploaded, $subject, "$name $jobName uploads every file it attests.");
+                self::assertContains($jobName, $uploads, "$name $jobName uploads what it built.");
+            }
+
+            $downloaded = [];
+            $attested = [];
+            foreach (self::steps($jobs[self::ATTEST_JOB] ?? []) as $step) {
+                $uses = is_string($step['uses'] ?? null) ? $step['uses'] : '';
+                $with = is_array($step['with'] ?? null) ? $step['with'] : [];
+                if (str_starts_with($uses, 'actions/download-artifact@')) {
+                    self::assertIsString($with['name'] ?? null);
+                    self::assertIsString($with['path'] ?? null);
+                    self::assertArrayHasKey($with['name'], $uploads, "$name downloads an artifact no build job uploads.");
+                    self::assertSame("\${{ needs.{$uploads[$with['name']]}.result == 'success' }}", $step['if'] ?? null, "$name downloads what a failed build made.");
+                    $downloaded[rtrim($with['path'], '/') . '/'] = $with['name'];
+                }
+                if (str_starts_with($uses, 'actions/attest-build-provenance@')) {
+                    self::assertIsString($with['subject-path'] ?? null);
+                    foreach (array_filter(array_map('trim', explode("\n", $with['subject-path']))) as $subject) {
+                        $from = array_values(array_filter(array_keys($downloaded), static fn(string $path): bool => str_starts_with($subject, $path)));
+                        self::assertCount(1, $from, "$name attests $subject, which it did not download.");
+                        self::assertSame("\${{ needs.{$uploads[$downloaded[$from[0]]]}.result == 'success' }}", $step['if'] ?? null, "$name attests what a failed build made.");
+                        $attested[$downloaded[$from[0]]] = true;
+                    }
                 }
             }
+            self::assertSame(array_keys($uploads), array_keys($attested), "$name attests what every build job uploads.");
             $concurrency = $workflow['concurrency'] ?? null;
             self::assertIsArray($concurrency);
             self::assertFalse($concurrency['cancel-in-progress'] ?? null, 'A second press never cancels a build halfway.');

@@ -17,6 +17,8 @@ final class MediaFileWindow
 
     private int $start = 0;
 
+    private int $bytesRead = 0;
+
     /**
      * @param resource $handle
      * @param positive-int $readAheadBytes
@@ -48,7 +50,14 @@ final class MediaFileWindow
         }
         $this->bytes = $data;
         $this->start = $position;
+        $this->bytesRead += strlen($data);
 
         return substr($data, 0, $length);
+    }
+
+    /** How many bytes the reads from the file brought in so far, the read-ahead included. */
+    public function bytesRead(): int
+    {
+        return $this->bytesRead;
     }
 }

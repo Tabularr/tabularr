@@ -111,6 +111,19 @@ final class SubtitleTrackTextTest extends TestCase
         self::assertSame(self::SRT, $this->read('/tv/.tmp/copy.mkv', 2, start: self::FAR, onFileClock: true));
     }
 
+    /** It holds no runner and no tool of its own, so every read of a track goes through the reader. */
+    public function testEveryReadGoesThroughTheReader(): void
+    {
+        $types = array_map(
+            static fn(\ReflectionParameter $parameter): string => (string) $parameter->getType(),
+            (new \ReflectionMethod(\App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText::class, '__construct'))->getParameters(),
+        );
+
+        self::assertContains(\App\MediaProcessing\Subtitles\Extraction\EmbeddedSubtitleReader::class, $types);
+        self::assertNotContains(\App\Core\Process\CommandRunner::class, $types);
+        self::assertNotContains(\App\Core\Process\ToolPathResolver::class, $types);
+    }
+
     public function testATrackTheVideoDoesNotHoldIsAFailure(): void
     {
         self::assertTrue($this->reader()->read('/tv/.tmp/copy.mkv', 7, 'srt')->isFailure());

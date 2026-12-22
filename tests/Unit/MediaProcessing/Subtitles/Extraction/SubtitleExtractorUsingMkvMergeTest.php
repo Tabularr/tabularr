@@ -20,11 +20,14 @@ use PHPUnit\Framework\Constraint\Callback;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\ToolPaths;
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 #[AllowMockObjectsWithoutExpectations]
 final class SubtitleExtractorUsingMkvMergeTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     /** @var ResultHandler&Stub */
     private ResultHandler $resultHandler;
 
@@ -45,7 +48,7 @@ final class SubtitleExtractorUsingMkvMergeTest extends TestCase
             $this->resultHandler,
             $this->subtitleHelper,
             $this->execCommand,
-            ToolPaths::offPath(),
+            EmbeddedSubtitleReaderFactory::with($this->execCommand),
         );
     }
 
@@ -373,6 +376,24 @@ final class SubtitleExtractorUsingMkvMergeTest extends TestCase
             ->willReturn(Result::success());
 
         $this->assertTrue($this->extractor->extractSubtitles($taskRunFile, new SubtitleTrackCollection([$this->createTrack(2, 'S_TEXT/UTF8', '/tmp/film_track2.srt')]))->isSuccess());
+    }
+
+    /**
+     * The track is read through the reader, which takes it by the MKV's index, so mkvextract never
+     * runs and the file is what mkvextract wrote on the lab guest.
+     */
+    public function testAnMkvTrackIsReadThroughTheReaderByItsIndex(): void
+    {
+        $fixtures = __DIR__ . '/../../../../Fixtures/EmbeddedSubtitles/';
+        $file = $this->createTemporaryDirectory('reader') . '/track2.sup';
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn($fixtures . 'fixture.mkv');
+        $this->execCommand->expects($this->never())->method('run');
+
+        $result = $this->extractor->extractSubtitles($taskRunFile, new SubtitleTrackCollection([$this->createTrack(2, 'S_HDMV/PGS', $file)]));
+
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
+        $this->assertSame(file_get_contents($fixtures . 't2.sup'), file_get_contents($file));
     }
 
     private function createTrack(int $id, string $codecId, string $subtitlePath, string $language = ''): SubtitleTrack
