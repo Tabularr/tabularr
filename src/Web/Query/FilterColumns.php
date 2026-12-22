@@ -7,6 +7,7 @@ namespace App\Web\Query;
 use App\Core\Database\SqlFragment;
 use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MediaServer\Support\MediaServerWinningRow;
+use App\MediaTable\Fields\IdConflictFields;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaFieldColumns;
 use App\MediaTable\Fields\ProviderEpisodeMapFields;
@@ -89,6 +90,10 @@ final class FilterColumns
     {
         $column = MediaColumnReferenceCatalog::physicalColumn($source, $field);
         $safeColumn = preg_replace('/[^a-z0-9_]/', '', strtolower($column)) ?? $column;
+        if (IdConflictFields::holds($source, $field)) {
+            // ID Conflict reads its table beside the row `$alias` names.
+            return IdConflictFields::columnSql($alias, $source);
+        }
         if (ProviderEpisodeMapFields::holds($source, $field)) {
             // A field of the episode map's row reads that row of the provider row `$alias` names.
             return MediaColumnReferenceCatalog::fieldValueSql($source, $field, ProviderEpisodeMapFields::columnSql($alias, $safeColumn));

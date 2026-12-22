@@ -47,7 +47,11 @@ merge took from the provider itself.
 | 6 | Another scheme's ID from the NFO file, converted by the provider | `converted_id` |
 | 7 | The matcher, by the folder's name and year | `search` |
 
-- Two sources naming different provider IDs keep the first and set `id_conflict`.
+- Two sources naming different provider IDs keep the first and mark an ID conflict for the provider
+  row, a row of `media_title_id_conflicts` for the title and the row's connection, which
+  `TitleIdConflicts` reads and writes. The NFO file's ID conflict is a row of the same table, whose
+  connection is 0, so the table holds Tabularr's comparison of the sources and the provider row and
+  `nfo_titles` keep what their source gave.
 - `match_external_id` keeps the ID a conversion rested on, so an unchanged ID is not converted
   again.
 - TMDB converts a TVDB ID for a series alone, and an IMDb ID for both kinds.
@@ -93,7 +97,7 @@ path reads its NFO files, and only for a title that no source's ID and no folder
   Title group's ID Conflict in the media table.
 - The folder's token is asked first and the file's IDs after it, so a token the provider holds nothing
   under still leads on to the file. An ID both name is the folder's, whose record gives the title its IDs.
-- Where the two differ in the kind the folder's anchor stands on, its row carries `id_conflict`, unless
+- Where the two differ in the kind the folder's anchor stands on, its row carries an ID conflict, unless
   the provider holds nothing under the file's ID. The block of a provider that stands on either ID
   shows both as its ID Conflict, and so does the NFO block. A row on the file's ID carries no flag for the token it passed by.
 - A file that names another ID than the record a title stands on, or than the match a person confirmed, has ID Conflict
@@ -151,13 +155,13 @@ The name is compared by `TitleSimilarity::key()` of the record's title or origin
 record or manager with no year is judged by the name alone. A converted TheTVDB movie record whose
 year is one off Radarr's carries Radarr's year, because TheTVDB often dates a film by another
 release. A record on the manager's own ID is never refused: Sonarr's TMDB ID for a series is kept
-with `id_conflict` when its links contradict the manager, as is a folder token's record. On the
+with an ID conflict when its links contradict the manager, as is a folder token's record. On the
 third purge's library the rule refuses 144 TheTVDB movies on Emby's or Plex's ID, 3 TMDB movies
 and 1 TMDB series on a server's ID, and 17 TheTVDB conversions, and keeps 15 server records and 24
 conversions that carry the manager's name and year.
 
 When no record confirms the title, the first record that stands is kept, which is the media
-manager's ID before a media server's, and it carries `id_conflict` when its links contradict the
+manager's ID before a media server's, and it carries an ID conflict when its links contradict the
 manager or the sources disagree. A stored record whose links confirm the manager is kept on later
 passes while its source still names its ID, so a title whose first source is wrong is not fetched
 again on every scan. A person's match is never checked. A search match whose fetched record's

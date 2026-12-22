@@ -467,7 +467,14 @@ final class FlatSortPlanOrderingTest extends TestCase
             } elseif (in_array($table, ['nfo_titles', 'nfo_entries'], true)) {
                 $this->insert('nfo_files', ['id' => $id, 'file_path' => '/Title' . $id . '/' . $id . '.nfo', 'role_kind' => $grain === 'title' ? 'movie' : 'episode']);
                 $row = $identity + ['nfo_file_id' => $id, 'is_winner' => 1];
-                $value = $column === 'id_conflict' && $value !== null ? (int) (Cast::toInt($value) > 0) : $value;
+                if ($column === 'id_conflict') {
+                    // The NFO file's ID conflict is a row of its own, whose connection is 0.
+                    $this->upsert($table, $row, $identity);
+                    if ($value !== null && Cast::toInt($value) > 0) {
+                        $this->insert('media_title_id_conflicts', ['media_title_id' => $id, 'connection_id' => 0], true);
+                    }
+                    continue;
+                }
             } elseif (!in_array($table, ['media_titles', 'media_entries', 'media_volumes'], true)) {
                 $row = $identity;
             }
@@ -581,6 +588,14 @@ final class FlatSortPlanOrderingTest extends TestCase
         $info->finalize();
         $title = ['media_title_id' => $id, 'connection_id' => 30, 'service' => $type, 'provider_id' => (string) $id, 'match_kind' => 'source_id',
             'episode_order' => 'aired', 'episodes_fetched_at' => '2026-10-01 00:00:00'];
+        if ($grain === 'title' && $column === 'id_conflict') {
+            // The provider row's ID conflict is a row of its own, keyed by the title and the connection.
+            $this->insert('metadataprovider_titles', $title, true);
+            if ($value !== null && Cast::toInt($value) > 0) {
+                $this->insert('media_title_id_conflicts', ['media_title_id' => $id, 'connection_id' => 30], true);
+            }
+            return;
+        }
         if ($mapped) {
             $this->insert('metadataprovider_titles', $title, true);
             $row = $this->ids('SELECT id FROM metadataprovider_titles WHERE media_title_id = :fixture_id AND connection_id = 30', [':fixture_id' => [$id, SQLITE3_INTEGER]])[0] ?? 0;

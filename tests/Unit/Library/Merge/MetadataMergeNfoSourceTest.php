@@ -340,7 +340,7 @@ final class MetadataMergeNfoSourceTest extends LibraryMutationDatabaseTest
 
         self::assertSame([['tmdb_id' => 5, 'imdb_id' => null]], $this->rows('SELECT tmdb_id, imdb_id FROM media_titles'));
         self::assertSame([['tagline' => 'A line.']], $this->rows('SELECT tagline FROM media_title_details'));
-        self::assertSame(1, $this->rows('SELECT id_conflict FROM nfo_titles')[0]['id_conflict'] ?? null, 'ID Conflict says so.');
+        self::assertSame(1, $this->rows('SELECT EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles')[0]['id_conflict'] ?? null, 'ID Conflict says so.');
     }
 
     /** A record another source's id led to names the title, and one the file's own id led to does not. */
@@ -472,7 +472,7 @@ final class MetadataMergeNfoSourceTest extends LibraryMutationDatabaseTest
     {
         $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, tvdb_id, created_at, updated_at) VALUES (1, 1, 'sonarr', 7, 'n', 'n')");
         $this->show('tvdb_id', '8');
-        $flag = fn(): mixed => $this->rows('SELECT id_conflict FROM nfo_titles')[0]['id_conflict'] ?? null;
+        $flag = fn(): mixed => $this->rows('SELECT EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles')[0]['id_conflict'] ?? null;
 
         self::assertTrue($this->service(reads: false)->mergeTitles([1])->isSuccess());
         self::assertSame(0, $flag(), 'No path reads the file.');

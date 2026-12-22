@@ -268,10 +268,10 @@ final class V280FilterTableChangeCountsTest extends TestCase
         // update trigger of `media_files`, V288 adds the triggers of `libraries`, and V320 replaces
         // the update trigger of `mediaserver_libraries`, and V365 and V366 add the triggers of
         // `media_file_first_mtimes` and `scan_owed_work_items`, V370 those of `app_settings` and
-        // `media_title_metadata_choices`, and V373 those of `metadataprovider_episode_map_titles`, so
-        // they are left out here, and the later steps' own tests compare them with a fresh database.
+        // `media_title_metadata_choices`, V373 those of `metadataprovider_episode_map_titles`, and V375
+        // those of the ID conflicts and the NFO echoes, so they are left out here, and the later steps' own tests compare them with a fresh database.
         $later = ['app_table_changes_metadataprovider_titles_updated' => true, 'app_table_changes_metadataprovider_volumes_updated' => true, 'app_table_changes_metadataprovider_episode_orders_updated' => true, 'app_table_changes_media_files_updated' => true, 'app_table_changes_libraries_updated' => true, 'app_table_changes_libraries_deleted' => true, 'app_table_changes_mediaserver_libraries_updated' => true];
-        foreach (['media_file_first_mtimes', 'scan_owed_work_items', 'app_settings', 'media_title_metadata_choices', 'metadataprovider_episode_map_titles'] as $table) {
+        foreach (['media_file_first_mtimes', 'scan_owed_work_items', 'app_settings', 'media_title_metadata_choices', 'metadataprovider_episode_map_titles', 'media_title_id_conflicts', 'mediaserver_title_nfo_echoes', 'mediaserver_volume_nfo_echoes', 'mediaserver_entry_nfo_echoes'] as $table) {
             foreach (['inserted', 'updated', 'deleted'] as $event) {
                 $later['app_table_changes_' . $table . '_' . $event] = true;
             }
