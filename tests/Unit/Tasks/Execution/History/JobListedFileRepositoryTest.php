@@ -6,10 +6,12 @@ namespace Tests\Unit\Tasks\Execution\History;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\QueryPlanAuditor;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Tasks\Batch\Results\FileReport;
@@ -20,6 +22,7 @@ use App\Tasks\Execution\History\JobListedFileRepository;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -208,6 +211,29 @@ final class JobListedFileRepositoryTest extends TestCase
 
         self::assertSame([[1, 4], [2, 4]], $this->rows('SELECT seq, state FROM runtime.job_listed_files WHERE job_id = 7 ORDER BY seq'));
         self::assertSame([['/tv/x.mkv']], $this->rows('SELECT file_path FROM runtime.job_files WHERE job_id = 7'));
+    }
+
+    /**
+     * The sweep of a canceled run removes what a claim listed by reading the run's own path rows,
+     * so the query plan auditor finds nothing in it and a person who stops a run in a console with
+     * Ctrl+C reads no notice of it, while another run's claimed rows stay.
+     */
+    public function testTheSweepOfWhatAClaimListedReadsOnlyTheRunsOwnRows(): void
+    {
+        $logger = new SpyLogger();
+        $this->db->setAuditor(new QueryPlanAuditor($logger));
+        foreach ([7, 8] as $jobId) {
+            self::assertSucceeded($this->list->seed($jobId, [['mediaFileId' => 10, 'path' => '']]));
+            $path = '/tv/Show ' . $jobId;
+            $this->db->exec("INSERT INTO runtime.job_files (job_id, media_file_id, file_path, status, created_at) VALUES ($jobId, 0, '$path', 'processing', '2026-12-22 00:00:00')");
+            $this->db->exec("INSERT INTO runtime.job_listed_files (job_id, seq, media_file_id, state, job_file_id) VALUES ($jobId, 2, 0, 1, (SELECT id FROM runtime.job_files WHERE file_path = '$path'))");
+        }
+
+        self::assertSame(1, self::assertSucceeded($this->list->resolveUnreached(7, JobListedFileRepository::CANCELED_REASON, JobListedFileRepository::CANCELED_WHILE_WORKING_REASON)));
+
+        self::assertSame([], $logger->messagesAt(LogLevel::Notice));
+        self::assertSame([[7, 1], [8, 1], [8, 2]], $this->rows('SELECT job_id, seq FROM runtime.job_listed_files ORDER BY job_id, seq'));
+        self::assertSame([[8, '/tv/Show 8']], $this->rows('SELECT job_id, file_path FROM runtime.job_files ORDER BY job_id'));
     }
 
     /**
