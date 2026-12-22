@@ -31,6 +31,8 @@ import {
     parseVttCues,
     playbackErrorHtml,
     playbackErrorMessage,
+    recordTypeQuestions,
+    reportDecodeFailure,
     StreamRefusal,
     scheduleSlowStreamNotice,
     slowStreamPreparationMessage,
@@ -354,6 +356,58 @@ describe('playbackErrorMessage()', () => {
 });
 
 // mountShakaControls
+
+describe("a decode failure names what the browser was asked", () => {
+    /** A browser whose answers the test gives, as MediaSource and navigator.mediaCapabilities. */
+    const browser = (supported) => ({
+        MediaSource: {isTypeSupported: (type) => supported.includes(type)},
+        navigator: {mediaCapabilities: {decodingInfo: (configuration) => Promise.resolve({
+            supported: supported.includes(configuration.video?.contentType ?? ""),
+            smooth: false,
+            powerEfficient: false,
+        })}},
+    });
+
+    it("writes the codecs shaka tried, each type it asked about, and each answer, once for each failure", async () => {
+        const scope = browser(['audio/mp4; codecs="mp4a.40.2"']);
+        recordTypeQuestions(scope);
+        recordTypeQuestions(scope);
+        expect(scope.MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.90"')).toBe(false);
+        expect(scope.MediaSource.isTypeSupported('audio/mp4; codecs="mp4a.40.2"')).toBe(true);
+        await scope.navigator.mediaCapabilities.decodingInfo({
+            type: "media-source",
+            video: {contentType: 'video/mp4; codecs="hvc1.1.6.L93.90"', width: 1920, height: 1080},
+            audio: {contentType: 'audio/mp4; codecs="mp4a.40.2"'},
+        });
+        const failure = {code: 4032, severity: 2, category: 4, data: []};
+        const log = vi.fn();
+
+        expect(reportDecodeFailure(failure, log)).toBe(true);
+        expect(reportDecodeFailure(failure, log)).toBe(false);
+
+        expect(log).toHaveBeenCalledTimes(1);
+        const [line, details] = log.mock.calls[0];
+        expect(line).toContain("4032");
+        expect(details.codecs).toEqual(expect.arrayContaining(["hvc1.1.6.L93.90", "mp4a.40.2"]));
+        expect(details.questions).toEqual(expect.arrayContaining([
+            {asked: "MediaSource.isTypeSupported()", types: ['video/mp4; codecs="hvc1.1.6.L93.90"'], answer: false},
+            {asked: "MediaSource.isTypeSupported()", types: ['audio/mp4; codecs="mp4a.40.2"'], answer: true},
+            {
+                asked: "navigator.mediaCapabilities.decodingInfo()",
+                types: ['video/mp4; codecs="hvc1.1.6.L93.90"', 'audio/mp4; codecs="mp4a.40.2"'],
+                answer: {supported: false, smooth: false, powerEfficient: false},
+            },
+        ]));
+    });
+
+    it("writes nothing for a failure that is not the browser refusing the media", () => {
+        const log = vi.fn();
+
+        expect(reportDecodeFailure({code: 1001, data: ["/seg_00001.ts", 500]}, log)).toBe(false);
+        expect(reportDecodeFailure(new StreamRefusal("The file is gone.", 404), log)).toBe(false);
+        expect(log).not.toHaveBeenCalled();
+    });
+});
 
 describe('mountShakaControls()', () => {
     /**
@@ -792,6 +846,29 @@ describe("mountVideoPlayer()", () => {
         expect(players[0].loads).toHaveLength(2);
         expect(players[0].loads[1].start).toBe(19.9);
         expect(sessionOf({loads: [players[0].loads[1]]})).not.toBe(sessionOf(players[0]));
+        mounted.destroy();
+    });
+
+    it("writes what the browser was asked to the console once when a converted stream does not decode", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        vi.stubGlobal("MediaSource", {isTypeSupported: () => false});
+        const refusal = Object.assign(new Error("Shaka Error 4032"), {code: 4032, severity: 2, category: 4, data: []});
+        // The player asks the browser as shaka does once it reads the stream, and the load then fails.
+        globalThis.shaka.Player.prototype.load = function () {
+            MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.90"');
+            return Promise.reject(refusal);
+        };
+        const host = newHost();
+
+        const mounted = mountVideoPlayer(host, {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
+        await mounted.ready;
+
+        const reports = warn.mock.calls.filter(([line]) => String(line).includes("shaka error 4032"));
+        expect(reports).toHaveLength(1);
+        expect(reports[0][1].questions).toEqual(expect.arrayContaining([
+            {asked: "MediaSource.isTypeSupported()", types: ['video/mp4; codecs="hvc1.1.6.L93.90"'], answer: false},
+        ]));
+        expect(host.textContent).toContain("This browser cannot decode the video in this file.");
         mounted.destroy();
     });
 
