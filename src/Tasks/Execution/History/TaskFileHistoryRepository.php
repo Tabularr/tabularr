@@ -202,6 +202,7 @@ class TaskFileHistoryRepository
      *
      * @param string $taskClass The run's task, whose declarations say which reasons are blocked.
      * @param int $unitId The unit row whose files alone are read, or 0 for every file of the run.
+     * @param bool $relatedApart Whether the run is a Finder's, whose files it recorded as context are Related's alone.
      * @return Result<array<mixed>> Array payload: rows, total, page, page_size, total_pages.
      */
     public function getFileHistoryPageForJob(
@@ -213,6 +214,7 @@ class TaskFileHistoryRepository
         int           $followMediaFileId = 0,
         string        $taskClass = '',
         int           $unitId = 0,
+        bool          $relatedApart = false,
     ): Result {
         $page = max(1, $page);
         $pageSize = max(1, min(1000, $pageSize));
@@ -228,7 +230,7 @@ class TaskFileHistoryRepository
             $params[':unit_id'] = [$unitId, SQLITE3_INTEGER];
         }
 
-        $tabPredicate = $tab->predicate();
+        $tabPredicate = $tab->predicate($relatedApart);
         if ($tabPredicate !== null) {
             $where[] = $tabPredicate;
         }
@@ -363,9 +365,11 @@ class TaskFileHistoryRepository
      * queued and in-flight files included. The progress band reads these counts too.
      *
      * @param string $taskClass The run's task, whose declarations say which reasons are blocked.
+     * @param bool $relatedApart Whether the run is a Finder's, whose files it recorded as context
+     *     count under Related rather than under its not-match tab.
      * @return Result<array<string, int>> Keyed by {@see TaskMonitorTab} value.
      */
-    public function getTabCountsForJob(int $jobId, string $taskClass = ''): Result
+    public function getTabCountsForJob(int $jobId, string $taskClass = '', bool $relatedApart = false): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT state, COUNT(1) AS total FROM "runtime"."job_listed_files" WHERE job_id = :job_id GROUP BY state',
@@ -412,6 +416,25 @@ class TaskFileHistoryRepository
             $counts[TaskMonitorTab::Blocked->value] = $blocked->total();
             $counts[TaskMonitorTab::Skipped->value] -= $blocked->skipped;
             $counts[TaskMonitorTab::Unchanged->value] -= $blocked->unchanged;
+        }
+
+        // A Finder's file it recorded as context counts under Related, unless it is blocked, so
+        // the count is the list the Related tab opens and the tabs stay disjoint.
+        if ($relatedApart && $counts[TaskMonitorTab::Unchanged->value] > 0) {
+            $condition = BlockedReasons::condition($taskClass, 'summary', new SqlPlaceholderAllocator());
+            /* sql-identifier: literal predicates from TaskMonitorTab and BlockedReasons, with every value bound */
+            $relatedResult = $this->sqliteStatementRunner->fetchScalarInt(
+                'SELECT COUNT(1) FROM "runtime"."job_listed_files" l WHERE l.job_id = :job_id AND ' . TaskMonitorTab::Related->predicate()
+                    . ' AND (' . self::blocked($condition, ':job_id') . ') = 0',
+                [':job_id' => [$jobId, SQLITE3_INTEGER]] + $condition->bindings,
+                'getTabCountsForJob related',
+                LogCategory::forClass(self::class),
+            );
+            if ($relatedResult->isFailure()) {
+                return $relatedResult;
+            }
+            $counts[TaskMonitorTab::Related->value] = $relatedResult->getValue();
+            $counts[TaskMonitorTab::Unchanged->value] -= $relatedResult->getValue();
         }
 
         return Result::successWithArray($counts, 'Tab counts loaded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

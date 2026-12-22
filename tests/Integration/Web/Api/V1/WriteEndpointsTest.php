@@ -150,7 +150,7 @@ final class WriteEndpointsTest extends ControllerDatabaseTest
 
         self::assertSame(202, $response->getStatusCode());
         self::assertSame([TaskKeys::of(MoveToTrash::class), [1], 'external', [
-            'ask_connections_to_rescan' => true, 'unmonitor_in_media_manager' => false,
+            'ask_connections_to_rescan' => true, 'unmonitor_in_media_manager' => false, 'dry_run' => false,
         ]], [$this->launches[0]['task_key'], $this->launches[0]['media_file_ids'], $this->launches[0]['trigger_source'], $this->launches[0]['options']]);
 
         $ended = $this->call('POST', '/api/v1/files/2/trash');

@@ -94,6 +94,8 @@ $optionRowHtml = static function (array $answer, string $name, bool $checked, st
 
 /** The opening state of a choice: what the user checked, else the default. */
 $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $default : (bool) ($choices[$name] ?? false);
+// With Dry Run on, every button starts a dry run and says so, as app/trash-dialog keeps it.
+$dryRun = $checkedFor('dry_run', false);
 ?>
 <div class="modal-backdrop"
      data-modal-dismiss="dismissCtxDialog">
@@ -328,6 +330,14 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                         </p>
                     <?php endif; ?>
                 </fieldset>
+                <?php if (!$nothingToDo): ?>
+                    <?php // Outside every mode's fieldset, so each mode posts it. Edit Options on a dry run opens the dialog with it on.?>
+                    <div class="ctx-dialog-operation-options ctx-dialog-operation-options--standalone">
+                        <div class="ctx-dialog-option"><div class="ctx-dialog-option-line">
+                            <label class="ctx-dialog-option-toggle" data-tooltip="<?= ViewEscape::escape('Lists what would go to the trash, and moves, deletes, and removes nothing.') ?>"><input type="checkbox" name="dry_run" value="1"<?= $dryRun ? ' checked' : '' ?> data-action-change="trash.dry-run" data-trash-dry-run><span>Dry Run</span></label>
+                        </div></div>
+                    </div>
+                <?php endif; ?>
             </div>
             <?php if (!$nothingToDo): ?>
             <div class="modal-footer">
@@ -345,7 +355,7 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                         : 'Trash ' . CountFormatter::withNoun($folderTotal, 'Folder', 'Folders') . ' (' . CountFormatter::withNoun($fileTotal, 'File', 'Files') . ')';
                     $off = $mode === $activeMode ? '' : ' hidden disabled';
                     ?>
-                    <button type="submit" class="btn btn--danger" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>"<?= $off ?>><?= ViewEscape::escape($buttonLabel) ?></button>
+                    <button type="submit" class="btn <?= ViewEscape::escape($dryRun ? 'btn--primary' : 'btn--danger') ?>" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>" data-label-plain="<?= ViewEscape::escape($buttonLabel) ?>"<?= $off ?>><?= ViewEscape::escape($dryRun ? 'Dry Run' : $buttonLabel) ?></button>
                 <?php endforeach; ?>
                 <?php if ($titleCount > 0): ?>
                 <?php
@@ -353,13 +363,17 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                 $removalButtonLabel = 'Delete and ' . $removalLabel;
                 ?>
                 <button type="submit"
-                        class="btn btn--danger"
+                        class="btn <?= ViewEscape::escape($dryRun ? 'btn--primary' : 'btn--danger') ?>"
                         data-trash-mode-for="titles"
                         data-trash-titles-submit
                         data-label-plain="<?= ViewEscape::escape($plainLabel) ?>"
                         data-label-removal="<?= ViewEscape::escape($removalButtonLabel) ?>"
                         <?= $activeTitles && (!$removing || $confirmed) ? '' : 'disabled' ?>
-                        <?= $activeTitles ? '' : 'hidden' ?>><?= ViewEscape::escape($removing ? $removalButtonLabel : $plainLabel) ?></button>
+                        <?= $activeTitles ? '' : 'hidden' ?>><?= ViewEscape::escape(match (true) {
+                            $dryRun => 'Dry Run',
+                            $removing => $removalButtonLabel,
+                            default => $plainLabel,
+                        }) ?></button>
                 <?php endif; ?>
             </div>
             <?php endif; ?>

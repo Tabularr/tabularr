@@ -48,6 +48,8 @@ Each file it records can be restored from {page:Settings.Trash}. A file it put b
 
 <!-- task:options 54415b89 -->
 
+A run that stops at its time limit ends as *Canceled*, says what it did, and leaves the rest to the next run, which goes on from there.
+
 ## What it skips
 
 <!-- task:skips 54415b89 -->

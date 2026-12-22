@@ -400,6 +400,10 @@
     background: var(--task-result-unchanged);
 }
 
+.tm-outcome--related {
+    background: var(--task-result-related);
+}
+
 .tm-outcome--staged {
     background: var(--info);
 }

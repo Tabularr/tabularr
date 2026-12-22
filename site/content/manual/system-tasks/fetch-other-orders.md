@@ -58,7 +58,7 @@ It needs a TMDB or TVDB connection turned on in {page:Settings.Connections}, and
 
 <!-- task:options 6e993606 -->
 
-Its one option is the time limit. A run that stops at its time limit keeps every order it fetched, and the next run fetches the rest. The run Tabularr starts after an update takes the same time limit.
+Its one option is the time limit. A run that stops at its time limit keeps every order it fetched, and the next run fetches the rest. It ends as *Canceled*, and its line says how many series it fetched the orders of. The run Tabularr starts after an update takes the same time limit.
 
 ## What it skips
 

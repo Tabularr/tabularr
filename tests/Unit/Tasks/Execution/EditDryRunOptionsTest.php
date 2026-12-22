@@ -16,6 +16,7 @@ use App\Library\Files\MediaFileRepository;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Scheduling\ScheduledTaskLauncher;
 use App\Tasks\Batch\Models\FileSource;
+use App\Tasks\Execution\DryRunEditDialog;
 use App\Tasks\Execution\EditDryRunOptions;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\Models\TaskPreset;
@@ -29,10 +30,14 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\System\ExportAsCsvSystemTask;
+use App\Tasks\System\SetEpisodeOrderSystemTask;
 use App\Tasks\System\SyncTitleTagsSystemTask;
+use App\Tasks\System\WatchHistoryRestoreSystemTask;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Manage\CopyFiles;
+use App\Tasks\User\Manage\DeleteTitle;
+use App\Tasks\User\Manage\MoveToTrash;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -389,6 +394,40 @@ final class EditDryRunOptionsTest extends TestCase
 
         self::assertFalse(EditDryRunOptions::isOffered($job, (new TaskRegistry())->get($job->taskKey)?->isTaskPickerEligible() ?? false));
         self::assertTrue($this->service($job)->form(7)->isInvalidArgumentFailure());
+        self::assertTrue($this->service($job)->launch(7, [], [], false)->isInvalidArgumentFailure());
+        self::assertSame([], $this->launches);
+    }
+
+    /** @return iterable<string, array{class-string, string, array<string, mixed>}> */
+    public static function dialogTasks(): iterable
+    {
+        yield 'Set Episode Order in Media Servers' => [SetEpisodeOrderSystemTask::class, 'set-episode-order', ['series' => ['12=order:tvdbDvd'], 'connection_ids' => [3], 'save_first' => false]];
+        yield 'Restore Watch History' => [WatchHistoryRestoreSystemTask::class, 'watch-history-restore', ['save' => 'plex-2026-12-20', 'accounts' => ['1'], 'title_ids' => [12], 'clear' => true]];
+        yield 'Move to Trash' => [MoveToTrash::class, 'delete', ['ask_connections_to_rescan' => true]];
+        yield 'Delete Title' => [DeleteTitle::class, 'delete', ['remove_from_media_manager' => true]];
+    }
+
+    /**
+     * A dry run of a task its own dialog starts offers Edit Options, whose answer names that dialog
+     * with the dry run's options, and the launch through Run Task is refused, because the dialog's
+     * own button starts the new run.
+     *
+     * @param class-string $class
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('dialogTasks')]
+    public function testADryRunOfATaskItsOwnDialogStartsOpensThatDialog(string $class, string $dialog, array $options): void
+    {
+        $job = $this->job(['task_key' => TaskKeys::of($class), 'options_json' => json_encode(['dry_run' => true] + $options), 'target_paths_json' => json_encode([])]);
+        $definition = (new TaskRegistry())->get($job->taskKey);
+        self::assertNotNull($definition);
+
+        self::assertTrue(EditDryRunOptions::isOffered($job, DryRunEditDialog::of($definition->getClassName(), $definition->isTaskPickerEligible()) !== null));
+        $form = self::assertSucceeded($this->service($job)->form(7));
+        self::assertSame($dialog, $form['dialog']);
+        foreach ($options as $key => $value) {
+            self::assertSame($value, $form['options'][$key] ?? null, $key);
+        }
         self::assertTrue($this->service($job)->launch(7, [], [], false)->isInvalidArgumentFailure());
         self::assertSame([], $this->launches);
     }

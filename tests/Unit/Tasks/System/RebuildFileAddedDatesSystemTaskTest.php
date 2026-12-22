@@ -19,6 +19,7 @@ use App\Library\Owed\OwedWorkLedger;
 use App\Library\Statistics\FileAddedDatesOwed;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
@@ -90,6 +91,36 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         self::assertSame(NameMark::fromStars('2 *File Added* dates changed.'), self::closingLine($finished));
         self::assertSame($this->fresh(), $this->stored());
+        self::assertSame([], $this->owed());
+    }
+
+    /**
+     * A run that reaches its Time Limit Per Run ends as Canceled, with a line that says how many
+     * dates it changed and that the next run goes on, and the next run finishes from its place.
+     */
+    public function testARunStoppedByItsTimeLimitIsCanceledAndSaysWhatItChanged(): void
+    {
+        $this->exec("UPDATE connections SET deleted_at = 'now' WHERE id = 2");
+        $clock = new SettableMonotonicClock();
+        $deadline = new TaskDeadline($clock);
+        $deadline->beginSystemRun(1800);
+
+        $stopped = $this->runTask(self::reporter(static function () use ($clock): bool {
+            $clock->advance(1800);
+
+            return false;
+        }), $deadline);
+
+        self::assertTrue($stopped->isSuccess(), $stopped->getMessage());
+        $outcome = $stopped->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(JobLifecycle::Canceled->value, $outcome->terminalStatus());
+        self::assertSame(NameMark::fromStars('*Rebuild File Added Dates* stopped at its time limit of 30 minutes after the File Added date of 1 file changed, and the next run goes on from there.'), $outcome->terminalMessage());
+        self::assertSame([2 => SettingsRegistry::FILE_ADDED_DATES_IDS_PER_BATCH], $this->owed(), 'The place is the end of the first range.');
+
+        $finished = $this->runTask(self::reporter(static fn(): bool => false));
+
+        self::assertSame(NameMark::fromStars('2 *File Added* dates changed.'), self::closingLine($finished));
         self::assertSame([], $this->owed());
     }
 
@@ -189,12 +220,12 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
     }
 
     /** @return Result<mixed> */
-    private function runTask(TaskProgressReporter $reporter): Result
+    private function runTask(TaskProgressReporter $reporter, ?TaskDeadline $deadline = null): Result
     {
         $this->events = [];
         $task = new RebuildFileAddedDatesSystemTask(
             new FileAddedDatesOwed($this->main, $this->factory, self::createStub(LoggerInterface::class), new SettableMonotonicClock(), new OwedWorkLedger($this->main, self::createStub(LoggerInterface::class), $this->factory)),
-            new TaskDeadline(new SettableMonotonicClock()),
+            $deadline ?? new TaskDeadline(new SettableMonotonicClock()),
         );
 
         $checked = $task->execute(new TaskExecutionContext(13, TaskKeys::of(RebuildFileAddedDatesSystemTask::class), [], [], null), $reporter);

@@ -86,7 +86,7 @@ class RebuildFileAddedDatesSystemTask implements ExecutableTask
         }
         $files = CountFormatter::withNoun($dated->getValue(), 'file', 'files');
         if ($stopped === 'limit') {
-            $limit = $this->deadline->runLimitFailure();
+            $limit = $this->deadline->runLimitStop('Rebuild File Added Dates', $dated->getValue() > 0 ? 'the File Added date of ' . $files . ' changed' : '');
             if ($limit !== null) {
                 return $limit;
             }

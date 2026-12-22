@@ -37,6 +37,7 @@ use App\Tasks\Execution\History\JobSettingsRepository;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
@@ -1142,7 +1143,7 @@ class TaskPartialsController
         if ($job !== null && $job->reportUnit->groupsFiles()) {
             $data['tabCounts'] = $this->unitTabCounts($job);
         } else {
-            $countsResult = $this->taskFileHistoryRepository->getTabCountsForJob($id, $definition?->getClassName() ?? '')->log($this->resultHandler, __METHOD__);
+            $countsResult = $this->taskFileHistoryRepository->getTabCountsForJob($id, $definition?->getClassName() ?? '', self::keepsRelatedApart($definition))->log($this->resultHandler, __METHOD__);
             $tabCounts = $countsResult->isSuccess() ? $countsResult->getValue() : [];
             $data['tabCounts'] = $job !== null ? $this->countsAfterRetention($job, $tabCounts)[0] : $tabCounts;
         }
@@ -1213,7 +1214,7 @@ class TaskPartialsController
             $filesResult = $reportUnits->unitPage($id, $page, $pageSize, $query, $tab)->log($this->resultHandler, __METHOD__);
             $units = $this->unitRows($job, $filesResult->isSuccess() ? $filesResult->getValue()['rows'] : [], self::openUnits($request->getStringQuery('open', '')), $definition?->getClassName() ?? '');
         } else {
-            $filesResult = $this->taskFileHistoryRepository->getFileHistoryPageForJob($id, $page, $pageSize, $query, $tab, $followMediaFileId, $definition?->getClassName() ?? '')
+            $filesResult = $this->taskFileHistoryRepository->getFileHistoryPageForJob($id, $page, $pageSize, $query, $tab, $followMediaFileId, $definition?->getClassName() ?? '', 0, self::keepsRelatedApart($definition))
                 ->log($this->resultHandler, __METHOD__);
         }
 
@@ -1235,7 +1236,7 @@ class TaskPartialsController
             $tabCounts = $this->unitTabCounts($job);
             $noopsClearedDays = 0;
         } else {
-            $countsResult = $this->taskFileHistoryRepository->getTabCountsForJob($id, $definition?->getClassName() ?? '')->log($this->resultHandler, __METHOD__);
+            $countsResult = $this->taskFileHistoryRepository->getTabCountsForJob($id, $definition?->getClassName() ?? '', self::keepsRelatedApart($definition))->log($this->resultHandler, __METHOD__);
             [$tabCounts, $noopsClearedDays] = $this->countsAfterRetention($job, $countsResult->isSuccess() ? $countsResult->getValue() : []);
         }
 
@@ -1432,6 +1433,15 @@ class TaskPartialsController
         }
 
         return [TaskResultRetention::countsAfterNoopPrune($job, $listed), $this->taskResultRetention->noopDays()];
+    }
+
+    /**
+     * Whether the run's task is a Finder, whose files it recorded as context, such as a season
+     * peer, the monitor counts and lists under their own tab rather than its not-match tab.
+     */
+    private static function keepsRelatedApart(?TaskDefinition $definition): bool
+    {
+        return $definition?->getResultSnapshot()->profile === TaskResultProfile::Finder;
     }
 
     /**

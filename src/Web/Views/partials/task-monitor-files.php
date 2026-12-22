@@ -107,7 +107,7 @@ $rangeEnd = ($totalRows > 0 && count($listed) > 0) ? min($totalRows, $rangeStart
 $searching = trim(Cast::toString($paging['q'] ?? '')) !== '';
 $noopsClearedDays = max(0, Cast::toInt($noopsClearedDays ?? 0));
 $showsClearedFiles = $noopsClearedDays > 0
-    && in_array($tab, [TaskMonitorTab::All, TaskMonitorTab::Unchanged, TaskMonitorTab::Skipped, TaskMonitorTab::Blocked], true);
+    && in_array($tab, [TaskMonitorTab::All, TaskMonitorTab::Unchanged, TaskMonitorTab::Related, TaskMonitorTab::Skipped, TaskMonitorTab::Blocked], true);
 $clearedNote = 'The list of skipped and unchanged files was cleared '
     . CountFormatter::withNoun($noopsClearedDays, 'day', 'days')
     . ' after this task finished. The files themselves were not touched.';

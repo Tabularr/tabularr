@@ -57,6 +57,9 @@ final class SavePostersSystemTaskTest extends ArtworkTest
 
     private bool $cancel = false;
 
+    /** The run's deadline, or null for one with no time limit. */
+    private ?TaskDeadline $deadline = null;
+
     /** @var \Closure(int): bool whether a library scan runs at each look */
     private \Closure $scanning;
 
@@ -268,6 +271,40 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         self::assertCount(1, $this->files());
     }
 
+    /**
+     * A run that reaches its Time Limit Per Run ends as Canceled with a line that says how many
+     * posters it saved, and keeps the rest owed, so the next run goes on with them.
+     */
+    public function testATimeLimitEndsTheRunAsCanceledAndKeepsTheRestOwed(): void
+    {
+        $step = SettingsRegistry::SAVE_POSTERS_SCAN_LOOK;
+        $this->titles(1, $step + 2);
+        $this->owe(range(1, $step + 2));
+        $clock = new SettableMonotonicClock();
+        $this->deadline = new TaskDeadline($clock);
+        $this->deadline->beginSystemRun(1800);
+        $this->scanning = static function (int $look) use ($clock): bool {
+            if ($look >= 2) {
+                $clock->advance(1800);
+            }
+
+            return false;
+        };
+
+        $stopped = $this->execute();
+
+        self::assertTrue($stopped->isSuccess(), $stopped->getMessage());
+        $outcome = $stopped->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('canceled', $outcome->terminalStatus());
+        self::assertSame(NameMark::fromStars("*Save Posters* stopped at its time limit of 30 minutes after it saved {$step} posters, and the next run goes on from there."), $outcome->terminalMessage());
+        self::assertCount(1, $this->files());
+
+        $this->deadline = null;
+        $this->scanning = static fn(int $look): bool => false;
+        self::assertSame('2 posters saved.', $this->runTask()->terminalMessage());
+    }
+
     /** A run a person stops owes its titles no more, so nothing starts again for them. */
     public function testAStoppedRunOwesItsTitlesNoMore(): void
     {
@@ -446,7 +483,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
             ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages),
             $scans,
             $this->memory,
-            new TaskDeadline(new SettableMonotonicClock()),
+            $this->deadline ?? new TaskDeadline(new SettableMonotonicClock()),
             RunOptionsFactory::with(),
             $this->results,
             $this->cacheLimit,

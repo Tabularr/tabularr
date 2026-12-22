@@ -94,11 +94,6 @@ final class RecordTrashMovesSystemTask implements ExecutableTask
             }
         } while (count($page->getValue()) === SettingsRegistry::OWED_TRASH_RECORD_PAGE);
 
-        $stopped = $this->deadline->runLimitFailure();
-        if ($stopped !== null) {
-            return $stopped;
-        }
-
         $sentences = [];
         foreach ($runs as $jobId => $run) {
             foreach ($this->sentences($jobId, $run) as $sentence) {
@@ -106,6 +101,11 @@ final class RecordTrashMovesSystemTask implements ExecutableTask
             }
         }
         $sentences = [...$sentences, ...array_values(array_unique($problems))];
+        // The records it did not reach stay, so the next run goes on with them.
+        $stopped = $this->deadline->runLimitStop('Record Trash Moves', '', implode(' ', $sentences));
+        if ($stopped !== null) {
+            return $stopped;
+        }
         $message = $sentences === [] ? 'No file was left in the trash without a record.' : implode(' ', $sentences);
         $changed = array_any($runs, static fn(array $run): bool => array_sum(array_diff_key($run['counts'], [OwedTrashSettlement::Waiting->value => 0])) > 0);
 

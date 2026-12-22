@@ -62,6 +62,12 @@ The new dry run gets its own row on the {page:Tasks} and its own *Run for Real*.
 - For {task:c89a360c}, the presets the dry run used are chosen again. When one of them was changed or deleted since, *Run Task* says so and leaves it out.
 - While the dry run still waits or works, the new run stops it when it starts, and *Run Task* says so first.
 
+A task that its own dialog starts opens that dialog instead of *Run Task*, on the dry run's choices, and nothing runs until you press the dialog's own button:
+
+- {task:79e7bc1a} opens its dialog on the dry run's media server and series, each in the order it was to follow, with *Preserve Watch History for This Series* or *Preserve Watch History for These Series* as the dry run had it.
+- {task:56b77da5} opens the *Restore Watch History* dialog of the dry run's save on any page, with its accounts, titles, and *Clear Marks Not in the Save*.
+- {task:cb0081ea} and {task:b03d51b3} open the *Delete* dialog on the dry run's files or titles, with its choices and *Dry Run* on.
+
 ## Run it for real
 
 When the dry run has finished, the colored button at the foot of the task monitor runs the task for real on the files it found, with the same options and the dry run turned off. It counts them, as "Run for Real on 5 Files", or counts the seasons or title folders of a task that works on whole ones, as "Run for Real on 2 Title Folders", and the folders of a task whose rows are folders, as "Run for Real on 2 Folders". It takes the files the dry run would change, and the files it could not judge: the ones that failed and the ones it put off, such as a file still being copied. It never reads the files the dry run found unchanged, so a dry run over a whole library that found 5 files runs for real on those 5 files alone. It asks once, because this run changes files, and its question says which files it takes.
