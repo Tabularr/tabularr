@@ -97,6 +97,22 @@ final class TvdbTitlesTest extends TestCase
         self::assertSame([], $http->sent);
     }
 
+    /** A day whose updates run past the pages Tabularr reads names the day as the refresh's warning does. */
+    public function testADayPastThePageCapNamesTheDayInTheWarningsForm(): void
+    {
+        $day = gmdate('Y-m-d', strtotime('-2 days'));
+        $start = (int) strtotime($day . ' 00:00 UTC');
+        $answers = [TvdbAnswers::login()];
+        for ($page = 0; $page < TvdbTitles::UPDATES_PAGE_CAP; $page++) {
+            $answers[] = TvdbAnswers::ok([['recordId' => 247 + $page, 'timeStamp' => $start + 60]], ['next' => 'more']);
+        }
+
+        $result = $this->titles(new ScriptedHttpClient($answers))->changedIds($this->connection(), MediaKind::Movie, $day, new MetadataProviderPass());
+
+        self::assertSame(MetadataProviderFailure::FeedDayUnlisted, $result->getFailureReason());
+        self::assertSame('TVDB lists more than 200 pages of movies updates on ' . gmdate('M j, Y', $start) . '.', $result->getMessage());
+    }
+
     /** TheTVDB keeps no change list per title, so it answers that it has none and sends nothing. */
     public function testNoTitleIsAskedAboutADayBecauseTheTvdbKeepsNoChangeListPerTitle(): void
     {

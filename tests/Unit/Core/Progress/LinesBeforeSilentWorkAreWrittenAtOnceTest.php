@@ -78,6 +78,17 @@ final class LinesBeforeSilentWorkAreWrittenAtOnceTest extends TestCase
         }
     }
 
+    /**
+     * A worker's wait for the run's folders writes lines, which spends the flush the start armed for
+     * the task's own first line, so the line after the wait arms it again.
+     */
+    public function testTheWorkerArmsTheTasksFirstLineAgainAfterTheWait(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 4) . '/src/Tasks/Execution/TaskWorkerService.php');
+
+        self::assertMatchesRegularExpression("/'Every folder answered\\. The task goes on\\.', \\\$jobPrimaryPath\\);\\s*(\\/\\/[^\\n]*\\s*)*\\\$taskProgressReporter->forceNextStageFlush\\(\\);/", $source);
+    }
+
     #[DataProvider('places')]
     public function testTheLineIsWrittenAtOnce(string $file, string $text): void
     {

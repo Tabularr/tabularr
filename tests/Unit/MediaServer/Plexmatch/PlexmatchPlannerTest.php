@@ -132,6 +132,18 @@ final class PlexmatchPlannerTest extends TestCase
         );
     }
 
+    /** A plan of the files Plex shows wrong leaves such a sample out too, so it gets no line at the place Plex shows its episode at. */
+    public function testAPlanOfTheFilesPlexShowsWrongLeavesASampleOut(): void
+    {
+        $episode = new PlexmatchSourceFile('Season 02/Show - S02E01.mkv', [1], ['2:1'], listed: true);
+        $sample = new PlexmatchSourceFile('Season 02/Show.S02E01.sample.mkv', [1], ['2:1'], sample: true);
+
+        $plan = PlexmatchPlanner::shownWrong([$episode, $sample], ['Season 02/Show - S02E01.mkv' => [2, 33], 'Season 02/Show.S02E01.sample.mkv' => [2, 33]]);
+
+        self::assertSame(['ep: S02E33: Season 02/Show - S02E01.mkv'], self::lines($plan));
+        self::assertSame(['Season 02/Show - S02E01.mkv'], $plan->files);
+    }
+
     public function testAnOrderThatRepeatsANumberOrAnEpisodeGivesNoLine(): void
     {
         $order = new EpisodeOrderMembers(false, [self::member('a', 0, 1), self::member('b', 0, 1), self::member('c', 1, 1), self::member('c', 2, 1), self::member('d', 1, 2)]);
