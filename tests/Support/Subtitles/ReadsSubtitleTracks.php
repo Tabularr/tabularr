@@ -81,12 +81,13 @@ trait ReadsSubtitleTracks
         $logger = FileTransferFactory::silentLogger();
         $handler = new ResultHandler($logger);
 
+        $reader = EmbeddedSubtitleReaderFactory::with($runner, $logger);
+
         return new SubtitleTrackText(
-            $runner,
-            ToolPaths::offPath(),
+            $reader,
             $handler,
             $probe,
-            new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), $handler, $logger, $probe, new SubtitleRetimer(), PageReadsFactory::none()),
+            new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), $handler, $logger, $probe, new SubtitleRetimer(), PageReadsFactory::none(), $reader),
             TempPathProviderFactory::under($folder),
         );
     }

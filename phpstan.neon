@@ -623,6 +623,31 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        # Every read of a subtitle track inside a video goes through EmbeddedSubtitleReader, which
+        # reads a Matroska track by its index where the index holds every block, rather than the
+        # whole file. A command line that extracts or streams a subtitle track anywhere else fails.
+        # Each entry below copies subtitle tracks into a new video, burns one into a picture, or
+        # reads a track of another kind with the same tools, and says which.
+        class: Tests\PHPStan\Rules\SubtitleTrackReadsGoThroughTheReaderRule
+        arguments:
+            namespacePrefix: 'App\'
+            allowlistedClasses:
+                # The reader itself, where every such command line belongs.
+                - App\MediaProcessing\Subtitles\Extraction\EmbeddedSubtitleReader
+                # mkvextract writes an audio track into a file, never a subtitle track.
+                - App\MediaProcessing\Audio\Processors\AudioExtractorProcessor
+                # mkvextract writes the video track and its times into files, never a subtitle track.
+                - App\MediaProcessing\DolbyVision\DolbyVisionRewriter
+                # A remux or a conversion copies every subtitle track into the new video, and an MP4
+                # conversion writes them into it as mov_text.
+                - App\MediaProcessing\Pipeline\Processors\FfmpegProcessor
+                # Writes subtitle tracks into a new video beside its other tracks.
+                - App\MediaProcessing\Subtitles\Embedding\SubtitleEmbedderUsingFfmpeg
+                # The player's stream burns a picture subtitle into the video it encodes.
+                - App\Streaming\HlsFfmpegCommandBuilder
+        tags:
+            - phpstan.rules.rule
+    -
         class: Tests\PHPStan\Rules\NoMercureTopicLiteralRule
         arguments:
             allowlistedClasses:
@@ -1047,6 +1072,10 @@ services:
         arguments:
             namespacePrefix: 'App\'
             allowlistedClasses:
+                # Writes the subtitle files mkvextract would write, where the caller names them: a
+                # task's output temp file, which FileTransfer places from, or a file of the embedded
+                # text cache or of a work folder under the data root, never a library folder.
+                - App\MediaProcessing\Subtitles\Extraction\EmbeddedSubtitleReader
                 # The engine, and the mkdir() wrapper only it and TempPathProvider call.
                 - App\Core\Files\FileTransfer
                 - App\Core\Utils\DirectoryMaker
