@@ -733,15 +733,10 @@
     overflow-wrap: anywhere;
 }
 
-.tla-lead,
-.tla-keys {
+.tla-lead {
     margin: var(--space-3) 0 var(--space-9);
     color: var(--text-muted);
     font-size: var(--text-sm);
-}
-
-.tla-keys {
-    margin-top: var(--space-5);
 }
 
 /* Both strips place every mark by its share of the strip, so the strip is the positioned box. */
@@ -751,11 +746,12 @@
     height: 44px;
     border-radius: var(--radius-md);
     background: var(--bg-deeper);
+    cursor: crosshair;
     touch-action: none;
 }
 
 .tla-stretch {
-    height: 56px;
+    height: 64px;
     border: 1px solid var(--border-muted);
 }
 
@@ -877,6 +873,111 @@
     background: var(--success);
 }
 
+/*
+ * A black screen or a nearly black screen on the stretch strip carries its name inside its box: on
+ * one line where the box is wide enough, on two where it is narrower, and none where neither fits.
+ * The box is the container, so its own width decides at every window width, and the thresholds are
+ * in the label's own em: the width of its longest line at that size, measured in the browser at
+ * 12 pixels as "Black Screen" 6.0em, "Screen" 3.2em, "Nearly Black Screen" 9.3em, and "Nearly
+ * Black" 5.9em, with 0.3em of room on each side.
+ */
+.tla-stretch :is(.tla-black, .tla-faint) {
+    container: tla-box / inline-size;
+    font-size: var(--text-caption);
+}
+
+.tla-box-label {
+    display: none;
+}
+
+.tla-box-label > span {
+    white-space: nowrap;
+}
+
+.tla-black .tla-box-label {
+    color: var(--bg-deeper);
+}
+
+.tla-faint .tla-box-label {
+    color: var(--bg-deeper);
+}
+
+@container tla-box (width >= 3.8em) {
+    .tla-black .tla-box-label {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        font-weight: 600;
+        line-height: 1.1;
+    }
+}
+
+@container tla-box (width >= 6.7em) {
+    .tla-black .tla-box-label {
+        flex-direction: row;
+        gap: 0.3em;
+    }
+}
+
+@container tla-box (width >= 6.5em) {
+    .tla-faint .tla-box-label {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        font-weight: 600;
+        line-height: 1;
+    }
+}
+
+@container tla-box (width >= 10em) {
+    .tla-faint .tla-box-label {
+        flex-direction: row;
+        gap: 0.3em;
+    }
+}
+
+/*
+ * The playhead is where the preview is: a blue line, as Edit Subtitles draws its own, which a click on
+ * an empty spot of the strip moves. Its handle hangs below the strip, apart from the cut's handle above
+ * it, so the two are never in each other's way.
+ */
+.tla-playhead {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    z-index: 2;
+    width: 0;
+    margin-left: -1px;
+    border-left: 2px solid var(--playhead);
+    pointer-events: none;
+}
+
+.tla-playhead-grip {
+    position: absolute;
+    bottom: -10px;
+    left: -8px;
+    width: 14px;
+    height: 10px;
+    border-radius: var(--radius-sm);
+    background: var(--playhead);
+    cursor: ew-resize;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.tla-playhead-grip:focus-visible {
+    outline: 2px solid var(--accent-highlight);
+    outline-offset: 2px;
+}
+
 .tla-black:hover,
 .tla-faint:hover,
 .tla-chapter:hover,
@@ -921,7 +1022,7 @@
 .tla-scale {
     display: flex;
     justify-content: space-between;
-    margin-top: var(--space-3);
+    margin-top: var(--space-7);
     color: var(--text-muted);
     font-size: var(--text-caption);
 }
@@ -937,6 +1038,110 @@
 .tla-stretch-head > span {
     color: var(--text-muted);
     font-size: var(--text-sm);
+}
+
+/*
+ * Both strips on the left, and on their right the preview, which runs from the top of the whole file's
+ * strip to the foot of the stretch, so its edges line up with theirs. The stretch's times and the
+ * preview's buttons share the row below.
+ */
+.tla-cut {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-areas:
+        "strips preview"
+        "scale controls";
+    gap: 0 var(--space-11);
+}
+
+.tla-cut__strips {
+    grid-area: strips;
+    min-width: 0;
+}
+
+.tla-cut__scale {
+    grid-area: scale;
+    min-width: 0;
+}
+
+.tla-cut__side {
+    display: flex;
+    flex-direction: column;
+    grid-area: controls;
+    gap: var(--space-5);
+    min-width: 0;
+    margin-top: var(--space-5);
+}
+
+.tla-preview-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+/* The preview is black in either theme and as tall as the two strips beside it, with the video
+ * fitted inside, and the question whether to convert a file the browser cannot play makes it taller
+ * where it needs to. */
+.tla-preview {
+    display: flex;
+    grid-area: preview;
+    align-self: stretch;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--black);
+}
+
+.tla-preview .preview-player-wrap {
+    flex: 1 1 auto;
+}
+
+.tla-preview .preview-shaka-host,
+.tla-preview .preview-shaka-host.shaka-video-container {
+    min-height: 0;
+    max-height: none;
+}
+
+.tla-preview .preview-shaka-host video {
+    max-height: none;
+    object-fit: contain;
+}
+
+/* The buttons below the preview play and move it, so shaka's own bar and the player's note about a
+ * seek, which the line below the preview says in the dialog's terms, stay out of it. */
+.tla-preview .shaka-controls-container,
+.tla-preview .preview-seek-note {
+    display: none;
+}
+
+.tla-preview .preview-consent {
+    padding: var(--space-6);
+}
+
+.tla-preview-note {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+/* Narrow: the preview, at the shape of a video, and its buttons go under the stretch and its times. */
+@media (width < 960px) {
+    .tla-cut {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "strips"
+            "scale"
+            "preview"
+            "controls";
+    }
+
+    .tla-preview {
+        width: 320px;
+        max-width: 100%;
+        margin-top: var(--space-9);
+        aspect-ratio: 16 / 9;
+    }
 }
 
 .tla-spacer {

@@ -19,14 +19,15 @@ describe("icons catalog", () => {
     it("pairs each glyph with the style prefix in its class string", () => {
         // The style family is part of an icon's identity, not a constant. A few icons are
         // deliberately drawn outlined. So this asserts the two maps agree rather than that
-        // every icon is solid. `app-icon` is one the free set has no glyph for. An icon with a
-        // color of its own, such as NFO Files, ends with the class that gives it.
+        // every icon is solid. `app-icon` is one the free set has no glyph for. An icon drawn as
+        // another's mirror image, as Skip Forward is Skip Back's arrow, carries the class that turns
+        // it, and an icon with a color of its own, such as NFO Files, ends with the class that gives it.
         for (const [key, classes] of Object.entries(ICONS)) {
             const [style, ...rest] = classes.split(" ");
             expect(style).toMatch(/^(fa-(solid|regular|brands)|app-icon)$/);
             const glyph = rest.join(" ");
             expect(glyph.startsWith(ICON_GLYPHS[key])).toBe(true);
-            expect(glyph.slice(ICON_GLYPHS[key].length)).toMatch(/^( file-icon--[a-z]+)?$/);
+            expect(glyph.slice(ICON_GLYPHS[key].length)).toMatch(/^( fa-flip-horizontal)?( file-icon--[a-z]+)?$/);
         }
     });
 

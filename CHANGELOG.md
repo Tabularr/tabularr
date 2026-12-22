@@ -699,6 +699,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins show the file in a preview of
+  their own.** A small video beside the two strips opens paused on the keyframe the part
+  after the cut starts on and goes there again each time the cut moves, so you see where the next
+  part starts without opening a player. A blue playhead on both strips shows where the preview is,
+  and a click on an empty spot of a strip, a drag of its handle below the strip, or the arrow keys on that
+  handle move it and leave the cut where it is. The buttons
+  under the preview step back and forward five seconds, play and pause, go to the cut, and move the
+  cut to the playhead, and they take the place of Play Around the Cut. A file the browser cannot play
+  asks first, as the player does, and nothing streams until you allow it, and closing the dialog
+  stops the preview. A black screen or a nearly black screen wide enough for its name shows it inside
+  its box, the line under the file name says in one sentence what the dialog is for, and the keys of
+  the selected cut moved into the tooltip of its marker and the help page.
 - **Performance — A subtitle track inside an MKV is read without reading the whole video.** Every task
   that reads a subtitle track out of a video, the subtitle text Tabularr keeps for a page, and the
   Edit step read a PGS, SubRip, SSA, or ASS track of an MKV that mkvmerge wrote by the places its
@@ -1677,6 +1689,10 @@ All notable changes to this project are documented here. The format follows
   showed its Restore marks step done, with a check mark and every mark counted, when the server kept
   none of the marks. Such a step now reads done with errors under a warning sign, and its count says
   how many marks the server kept.
+- **UI — A video played from the file's own address goes to the time asked while it loaded.**
+  Shaka put such a video back at the time it opened at once its first picture showed, so a seek made
+  while it loaded was lost, and a player that waits paused, as the timeline dialog's preview does,
+  now loads the picture it opens on rather than only the file's header.
 - **Tasks — On Windows a canceled task, a task stopped by a stop of the Tabularr service, and a task
   stopped with Ctrl+C keep every file they finished.** A task writes the results of its quick files
   in groups, and on Windows Cancel, a stop of the service, and Ctrl+C in a console ended it at once,
