@@ -209,6 +209,7 @@ use App\Tasks\Staging\WaitWhenUnsureSentence;
     ],
     toolsFor: [
         'A file it splits' => [ExternalTool::Ffmpeg, ExternalTool::Ffprobe],
+        'An MKV with a language that names a region or a track that is not enabled' => [ExternalTool::MkvPropEdit],
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],

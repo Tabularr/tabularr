@@ -39,14 +39,7 @@ final class DolbyVisionRewriterTest extends TestCase
         });
         $runner->method('stdout')->willReturn('');
         $runner->method('output')->willReturn('');
-        $rewriter = new DolbyVisionRewriter(
-            ToolPaths::offPath(),
-            $runner,
-            OutputTempPaths::under($dir),
-            Mp4DolbyVisionFactory::streamCopy(),
-            self::createStub(ResultHandler::class),
-            self::createStub(LoggerInterface::class),
-        );
+        $rewriter = self::rewriter($runner, $dir);
 
         $result = $rewriter->remove('/media/Film.mp4', DolbyVisionContainer::Mpeg4, new DolbyVisionStream(8, 'HEVC', 'BL+RPU', 'HDR10', 0));
 
@@ -54,5 +47,55 @@ final class DolbyVisionRewriterTest extends TestCase
         $written = array_last($commands) ?? [];
         self::assertContains('filter_units=remove_types=62|63', $written);
         self::assertSame(['normal'], array_map(static fn(int $at): string => $written[$at + 1], array_keys($written, '-strict', true)));
+    }
+
+    /**
+     * The converted video and the source's other tracks are two inputs of one FFmpeg command, which stores
+     * them apart while a subtitle track has no line, so the MP4 is copied once more from itself alone,
+     * with the Dolby Vision record kept, and the first copy goes.
+     */
+    public function testAnMp4WhoseVideoIsConvertedIsCopiedOnceMoreFromItself(): void
+    {
+        $dir = $this->createTemporaryDirectory('dolby-vision');
+        $commands = [];
+        $summary = "Summary:\n  Frames: 24\n  Profile: 8\n  DM version: 2 (CM v4.0)\n";
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(static function (CommandLine $command) use (&$commands): Result {
+            $commands[] = $command->argv();
+            if ($command->argv()[0] === 'ffmpeg') {
+                file_put_contents((string) array_last($command->argv()), 'written');
+            }
+
+            return Result::success();
+        });
+        $runner->method('stdout')->willReturn($summary);
+        $runner->method('output')->willReturn($summary);
+
+        $result = self::rewriter($runner, $dir)->convertToProfile81('/media/Film.mp4', DolbyVisionContainer::Mpeg4, new DolbyVisionStream(7, 'HEVC', 'BL+EL+RPU', 'HDR10', 0));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        [$first, $second] = array_slice(array_values(array_filter($commands, static fn(array $argv): bool => $argv[0] === 'ffmpeg')), -2);
+        self::assertCount(2, array_keys($first, '-i', true));
+        self::assertCount(1, array_keys($second, '-i', true));
+        self::assertSame(array_last($first), $second[(int) array_search('-i', $second, true) + 1]);
+        self::assertSame($result->getValue()->path, array_last($second));
+        foreach ([$first, $second] as $argv) {
+            self::assertSame('dvh1', $argv[(int) array_search('-tag:v:0', $argv, true) + 1]);
+            self::assertContains('unofficial', $argv);
+        }
+        self::assertFileDoesNotExist((string) array_last($first));
+        self::assertFileExists($result->getValue()->path);
+    }
+
+    private static function rewriter(CommandRunner $runner, string $dir): DolbyVisionRewriter
+    {
+        return new DolbyVisionRewriter(
+            ToolPaths::offPath(),
+            $runner,
+            OutputTempPaths::under($dir),
+            Mp4DolbyVisionFactory::streamCopy(),
+            self::createStub(ResultHandler::class),
+            self::createStub(LoggerInterface::class),
+        );
     }
 }

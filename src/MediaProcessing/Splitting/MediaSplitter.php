@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileRead;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
@@ -26,6 +27,8 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Formats\VideoContainers;
+use App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties;
 
 /**
  * Cuts a multi-episode media file into one file per episode, in the output temp directory.
@@ -70,6 +73,7 @@ final class MediaSplitter
         private readonly LongNamePolicy $namePolicy,
         private readonly SplitPartWriter $partWriter,
         private readonly ExactCutter $exactCutter,
+        private readonly MatroskaTrackProperties $trackProperties,
     ) {}
 
     /**
@@ -207,7 +211,7 @@ final class MediaSplitter
         $cmd = $prepared->getValue();
 
         if ($exact !== null) {
-            $cut = $this->cutExactly($source, $exact, $prefix, $ext, $episodes, $finalPaths, $options);
+            $cut = $this->cutExactly($source, $exact, $prefix, $ext, $episodes, $finalPaths);
             if ($cut->isSuccess()) {
                 $this->discardWritten($prefix, $ext, count($episodes));
                 $this->outputTemps->release($anchor);
@@ -277,6 +281,7 @@ final class MediaSplitter
             if (!self::stillOnDisk($written)) {
                 $this->outputTemps->release($written);
             }
+            $this->restoreProperties($source, $tempResult->getValue());
             $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $end - $start));
         }
 
@@ -293,13 +298,14 @@ final class MediaSplitter
 
     /**
      * Writes each part by itself at its exact cuts, under the name the segment muxer would give it,
-     * and hands each to the same steps a segment takes. A part that fails leaves none.
+     * and copies it once more under its own, as {@see ExactCutter::writePart()} asks. A part that fails
+     * leaves none, nor any file it was made from.
      *
      * @param array<int|string, mixed> $episodes
      * @param list<string> $finalPaths
      * @return Result<list<SplitSegment>>
      */
-    private function cutExactly(SplitSource $source, ExactCutPlan $plan, string $prefix, string $ext, array $episodes, array $finalPaths, SplitOptions $options): Result
+    private function cutExactly(SplitSource $source, ExactCutPlan $plan, string $prefix, string $ext, array $episodes, array $finalPaths): Result
     {
         $streams = $this->ffprobeStreams($source->path);
         if ($streams->isFailure()) {
@@ -316,27 +322,29 @@ final class MediaSplitter
                 return Result::logicFailure('The exact plan has fewer cuts than the file has parts');
             }
             $written = self::writtenSegment($prefix, $ext, $position);
-            $pieces = $this->exactCutter->writeVideo($source->path, $plan, $from, $to, $written, function (string $path) use ($source): void {
-                $this->outputTemps->recordWritten($path, $source->path);
-            });
-            if ($pieces->isFailure()) {
+            $files = new ExactCutFiles(
+                fn(string $path) => $this->outputTemps->recordWritten($path, $source->path),
+                $this->discardWorkingFile(...),
+            );
+            $cut = $this->exactCutter->writePart(
+                $source->path,
+                $plan,
+                $from,
+                $to,
+                $streams->getValue(),
+                $written,
+                $files,
+                fn(CommandLine $command): Result => $this->partWriter->prepareCut($command, $source, segments: false),
+            );
+            $files->discardAll();
+            if ($cut->isFailure() || !is_file(WindowsLongPath::forPhp($written))) {
                 $this->discard($segments);
-                return $pieces;
-            }
-            $command = $this->exactCutter->partCommand($source->path, $plan, $from, $to, $streams->getValue(), $pieces->getValue()['list'], $written);
-            $prepared = $this->partWriter->prepareCut($command, $source, segments: false);
-            $ran = $prepared->isFailure() ? $prepared : $this->runPart($prepared->getValue(), $options);
-            $this->discardPieces($pieces->getValue());
-            if ($ran->isFailure() || !is_file(WindowsLongPath::forPhp($written))) {
-                $this->discard($segments);
-                return $ran->isFailure() ? $ran : Result::commandFailure('ffmpeg wrote no part: ' . basename($written));
+                return $cut->isFailure() ? $cut : Result::commandFailure('ffmpeg wrote no part: ' . basename($written));
             }
             $start = $from === null ? 0.0 : $plan->points[$from]->frame;
             $end = $to === null ? $source->durationSeconds : $plan->points[$to]->frame;
             $final = $finalPaths[$position];
-            $tempResult = $source->needsASecondPass()
-                ? $this->writtenAgain($source, $written, $final, $start, $end)
-                : $this->segmentTempFor($written, $final);
+            $tempResult = $this->writtenAgain($source, $written, $final, $start, $end);
             if ($tempResult->isFailure()) {
                 $this->discard($segments);
                 return $tempResult;
@@ -344,6 +352,7 @@ final class MediaSplitter
             if (!self::stillOnDisk($written)) {
                 $this->outputTemps->release($written);
             }
+            $this->restoreProperties($source, $tempResult->getValue());
             $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $end - $start), $from === null ? $plan->openingSeconds() : $reencoded[$from]);
         }
 
@@ -360,33 +369,26 @@ final class MediaSplitter
         return $this->partWriter->streams($path);
     }
 
-    /** @return Result<null> */
-    private function runPart(CommandLine $command, SplitOptions $options): Result
+    /** Gives the tracks of a Matroska part what FFmpeg leaves out of each copy, both ways of cutting alike. */
+    private function restoreProperties(SplitSource $source, string $part): void
     {
-        if ($options->debug) {
-            $this->logger->debug(CommandRedactor::redact($command->render()), LogChannel::COMMAND);
+        if (in_array(strtolower(FileExtension::of($source->path)), VideoContainers::MATROSKA_FAMILY, true)) {
+            $this->trackProperties->restore($source->path, $part);
         }
-        $ran = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-        $ran = $ran->isFailure() ? $ran : UnreadInput::failure($this->execCommand->output()) ?? $ran;
-
-        return $ran->isFailure() ? Result::commandFailure('Could not write a part at its exact cuts')->withCause($ran) : Result::success('', LogLevel::Debug);
     }
 
     /**
-     * Deletes the pieces of a part's video and their list once the part is written, and gives
-     * their names back to the ledger.
-     *
-     * @param array{list: string, pieces: list<string>} $pieces
+     * Deletes a file an exact cut worked with and gives its name back. One that could not be deleted
+     * stays recorded, for the next run on the source to remove.
      */
-    private function discardPieces(array $pieces): void
+    private function discardWorkingFile(string $path): void
     {
-        foreach ([...$pieces['pieces'], $pieces['list']] as $path) {
-            if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
-                $this->logger->warning('Could not remove a piece of an exact cut: ' . LogText::path($path));
-                continue;
-            }
-            $this->outputTemps->release($path);
+        if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
+            $this->logger->warning('Could not remove a working file of an exact cut: ' . LogText::path($path));
+
+            return;
         }
+        $this->outputTemps->release($path);
     }
 
     /**
@@ -432,8 +434,8 @@ final class MediaSplitter
     }
 
     /**
-     * The part written again with what the segment muxer left out, under the ledgered temp name
-     * of its episode. The muxer's own file goes, so one part at a time is on the disk twice.
+     * The part written again with what the segment muxer left out, or in order for an exact cut, under
+     * the ledgered temp name of its episode. The muxer's own file goes, so one part at a time is on the disk twice.
      *
      * @return Result<string>
      */

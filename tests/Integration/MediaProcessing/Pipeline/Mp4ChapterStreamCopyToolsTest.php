@@ -460,7 +460,7 @@ final class Mp4ChapterStreamCopyToolsTest extends TestCase
             $this->streamCopy,
             $this->handler,
             $this->logger,
-        ), \Tests\Support\ExactCutterFactory::unread());
+        ), \Tests\Support\ExactCutterFactory::unread(), \Tests\Support\TrackPropertiesFactory::none());
         $episodes = [
             ['season' => 'S01', 'number' => 'E01', 'title' => 'Pilot', 'prefix' => 'Show - ', 'middle' => ' - ', 'releaseGroup' => ''],
             ['season' => 'S01', 'number' => 'E02', 'title' => 'Second', 'prefix' => 'Show - ', 'middle' => ' - ', 'releaseGroup' => ''],

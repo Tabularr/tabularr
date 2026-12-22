@@ -107,7 +107,7 @@ final class VideoContainersTest extends TestCase
     /** Each list holds only what a feature checked on the tools does, and never two of one container. */
     public function testEachListIsDistinctAndLowercase(): void
     {
-        foreach ([VideoContainers::EDIT_TRACKS, VideoContainers::REWRITE_TRACKS, VideoContainers::EMBED_INTO, VideoContainers::BLANK_FORCED_INTO, VideoContainers::EXTRACT_FROM, VideoContainers::PREVIEW, VideoContainers::MP4_FAMILY] as $list) {
+        foreach ([VideoContainers::EDIT_TRACKS, VideoContainers::REWRITE_TRACKS, VideoContainers::EMBED_INTO, VideoContainers::BLANK_FORCED_INTO, VideoContainers::EXTRACT_FROM, VideoContainers::PREVIEW, VideoContainers::MP4_FAMILY, VideoContainers::MATROSKA_FAMILY] as $list) {
             self::assertSame(array_values(array_unique($list)), $list);
             self::assertSame(array_map(strtolower(...), $list), $list);
         }

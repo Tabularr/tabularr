@@ -124,6 +124,21 @@ final class TempFileRegistryTest extends TestCase
         );
     }
 
+    /** A folder is awaited while a process that is alive holds a name in it, and not for a dead one's or another folder's. */
+    public function testAFolderIsAwaitedWhileALivingProcessHoldsANameInIt(): void
+    {
+        $folder = $this->root . '/Season 01/.tmp';
+        $this->seed($folder . '/dead.mkv', '2000-01-01 00:00:00', 0);
+        self::assertSucceeded($this->registry->remember($this->root . '/Season 02/.tmp/other.mkv', $this->root . '/other.mkv'));
+        self::assertFalse(self::assertSucceeded($this->registry->isAwaitedIn($folder)));
+
+        self::assertSucceeded($this->registry->remember($folder . DIRECTORY_SEPARATOR . 'part.mkv', $this->root . '/source.mkv'));
+        self::assertTrue(self::assertSucceeded($this->registry->isAwaitedIn($folder)));
+
+        self::assertSucceeded($this->registry->forget($folder . DIRECTORY_SEPARATOR . 'part.mkv'));
+        self::assertFalse(self::assertSucceeded($this->registry->isAwaitedIn($folder)));
+    }
+
     /** The cutoff excludes its boundary and orders older paths by their recorded age. */
     public function testAbandonedEntriesUseAStrictCutoffAndSkipEmptyPaths(): void
     {

@@ -11,28 +11,30 @@ use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Process\UnreadInput;
+use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 
 /**
  * Cuts a video exactly at its cuts: the video of each part is the frames between its cuts, and
  * only the few frames around each cut that a copy cannot start or end on are re-encoded.
  *
  * {@see plan()} reads the packets near each cut and works out each {@see ExactCutPoint}.
- * {@see writeVideo()} writes the video of one part as pieces in MPEG transport streams, which keep
- * the parameter sets of each piece in its own frames: the re-encoded frames from the part's cut to
- * the next keyframe, the copied frames from that keyframe, and the re-encoded frames at the end of
- * the part that need a frame past its end. The first part of an MP4 whose edit list hides the frames
- * before its first picture starts with re-encoded frames too, where that picture is no keyframe,
- * because a copy would need the hidden keyframe before it. {@see partCommand()} joins the pieces to
- * the part's other tracks, which are copied from the source between the two cuts.
+ * {@see writePart()} writes one part. {@see writeVideo()} first writes its video as pieces in MPEG
+ * transport streams, which keep the parameter sets of each piece in its own frames: the re-encoded
+ * frames from the part's cut to the next keyframe, the copied frames from that keyframe, and the
+ * re-encoded frames at the end of the part that need a frame past its end. The pieces are then joined
+ * to the part's other tracks, which are copied from the source between the two cuts.
  *
  * Every piece is written {@see OFFSET} seconds later than the source has it, so no time in a
  * transport stream is below zero, and each re-encoded piece takes its times from the copied piece
@@ -49,6 +51,16 @@ class ExactCutter
     /** How far on each side of a cut its packets are read, in seconds. */
     public const float REACH_SECONDS = SplitCutFinder::KEYFRAME_REACH_SECONDS;
 
+    /** The bitstream filter that takes every packet out of a track and leaves the track. */
+    private const string NO_BLOCKS = 'noise=drop=1';
+
+    /**
+     * The filter that writes Dolby Vision's configuration record. The pieces keep the metadata in every
+     * frame, but a transport stream drops the record a player reads to show Dolby Vision, so the filter
+     * writes it again from the stream and leaves each frame's metadata as it is.
+     */
+    private const string DOLBY_VISION_RECORD = 'dovi_rpu=compression=none';
+
     /** @var array<string, string|null> Whether the FFmpeg each command names can cut exactly, or why not, by its command. */
     private array $support = [];
 
@@ -58,6 +70,7 @@ class ExactCutter
         private readonly ToolPathResolver $toolPaths,
         private readonly ResultHandler $resultHandler,
         private readonly FileTransfer $fileTransfer,
+        private readonly MatroskaVideoMerge $merge,
     ) {}
 
     /**
@@ -156,9 +169,66 @@ class ExactCutter
     }
 
     /**
+     * Writes the part between cut `$from` and cut `$to` of the plan, where null is the start or the end
+     * of the file, to `$output`, a waiting name, with every track of the source but its covers, each where
+     * the source has it. `$prepare` gives the command that copies the source's tracks what the caller's parts need besides.
+     *
+     * The caller copies `$output` once more, because only a copy from one input stores the picture and
+     * the sound of one moment together, as {@see MatroskaVideoMerge} explains. An MP4, M4V, or MOV part
+     * is such a file for that copy to read: its video is stored apart from its sound, and FFmpeg reads
+     * an MP4 by its index, in the order of time. Every other part is written as Matroska, with its
+     * tracks stored in the order of time, because FFmpeg reads that and the other containers as stored.
+     *
+     * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
+     * @param (callable(CommandLine): Result<CommandLine>)|null $prepare
+     * @return Result<null>
+     */
+    public function writePart(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $streams, string $output, ExactCutFiles $files, ?callable $prepare = null): Result
+    {
+        $video = $this->writeVideo($source, $plan, $from, $to, $output, $files->record(...));
+        if ($video->isFailure()) {
+            return $video;
+        }
+        ['list' => $list, 'pieces' => $pieces] = $video->getValue();
+        $isMp4 = in_array(strtolower(FileExtension::of($output)), VideoContainers::MP4_FAMILY, true);
+        $tracks = $isMp4 ? $output : TempDirectoryNames::besideWaiting($output, '-tracks.mkv');
+        $command = $isMp4
+            ? $this->partCommand($source, $plan, $from, $to, $streams, $list, $output)
+            : $this->tracksCommand($source, $plan, $from, $to, $streams, $tracks);
+        $prepared = $prepare === null ? Result::successWithObject($command) : $prepare($command);
+        if ($prepared->isFailure()) {
+            return $prepared;
+        }
+        if (!$isMp4) {
+            $files->record($tracks);
+        }
+        $copied = $this->run($prepared->getValue(), 'Could not copy the tracks between the cuts');
+        if ($copied->isFailure() || $isMp4) {
+            $files->discard($list, ...$pieces);
+
+            return $copied;
+        }
+        $number = $this->merge->videoTrackNumber($tracks)->log($this->resultHandler, __METHOD__);
+        if ($number->isFailure()) {
+            return $number;
+        }
+        $picture = TempDirectoryNames::besideWaiting($output, '-video.mkv');
+        $files->record($picture);
+        $joined = $this->run($this->videoCommand($plan, $from, $streams, $list, $number->getValue(), $picture), 'Could not join the pieces of the video');
+        $files->discard($list, ...$pieces);
+        if ($joined->isFailure()) {
+            return $joined;
+        }
+        $merged = $this->merge->merge($tracks, $picture, $number->getValue(), $output)->log($this->resultHandler, __METHOD__);
+        $files->discard($tracks, $picture);
+
+        return $merged;
+    }
+
+    /**
      * Writes the video of the part between cut `$from` and cut `$to` of the plan, where null is the
      * start or the end of the file, as pieces named beside the waiting name `$beside`, and the list of
-     * the pieces in order, which {@see partCommand()} reads. Each name written is given to `$written`
+     * the pieces in order, which FFmpeg's `concatf` protocol reads. Each name written is given to `$written`
      * before FFmpeg writes it, so a stopped run cleans it up.
      *
      * @param callable(string): void $written
@@ -216,7 +286,7 @@ class ExactCutter
         }
         $list = TempDirectoryNames::besideWaiting($beside, '-pieces.txt');
         $written($list);
-        $saved = $this->fileTransfer->writeFile($list, implode("\n", $pieces) . "\n", TransferOptions::labeled('exact-cut-pieces'))->log($this->resultHandler, __METHOD__);
+        $saved = $this->fileTransfer->writeFile($list, implode("\n", array_map(self::listed(...), $pieces)) . "\n", TransferOptions::labeled('exact-cut-pieces'))->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {
             return Result::fileSystemFailure('Could not write the list of the video pieces: ' . LogText::path($list))->withCause($saved);
         }
@@ -225,56 +295,185 @@ class ExactCutter
     }
 
     /**
-     * The command that writes the part between cut `$from` and cut `$to` to `$output`: every track
-     * of the source but its video copied between the two cuts, and the video from the pieces in
-     * `$list`, each track where the source has it. The caller adds what a part needs besides, and
-     * the output stays the last argument.
+     * The command that writes an MP4, M4V, or MOV part to `$output`: every track of the source but its
+     * video copied between the two cuts, and the video from the pieces in `$list`, each track where the
+     * source has it. The output stays the last argument, so the caller can add what a part needs besides.
      *
      * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
      */
     public function partCommand(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $streams, string $list, string $output): CommandLine
     {
-        $begin = $from === null ? null : $plan->points[$from]->frame + $plan->start;
-        $finish = $to === null ? null : $plan->points[$to]->frame + $plan->start;
         $videoIndex = Cast::toInt($plan->stream['index'] ?? 0);
-        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts');
-        // The other tracks are read from the frame at the cut, in the file's own times, which a seek
-        // by timestamp takes as they are, so a file that starts before or after zero is read from the
-        // same place. Every track, the pieces of the video included, is moved back by as much, so all
-        // of them start at zero together, and a packet of the other tracks before the cut is left out.
-        if ($begin !== null) {
-            $command = $command->with('-seek_timestamp', '1', '-itsoffset', self::seconds(-$begin), '-ss', self::seconds($begin));
-        }
-        $command = $command->with('-i', $source)
-            ->with('-itsoffset', self::seconds(-(($begin ?? 0.0) + self::OFFSET)), '-i', 'concatf:' . $list);
-        foreach ($streams as $position => $stream) {
-            $index = Cast::toIntOrNull($stream['index'] ?? null) ?? $position;
+        $command = $this->withSource($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts'), $source, $plan, $from);
+        $command = $this->withPieces($command, $plan, $from, $list);
+        foreach (self::indexes($streams) as $index) {
             $command = $command->with('-map', $index === $videoIndex ? '1:v:0' : '0:' . $index);
         }
-        // The video takes the tags of the source's video, such as its language and its title.
-        $command = $command->with('-map_metadata:s:v:0', '0:s:' . $videoIndex, '-map_chapters', '-1', '-c', 'copy', '-copypriorss', '0');
+        $command = $command->withAll(self::videoTags($streams, $videoIndex, 'v:0'))->with('-map_chapters', '-1', '-c', 'copy', '-copypriorss', '0');
         if (Cast::toString($plan->stream['codec_tag_string'] ?? '') === 'hvc1') {
             $command = $command->with('-tag:v', 'hvc1');
         }
-        // The pieces keep Dolby Vision's metadata in every frame, but a transport stream drops the
-        // configuration record a player reads to show Dolby Vision, so the dovi_rpu filter writes it
-        // again from the stream, leaving each frame's metadata as it is, and FFmpeg writes it into an
-        // MP4 only when told to, as a lab guest measured.
+        // FFmpeg writes the Dolby Vision record into an MP4 only when told to, as a lab guest measured.
         if (ExactCutEncoder::dolbyVisionProfile($plan->sideData) !== null) {
-            $command = $command->with('-bsf:v', 'dovi_rpu=compression=none');
-            if (in_array(strtolower(FileExtension::of($output)), ['mp4', 'm4v', 'mov'], true)) {
-                $command = $command->with('-strict', 'unofficial');
+            $command = $command->with('-bsf:v', self::DOLBY_VISION_RECORD, '-strict', 'unofficial');
+        }
+
+        return $command->withAll(self::length($plan, $from, $to))->with('-avoid_negative_ts', 'make_zero', $output);
+    }
+
+    /**
+     * The command that copies every track of the source between the two cuts into a Matroska file in the
+     * order the source stores them. The video's track is there without a block, so each track keeps its
+     * place and its number, and {@see MatroskaVideoMerge} puts the video in.
+     *
+     * @param list<array<string, mixed>> $streams
+     */
+    private function tracksCommand(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $streams, string $output): CommandLine
+    {
+        $command = $this->withSource($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts'), $source, $plan, $from);
+        foreach (self::indexes($streams) as $index) {
+            $command = $command->with('-map', '0:' . $index);
+        }
+
+        return $command
+            ->with('-map_chapters', '-1', '-c', 'copy', '-copypriorss', '0', '-bsf:v:0', self::NO_BLOCKS)
+            ->withAll(self::length($plan, $from, $to))
+            ->withAll(MatroskaVideoMerge::CLUSTERS)
+            ->with('-avoid_negative_ts', 'disabled', $output);
+    }
+
+    /**
+     * The command that joins the pieces in `$list` into a Matroska file whose video is track `$number`,
+     * at the times the part has. FFmpeg numbers the tracks of a file in order, so the tracks before it
+     * are the same video without a block.
+     *
+     * @param list<array<string, mixed>> $streams
+     */
+    private function videoCommand(ExactCutPlan $plan, ?int $from, array $streams, string $list, int $number, string $output): CommandLine
+    {
+        $videoIndex = Cast::toInt($plan->stream['index'] ?? 0);
+        $command = $this->withPieces($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts'), $plan, $from, $list);
+        for ($track = 1; $track <= $number; $track++) {
+            $command = $command->with('-map', '0:v:0');
+        }
+        for ($track = 1; $track < $number; $track++) {
+            $command = $command->with('-bsf:v:' . ($track - 1), self::NO_BLOCKS);
+        }
+        $flags = [];
+        foreach ($streams as $stream) {
+            if (Cast::toIntOrNull($stream['index'] ?? null) === $videoIndex) {
+                $flags = array_keys(array_filter(is_array($stream['disposition'] ?? null) ? $stream['disposition'] : [], Cast::toBool(...)));
+            }
+        }
+        $last = 'v:' . ($number - 1);
+
+        return $command
+            ->withAll(self::videoTags($streams, $videoIndex, $last))
+            ->with('-map_chapters', '-1', '-c', 'copy', '-disposition:' . $last, $flags === [] ? '0' : implode('+', $flags))
+            ->withWhen(ExactCutEncoder::dolbyVisionProfile($plan->sideData) !== null, '-bsf:' . $last, self::DOLBY_VISION_RECORD)
+            // The tracks without a block give FFmpeg nothing to wait for.
+            ->with('-max_interleave_delta', '1')
+            ->withAll(MatroskaVideoMerge::CLUSTERS)
+            ->with('-avoid_negative_ts', 'disabled', $output);
+    }
+
+    /**
+     * The source as an input read from the part's cut.
+     *
+     * The other tracks are read from the frame at the cut, in the file's own times, which a seek by
+     * timestamp takes as they are, so a file that starts before or after zero is read from the same
+     * place. Every track, the pieces of the video included, is moved back by as much, so all of them
+     * start at zero together, and a packet of the other tracks before the cut is left out.
+     */
+    private function withSource(CommandLine $command, string $source, ExactCutPlan $plan, ?int $from): CommandLine
+    {
+        $begin = $from === null ? null : $plan->points[$from]->frame + $plan->start;
+
+        return $command
+            ->withWhen($begin !== null, '-seek_timestamp', '1', '-itsoffset', self::seconds(-($begin ?? 0.0)), '-ss', self::seconds($begin ?? 0.0))
+            ->with('-i', $source);
+    }
+
+    /** The pieces in `$list` as an input at the times the part has. */
+    private function withPieces(CommandLine $command, ExactCutPlan $plan, ?int $from, string $list): CommandLine
+    {
+        $begin = $from === null ? 0.0 : $plan->points[$from]->frame + $plan->start;
+
+        return $command->with('-itsoffset', self::seconds(-($begin + self::OFFSET)), '-i', 'concatf:' . WindowsLongPath::forToolArgument($list));
+    }
+
+    /**
+     * The options that end a part at its next cut, measured on the output's own times, which start at
+     * the cut. An input's length counted from a seek with the times kept was not kept to: a part between
+     * two cuts held the sound to the end of the file, as a lab guest measured.
+     *
+     * @return list<string>
+     */
+    private static function length(ExactCutPlan $plan, ?int $from, ?int $to): array
+    {
+        if ($to === null) {
+            return [];
+        }
+
+        return ['-t', self::seconds($from === null ? $plan->points[$to]->frame + $plan->start : $plan->points[$to]->frame - $plan->points[$from]->frame)];
+    }
+
+    /**
+     * The options that give the video at `$track` of the output the tags of the source's video, such as
+     * its language and its title, but for those mkvmerge measured over the whole file.
+     *
+     * Each tag is said on its own, because one stream metadata map, even for the video alone, stops
+     * FFmpeg copying the tags of every other stream. The sound and the subtitles of a part then lost
+     * their languages and titles, and a font lost the type an MKV needs, so the part was refused.
+     *
+     * @param list<array<string, mixed>> $streams
+     * @return list<string>
+     */
+    private static function videoTags(array $streams, int $videoIndex, string $track): array
+    {
+        $options = [];
+        foreach ($streams as $stream) {
+            if (Cast::toIntOrNull($stream['index'] ?? null) !== $videoIndex || !is_array($stream['tags'] ?? null)) {
+                continue;
+            }
+            $left = ['DURATION', ...SplitPartWriter::measuredTags($stream)];
+            foreach ($stream['tags'] as $tag => $value) {
+                if (!in_array((string) $tag, $left, true)) {
+                    array_push($options, '-metadata:s:' . $track, $tag . '=' . Cast::toString($value));
+                }
             }
         }
 
-        // The part ends at the next cut, measured on the output's own times, which start at the cut.
-        // An input's length counted from a seek with the times kept was not kept to: a part between
-        // two cuts held the sound to the end of the file, as a lab guest measured.
-        if ($finish !== null) {
-            $command = $command->with('-t', self::seconds($finish - ($begin ?? 0.0)));
+        return $options;
+    }
+
+    /**
+     * The index of each stream a part takes from the source. A cover is no track, and FFmpeg writes one
+     * into a Matroska file as a video track, so the caller gives its parts their covers.
+     *
+     * @param list<array<string, mixed>> $streams
+     * @return list<int>
+     */
+    private static function indexes(array $streams): array
+    {
+        $indexes = [];
+        foreach ($streams as $position => $stream) {
+            if (!FfmpegStreamMap::isCover($stream)) {
+                $indexes[] = Cast::toIntOrNull($stream['index'] ?? null) ?? $position;
+            }
         }
 
-        return $command->with('-avoid_negative_ts', 'make_zero', $output);
+        return $indexes;
+    }
+
+    /**
+     * A path as a line of the list of pieces, which FFmpeg reads with its own quoting. Within single
+     * quotes every character is itself, a backslash and a space at the end included, and an apostrophe
+     * ends the quotes, is escaped, and opens them again.
+     */
+    private static function listed(string $path): string
+    {
+        return "'" . str_replace("'", "'\\''", WindowsLongPath::forToolArgument($path)) . "'";
     }
 
     /**
@@ -282,6 +481,8 @@ class ExactCutter
      * can: it needs the `noise` and `setts` bitstream filters, the `concatf` protocol, and the
      * encoder of the file's codec, and for Dolby Vision, with `$dolbyVision`, a libx265 that writes
      * it and the `dovi_rpu` filter, as FFmpeg 7.1 has. The answer is kept for the FFmpeg it came from.
+     * A time limit or a Stop that ends the question gives no answer about FFmpeg, so none is kept, and
+     * the file's next command says what stopped it.
      */
     private function unsupported(string $codec, bool $dolbyVision = false): ?string
     {
@@ -292,13 +493,17 @@ class ExactCutter
             $have = static function (string $output, string $name): bool {
                 return preg_match('/^\s*(?:[A-Z.]{6}\s+)?' . preg_quote($name, '/') . '\b/m', $output) === 1;
             };
-            $bsfs = $this->listed($probe->with('-bsfs'));
-            $protocols = $this->listed($probe->with('-protocols'));
-            $encoders = $this->listed($probe->with('-encoders'));
+            $bsfs = $this->listing($probe->with('-bsfs'));
+            $protocols = $this->listing($probe->with('-protocols'));
+            $encoders = $this->listing($probe->with('-encoders'));
+            $options = $dolbyVision ? $this->listing($probe->with('-h', 'encoder=' . $encoder)) : '';
+            if ($bsfs === null || $protocols === null || $encoders === null || $options === null) {
+                return null;
+            }
             $this->support[$key] = match (true) {
                 !$have($bsfs, 'noise') || !$have($bsfs, 'setts') || !$have($protocols, 'concatf') => 'because the FFmpeg Tabularr runs cannot join re-encoded video to copied video, which FFmpeg 7.1 can',
                 !$have($encoders, $encoder) => sprintf('because the FFmpeg Tabularr runs has no %s encoder, %s', ExactCutEncoder::CODECS[$codec] ?? $codec, $encoder),
-                $dolbyVision && (!$have($bsfs, 'dovi_rpu') || !str_contains($this->listed($probe->with('-h', 'encoder=' . $encoder)), '-dolbyvision'))
+                $dolbyVision && (!$have($bsfs, 'dovi_rpu') || !str_contains($options, '-dolbyvision'))
                     => 'because the FFmpeg Tabularr runs cannot keep the Dolby Vision metadata of this file in the seconds it re-encodes, which FFmpeg 7.1 can',
                 default => null,
             };
@@ -307,12 +512,15 @@ class ExactCutter
         return $this->support[$key];
     }
 
-    /** What an FFmpeg listing command prints, or "" when it does not run. */
-    private function listed(CommandLine $command): string
+    /** What an FFmpeg listing command prints, "" when it does not run, or null when a time limit or a Stop ended it. */
+    private function listing(CommandLine $command): ?string
     {
         $ran = $this->runner->run($command, logDebug: false)->log($this->resultHandler, __METHOD__);
+        if ($ran->isSuccess()) {
+            return $this->runner->stdout();
+        }
 
-        return $ran->isSuccess() ? $this->runner->stdout() : '';
+        return WorkStops::in($ran) === null ? '' : null;
     }
 
     /**

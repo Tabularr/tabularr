@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Splitting;
 
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Splitting\ExactCutEncoder;
+use App\MediaProcessing\Splitting\ExactCutFiles;
 use App\MediaProcessing\Splitting\ExactCutPlan;
 use App\MediaProcessing\Splitting\ExactCutPoint;
 use App\MediaProcessing\Splitting\ExactCutter;
+use App\MediaProcessing\Splitting\MatroskaVideoMerge;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -28,6 +31,12 @@ final class ExactCutterTest extends TestCase
 
     /** @var list<list<string>> */
     private array $ran = [];
+
+    /** @var list<array{string, string, int, string}> */
+    private array $merged = [];
+
+    /** How many commands a time limit ends before they start. */
+    private int $stopped = 0;
 
     /** The time FFprobe reads of the first packet of the copied piece, the keyframe at 62.4 seconds in the file's own times, 10 seconds later. */
     private string $firstPacket = '72.421000,';
@@ -70,7 +79,7 @@ final class ExactCutterTest extends TestCase
         self::assertContains('setts=pts=PTS-STARTPTS+70.221000/TB:dts=DTS-STARTPTS+70.221000/TB', $head);
         self::assertContains('1/90000', $head);
         $pieces = (string) file_get_contents($dir . '/part.mp4-pieces.txt.tabularr-part');
-        self::assertSame([$dir . '/part.mp4-head.ts.tabularr-part', $dir . '/part.mp4-copy.ts.tabularr-part'], array_values(array_filter(explode("\n", $pieces))));
+        self::assertSame(["'" . $dir . "/part.mp4-head.ts.tabularr-part'", "'" . $dir . "/part.mp4-copy.ts.tabularr-part'"], array_values(array_filter(explode("\n", $pieces))));
     }
 
     /** A file that starts at 0.08 seconds is sought that much less far, because FFmpeg counts a seek and the frames it drops from the file's own start. */
@@ -119,13 +128,22 @@ final class ExactCutterTest extends TestCase
             -0.021,
             [new ExactCutPoint(60.24, 62.4, 54, 60.24, 0), new ExactCutPoint(120.0, 120.0, 0, 120.0, 0)],
         );
-        $streams = [['index' => 0, 'codec_type' => 'audio'], ['index' => 1, 'codec_type' => 'video'], ['index' => 2, 'codec_type' => 'subtitle']];
+        $streams = [
+            ['index' => 0, 'codec_type' => 'audio', 'tags' => ['language' => 'fre']],
+            ['index' => 1, 'codec_type' => 'video', 'tags' => ['language' => 'eng', 'title' => 'Picture', 'BPS' => '1', 'DURATION' => '1']],
+            ['index' => 2, 'codec_type' => 'subtitle'],
+            ['index' => 3, 'codec_type' => 'video', 'disposition' => ['attached_pic' => 1]],
+        ];
 
         $argv = $this->cutter()->partCommand('/media/Show.mp4', $plan, 0, 1, $streams, '/tmp/pieces.txt', '/tmp/part.mp4')->argv();
 
         self::assertSame(['-seek_timestamp', '1', '-itsoffset', '-60.240000', '-ss', '60.240000', '-i', '/media/Show.mp4'], array_slice($argv, 3, 8));
         self::assertSame(['-itsoffset', '-70.240000', '-i', 'concatf:/tmp/pieces.txt'], array_slice($argv, 11, 4));
-        self::assertSame(['-map', '0:0', '-map', '1:v:0', '-map', '0:2', '-map_metadata:s:v:0', '0:s:1'], array_slice($argv, 15, 8));
+        self::assertSame(['-map', '0:0', '-map', '1:v:0', '-map', '0:2', '-metadata:s:v:0', 'language=eng', '-metadata:s:v:0', 'title=Picture'], array_slice($argv, 15, 10));
+        // One map of a stream's metadata stops FFmpeg copying the tags of every other stream.
+        self::assertSame([], array_values(array_filter($argv, static fn(string $argument): bool => str_starts_with($argument, '-map_metadata'))));
+        // What mkvmerge measured over the whole file is not true of a part.
+        self::assertSame([], array_values(array_intersect(['BPS=1', 'DURATION=1'], $argv)));
         // The part ends at the next cut on the output's own times, never on the input's.
         self::assertSame(['-copypriorss', '0', '-tag:v', 'hvc1', '-t', '59.760000', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -9));
         self::assertSame(1, count(array_keys($argv, '-t', true)));
@@ -163,14 +181,135 @@ final class ExactCutterTest extends TestCase
         );
         $streams = [['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'audio']];
 
-        $mkv = $this->cutter()->partCommand('/media/Show.mkv', $plan, 0, null, $streams, '/tmp/pieces.txt', '/tmp/part.mkv')->argv();
         $mp4 = $this->cutter()->partCommand('/media/Show.mp4', $plan, 0, null, $streams, '/tmp/pieces.txt', '/tmp/.part.mp4.tabularr-part')->argv();
-        $plain = $this->cutter()->partCommand('/media/Show.mkv', $this->plan(), 0, null, $streams, '/tmp/pieces.txt', '/tmp/part.mkv')->argv();
+        $plain = $this->cutter()->partCommand('/media/Show.mp4', $this->plan(), 0, null, $streams, '/tmp/pieces.txt', '/tmp/part.mp4')->argv();
+        $this->firstPacket = '72.400000,';
+        $dir = $this->createTemporaryDirectory('exact-cutter');
+        self::assertTrue($this->cutter()->writePart('/media/Show.mkv', $plan, 0, null, $streams, $dir . '/part.mkv.tabularr-part', $this->files())->isSuccess());
+        $mkv = $this->command('-video.mkv');
 
-        self::assertSame('dovi_rpu=compression=none', $mkv[array_search('-bsf:v', $mkv, true) + 1]);
+        self::assertSame('dovi_rpu=compression=none', $mkv[array_search('-bsf:v:1', $mkv, true) + 1]);
         self::assertNotContains('-strict', $mkv);
+        self::assertSame('dovi_rpu=compression=none', $mp4[array_search('-bsf:v', $mp4, true) + 1]);
         self::assertSame('unofficial', $mp4[array_search('-strict', $mp4, true) + 1]);
         self::assertNotContains('-bsf:v', $plain);
+    }
+
+    /**
+     * FFmpeg stores the video of one input apart from the sound of another, so the source's tracks and
+     * the video each go to a file of their own, the video's track with the number the first file gives
+     * it, and the merge puts them together. What the part was made from goes as soon as it is used.
+     */
+    public function testAMatroskaPartIsMergedFromAFileOfTheTracksAndAFileOfTheVideo(): void
+    {
+        $plan = new ExactCutPlan(['index' => 1, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.0, 0.0, [new ExactCutPoint(60.2, 62.4, 55, 60.2, 0), new ExactCutPoint(120.0, 120.0, 0, 120.0, 0)]);
+        $streams = [
+            ['index' => 0, 'codec_type' => 'audio', 'tags' => ['language' => 'eng']],
+            ['index' => 1, 'codec_type' => 'video', 'tags' => ['title' => 'Picture', 'NUMBER_OF_FRAMES' => '9'], 'disposition' => ['default' => 1, 'original' => 1, 'forced' => 0]],
+            ['index' => 2, 'codec_type' => 'attachment'],
+            ['index' => 3, 'codec_type' => 'video', 'disposition' => ['attached_pic' => 1]],
+        ];
+        $dir = $this->createTemporaryDirectory('exact-cutter');
+        $part = $dir . '/part.mkv.tabularr-part';
+        $prepared = [];
+
+        $result = $this->cutter()->writePart('/media/Show.mkv', $plan, 0, 1, $streams, $part, $this->files(), static function (CommandLine $command) use (&$prepared): Result {
+            $prepared[] = $command->argv();
+
+            return Result::successWithObject($command);
+        });
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $tracks = $this->command('-tracks.mkv');
+        self::assertSame([$tracks], $prepared, 'the caller adds to the command that copies the source, alone');
+        self::assertSame(['/media/Show.mkv', '-map', '0:0', '-map', '0:1', '-map', '0:2', '-map_chapters'], array_slice($tracks, (int) array_search('-i', $tracks, true) + 1, 8));
+        self::assertSame('noise=drop=1', $tracks[array_search('-bsf:v:0', $tracks, true) + 1]);
+        self::assertSame('59.800000', $tracks[array_search('-t', $tracks, true) + 1]);
+        $video = $this->command('-video.mkv');
+        self::assertSame(1, count(array_keys($video, '-i', true)));
+        self::assertSame(['-map', '0:v:0', '-map', '0:v:0', '-bsf:v:0', 'noise=drop=1', '-metadata:s:v:1', 'title=Picture'], array_slice($video, (int) array_search('-map', $video, true), 8));
+        self::assertSame('default+original', $video[array_search('-disposition:v:1', $video, true) + 1]);
+        foreach ([$tracks, $video] as $argv) {
+            self::assertSame('500', $argv[array_search('-cluster_time_limit', $argv, true) + 1]);
+            self::assertSame('disabled', $argv[array_search('-avoid_negative_ts', $argv, true) + 1]);
+        }
+        self::assertSame([[$dir . '/part.mkv-tracks.mkv.tabularr-part', $dir . '/part.mkv-video.mkv.tabularr-part', 2, $part]], $this->merged);
+        self::assertSame(['part.mkv.tabularr-part'], array_values(array_diff(scandir($dir) ?: [], ['.', '..'])));
+    }
+
+    /** An MP4, M4V, or MOV part is one command, because the caller's next copy reads it by its index, in the order of time. */
+    public function testAnMp4PartIsWrittenByOneCommand(): void
+    {
+        foreach (['mp4', 'm4v', 'mov'] as $extension) {
+            $this->ran = [];
+            $dir = $this->createTemporaryDirectory('exact-cutter');
+            $part = $dir . '/part.' . $extension . '.tabularr-part';
+            self::assertTrue($this->cutter()->writePart('/media/Show.' . $extension, $this->plan(), 0, null, [['index' => 0], ['index' => 1]], $part, $this->files())->isSuccess());
+            self::assertSame($part, array_last(array_last($this->ran) ?? []));
+            self::assertSame([], $this->merged);
+            self::assertSame([basename($part)], array_values(array_diff(scandir($dir) ?: [], ['.', '..'])));
+        }
+    }
+
+    /**
+     * FFmpeg reads each line of the list with its own quoting, where an apostrophe opens a quote, a
+     * backslash escapes what follows, and a space at the end is dropped, so the path stands in quotes.
+     */
+    public function testEachPieceIsNamedSoThatFfmpegReadsItsPathAsItIs(): void
+    {
+        $dir = $this->createTemporaryDirectory('exact-cutter') . "/Grey's Anatomy, [100%] é";
+        mkdir($dir);
+        self::assertTrue($this->cutter()->writeVideo('/media/Show.mkv', $this->plan(), 0, null, $dir . '/part.mkv.tabularr-part', static function (): void {})->isSuccess());
+
+        $lines = array_values(array_filter(explode("\n", (string) file_get_contents($dir . '/part.mkv-pieces.txt.tabularr-part'))));
+        self::assertSame("'" . str_replace("'", "'\\''", $dir) . "/part.mkv-head.ts.tabularr-part'", $lines[0]);
+        self::assertSame([$dir . '/part.mkv-head.ts.tabularr-part', $dir . '/part.mkv-copy.ts.tabularr-part'], array_map(self::readAsFfmpegDoes(...), $lines));
+        self::assertSame('C:\\it\'s\\a ', self::readAsFfmpegDoes("'C:\\it'\\''s\\a '"), 'the reading itself');
+    }
+
+    /** One word as FFmpeg's av_get_token() reads it. */
+    private static function readAsFfmpegDoes(string $line): string
+    {
+        $read = '';
+        $kept = 0;
+        for ($at = 0; $at < strlen($line); $at++) {
+            if ($line[$at] === '\\' && isset($line[$at + 1])) {
+                $read .= $line[++$at];
+                $kept = strlen($read);
+            } elseif ($line[$at] === "'") {
+                $end = strpos($line, "'", $at + 1);
+                $end = $end === false ? strlen($line) : $end;
+                $read .= substr($line, $at + 1, $end - $at - 1);
+                $kept = strlen($read);
+                $at = $end;
+            } else {
+                $read .= $line[$at];
+            }
+        }
+
+        return substr($read, 0, $kept) . rtrim(substr($read, $kept), " \n\t\r");
+    }
+
+    /** Files that go from the disk when a cut is done with them. */
+    private function files(): ExactCutFiles
+    {
+        return new ExactCutFiles(static function (): void {}, static function (string $path): void {
+            @unlink($path);
+        });
+    }
+
+    private function merge(): MatroskaVideoMerge
+    {
+        $merge = self::createStub(MatroskaVideoMerge::class);
+        $merge->method('videoTrackNumber')->willReturn(Result::successWithInt(2));
+        $merge->method('merge')->willReturnCallback(function (string $tracks, string $video, int $number, string $output): Result {
+            $this->merged[] = [$tracks, $video, $number, $output];
+            file_put_contents($output, 'merged');
+
+            return Result::success();
+        });
+
+        return $merge;
     }
 
     /**
@@ -201,6 +340,21 @@ final class ExactCutterTest extends TestCase
         self::assertStringContainsString('Dolby Vision profile 5', (string) $planned->getValue()->refusal);
     }
 
+    /** A time limit that ended the question is no FFmpeg without the filters, so the next file is asked about again and cut exactly. */
+    public function testAQuestionATimeLimitEndedIsAskedAgain(): void
+    {
+        $ffprobe = self::createStub(FfprobeClient::class);
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2]));
+        $cutter = $this->cutter($ffprobe);
+        $this->stopped = 3;
+
+        self::assertNull($cutter->refusal('/media/First.mkv'));
+        self::assertNull($cutter->refusal('/media/Second.mkv'));
+        self::assertCount(6, $this->ran, 'the second file asked again');
+        self::assertNull($cutter->refusal('/media/Third.mkv'));
+        self::assertCount(6, $this->ran, 'an answer is kept');
+    }
+
     /** @return list<string> The command whose output ends in `$ending`. */
     private function command(string $ending): array
     {
@@ -219,6 +373,11 @@ final class ExactCutterTest extends TestCase
         $runner->method('run')->willReturnCallback(function (CommandLine $command) use (&$last): Result {
             $argv = $command->argv();
             $this->ran[] = $argv;
+            if ($this->stopped > 0) {
+                $this->stopped--;
+
+                return Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit);
+            }
             $last = in_array('-show_entries', $argv, true) ? $this->firstPacket : $this->listing;
             $output = (string) end($argv);
             if (str_ends_with($output, '.tabularr-part') && !str_ends_with($output, '.txt.tabularr-part')) {
@@ -232,7 +391,7 @@ final class ExactCutterTest extends TestCase
         });
         $runner->method('output')->willReturn('');
 
-        return new ExactCutter($ffprobe ?? self::createStub(FfprobeClient::class), $runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), FileTransferFactory::sameDevice());
+        return new ExactCutter($ffprobe ?? self::createStub(FfprobeClient::class), $runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), FileTransferFactory::sameDevice(), $this->merge());
     }
 
     /**
