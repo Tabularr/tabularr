@@ -95,6 +95,7 @@ final class ConvertImageBasedSubtitlesToSrtFilesTest extends TestCase
         );
         self::assertSame($this->dir . '/.tmp/held.mkv', $outcome->stagedFiles[1]->tempPath);
         self::assertContains('Accept removes 1 image-based subtitle track from the video: Subtitle 3.', self::lines($outcome));
+        self::assertSame(ConvertImageBasedSubtitlesToSrtFiles::WAITS_WITH_THE_VIDEO, $outcome->reviewReason);
     }
 
     public function testADryRunRemovesNothing(): void

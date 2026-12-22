@@ -2094,6 +2094,21 @@ describe('the message for a list with no options, and an option hint', () => {
         expect(shownValues()).toEqual([]);
         expect(container.querySelector('.combobox-menu__empty')?.textContent).toBe('No matches');
     });
+
+    it('finds an option by its keywords, which it never draws', () => {
+        const cb = build({
+            options: [
+                { value: '38fe7369', label: 'Add SRT Files from Image-Based Subtitles', keywords: 'OCR Tesseract SUP bitmap' },
+                { value: 'a5f62764', label: 'Convert Subtitle Files' },
+            ],
+            searchable: true,
+        });
+        cb.open();
+
+        typeInSearch('ocr');
+        expect(shownValues()).toEqual(['38fe7369']);
+        expect(container.textContent).not.toContain('Tesseract');
+    });
 });
 
 /**

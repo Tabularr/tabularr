@@ -156,6 +156,15 @@ class ConvertImageBasedSubtitlesToSrtFiles extends AddSrtFilesFromImageBasedSubt
         $this->removalWriter->cleanup();
     }
 
+    /** Why every output waits, which the Staged Files page shows on its row, with when the tracks leave the video. */
+    public const string WAITS_WITH_THE_VIDEO = 'Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ', and the video keeps its image-based tracks until you accept it.';
+
+    #[\Override]
+    protected function waits(): string
+    {
+        return self::WAITS_WITH_THE_VIDEO;
+    }
+
     #[\Override]
     protected function changesTheVideo(): bool
     {

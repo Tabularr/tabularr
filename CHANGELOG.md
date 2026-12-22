@@ -8,6 +8,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **Tasks — Five subtitle tasks have new names, and a script that starts one by its handle uses the
+  new one.** Convert Embedded Image-Based Subtitles to SRT Files is now Add SRT Files from
+  Image-Based Subtitles, Add SRT Track from Image-Based Subtitles is Add SRT Tracks from Image-Based
+  Subtitles, Add SRT Track from ASS or VTT is Add SRT Tracks from ASS or VTT Subtitles, Convert
+  Embedded ASS to SRT is Convert ASS Subtitles to SRT Tracks, and Convert Embedded VTT to SRT is
+  Convert VTT Subtitles to SRT Tracks. Each does what it did and keeps its key, so your presets,
+  schedules, triggers, and API calls that name its key need nothing. A command line or a script that
+  starts one by its handle, such as `--run convert-embedded-ass-to-srt`, uses the new handle, such
+  as `convert-ass-subtitles-to-srt-tracks`.
+- **Tasks — The image-based subtitle tasks and Extract Audio read only English tracks by default.**
+  A new run of Add SRT Files from Image-Based Subtitles, Add SRT Tracks from Image-Based Subtitles,
+  or Extract Audio works on English tracks, `en` and `enm`, rather than on every language, and so
+  do the two new Convert tasks. Your presets, schedules, and triggers of these tasks keep doing what
+  they did. A script that starts one of them through the API without naming Track Languages to
+  Convert or Track Languages to Extract gets English, and one that wants every language sends an
+  empty list.
 - **Tasks — Auto-accept Output is now Finished Output, and the API and the command line take its new
   values.** A launch, a preset, a schedule, or a trigger sent through the API names the option
   `finished_output` with `install`, `always-wait`, or `wait-when-unsure`, and the command line takes
@@ -83,6 +99,26 @@ All notable changes to this project are documented here. The format follows
   "Less memory than Tabularr needs" after the update. Give it 1 GB, or 2 GB to be comfortable.
 
 ### Added
+
+- **Tasks — Convert Image-Based Subtitles to SRT Files and Convert Image-Based Subtitles to SRT
+  Tracks leave no image-based track behind.** Convert Image-Based Subtitles to SRT Files writes the
+  SRT files as Add SRT Files from Image-Based Subtitles does, and when you accept them in Staged
+  Files, it removes the image-based tracks they were read from, with the video's original in the
+  trash. Reject leaves the video as it was. Convert Image-Based Subtitles to SRT Tracks puts each SRT
+  track in the place of the image-based track it was read from, in the copy of the video that waits
+  in Staged Files. A task named Convert leaves no original behind, and a task named Add keeps it.
+
+- **Tasks — Run Task labels a task that removes tracks or files in red.** Removes tracks sits beside
+  the effect of a task whose run can leave a video without some of its tracks, such as Remove
+  Subtitle Tracks, Edit Tracks, and the Convert tasks, and Removes files beside that of a task whose
+  run can take files out of the library with nothing in their place, such as Move to Trash, Join
+  Video Parts, and Convert to MKV. Each tooltip says what happens. The Irreversible label is red now
+  too.
+
+- **Tasks — Run Task's search finds a task by words its name does not hold.** A search for OCR finds
+  the tasks that read image-based subtitles, demux finds Extract Audio and Extract Subtitles, and
+  hardsub finds Cover Burned-in Subtitles. The task lists of Schedules, Triggers, and Task Presets
+  and the website's search find them the same way.
 
 - **UI — Edit Options reopens the dialog that starts a dry run's task, and the Delete dialog has a
   Dry Run switch.** A dry run of Set Episode Order in Media Servers, Restore Watch History, Move to

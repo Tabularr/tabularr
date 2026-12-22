@@ -333,7 +333,7 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
         }
 
         return Result::successWithObject(
-            ProcessOutcome::staged(...$files, ...$video)->needingALook(self::WAITS)
+            ProcessOutcome::staged(...$files, ...$video)->needingALook($this->waits())
                 ->withReport($this->withTheVideo(self::report($planned, $read, $notes, false), array_column($read, 'track'), false)),
         );
     }
@@ -347,6 +347,12 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
     protected function leftAsItIs(TaskRunFile $taskRunFile): ?Result
     {
         return null;
+    }
+
+    /** Why every output waits, which the Staged Files page shows on its row. */
+    protected function waits(): string
+    {
+        return self::WAITS;
     }
 
     /**
