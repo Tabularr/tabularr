@@ -259,6 +259,11 @@ class Task
         // changesConnectedApps: whether a task that writes no file changes Sonarr, Radarr or a
         // media server, as tagging, a language update or a rescan request does.
         public readonly bool               $changesConnectedApps = false,
+        // deletesWrittenFiles: whether the task deletes files that Tabularr wrote beside the
+        // videos, as Remove .plexmatch Files deletes the .plexmatch files Tabularr wrote, and
+        // leaves the videos and every other file as they are. Run Task labels it Removes files.
+        // It is not removesFiles, which takes the files the task is given out of the library.
+        public readonly bool               $deletesWrittenFiles = false,
         // experimental: why the task is experimental, shown as the tooltip of its Experimental
         // label. Empty, the default, means it is not.
         public readonly string             $experimental = '',

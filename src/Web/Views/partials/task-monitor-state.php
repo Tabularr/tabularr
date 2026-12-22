@@ -22,6 +22,12 @@ if ($stateStatus === 'running' && $stateJob?->cancelRequestedAt !== null) {
     $stateStatus = 'cancel_requested';
 }
 $finishedSentence = in_array($stateStatus, ['completed', 'completed_with_errors'], true) ? TaskMessageText::forDisplay($stateJob?->errorMessage) : '';
+// A task that ended its canceled run with a line of its own, such as how many marks a restore wrote,
+// leaves that line as both the run's last line and its message, which the worker's own ending and a
+// forced cancel never do, so the callout says it rather than that the run stopped.
+$canceledSentence = $stateStatus === 'canceled' && $stateJob !== null && $stateJob->errorMessage !== null && $stateJob->errorMessage !== '' && $stateJob->errorMessage === $stateJob->latestLogLine
+    ? TaskMessageText::forDisplay($stateJob->errorMessage)
+    : '';
 $stateTitle = match ($stateStatus) {
     'queued' => 'Queued',
     'starting' => 'Starting',
@@ -45,7 +51,7 @@ $stateMessage = $stateMessage !== '' ? $stateMessage : match ($stateStatus) {
     'starting' => 'The worker is preparing this task.',
     'cancel_requested' => 'The task is being stopped. A file in progress is not finished.',
     'failed' => TaskMessageText::forDisplay($stateJob?->errorMessage) ?: 'The task stopped before it could finish.',
-    'canceled' => 'The task stopped before it could finish.',
+    'canceled' => $canceledSentence !== '' ? $canceledSentence : 'The task stopped before it could finish.',
     default => $finishedSentence,
 };
 $stateTone = match ($stateStatus) {

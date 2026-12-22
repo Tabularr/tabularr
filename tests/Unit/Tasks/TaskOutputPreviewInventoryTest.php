@@ -135,7 +135,7 @@ final class TaskOutputPreviewInventoryTest extends TestCase
     {
         $writes = [];
         foreach ($this->definitions() as $name => $definition) {
-            if (in_array($definition->effect(), [TaskEffect::Modifies, TaskEffect::AddsFiles, TaskEffect::Irreversible], true)) {
+            if (in_array($definition->effect(), [TaskEffect::Modifies, TaskEffect::RemovesFiles, TaskEffect::AddsFiles, TaskEffect::Irreversible], true)) {
                 $writes[] = $name;
             }
         }

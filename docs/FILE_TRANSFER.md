@@ -595,7 +595,8 @@ second record is two installs clobbering each other and fails.
   original, so the new file gets that record after the manager's library scan, as
   [MEDIA_MANAGERS.md](MEDIA_MANAGERS.md) "Files Tabularr renames keep their records" says. A
   joined file names every part, which its `TrashJoined` outputs list, so it gets the record of the
-  first part the manager lists, even where it keeps the first part's own name.
+  first part the manager lists on an episode, a movie, or tracks, even where it keeps the first part's
+  own name.
 - Move, Trash, Add, and their kin are declared by the task as `OutputKind` outputs, because the
   destination is something the task knows. A declared Move or Add path missing from disk fails
   the item.

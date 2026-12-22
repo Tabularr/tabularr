@@ -677,8 +677,13 @@ class TaskWorkerService
             // The sweep comes before the canceled write, which clears the file the run was working
             // on, so that file says the run was canceled while it worked on it.
             $this->taskJobLifecycleRepository->finalizeUnresolvedJobFiles($jobId, 'canceled')->log($this->resultHandler, __METHOD__);
-            $taskProgressReporter->emit('canceled', 100, 'The task is canceled by the user.', $context->getPrimaryPath(), 'info');
-            $this->taskJobLifecycleRepository->markFinished($jobId, 'canceled', 'Canceled by user.')->log($this->resultHandler, __METHOD__);
+            // A task that ended its canceled run with a line of its own, such as how many marks a
+            // restore wrote, keeps it as the run's last line and its message, because it says more.
+            $taskLine = $taskProgressReporter->canceledLine();
+            if ($taskLine === null) {
+                $taskProgressReporter->emit('canceled', 100, 'The task is canceled by the user.', $context->getPrimaryPath(), 'info');
+            }
+            $this->taskJobLifecycleRepository->markFinished($jobId, 'canceled', $taskLine ?? 'Canceled by user.')->log($this->resultHandler, __METHOD__);
             $this->runEvents->finished(
                 $job->id,
                 $job->origin,

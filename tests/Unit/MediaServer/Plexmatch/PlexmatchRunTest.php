@@ -16,6 +16,7 @@ use App\Core\Files\TransferVerification;
 use App\Core\Models\Result;
 use App\Core\Utils\NameMark;
 use App\Library\Merge\MetadataMergeService;
+use App\Library\Scanner\NewTitleReads;
 use App\MediaServer\Plexmatch\PlexmatchDisk;
 use App\MediaServer\Plexmatch\PlexmatchLine;
 use App\MediaServer\Plexmatch\PlexmatchNoLine;
@@ -79,6 +80,12 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
 
     /** @var list<string> the title folders read from the server again */
     private array $synced = [];
+
+    /** @var list<string> the series folders read as a library scan reads one it finds */
+    private array $readSeries = [];
+
+    /** What the reads of a series no scan has read write, as a scan's Sonarr sync and TMDB pass would, or null for none. */
+    private ?\Closure $scanReads = null;
 
     protected function setUp(): void
     {
@@ -745,6 +752,56 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         yield 'no sync has read the library, which may list the series' => ['unread-library', PlexmatchRefusal::NotInPlex];
     }
 
+    /**
+     * Sonarr imports a series that neither Plex nor Tabularr has read, and the trigger's run comes
+     * before any library scan, so the series has no Sonarr row, no TMDB match, and no orders. The run
+     * reads them as a library scan would before it plans, and writes the file itself.
+     */
+    public function testASeriesNoScanHasReadIsReadBeforeItsLinesArePlanned(): void
+    {
+        $this->exec('DELETE FROM mediaserver_titles');
+        $this->walked('7');
+        $this->allowed = [];
+        $tables = ['metadataprovider_titles', 'metadataprovider_episode_map_titles', 'metadataprovider_episode_orders', 'metadataprovider_entry_matches'];
+        $held = [];
+        foreach ($tables as $table) {
+            // A generated column takes no value, so the copy holds the stored columns alone.
+            $stored = array_column($this->rows("SELECT name FROM pragma_table_xinfo('" . $table . "') WHERE hidden = 0"), 'name');
+            $held[$table] = $this->rows('SELECT ' . implode(', ', array_map(static fn(mixed $name): string => is_string($name) ? $name : '', $stored)) . ' FROM ' . $table);
+        }
+        foreach (array_reverse($tables) as $table) {
+            $this->exec('DELETE FROM ' . $table);
+        }
+        $this->scanReads = function () use ($tables, $held): void {
+            foreach ($tables as $table) {
+                foreach ($held[$table] as $row) {
+                    $values = array_map(static fn(mixed $value): string => match (true) {
+                        $value === null => 'NULL',
+                        is_int($value), is_float($value) => (string) $value,
+                        default => "'" . str_replace("'", "''", is_string($value) ? $value : '') . "'",
+                    }, $row);
+                    $this->exec('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', $values) . ')');
+                }
+            }
+        };
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Done, 'Wrote 2 lines for 4 files'], [$result->kind, $result->summary], implode(' ', $result->details));
+        self::assertSame([$this->folder], $this->readSeries);
+        self::assertSame(PlexmatchText::of(self::lines()), $this->file());
+    }
+
+    /** A series a scan has read is not read again, so every other rule stays as it was, unread orders included. */
+    public function testASeriesAScanHasReadIsNotReadAgain(): void
+    {
+        $this->exec('DELETE FROM metadataprovider_episode_orders');
+        $this->scanReads = static function (): void {};
+
+        self::assertRefused(PlexmatchRefusal::OrdersUnread, $this->plexmatchRun()->write($this->folder));
+        self::assertSame([], $this->readSeries);
+    }
+
     /** A library of the Plex connection that a sync has read in full. */
     private function walked(string $library): void
     {
@@ -858,7 +915,22 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
             $this->handler(),
             $this->writers(),
             $this->noLines(),
+            $this->seriesReads(),
         );
+    }
+
+    /** The reads of a series no scan has read, which note the folder and write what {@see $scanReads} writes. */
+    private function seriesReads(): NewTitleReads
+    {
+        $reads = self::createStub(NewTitleReads::class);
+        $reads->method('read')->willReturnCallback(function (string $titlePath): void {
+            $this->readSeries[] = $titlePath;
+            if ($this->scanReads !== null) {
+                ($this->scanReads)();
+            }
+        });
+
+        return $reads;
     }
 
     private function writers(): SeriesWriters

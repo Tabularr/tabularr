@@ -76,6 +76,7 @@ The first label beside a task's name says what it does to your files. Every task
 |---|---|
 | Report only | Reads files and reports on them without changing anything |
 | Adds files | Writes new files, such as extracted subtitles, and doesn't touch the files it reads |
+| Removes files | Deletes files that Tabularr wrote, such as its `.plexmatch` files, and leaves your videos as they are |
 | Connected apps | Changes something in Sonarr, Radarr, Lidarr, or a media server, not your files |
 | Library data | Updates what Tabularr knows of your library, from your files or your connected apps, and changes none of your files |
 | Tabularr's files | Works on Tabularr's own files, such as its backups, its saves of watch history, and its exports, and changes none of your media files |

@@ -38,6 +38,27 @@
     display: none;
 }
 
+/* What the run could not do, a row each, under the counts and inset by the same gutter. */
+.tms-failed {
+    margin: var(--space-5) var(--tm-gutter);
+}
+
+.tms-failed[hidden] {
+    display: none;
+}
+
+.tms-failed-title {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-label);
+    font-weight: 600;
+}
+
+.tms-failed-more {
+    margin: var(--space-3) 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
 .task-monitor-job-id {
     color: var(--text-muted);
     font-size: var(--text-caption);

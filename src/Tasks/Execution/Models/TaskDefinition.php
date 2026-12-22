@@ -93,6 +93,7 @@ class TaskDefinition
      * @param bool $fileHistoryRestores Whether Restore in File History writes the task's in-place edits back.
      * @param bool $renamesOnly Whether the task changes names and never contents.
      * @param bool $changesConnectedApps Whether a task that writes no file changes a connected app.
+     * @param bool $deletesWrittenFiles Whether the task deletes files Tabularr wrote and leaves the videos as they are.
      * @param string $experimental Why the task is experimental, empty when it is not.
      * @param string $deprecated Why the task is deprecated, empty when it is not.
      * @param list<class-string> $resultTasks The classes of the tasks the results view offers for picked rows.
@@ -175,6 +176,7 @@ class TaskDefinition
         private readonly bool $fileHistoryRestores = false,
         private readonly bool $renamesOnly = false,
         private readonly bool $changesConnectedApps = false,
+        private readonly bool $deletesWrittenFiles = false,
         private readonly string $experimental = '',
         private readonly string $deprecated = '',
         private readonly array $resultTasks = [],
@@ -796,6 +798,7 @@ class TaskDefinition
         return match (true) {
             $this->isSystemTask()                        => $this->systemEffect,
             !$this->writesFiles                          => $this->changesConnectedApps ? TaskEffect::ConnectedApps : TaskEffect::ReportOnly,
+            $this->deletesWrittenFiles                   => TaskEffect::RemovesFiles,
             !$this->mutatesFiles                         => TaskEffect::AddsFiles,
             $this->renamesOnly                           => TaskEffect::Renames,
             $this->keepsNoCopy && !$this->offersUndo && !$this->fileHistoryRestores => TaskEffect::Irreversible,

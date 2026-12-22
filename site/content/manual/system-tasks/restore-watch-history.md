@@ -33,9 +33,9 @@ It makes each account's watched marks on the server match the save again. By def
 1. When the dialog opens, it starts a dry run, which reads the server and changes nothing. The account boxes are grayed out until its answer arrives.
 2. The dialog shows, for each account, how many marks are already right, would change, and would be left alone, with the first lines of each. What a run would take away has its own list, *Will Lose Marks*, shown first.
 3. *Restore* needs a dry run of the options as they are now, so after you change an option, or when the results of a dry run did not load, press the *Dry Run* button again. *Edit Options…* in a dry run's task monitor opens this dialog on any page with that dry run's accounts, titles, and *Clear Marks Not in the Save*, and starts a dry run of them.
-4. The restore writes one item at a time and reads each back. A server can take a mark a few seconds after it answers, so once every account is written, the restore reads the marks that still differ again, for up to a minute, and names only what the server still did not keep.
+4. The restore writes one item at a time and reads each back. A server can take a mark a few seconds after it answers, so once every account is written, the restore reads the marks that still differ again, for up to a minute, and names only what the server still did not keep. A task that puts the marks of each series back on its own, such as {task:1708a5da}, waits that minute once in a run for a server that kept none of them, and reads the marks of the series after it once more without the wait.
 
-The task monitor counts the marks that were changed, were already right, were left alone, or failed, and the accounts that could not be read.
+The task monitor counts the marks that were changed, were already right, were left alone, or failed, and the accounts that could not be read. Under the counts, *Marks Not Restored* lists each mark the server did not keep, with its episode, its account, and why, so you can see which episodes to look at.
 
 ### How it finds the file
 
@@ -115,7 +115,7 @@ A restore sends nothing on Plex's live notifications, which many tools listen to
 
 ### Plex counts one play a request
 
-A movie watched 40 times takes 40 requests, so restoring a large library can take hours. You can cancel it, and the next run carries on where it stopped.
+A movie watched 40 times takes 40 requests, so restoring a large library can take hours. You can cancel it, and the next run carries on where it stopped. A run you cancel while it waits for the marks it wrote to show says how many it wrote and how many it did not see on the server yet, as in "Canceled after 4 marks were written. 4 were not seen on the server yet." The server may still take those, and the next run tells which it did.
 
 ## Examples
 

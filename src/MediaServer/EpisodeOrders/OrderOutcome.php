@@ -96,7 +96,7 @@ final readonly class OrderOutcome
             return new self('', '');
         }
         $changed = $report->total('changed');
-        $left = $report->total('failed') + $report->total('played_since') + $report->total('outside') + $report->total('not_found');
+        $left = $report->total('failed') + $report->total('unseen') + $report->total('played_since') + $report->total('outside') + $report->total('not_found');
         if ($changed > 0 && !$putBack) {
             $warnings[] = CountFormatter::withNoun($changed, 'mark', 'marks') . ' moved';
         }
@@ -108,7 +108,7 @@ final readonly class OrderOutcome
         }
         // A mark the server refused, like an account it did not answer for, is still where the
         // change left it, so the save stays owed and the next try puts it back.
-        $settled = $report->unread() === [] && $report->total('failed') === 0;
+        $settled = $report->unread() === [] && $report->total('failed') + $report->total('unseen') === 0;
         if ($changed > 0 && $putBack) {
             array_unshift($warnings, CountFormatter::withNoun($changed, 'mark', 'marks') . ' put back');
 
