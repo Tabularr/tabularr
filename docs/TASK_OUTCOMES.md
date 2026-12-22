@@ -89,7 +89,8 @@ reads.
 | `result_changed`, `result_matched`, `result_would_change` | The effects |
 
 A running batch writes its tally so far with each coalesced progress write, so a dashboard
-read shows a running job's counts without counting its file rows.
+read shows a running job's counts without counting its file rows. Every file hands the tally on as
+it settles, a skipped file too, though a skip ticks no progress of its own.
 `TaskJobLifecycle::recordTerminal()` writes the final tally, sweeps the files that never
 resolved, and marks the job finished, in that order. A run that ends because it read a stop, from
 Cancel, a time limit, or a stop whose signal never came, has its tally written by

@@ -33,7 +33,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     private const array NAMES = ['', 'The Amber Gate', 'Salt and Copper', 'A Quiet Harbor', 'The Winter Orchard', 'Paper Lanterns', 'Landfall'];
 
     /** The key of the map of the series in {@see setUp()} with TMDB's one season, which holds no copy. */
-    private const string PLAIN_KEY = '78a5b693cc2a7529088d6b44e03a382b';
+    private const string PLAIN_KEY = 'e1de3b9eb9e3c61cb47a98feefd7fc9b';
 
     protected function setUp(): void
     {

@@ -751,8 +751,9 @@ All notable changes to this project are documented here. The format follows
   every task that works on files.
 - **Tasks — Run Info names the backup copy a restore takes and the run a calibration grades
   again, and counts the lists an option holds.** The Task Monitor's Run Info showed Copy to Restore
-  as a copy's ID, Run to Rescore as a number, and Upgrade Records and Selected Trash Rows as JSON. It
-  now shows the copy's file name, "Run #12", "2 replaced files", and "3 rows".
+  as a copy's ID, Run to Rescore as a number, Title Scope as "sample", "all", or "path:3", and Upgrade
+  Records and Selected Trash Rows as JSON. It now shows the copy's file name, "Run #12", "A Sample of
+  Titles", "Every Movie and Series", or the library folder, "2 replaced files", and "3 rows".
 - **Performance — The end of a large Move Files run holds a page of its changes.** A move that leaves
   its folders in part, as one whose files are moved one by one does, tells Sonarr, Radarr, and the media
   servers about each file a page of its plan at a time, and each of them is sent the same requests as
@@ -1761,6 +1762,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A canceled run whose every file was skipped counts the files it went through.** Cancel
+  ends a task worker by its signal, which writes the tally the run held, but a skipped file never
+  handed its count on, so Check Files Against Checksums over files with no checksum, canceled after
+  13,906 files, read "Canceled before any file was checked." It now reads "Canceled after going
+  through 13,906 files, before any file was checked."
+- **Tasks — A run stopped at its time limit shows its Process files step stopped.** Such a run showed
+  a check mark over Process files, although it did not reach every file. The step now stays unended,
+  which the Task Monitor shows as stopped, and Finish shows as not reached, for every task that works
+  on files.
+- **Connections — A short release sample beside an episode no media manager lists no longer costs the
+  episode its .plexmatch line.** A sample such as `Show.S02E01.sample.mkv` of 5 minutes or less,
+  beside a longer file of its episode, made the episode one to review where Sonarr listed neither,
+  so Write .plexmatch Files gave neither file a line and Plex placed the episode by its file name. The
+  sample is now no copy of the episode, so the episode keeps its line and the sample gets none. A
+  sample whose length MediaInfo has not read yet is still counted as a video of its episode, and
+  the episode matches are built again after the update.
 - **Tasks — A task's line says what it does when it starts long work.** A line written within a few
   tenths of a second of the line before waited for the next one, so the Task Dashboard kept showing
   the work before, such as "Compacted search indexes." while Optimize Databases vacuumed the main
