@@ -158,6 +158,7 @@ use DI\NotFoundException;
         'message' => 'Fixing a delay re-encodes the affected audio track and can reduce its quality.',
         'type' => 'warning',
     ],
+    searchTerms: ['lip sync', 'out of sync', 'offset'],
 )]
 class FixAudioDelay extends AbstractBatchProcessor
 {

@@ -26,7 +26,7 @@ use App\Tasks\User\Metadata\WritePlexmatchFiles;
 use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Tasks\User\Rename\SyncTitleFolderName;
-use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks;
 use App\Tasks\User\Subtitles\SyncEmbeddedSubtitles;
@@ -254,7 +254,7 @@ final class BlockedReasonsTest extends TestCase
             self::assertTrue(self::selected($task, $reason), $task . ' in SQL');
         }
         foreach ([
-            ConvertEmbeddedPictureSubtitlesToSrtFiles::class => 'No picture subtitle track of the video can be converted',
+            AddSrtFilesFromImageBasedSubtitles::class => 'No picture subtitle track of the video can be converted',
             SetLanguagesOfUndeterminedSubtitleTracks::class  => 'Every undetermined subtitle track is a picture subtitle Tabularr cannot read',
         ] as $task => $general) {
             self::assertTrue(BlockedReasons::contain($task, $general), $task);

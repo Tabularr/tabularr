@@ -66,6 +66,7 @@ use DI\NotFoundException;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    searchTerms: ['statistics tags'],
 )]
 class RebuildFrameCountMetadata extends AbstractBatchProcessor implements UsesDetailedMediaInfoInterface
 {

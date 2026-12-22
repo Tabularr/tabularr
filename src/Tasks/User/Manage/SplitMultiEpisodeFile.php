@@ -205,6 +205,8 @@ use App\Tasks\Staging\WaitWhenUnsureSentence;
     // Adjust Cuts on a staged split and Choose Where to Cut on a skipped file run the task with
     // the cuts a person set, one entry per file.
     planClass: SplitCutsPlan::class,
+    takesFilesOut: true,
+    searchTerms: ['double episode', 'two-part'],
 )]
 class SplitMultiEpisodeFile extends AbstractBatchProcessor
 {

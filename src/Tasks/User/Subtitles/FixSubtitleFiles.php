@@ -138,6 +138,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     builtInPresets            : FixBuiltInPresets::FILES,
     mutatesFiles              : true,
     leavesDiscTreesWhole      : true,
+    searchTerms: ['hearing impaired'],
 )]
 class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ComparesPlannedFilesInterface, RunStartProcessorInterface
 {

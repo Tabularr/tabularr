@@ -53,7 +53,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
 /** @return Result<null> */
 #[Task(
     key          : '4f522198',
-    label        : 'Convert Embedded VTT to SRT',
+    label        : 'Convert VTT Subtitles to SRT Tracks',
     writesFiles  : true,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
@@ -101,6 +101,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
         ToolFiles::WEBVTT_IN_MKV => [ExternalTool::Ffmpeg],
     ],
+    removesTracks: true,
 )]
 class ConvertVttToSrt extends AbstractBatchProcessor
 {

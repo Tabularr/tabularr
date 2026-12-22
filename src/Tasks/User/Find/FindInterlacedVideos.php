@@ -94,6 +94,7 @@ use App\Tasks\Facts\VideoPictures;
         'A file with no stored media information, or one changed since it was read' => [ExternalTool::MediaInfo],
         'A file MediaInfo reads no tracks from' => [ExternalTool::Ffprobe],
     ],
+    searchTerms: ['deinterlace', 'combing'],
 )]
 class FindInterlacedVideos extends AbstractBatchProcessor implements ClosingNoteInterface, LeavesScopeUncheckedInterface
 {

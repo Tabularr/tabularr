@@ -53,7 +53,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
 /** @return Result<null> */
 #[Task(
     key          : '5ae46524',
-    label        : 'Convert Embedded ASS to SRT',
+    label        : 'Convert ASS Subtitles to SRT Tracks',
     writesFiles  : true,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
@@ -108,6 +108,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
         'An ASS track the converter cannot read' => [ExternalTool::Ffmpeg],
     ],
+    removesTracks: true,
 )]
 class ConvertAssToSrt extends AbstractBatchProcessor
 {

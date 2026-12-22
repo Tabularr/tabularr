@@ -434,8 +434,8 @@ final class ScheduleControllerTest extends TestCase
         }
         self::assertContains('Find Mixed Streaming Platforms', $offered);
         self::assertContains('Read Detailed MediaInfo', $offered, 'A person may schedule the detailed read of folders they choose, beside the schedule Tabularr keeps.');
-        self::assertContains('Add SRT Track from ASS or VTT', $offered);
-        self::assertContains('Add SRT Track from Image-Based Subtitles', $offered);
+        self::assertContains('Add SRT Tracks from ASS or VTT Subtitles', $offered);
+        self::assertContains('Add SRT Tracks from Image-Based Subtitles', $offered);
         $allowed = [];
         foreach ((new TaskRegistry())->all() as $definition) {
             if ($definition->schedulable()?->allowsSchedule() === true) {

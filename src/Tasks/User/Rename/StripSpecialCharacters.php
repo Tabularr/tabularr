@@ -89,6 +89,7 @@ use App\Tasks\User\Manage\MovedAlong;
     offersUndo   : true,
     hiddenSharedOptions: ['update_version_tag'],
     leavesDiscTreesWhole: true,
+    searchTerms: ['illegal characters', 'accents'],
 )]
 class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSidecarsInterface, RecordsMovesForUndoInterface
 {

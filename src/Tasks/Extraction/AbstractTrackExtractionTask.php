@@ -97,7 +97,7 @@ abstract class AbstractTrackExtractionTask extends AbstractBatchProcessor
             $this->preparedPlacement,
             Cast::toBool($this->taskOptions->get('overwrite_existing', self::DEFAULT_OVERWRITE_EXISTING)),
             Cast::toBool($this->taskOptions->get('chapters', self::DEFAULT_CHAPTERS)),
-            $this->taskOptions->getList('languages', self::DEFAULT_LANGUAGES),
+            $this->taskOptions->getList('languages', static::DEFAULT_LANGUAGES),
             $this->taskOptions->getList('audio_codecs', self::DEFAULT_AUDIO_CODECS),
             Cast::toBool($this->taskOptions->get('commentary_tracks', self::DEFAULT_COMMENTARY_TRACKS)),
             TrackTaskOption::rule($this->taskOptions),

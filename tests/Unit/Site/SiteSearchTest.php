@@ -180,6 +180,16 @@ final class SiteSearchTest extends TestCase
         self::assertNotEmpty(preg_grep('~^/changelog/[a-z0-9.-]+#[a-z0-9-]+$~', $urls('changelog')));
     }
 
+    /** A task's search terms, words its page need not hold, find the task's page as Run Task's search finds the task. */
+    public function testTheSiteIndexFindsATaskPageByItsSearchTerms(): void
+    {
+        $index = SiteData::load(self::SITE)->search();
+        $urls  = array_column($index->search(SearchQuery::parse('bitmap'), 'manual')->hits, 'url');
+
+        self::assertContains('/manual/subtitle-tasks/add-srt-files-from-image-based-subtitles', $urls);
+        self::assertContains('/manual/subtitle-tasks/convert-image-based-subtitles-to-srt-tracks', $urls);
+    }
+
     public function testEveryRecordLinksToAPageAndAnAnchorItHolds(): void
     {
         $data = SiteData::load(self::SITE);

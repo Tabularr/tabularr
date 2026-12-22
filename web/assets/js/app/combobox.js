@@ -40,7 +40,8 @@
  * an option `allValue` does not stand for, so a selection that holds one is never consolidated.
  * An option's `hint` says the same choice another way, such as `@video` beside the Video
  * extension group, in faded text at the end of the row. A screen reader reads it after the
- * label, and the search box and a typed filter match it as they match the label.
+ * label, and the search box and a typed filter match it as they match the label. An option's
+ * `keywords` are words the search box matches too and nobody sees, such as a task's search terms.
  *
  * An `aria-describedby` or an `autofocus` on the container moves to the text input, which a
  * screen reader and the keyboard reach. `form` names the form the hidden input belongs to,
@@ -128,7 +129,7 @@ function headerBoundary(wrapper) {
 /**
  * @typedef {{logo: string, title?: string}} ComboboxImageIcon a logo by its key in app/logo, which an option draws in place of an icon class
  *
- * @typedef {{value: string, label: string, optClass?: string, badge?: string, badgeTone?: import("app/badge").BadgeToneName, mark?: string, hint?: string, separator?: boolean, disabled?: boolean, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, description?: string, presetDescription?: "toolbar" | "builder" | "menu", group?: string, outsideAll?: boolean, children?: ComboboxOption[]}} ComboboxOption
+ * @typedef {{value: string, label: string, optClass?: string, badge?: string, badgeTone?: import("app/badge").BadgeToneName, mark?: string, hint?: string, keywords?: string, separator?: boolean, disabled?: boolean, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, description?: string, presetDescription?: "toolbar" | "builder" | "menu", group?: string, outsideAll?: boolean, children?: ComboboxOption[]}} ComboboxOption
  *
  * @typedef {{
  *   container: HTMLElement,
@@ -820,7 +821,8 @@ export function createComboBox(config) {
             return true;
         }
         const matches = (/** @type {ComboboxOption} */ o) => o.label.toLowerCase().includes(filterText)
-            || (o.hint !== undefined && o.hint.toLowerCase().includes(filterText));
+            || (o.hint !== undefined && o.hint.toLowerCase().includes(filterText))
+            || (o.keywords !== undefined && o.keywords.toLowerCase().includes(filterText));
         return matches(opt)
             || (hasChildren(opt) && (/** @type {ComboboxOption[]} */ (opt.children)).some(matches));
     }

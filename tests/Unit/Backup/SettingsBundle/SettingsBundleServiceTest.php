@@ -2888,7 +2888,7 @@ final class SettingsBundleServiceTest extends TestCase
     {
         $convert = '5ae46524';
         $retime = 'e4fe9391';
-        self::assertSame(['Convert ASS to SRT', 'Convert Embedded ASS to SRT'], V254TaskCatalogNames::LABELS[$convert]);
+        self::assertSame(['Convert ASS to SRT', 'Convert ASS Subtitles to SRT Tracks'], V254TaskCatalogNames::LABELS[$convert]);
         self::assertSame(['Sync Subtitle Files', 'Retime Subtitle Files'], V254TaskCatalogNames::LABELS[$retime]);
 
         $summary = $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'triggers' => [
@@ -2910,8 +2910,8 @@ final class SettingsBundleServiceTest extends TestCase
             'Radarr: Convert ASS to SRT 2b',
             'Radarr: Sync Subtitle Files',
             'Script: Retime Subtitle Files',
-            'Sonarr: Convert Embedded ASS to SRT',
-            'Sonarr: Convert Embedded ASS to SRT 2',
+            'Sonarr: Convert ASS Subtitles to SRT Tracks',
+            'Sonarr: Convert ASS Subtitles to SRT Tracks 2',
         ], $names);
     }
 

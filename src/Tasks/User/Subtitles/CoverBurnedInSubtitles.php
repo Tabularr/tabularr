@@ -108,6 +108,8 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     // A sidecar is named after its video, so a version tag stamped into it would break the
     // pairing.
     hiddenSharedOptions: ['update_version_tag'],
+    takesFilesOut: true,
+    searchTerms: ['hardsub', 'hardcoded'],
 )]
 final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements TaskOptionSchemaProvider
 {

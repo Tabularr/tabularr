@@ -366,7 +366,7 @@ final class ConvertVttToSrtTest extends TestCase
         $definition = (new TaskRegistry())->get(TaskKeys::of(ConvertVttToSrt::class));
 
         self::assertNotNull($definition);
-        self::assertSame('Convert Embedded VTT to SRT', $definition->getLabel());
+        self::assertSame('Convert VTT Subtitles to SRT Tracks', $definition->getLabel());
         self::assertSame(ContainerFormat::EXTENSIONS, $definition->getDefaultOptions()['include_extensions']);
         self::assertSame(VideoSubtitlePlan::class, $definition->getPlanClass());
         self::assertFalse($definition->requiresPlan());

@@ -30,7 +30,7 @@ use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Staging\StagedFileRole;
-use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\ImageBasedModelNeeds;
 use App\Tools\Provisioning\OcrModel;
 use App\Tools\Provisioning\OcrModelCatalog;
@@ -46,13 +46,13 @@ use Tests\Support\Tasks\LiveFileQueryFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Convert Embedded Image-Based Subtitles to SRT Files reads each PGS track with the model of its
+ * Add SRT Files from Image-Based Subtitles reads each PGS track with the model of its
  * language and holds the SRT file beside the video in Staged Files for a person to check, whatever
  * Finished Output says. A track it cannot read is named with the reason. The reading is a double
  * that answers the cues a track would give, and the extraction writes nothing.
  */
 #[AllowMockObjectsWithoutExpectations]
-final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
+final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -100,7 +100,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng')]);
 
         self::assertTrue($outcome->isStaged());
-        self::assertSame(ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS, $outcome->reviewReason);
+        self::assertSame(AddSrtFilesFromImageBasedSubtitles::WAITS, $outcome->reviewReason);
         self::assertCount(1, $outcome->stagedFiles);
         $file = $outcome->stagedFiles[0];
         self::assertSame(StagedFileRole::Beside, $file->role);
@@ -118,24 +118,24 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
      */
     public function testTheStagedReasonNamesNoShareMeasuredOnEnglishAlone(): void
     {
-        self::assertDoesNotMatchRegularExpression('/\bin a hundred\b|\bpercent\b|%|\b(one|two|three|\d+) (to|or) (one|two|three|\d+)\b/i', ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS);
+        self::assertDoesNotMatchRegularExpression('/\bin a hundred\b|\bpercent\b|%|\b(one|two|three|\d+) (to|or) (one|two|three|\d+)\b/i', AddSrtFilesFromImageBasedSubtitles::WAITS);
     }
 
     /** The reason stands on the Staged Files row as a sentence of its own, as every other task's reason does. */
     public function testTheStagedReasonEndsAsASentence(): void
     {
-        self::assertStringEndsWith('.', ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS);
+        self::assertStringEndsWith('.', AddSrtFilesFromImageBasedSubtitles::WAITS);
     }
 
     /**
-     * The reason says Tesseract can misread a cue, as Add SRT Track from Image-Based Subtitles
+     * The reason says Tesseract can misread a cue, as Add SRT Tracks from Image-Based Subtitles
      * says it, because a run whose cues all read right waits all the same.
      */
     public function testTheStagedReasonSaysTesseractCanMisreadACue(): void
     {
         self::assertSame(
             'Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in Edit Subtitles.',
-            NameMark::plain(ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS),
+            NameMark::plain(AddSrtFilesFromImageBasedSubtitles::WAITS),
         );
     }
 
@@ -204,7 +204,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertSame("Tesseract's Spanish model is not installed", $outcome->report?->summary);
         self::assertSame([NameMark::fromStars('Press *Install* beside *Other Subtitle Languages* on *' . SettingsPath::Tools->value . '*.')], self::lines($outcome));
-        self::assertTrue(BlockedReasons::contain(ConvertEmbeddedPictureSubtitlesToSrtFiles::class, (string) $outcome->report->summary));
+        self::assertTrue(BlockedReasons::contain(AddSrtFilesFromImageBasedSubtitles::class, (string) $outcome->report->summary));
         self::assertSame([], $this->reads);
     }
 
@@ -272,7 +272,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame(NameMark::of('Track Languages to Convert') . ' leaves out the language of every image-based subtitle track', $outcome->report?->summary);
-        self::assertFalse(BlockedReasons::contain(ConvertEmbeddedPictureSubtitlesToSrtFiles::class, (string) $outcome->report->summary));
+        self::assertFalse(BlockedReasons::contain(AddSrtFilesFromImageBasedSubtitles::class, (string) $outcome->report->summary));
     }
 
     public function testAnUndeterminedTrackAndALanguageWithNoModelAreNamed(): void
@@ -281,7 +281,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame('2 image-based subtitle tracks cannot be converted, for 2 different reasons', $outcome->report?->summary);
-        self::assertTrue(BlockedReasons::contain(ConvertEmbeddedPictureSubtitlesToSrtFiles::class, (string) $outcome->report->summary));
+        self::assertTrue(BlockedReasons::contain(AddSrtFilesFromImageBasedSubtitles::class, (string) $outcome->report->summary));
         self::assertSame([
             'Subtitle 3 is tagged undetermined, so Tabularr does not know which language to read it in.',
             'Subtitle 4 is in Japanese, which Tabularr has no model to read.',
@@ -404,7 +404,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
      * @param list<SubtitleTrack> $tracks
      * @param array<string, mixed> $options
      */
-    private function task(array $tracks, bool $dryRun, array $options = []): ConvertEmbeddedPictureSubtitlesToSrtFiles
+    private function task(array $tracks, bool $dryRun, array $options = []): AddSrtFilesFromImageBasedSubtitles
     {
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun, 'finished_output' => 'install']));
@@ -440,7 +440,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
             return Result::successWithArray(['cues' => [[1000, 2500, "I'm here."], [3000, 4000, '♪ Hello ♪']], 'unread' => 0]);
         });
 
-        return new ConvertEmbeddedPictureSubtitlesToSrtFiles(
+        return new AddSrtFilesFromImageBasedSubtitles(
             $config,
             self::createStub(LoggerInterface::class),
             new ResultHandler($this->logs ?? FileTransferFactory::silentLogger()),

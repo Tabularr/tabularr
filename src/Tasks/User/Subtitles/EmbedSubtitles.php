@@ -191,6 +191,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    takesFilesOut: true,
 )]
 class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidator, ScheduleOptionGuard, TriggerOptionGuard
 {

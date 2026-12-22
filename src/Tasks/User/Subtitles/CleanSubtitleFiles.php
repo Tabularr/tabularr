@@ -145,6 +145,7 @@ use DI\NotFoundException;
         'message' => 'Selecting a video processes its matching subtitle files beside it. The video itself is unchanged.',
         'type' => 'info',
     ],
+    searchTerms: ['watermark'],
 )]
 class CleanSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ComparesPlannedFilesInterface, RunStartProcessorInterface
 {

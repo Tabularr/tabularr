@@ -415,7 +415,7 @@ class TaskHandler
         // Per-path exclusivity is keyed on the path alone, across every task, so at most
         // one job touches a given file at a time. Two different tasks that both
         // read-modify-write the same file, such as Remove Subtitles in Other Languages and
-        // Convert Embedded VTT to SRT, would otherwise run concurrently and clobber each other:
+        // Convert VTT Subtitles to SRT Tracks, would otherwise run concurrently and clobber each other:
         // each moves the original to trash and installs its own remux, so the last writer
         // wins and the other task's work is lost. Two independent rewrites have no safe
         // merge, so they serialize.

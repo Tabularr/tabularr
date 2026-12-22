@@ -68,6 +68,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
         'message' => 'Each file is read in full, so a first run over a large library takes about as long as copying it.',
         'type' => 'info',
     ],
+    searchTerms: ['bit rot', 'hash', 'corruption'],
 )]
 final class RecordFileChecksums extends AbstractChecksumTask
 {

@@ -56,9 +56,11 @@ use App\Tools\Provisioning\OcrModel;
 
 /**
  * Reads each image-based subtitle track inside a video, a Blu-ray's PGS, a DVD's VobSub, or a
- * television recording's DVB, with Tesseract, as Convert Embedded Image-Based Subtitles to SRT
- * Files does through {@see ImageBasedTrackReader}, and adds what it read as an SRT track right
- * after the track it was read from, which stays as it was, with its flags.
+ * television recording's DVB, with Tesseract, as Add SRT Files from Image-Based Subtitles does
+ * through {@see ImageBasedTrackReader}, and adds what it read as an SRT track right after the track
+ * it was read from, which stays as it was, with its flags. {@see ConvertImageBasedSubtitlesToSrtTracks}
+ * is this task with each SRT track in the place of its image-based track, through
+ * {@see keepsTheImageBasedTracks()}, {@see writeTracks()}, and {@see report()}.
  *
  * Tesseract misreads some cues, so the new video always waits in Staged Files for a person,
  * whatever Finished Output says: the tracks are added to a new copy of the video, the original is
@@ -72,7 +74,7 @@ use App\Tools\Provisioning\OcrModel;
  */
 #[Task(
     key             : '2cb5ac23',
-    label           : 'Add SRT Track from Image-Based Subtitles',
+    label           : 'Add SRT Tracks from Image-Based Subtitles',
     writesFiles     : true,
     schedulable     : Schedulable::Yes,
     triggerable     : Triggerable::Yes,
@@ -86,7 +88,7 @@ use App\Tools\Provisioning\OcrModel;
     category        : 'subtitles',
     defaults        : [
         'include_extensions' => ContainerFormat::EXTENSIONS,
-        'languages'          => ConvertEmbeddedPictureSubtitlesToSrtFiles::DEFAULT_LANGUAGES,
+        'languages'          => AddSrtFilesFromImageBasedSubtitles::DEFAULT_LANGUAGES,
         // Every video waits for a person whatever the run says, as Split Multi-Episode Files declares.
         FinishedOutput::OPTION => 'always-wait',
     ],
@@ -96,8 +98,9 @@ use App\Tools\Provisioning\OcrModel;
             'type'        => 'tag-input',
             'suggest'     => ValueCatalog::SubtitleLanguage,
             'label'       => 'Track Languages to Convert',
-            'description' => 'Only image-based subtitle tracks in these languages get an SRT track. Leave it blank to read every language Tabularr has a model for.',
+            'description' => AddSrtFilesFromImageBasedSubtitles::LANGUAGES_DESCRIPTION,
             'heading'     => 'Tracks',
+            'earlier_defaults' => AddSrtFilesFromImageBasedSubtitles::EARLIER_LANGUAGES,
         ],
     ],
     mutatesFiles    : true,
@@ -110,10 +113,11 @@ use App\Tools\Provisioning\OcrModel;
     toolsFor        : [
         ToolFiles::MKV => [ExternalTool::MkvMerge, ExternalTool::MkvExtract],
         ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
-        ConvertEmbeddedPictureSubtitlesToSrtFiles::VOBSUB_OUTSIDE_MKV => [ExternalTool::Ffmpeg, ExternalTool::MkvExtract],
-        ConvertEmbeddedPictureSubtitlesToSrtFiles::DVB_TRACK => [ExternalTool::Ffmpeg],
+        AddSrtFilesFromImageBasedSubtitles::VOBSUB_OUTSIDE_MKV => [ExternalTool::Ffmpeg, ExternalTool::MkvExtract],
+        AddSrtFilesFromImageBasedSubtitles::DVB_TRACK => [ExternalTool::Ffmpeg],
     ],
     models          : [TaskModel::TesseractEnglish],
+    searchTerms: ['OCR', 'Tesseract', 'SUP', 'bitmap'],
 )]
 class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implements ChecksFileNeedsInterface
 {
@@ -157,7 +161,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
         private readonly SubtitleHelper $subtitleHelper,
         private readonly PictureSubtitleExtractor $extractor,
         private readonly PictureSubtitleOcr $ocr,
-        private readonly EmbeddedTrackRewriter $trackRewriter,
+        protected readonly EmbeddedTrackRewriter $trackRewriter,
         private readonly SubtitlesWorkflow $subtitlesWorkflow,
         private readonly FileTransfer $transfer,
         private readonly LiveFileQuery $liveFileQuery,
@@ -200,7 +204,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
             return ItemResult::unchanged(TaskSkip::of(self::NO_IMAGE_BASED));
         }
 
-        $chosen = $this->taskRunOptions->getList('languages', ConvertEmbeddedPictureSubtitlesToSrtFiles::DEFAULT_LANGUAGES);
+        $chosen = $this->taskRunOptions->getList('languages', AddSrtFilesFromImageBasedSubtitles::DEFAULT_LANGUAGES);
         /** @var list<array{track: SubtitleTrack, model: OcrModel, name: string}> $planned */
         $planned = [];
         $notes = [];
@@ -212,7 +216,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
             }
             $format = self::formatOf($track);
             $name = AddedSrtTrackName::of($track->getTitle(), $format);
-            if (AddedSrtTrackName::alreadyIn($track, $format, $tracks)) {
+            if ($this->keepsTheImageBasedTracks() && AddedSrtTrackName::alreadyIn($track, $format, $tracks)) {
                 $line = ImageBasedTrackReader::trackName($track) . ' already has the SRT track ' . $name . ', which an earlier run added.';
                 $notes[] = new SkipNote(TaskSkip::of(self::ALREADY_ADDED)->withDetail(FileReportDetail::text($line)), $line);
                 continue;
@@ -223,7 +227,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
             return ItemResult::skipped(TaskSkip::fromNotes(self::NONE_READABLE, $notes), 'No image-based subtitle track was read.');
         }
         if ($this->runOptions->isDryRun()) {
-            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report(self::report($planned, [], $notes, true))->build());
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($this->report($planned, [], $notes, true))->build());
         }
 
         $chosenTracks = new SubtitleTrackCollection(array_map(static fn(array $entry): SubtitleTrack => $entry['track'], $planned));
@@ -271,19 +275,47 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
 
         // Every output waits for a person, whatever Finished Output says, so the installer holds it.
         $taskRunFile->setHoldsOutput(true);
-        $added = $this->trackRewriter->addBeside($taskRunFile, $additions)->log($this->resultHandler, __METHOD__);
-        if ($added->isFailure()) {
-            return Result::commandFailure('Could not add the SRT tracks')->withCause($added);
+        $written = $this->writeTracks($taskRunFile, $additions);
+        if ($written->isFailureOrNoOp()) {
+            return Result::commandFailure('Could not write the SRT tracks into the video')->withCause($written);
         }
-        $held = $this->subtitlesWorkflow->finalize($taskRunFile, $chosenTracks, $added->getValue()->path)->log($this->resultHandler, __METHOD__);
+        $held = $this->subtitlesWorkflow->finalize($taskRunFile, $chosenTracks, $written->getValue())->log($this->resultHandler, __METHOD__);
         if ($held->isFailure()) {
             return Result::fileSystemFailure('Could not hold the new video for you to accept')->withCause($held);
         }
         // The rewriter recorded each new track on the video, with no text before it, because
         // Tesseract read it from pictures, and the run's report lists them.
         return Result::successWithObject(
-            (new ProcessOutcomeBuilder())->markChanged()->report(self::report($planned, $read, $notes, false))->build()->needingALook(self::WAITS),
+            (new ProcessOutcomeBuilder())->markChanged()->report($this->report($planned, $read, $notes, false))->build()->needingALook(self::WAITS),
         );
+    }
+
+    /**
+     * Whether the image-based tracks stay in the video beside the SRT tracks, as they do here, so a
+     * track whose SRT track an earlier run added is left. Convert Image-Based Subtitles to SRT
+     * Tracks puts each SRT track in the place of its image-based track instead.
+     */
+    protected function keepsTheImageBasedTracks(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Writes the video's new copy with the SRT tracks, each right after the track it was read
+     * from, and returns the copy's temp path.
+     *
+     * @param list<SubtitleTrackAddition> $additions
+     * @return Result<string>
+     */
+    protected function writeTracks(TaskRunFile $taskRunFile, array $additions): Result
+    {
+        $added = $this->trackRewriter->addBeside($taskRunFile, $additions)->log($this->resultHandler, __METHOD__);
+
+        if (!$added->isSuccess()) {
+            return Result::commandFailure('Could not add the SRT tracks')->withCause($added);
+        }
+
+        return Result::successWithString($added->getValue()->path);
     }
 
     /** The sets of Tesseract models that are not wholly installed, each with the button that installs it. */
@@ -297,7 +329,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
     #[\Override]
     public function filesWaitingFor(array $paths, array $missing): array
     {
-        return $this->modelNeeds->filesWaitingFor($paths, $missing, $this->taskRunOptions->getList('languages', ConvertEmbeddedPictureSubtitlesToSrtFiles::DEFAULT_LANGUAGES));
+        return $this->modelNeeds->filesWaitingFor($paths, $missing, $this->taskRunOptions->getList('languages', AddSrtFilesFromImageBasedSubtitles::DEFAULT_LANGUAGES));
     }
 
     #[\Override]
@@ -339,7 +371,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
      * @param list<array{track: SubtitleTrack, name: string, cues: int, unread: int}> $read
      * @param list<SkipNote> $notes
      */
-    private static function report(array $planned, array $read, array $notes, bool $dryRun): FileReport
+    protected function report(array $planned, array $read, array $notes, bool $dryRun): FileReport
     {
         $noun = static fn(int $count): string => CountFormatter::withNoun($count, 'SRT track', 'SRT tracks') . ' read from ' . ($count === 1 ? 'an image-based subtitle' : 'image-based subtitles');
         if ($dryRun) {

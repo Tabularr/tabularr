@@ -124,6 +124,8 @@ final class TaskDefinitionPresenter
         $payload = $this->presentForApi($definition);
         $payload['live_notices'] = TaskLiveNotices::has($definition->getClassName());
         $payload['labels'] = TaskLabels::of($definition, $this->connectionPreflight?->connectedServices($definition) ?? []);
+        // Words Run Task's search matches beside the name and the description, which nobody sees.
+        $payload['search_terms'] = $definition->searchTerms();
         $payload['connection_refusal'] = $this->connectionPreflight?->missing($definition) ?? '';
         $payload['connection_fix'] = $payload['connection_refusal'] !== '' ? $this->connectionPreflight?->fix($definition) ?? '' : '';
         $payload['setting_refusal'] = $this->config === null ? '' : TaskNfoPreflight::refusal($definition, $this->config) ?? '';

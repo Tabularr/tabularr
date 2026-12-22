@@ -69,6 +69,8 @@ use App\Tasks\TrackRemoval\ImageTrackRemovalSelection;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    removesTracks: true,
+    searchTerms: ['attached picture', 'thumbnail'],
 )]
 class RemoveImageTracks extends AbstractBatchProcessor
 {

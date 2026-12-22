@@ -135,6 +135,7 @@ use App\Tasks\User\Manage\MovedAlong;
     hiddenSharedOptions: ['update_version_tag'],
     leavesDiscTreesWhole: true,
     offersUndo   : true,
+    searchTerms: ['MAX_PATH', '260'],
 )]
 class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecarsInterface, ClosingNoteInterface, RelocatesSourcesInterface, RunStartProcessorInterface, RecordsMovesForUndoInterface
 {

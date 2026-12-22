@@ -84,6 +84,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     planClass: SubtitleFilePlan::class,
     mutatesFiles: true,
     leavesDiscTreesWhole: true,
+    searchTerms: ['sync', 'shift', 'delay', 'FPS'],
 )]
 class SyncSubtitleFiles extends AbstractBatchProcessor
 {

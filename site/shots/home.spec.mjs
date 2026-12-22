@@ -333,7 +333,7 @@ shot("ctx-runtask", {}, async (page) => {
 });
 
 // Staged Files with the outputs of the showcase's finished runs waiting on it, by five tasks: Convert to
-// MKV, Remove Subtitles in Other Languages, Remove Audio in Other Languages, Convert Embedded ASS to SRT,
+// MKV, Remove Subtitles in Other Languages, Remove Audio in Other Languages, Convert ASS Subtitles to SRT Tracks,
 // and Split Multi-Episode Files, whose run split four double episodes.
 shot("staged", {viewport: {width: 1440, height: 760}}, async (page) => {
     await open(page, "/staged");

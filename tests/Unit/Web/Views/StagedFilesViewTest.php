@@ -20,7 +20,7 @@ use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
-use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
 use App\Web\Presenters\StagedFilesPresenter;
 use App\Web\Presenters\StagedFilesQuery;
 use PHPUnit\Framework\TestCase;
@@ -349,7 +349,7 @@ final class StagedFilesViewTest extends TestCase
         mkdir($season . '/.tmp', 0777, true);
         file_put_contents($season . '/.tmp/Show S01E03.1a2b3c4d.srt', "1\n00:00:01,000 --> 00:00:02,000\nHi\n");
         file_put_contents($season . '/.tmp/Show S01E03.9f8e7d6c.srt', "1\n00:00:01,000 --> 00:00:02,000\nHola\n");
-        $html = $this->render([new StagedOutput(8, 12, TaskKeys::of(ConvertEmbeddedPictureSubtitlesToSrtFiles::class), 41, $season . '/Show S01E03.mkv', 2000, 1, [
+        $html = $this->render([new StagedOutput(8, 12, TaskKeys::of(AddSrtFilesFromImageBasedSubtitles::class), 41, $season . '/Show S01E03.mkv', 2000, 1, [
             new StagedFile($season . '/.tmp/Show S01E03.1a2b3c4d.srt', $season . '/Show S01E03.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
             new StagedFile($season . '/.tmp/Show S01E03.9f8e7d6c.srt', $season . '/Show S01E03.es.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
         ], 40, '2026-09-24 10:00:00')], registry: new TaskRegistry());
@@ -368,7 +368,7 @@ final class StagedFilesViewTest extends TestCase
         $season = $this->createTemporaryDirectory('staged-added') . '/Season 01';
         mkdir($season . '/.tmp', 0777, true);
         file_put_contents($season . '/.tmp/Show S01E04.1a2b3c4d.srt', "1\n00:00:01,000 --> 00:00:02,000\nHi\n");
-        $html = $this->render([new StagedOutput(8, 12, TaskKeys::of(ConvertEmbeddedPictureSubtitlesToSrtFiles::class), 41, $season . '/Show S01E04.mkv', 3_580_000_000, 1, [
+        $html = $this->render([new StagedOutput(8, 12, TaskKeys::of(AddSrtFilesFromImageBasedSubtitles::class), 41, $season . '/Show S01E04.mkv', 3_580_000_000, 1, [
             new StagedFile($season . '/.tmp/Show S01E04.1a2b3c4d.srt', $season . '/Show S01E04.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
         ], 71_014, '2026-09-24 10:00:00')], registry: new TaskRegistry());
 
@@ -391,7 +391,7 @@ final class StagedFilesViewTest extends TestCase
     {
         $season = $this->createTemporaryDirectory('staged-totals') . '/Season 01';
         mkdir($season . '/.tmp', 0777, true);
-        $added = new StagedOutput(8, 12, TaskKeys::of(ConvertEmbeddedPictureSubtitlesToSrtFiles::class), 41, $season . '/Show S01E04.mkv', 3_580_000_000, 1, [
+        $added = new StagedOutput(8, 12, TaskKeys::of(AddSrtFilesFromImageBasedSubtitles::class), 41, $season . '/Show S01E04.mkv', 3_580_000_000, 1, [
             new StagedFile($season . '/.tmp/Show S01E04.1a2b3c4d.srt', $season . '/Show S01E04.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
         ], 4983, '2026-09-24 10:00:00');
         $replaced = new StagedOutput(9, 12, TaskKeys::of(CleanSubtitleFiles::class), 42, $season . '/Show S01E05.en.srt', 40, 1, [

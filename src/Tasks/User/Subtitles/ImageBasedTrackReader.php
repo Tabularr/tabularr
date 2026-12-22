@@ -25,7 +25,7 @@ use App\Tools\Provisioning\OcrModels;
 use App\Tools\Provisioning\OcrModelSet;
 
 /**
- * What Add SRT Track from Image-Based Subtitles reads of a video before it reads any picture: the
+ * What Add SRT Tracks from Image-Based Subtitles reads of a video before it reads any picture: the
  * video's subtitle tracks, its image-based ones, a Blu-ray's PGS, a DVD's VobSub, and a television
  * recording's DVB, and for each track the Tesseract model it is read with, or an
  * {@see ImageBasedTrackGap} that says why it cannot be read. The task names each gap with a skip

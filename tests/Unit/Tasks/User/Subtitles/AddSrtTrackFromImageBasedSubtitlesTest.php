@@ -50,7 +50,7 @@ use Tests\Support\Tasks\LiveFileQueryFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Add SRT Track from Image-Based Subtitles reads each image-based track with the model of its
+ * Add SRT Tracks from Image-Based Subtitles reads each image-based track with the model of its
  * language, adds what it read as an SRT track right after the track, and holds the new video in
  * Staged Files for a person to check, whatever Finished Output says. The reading is a double, and
  * the mux is a double that records the tracks it was asked to add.

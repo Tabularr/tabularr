@@ -257,6 +257,59 @@ final class StagedOutputInstallerTest extends TestCase
     }
 
     /**
+     * Convert Image-Based Subtitles to SRT Files stages its SRT files beside the video and the video
+     * without the tracks they were read from as its replacement, so Accept is what removes the
+     * tracks: the replacement takes the video's place, with the video in the trash, and the SRT
+     * files go beside it.
+     */
+    public function testAcceptOfSrtFilesBesideAVideoWithoutItsTracksInstallsBoth(): void
+    {
+        $original = new TaskRunFile($this->source);
+        $srt = $this->dir . '/Show - S01E01-E02.en.srt';
+        $temp = $this->dir . '/.tmp/read.srt';
+        file_put_contents($temp, "1\n00:00:01,000 --> 00:00:02,000\nHi.\n");
+        $beside = new StagedFile($temp, $srt, StagedFileRole::Beside, OutputKind::AddIndependent);
+        $video = new StagedFile($this->dir . '/.tmp/held.mkv', $this->source, StagedFileRole::Replacement);
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->expects($this->once())->method('installHeldVersion')->with($original, $video->tempPath, null)
+            ->willReturn(Result::successWithObject(FileReplacement::make($this->source, $this->source, '/trash/x.mkv')));
+        $installer->expects($this->once())->method('installBeside')->with($original, $temp, $srt)->willReturn(Result::successWithString(''));
+        $this->fileInstaller = $installer;
+
+        $outcome = $this->install([$beside, $video], FileTransferFactory::sameDevice(), $original);
+
+        self::assertSame([[$srt, OutputKind::AddIndependent]], self::declared($outcome));
+        self::assertTrue($outcome->writeRunHistory, 'a Restore follows the recorded replacement back to the video with its tracks');
+    }
+
+    /** A video whose replacement the trash refuses keeps its tracks, and no SRT file moves, so nothing changed. */
+    public function testARefusedReplacementLeavesTheSrtFilesWaiting(): void
+    {
+        $original = new TaskRunFile($this->source);
+        $temp = $this->dir . '/.tmp/read.srt';
+        file_put_contents($temp, 'text');
+        $beside = new StagedFile($temp, $this->dir . '/Show - S01E01-E02.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent);
+        $video = new StagedFile($this->dir . '/.tmp/held.mkv', $this->source, StagedFileRole::Replacement);
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->method('installHeldVersion')->willReturn(Result::fileSystemFailure('The trash folder is read-only.'));
+        $installer->expects($this->never())->method('installBeside');
+        $this->fileInstaller = $installer;
+
+        $result = (new StagedOutputInstaller(
+            FileTransferFactory::sameDevice(),
+            OutputTempPaths::alwaysReturning('/unused'),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $this->fileInstaller,
+            FixedLongNameConfig::policy(),
+            self::createStub(JoinedInstallUndo::class),
+        ))->install([$beside, $video], $original);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringStartsWith('The output was not installed, and the original stays where it is.', $result->getMessage());
+    }
+
+    /**
      * A cover's row counts the subtitle once, though it is both the row's original and the entry that
      * sends it to the trash, and the earlier cover at the name it replaces.
      */

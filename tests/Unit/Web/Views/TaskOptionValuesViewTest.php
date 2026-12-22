@@ -125,7 +125,7 @@ final class TaskOptionValuesViewTest extends TestCase
         }
         self::assertEqualsCanonicalizing($having, array_keys($rows), 'The list holds every task that has the option, and no other.');
         self::assertGreaterThan(1, $own);
-        self::assertSame('Convert Embedded Image-Based Subtitles to SRT Files Always Wait The task', $rows['Convert Embedded Image-Based Subtitles to SRT Files'] ?? null);
+        self::assertSame('Add SRT Files from Image-Based Subtitles Always Wait The task', $rows['Add SRT Files from Image-Based Subtitles'] ?? null);
         self::assertSame('Convert Dolby Vision Profile 7 to 8.1 Wait When Unsure The task', $rows['Convert Dolby Vision Profile 7 to 8.1'] ?? null);
 
         $row = self::nodes($xpath, 'ancestor::div[contains(concat(" ", normalize-space(@class), " "), " settings-row ")][1]', $list)->item(0);

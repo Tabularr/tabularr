@@ -92,7 +92,7 @@ use App\Tasks\User\Subtitles\AddSrtTrackFromAssOrVtt;
 use App\Tasks\User\Subtitles\AddSrtTrackFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertAssToSrt;
-use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
 use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
@@ -480,7 +480,7 @@ final class TaskRegistryTest extends TestCase
         AddSrtTrackFromImageBasedSubtitles::class => 'edited',
         CleanSubtitleFiles::class            => 'cleaned',
         ConvertAssToSrt::class      => 'converted',
-        ConvertEmbeddedPictureSubtitlesToSrtFiles::class => 'converted',
+        AddSrtFilesFromImageBasedSubtitles::class => 'converted',
         ConvertSubtitles::class          => 'converted',
         ConvertToMkv::class             => 'converted',
         ConvertToMp4::class             => 'converted',

@@ -53,7 +53,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
 /**
  * Adds an SRT track converted from each chosen ASS or VTT track inside a video, right after the
  * track it was converted from, which stays as it was, with its flags. It converts as Convert
- * Embedded ASS to SRT and Convert Embedded VTT to SRT do, through
+ * Embedded ASS to SRT and Convert VTT Subtitles to SRT Tracks do, through
  * {@see SubtitlesWorkflow::extractConvertAddBeside()}, for a player or a TV that shows SRT and
  * not ASS or VTT, while a player that shows the original keeps it.
  *
@@ -65,7 +65,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
  */
 #[Task(
     key          : 'b8e4abd5',
-    label        : 'Add SRT Track from ASS or VTT',
+    label        : 'Add SRT Tracks from ASS or VTT Subtitles',
     writesFiles  : true,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,

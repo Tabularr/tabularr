@@ -54,7 +54,7 @@ final readonly class SubtitleApplyGates
 
     public const string EDIT_FORMAT = 'Edit reads SRT, ASS, SSA, and WebVTT subtitles only.';
 
-    /** Convert Embedded ASS to SRT's option that converts a styled track too. */
+    /** Convert ASS Subtitles to SRT Tracks's option that converts a styled track too. */
     private const string CONVERT_STYLED = 'convert_styled';
 
     public function __construct(
@@ -165,7 +165,7 @@ final readonly class SubtitleApplyGates
     }
 
     /**
-     * Convert Embedded ASS to SRT skips a styled track unless `convert_styled` is on. The styling
+     * Convert ASS Subtitles to SRT Tracks skips a styled track unless `convert_styled` is on. The styling
      * is known once the track's text is in the embedded text cache, which a preview of the
      * track fills, and until then the task decides as it runs.
      *

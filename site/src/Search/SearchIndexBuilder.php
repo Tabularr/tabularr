@@ -6,6 +6,7 @@ namespace Site\Search;
 
 use Site\Api\ApiReference;
 use Site\Changelog\Changelog;
+use Site\Content\TaskCatalog;
 use Site\Markdown\RenderedPage;
 use Site\Menu\Menu;
 use Site\Menu\MenuPage;
@@ -14,7 +15,8 @@ use Site\Menu\MenuPage;
  * Builds the search index from the rendered pages, the API reference and the changelog.
  *
  * A written page gives one record for its title and the text before its first `##` heading,
- * one record for each `##` section, and one for each fold, whose text its section leaves out so
+ * which on a task's page also holds the task's search terms, words the page need not hold that
+ * Run Task's search matches too, such as OCR, one record for each `##` section, and one for each fold, whose text its section leaves out so
  * a match links to the fold and opens it. An operation gives one record, and so does each shown
  * changelog entry. A record keeps its text without markup and its folded words.
  *
@@ -31,16 +33,17 @@ final readonly class SearchIndexBuilder
 
     /**
      * @param \Closure(MenuPage): RenderedPage $render Renders a written page as the site shows it.
+     * @param TaskCatalog|null $tasks The tasks whose search terms their pages' records hold.
      * @return list<RecordArray>
      */
-    public static function build(Menu $menu, ApiReference $api, Changelog $changelog, \Closure $render): array
+    public static function build(Menu $menu, ApiReference $api, Changelog $changelog, \Closure $render, ?TaskCatalog $tasks = null): array
     {
         $records = [];
         foreach (array_keys(Menu::SECTIONS) as $section) {
             foreach ($menu->groups($section) as $group) {
                 foreach ($group->pages as $page) {
                     if ($page->method === '') {
-                        array_push($records, ...self::pageRecords($page, $group->title, $render($page)->bodyHtml));
+                        array_push($records, ...self::pageRecords($page, $group->title, $render($page)->bodyHtml, self::searchTerms($page, $tasks)));
                     }
                 }
             }
@@ -84,7 +87,7 @@ final readonly class SearchIndexBuilder
      *
      * @return list<RecordArray>
      */
-    private static function pageRecords(MenuPage $page, string $groupTitle, string $html): array
+    private static function pageRecords(MenuPage $page, string $groupTitle, string $html, string $terms = ''): array
     {
         $folds = [];
         $html  = preg_replace_callback(
@@ -100,7 +103,7 @@ final readonly class SearchIndexBuilder
 
         $parts   = preg_split('~(?=<h2\b)~', $html) ?: [$html];
         $intro   = array_shift($parts);
-        $records = [self::record($page->section, $groupTitle, $page->title, $page->url(), $page->description . ' ' . self::plainText($intro))];
+        $records = [self::record($page->section, $groupTitle, $page->title, $page->url(), $page->description . ' ' . self::plainText($intro) . ' ' . $terms)];
 
         foreach ($parts as $part) {
             if (preg_match('~^<h2\b[^>]*\bid="([^"]*)"[^>]*>(.*?)</h2>(.*)$~s', $part, $m) !== 1) {
@@ -111,6 +114,14 @@ final readonly class SearchIndexBuilder
         }
 
         return [...$records, ...$folds];
+    }
+
+    /** The search terms of the task a page is about, as one text, or empty for any other page. */
+    private static function searchTerms(MenuPage $page, ?TaskCatalog $tasks): string
+    {
+        $terms = $page->task === '' ? null : ($tasks?->task($page->task)['search_terms'] ?? null);
+
+        return is_array($terms) ? implode(' ', array_filter($terms, is_string(...))) : '';
     }
 
     /**

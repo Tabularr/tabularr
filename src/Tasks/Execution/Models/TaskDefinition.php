@@ -113,6 +113,9 @@ class TaskDefinition
      * @param Triggerable|null $triggerable Whether a trigger may start the task, or null when the definition gives no answer.
      * @param StagedAdjustment|list<StagedAdjustment>|null $stagedAdjustment The adjustments a staged output offers, one button each.
      * @param array<string, list<array{version: int, value: mixed, saved: string}>> $sharedOptionEarlierDefaults Each default the task had for a master option, by key.
+     * @param bool $removesTracks Whether a run can leave a video without some of the tracks it had.
+     * @param bool $takesFilesOut Whether a run can take files or folders out of the library beyond what removesFiles says and put nothing in their place under their names.
+     * @param list<string> $searchTerms The words a person may search for the task by that its name and description do not hold.
      */
     public function __construct(
         private readonly string $key,
@@ -196,6 +199,10 @@ class TaskDefinition
         /** @var list<TaskModel> */
         private readonly array $models = [],
         private readonly array $sharedOptionEarlierDefaults = [],
+        private readonly bool $removesTracks = false,
+        private readonly bool $takesFilesOut = false,
+        /** @var list<string> */
+        private readonly array $searchTerms = [],
     ) {
         $this->requiredTools = array_values(array_filter(
             $requiredTools,
@@ -392,7 +399,7 @@ class TaskDefinition
      * This flag is the only gate on per-file serialization, and that is deliberate. A
      * file-safe task, for which this returns false, is expected to run concurrently,
      * including against the same file. A Sonarr import fires Add Release Group Tags, which is
-     * read-only, and Convert Embedded VTT to SRT, which mutates, for one episode. Those two are
+     * read-only, and Convert VTT Subtitles to SRT Tracks, which mutates, for one episode. Those two are
      * meant to run at the same time, and only the mutating one waits for other mutating
      * jobs on that file or on a folder around it. Widening the lock to serialize every task throws away the intended
      * read-only parallelism and the throughput that comes with it. The correct scope is
@@ -424,6 +431,33 @@ class TaskDefinition
     public function removesFiles(): bool
     {
         return $this->removesFiles;
+    }
+
+    /**
+     * Whether a run can take files or folders out of the library and put nothing in their place
+     * under their names: the files it is given, when it declares removesFiles, or the files and
+     * folders it declares through takesFilesOut. Run Task labels such a task Removes Files.
+     */
+    public function takesFilesOut(): bool
+    {
+        return $this->removesFiles || $this->takesFilesOut;
+    }
+
+    /** Whether a run can leave a video without some of the tracks it had. Run Task labels such a task Removes Tracks. */
+    public function removesTracks(): bool
+    {
+        return $this->removesTracks;
+    }
+
+    /**
+     * The words a person may search for the task by that its name and description do not hold,
+     * which nobody sees.
+     *
+     * @return list<string>
+     */
+    public function searchTerms(): array
+    {
+        return $this->searchTerms;
     }
 
     /**

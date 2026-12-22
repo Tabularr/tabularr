@@ -414,7 +414,7 @@ needs anyway.
   starts rather than after an hour of encoding. `forSources()` checks it against the sizes of
   every file one output is made from. `forSource()` given `$outputBytes` checks it against that
   size instead of the source's, for an output whose size is known before it is written, as the SRT
-  file of Convert Embedded Image-Based Subtitles to SRT Files and the ASS cover of Cover Burned-in
+  file of Add SRT Files from Image-Based Subtitles and the ASS cover of Cover Burned-in
   Subtitles are. An output that holds more than its source is sized by all it holds: a music tag
   task gives `$outputBytes` as the file plus the most bytes its edit adds, a cover or tags, and
   an embedder gives `forSources()` the video and every file it adds. `RoomKind` sizes an output

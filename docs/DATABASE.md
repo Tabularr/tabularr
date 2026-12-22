@@ -480,6 +480,12 @@ R124 gives the events of Convert Embedded Picture Subtitles to SRT Files the han
 label, Convert Embedded Image-Based Subtitles to SRT Files. The task keeps its key, so its presets,
 schedules, and runs need no step.
 
+R129 gives the events of the five subtitle tasks renamed when the tasks that make SRT became Add
+and Convert pairs the handles of their new labels: Add SRT Files from Image-Based Subtitles, Add
+SRT Tracks from Image-Based Subtitles, Add SRT Tracks from ASS or VTT Subtitles, Convert ASS
+Subtitles to SRT Tracks, and Convert VTT Subtitles to SRT Tracks. Each task keeps its key, so its
+presets, schedules, and runs need no step.
+
 V304 gives Fewest Characters Kept in the Title of Shorten Long Paths for Windows its new default
 of 12 in every preset, schedule, and waiting run that held the old default of 20, and in the preset
 a waiting run kept. A number a person chose stays, and a run that started or finished keeps the 20

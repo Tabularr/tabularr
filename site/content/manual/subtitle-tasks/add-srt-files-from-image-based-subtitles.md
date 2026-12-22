@@ -1,12 +1,13 @@
 ---
-title: Convert Embedded Image-Based Subtitles to SRT Files
-description: Convert Embedded Image-Based Subtitles to SRT Files reads the PGS subtitle tracks of a Blu-ray video, the VobSub subtitle tracks of a DVD video, and the DVB subtitle tracks of a TV recording as text and writes them as SRT files beside the video, which wait in Staged Files for you to check.
+title: Add SRT Files from Image-Based Subtitles
+description: Add SRT Files from Image-Based Subtitles reads the PGS subtitle tracks of a Blu-ray video, the VobSub subtitle tracks of a DVD video, and the DVB subtitle tracks of a TV recording as text and writes them as SRT files beside the video, which wait in Staged Files for you to check.
 order: 24
 covers:
   - task:38fe7369
-  - src/Tasks/User/Subtitles/ConvertEmbeddedPictureSubtitlesToSrtFiles.php
+  - src/Tasks/User/Subtitles/AddSrtFilesFromImageBasedSubtitles.php
   - src/MediaProcessing/Subtitles/Ocr
 moved_from:
+  - /manual/subtitle-tasks/convert-embedded-image-based-subtitles-to-srt-files
   - /manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files
 help:
   - task:38fe7369
@@ -14,7 +15,7 @@ help:
 
 ## When to use it
 
-Reach for it when a video's only subtitles are pictures of text, the PGS tracks a Blu-ray carries, the VobSub tracks a DVD carries, or the DVB tracks a TV recording carries, and you want a text subtitle: one a TV plays without making the server transcode the video, that you can search and correct, or that {task:4b48ea81} and {task:a5f62764} can work on. The SRT file goes beside the video and the image-based track stays in it. To put the text inside the video as an SRT track instead, run {task:2cb5ac23}.
+Reach for it when a video's only subtitles are pictures of text, the PGS tracks a Blu-ray carries, the VobSub tracks a DVD carries, or the DVB tracks a TV recording carries, and you want a text subtitle: one a TV plays without making the server transcode the video, that you can search and correct, or that {task:4b48ea81} and {task:a5f62764} can work on. The SRT file goes beside the video and the image-based track stays in it. {task:e3d29fdc} writes the same SRT files and removes the image-based tracks from the video once you accept them, and {task:2cb5ac23} puts the text inside the video as an SRT track instead.
 
 ## What it does
 
@@ -53,7 +54,7 @@ While the English model is not installed, the task's row in *Run Task* says so, 
 
 ### Track Languages to Convert
 
-Only image-based subtitle tracks in these languages are read. Left blank, which is the default, every language Tabularr has a model of is read, and a track in another language is named in the task monitor with the reason.
+Only image-based subtitle tracks in these languages are read, English by default, so a run reads one language rather than every language a video holds, which spends the time of a Tesseract read on each track. Some releases tag English tracks `enm`, Middle English, which `en` does not cover, so `enm` is listed on its own. A track in another language is named in the task monitor with the reason. Clear the field to read every language Tabularr has a model of. A preset, a schedule, or a trigger saved before English became the default, with the field left blank, still reads every language.
 
 ## What it skips
 
@@ -93,4 +94,4 @@ A picture that shows two lines in two places, such as a sign at the top and dial
 
 ### A Spanish track without its model
 
-The same film's Spanish PGS track is left with "Subtitle 5 is in Spanish, whose model is not installed." and "Press Install beside Other Subtitle Languages on Settings → Media Tools."
+With `es` added to *Track Languages to Convert*, the same film's Spanish PGS track is left with "Subtitle 5 is in Spanish, whose model is not installed." and "Press Install beside Other Subtitle Languages on Settings → Media Tools."
