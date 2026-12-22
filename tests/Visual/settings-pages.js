@@ -171,6 +171,9 @@ export const SETTINGS_PAGE_OPTIONS = {
     // view right next to the hx-get, where a rename moves both together, and it fails saying
     // which card never filled rather than that some request was still open.
     tools: {swapped: [{selector: "#managed-tools-list", notText: "Checking installed tools"}]},
+    // The total beside Empty Trash arrives after the page, and a picture taken before it reads
+    // "Counting…" and stands the buttons at other places.
+    trash: {swapped: [{selector: "#trash-empty-total", notText: "Counting"}]},
     // The size card's captions appear only while a database has a write-ahead log or free
     // pages, which the writes of the worker's earlier tests decide. They are removed rather
     // than masked, because their presence moves everything below them.

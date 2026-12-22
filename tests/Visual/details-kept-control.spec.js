@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import {expect, test} from "./fixtures.js";
 import {preparePage, themeOf, waitForHtmxQuiet} from "./visual-helpers.js";
 
@@ -31,31 +29,44 @@ async function expectStill(control, summary) {
     expect(await placeOf(control), "with What Detailed Adds closed again").toEqual(before);
 }
 
+/** The TMDB connection of these tests, which is turned off, so nothing of it reaches the service. */
+const TMDB = {id: "tmdb-visual", name: "TMDB", type: "themoviedb", enabled: "0", api_key: "0000000000000000000000000000d00d"};
+
+/**
+ * Posts one save of the Connections settings page, as its dialog does.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {"upsert"|"delete"} action
+ * @param {Record<string, string>} form
+ */
+async function saveConnection(page, action, form) {
+    const csrf = await page.locator('meta[name="csrf-token"]').getAttribute("content") ?? "";
+    const response = await page.request.post(`/settings/connections/${action}`, {
+        form: {...form, _csrf: csrf},
+        headers: {"HX-Request": "true", "X-CSRF-Token": csrf},
+    });
+    expect(response.ok(), `${action} answered ${response.status()}: ${await response.text()}`).toBe(true);
+}
+
 /**
  * Setup offers Details to Keep only for a provider that has a connection, and the fixture has
- * none, because this build carries no TMDB key. The test gives its own worker's data root a TMDB
- * connection that is turned off, which reaches no service, and puts config.json back afterward,
- * so the tests that run after it on this worker see the fixture as it was.
+ * none, because this build carries no TMDB key. The test adds a TMDB connection to its own
+ * worker's database, which holds the connections, and removes it afterward, so the tests that run
+ * after it on this worker see the fixture as it was.
  */
-async function withTmdbConnection(visualFixtureDir, body) {
-    const config = path.join(visualFixtureDir, "config.json");
-    const original = fs.readFileSync(config, "utf8");
-    const settings = JSON.parse(original);
-    settings.connections = {
-        ...settings.connections,
-        "tmdb-visual": {id: "tmdb-visual", name: "TMDB", type: "themoviedb", enabled: false, api_key: "0000000000000000000000000000d00d"},
-    };
-    fs.writeFileSync(config, JSON.stringify(settings, null, 4));
+async function withTmdbConnection(page, theme, body) {
+    await preparePage(page, "/settings/connections", theme);
+    await saveConnection(page, "upsert", TMDB);
     try {
         await body();
     } finally {
-        fs.writeFileSync(config, original);
+        await saveConnection(page, "delete", {id: TMDB.id});
     }
 }
 
 for (const [width, height] of [[1920, 1080], [1366, 768]]) {
-    test(`Setup's Details to Keep control stays in place while What Detailed Adds opens at ${width}`, async ({page, visualFixtureDir}, testInfo) => {
-        await withTmdbConnection(visualFixtureDir, async () => {
+    test(`Setup's Details to Keep control stays in place while What Detailed Adds opens at ${width}`, async ({page}, testInfo) => {
+        await withTmdbConnection(page, themeOf(testInfo), async () => {
             await page.setViewportSize({width, height});
             await preparePage(page, "/setup/connections", themeOf(testInfo));
             const row = page.locator(".setup-row--sub").filter({has: page.locator('[name="details_kept[themoviedb]"]')});
