@@ -703,7 +703,7 @@ All notable changes to this project are documented here. The format follows
   that reads a subtitle track out of a video, the subtitle text Tabularr keeps for a page, and the
   Edit step read a PGS, SubRip, SSA, or ASS track of an MKV that mkvmerge wrote by the places its
   index gives for the track's blocks, and write the same file mkvextract writes. On a lab guest an
-  8.5 GB MKV gave its PGS and SubRip tracks in 2.9 seconds from 224 MB of the disk, where mkvextract
+  8.5 GB MKV gave its PGS and SubRip tracks in 2.0 seconds from 220 MB of the disk, where mkvextract
   took 7.7 seconds and read all 8.5 GB. A track the index does not place whole, a text track on
   Windows, and every other codec and container are read from the whole file as before.
 - **Performance — Reading the text of image-based subtitles runs several Tesseract processes at
