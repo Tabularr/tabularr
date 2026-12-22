@@ -1990,8 +1990,8 @@ Settings → Tasks, and the task monitor. A field that holds a value keeps a nou
 A master switch, which other options depend on and fold away under while it is off, may
 instead be named after the feature it turns on, such as `Subtitle Cleaning` or
 `Advertisements`, because it turns a group of steps on and off rather than doing one action.
-An option the owner named after its feature is listed in `TaskOptionSchemaCheck::FEATURE_LABELS`
-with the owner's words, as Exact Cuts is, because the dialog's switch shows the same name.
+An option named after the feature it turns on, whose name a dialog's own switch shows too, is
+listed in `TaskOptionSchemaCheck::FEATURE_LABELS`, as Exact Cuts is.
 
 Enforced: `TaskOptionSchemaContractTest` holds every task and master checkbox to a verb
 phrase, except a master switch, and holds a Settings toggle that seeds a master default to

@@ -33,10 +33,9 @@ final class TaskOptionSchemaCheck
     private const array LONGER_LABELS = ['Convert Unsupported Videos to MKV', 'Split Evenly When No Break Is Found'];
 
     /**
-     * The checkbox labels that name the feature they turn on rather than start with a verb, each
-     * the owner's own name: Exact Cuts, which Split Multi-Episode Files and Join Video Parts share
-     * and the timeline dialog's switch shows (owner, 10:38 UTC 2026-12-22, "Yes 'Exact Cuts' sounds
-     * good").
+     * The checkbox labels that name the feature they turn on rather than start with a verb, because
+     * a dialog shows the same name on its own switch: Exact Cuts, which Split Multi-Episode Files and
+     * Join Video Parts share and the timeline dialog's switch shows.
      */
     private const array FEATURE_LABELS = ['Exact Cuts'];
 
