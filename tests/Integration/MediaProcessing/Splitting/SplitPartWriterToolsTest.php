@@ -61,7 +61,7 @@ final class SplitPartWriterToolsTest extends TestCase
             new Mp4TrackLanguages(new LanguageUtils(), $probe),
         );
         $writer = new SplitPartWriter($probe, $media->runner, ToolPaths::offPath(), TempPathProviderFactory::under($media->root . '/scratch'), $copy, $media->handler, $media->logger);
-        $splitter = new MediaSplitter(new SplitSegmentNamer(), $media->runner, $media->handler, $media->logger, ToolPaths::offPath(), FileTransferFactory::sameDevice(), OutputTempPaths::under($media->root . '/parts'), FixedLongNameConfig::policy(), $writer);
+        $splitter = new MediaSplitter(new SplitSegmentNamer(), $media->runner, $media->handler, $media->logger, ToolPaths::offPath(), FileTransferFactory::sameDevice(), OutputTempPaths::under($media->root . '/parts'), FixedLongNameConfig::policy(), $writer, \Tests\Support\ExactCutterFactory::unread());
         $result = $splitter->cut($source, [2.0], [
             ['season' => 'S01', 'number' => 'E01', 'title' => 'Pilot', 'prefix' => 'Show - ', 'middle' => ' - ', 'releaseGroup' => ''],
             ['season' => 'S01', 'number' => 'E02', 'title' => 'Second', 'prefix' => 'Show - ', 'middle' => ' - ', 'releaseGroup' => ''],

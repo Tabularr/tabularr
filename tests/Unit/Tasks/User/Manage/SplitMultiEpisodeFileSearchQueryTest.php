@@ -173,6 +173,7 @@ final class SplitMultiEpisodeFileSearchQueryTest extends TestCase
                 OutputTempPaths::alwaysReturning('/unused/.tmp/source.mkv'),
                 namePolicy: FixedLongNameConfig::policy(),
                 partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
+                exactCutter: \Tests\Support\ExactCutterFactory::unread(),
             ),
             \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector($commands, $resultHandler, $logger, ToolPaths::offPath())),
             $this->resolver($logger),
@@ -187,6 +188,7 @@ final class SplitMultiEpisodeFileSearchQueryTest extends TestCase
             \Tests\Support\SidecarFilesFactory::findingNothing(),
             new \App\Tasks\Plans\TaskPlanRegistry(),
             \Tests\Support\SeriesEpisodeLengths::unknown(),
+            \Tests\Support\ExactCutterFactory::unread(),
         );
     }
 

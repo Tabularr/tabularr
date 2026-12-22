@@ -136,7 +136,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
      * @param Result<MediaInfoRecord> $mediainfo
      * @param array<string, mixed> $options
      */
-    private function task(Result $mediainfo, bool $splitEvenly, bool $dryRun, ?TrashPathProvider $trashPaths = null, ?\App\MediaProcessing\Splitting\SplitEpisodeResolver $resolver = null, ?CommandRunner $ffmpeg = null, array $options = [], ?\App\MediaProcessing\Splitting\FaintCutDetector $faint = null, ?\App\MediaProcessing\Splitting\SeriesEpisodeLength $series = null, ?\App\MediaProcessing\Pipeline\Processors\FfprobeClient $ffprobe = null, ?CommandRunner $splitRunner = null): SplitMultiEpisodeFile
+    private function task(Result $mediainfo, bool $splitEvenly, bool $dryRun, ?TrashPathProvider $trashPaths = null, ?\App\MediaProcessing\Splitting\SplitEpisodeResolver $resolver = null, ?CommandRunner $ffmpeg = null, array $options = [], ?\App\MediaProcessing\Splitting\FaintCutDetector $faint = null, ?\App\MediaProcessing\Splitting\SeriesEpisodeLength $series = null, ?\App\MediaProcessing\Pipeline\Processors\FfprobeClient $ffprobe = null, ?CommandRunner $splitRunner = null, ?\App\MediaProcessing\Splitting\ExactCutter $exactCutter = null): SplitMultiEpisodeFile
     {
         $config = self::createStub(Config::class);
         $masterOptions = self::createStub(RunOptions::class);
@@ -169,6 +169,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             OutputTempPaths::alwaysReturning('/unused/.tmp/source.mkv'),
             namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
             partWriter: $this->partWriter ?? \Tests\Support\SplitPartWriterFactory::plain(),
+            exactCutter: $exactCutter ?? \Tests\Support\ExactCutterFactory::unread(),
         );
 
         $runOptions = new TaskRunOptions();
@@ -193,6 +194,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             \Tests\Support\SidecarFilesFactory::findingNothing(),
             new \App\Tasks\Plans\TaskPlanRegistry(),
             $series ?? \Tests\Support\SeriesEpisodeLengths::unknown(),
+            $exactCutter ?? \Tests\Support\ExactCutterFactory::unread(),
         );
     }
 
@@ -450,6 +452,84 @@ final class SplitMultiEpisodeFileTest extends TestCase
         $segments = array_values(array_filter($argv, static fn(array $args): bool => in_array('-segment_times', $args, true)));
         self::assertNotSame([], $segments, 'The split ran FFmpeg.');
         self::assertSame('1797.519', $segments[0][(int) array_search('-segment_times', $segments[0], true) + 1]);
+    }
+
+    /**
+     * With Exact Cuts on, a cut is sent where it is, because its part starts there, and with it off,
+     * or for a file Exact Cuts does not cut, at the keyframe nearest it.
+     */
+    public function testACutIsSentWhereItIsWithExactCutsAndAtTheNearestKeyframeWithout(): void
+    {
+        $sent = function (array $options, \App\MediaProcessing\Splitting\ExactCutter $cutter): string {
+            $folder = $this->createTemporaryDirectory('split-exact');
+            $file = $folder . '/Show S01E01-E02 Both Titles.mkv';
+            file_put_contents($file, 'video');
+            $argv = [];
+            $runner = self::createStub(CommandRunner::class);
+            $runner->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$argv): Result {
+                $argv[] = $command->argv();
+
+                return Result::commandFailure('stand-in ffmpeg');
+            });
+            $runner->method('output')->willReturn('');
+            $probe = \Tests\Support\FfprobeChaptersFactory::withKeyframes([], [1790.0, 1797.52, 1805.0]);
+            $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: false, ffmpeg: $runner, options: $options, ffprobe: $probe, splitRunner: $runner, exactCutter: $cutter)
+                ->processItem(new TaskRunFile($file));
+            $segments = array_values(array_filter($argv, static fn(array $args): bool => in_array('-segment_times', $args, true)));
+
+            return $segments === [] ? '' : $segments[0][(int) array_search('-segment_times', $segments[0], true) + 1];
+        };
+
+        self::assertSame('1800', $sent([], self::exactCutterAt(1800.0, 1805.0)));
+        self::assertSame('1797.519', $sent(['exact_cuts' => false], self::exactCutterAt(1800.0, 1805.0)));
+        self::assertSame('1797.519', $sent([], \Tests\Support\ExactCutterFactory::refusing('because the video of this file is interlaced, which Exact Cuts does not re-encode')));
+    }
+
+    /** A dry run says how many seconds Exact Cuts would re-encode at each cut, and a file it does not cut says why. */
+    public function testTheRowSaysWhatExactCutsReencodesAtEachCutOrWhyTheFileKeepsTheCutACopyMakes(): void
+    {
+        $details = fn(\App\MediaProcessing\Splitting\ExactCutter $cutter): array => array_map(
+            static fn($detail): string => (string) $detail->text,
+            $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: true, exactCutter: $cutter)->processItem(new TaskRunFile($this->twoEpisodes))->getValue()->report->details ?? [],
+        );
+
+        self::assertSame(
+            ['Cut at 30:00, at half of the file\'s length. ' . NameMark::of('Exact Cuts') . ' would re-encode 5 seconds at 30:00.0.'],
+            $details(self::exactCutterAt(1800.0, 1805.0)),
+        );
+        self::assertSame(
+            ['Cut at 30:00, at half of the file\'s length. Each part starts on a keyframe, because ' . NameMark::of('Exact Cuts') . ' re-encodes only H.264 and H.265 video, and the video of this file is VP9.'],
+            $details(\Tests\Support\ExactCutterFactory::refusing('because Exact Cuts re-encodes only H.264 and H.265 video, and the video of this file is VP9')),
+        );
+    }
+
+    /** A split that Exact Cuts could not cut, which the splitter cut as a copy, says so on its row. */
+    public function testTheRowOfAnExactSplitThatFellBackToACopySaysSo(): void
+    {
+        $note = new \ReflectionMethod(SplitMultiEpisodeFile::class, 'exactNote');
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan([], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1800.0, 1801.2, 30, 1800.0, 0)]);
+        $copied = [new \App\MediaProcessing\Splitting\SplitSegment('/a', '/a', 0.0, 1801.2), new \App\MediaProcessing\Splitting\SplitSegment('/b', '/b', 1801.2, 1798.8)];
+        $exact = [new \App\MediaProcessing\Splitting\SplitSegment('/a', '/a', 0.0, 1800.0, 0.0), new \App\MediaProcessing\Splitting\SplitSegment('/b', '/b', 1800.0, 1800.0, 1.2)];
+
+        self::assertSame(NameMark::of('Exact Cuts') . ' could not re-encode the video, so each part starts on the first keyframe at or after its cut. The log of this run says why.', $note->invoke(null, $plan, $copied));
+        self::assertSame(NameMark::of('Exact Cuts') . ' re-encoded 1.2 seconds at 30:00.0.', $note->invoke(null, $plan, $exact));
+        self::assertNull($note->invoke(null, null, $exact));
+    }
+
+    /** An exact cutter that cuts any file at `$frame`, whose next keyframe is at `$keyframe`. */
+    private static function exactCutterAt(float $frame, float $keyframe): \App\MediaProcessing\Splitting\ExactCutter
+    {
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('plan')->willReturn(Result::successWithObject(new \App\MediaProcessing\Splitting\ExactCutPlan(
+            ['codec_name' => 'h264'],
+            [],
+            0.0,
+            0.0,
+            [new \App\MediaProcessing\Splitting\ExactCutPoint($frame, $keyframe, (int) round(($keyframe - $frame) * 25), $frame, 0)],
+        )));
+        $cutter->method('writeVideo')->willReturn(Result::commandFailure('No exact cut in this test.'));
+
+        return $cutter;
     }
 
     /**

@@ -228,6 +228,41 @@ final class TimelineAdjustmentTest extends TestCase
         self::assertSame([], $this->reruns);
     }
 
+    /** The dialog's Exact Cuts switch starts at the option of the run that staged the output or skipped the file, which is on unless the run turned it off. */
+    public function testTheExactCutsSwitchStartsAtTheRunsOption(): void
+    {
+        self::assertTrue(self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE))->forStaged(4))['exact_cuts']);
+        self::assertFalse(self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), jobOptions: ['exact_cuts' => false])->forStaged(4))['exact_cuts']);
+        self::assertFalse(self::assertSucceeded($this->adjustment(null, self::TIMELINE + ['label' => 'Choose Where to Cut'], jobOptions: ['exact_cuts' => false])->forSkipped(9, 40))['exact_cuts']);
+        self::assertTrue(self::assertSucceeded($this->adjustment($this->joinRow())->forStaged(5))['exact_cuts']);
+    }
+
+    /** Apply runs the task with the switch as the dialog sent it, and with the run's own option when it sent none. */
+    public function testApplyRunsWithTheExactCutsSwitch(): void
+    {
+        self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE))->applyStaged(4, [1300500], [1, 2], TimelineAdjustment::THEN_WAIT, exactCuts: false));
+        self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE))->applyStaged(4, [1300500], [1, 2], TimelineAdjustment::THEN_WAIT));
+        self::assertSucceeded($this->adjustment($this->joinRow())->applyStaged(5, [], [], TimelineAdjustment::THEN_WAIT, [[590000, 610000]], true));
+        self::assertSucceeded($this->adjustment(null, self::TIMELINE + ['label' => 'Choose Where to Cut'])->applySkipped(9, 40, [1350000], [1, 2], TimelineAdjustment::THEN_WAIT, false));
+
+        self::assertSame(['finished_output' => 'always-wait', 'exact_cuts' => false], $this->reruns[0][1]);
+        self::assertSame(['finished_output' => 'always-wait'], $this->reruns[1][1]);
+        self::assertSame(['finished_output' => 'always-wait', 'exact_cuts' => true], $this->reruns[2][1]);
+        self::assertFalse(self::at($this->launches[0], 'options', 'exact_cuts'));
+    }
+
+    /** The keyframes near a mark come with why the file keeps the cuts a copy makes, which the dialog's callout says. */
+    public function testTheKeyframesSayWhyAFileKeepsTheCutsACopyMakes(): void
+    {
+        $ffprobe = self::createStub(FfprobeClient::class);
+        $ffprobe->method('keyframeTimes')->willReturn(Result::successWithArray(['times' => [1348.0, 1352.0], 'frame' => 0.04]));
+        $refusal = 'because the video of this file is interlaced, which Exact Cuts does not re-encode';
+
+        $read = self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: \Tests\Support\ExactCutterFactory::refusing($refusal), ffprobe: $ffprobe)->keyframes(4, 0, 1350.0));
+
+        self::assertSame(['times' => [1348.0, 1352.0], 'frame' => 0.04, 'exact_refusal' => $refusal], $read);
+    }
+
     public function testATaskWithoutATimelineIsRefused(): void
     {
         $row = new StagedOutput(4, 3, TaskKeys::of(ConvertToMkv::class), 40, '/tv/a.mp4', 8, 1, [], 4, '2026-12-01 10:00:00', FileReport::summary('Converted')->withAdjustment(self::TIMELINE));
@@ -260,7 +295,7 @@ final class TimelineAdjustmentTest extends TestCase
     }
 
     /** @param array<string, mixed> $skipTimeline */
-    private function adjustment(?StagedOutput $row, array $skipTimeline = [], bool $waiting = false, bool $latestSkipped = false, int $latestJob = 9): TimelineAdjustment
+    private function adjustment(?StagedOutput $row, array $skipTimeline = [], bool $waiting = false, bool $latestSkipped = false, int $latestJob = 9, array $jobOptions = [], ?\App\MediaProcessing\Splitting\ExactCutter $exactCutter = null, ?FfprobeClient $ffprobe = null): TimelineAdjustment
     {
         $staged = self::createStub(StagedOutputRepository::class);
         $staged->method('find')->willReturn(Result::successWithNullableObject($row, StagedOutput::class));
@@ -282,7 +317,7 @@ final class TimelineAdjustmentTest extends TestCase
         $job = self::assertSucceeded(TaskJob::fromRow([
             'id' => 9, 'task_key' => TaskKeys::of(SplitMultiEpisodeFile::class), 'status' => 'completed',
             'trigger_source' => 'schedule', 'origin' => 'schedule', 'target_paths_json' => json_encode(['/tv']),
-            'options_json' => json_encode(['allow_unconfirmed_cuts' => false, 'finished_output' => 'install']),
+            'options_json' => json_encode(['allow_unconfirmed_cuts' => false, 'finished_output' => 'install'] + $jobOptions),
         ]));
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('getById')->willReturn(Result::successWithObject($job));
@@ -307,7 +342,7 @@ final class TimelineAdjustmentTest extends TestCase
         $guard = self::createStub(UnreachableRootGuard::class);
         $guard->method('fileExists')->willReturn(true);
 
-        return new TimelineAdjustment($staged, $history, $jobs, new TaskRegistry(), $rerun, $handler, $files, self::createStub(FfprobeClient::class), $guard, self::createStub(ResultHandler::class));
+        return new TimelineAdjustment($staged, $history, $jobs, new TaskRegistry(), $rerun, $handler, $files, $ffprobe ?? self::createStub(FfprobeClient::class), $guard, self::createStub(ResultHandler::class), $exactCutter ?? \Tests\Support\ExactCutterFactory::unread());
     }
 
     /** The value at `$path` inside `$value`, asserting that each step on the way is an array. */

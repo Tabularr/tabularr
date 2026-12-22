@@ -484,6 +484,47 @@ final class FfprobeClientTest extends TestCase
         self::assertStringNotContainsString('-skip_frame', $this->commands[1]);
     }
 
+    /**
+     * An exact cut reads every packet near its cut in decoding order, keyframes and the rest, each
+     * with its time from the video stream's start, because which frames a copy can keep depends on
+     * the order the frames are decoded in.
+     */
+    public function testVideoPacketsAreEveryPacketInDecodingOrderFromTheStreamsStart(): void
+    {
+        $this->runAnswers([
+            '{"streams":[{"r_frame_rate":"25/1","start_time":"0.021000"}]}',
+            '{"packets":[{"pts_time":"57.621000","flags":"K__"},{"pts_time":"57.781000","flags":"___"},{"pts_time":"57.701000","flags":"___"},{"flags":"___"},{"dts_time":"57.741000","flags":"___"}]}',
+        ]);
+
+        $result = $this->client->videoPackets(self::PATH, 45.0, 75.0);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(['start' => 0.021, 'frame' => 0.04, 'packets' => [[57.6, true], [57.76, false], [57.68, false], [57.72, false]]], $result->getValue());
+        self::assertStringContainsString('-read_intervals 45.021%75.021', $this->commands[1]);
+    }
+
+    /**
+     * The video an exact cut re-encodes is read with its side data, the stream's and its first
+     * frame's, and with the start of the whole file, which a seek counts from.
+     */
+    public function testVideoFactsReadTheStreamItsHdrSideDataAndTheFilesStart(): void
+    {
+        $this->runAnswers([
+            '{"frames":[{"side_data_list":[{"side_data_type":"Mastering display metadata","red_x":"34000/50000"},{"side_data_type":"Content light level metadata","max_content":1000}]}],'
+            . '"streams":[{"index":0,"codec_name":"hevc","profile":"Main 10","side_data_list":[{"side_data_type":"DOVI configuration record","dv_profile":8}]}],"format":{"start_time":"-0.021000"}}',
+        ]);
+
+        $result = $this->client->videoFacts(self::PATH);
+
+        self::assertTrue($result->isSuccess());
+        $facts = $result->getValue();
+        self::assertSame('hevc', $facts['stream']['codec_name']);
+        self::assertSame(['DOVI configuration record', 'Mastering display metadata', 'Content light level metadata'], array_keys($facts['sideData']));
+        self::assertSame('34000/50000', $facts['sideData']['Mastering display metadata']['red_x']);
+        self::assertSame(-0.021, $facts['formatStart']);
+        self::assertStringContainsString('-select_streams v:0 -read_intervals %+#1 -show_streams -show_format -show_frames', $this->commands[0]);
+    }
+
     /** A file whose video stream cannot be read answers a failure, and its keyframes are not read. */
     public function testKeyframeTimesFailWhenTheStreamCannotBeRead(): void
     {

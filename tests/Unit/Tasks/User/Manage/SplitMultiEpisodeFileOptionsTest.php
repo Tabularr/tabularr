@@ -110,6 +110,7 @@ final class SplitMultiEpisodeFileOptionsTest extends TestCase
                 OutputTempPaths::alwaysReturning('/unused/.tmp/source.mkv'),
                 namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
                 partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
+                exactCutter: \Tests\Support\ExactCutterFactory::unread(),
             ),
             \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector(
                 $execCommand,
@@ -129,6 +130,7 @@ final class SplitMultiEpisodeFileOptionsTest extends TestCase
             \Tests\Support\SidecarFilesFactory::findingNothing(),
             new \App\Tasks\Plans\TaskPlanRegistry(),
             \Tests\Support\SeriesEpisodeLengths::unknown(),
+            \Tests\Support\ExactCutterFactory::unread(),
         );
 
         $result = $task->processItem(new TaskRunFile($this->source));

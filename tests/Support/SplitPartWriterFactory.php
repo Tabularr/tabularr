@@ -21,6 +21,7 @@ final class SplitPartWriterFactory extends TestCase
         );
         $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
         $writer->method('checkInADryRun')->willReturn(Result::success());
+        $writer->method('streams')->willReturn(Result::successWithArray([]));
 
         return $writer;
     }

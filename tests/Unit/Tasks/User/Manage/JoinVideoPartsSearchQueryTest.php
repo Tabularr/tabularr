@@ -106,6 +106,7 @@ final class JoinVideoPartsSearchQueryTest extends TestCase
             self::createStub(StagedOutputHolder::class),
             self::createStub(StagedInstallPreparer::class),
             new \App\Tasks\Plans\TaskPlanRegistry(),
+            new \App\Tasks\Execution\TaskRunOptions(),
         );
     }
 }

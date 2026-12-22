@@ -302,7 +302,7 @@ final class PartJoinerTest extends TestCase
         return $this->joiner()->join($paths, $identified);
     }
 
-    private function joiner(): PartJoiner
+    private function joiner(?\App\MediaProcessing\Splitting\ExactCutter $exact = null): PartJoiner
     {
         $logger = FileTransferFactory::silentLogger();
         $resultHandler = new ResultHandler($logger);
@@ -315,6 +315,8 @@ final class PartJoinerTest extends TestCase
         });
         $ffprobe = self::createStub(FfprobeClient::class);
         $ffprobe->method('chapters')->willReturn(Result::successWithArray([['start' => 0.0, 'title' => 'From ffprobe']]));
+        $ffprobe->method('streamData')->willReturn(Result::successWithArray([['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'audio']]));
+        $ffprobe->method('keyframeTimes')->willReturn(Result::successWithArray(['times' => [0.0, 4.0, 8.0, 12.0], 'frame' => 0.04]));
         $tracks = self::createStub(MkvSourceTracks::class);
         $tracks->method('options')->willReturnCallback(fn(): Result => $this->tracksCanBeRead ? Result::successWithArray($this->options) : Result::commandFailure('unreadable'));
         $tracks->method('labeled')->willReturnCallback(fn(string $path, array $identified): Result => $this->tracksCanBeRead ? Result::successWithArray($identified) : Result::commandFailure('unreadable'));
@@ -342,6 +344,7 @@ final class PartJoinerTest extends TestCase
             $resultHandler,
             $logger,
             UnreadSourceFactory::reading(),
+            $exact ?? \Tests\Support\ExactCutterFactory::unread(),
         );
     }
 
@@ -354,6 +357,12 @@ final class PartJoinerTest extends TestCase
         $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
             $arguments = array_slice($command->argv(), 1);
             $this->commands[] = $arguments;
+            // FFmpeg writes a stretch cut at its marks, or the stretches joined.
+            if ($arguments[0] === '-y') {
+                file_put_contents((string) end($arguments), 'ffmpeg');
+
+                return Result::success();
+            }
             if ($arguments[0] === '-o') {
                 file_put_contents($arguments[1] ?? '', 'joined');
 
@@ -371,6 +380,51 @@ final class PartJoinerTest extends TestCase
         });
 
         return $runner;
+    }
+
+    /**
+     * With Exact Cuts each stretch kept is written by itself at its marks and FFmpeg joins them, the
+     * stretches kept are the marks themselves, and the join says what each mark re-encoded.
+     */
+    public function testExactCutsKeepEachStretchFromMarkToMarkAndSayWhatEachReencoded(): void
+    {
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('plan')->willReturn(Result::successWithObject(new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [
+            new \App\MediaProcessing\Splitting\ExactCutPoint(5.0, 6.2, 30, 5.0, 0),
+            new \App\MediaProcessing\Splitting\ExactCutPoint(7.0, 7.8, 20, 6.96, 1),
+        ])));
+        $cutter->method('writeVideo')->willReturn(Result::successWithArray(['list' => $this->folder . '/.tmp/list.txt', 'pieces' => []]));
+        $cutter->method('partCommand')->willReturnCallback(static fn(string $source, mixed $plan, ?int $from, ?int $to, array $streams, string $list, string $output): \App\Core\Process\CommandLine
+            => \Tests\Support\ToolPaths::offPath()->commandLine(\App\Core\Process\ExternalTool::Ffmpeg)->with('-y', 'stretch ' . ($from ?? 'start') . ' to ' . ($to ?? 'end'), $output));
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+        $this->lengths['output'] = 16.05;
+
+        $result = $this->joiner($cutter)->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[5000, 7000]], true);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([[0.0, 5.0], [7.0, 18.05]], $result->getValue()->kept);
+        self::assertSame('Exact Cuts re-encoded 1.2 seconds at 0:05.0 and 0.8 seconds at 0:07.0.', $result->getValue()->trimNote);
+        $ffmpeg = array_values(array_filter($this->commands, static fn(array $arguments): bool => $arguments[0] === '-y'));
+        self::assertSame(['stretch start to 0', 'stretch 1 to end'], [$ffmpeg[0][1], $ffmpeg[1][1]]);
+        self::assertSame(['-y', '-f', 'concat', '-safe', '0'], array_slice($ffmpeg[2], 0, 5));
+        self::assertFalse(in_array('--split', array_merge(...$this->commands), true), 'mkvmerge cut nothing on keyframes');
+        self::assertFileDoesNotExist($joined->tempPath);
+    }
+
+    /** A file Exact Cuts does not cut is cut on keyframes as without it, and the join says why. */
+    public function testAFileExactCutsDoesNotCutIsTrimmedOnKeyframesAndSaysWhy(): void
+    {
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+        $this->lengths['output'] = 16.05;
+
+        $result = $this->joiner(\Tests\Support\ExactCutterFactory::refusing('because the video of this file is interlaced, which Exact Cuts does not re-encode'))
+            ->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[5000, 7000]], true);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('Each stretch starts and ends on a keyframe, because the video of this file is interlaced, which Exact Cuts does not re-encode.', $result->getValue()->trimNote);
+        self::assertTrue(in_array('--split', array_merge(...$this->commands), true), 'mkvmerge cut the stretches on keyframes');
     }
 
     /**

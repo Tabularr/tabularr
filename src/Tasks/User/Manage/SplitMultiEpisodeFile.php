@@ -399,7 +399,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             return null;
         }
         if ($exact->refusal !== null) {
-            return sprintf(self::EXACT_REFUSED, $exact->refusal);
+            return sprintf(self::EXACT_REFUSED, str_replace(ExactCutsOption::LABEL, NameMark::of(ExactCutsOption::LABEL), $exact->refusal));
         }
         if ($segments !== null && $segments !== [] && $segments[array_key_last($segments)]->reencodedSeconds === null) {
             return sprintf(self::EXACT_FAILED, NameMark::of(ExactCutsOption::LABEL));

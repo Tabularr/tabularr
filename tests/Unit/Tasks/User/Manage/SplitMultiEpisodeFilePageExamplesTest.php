@@ -185,6 +185,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
             OutputTempPaths::under($season . '/.tmp'),
             namePolicy: FixedLongNameConfig::policy(),
             partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
+            exactCutter: \Tests\Support\ExactCutterFactory::unread(),
         );
 
         // The task's own defaults, as a run with no options of its own takes them, and the
@@ -211,6 +212,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
             \Tests\Support\SidecarFilesFactory::findingNothing(),
             new \App\Tasks\Plans\TaskPlanRegistry(),
             \Tests\Support\SeriesEpisodeLengths::unknown(),
+            \Tests\Support\ExactCutterFactory::unread(),
         );
 
         $item = new TaskRunFile($source);

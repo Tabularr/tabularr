@@ -140,7 +140,8 @@ class ExactCutter
         }
         // FFmpeg's copy can read a file's times a little apart from ffprobe's, so each re-encoded
         // piece takes its times from the copied piece beside it.
-        $expected = ($copyFrom ?? $this->firstPacketTime($source)) + $plan->start + self::OFFSET;
+        // The copy of the first part starts on the file's first packet, whose time is the file's own.
+        $expected = ($copyFrom === null ? $this->firstPacketTime($source) ?? $plan->start : $copyFrom + $plan->start) + self::OFFSET;
         $shown = $this->firstPacketTime($copy);
         $shift = $shown === null ? 0.0 : $shown - $expected;
         if ($start !== null && $start->headFrames > 0) {
@@ -184,31 +185,26 @@ class ExactCutter
     {
         $begin = $from === null ? null : $plan->points[$from]->frame + $plan->start;
         $finish = $to === null ? null : $plan->points[$to]->frame + $plan->start;
-        // The other tracks are read from the frame at the cut, which a seek counts from the file's own
-        // start, and every track, the pieces of the video included, is moved back by as much, so all
-        // of them start together.
-        $base = $begin === null ? 0.0 : $begin - $plan->formatStart;
         $videoIndex = Cast::toInt($plan->stream['index'] ?? 0);
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts');
+        // The other tracks are read from the frame at the cut, in the file's own times, which a seek
+        // by timestamp takes as they are, so a file that starts before or after zero is read from the
+        // same place. Every track, the pieces of the video included, is moved back by as much, so all
+        // of them start at zero together, and a packet of the other tracks before the cut is left out.
         if ($begin !== null) {
-            $command = $command->with('-itsoffset', self::seconds(-$base), '-ss', self::seconds($base));
+            $command = $command->with('-seek_timestamp', '1', '-itsoffset', self::seconds(-$begin), '-ss', self::seconds($begin));
         }
         if ($finish !== null) {
             $command = $command->with('-t', self::seconds($finish - ($begin ?? $plan->formatStart)));
         }
         $command = $command->with('-i', $source)
-            ->with('-itsoffset', self::seconds(-($base + self::OFFSET)), '-i', 'concatf:' . $list);
-        $videoOutput = 0;
+            ->with('-itsoffset', self::seconds(-(($begin ?? 0.0) + self::OFFSET)), '-i', 'concatf:' . $list);
         foreach ($streams as $position => $stream) {
             $index = Cast::toIntOrNull($stream['index'] ?? null) ?? $position;
-            if ($index === $videoIndex) {
-                $videoOutput = $position;
-                $command = $command->with('-map', '1:v:0');
-                continue;
-            }
-            $command = $command->with('-map', '0:' . $index);
+            $command = $command->with('-map', $index === $videoIndex ? '1:v:0' : '0:' . $index);
         }
-        $command = $command->with('-map_metadata:s:' . $videoOutput, '0:s:' . $videoIndex, '-map_chapters', '-1', '-c', 'copy', '-copypriorss', '0');
+        // The video takes the tags of the source's video, such as its language and its title.
+        $command = $command->with('-map_metadata:s:v:0', '0:s:' . $videoIndex, '-map_chapters', '-1', '-c', 'copy', '-copypriorss', '0');
         if (Cast::toString($plan->stream['codec_tag_string'] ?? '') === 'hvc1') {
             $command = $command->with('-tag:v', 'hvc1');
         }
@@ -284,7 +280,7 @@ class ExactCutter
         $anchor = $raw + self::OFFSET + $shift;
 
         return $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-y', '-copyts', '-ss', self::seconds(max(0.0, $raw - $plan->formatStart - $half)), '-i', $source, '-map', '0:v:0')
+            ->with('-y', '-copyts', '-seek_timestamp', '1', '-ss', self::seconds($raw - $half), '-i', $source, '-map', '0:v:0')
             ->with('-vf', sprintf("select='gte(t\\,%.6F)'", $raw - $half), '-fps_mode', 'passthrough', '-frames:v', (string) $frames)
             ->withAll(ExactCutEncoder::arguments($plan->stream, $plan->sideData, $frames))
             // A fine time base keeps the first frame's time to the microsecond, where the frame rate's would round it.

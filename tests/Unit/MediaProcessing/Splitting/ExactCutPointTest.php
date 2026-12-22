@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Splitting;
+
+use App\MediaProcessing\Splitting\ExactCutPoint;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Where an exact cut divides the video, from the packets near the cut in decoding order, at 25
+ * frames a second with a keyframe every 4.8 seconds, as the files of the lab measurement are made.
+ */
+final class ExactCutPointTest extends TestCase
+{
+    /**
+     * Packets of a closed group of pictures with three B-frames between each P-frame, in decoding
+     * order: the keyframe, then each P-frame before the B-frames it shows after, frames 0 to `$count`.
+     *
+     * @return list<array{float, bool}>
+     */
+    private static function closedGroups(float $start, int $groups, int $frames = 120): array
+    {
+        $packets = [];
+        for ($group = 0; $group < $groups; $group++) {
+            $first = $start + $group * $frames * 0.04;
+            $packets[] = [round($first, 3), true];
+            for ($p = 4; $p < $frames; $p += 4) {
+                $packets[] = [round($first + $p * 0.04, 3), false];
+                foreach ([$p - 2, $p - 3, $p - 1] as $b) {
+                    $packets[] = [round($first + $b * 0.04, 3), false];
+                }
+            }
+            foreach ([$frames - 3, $frames - 2, $frames - 1] as $b) {
+                $packets[] = [round($first + $b * 0.04, 3), false];
+            }
+        }
+
+        return $packets;
+    }
+
+    public function testThePartAfterTheCutReencodesTheFramesFromTheCutToTheNextKeyframe(): void
+    {
+        $point = ExactCutPoint::at(60.2, self::closedGroups(52.8, 4));
+
+        self::assertNotNull($point);
+        self::assertSame(60.2, $point->frame);
+        self::assertSame(62.4, $point->nextKeyframe);
+        // 60.2 to 62.4 is 2.2 seconds, 55 frames.
+        self::assertSame(55, $point->headFrames);
+    }
+
+    public function testThePartBeforeTheCutReencodesOnlyTheFramesThatNeedAFramePastTheCut(): void
+    {
+        // Frame 1505 at 60.2 is the first of three B-frames shown before the P-frame at 60.32, which
+        // is decoded before them, so frames 1505 to 1507 are part 2's and nothing of part 1 needs it.
+        $atBFrame = ExactCutPoint::at(60.2, self::closedGroups(52.8, 4));
+        self::assertNotNull($atBFrame);
+        self::assertSame(0, $atBFrame->tailFrames);
+        self::assertSame(60.2, $atBFrame->tailFrom);
+
+        // A cut at 60.24 leaves the B-frame at 60.2 in part 1, and that frame is decoded after the
+        // P-frame at 60.32, so it and the copied frames shown after it are re-encoded.
+        $inTheMiddle = ExactCutPoint::at(60.24, self::closedGroups(52.8, 4));
+        self::assertNotNull($inTheMiddle);
+        self::assertSame(1, $inTheMiddle->tailFrames);
+        self::assertSame(60.2, $inTheMiddle->tailFrom);
+        self::assertSame(54, $inTheMiddle->headFrames);
+        self::assertEqualsWithDelta(2.2, $inTheMiddle->reencodedSeconds(), 0.0001);
+    }
+
+    public function testACutOnAKeyframeReencodesNothingAfterIt(): void
+    {
+        $point = ExactCutPoint::at(57.6, self::closedGroups(52.8, 4));
+
+        self::assertNotNull($point);
+        self::assertSame(57.6, $point->nextKeyframe);
+        self::assertSame(0, $point->headFrames);
+        self::assertSame(0, $point->tailFrames);
+    }
+
+    public function testTheLeadingPicturesOfAnOpenGroupThatShowBeforeTheCutAreReencodedForThePartBefore(): void
+    {
+        // An open group: the keyframe at 57.6 is decoded before two leading pictures shown at 57.52
+        // and 57.56, which belong before it. A cut at 57.6 leaves them to part 1, which re-encodes them.
+        $packets = [[52.8, true], [53.0, false], [57.48, false], [57.6, true], [57.52, false], [57.56, false], [57.8, false], [57.64, false]];
+        $point = ExactCutPoint::at(57.6, $packets);
+
+        self::assertNotNull($point);
+        self::assertSame(57.52, $point->tailFrom);
+        self::assertSame(2, $point->tailFrames);
+        self::assertSame(0, $point->headFrames);
+    }
+
+    public function testACutWithNoKeyframeAfterItOrNoneBeforeItInReachIsNotExact(): void
+    {
+        self::assertNull(ExactCutPoint::at(60.2, [[57.6, true], [57.64, false], [60.24, false]]));
+        self::assertNull(ExactCutPoint::at(60.2, [[60.0, false], [60.24, false], [62.4, true]]));
+        self::assertNull(ExactCutPoint::at(70.0, [[57.6, true], [60.0, false]]));
+    }
+}

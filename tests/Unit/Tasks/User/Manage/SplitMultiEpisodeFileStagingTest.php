@@ -1050,6 +1050,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
             OutputTempPaths::under($this->season . '/.tmp'),
             namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
             partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
+            exactCutter: \Tests\Support\ExactCutterFactory::unread(),
         );
 
         $runOptions = new TaskRunOptions();
@@ -1074,6 +1075,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
             FileTransferFactory::sidecarFiles(),
             $this->plans ?? new \App\Tasks\Plans\TaskPlanRegistry(),
             \Tests\Support\SeriesEpisodeLengths::unknown(),
+            \Tests\Support\ExactCutterFactory::unread(),
         );
 
         // The batch processor sets this from the task's declaration and the run's options.
