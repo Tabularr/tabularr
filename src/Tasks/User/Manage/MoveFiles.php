@@ -29,6 +29,7 @@ use App\Library\Scanner\FollowedLinkRecord;
 use App\Library\Services\ReturningFiles;
 use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaManager\FileRecords\RenamedFilePlace;
+use App\MediaManager\PathChanges;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -1060,10 +1061,8 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         $recorder = $this->undoRecorderPlan === $plan ? $this->undoRecorder : null;
         $this->undoRecorder = null;
         $this->undoRecorderPlan = null;
-        foreach ($changes as $change) {
-            if ($change['kind'] === 'folder') {
-                RenameMoveList::recordMovedFolder($recorder, $change['oldPath'], $change['newPath']);
-            }
+        foreach ($changes->folders() as $change) {
+            RenameMoveList::recordMovedFolder($recorder, $change['oldPath'], $change['newPath']);
         }
         foreach ($this->plexmatchPlan === $plan ? $this->plexmatchBegun : [] as $from => $made) {
             $this->plexmatchCarry->finish($this->plexmatchMoves[$from], $this->completedBelow((string) $from, $plan), $made);
@@ -1082,7 +1081,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 $this->stoppedMoves->close(RunEnvironment::jobId())->log($this->resultHandler, __METHOD__);
             }
         };
-        if ($changes !== []) {
+        if (!$changes->isEmpty()) {
             $this->libraryChangeBroadcaster->afterMoveOrRename(
                 $changes,
                 $plan->askConnections,
@@ -1132,30 +1131,56 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
     }
 
     /**
-     * Build one folder-level change for each fully completed folder move, then retain file-level
-     * changes that were not covered by those folders. The changed files at their new paths are given
-     * a page at a time, so a move of 200,000 files never holds them all.
+     * Build one folder-level change for each fully completed folder move, then give the file-level
+     * changes that those folders do not cover a page at a time, as the plan's entries are read, and the
+     * changed files at their new paths the same way, so a move of 200,000 files that leaves many folders
+     * in part never holds its changes whole. Whether a file came with the move is asked of the plan's
+     * entries that go into its folder.
      *
-     * @return array{list<array{kind: string, oldPath: string, newPath: string}>, \Closure(): \Generator<int, list<string>>}
+     * @return array{PathChanges, \Closure(): \Generator<int, list<string>>}
      */
     private function completedPathChanges(MovePlan $plan): array
     {
         $completed = $this->completedMove($plan);
-        $changes = [];
+        $folders = [];
         $wholeRoots = [];
         foreach (MovedWholeFolders::of($plan, $this->entriesOf($plan), $completed) as $folderChange) {
-            $changes[] = $folderChange['change'];
+            $folders[] = $folderChange['change'];
             $wholeRoots[] = $folderChange['root'];
         }
         $covered = FoldersHoldingPath::of($wholeRoots);
-        foreach ($this->entriesOf($plan)->pages() as $entries) {
-            foreach ($entries as $entry) {
-                $change = $entry instanceof FileOpEntry && $covered->holding($entry->path) === [] ? $completed($entry) : null;
-                if ($change !== null) {
-                    $changes[] = ['kind' => 'file', 'oldPath' => $change['oldPath'], 'newPath' => $change['newPath']];
+        $filePages = function () use ($plan, $completed, $covered): \Generator {
+            foreach ($this->entriesOf($plan)->pages() as $entries) {
+                $page = [];
+                foreach ($entries as $entry) {
+                    $change = $entry instanceof FileOpEntry && $covered->holding($entry->path) === [] ? $completed($entry) : null;
+                    if ($change !== null) {
+                        $page[] = ['kind' => 'file', 'oldPath' => $change['oldPath'], 'newPath' => $change['newPath']];
+                    }
+                }
+                yield $page;
+            }
+        };
+        // The media servers ask about the files of a title folder folder by folder, so the moves done into
+        // the last folder asked about are kept, and a folder asked about again is read again.
+        $lastFolder = null;
+        /** @var array<string, true> $broughtInto the new paths of the moves done into the last folder asked about */
+        $broughtInto = [];
+        $brought = function (string $path) use ($plan, $completed, &$lastFolder, &$broughtInto): bool {
+            $folder = PathNormalizer::onDiskKey(dirname($path));
+            if ($folder !== $lastFolder) {
+                $lastFolder = $folder;
+                $broughtInto = [];
+                foreach ($this->entriesOf($plan)->into(dirname($path)) as $entry) {
+                    $change = $entry instanceof FileOpEntry ? $completed($entry) : null;
+                    if ($change !== null) {
+                        $broughtInto[PathNormalizer::onDiskKey($change['newPath'])] = true;
+                    }
                 }
             }
-        }
+
+            return isset($broughtInto[PathNormalizer::onDiskKey($path)]);
+        };
         $changedFiles = function () use ($plan, $completed): \Generator {
             foreach ($this->entriesOf($plan)->pages() as $entries) {
                 $page = [];
@@ -1171,7 +1196,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             }
         };
 
-        return [$changes, $changedFiles];
+        return [PathChanges::inPages($folders, $filePages, $brought), $changedFiles];
     }
 
     /**

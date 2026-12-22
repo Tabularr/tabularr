@@ -175,6 +175,8 @@ trait GuardsTemporaryTransfers
                 return $engine->moveLink($link, $destination);
             },
         );
+        // Asked of the real engine, so a test sees a file that waits in a hidden folder, as a stopped rename leaves one.
+        $transfer->method('isThere')->willReturnCallback(static fn(string $path): bool => $engine->isThere($path));
         $transfer->method('sameFileUnderAnotherCase')->willReturnCallback(
             static fn(string $source, string $destination): bool => $engine->sameFileUnderAnotherCase($source, $destination),
         );

@@ -90,6 +90,15 @@ undecodable before it fetches a frame. The server log reads healthy throughout, 
 ffmpeg starts, segments are written, and `playlist.m3u8` and `seg_00000.ts` are served 200.
 The server had been asked for something that browser could not use.
 
+When the player meets `4032`, or `3016` (`VIDEO_ERROR`, the video element failing on what it was
+given), `reportDecodeFailure()` in `player-mount.js` writes one console line for each failure, with
+the codecs Shaka tried and each question the page asked the browser through
+`MediaSource.isTypeSupported()` and `navigator.mediaCapabilities.decodingInfo()`, with its answer.
+`recordTypeQuestions()` wraps both calls once for the page, after Shaka's polyfills, because Shaka
+keeps the browser's answers for the life of the page and asks nothing again on a later load. The line
+names what the browser was asked when a failure cannot be made to happen again, and nothing a person
+reads on the page changes.
+
 ### Codecs that are named precisely so the answer comes back "no"
 
 MPEG-4 Visual, which DivX and Xvid write, MPEG-1 and MPEG-2 video, and VC-1 are named rather
