@@ -290,11 +290,12 @@ final class BatchTaskAdapterTest extends TestCase
         $previous = getenv('TASK_JOB_ID');
         try {
             putenv('TASK_JOB_ID=42');
-            $adapter->execute(new TaskExecutionContext(42, 'task', ['target_paths' => ['/media/a.mkv']], [], null), $reporter);
+            $result = $adapter->execute(new TaskExecutionContext(42, 'task', ['target_paths' => ['/media/a.mkv']], [], null), $reporter);
         } finally {
             putenv($previous === false ? 'TASK_JOB_ID' : 'TASK_JOB_ID=' . $previous);
         }
 
+        self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertIsCallable($provider);
         $snapshot = $provider();
         self::assertInstanceOf(\App\Core\Progress\StageSnapshot::class, $snapshot);

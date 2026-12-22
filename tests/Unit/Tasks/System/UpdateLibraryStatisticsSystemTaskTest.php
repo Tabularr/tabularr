@@ -337,8 +337,10 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         self::assertTrue($task->execute($this->context(), $reporter)->isSuccess());
 
         self::assertNotNull($provider);
+        $snapshot = $provider();
+        self::assertInstanceOf(StageSnapshot::class, $snapshot);
         $states = [];
-        foreach ($provider()->stages as $stage) {
+        foreach ($snapshot->stages as $stage) {
             $states[$stage->key] = $stage->state;
         }
         self::assertSame(['library-7' => StageState::Partial, 'library-8' => StageState::Done], $states);

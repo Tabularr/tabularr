@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\MediaServerSyncOption;
 use App\Core\Process\ExternalTool;
+use App\Core\RecordKind;
 use App\Core\RowReference;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\NameMark;
@@ -1457,7 +1458,7 @@ class TaskRegistry implements TaskLabels
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => 'restored_media_file_id', 'type' => 'number', RowReference::KEY => RowReference::Record, 'label' => 'Restored File', 'description' => 'This file receives the restore updates.', 'min' => 1, 'showInTaskPicker' => false],
+                ['key' => 'restored_media_file_id', 'type' => 'number', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::MediaFile, 'label' => 'Restored File', 'description' => 'This file receives the restore updates.', 'min' => 1, 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [
@@ -1645,7 +1646,7 @@ class TaskRegistry implements TaskLabels
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => 'restore_media_file_id', 'type' => 'number', RowReference::KEY => RowReference::Record, 'label' => 'Version to Restore', 'description' => 'This version returns to its path.', 'min' => 1, 'showInTaskPicker' => false],
+                ['key' => 'restore_media_file_id', 'type' => 'number', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::MediaFile, 'label' => 'Version to Restore', 'description' => 'This version returns to its path.', 'min' => 1, 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [
@@ -1903,7 +1904,7 @@ class TaskRegistry implements TaskLabels
             [
                 ['key' => \App\Tasks\System\WatchHistoryRestoreSystemTask::OPTION_SAVE, 'type' => 'text', RowReference::KEY => RowReference::Record, 'label' => 'Save to Restore', 'description' => 'The folder name of the save to restore.'],
                 ['key' => \App\Tasks\System\WatchHistoryRestoreSystemTask::OPTION_ACCOUNTS, 'type' => 'tag-input', 'label' => 'Accounts to Restore', 'description' => 'Only the accounts with these IDs are restored. Empty restores every account of the save.'],
-                ['key' => \App\Tasks\System\WatchHistoryRestoreSystemTask::OPTION_TITLES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Titles to Restore', 'description' => 'Only the titles with these IDs are restored. Empty restores every title of the save.'],
+                ['key' => \App\Tasks\System\WatchHistoryRestoreSystemTask::OPTION_TITLES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::Title, 'label' => 'Titles to Restore', 'description' => 'Only the titles with these IDs are restored. Empty restores every title of the save.'],
                 ['key' => \App\Tasks\System\WatchHistoryRestoreSystemTask::OPTION_CLEAR, 'type' => 'checkbox', 'label' => 'Remove Marks Since Saved', 'description' => 'An episode is also marked unwatched, or its count, position, or rating lowered, where the save says so. When this is off, the restore only adds marks.'],
                 ['key' => \App\Tasks\System\WatchHistoryRestoreSystemTask::OPTION_DRY_RUN, 'type' => 'checkbox', 'label' => 'Preview Changes Only', 'description' => 'The media server is compared with the save, and nothing is changed.'],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
@@ -1938,10 +1939,10 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             [
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Media Server Connection', 'description' => 'The connection of the Plex, Jellyfin, or Emby server the series are set on.'],
-                ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series and Orders', 'description' => NameMark::fromStars('Each series by its ID, with the order it is to follow. The *Set Episode Order* dialog fills it in.')],
+                ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::SeriesOrder, 'label' => 'Series and Orders', 'description' => NameMark::fromStars('Each series by its ID, with the order it is to follow. The *Set Episode Order* dialog fills it in.')],
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SAVE, 'type' => 'checkbox', 'label' => 'Save Watch History First', 'description' => 'Every account\'s watch history of the series is saved before the first change.'],
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_PUT_BACK, 'type' => 'checkbox', 'label' => 'Restore Watch History After', 'description' => 'The watch marks that the change moved are put back from the save. When this is off, they are only counted.'],
-                ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_PRESERVE, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series to Preserve', 'description' => NameMark::fromStars('The series whose watch history is saved and put back, by ID, when only some of them can have their marks moved. Empty means every series. The *Set Episode Order* dialog fills it in.')],
+                ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_PRESERVE, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::Title, 'label' => 'Series to Preserve', 'description' => NameMark::fromStars('The series whose watch history is saved and put back, by ID, when only some of them can have their marks moved. Empty means every series. The *Set Episode Order* dialog fills it in.')],
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_DRY_RUN, 'type' => 'checkbox', 'label' => 'Preview Changes Only', 'description' => 'Each series is compared with its order, and nothing is changed.'],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
@@ -2002,7 +2003,7 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             [
                 ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Media Server Connection', 'description' => 'The Plex, Jellyfin, or Emby connection that is asked for a metadata refresh of the series.'],
-                ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series', 'description' => NameMark::fromStars('Each series by its ID. The *Set Episode Order* dialog fills it in.')],
+                ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::Title, 'label' => 'Series', 'description' => NameMark::fromStars('Each series by its ID. The *Set Episode Order* dialog fills it in.')],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [

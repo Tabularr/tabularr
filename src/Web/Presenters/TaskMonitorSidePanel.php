@@ -64,6 +64,9 @@ final readonly class TaskMonitorSidePanel
      *        the ids.
      * @param StagedCopyNames|null $copies The video of each copy the run takes that waits in Staged
      *        Files, which the scope names in the copy's place with its label marked for `OptionName::marked()`.
+     * @param array<string, list<string>> $recordNames The names of the rows the run's options hold
+     *        by their ids, by option key, as {@see \App\Web\Repositories\RunInfoRecordNames} reads
+     *        them, which an option shows in place of its ids.
      * @return array{
      *     groups: list<array{title: string, rows: list<array{label: string, value: string, tags: list<string>, source: RunSettingSource, hint: string, folded: bool}>}>,
      *     markers: list<RunSettingSource>,
@@ -83,6 +86,7 @@ final readonly class TaskMonitorSidePanel
         string  $scanScope = '',
         ?ReferenceIndex $references = null,
         ?StagedCopyNames $copies = null,
+        array $recordNames = [],
     ): array {
         $schema = is_array($definition['options_schema'] ?? null) ? $definition['options_schema'] : [];
         $taskDefaults = is_array($definition['default_options'] ?? null) ? $definition['default_options'] : [];
@@ -170,7 +174,15 @@ final readonly class TaskMonitorSidePanel
                 ? (MasterOptions::SECTIONS[Cast::toString($field['section'] ?? '')] ?? self::TASK_GROUP)
                 : self::TASK_GROUP;
             $words = isset($shownAs[$key]) ? trim(Cast::toString($job->options[$shownAs[$key]] ?? '')) : '';
-            $row = self::row($field, $words !== '' ? $words : self::named($field, $value, $references), $source, $default === null
+            // The names of the rows the run's own value holds stand in its place, and a default
+            // keeps its ids, because the names were read for the run's value alone.
+            $records = array_key_exists($key, $job->options) ? ($recordNames[$key] ?? null) : null;
+            $shown = match (true) {
+                $words !== ''     => $words,
+                $records !== null => is_array($value) ? $records : implode(', ', $records),
+                default           => self::named($field, $value, $references),
+            };
+            $row = self::row($field, $shown, $source, $default === null
                 ? null
                 : ['value' => self::named($field, $default['value'], $references)] + $default);
             if ($isScan && $key === 'memory_limit_mb') {
@@ -218,6 +230,24 @@ final readonly class TaskMonitorSidePanel
             'scopeFolded' => $scopeFolded,
             'scopeUnlisted' => max(0, count($job->listedTargetPaths()) - count($listed)),
         ];
+    }
+
+    /**
+     * The names a view was handed for the rows a run's options hold, by option key, without any
+     * entry that is not a list of names.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function recordNamesOf(mixed $value): array
+    {
+        $names = [];
+        foreach (is_array($value) ? $value : [] as $key => $list) {
+            if (is_string($key) && is_array($list)) {
+                $names[$key] = array_values(array_map(static fn(mixed $name): string => Cast::toString($name), $list));
+            }
+        }
+
+        return $names;
     }
 
     /**

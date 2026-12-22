@@ -86,6 +86,7 @@ use App\Web\Presenters\StagedCopyNames;
 use App\Web\Presenters\TaskDashboardRowPresenter;
 use App\Web\Presenters\TaskFileCard;
 use App\Web\Presenters\TaskPresetMenuOption;
+use App\Web\Repositories\RunInfoRecordNames;
 use App\Web\Security\CsrfService;
 use App\Web\Services\ExportedViewFiles;
 use App\Web\Services\FileIconService;
@@ -140,6 +141,8 @@ class TaskPartialsController
         private readonly ?JobReportUnitRepository  $reportUnits = null,
         private readonly ?DryRunFoundFiles         $dryRunFoundFiles = null,
         private readonly ?StagedCopyVideos         $stagedCopyVideos = null,
+        /** The names Run info shows for the rows of this installation a run's options hold by their ids. */
+        private readonly ?RunInfoRecordNames       $recordNames = null,
     ) {}
 
     /** Renders each task's newest result run with its earlier runs folded underneath. */
@@ -1109,6 +1112,7 @@ class TaskPartialsController
             'recordedSettings' => $recordedSettings,
             'scanScope' => $scanScope,
             'references' => $references->isSuccess() ? $references->getValue() : null,
+            'recordNames'  => $job !== null && $definition !== null ? ($this->recordNames?->of($definition->getOptionsSchema(), $job->options) ?? []) : [],
             'presetOptions'    => $presetResult->isSuccess() ? $presetResult->getValue() : [],
             'currentDefaults'  => $definition !== null ? $this->taskOptionApplier->defaultsInEffect($definition->getDefaultOptions()) : [],
             'undoCount'        => $jobActions->undoRenameCount($id),
