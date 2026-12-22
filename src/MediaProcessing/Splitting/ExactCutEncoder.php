@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 
 /**
  * The encoder an exact cut re-encodes its few seconds with, set as the copied stream is set, so the
@@ -53,15 +54,15 @@ final class ExactCutEncoder
         if (!isset(self::CODECS[$codec])) {
             $name = self::OTHER_NAMES[$codec] ?? ($codec === '' ? 'not known' : strtoupper($codec));
 
-            return 'because Exact Cuts re-encodes only H.264 and H.265 video, and the video of this file is ' . $name;
+            return 'because ' . NameMark::of('Exact Cuts') . ' re-encodes only H.264 and H.265 video, and the video of this file is ' . $name;
         }
         if (in_array(Cast::toString($stream['field_order'] ?? ''), ['tt', 'bb', 'tb', 'bt'], true)) {
-            return 'because the video of this file is interlaced, which Exact Cuts does not re-encode';
+            return 'because the video of this file is interlaced, which ' . NameMark::of('Exact Cuts') . ' does not re-encode';
         }
         $profile = Cast::toString($stream['profile'] ?? '');
         $known = $codec === 'h264' ? self::H264_PROFILES : self::HEVC_PROFILES;
         if (($known[$profile] ?? null) === null) {
-            return 'because Exact Cuts does not re-encode ' . self::CODECS[$codec] . ' video of the ' . ($profile === '' ? 'unnamed' : $profile) . ' profile';
+            return 'because ' . NameMark::of('Exact Cuts') . ' does not re-encode ' . self::CODECS[$codec] . ' video of the ' . ($profile === '' ? 'unnamed' : $profile) . ' profile';
         }
 
         return null;

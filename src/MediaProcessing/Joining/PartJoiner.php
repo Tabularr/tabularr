@@ -22,6 +22,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -49,7 +50,7 @@ class PartJoiner
     private const float SECONDS_OFF_PER_PART = 1.0;
 
     /** What the row of a join says when Exact Cuts could not cut the stretches at their marks. */
-    private const string EXACT_FAILED = 'Exact Cuts could not re-encode the video, so each stretch starts and ends on the first keyframe at or after its mark. The log of this run says why.';
+    private const string EXACT_FAILED = '*Exact Cuts* could not re-encode the video, so each stretch starts and ends on the first keyframe at or after its mark. The log of this run says why.';
 
     /** The chapter file beside the temp output, named after it, see {@see TempDirectoryNames::besideWaiting()}. */
     private const string CHAPTER_FILE_SUFFIX = '.chapters.xml';
@@ -361,15 +362,15 @@ class PartJoiner
         $chapters = $this->chapterXmlOf($joined->tempPath, $joined->tempPath)->log($this->resultHandler, __METHOD__);
         $streams = $this->ffprobe->streamData($joined->tempPath, true)->log($this->resultHandler, __METHOD__);
         if ($chapters->isFailure() || $streams->isFailure()) {
-            $this->logger->warning('Exact Cuts could not read the chapters or the tracks of the joined file, so the stretches are cut on keyframes.', LogCategory::forClass(self::class));
+            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not read the chapters or the tracks of the joined file, so the stretches are cut on keyframes.'), LogCategory::forClass(self::class));
 
-            return Result::logicFailure(self::EXACT_FAILED);
+            return Result::logicFailure(NameMark::fromStars(self::EXACT_FAILED));
         }
         $written = $this->exactStretches($joined, $paths, $plan, $marks, $kept, $streams->getValue());
         if ($written->isFailure()) {
-            $this->logger->warning('Exact Cuts could not write the stretches at their marks, so they are cut on keyframes: ' . $written->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not write the stretches at their marks, so they are cut on keyframes: ') . $written->getMessage(), LogCategory::forClass(self::class));
 
-            return Result::logicFailure(self::EXACT_FAILED);
+            return Result::logicFailure(NameMark::fromStars(self::EXACT_FAILED));
         }
         ['temp' => $temp, 'landed' => $landed] = $written->getValue();
         $output = $this->recordOf($temp);
@@ -378,12 +379,12 @@ class PartJoiner
         if ($output === null || abs($duration - $expected) > self::SECONDS_OFF_PER_PART * count($landed)) {
             $this->discard($temp);
             $this->logger->warning(sprintf(
-                'Exact Cuts wrote a trimmed file %s long, while the stretches kept are %s together, so the stretches are cut on keyframes.',
+                NameMark::fromStars('*Exact Cuts* wrote a trimmed file %s long, while the stretches kept are %s together, so the stretches are cut on keyframes.'),
                 DurationFormatter::position($duration),
                 DurationFormatter::position($expected),
             ), LogCategory::forClass(self::class));
 
-            return Result::logicFailure(self::EXACT_FAILED);
+            return Result::logicFailure(NameMark::fromStars(self::EXACT_FAILED));
         }
         // A mark that starts a stretch kept re-encodes the seconds after it, and one that ends a stretch
         // kept the frames before it that need a frame past it. A mark that re-encoded nothing goes unsaid.
@@ -397,12 +398,12 @@ class PartJoiner
                 $each[] = sprintf('%s at %s', self::secondsWords($seconds), DurationFormatter::cutTenths($point->frame));
             }
         }
-        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : 'Exact Cuts re-encoded ' . ListWords::joined($each) . '.');
+        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : NameMark::fromStars('*Exact Cuts* re-encoded ') . ListWords::joined($each) . '.');
         $chaptered = $this->withChapters($trimmed, $chapters->getValue());
         if ($chaptered->isFailure()) {
-            $this->logger->warning('Exact Cuts could not write the chapters of the trimmed file, so the stretches are cut on keyframes.', LogCategory::forClass(self::class));
+            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not write the chapters of the trimmed file, so the stretches are cut on keyframes.'), LogCategory::forClass(self::class));
 
-            return Result::logicFailure(self::EXACT_FAILED);
+            return Result::logicFailure(NameMark::fromStars(self::EXACT_FAILED));
         }
         $this->discard($joined->tempPath);
 

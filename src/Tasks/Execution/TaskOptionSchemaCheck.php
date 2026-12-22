@@ -32,6 +32,14 @@ final class TaskOptionSchemaCheck
      */
     private const array LONGER_LABELS = ['Convert Unsupported Videos to MKV', 'Split Evenly When No Break Is Found'];
 
+    /**
+     * The checkbox labels that name the feature they turn on rather than start with a verb, each
+     * the owner's own name: Exact Cuts, which Split Multi-Episode Files and Join Video Parts share
+     * and the timeline dialog's switch shows (owner, 10:38 UTC 2026-12-22, "Yes 'Exact Cuts' sounds
+     * good").
+     */
+    private const array FEATURE_LABELS = ['Exact Cuts'];
+
     /** The verbs a checkbox label may start with. */
     public const array CHECKBOX_VERBS = [
         'Add', 'Allow', 'Ask', 'Auto-accept', 'Check', 'Clean', 'Close', 'Compare', 'Convert', 'Copy', 'Extend', 'Extract', 'Fetch',
@@ -258,7 +266,7 @@ final class TaskOptionSchemaCheck
 
         return match (true) {
             count($words) > 4 && !in_array($label, self::LONGER_LABELS, true) => 'has more than four words',
-            !$isSwitch && !in_array($words[0], self::CHECKBOX_VERBS, true) => 'does not start with a verb',
+            !$isSwitch && !in_array($label, self::FEATURE_LABELS, true) && !in_array($words[0], self::CHECKBOX_VERBS, true) => 'does not start with a verb',
             !TitleCase::holds($label) => 'is not in title case, which reads ' . TitleCase::apply($label),
             default => null,
         };

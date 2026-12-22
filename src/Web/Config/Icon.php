@@ -1355,10 +1355,10 @@ enum Icon: string
     /** The adjustment a task offers on its staged output, such as Adjust Cuts on a split. */
     case StagedAdjust = 'staged-adjust';
 
-    /** Go to the Cut in the timeline dialog, which puts the playhead on the selected mark. */
+    /** Go to Cut in the timeline dialog, which puts the playhead on the selected mark. */
     case TimelineGoToMark = 'timeline-go-to-mark';
 
-    /** Move the Cut Here in the timeline dialog, which puts the selected mark on the playhead. */
+    /** Move Cut Here in the timeline dialog, which puts the selected mark on the playhead. */
     case TimelineMoveMark = 'timeline-move-mark';
 
     /** Run Again with Other Options, which runs a staged output's task again for its file. */

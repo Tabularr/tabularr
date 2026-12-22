@@ -406,7 +406,7 @@ final class PartJoinerTest extends TestCase
         self::assertSame([[0.0, 5.0], [7.0, 18.05]], $result->getValue()->kept);
         // The mark at 5 seconds ends the first stretch kept and needs no frame past it, so it re-encoded
         // nothing, and the one at 7 starts the second, re-encoding the 0.8 seconds to its keyframe.
-        self::assertSame('Exact Cuts re-encoded 0.8 seconds at 0:07.0.', $result->getValue()->trimNote);
+        self::assertSame(\App\Core\Utils\NameMark::of('Exact Cuts') . ' re-encoded 0.8 seconds at 0:07.0.', $result->getValue()->trimNote);
         $ffmpeg = array_values(array_filter($this->commands, static fn(array $arguments): bool => $arguments[0] === '-y'));
         self::assertSame(['stretch start to 0', 'stretch 1 to end'], [$ffmpeg[0][1], $ffmpeg[1][1]]);
         $append = array_values(array_filter($this->commands, static fn(array $arguments): bool => $arguments[0] === '-o'));

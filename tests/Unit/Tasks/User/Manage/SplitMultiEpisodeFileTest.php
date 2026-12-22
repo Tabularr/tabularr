@@ -507,7 +507,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
         );
         self::assertSame(
             ['Cut at 30:00, at half of the file\'s length. Each part starts on a keyframe, because ' . NameMark::of('Exact Cuts') . ' re-encodes only H.264 and H.265 video, and the video of this file is VP9.'],
-            $details(\Tests\Support\ExactCutterFactory::refusing('because Exact Cuts re-encodes only H.264 and H.265 video, and the video of this file is VP9')),
+            $details(\Tests\Support\ExactCutterFactory::refusing('because ' . NameMark::of('Exact Cuts') . ' re-encodes only H.264 and H.265 video, and the video of this file is VP9')),
         );
     }
 

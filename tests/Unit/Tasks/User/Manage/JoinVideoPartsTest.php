@@ -679,7 +679,7 @@ final class JoinVideoPartsTest extends TestCase
             $temp = $this->folder . '/.tmp/trimmed.mkv';
             file_put_contents($temp, 'trimmed');
 
-            return Result::successWithObject($joined->trimmedTo($temp, [[0.0, 5.0], [7.0, 18.05]], 16.05, $exactCuts ? 'Exact Cuts re-encoded 1.2 seconds at 0:05.0 and 0.8 seconds at 0:07.0.' : ''));
+            return Result::successWithObject($joined->trimmedTo($temp, [[0.0, 5.0], [7.0, 18.05]], 16.05, $exactCuts ? NameMark::of('Exact Cuts') . ' re-encoded 1.2 seconds at 0:05.0 and 0.8 seconds at 0:07.0.' : ''));
         });
 
         return $joiner;

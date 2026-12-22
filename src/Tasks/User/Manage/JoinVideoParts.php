@@ -718,7 +718,7 @@ class JoinVideoParts extends AbstractBatchProcessor
             $report = $report->withDetail(FileReportDetail::text(NameMark::fromStars('*Trim at the Joins* cut out ') . ListWords::joined($cut) . ' of the parts joined whole.'));
         }
         if ($joined->trimNote !== '') {
-            $report = $report->withDetail(FileReportDetail::text(NameMark::fromStars(str_replace('Exact Cuts', '*Exact Cuts*', $joined->trimNote))));
+            $report = $report->withDetail(FileReportDetail::text($joined->trimNote));
         }
 
         return self::withCommonDetails($report, $subtitles, $labels);

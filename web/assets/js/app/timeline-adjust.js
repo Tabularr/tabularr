@@ -43,7 +43,7 @@
 
 import {registerActions} from "app/actions";
 import {createComboBox} from "app/combobox";
-import {escapeHtml, nameHtml} from "app/core";
+import {escapeHtml, markedHtml, nameHtml} from "app/core";
 import {position} from "app/count-formatter";
 import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
@@ -621,7 +621,7 @@ function legendHtml(data) {
         ["window", "Search window", data.windows.length > 0],
     ];
     const items = marks.filter(([, , shown]) => shown)
-        .map(([kind, name]) => `<li><span class="tla-legend__sample tla-legend__sample--${kind}" aria-hidden="true"></span>${escapeHtml(name)}</li>`);
+        .map(([kind, label]) => `<li><span class="tla-legend__sample tla-legend__sample--${kind}" aria-hidden="true"></span>${escapeHtml(label)}</li>`);
     return `<ul class="tla-legend" aria-label="What the marks are">${items.join("")}</ul>`;
 }
 
@@ -645,7 +645,8 @@ function exactHtml(data, cut) {
         attributes: {"data-tla-exact-switch": true, ...(refused ? {disabled: true} : {})},
     });
     const text = cut === undefined ? "" : howItStarts(data, cut);
-    return toggle + (text === "" ? "" : calloutHtml(text, {tone: "info", icon: "status-info", small: true, attributes: {role: "status"}}));
+    // The reason a file keeps the cuts a copy makes names Exact Cuts with its marks, which markedHtml draws.
+    return toggle + (text === "" ? "" : calloutHtml(markedHtml(text), {tone: "info", icon: "status-info", small: true, markup: true, attributes: {role: "status"}}));
 }
 
 /**

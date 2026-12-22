@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Splitting;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Splitting\ExactCutEncoder;
 use PHPUnit\Framework\TestCase;
 
@@ -54,15 +55,15 @@ final class ExactCutEncoderTest extends TestCase
         self::assertNull(ExactCutEncoder::refusal(['codec_name' => 'hevc', 'profile' => 'Main', 'field_order' => 'progressive']));
         self::assertNull(ExactCutEncoder::refusal(['codec_name' => 'h264', 'profile' => 'High 10']));
         self::assertSame(
-            'because Exact Cuts re-encodes only H.264 and H.265 video, and the video of this file is VP9',
+            'because ' . NameMark::of('Exact Cuts') . ' re-encodes only H.264 and H.265 video, and the video of this file is VP9',
             ExactCutEncoder::refusal(['codec_name' => 'vp9', 'profile' => 'Profile 0']),
         );
         self::assertSame(
-            'because the video of this file is interlaced, which Exact Cuts does not re-encode',
+            'because the video of this file is interlaced, which ' . NameMark::of('Exact Cuts') . ' does not re-encode',
             ExactCutEncoder::refusal(['codec_name' => 'h264', 'profile' => 'High', 'field_order' => 'tt']),
         );
         self::assertSame(
-            'because Exact Cuts does not re-encode H.265 video of the Rext profile',
+            'because ' . NameMark::of('Exact Cuts') . ' does not re-encode H.265 video of the Rext profile',
             ExactCutEncoder::refusal(['codec_name' => 'hevc', 'profile' => 'Rext']),
         );
     }

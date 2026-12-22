@@ -327,7 +327,7 @@ FFmpeg keeps a Matroska track's language as three letters, so `pt-BR` becomes `p
 
 ## Examples
 
-Both are runs with the task's defaults and *Exact Cuts* off, as their Options line says, so each later part starts on a keyframe. The first file has no black screen between its episodes but has chapter marks, so its row says the cut is at a chapter mark. The second has a black screen between its episodes. The Keyframes line lists the keyframes near each cut, and each later part starts on the one nearest its cut. With *Exact Cuts* on, each later part would start at the cut itself, 12:20.14 and 11:47.16.
+Both are runs with the task's defaults and *Exact Cuts* off, as the last line of the first block of each says, so each later part starts on a keyframe. The first file has no black screen between its episodes but has chapter marks, so its row says the cut is at a chapter mark. The second has a black screen between its episodes. The Keyframes line lists the keyframes near each cut, and each later part starts on the one nearest its cut. With *Exact Cuts* on, each later part would start at the cut itself, 12:20.14 and 11:47.16.
 
 A two-episode anime file from a DVD. The cut is expected 30 seconds after the halfway point, at 12:47, and there is no black screen in the window. There are two chapter marks, at 12:10 and 12:20, and the cut takes 12:20, the nearer one. That is where episode 14's title card opens, and FFmpeg's part starts 0.07 seconds after it. The scan stored both titles, and each part gets its own absolute number.
 
