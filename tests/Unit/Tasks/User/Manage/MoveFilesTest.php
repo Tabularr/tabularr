@@ -949,6 +949,43 @@ final class MoveFilesTest extends TestCase
     }
 
     /**
+     * The changes the end of a run gives answer from the run's plan whether a file in a title folder came
+     * with the move, so the media servers tell a folder the move made from one that held files before.
+     */
+    public function testTheChangesOfARunInPagesSayWhichFilesCameWithTheMove(): void
+    {
+        $source = PathNormalizer::normalize($this->tmp . '/library');
+        $moved = PathNormalizer::normalize($this->tmp . '/moved');
+        $entries = [];
+        foreach (['S01E01', 'S01E02', 'S01E03'] as $i => $episode) {
+            $relative = '/Show (2001)/Season 01/Show - ' . $episode . '.mkv';
+            $entries[] = ['media_file_id' => $i + 1, 'path' => $source . $relative, 'new_path' => $moved . $relative];
+            @mkdir(dirname($moved . $relative), 0777, true);
+            file_put_contents($moved . $relative, 'v');
+        }
+        $there = $moved . '/Show (2001)/Season 01/Show - S01E09.mkv';
+        file_put_contents($there, 'v');
+        $notMoved = $moved . '/Show (2001)/Season 01/Show - S01E03.mkv';
+        $db = $this->seedInPages(['version' => 1, 'destination_dir' => $moved, 'ask_connections_to_rescan' => true, 'entries' => $entries], 2);
+        unlink($notMoved);
+        $answers = [];
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (PathChanges $changes) use (&$answers, $moved, $there, $notMoved): void {
+            $title = $moved . '/Show (2001)';
+            $answers = [
+                'moved' => $changes->brought($title . '/Season 01/Show - S01E02.mkv', $title),
+                'there before' => $changes->brought($there, $title),
+                'not moved' => $changes->brought($notMoved, $title),
+            ];
+        });
+
+        $this->task(broadcaster: $broadcaster)->afterRun();
+        $db->close();
+
+        self::assertSame(['moved' => true, 'there before' => false, 'not moved' => false], $answers);
+    }
+
+    /**
      * Moves `$count` files that a run read in pages, 100 at a time, as files moved one by one rather than
      * in whole folders, and reads what the end of the run gives the broadcaster as a media manager reads it.
      *

@@ -1161,24 +1161,25 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 yield $page;
             }
         };
-        /** @var array<string, array<string, true>> $broughtInto the new paths of the moves done into a folder, of the last few folders asked about */
+        // The media servers ask about the files of a title folder folder by folder, so the moves done into
+        // the last folder asked about are kept, and a folder asked about again is read again.
+        $lastFolder = null;
+        /** @var array<string, true> $broughtInto the new paths of the moves done into the last folder asked about */
         $broughtInto = [];
-        $brought = function (string $path) use ($plan, $completed, &$broughtInto): bool {
+        $brought = function (string $path) use ($plan, $completed, &$lastFolder, &$broughtInto): bool {
             $folder = PathNormalizer::onDiskKey(dirname($path));
-            if (!isset($broughtInto[$folder])) {
-                if (count($broughtInto) >= 16) {
-                    $broughtInto = [];
-                }
-                $broughtInto[$folder] = [];
+            if ($folder !== $lastFolder) {
+                $lastFolder = $folder;
+                $broughtInto = [];
                 foreach ($this->entriesOf($plan)->into(dirname($path)) as $entry) {
                     $change = $entry instanceof FileOpEntry ? $completed($entry) : null;
                     if ($change !== null) {
-                        $broughtInto[$folder][PathNormalizer::onDiskKey($change['newPath'])] = true;
+                        $broughtInto[PathNormalizer::onDiskKey($change['newPath'])] = true;
                     }
                 }
             }
 
-            return isset($broughtInto[$folder][PathNormalizer::onDiskKey($path)]);
+            return isset($broughtInto[PathNormalizer::onDiskKey($path)]);
         };
         $changedFiles = function () use ($plan, $completed): \Generator {
             foreach ($this->entriesOf($plan)->pages() as $entries) {

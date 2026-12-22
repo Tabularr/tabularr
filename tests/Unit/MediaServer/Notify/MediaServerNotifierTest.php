@@ -2975,7 +2975,7 @@ final class MediaServerNotifierTest extends TestCase
     public function testAMoveWhoseChangesComeInPagesSendsEachServerWhatTheWholeListSends(): void
     {
         $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('changes-in-pages'));
-        foreach (['Show B/Season 01/b1.mkv', 'Show B/Season 01/x.mkv', 'New C/y1.mkv', 'New C/y2.mkv', 'New C/Season 02/y3.mkv', 'Renamed D/d1.mkv', 'Movie A/a.mkv'] as $file) {
+        foreach (['Show B/Season 01/b1.mkv', 'Show B/Season 01/x.mkv', 'New C/y1.mkv', 'New C/y2.mkv', 'New C/Season 02/y3.mkv', 'Renamed D/d1.mkv', 'Movie A/a.mkv', 'Show E/Season 01/e1.mkv', 'Show E/Season 01/w.mkv'] as $file) {
             @mkdir(dirname($root . '/' . $file), 0777, true);
             file_put_contents($root . '/' . $file, 'v');
         }
@@ -2984,7 +2984,7 @@ final class MediaServerNotifierTest extends TestCase
             [$connection('jellyfin'), $connection('emby'), $connection('plex')],
             libraryPath: new LibraryPath($root, 'series', 1, null, false, ['jellyfin', 'emby', 'plex']),
             jellyfinFolders: ['/srv/media'],
-            held: [$root . '/Movie A' => 'series', $root . '/Show B' => 'series', $root . '/Old C' => 'series', $root . '/Old D' => 'series'],
+            held: [$root . '/Movie A' => 'series', $root . '/Show B' => 'series', $root . '/Old C' => 'series', $root . '/Old D' => 'series', $root . '/Show E' => 'series'],
         );
         $toPlex = $this->plexSections($plex, ['7' => ['/srv/media']]);
         $told = new \ArrayObject();
@@ -3000,6 +3000,7 @@ final class MediaServerNotifierTest extends TestCase
             ['kind' => 'file', 'oldPath' => $root . '/Old C/y1.mkv', 'newPath' => $root . '/New C/y1.mkv'],
             ['kind' => 'file', 'oldPath' => $root . '/Old C/y2.mkv', 'newPath' => $root . '/New C/y2.mkv'],
             ['kind' => 'file', 'oldPath' => $root . '/Old C/y3.mkv', 'newPath' => $root . '/New C/Season 02/y3.mkv'],
+            ['kind' => 'file', 'oldPath' => $root . '/Movie A/w.mkv', 'newPath' => $root . '/Show E/Season 01/w.mkv'],
         ];
         $sent = function (array|\App\MediaManager\PathChanges $changes) use ($notifier, $told, $toPlex): array {
             $told->exchangeArray([]);
@@ -3013,7 +3014,7 @@ final class MediaServerNotifierTest extends TestCase
         $asked = [];
         $inPages = \App\MediaManager\PathChanges::inPages(
             [$folder],
-            static fn(): \Generator => yield from [[$files[0], $files[1]], [$files[2], $files[3]]],
+            static fn(): \Generator => yield from [[$files[0], $files[1]], [$files[2], $files[3], $files[4]]],
             static function (string $path) use ($files, &$asked): bool {
                 $asked[] = $path;
 
@@ -3026,8 +3027,49 @@ final class MediaServerNotifierTest extends TestCase
 
         self::assertSame($whole, $paged);
         self::assertContains(['http://jellyfin', ['Modified /srv/media']], $whole['jellyfin and emby'], 'A title folder that holds only what arrived is reached through the whole library.');
-        self::assertContains(['http://jellyfin', ['Deleted /srv/media/Movie A', 'Created /srv/media/Show B/Season 01']], $whole['jellyfin and emby'], 'A folder that held files before is sent as itself.');
-        self::assertSame([$root . '/New C/Season 02/y3.mkv', $root . '/New C/y1.mkv', $root . '/New C/y2.mkv', $root . '/Show B/Season 01/b1.mkv'], self::sorted($asked), 'The run is asked about each file of the folder that arrived once, and about the first file of a folder that held files before.');
+        self::assertContains(['http://jellyfin', ['Deleted /srv/media/Movie A', 'Created /srv/media/Show B/Season 01', 'Created /srv/media/Show E/Season 01']], $whole['jellyfin and emby'], 'Each folder that held files before is sent as itself, in one request for every page.');
+        self::assertSame([$root . '/New C/Season 02/y3.mkv', $root . '/New C/y1.mkv', $root . '/New C/y2.mkv', $root . '/Show B/Season 01/b1.mkv', $root . '/Show E/Season 01/e1.mkv'], self::sorted($asked), 'The run is asked about each file of the folder that arrived once, and about the first file of a folder that held files before.');
+    }
+
+    /**
+     * A title folder that holds nothing but a season folder the move brought whole is new to Jellyfin
+     * and Emby, because each file in it lies in the folder that came with the move, so it is reached
+     * through the whole library. One that held a file before is reached through the season folder.
+     */
+    public function testATitleFolderHoldingOnlyAFolderTheMoveBroughtIsNewToTheServer(): void
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('brought-folder'));
+        foreach (['New F/Season 01/f1.mkv', 'New F/Season 01/f2.mkv', 'Held G/g0.mkv', 'Held G/Season 01/g1.mkv', 'Old F/keep.mkv', 'Old G/keep.mkv'] as $file) {
+            @mkdir(dirname($root . '/' . $file), 0777, true);
+            file_put_contents($root . '/' . $file, 'v');
+        }
+        $connection = new Connection(id: 'jellyfin', name: 'Jellyfin', type: 'jellyfin', enabled: true, address: 'jellyfin', port: 1, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '', pathMappings: [['remote' => '/srv/media', 'local' => $root]], scanRequests: \App\Connections\Registry\ScanRequests::All);
+        [$notifier, , $jellyfin] = $this->notifier(
+            [$connection],
+            libraryPath: new LibraryPath($root, 'series', 1, null, false, ['jellyfin']),
+            jellyfinFolders: ['/srv/media'],
+            held: [$root . '/Old F' => 'series', $root . '/Old G' => 'series', $root . '/Held G' => 'series', $root . '/New F' => 'series'],
+        );
+        $told = new \ArrayObject();
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
+            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
+            foreach ($updates as $update) {
+                $told->append($update['type']->value . ' ' . $update['path']);
+            }
+
+            return Result::success();
+        });
+
+        $notifier->beginRun();
+        $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => $root . '/Old F/Season 01', 'newPath' => $root . '/New F/Season 01']], true);
+        $notifier->endRun();
+        self::assertContains('Modified /srv/media', $told->getArrayCopy(), 'A title folder holding only the season folder the move brought is reached through the whole library.');
+
+        $told->exchangeArray([]);
+        $notifier->beginRun();
+        $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => $root . '/Old G/Season 01', 'newPath' => $root . '/Held G/Season 01']], true);
+        $notifier->endRun();
+        self::assertNotContains('Modified /srv/media', $told->getArrayCopy(), 'A title folder that held a file before is reached through its own folders.');
     }
 
     /**
