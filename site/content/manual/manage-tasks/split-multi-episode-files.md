@@ -171,7 +171,7 @@ Beside the two strips, from the top of the first to the foot of the second, a sm
 | To | Do |
 |---|---|
 | Move the selected cut | Drag its yellow marker on either strip, or choose a black screen, a chapter mark, or a keyframe. The arrow keys move it by one frame, with Shift by one second, and Page Up and Page Down by five seconds, as the marker's tooltip says |
-| Look at another place | Click an empty spot on either strip, which moves the playhead and the preview there and leaves the cut where it is. The two arrows under the preview move the playhead back or forward five seconds |
+| Look at another place | Click an empty spot on either strip, or drag the blue handle below either strip, which moves the playhead and the preview there and leaves the cut where it is. With the handle selected, the arrow keys move the playhead by one frame, with Shift by one second, and Page Up and Page Down by five seconds. The two arrows under the preview move it back or forward five seconds |
 | Watch the file | *Play* under the preview plays from the playhead, and the playhead moves with it. *Pause* stops it |
 | See where the next part starts | *Go to the Cut* puts the playhead and the preview on the keyframe the part after the selected cut starts on |
 | Set the cut where the preview is | *Move the Cut Here* moves the selected cut to the playhead |

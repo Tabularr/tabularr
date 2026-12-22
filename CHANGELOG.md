@@ -703,7 +703,8 @@ All notable changes to this project are documented here. The format follows
   their own.** A small video beside the two strips opens paused on the keyframe the part
   after the cut starts on and goes there again each time the cut moves, so you see where the next
   part starts without opening a player. A blue playhead on both strips shows where the preview is,
-  and a click on an empty spot of a strip moves it there and leaves the cut where it is. The buttons
+  and a click on an empty spot of a strip, a drag of its handle below the strip, or the arrow keys on that
+  handle move it and leave the cut where it is. The buttons
   under the preview step back and forward five seconds, play and pause, go to the cut, and move the
   cut to the playhead, and they take the place of Play Around the Cut. A file the browser cannot play
   asks first, as the player does, and nothing streams until you allow it, and closing the dialog
