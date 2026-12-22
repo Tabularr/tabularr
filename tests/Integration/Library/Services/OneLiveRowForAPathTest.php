@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Library\Services;
 
+use App\Core\Utils\RowCast;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\ScannedFile;
 use App\Library\Services\LiveFileRegistrar;
@@ -32,7 +33,7 @@ final class OneLiveRowForAPathTest extends EpisodeLibraryTest
 
         self::assertTrue($written->isSuccess(), $written->getMessage());
         self::assertSame(1, $this->number('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL'), 'The library holds one live row for the file.');
-        self::assertSame((int) $registered['media_file_id'], $written->getValue()->mediaFileId, 'The scan takes the row the registrar made.');
+        self::assertSame(RowCast::int($registered['media_file_id'] ?? null), $written->getValue()->mediaFileId, 'The scan takes the row the registrar made.');
         self::assertSame(1, $this->number('SELECT COUNT(*) FROM media_items'), 'The file is on one line.');
     }
 

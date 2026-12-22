@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Library\Scanner;
 
 use App\Core\Files\TempDirectoryNames;
+use App\Core\Utils\RowCast;
 use Tests\Support\Library\EpisodeLibraryTest;
 
 /**
@@ -30,7 +31,7 @@ final class ScanLeavesWaitingFilesTest extends EpisodeLibraryTest
 
         self::assertSame(
             ['Goedam - S01E01.mkv'],
-            array_map(static fn(array $row): string => (string) $row['filename'], $this->rows('SELECT filename FROM media_files WHERE deleted_at IS NULL ORDER BY filename')),
+            array_map(static fn(array $row): string => RowCast::string($row['filename'] ?? null), $this->rows('SELECT filename FROM media_files WHERE deleted_at IS NULL ORDER BY filename')),
             'Only the video in its place is a file of the library.',
         );
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Library\Identity;
 
+use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Identity\TitleHandoverRepository;
 use App\Library\Identity\TitleMergeRepository;
@@ -145,7 +146,7 @@ final class SourceJudgmentsFollowTheirRowsTest extends EpisodeLibraryTest
     /** @return list<int> */
     private function conflictsOf(int $title): array
     {
-        return array_map(static fn(array $row): int => (int) $row['connection_id'], $this->rows("SELECT connection_id FROM media_title_id_conflicts WHERE media_title_id = {$title} ORDER BY connection_id"));
+        return array_map(static fn(array $row): int => RowCast::int($row['connection_id'] ?? null), $this->rows("SELECT connection_id FROM media_title_id_conflicts WHERE media_title_id = {$title} ORDER BY connection_id"));
     }
 
     private function merges(): TitleMergeRepository
