@@ -65,8 +65,8 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
     /** A note in an After block, which the task monitor shows below the parts. */
     private const string NOTE = 'Note: ';
 
-    /** The options a Before block's Options line may turn on, by label, with their keys. */
-    private const array OPTIONS = ['Split Evenly When No Break Is Found' => SplitMultiEpisodeFile::SPLIT_EVENLY];
+    /** The options a Before block's Options line may turn on, by label, with their keys, and turn off, as the label followed by "off". */
+    private const array OPTIONS = ['Split Evenly When No Break Is Found' => SplitMultiEpisodeFile::SPLIT_EVENLY, 'Exact Cuts' => \App\Tasks\Execution\ExactCutsOption::KEY];
 
     /** @return iterable<string, array{string, string}> */
     public static function examples(): iterable
@@ -119,8 +119,10 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
         $options = [];
         if (preg_match('/^Options:\s*(.*)$/m', $before, $listedOptions) === 1) {
             foreach (array_map('trim', explode(',', $listedOptions[1])) as $label) {
+                $off = str_ends_with($label, ' off');
+                $label = $off ? substr($label, 0, -4) : $label;
                 self::assertArrayHasKey($label, self::OPTIONS, 'The Options line names an option the test knows.');
-                $options[self::OPTIONS[$label]] = true;
+                $options[self::OPTIONS[$label]] = !$off;
             }
         }
 

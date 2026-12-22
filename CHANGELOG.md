@@ -105,6 +105,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Split Multi-Episode Files cuts each part exactly at its cut.** A part copied without
+  re-encoding can only start on a keyframe, so a part used to start up to several seconds from its
+  cut, inside the next episode or the end of the last. The new Exact Cuts option, on by default,
+  starts each part on the frame at its cut and ends the part before on the frame before it, and
+  re-encodes only the few seconds from each cut to the next keyframe, with the video's own codec,
+  profile, level, pixel format, colors, and HDR10 metadata. It cuts H.264 and H.265 video, and a
+  file of another codec, or with interlaced video, is cut on keyframes as before, with the reason on
+  its row. The row says how many seconds each cut re-encoded. Join Video Parts' Trim at the Joins
+  cuts at its marks the same way, with the same option.
+- **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins say how a part starts.** Each has an
+  Exact Cuts switch that starts as the run had the option and that Apply sends, and a callout under
+  the strips that says where the part after the selected cut starts and why: exactly at the cut, with
+  the seconds re-encoded, or on a keyframe, because a copy can only start there. With Exact Cuts off,
+  a cut snaps to a keyframe, and the callout says where a snap moved it. A legend under the strips
+  names each mark with a sample of it, and the preview plays with the player's own controls inside
+  the video, whose seek bar follows the blue playhead.
+
 - **UI — Set Episode Order for one series has Dry Run.** The dialog that a series' card
   under Episode Matching opens, and the one Edit Options opens again from a dry run of one series,
   has Dry Run beside Set Order, as the dialog for several series has. It compares the series with the
@@ -741,6 +758,15 @@ All notable changes to this project are documented here. The format follows
   library with only TMDB and TVDB connected listed MediaInfo alone there.
 
 ### Changed
+
+- **Tasks — Go to Cut and Move Cut Here sit on one line under the timeline dialog's preview.** The
+  buttons that played, paused, and stepped the preview went, because the player's own controls
+  inside the video do that now, and the two that remain lost their "the", as Go to Mark and Move
+  Mark Here in Trim at the Joins.
+- **Docs — A task's default follows what its name suggests.** CODING_STANDARDS "Task names" measures
+  an option by what a person who reads the task's name expects: one that makes the task do more than
+  its name suggests is off by default, and one that makes it deliver what its name suggests is on,
+  even where it costs work the person does not see, as Exact Cuts does.
 
 - **Tasks — Run Info names the series, titles, and files a run's options hold.** The Task Monitor's
   Run Info showed a Set Episode Order run's series as their stored IDs, such as

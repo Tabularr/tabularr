@@ -3147,19 +3147,27 @@ name another row of the same task already holds stays until that name is free. A
 stores no kind and is never changed, and editing a generated name makes it the person's. A schema
 step never renames a stored name, which `SchemaStepsLeaveTaskNamesAndOptionsTest` holds.
 
-A task does what its name says by default, and nothing more, so a person who reads its name on
+A task does what its name suggests by default, and nothing more, so a person who reads its name on
 the Status page or the Task Dashboard knows what a run did without wondering which options were
-on. An option that makes the task do more than its name says is off by default and sits in the
+on. The measure is what a person who reads the task's name expects, not how much work a run does.
+An option that makes the task do more than its name suggests is off by default and sits in the
 Advanced section of the task's options, as a field with `'folded' => true`, and a shared run
-option that does more, such as asking the connections to rescan, follows the same rule. Work of a
-new kind is a task of its own, whose name says it. The exceptions are the tasks a dialog of their
+option that does more than the name suggests, such as asking the connections to rescan, follows
+the same rule. An option that makes the task deliver what its name suggests is on by default,
+even where it costs work the person does not see. Exact Cuts of Split Multi-Episode Files is on,
+though it re-encodes a few seconds at each cut, because a person who splits a file expects each
+episode to start where it starts and does not know that a copy can only start a part on a
+keyframe, so on is what the task's name promises. Work of a new kind is a task of its own, whose
+name says it. The exceptions are the tasks a dialog of their
 own drives, such as Edit Tracks and the Bulk Rename dialog, which do what the person chose there.
 Rename from Template shows both halves: its Rename Title Folders option is off and folded, and
 Rename Title Folders from Template is the task that renames folders by default.
 
-Not enforced: the Advanced section also holds options that tune how a task does its own work,
-many of them on, and no field tells such an option from one that makes the task do more, so a
-check would have to guess.
+`TaskDoesWhatItsNameSaysTest` holds each option it lists to its default and to the Advanced
+section, those that do more than the name suggests off and those the name promises, Exact Cuts
+among them, on. Not enforced beyond that list: the Advanced section also holds options that tune
+how a task does its own work, many of them on, and no field tells such an option from one that
+makes the task do more than its name suggests, so a check would have to guess.
 
 ---
 
