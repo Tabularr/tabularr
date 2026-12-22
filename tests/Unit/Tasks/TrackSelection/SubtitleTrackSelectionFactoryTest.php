@@ -56,7 +56,7 @@ final class SubtitleTrackSelectionFactoryTest extends TestCase
         return array_map(static fn(FileReportDetail $detail): string => $detail->text, $factory->select($tracks, $planned, $languages, $formats)->details);
     }
 
-    /** Convert Embedded ASS to SRT with cleaning on, as a staged file of that task runs it with its defaults. */
+    /** Convert ASS Subtitles to SRT Tracks with cleaning on, as a staged file of that task runs it with its defaults. */
     public function testThePickedSubtitleIsNamedWithItsLanguageAndFormatAndTheRunsScope(): void
     {
         $tracks = new SubtitleTrackCollection([self::track(2, 'en', 'ass'), self::track(3, 'fr', 'ass'), self::track(4, 'en', 'sup')]);
@@ -98,7 +98,7 @@ final class SubtitleTrackSelectionFactoryTest extends TestCase
     }
 
     /**
-     * Convert Embedded VTT to SRT with Clean Subtitles After Conversion on picks the VTT track to
+     * Convert VTT Subtitles to SRT Tracks with Clean Subtitles After Conversion on picks the VTT track to
      * convert and the SRT and ASS tracks only to clean beside that conversion, and says which is
      * which.
      */

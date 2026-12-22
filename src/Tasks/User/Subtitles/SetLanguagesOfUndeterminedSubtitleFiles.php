@@ -92,6 +92,7 @@ use App\Tasks\Execution\TaskRunOptions;
     offersUndo          : true,
     leavesDiscTreesWhole: true,
     hiddenSharedOptions : ['update_version_tag'],
+    searchTerms: ['detect language'],
 )]
 class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor implements RunStartProcessorInterface, RunCompletionProcessorInterface, RecordsMovesForUndoInterface
 {

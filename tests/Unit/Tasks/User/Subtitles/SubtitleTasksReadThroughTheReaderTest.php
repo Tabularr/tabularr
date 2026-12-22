@@ -6,11 +6,13 @@ namespace Tests\Unit\Tasks\User\Subtitles;
 
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedSubtitleReader;
 use App\Tasks\User\Check\CheckSubtitleLanguages;
+use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\AddSrtTrackFromAssOrVtt;
 use App\Tasks\User\Subtitles\AddSrtTrackFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\CleanEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\ConvertAssToSrt;
-use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\ConvertImageBasedSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\ConvertImageBasedSubtitlesToSrtTracks;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
 use App\Tasks\User\Subtitles\EditEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\EditSubtitleTracksInStagedFiles;
@@ -37,12 +39,14 @@ final class SubtitleTasksReadThroughTheReaderTest extends TestCase
     public static function tasks(): iterable
     {
         foreach ([
+            AddSrtFilesFromImageBasedSubtitles::class,
             AddSrtTrackFromAssOrVtt::class,
             AddSrtTrackFromImageBasedSubtitles::class,
             CheckSubtitleLanguages::class,
             CleanEmbeddedSubtitles::class,
             ConvertAssToSrt::class,
-            ConvertEmbeddedPictureSubtitlesToSrtFiles::class,
+            ConvertImageBasedSubtitlesToSrtFiles::class,
+            ConvertImageBasedSubtitlesToSrtTracks::class,
             ConvertVttToSrt::class,
             EditEmbeddedSubtitles::class,
             EditSubtitleTracksInStagedFiles::class,

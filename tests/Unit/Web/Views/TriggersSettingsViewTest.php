@@ -519,13 +519,13 @@ final class TriggersSettingsViewTest extends TestCase
     {
         $xpath = $this->xpath($this->render(['tasks' => [
             ['key' => 'a1', 'handle' => 'add-release-group-tags', 'label' => 'Add Release Group Tags', 'system' => false],
-            ['key' => 'c1', 'handle' => 'convert-embedded-vtt-to-srt', 'label' => 'Convert Embedded VTT to SRT', 'system' => false],
+            ['key' => 'c1', 'handle' => 'convert-embedded-vtt-to-srt', 'label' => 'Convert VTT Subtitles to SRT Tracks', 'system' => false],
             ['key' => 'l1', 'handle' => 'library-scan', 'label' => 'Library Scan', 'system' => true],
             ['key' => 's1', 'handle' => 'scan-and-update', 'label' => 'Scan & Update', 'system' => true],
         ]]));
 
         $options = $this->options($xpath, 'wizard-task');
-        self::assertSame(['Add Release Group Tags', 'Convert Embedded VTT to SRT', 'Library Scan', 'Scan & Update'], array_column($options, 'label'));
+        self::assertSame(['Add Release Group Tags', 'Convert VTT Subtitles to SRT Tracks', 'Library Scan', 'Scan & Update'], array_column($options, 'label'));
         self::assertSame([false, true, false, false], array_map(static fn(array $option): bool => ($option['separator'] ?? false) === true, $options));
         self::assertTrue($this->combo($xpath, 'wizard-task')['searchable'] ?? false);
         self::assertSame('Search tasks', $this->combo($xpath, 'wizard-task')['searchPlaceholder'] ?? null);

@@ -63,6 +63,7 @@ use App\Tasks\Logging\BatchLogPresenter;
     mutatesFiles : false,
     requiredConnections: [ConnectionRole::MediaManager],
     connectionKinds: [MediaKind::Series, MediaKind::Movie],
+    searchTerms: ['CF', 'TRaSH', 'upgrade'],
 )]
 class ShowCustomFormatScore extends AbstractBatchProcessor implements RunCompletionProcessorInterface
 {

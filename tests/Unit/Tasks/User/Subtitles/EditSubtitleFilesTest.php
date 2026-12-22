@@ -88,7 +88,7 @@ final class EditSubtitleFilesTest extends TestCase
     }
 
     /**
-     * A file that waits in Staged Files, as Convert Embedded Image-Based Subtitles to SRT Files writes
+     * A file that waits in Staged Files, as Add SRT Files from Image-Based Subtitles writes
      * one, takes the person's cues where it stands, with no copy in the trash, and keeps waiting.
      */
     public function testAWaitingFileTakesTheCuesWhereItStandsWithNoTrashCopy(): void

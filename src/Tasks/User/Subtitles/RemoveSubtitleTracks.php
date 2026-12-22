@@ -76,6 +76,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    removesTracks: true,
 )]
 class RemoveSubtitleTracks extends AbstractTrackRemovalTask implements ScheduleOptionGuard, TriggerOptionGuard
 {

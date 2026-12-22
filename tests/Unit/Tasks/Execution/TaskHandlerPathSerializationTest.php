@@ -40,7 +40,7 @@ use Tests\Support\ToolAvailabilityFactory;
 /**
  * Launch-time per-path serialization. This is the regression guard for the
  * lost-update bug: a Sonarr webhook that fires `remove-subtitles-in-other-languages` while
- * `convert-embedded-vtt-to-srt` is already working the same file must NOT launch a
+ * `convert-vtt-subtitles-to-srt-tracks` is already working the same file must NOT launch a
  * second concurrent worker on that file. Both rewrite the file in place and the
  * last install wins, silently discarding the other task's work. The new job is
  * queued behind the active one and drained when the path frees.

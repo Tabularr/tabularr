@@ -36,7 +36,7 @@ final class TaskLabelsTest extends TestCase
         $labels = TaskLabels::of(self::definition(keepsNoCopy: true, lossy: true, experimental: 'New cut detection.', script: true));
 
         self::assertSame([
-            ['text' => 'Irreversible', 'tone' => 'warning', 'title' => TaskEffect::Irreversible->description()],
+            ['text' => 'Irreversible', 'tone' => 'danger', 'title' => TaskEffect::Irreversible->description()],
             ['text' => TaskLabels::LOSSY, 'tone' => 'warning', 'title' => TaskLabels::LOSSY_TITLE],
             ['text' => TaskLabels::EXPERIMENTAL, 'tone' => 'warning', 'title' => 'New cut detection.'],
             ['text' => ScriptTaskBadge::TEXT, 'tone' => 'muted', 'title' => ScriptTaskBadge::TITLE],

@@ -559,7 +559,7 @@ final class TriggerControllerTest extends TestCase
         self::assertIsArray($config['options'] ?? null);
         $labels = array_column($config['options'], 'label');
 
-        self::assertContains('Convert Embedded VTT to SRT', $labels);
+        self::assertContains('Convert VTT Subtitles to SRT Tracks', $labels);
         self::assertContains('Library Scan', $labels);
         self::assertNotContains('Move Files', $labels);
         self::assertNotContains('Back Up Database', $labels);
@@ -571,8 +571,8 @@ final class TriggerControllerTest extends TestCase
         }
         self::assertContains('Find Mixed Streaming Platforms', $labels);
         self::assertContains('Read Detailed MediaInfo', $labels, 'A trigger may read the Detailed MediaInfo of the files it is called for.');
-        self::assertContains('Add SRT Track from ASS or VTT', $labels);
-        self::assertContains('Add SRT Track from Image-Based Subtitles', $labels);
+        self::assertContains('Add SRT Tracks from ASS or VTT Subtitles', $labels);
+        self::assertContains('Add SRT Tracks from Image-Based Subtitles', $labels);
         $answerYes = [];
         foreach ((new \App\Tasks\Execution\TaskRegistry())->all() as $definition) {
             if ($definition->triggerable() === \App\Tasks\Contracts\Triggerable::Yes) {

@@ -492,6 +492,11 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
+            "search_terms": [
+                "faststart",
+                "moov",
+                "web optimized"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Fix/FixIsStreamable.php",
             "launch": {
@@ -1068,6 +1073,11 @@
                     "title": "Re-encodes audio or video, which can lower its quality."
                 }
             ],
+            "search_terms": [
+                "lip sync",
+                "out of sync",
+                "offset"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Audio/FixAudioDelay.php",
             "launch": {
@@ -1304,6 +1314,11 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
+            "search_terms": [
+                "corrupt",
+                "broken",
+                "damaged"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Check/CheckVideoIntegrity.php",
             "launch": {
@@ -1504,7 +1519,16 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
+            ],
+            "search_terms": [
+                "double episode",
+                "two-part"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/SplitMultiEpisodeFile.php",
@@ -1737,6 +1761,11 @@
                     "tone": "muted",
                     "title": "Reads files and reports on them, and changes nothing."
                 }
+            ],
+            "search_terms": [
+                "incomplete",
+                "cut off",
+                "corrupt"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Check/CheckVideoTruncation.php",
@@ -2367,6 +2396,10 @@
                     "title": "Changes file or folder names and leaves their contents as they are."
                 }
             ],
+            "search_terms": [
+                "MAX_PATH",
+                "260"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Rename/ShortenFilenames.php",
             "launch": {
@@ -2511,6 +2544,9 @@
                     "title": "Waits for a file's Detailed MediaInfo before it picks the tracks to extract by their codec or their role, such as commentary, because a fast read can get those wrong."
                 }
             ],
+            "search_terms": [
+                "demux"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Audio/ExtractAudio.php",
             "launch": {
@@ -2564,8 +2600,11 @@
                     "key": "languages",
                     "label": "Track Languages to Extract",
                     "type": "tag-input",
-                    "description": "Only tracks in these languages are extracted. Leave blank to extract all languages.",
-                    "default": [],
+                    "description": "Only tracks in these languages are extracted, English by default. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. Clear the field to extract every language.",
+                    "default": [
+                        "en",
+                        "enm"
+                    ],
                     "heading": "Tracks"
                 },
                 {
@@ -2690,6 +2729,11 @@
                     "tone": "muted",
                     "title": "Reads files and reports on them, and changes nothing."
                 }
+            ],
+            "search_terms": [
+                "detect language",
+                "wrong language",
+                "mislabeled"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Check/CheckSubtitleLanguages.php",
@@ -2932,6 +2976,9 @@
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
+            ],
+            "search_terms": [
+                "director's commentary"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Audio/MarkCommentaryTracks.php",
@@ -3363,6 +3410,11 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
+            "search_terms": [
+                "bit rot",
+                "hash",
+                "corruption"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Check/RecordFileChecksums.php",
             "launch": {
@@ -3648,6 +3700,9 @@
                     "title": "Waits for a file's Detailed MediaInfo before it rebuilds the file, because a fast read can leave the frame count empty for a file that has one."
                 }
             ],
+            "search_terms": [
+                "statistics tags"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Fix/RebuildFrameCountMetadata.php",
             "launch": {
@@ -3773,6 +3828,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
             ],
             "scope": "user",
@@ -4454,6 +4514,10 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
+            "search_terms": [
+                "volume",
+                "normalize"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Metadata/WriteReplayGainTags.php",
             "launch": {
@@ -4626,6 +4690,9 @@
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
+            ],
+            "search_terms": [
+                "hearing impaired"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/FixEmbeddedSubtitles.php",
@@ -5753,7 +5820,7 @@
             ]
         },
         "2cb5ac23": {
-            "label": "Add SRT Track from Image-Based Subtitles",
+            "label": "Add SRT Tracks from Image-Based Subtitles",
             "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and added to it as SRT tracks, and the image-based tracks are kept as they are. The video waits in Staged Files for a person to check the new tracks.",
             "notice": "The video waits for you to accept it, and until then its copy takes the video's disk space a second time.",
             "category": "subtitles",
@@ -5763,6 +5830,12 @@
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
+            ],
+            "search_terms": [
+                "OCR",
+                "Tesseract",
+                "SUP",
+                "bitmap"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/AddSrtTrackFromImageBasedSubtitles.php",
@@ -5849,8 +5922,11 @@
                     "key": "languages",
                     "label": "Track Languages to Convert",
                     "type": "tag-input",
-                    "description": "Only image-based subtitle tracks in these languages get an SRT track. Leave it blank to read every language Tabularr has a model for.",
-                    "default": [],
+                    "description": "Only image-based subtitle tracks in these languages are read, English by default. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. Clear the field to read every language Tabularr has a model for.",
+                    "default": [
+                        "en",
+                        "enm"
+                    ],
                     "heading": "Tracks"
                 }
             ],
@@ -6442,8 +6518,8 @@
             ]
         },
         "38fe7369": {
-            "label": "Convert Embedded Image-Based Subtitles to SRT Files",
-            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in *Staged Files* for a person to check.",
+            "label": "Add SRT Files from Image-Based Subtitles",
+            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, and the image-based tracks are kept as they are. The SRT files wait in *Staged Files* for a person to check.",
             "notice": "",
             "category": "subtitles",
             "labels": [
@@ -6453,8 +6529,14 @@
                     "title": "Writes new files and leaves the files it reads as they are."
                 }
             ],
+            "search_terms": [
+                "OCR",
+                "Tesseract",
+                "SUP",
+                "bitmap"
+            ],
             "scope": "user",
-            "class_file": "src/Tasks/User/Subtitles/ConvertEmbeddedPictureSubtitlesToSrtFiles.php",
+            "class_file": "src/Tasks/User/Subtitles/AddSrtFilesFromImageBasedSubtitles.php",
             "launch": {
                 "picker": true,
                 "requires_plan": false
@@ -6544,8 +6626,11 @@
                     "key": "languages",
                     "label": "Track Languages to Convert",
                     "type": "tag-input",
-                    "description": "Only image-based subtitle tracks in these languages are converted. Leave it blank to convert every language Tabularr has a model for.",
-                    "default": [],
+                    "description": "Only image-based subtitle tracks in these languages are read, English by default. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. Clear the field to read every language Tabularr has a model for.",
+                    "default": [
+                        "en",
+                        "enm"
+                    ],
                     "heading": "Tracks"
                 }
             ],
@@ -6715,6 +6800,11 @@
                     "tone": "warning",
                     "title": "The task renames only the series Sonarr does not manage, because Sonarr cannot yet be told to use another episode order and would rename the files back to TVDB's numbers."
                 }
+            ],
+            "search_terms": [
+                "DVD order",
+                "absolute order",
+                "renumber"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Rename/RenameToEpisodeOrder.php",
@@ -7002,6 +7092,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Tracks",
+                    "tone": "danger",
+                    "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
             ],
             "scope": "user",
@@ -7796,6 +7891,11 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
+            "search_terms": [
+                "CF",
+                "TRaSH",
+                "upgrade"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/ShowCustomFormatScore.php",
             "launch": {
@@ -7996,7 +8096,16 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
+            ],
+            "search_terms": [
+                "hardsub",
+                "hardcoded"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/CoverBurnedInSubtitles.php",
@@ -9845,6 +9954,9 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
+            "search_terms": [
+                "watermark"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/CleanSubtitleFiles.php",
             "launch": {
@@ -10246,6 +10358,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
             ],
             "scope": "user",
@@ -10366,7 +10483,7 @@
             ]
         },
         "4f522198": {
-            "label": "Convert Embedded VTT to SRT",
+            "label": "Convert VTT Subtitles to SRT Tracks",
             "description": "Embedded VTT subtitle tracks are converted to SRT.",
             "notice": "",
             "category": "subtitles",
@@ -10375,6 +10492,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Replaces Tracks",
+                    "tone": "danger",
+                    "title": "Takes the VTT subtitle tracks it converts out of the video, puts SRT tracks in their place, and keeps the original video in the trash."
                 }
             ],
             "scope": "user",
@@ -11069,6 +11191,14 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
+            "search_terms": [
+                "DV",
+                "P7",
+                "P8",
+                "FEL",
+                "MEL",
+                "dovi_tool"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/ConvertDolbyVisionProfile7To81.php",
             "launch": {
@@ -11216,6 +11346,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Tracks",
+                    "tone": "danger",
+                    "title": "Removes tracks from the video and keeps the original video in the trash."
                 },
                 {
                     "text": "Detailed MediaInfo",
@@ -11475,7 +11610,18 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
+            ],
+            "search_terms": [
+                "merge",
+                "combine",
+                "CD1",
+                "CD2"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/JoinVideoParts.php",
@@ -11676,7 +11822,7 @@
             ]
         },
         "5ae46524": {
-            "label": "Convert Embedded ASS to SRT",
+            "label": "Convert ASS Subtitles to SRT Tracks",
             "description": "Embedded ASS subtitle tracks are converted to SRT.",
             "notice": "",
             "category": "subtitles",
@@ -11685,6 +11831,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Replaces Tracks",
+                    "tone": "danger",
+                    "title": "Takes the ASS subtitle tracks it converts out of the video, puts SRT tracks in their place, and keeps the original video in the trash."
                 }
             ],
             "scope": "user",
@@ -12087,6 +12238,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Tracks",
+                    "tone": "danger",
+                    "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
             ],
             "scope": "user",
@@ -12499,6 +12655,9 @@
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
+            ],
+            "search_terms": [
+                "album art"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Metadata/EmbedCoverArtInMusicFiles.php",
@@ -14338,6 +14497,11 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
+            "search_terms": [
+                "bit rot",
+                "hash",
+                "corruption"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Check/CheckFilesAgainstChecksums.php",
             "launch": {
@@ -14462,6 +14626,10 @@
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
+            ],
+            "search_terms": [
+                "DV",
+                "strip"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/RemoveDolbyVisionLayer.php",
@@ -14764,6 +14932,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Tracks",
+                    "tone": "danger",
+                    "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
             ],
             "scope": "user",
@@ -15146,6 +15319,11 @@
                     "tone": "warning",
                     "title": "Re-encodes audio or video, which can lower its quality."
                 }
+            ],
+            "search_terms": [
+                "Dolby Digital",
+                "passthrough",
+                "transcode"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Audio/AddAc3TrackFromDtsOrTrueHd.php",
@@ -15531,6 +15709,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
             ],
             "scope": "user",
@@ -15945,9 +16128,12 @@
             "labels": [
                 {
                     "text": "Irreversible",
-                    "tone": "warning",
+                    "tone": "danger",
                     "title": "Changes each file where it stands, keeps no copy of the original, and has no undo."
                 }
+            ],
+            "search_terms": [
+                "statistics tags"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Fix/RebuildTrackSizeMetadata.php",
@@ -16398,6 +16584,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
             ],
             "scope": "user",
@@ -16713,6 +16904,12 @@
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
+            ],
+            "search_terms": [
+                "sync",
+                "shift",
+                "delay",
+                "FPS"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/SyncEmbeddedSubtitles.php",
@@ -17880,7 +18077,7 @@
             ]
         },
         "b8e4abd5": {
-            "label": "Add SRT Track from ASS or VTT",
+            "label": "Add SRT Tracks from ASS or VTT Subtitles",
             "description": "An SRT track converted from each ASS or VTT subtitle track inside a video is added beside it, and the ASS or VTT track is kept as it is.",
             "notice": "Each SRT track is converted from an ASS or VTT track, and the ASS or VTT track and every other track are kept as they are.",
             "category": "subtitles",
@@ -18332,7 +18529,17 @@
                     "text": "Adds files",
                     "tone": "neutral",
                     "title": "Writes new files and leaves the files it reads as they are."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
+            ],
+            "search_terms": [
+                "fanart",
+                "folder.jpg",
+                "cover"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Metadata/ExportArtwork.php",
@@ -18974,6 +19181,11 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
+            "search_terms": [
+                "CF",
+                "TRaSH",
+                "upgrade"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindUpgradableFormatScore.php",
             "launch": {
@@ -19279,7 +19491,16 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Tracks",
+                    "tone": "danger",
+                    "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
+            ],
+            "search_terms": [
+                "attached picture",
+                "thumbnail"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/RemoveImageTracks.php",
@@ -19481,7 +19702,16 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
+            ],
+            "search_terms": [
+                "junk",
+                "cleanup"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/RemoveReleaseLeftoverFiles.php",
@@ -19635,10 +19865,26 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
+                    "text": "Removes Tracks",
+                    "tone": "danger",
+                    "title": "Removes tracks from the video and keeps the original video in the trash."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                },
+                {
                     "text": "Detailed MediaInfo",
                     "tone": "muted",
                     "title": "Waits for a file's Detailed MediaInfo before it edits the file, because a recipe can pick a track by its codec, channels, bit rate, or HDR format, and a fast read can get those wrong."
                 }
+            ],
+            "search_terms": [
+                "default track",
+                "forced",
+                "language",
+                "mkvpropedit"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/EditTracks.php",
@@ -19852,7 +20098,16 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
+            ],
+            "search_terms": [
+                "delete",
+                "remove"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/MoveToTrash.php",
@@ -19949,7 +20204,16 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
+            ],
+            "search_terms": [
+                "empty folders",
+                "cleanup"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/RemoveEmptyTitleFolders.php",
@@ -20324,6 +20588,9 @@
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
+            ],
+            "search_terms": [
+                "detect language"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Audio/SetUndeterminedAudioLanguages.php",
@@ -20766,6 +21033,9 @@
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
+            ],
+            "search_terms": [
+                "watermark"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/CleanEmbeddedSubtitles.php",
@@ -21262,6 +21532,10 @@
                     "title": "Changes file or folder names and leaves their contents as they are."
                 }
             ],
+            "search_terms": [
+                "illegal characters",
+                "accents"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Rename/StripSpecialCharacters.php",
             "launch": {
@@ -21677,6 +21951,9 @@
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
+            ],
+            "search_terms": [
+                "hearing impaired"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/FixSubtitleFiles.php",
@@ -22787,6 +23064,9 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
+            "search_terms": [
+                "detect language"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/SetLanguagesOfUndeterminedSubtitleTracks.php",
             "launch": {
@@ -23063,6 +23343,9 @@
                     "title": "Writes new files and leaves the files it reads as they are."
                 }
             ],
+            "search_terms": [
+                "demux"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/ExtractSubtitles.php",
             "launch": {
@@ -23127,7 +23410,7 @@
                     "key": "languages",
                     "label": "Track Languages to Extract",
                     "type": "tag-input",
-                    "description": "Only tracks in these languages are extracted. Leave blank to extract all languages.",
+                    "description": "Only tracks in these languages are extracted, English by default. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. Clear the field to extract every language.",
                     "default": [
                         "en",
                         "enm"
@@ -23552,6 +23835,222 @@
             "requires_one_of": [],
             "skips": []
         },
+        "e3d29fdc": {
+            "label": "Convert Image-Based Subtitles to SRT Files",
+            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it. When you accept them in *Staged Files*, the image-based tracks are removed from the video.",
+            "notice": "The video waits for you to accept it with its SRT files, and until then its copy takes the video's disk space a second time.",
+            "category": "subtitles",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Replaces Tracks",
+                    "tone": "danger",
+                    "title": "Takes the image-based subtitle tracks it reads out of the video, puts SRT files beside the video in their place, and keeps the original video in the trash."
+                }
+            ],
+            "search_terms": [
+                "OCR",
+                "Tesseract",
+                "SUP",
+                "bitmap"
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Subtitles/ConvertImageBasedSubtitlesToSrtFiles.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [
+                    {
+                        "name": "Tesseract",
+                        "setting": "tools.tesseract_path"
+                    }
+                ],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvmerge",
+                                "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "Any other file",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            },
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A VobSub track of a file other than an MKV",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A DVB track",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "options": [
+                {
+                    "key": "languages",
+                    "label": "Track Languages to Convert",
+                    "type": "tag-input",
+                    "description": "Only image-based subtitle tracks in these languages are read, English by default. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. Clear the field to read every language Tabularr has a model for.",
+                    "default": [
+                        "en",
+                        "enm"
+                    ],
+                    "heading": "Tracks"
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "remove_temp_tracks",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "finished_output": "always-wait",
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "staged-by-other-task",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "Tabularr removes tracks only from MKV, MP4, M4V, and MOV files",
+                    "when": "The video is not an MKV, MP4, M4V, or MOV file, the containers Tabularr removes tracks from. *Convert to MKV* makes it an MKV file."
+                },
+                {
+                    "reason": "The video has no image-based subtitle track",
+                    "when": "The video has no image-based subtitle track."
+                },
+                {
+                    "reason": "{count} image-based subtitle tracks cannot be converted, for {reasons} different reasons",
+                    "when": "No image-based subtitle track of the video can be converted, and the tracks give different reasons, such as one tagged undetermined and one whose language has no installed model. A line for each track says which. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "The {container} file holds neither the language nor the colors of its VobSub subtitles, so Tabularr cannot read them",
+                    "when": "Every image-based subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither, because a DVD keeps both in its IFO files."
+                },
+                {
+                    "reason": "Every image-based subtitle track of the video is tagged undetermined",
+                    "when": "Every image-based subtitle track of the video is tagged undetermined, so Tabularr does not know which model to read it with. *Set Languages of Undetermined Subtitle Tracks* reads the language."
+                },
+                {
+                    "reason": "*Track Languages to Convert* leaves out the language of every image-based subtitle track",
+                    "when": "*Track Languages to Convert* leaves out the language of every image-based subtitle track of the video."
+                },
+                {
+                    "reason": "Tabularr has no model to read {language}",
+                    "when": "Every image-based subtitle track of the video is in a language Tabularr has no Tesseract model of."
+                },
+                {
+                    "reason": "Tesseract's {language} model is not installed",
+                    "when": "The model of the language of every image-based subtitle track is not installed. The result says which button on *Settings → Media Tools* installs it."
+                },
+                {
+                    "reason": "A subtitle file of the name the SRT file would take is already beside the video",
+                    "when": "A subtitle file of the name each SRT file would take, such as `Movie.en.srt`, is already beside the video. The result names the file."
+                },
+                {
+                    "reason": "Tesseract read no text in the image-based subtitles",
+                    "when": "Tesseract read no text in any image-based subtitle track of the video, so no SRT file was written."
+                },
+                {
+                    "reason": "The stored media information is older than the file",
+                    "when": "The video is not a Matroska file, and its stored media information was read before the file last changed, so its subtitle tracks may not be the file's."
+                }
+            ]
+        },
         "e40c0c9c": {
             "label": "Convert to MP4",
             "description": "Videos in other containers are converted to MP4 without re-encoding their video or audio.",
@@ -23562,6 +24061,16 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Removes Tracks",
+                    "tone": "danger",
+                    "title": "Removes tracks from the video and keeps the original video in the trash."
+                },
+                {
+                    "text": "Removes Files",
+                    "tone": "danger",
+                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
             ],
             "scope": "user",
@@ -23724,6 +24233,12 @@
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
+            ],
+            "search_terms": [
+                "sync",
+                "shift",
+                "delay",
+                "FPS"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/SyncSubtitleFiles.php",
@@ -24976,6 +25491,11 @@
                     "title": "Re-encodes audio or video, which can lower its quality."
                 }
             ],
+            "search_terms": [
+                "downmix",
+                "2.0",
+                "transcode"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Audio/AddStereoAacTrack.php",
             "launch": {
@@ -25188,7 +25708,7 @@
             "labels": [
                 {
                     "text": "Irreversible",
-                    "tone": "warning",
+                    "tone": "danger",
                     "title": "Changes each file where it stands, keeps no copy of the original, and has no undo."
                 }
             ],
@@ -26170,6 +26690,10 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
+            "search_terms": [
+                "deinterlace",
+                "combing"
+            ],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindInterlacedVideos.php",
             "launch": {
@@ -26518,6 +27042,9 @@
                     "tone": "neutral",
                     "title": "Changes file or folder names and leaves their contents as they are."
                 }
+            ],
+            "search_terms": [
+                "detect language"
             ],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/SetLanguagesOfUndeterminedSubtitleFiles.php",
@@ -26990,6 +27517,218 @@
                 {
                     "reason": "{measure} {value}, within {limit}% of the season's {average}",
                     "when": "The file differs from the season average by no more than *Deviation from Season Average* times that average."
+                }
+            ]
+        },
+        "fe2ebb3f": {
+            "label": "Convert Image-Based Subtitles to SRT Tracks",
+            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text, and each becomes an SRT track in the place of the image-based track. The video waits in *Staged Files* for a person to check the new tracks.",
+            "notice": "The video waits for you to accept it, and until then its copy takes the video's disk space a second time.",
+            "category": "subtitles",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Replaces Tracks",
+                    "tone": "danger",
+                    "title": "Takes the image-based subtitle tracks it reads out of the video, puts SRT tracks in their place, and keeps the original video in the trash."
+                }
+            ],
+            "search_terms": [
+                "OCR",
+                "Tesseract",
+                "SUP",
+                "bitmap"
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Subtitles/ConvertImageBasedSubtitlesToSrtTracks.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [
+                    {
+                        "name": "Tesseract",
+                        "setting": "tools.tesseract_path"
+                    }
+                ],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvmerge",
+                                "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "Any other file",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            },
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A VobSub track of a file other than an MKV",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A DVB track",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "options": [
+                {
+                    "key": "languages",
+                    "label": "Track Languages to Convert",
+                    "type": "tag-input",
+                    "description": "Only image-based subtitle tracks in these languages are read, English by default. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. Clear the field to read every language Tabularr has a model for.",
+                    "default": [
+                        "en",
+                        "enm"
+                    ],
+                    "heading": "Tracks"
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "remove_temp_tracks",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "finished_output": "always-wait",
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "staged-by-other-task",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The video has no image-based subtitle track",
+                    "when": "The video has no image-based subtitle track, a PGS, VobSub, or DVB track."
+                },
+                {
+                    "reason": "{count} image-based subtitle tracks cannot be read, for {reasons} different reasons",
+                    "when": "No image-based subtitle track of the video can be read, and the tracks give different reasons, such as one tagged undetermined and one whose language has no installed model. A line for each track says which. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "The {container} file holds neither the language nor the colors of its VobSub subtitles, so Tabularr cannot read them",
+                    "when": "Every image-based subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither its language nor its colors, because a DVD keeps both in its IFO files."
+                },
+                {
+                    "reason": "Every image-based subtitle track of the video is tagged undetermined",
+                    "when": "Every image-based subtitle track of the video is tagged undetermined, so Tabularr does not know which model to read it with. *Set Languages of Undetermined Subtitle Tracks* reads the language."
+                },
+                {
+                    "reason": "*Track Languages to Convert* leaves out the language of every image-based subtitle track",
+                    "when": "*Track Languages to Convert* leaves out the language of every image-based subtitle track of the video."
+                },
+                {
+                    "reason": "Tabularr has no model to read {language}",
+                    "when": "Every image-based subtitle track of the video is in a language Tabularr has no Tesseract model of."
+                },
+                {
+                    "reason": "Tesseract's {language} model is not installed",
+                    "when": "The model of the language of every image-based subtitle track is not installed. The result says which button on *Settings → Media Tools* installs it."
+                },
+                {
+                    "reason": "Every image-based subtitle track already has the SRT track an earlier run added",
+                    "when": "Every image-based subtitle track of the video already has the SRT track an earlier run added beside it, found by its title and language. The result names each track."
+                },
+                {
+                    "reason": "Tesseract read no text in the image-based subtitles",
+                    "when": "Tesseract read no text in any image-based subtitle track of the video, so no SRT track was added."
+                },
+                {
+                    "reason": "The stored media information is older than the file",
+                    "when": "The video is not a Matroska file, and its stored media information was read before the file last changed, so its subtitle tracks may not be the file's."
                 }
             ]
         }

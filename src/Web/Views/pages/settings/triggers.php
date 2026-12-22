@@ -149,7 +149,7 @@ foreach ($tasks as $task) {
     if ($last !== null && ($task['system'] ?? false) && !($tasks[$last]['system'] ?? false)) {
         $taskComboOptions[$last]['separator'] = true;
     }
-    $taskComboOptions[] = ['value' => $task['key'], 'label' => $task['label'], 'name' => $task['handle']];
+    $taskComboOptions[] = ['value' => $task['key'], 'label' => $task['label'], 'name' => $task['handle'], 'keywords' => implode(' ', $task['search_terms'] ?? [])];
 }
 $taskComboConfig = [
     'options'           => $taskComboOptions,

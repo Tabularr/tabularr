@@ -444,6 +444,8 @@ final class TriggerController
                     'handle' => $definition->handle(),
                     'label'  => $definition->getLabel(),
                     'system' => $definition->isSystemTask(),
+                    // Words the task list's search matches beside the name, which nobody sees.
+                    'search_terms' => $definition->searchTerms(),
                 ];
             }
         }

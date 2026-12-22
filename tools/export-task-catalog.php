@@ -97,6 +97,8 @@ function site_task_entry(TaskDefinition $definition, string $root): array
         'notice'      => $definition->getNotice()['message'] ?? '',
         'category'    => $definition->getCategory(),
         'labels'      => TaskLabels::of($definition),
+        // Only a task that declares search terms carries them, so a task without any keeps its entry.
+        ...($definition->searchTerms() === [] ? [] : ['search_terms' => $definition->searchTerms()]),
         'scope'       => $definition->getScope(),
         'class_file'  => site_task_class_file($definition->getClassName(), $root),
         'launch'      => [

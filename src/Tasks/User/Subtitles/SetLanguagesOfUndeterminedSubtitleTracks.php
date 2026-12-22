@@ -131,6 +131,7 @@ use App\Tools\Provisioning\OcrModelSet;
     sharedOptionEarlierDefaults: [
         'include_extensions' => [['version' => 3, 'value' => ['mkv', 'mp4', 'm4v'], 'saved' => TaskOptionHistory::FOLLOW]],
     ],
+    searchTerms: ['detect language'],
 )]
 class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor implements ChecksFileNeedsInterface
 {

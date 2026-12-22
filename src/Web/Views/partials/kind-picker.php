@@ -35,7 +35,7 @@ use App\Web\Presenters\ViewEscape;
 
 $kindPickerId = Cast::toString($kindPickerId ?? '');
 $kindPickerLead = Cast::toString($kindPickerLead ?? '');
-/** @var list<array{key: string, name: string, singular: string, title: string, line: string, icon?: string, services: list<array{value: string, label: string, note: string, logo: string, icon?: string, description?: string}>}> $kindPickerKinds */
+/** @var list<array{key: string, name: string, singular: string, title: string, line: string, icon?: string, services: list<array{value: string, label: string, note: string, logo: string, icon?: string, description?: string, search?: string}>}> $kindPickerKinds */
 $kindPickerKinds ??= [];
 $kindPickerRows = (bool) ($kindPickerRows ?? false);
 $kindPickerFill = (bool) ($kindPickerFill ?? false);
@@ -67,11 +67,12 @@ $kindPickerLogo = static function (string $label, string $logo, string $icon, st
 
 /**
  * A service as a row: its icon, its name and its description. In the search results it also
- * carries its kind, the text the search matches and its kind's name.
+ * carries its kind, the text the search matches and its kind's name. The text the search matches
+ * holds the service's search words too, such as a task's search terms, which nobody sees.
  */
-$kindPickerRow = static function (string $value, string $label, string $icon, string $description, string $kindKey = '', string $kindName = ''): string {
+$kindPickerRow = static function (string $value, string $label, string $icon, string $description, string $kindKey = '', string $kindName = '', string $search = ''): string {
     $found = $kindKey === '' ? '' : ' data-kind="' . ViewEscape::escape($kindKey) . '"'
-        . ' data-search="' . ViewEscape::escape(mb_strtolower($label . ' ' . $description . ' ' . $kindName)) . '" hidden';
+        . ' data-search="' . ViewEscape::escape(mb_strtolower(trim($label . ' ' . $description . ' ' . $kindName . ' ' . $search))) . '" hidden';
     $kindBadge = $kindName === '' ? '' : Badge::html($kindName, BadgeTone::Muted, small: true, extra: 'service-row__kind');
     $arrow = Icon::Forward->html('service-row__arrow');
 
@@ -124,7 +125,7 @@ $kindPickerRow = static function (string $value, string $label, string $icon, st
                 <div class="kind-picker__rows">
                     <?php foreach ($kindPickerKinds as $kind): ?>
                         <?php foreach ($kind['services'] as $service): ?>
-                            <?= $kindPickerRow($service['value'], $service['label'], $service['icon'] ?? '', $service['description'] ?? '', $kind['key'], $kind['singular']) ?>
+                            <?= $kindPickerRow($service['value'], $service['label'], $service['icon'] ?? '', $service['description'] ?? '', $kind['key'], $kind['singular'], $service['search'] ?? '') ?>
                         <?php endforeach; ?>
                     <?php endforeach; ?>
                 </div>

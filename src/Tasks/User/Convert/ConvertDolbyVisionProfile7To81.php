@@ -98,6 +98,7 @@ use App\Tasks\Facts\LiveFileQuery;
     toolsFor        : [
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
     ],
+    searchTerms: ['DV', 'P7', 'P8', 'FEL', 'MEL', 'dovi_tool'],
 )]
 class ConvertDolbyVisionProfile7To81 extends AbstractBatchProcessor
 {

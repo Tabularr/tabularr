@@ -7,7 +7,7 @@ namespace App\MediaProcessing\Subtitles\Analysis;
 /**
  * What an ASS script holds that SRT cannot show, as {@see AssSubtitleAnalyzer} finds it.
  *
- * A styled case is a script Convert Embedded ASS to SRT skips unless its `convert_styled` option is
+ * A styled case is a script Convert ASS Subtitles to SRT Tracks skips unless its `convert_styled` option is
  * on. `NoEvents` is not styled: the script has nothing to convert, and the task reports it
  * as empty.
  */

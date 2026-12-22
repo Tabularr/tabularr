@@ -120,6 +120,7 @@ use App\Tasks\Execution\TaskRunOptions;
         'message' => 'The check decodes each file in full and can take a long time across a large library.',
         'type' => 'info',
     ],
+    searchTerms: ['corrupt', 'broken', 'damaged'],
 )]
 class CheckVideoIntegrity extends AbstractBatchProcessor
 {

@@ -1,10 +1,12 @@
 ---
-title: Convert Embedded VTT to SRT
-description: Convert Embedded VTT to SRT turns the WebVTT subtitle tracks inside an MKV or MP4 into SRT tracks in the same place, which every player reads.
+title: Convert VTT Subtitles to SRT Tracks
+description: Convert VTT Subtitles to SRT Tracks turns the WebVTT subtitle tracks inside an MKV or MP4 into SRT tracks in the same place, which every player reads.
 order: 7
 covers:
   - task:4f522198
   - src/Tasks/User/Subtitles/ConvertVttToSrt.php
+moved_from:
+  - /manual/subtitle-tasks/convert-embedded-vtt-to-srt
 help:
   - task:4f522198
 ---
@@ -21,7 +23,7 @@ A release taken from a streaming service often carries its subtitles as WebVTT t
 
 <!-- task:summary 4f522198 -->
 
-It runs the steps of [Convert Embedded ASS to SRT](/manual/subtitle-tasks/convert-embedded-ass-to-srt#how-it-works) with VTT in place of ASS. A run that reads the library database:
+It runs the steps of [Convert ASS Subtitles to SRT Tracks](/manual/subtitle-tasks/convert-ass-subtitles-to-srt-tracks#how-it-works) with VTT in place of ASS. A run that reads the library database:
 
 1. Finds every video whose media information lists a WebVTT track in a language of *Track Languages to Convert*.
 2. Extracts those tracks.
@@ -51,7 +53,7 @@ It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for the MP4 fam
 
 <!-- task:options 4f522198 -->
 
-*Track Languages to Convert*, the *Tracks* options, *Clean Subtitles After Conversion*, and *Subtitle Languages to Clean* work as they do in {task:5ae46524}, whose [Options](/manual/subtitle-tasks/convert-embedded-ass-to-srt#options) section explains them. The task has no styled-track option, because a VTT track has no styling SRT loses.
+*Track Languages to Convert*, the *Tracks* options, *Clean Subtitles After Conversion*, and *Subtitle Languages to Clean* work as they do in {task:5ae46524}, whose [Options](/manual/subtitle-tasks/convert-ass-subtitles-to-srt-tracks#options) section explains them. The task has no styled-track option, because a VTT track has no styling SRT loses.
 
 ## What it skips
 

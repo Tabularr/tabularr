@@ -1753,7 +1753,7 @@
             "icon": "fa-wand-magic"
         },
         "2cb5ac23": {
-            "label": "Add SRT Track from Image-Based Subtitles",
+            "label": "Add SRT Tracks from Image-Based Subtitles",
             "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and added to it as SRT tracks, and the image-based tracks are kept as they are. The video waits in Staged Files for a person to check the new tracks.",
             "icon": "fa-glasses"
         },
@@ -1783,8 +1783,8 @@
             "icon": "fa-pen"
         },
         "38fe7369": {
-            "label": "Convert Embedded Image-Based Subtitles to SRT Files",
-            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
+            "label": "Add SRT Files from Image-Based Subtitles",
+            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, and the image-based tracks are kept as they are. The SRT files wait in Staged Files for a person to check.",
             "icon": "fa-closed-captioning"
         },
         "397a792f": {
@@ -1878,7 +1878,7 @@
             "icon": "fa-box"
         },
         "4f522198": {
-            "label": "Convert Embedded VTT to SRT",
+            "label": "Convert VTT Subtitles to SRT Tracks",
             "description": "Embedded VTT subtitle tracks are converted to SRT.",
             "icon": "fa-align-left"
         },
@@ -1928,7 +1928,7 @@
             "icon": "fa-object-group"
         },
         "5ae46524": {
-            "label": "Convert Embedded ASS to SRT",
+            "label": "Convert ASS Subtitles to SRT Tracks",
             "description": "Embedded ASS subtitle tracks are converted to SRT.",
             "icon": "fa-file-lines"
         },
@@ -2203,7 +2203,7 @@
             "icon": "fa-clock"
         },
         "b8e4abd5": {
-            "label": "Add SRT Track from ASS or VTT",
+            "label": "Add SRT Tracks from ASS or VTT Subtitles",
             "description": "An SRT track converted from each ASS or VTT subtitle track inside a video is added beside it, and the ASS or VTT track is kept as it is.",
             "icon": "fa-circle-plus"
         },
@@ -2362,6 +2362,11 @@
             "description": "Metadata is pulled from every enabled Plex connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.",
             "icon": "fa-video"
         },
+        "e3d29fdc": {
+            "label": "Convert Image-Based Subtitles to SRT Files",
+            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it. When you accept them in Staged Files, the image-based tracks are removed from the video.",
+            "icon": "fa-file-word"
+        },
         "e40c0c9c": {
             "label": "Convert to MP4",
             "description": "Videos in other containers are converted to MP4 without re-encoding their video or audio.",
@@ -2486,6 +2491,11 @@
             "label": "Find Abnormal Episode Bitrate",
             "description": "Lists episode files whose bitrate differs from the season average beyond the configured limit.",
             "icon": "fa-gauge"
+        },
+        "fe2ebb3f": {
+            "label": "Convert Image-Based Subtitles to SRT Tracks",
+            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text, and each becomes an SRT track in the place of the image-based track. The video waits in Staged Files for a person to check the new tracks.",
+            "icon": "fa-arrow-right-arrow-left"
         }
     },
     "pages": {
@@ -3380,6 +3390,7 @@
         "signal-score": "fa-equals",
         "signal-sides": "fa-arrows-left-right",
         "skip-back": "fa-rotate-left",
+        "skip-forward": "fa-rotate-left",
         "source-audio": "fa-volume-high",
         "source-fallback": "fa-database",
         "source-general": "fa-box-archive",
@@ -3477,6 +3488,8 @@
         "task-presets-page": "fa-bookmark",
         "tasks": "fa-list-check",
         "time": "fa-clock",
+        "timeline-go-to-mark": "fa-location-crosshairs",
+        "timeline-move-mark": "fa-arrows-to-circle",
         "title": "fa-film",
         "title-bar": "fa-window-restore",
         "title-cast": "fa-user",
@@ -3710,6 +3723,7 @@
         "Forget Files",
         "Forward",
         "Get Started",
+        "Go to the {}",
         "Go up one folder level",
         "Hide for This Series",
         "Hide on This Title",
@@ -3769,6 +3783,7 @@
         "Move",
         "Move Here",
         "Move Title",
+        "Move the {} Here",
         "Move to Trash",
         "Navigate back",
         "Navigate forward",
@@ -3810,7 +3825,6 @@
         "Pick a Date and Time",
         "Pick a tag color",
         "Pick language",
-        "Play Around the {}",
         "Play the video",
         "Preset actions",
         "Preset menu",
@@ -4286,10 +4300,12 @@
         "Keep This New track",
         "Keep This Track",
         "Keep This Part",
-        "Play Around the Mark",
+        "Go to the Mark",
+        "Move the Mark Here",
         "Add Mark",
         "Remove Mark",
-        "Play Around the Cut",
+        "Go to the Cut",
+        "Move the Cut Here",
         "Add Cut",
         "Remove Cut",
         "Media manager",

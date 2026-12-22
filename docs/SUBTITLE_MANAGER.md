@@ -518,7 +518,7 @@ different files, and a task's name and its processed-file record say which one i
 | Fix | `fix-subtitle-files` | `fix-embedded-subtitles` |
 | [Edit](../site/content/manual/subtitle-tasks/edit-subtitle-files.md) | `edit-subtitle-files`, SRT, ASS, SSA, and WebVTT, plan only | [`edit-embedded-subtitles`](../site/content/manual/subtitle-tasks/edit-embedded-subtitles.md), the same formats, plan only |
 | Basic Sync | `retime-subtitle-files`, SRT, WebVTT, ASS, and SSA | `retime-embedded-subtitles`, SRT only |
-| Convert | `convert-subtitle-files` | `convert-embedded-ass-to-srt`, `convert-embedded-vtt-to-srt` |
+| Convert | `convert-subtitle-files` | `convert-ass-subtitles-to-srt-tracks`, `convert-vtt-subtitles-to-srt-tracks` |
 | [Cover Burned-in Subtitles](../site/content/manual/subtitle-tasks/cover-burned-in-subtitles.md) | `cover-burned-in-subtitles`, SRT only | none |
 | Label | `rename-subtitle-files`, plan only | `edit-tracks` |
 | Upload | `upload-subtitles`, plan only | none |
@@ -927,7 +927,7 @@ Subtitles, sends the row's ID with each step as `replaces_staged`, and its Apply
 whatever the setting says, so the sentence says the new file takes the place of the output waiting
 in Staged Files, and the originals note is left out.
 
-An SRT file that Convert Embedded Image-Based Subtitles to SRT Files read from pictures waits in Staged
+An SRT file that Add SRT Files from Image-Based Subtitles read from pictures waits in Staged
 Files beside its video, and Edit Subtitles lists it beside the video with the status Waiting in
 Staged Files. `StagedSubtitleFiles` finds those files for the `WaitingSubtitleFiles` port of the
 inventory, `SubtitleInventoryService` adds each as a `SubtitleSource` that carries its staged row's

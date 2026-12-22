@@ -6,7 +6,7 @@ namespace App\MediaProcessing\Subtitles\Fixing;
 
 /**
  * The repairs of what OCR misreads, which Fix Subtitles' Repair Text Errors makes in a subtitle of
- * the language and Convert Embedded Image-Based Subtitles to SRT Files makes in what Tesseract
+ * the language and Add SRT Files from Image-Based Subtitles makes in what Tesseract
  * read of the language, from this one list, so the two never repair differently and New Subtitles'
  * Text errors alert counts every one.
  *

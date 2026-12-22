@@ -88,11 +88,13 @@ use App\Tasks\User\Rename\RenameTemporaryEpisodeNames;
 use App\Tasks\User\Rename\ShortenFilenames;
 use App\Tasks\User\Rename\StripSpecialCharacters;
 use App\Tasks\User\Rename\SyncTitleFolderName;
+use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\AddSrtTrackFromAssOrVtt;
 use App\Tasks\User\Subtitles\AddSrtTrackFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertAssToSrt;
-use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\ConvertImageBasedSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\ConvertImageBasedSubtitlesToSrtTracks;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
 use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
@@ -480,7 +482,9 @@ final class TaskRegistryTest extends TestCase
         AddSrtTrackFromImageBasedSubtitles::class => 'edited',
         CleanSubtitleFiles::class            => 'cleaned',
         ConvertAssToSrt::class      => 'converted',
-        ConvertEmbeddedPictureSubtitlesToSrtFiles::class => 'converted',
+        ConvertImageBasedSubtitlesToSrtFiles::class => 'converted',
+        ConvertImageBasedSubtitlesToSrtTracks::class => 'converted',
+        AddSrtFilesFromImageBasedSubtitles::class => 'converted',
         ConvertSubtitles::class          => 'converted',
         ConvertToMkv::class             => 'converted',
         ConvertToMp4::class             => 'converted',

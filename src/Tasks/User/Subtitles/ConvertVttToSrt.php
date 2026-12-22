@@ -39,6 +39,7 @@ use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
+use App\Tasks\Contracts\TrackReplacement;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
@@ -53,7 +54,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
 /** @return Result<null> */
 #[Task(
     key          : '4f522198',
-    label        : 'Convert Embedded VTT to SRT',
+    label        : 'Convert VTT Subtitles to SRT Tracks',
     writesFiles  : true,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
@@ -101,6 +102,8 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
         ToolFiles::WEBVTT_IN_MKV => [ExternalTool::Ffmpeg],
     ],
+    removesTracks: true,
+    replacesTracksWith: TrackReplacement::VttWithSrtTracks,
 )]
 class ConvertVttToSrt extends AbstractBatchProcessor
 {

@@ -31,6 +31,9 @@ use Tests\Support\LibraryMutationDatabaseTest;
  */
 final class V324EnglishDefaultsKeepEnmTest extends LibraryMutationDatabaseTest
 {
+    /** The keys of the tasks added after this step, Convert Image-Based Subtitles to SRT Files and to SRT Tracks. */
+    private const array ADDED_AFTER_THE_STEP = ['e3d29fdc', 'fe2ebb3f'];
+
     /** Remove Subtitles in Other Languages. */
     private const string KEEP_TASK = '5cf91dee';
 
@@ -154,7 +157,22 @@ final class V324EnglishDefaultsKeepEnmTest extends LibraryMutationDatabaseTest
         }
         $missing = [];
         foreach ((new TaskRegistry())->all() as $definition) {
+            // A task added after this step had no saved run for the step to change.
+            if (in_array($definition->getKey(), self::ADDED_AFTER_THE_STEP, true)) {
+                continue;
+            }
+            // A default that became an English list after this step declares the default it had,
+            // which saved runs keep, so this step had no list of it to change.
+            $later = [];
+            foreach ($definition->getDeclaredOptionsSchema() as $field) {
+                if (is_array($field) && is_string($field['key'] ?? null) && ($field['earlier_defaults'] ?? []) !== []) {
+                    $later[] = $field['key'];
+                }
+            }
             foreach ($definition->getDefaultOptions() as $option => $default) {
+                if (in_array($option, $later, true)) {
+                    continue;
+                }
                 if (in_array($default, $newLists, true) && (V324EnglishDefaultsKeepEnm::DEFAULT_LISTS[$definition->getKey()][$option]['new'] ?? null) !== $default) {
                     $missing[] = $definition->getKey() . ' ' . $option;
                 }

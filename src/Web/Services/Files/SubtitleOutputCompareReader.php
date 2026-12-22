@@ -14,7 +14,7 @@ use App\Web\Presenters\Diff\SubtitleCompareDiff;
 
 /**
  * The diff of two subtitle tracks: a track a run wrote and the track it was made from, which the
- * run kept beside it, as Add SRT Track from ASS or VTT keeps the ASS track, or which the video the
+ * run kept beside it, as Add SRT Tracks from ASS or VTT Subtitles keeps the ASS track, or which the video the
  * run read holds at the same place, as Clean Embedded Subtitles replaced the track it cleaned.
  *
  * Each track is read out of the video by ffmpeg in its own format, so the Before shows the text

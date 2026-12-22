@@ -22,7 +22,7 @@ use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
 use App\Tasks\User\Convert\EditTracks;
-use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Tasks\User\Subtitles\SyncSubtitleFiles;
 use PHPUnit\Framework\TestCase;
@@ -62,7 +62,7 @@ final class EditorAdjustmentTest extends TestCase
      */
     public function testNewSubtitleFilesBesideAVideoOpenThemselvesAndOneOpensAlone(): void
     {
-        $row = new StagedOutput(4, 3, TaskKeys::of(ConvertEmbeddedPictureSubtitlesToSrtFiles::class), 40, '/tv/Show/Show S01E01.mkv', 8, 1, [
+        $row = new StagedOutput(4, 3, TaskKeys::of(AddSrtFilesFromImageBasedSubtitles::class), 40, '/tv/Show/Show S01E01.mkv', 8, 1, [
             new StagedFile('/tv/Show/.tmp/Show S01E01.1a2b3c4d.srt', '/tv/Show/Show S01E01.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
             new StagedFile('/tv/Show/.tmp/Show S01E01.9f8e7d6c.srt', '/tv/Show/Show S01E01.es.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
         ], 4, '2026-12-01 10:00:00');

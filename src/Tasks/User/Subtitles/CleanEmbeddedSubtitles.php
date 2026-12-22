@@ -101,6 +101,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ToolFiles::MKV => [ExternalTool::MkvMerge, ExternalTool::MkvExtract],
         ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
     ],
+    searchTerms: ['watermark'],
 )]
 class CleanEmbeddedSubtitles extends AbstractBatchProcessor
 {

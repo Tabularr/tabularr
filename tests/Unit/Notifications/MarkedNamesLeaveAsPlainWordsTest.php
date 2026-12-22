@@ -39,7 +39,7 @@ final class MarkedNamesLeaveAsPlainWordsTest extends TestCase
         self::assertStringContainsString(NameMark::OPEN, $sentence, 'The sentence carries its marks while it is stored.');
 
         $envelope = NotificationEnvelope::toArray(
-            NotificationEvent::taskFailed(7, 'Add SRT Track from Image-Based Subtitles', $sentence, '2cb5ac23'),
+            NotificationEvent::taskFailed(7, 'Add SRT Tracks from Image-Based Subtitles', $sentence, '2cb5ac23'),
             ['job' => $this->jobResource()->toArray(self::job($sentence)), 'targetPathsAfterRun' => [self::ODD_PATH]],
         );
         $body = (string) json_encode($envelope, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

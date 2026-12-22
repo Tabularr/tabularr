@@ -10,13 +10,15 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFile;
 use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles;
 use App\Tasks\Execution\TaskRegistry;
-use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
+use App\Tasks\User\Subtitles\ConvertImageBasedSubtitlesToSrtFiles;
 
 /**
- * The SRT files Convert Embedded Image-Based Subtitles to SRT Files holds in Staged Files beside their
- * videos, which Edit Subtitles lists so a person corrects what Tesseract misread before accepting.
+ * The SRT files Add SRT Files from Image-Based Subtitles and Convert Image-Based Subtitles to SRT
+ * Files hold in Staged Files beside their videos, which Edit Subtitles lists so a person corrects
+ * what Tesseract misread before accepting.
  *
- * Only that task's outputs are listed, because they are new files beside a video that nobody has
+ * Only those tasks' outputs are listed, because they are new files beside a video that nobody has
  * seen yet, and every other task's waiting subtitle is a new version of a file the editor lists
  * already. A file is listed while its bytes are still at the temp path the row names.
  */
@@ -31,17 +33,18 @@ final readonly class StagedSubtitleFiles implements WaitingSubtitleFiles
     #[\Override]
     public function forVideos(array $videoIds): array
     {
-        $taskKey = $this->taskRegistry->keyFor(ConvertEmbeddedPictureSubtitlesToSrtFiles::class);
         $files = [];
-        foreach ($videoIds as $videoId) {
-            $row = $this->repository->findWaitingFor($taskKey, $videoId)->log($this->resultHandler, __METHOD__);
-            $output = $row->isSuccess() ? $row->getValue() : null;
-            if (!$output instanceof StagedOutput) {
-                continue;
-            }
-            foreach ($output->files as $file) {
-                if ($file->role === StagedFileRole::Beside && is_file(WindowsLongPath::forPhp($file->tempPath))) {
-                    $files[$videoId][] = new WaitingSubtitleFile($output->id, $videoId, $file->tempPath, $file->finalPath);
+        foreach ($this->taskKeys() as $taskKey) {
+            foreach ($videoIds as $videoId) {
+                $row = $this->repository->findWaitingFor($taskKey, $videoId)->log($this->resultHandler, __METHOD__);
+                $output = $row->isSuccess() ? $row->getValue() : null;
+                if (!$output instanceof StagedOutput) {
+                    continue;
+                }
+                foreach ($output->files as $file) {
+                    if ($file->role === StagedFileRole::Beside && is_file(WindowsLongPath::forPhp($file->tempPath))) {
+                        $files[$videoId][] = new WaitingSubtitleFile($output->id, $videoId, $file->tempPath, $file->finalPath);
+                    }
                 }
             }
         }
@@ -56,12 +59,12 @@ final readonly class StagedSubtitleFiles implements WaitingSubtitleFiles
         if (basename(dirname($path)) !== '.tmp') {
             return null;
         }
-        // Only that task's rows, as forVideos() lists them, because the reads and Save of Edit
+        // Only those tasks' rows, as forVideos() lists them, because the reads and Save of Edit
         // Subtitles trust a path outside every library for such a file alone.
-        $taskKey = $this->taskRegistry->keyFor(ConvertEmbeddedPictureSubtitlesToSrtFiles::class);
+        $taskKeys = $this->taskKeys();
         $rows = $this->repository->listWaiting()->log($this->resultHandler, __METHOD__);
         foreach ($rows->isSuccess() ? $rows->getValue() : [] as $output) {
-            if (!$output instanceof StagedOutput || $output->taskKey !== $taskKey) {
+            if (!$output instanceof StagedOutput || !in_array($output->taskKey, $taskKeys, true)) {
                 continue;
             }
             foreach ($output->files as $file) {
@@ -72,5 +75,18 @@ final readonly class StagedSubtitleFiles implements WaitingSubtitleFiles
         }
 
         return null;
+    }
+
+    /**
+     * The keys of the tasks whose waiting SRT files are listed.
+     *
+     * @return list<string>
+     */
+    private function taskKeys(): array
+    {
+        return [
+            $this->taskRegistry->keyFor(AddSrtFilesFromImageBasedSubtitles::class),
+            $this->taskRegistry->keyFor(ConvertImageBasedSubtitlesToSrtFiles::class),
+        ];
     }
 }

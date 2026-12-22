@@ -58,7 +58,7 @@ A few tasks need something this dialog can't ask for, such as a destination fold
 
 ## Choose the task
 
-The first step lists every task you can run by hand, grouped into categories in the side list, such as Audio, Convert, Export, Find, and Subtitles. *All* shows every category at once, starting with *Recently Used*, the last six tasks you ran from this browser. The search box above the tiles looks in each task's name, description, and category, and while it holds a word *Recently Used* is hidden, so each task that matches shows once, in its category.
+The first step lists every task you can run by hand, grouped into categories in the side list, such as Audio, Convert, Export, Find, and Subtitles. *All* shows every category at once, starting with *Recently Used*, the last six tasks you ran from this browser. The search box above the tiles looks in each task's name, description, and category, and in words a task is often searched by that its name does not hold, such as OCR for the tasks that read image-based subtitles or demux for the Extract tasks. While it holds a word *Recently Used* is hidden, so each task that matches shows once, in its category.
 
 ![Run Task listing every task by category](shot:task-picker "Every task by category, with the tasks you used last at the top.")
 
@@ -84,7 +84,15 @@ The first label beside a task's name says what it does to your files. Every task
 | Modifies | Changes the files it is given, and keeps a way back: the original in the [trash](trash.md), an undo, or a restore in [File History](file-history.md) |
 | Irreversible | Changes each file in place, keeps no copy of the original, and has no undo |
 
-A few tasks have a second label after it.
+Irreversible is red, and so are the labels that can follow the first one, because they name the riskiest things a run does.
+
+| Label | Means |
+|---|---|
+| Removes Tracks | A run can leave a video without some of the tracks it had, such as an audio or a subtitle track, and keeps the original video in the trash |
+| Replaces Tracks | A run takes subtitle tracks out of the video and puts SRT tracks or SRT files in their place, as the Convert tasks that make SRT do, and keeps the original video in the trash |
+| Removes Files | A run can take files or folders out of the library and put nothing in their place under their names, such as the parts a join puts together or the original a conversion to MKV replaces |
+
+A few tasks have another label after these.
 
 | Label | Means |
 |---|---|

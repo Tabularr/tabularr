@@ -239,7 +239,7 @@ final class SubtitleApplyGatesTest extends TestCase
             $this->gates->refusal(SubtitleApplyAction::Convert, self::embedded(SubtitleFormat::Ass, 'en'), $assVideo, ['target_format' => 'ass']),
         );
         self::assertSame(
-            'Convert Embedded ASS to SRT works on ASS tracks.',
+            'Convert ASS Subtitles to SRT Tracks works on ASS tracks.',
             $this->gates->refusal(SubtitleApplyAction::Convert, self::embedded(SubtitleFormat::WebVtt, 'en'), $assVideo, ['target_format' => 'srt']),
         );
     }
@@ -325,9 +325,9 @@ final class SubtitleApplyGatesTest extends TestCase
             $this->gates->refusal(SubtitleApplyAction::Convert, $source, $task, []),
         );
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Convert, $source, $task, ['convert_styled' => true]));
-        $defaults = new TaskDefinition(TaskKeys::of(ConvertAssToSrt::class), '', 'Convert Embedded ASS to SRT', '', true, false, 1, 'files', [], ['convert_styled' => true], planClass: VideoSubtitlePlan::class);
+        $defaults = new TaskDefinition(TaskKeys::of(ConvertAssToSrt::class), '', 'Convert ASS Subtitles to SRT Tracks', '', true, false, 1, 'files', [], ['convert_styled' => true], planClass: VideoSubtitlePlan::class);
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Convert, $source, $defaults, []));
-        $withoutDefault = new TaskDefinition(TaskKeys::of(ConvertAssToSrt::class), '', 'Convert Embedded ASS to SRT', '', true, false, 1, 'files', [], [], planClass: VideoSubtitlePlan::class);
+        $withoutDefault = new TaskDefinition(TaskKeys::of(ConvertAssToSrt::class), '', 'Convert ASS Subtitles to SRT Tracks', '', true, false, 1, 'files', [], [], planClass: VideoSubtitlePlan::class);
         self::assertSame(NameMark::fromStars('The track uses ASS effects SRT has no form for. *Convert Styled ASS Tracks* is off.'), $this->gates->refusal(SubtitleApplyAction::Convert, $source, $withoutDefault, []));
         self::assertSame(NameMark::fromStars('The track uses ASS effects SRT has no form for. *Convert Styled ASS Tracks* is off.'), $this->gates->refusal(SubtitleApplyAction::Convert, $source, $defaults, ['convert_styled' => []]));
         self::assertNull(

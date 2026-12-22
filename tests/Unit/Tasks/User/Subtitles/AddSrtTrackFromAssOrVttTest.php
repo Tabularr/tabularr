@@ -35,7 +35,7 @@ use Tests\Support\Tasks\LiveFileQueryFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Add SRT Track from ASS or VTT hands the workflow both formats and the run's choices, adds
+ * Add SRT Tracks from ASS or VTT Subtitles hands the workflow both formats and the run's choices, adds
  * rather than replaces, and leaves a source whose SRT track an earlier run added.
  */
 final class AddSrtTrackFromAssOrVttTest extends TestCase

@@ -2910,8 +2910,8 @@ final class SettingsBundleServiceTest extends TestCase
             'Radarr: Convert ASS to SRT 2b',
             'Radarr: Sync Subtitle Files',
             'Script: Retime Subtitle Files',
-            'Sonarr: Convert Embedded ASS to SRT',
-            'Sonarr: Convert Embedded ASS to SRT 2',
+            'Sonarr: Convert ASS Subtitles to SRT Tracks',
+            'Sonarr: Convert ASS Subtitles to SRT Tracks 2',
         ], $names);
     }
 

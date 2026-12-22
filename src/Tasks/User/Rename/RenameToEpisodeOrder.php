@@ -156,6 +156,7 @@ use App\Tasks\User\Manage\MovedAlong;
     hiddenSharedOptions: ['rename_in_media_manager', 'update_version_tag'],
     leavesDiscTreesWhole: true,
     targetNotices: true,
+    searchTerms: ['DVD order', 'absolute order', 'renumber'],
 )]
 class RenameToEpisodeOrder extends AbstractBatchProcessor implements KeepsItsOwnUndoListInterface, CarriesSidecarsInterface, RunStartProcessorInterface, RunCompletionProcessorInterface, ClosingNoteInterface
 {

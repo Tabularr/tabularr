@@ -34,8 +34,8 @@ final class TaskDoesWhatItsNameSaysTest extends TestCase
     public static function extraWork(): iterable
     {
         yield 'Check Actual Subtitle Language copies to the trash' => [CheckSubtitleLanguages::class, 'backup_to_trash', false];
-        yield 'Convert Embedded ASS to SRT cleans' => [ConvertAssToSrt::class, 'clean_subtitle_text', false];
-        yield 'Convert Embedded VTT to SRT cleans' => [ConvertVttToSrt::class, 'clean_subtitle_text', false];
+        yield 'Convert ASS Subtitles to SRT Tracks cleans' => [ConvertAssToSrt::class, 'clean_subtitle_text', false];
+        yield 'Convert VTT Subtitles to SRT Tracks cleans' => [ConvertVttToSrt::class, 'clean_subtitle_text', false];
         yield 'Fix Subtitle Files cleans' => [FixSubtitleFiles::class, SubFixerTaskOptionsMapper::CLEAN_FIRST_OPTION, false];
         yield 'Fix Subtitle Files removes ads' => [FixSubtitleFiles::class, SubtitleCleaningOptions::ADVERTISEMENTS, false];
         yield 'Fix Embedded Subtitles cleans' => [FixEmbeddedSubtitles::class, SubFixerTaskOptionsMapper::CLEAN_FIRST_OPTION, false];
@@ -62,8 +62,8 @@ final class TaskDoesWhatItsNameSaysTest extends TestCase
     public static function extraWorkWords(): iterable
     {
         yield 'Check Actual Subtitle Language' => [CheckSubtitleLanguages::class, ['trash']];
-        yield 'Convert Embedded ASS to SRT' => [ConvertAssToSrt::class, ['clean']];
-        yield 'Convert Embedded VTT to SRT' => [ConvertVttToSrt::class, ['clean']];
+        yield 'Convert ASS Subtitles to SRT Tracks' => [ConvertAssToSrt::class, ['clean']];
+        yield 'Convert VTT Subtitles to SRT Tracks' => [ConvertVttToSrt::class, ['clean']];
         yield 'Fix Subtitle Files' => [FixSubtitleFiles::class, ['clean', 'advertisement', ' ads']];
         yield 'Fix Embedded Subtitles' => [FixEmbeddedSubtitles::class, ['clean', 'advertisement', ' ads']];
         yield 'Remove Words from Track Titles' => [CleanTrackTitles::class, ['container title', 'title of the file']];

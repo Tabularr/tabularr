@@ -123,6 +123,19 @@ describe('the search of the task picker', () => {
         expect(taskMatchesSearch(def, 'subtitles.')).toBe(true);
         expect(taskMatchesSearch(def, 'audio')).toBe(false);
     });
+
+    it('finds a task by a search term its name and description do not hold', () => {
+        const def = {
+            key: '38fe7369',
+            label: 'Add SRT Files from Image-Based Subtitles',
+            description: 'The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it.',
+            search_terms: ['OCR', 'Tesseract', 'SUP', 'bitmap'],
+        };
+
+        expect(taskMatchesSearch(def, 'ocr')).toBe(true);
+        expect(taskMatchesSearch(def, 'bitmap')).toBe(true);
+        expect(taskMatchesSearch({ ...def, search_terms: [] }, 'ocr')).toBe(false);
+    });
 });
 
 describe('a tile while library access is read only', () => {

@@ -85,6 +85,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    removesTracks: true,
 )]
 class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionValidator, ScheduleOptionGuard, TriggerOptionGuard, UsesDetailedMediaInfoInterface
 {

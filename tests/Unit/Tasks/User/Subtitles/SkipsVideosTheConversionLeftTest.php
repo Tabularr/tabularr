@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The reason Convert Embedded ASS to SRT and Convert Embedded VTT to SRT give for a video the workflow left as
+ * The reason Convert ASS Subtitles to SRT Tracks and Convert VTT Subtitles to SRT Tracks give for a video the workflow left as
  * it was: the most telling reason is the summary, and every reason gets its own row of tags.
  */
 final class SkipsVideosTheConversionLeftTest extends TestCase

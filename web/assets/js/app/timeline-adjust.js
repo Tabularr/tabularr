@@ -9,8 +9,19 @@
  * change during a silence the run found in it, which a click moves the selected cut to. Below it the
  * selected cut's stretch shows the keyframes near the cut, because the split copies the streams
  * without re-encoding, so a part starts on the first keyframe at or after its cut, which the
- * dialog marks. A cut is dragged on either strip, and its keys step it by a frame, a second, or
- * five seconds. Play Around the Cut plays from 5 s before the cut to 5 s after it.
+ * dialog marks. A black screen or a nearly black screen wide enough for its name carries it inside
+ * its box. A cut is dragged on either strip, and its keys step it by a frame, a second, or five
+ * seconds.
+ *
+ * Beside both strips a small preview of `app/timeline-preview` shows the file at the blue
+ * playhead, which both strips draw. It opens paused on the keyframe the part after the selected
+ * cut starts on, and goes there again whenever the cut moves, so the yellow marker is the cut
+ * alone and the playhead what the preview shows. A click on an empty spot of either strip moves
+ * the playhead and never the cut. The buttons below the preview step it back and forward five
+ * seconds, play and pause it, go to the cut, and move the cut to the playhead. Where the frame
+ * the preview shows after a seek is more than half a second from the playhead, as a stream that
+ * copies the video may show, a line under the preview names that keyframe. Closing the dialog ends
+ * the preview's stream.
  *
  * Apply sends the cuts in milliseconds and the episode each part becomes, and the choice beside it
  * says whether the new parts wait in Staged Files or are installed at once, which the browser
@@ -29,8 +40,8 @@ import {position} from "app/count-formatter";
 import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
 import {modalCloseHtml, modalHelpHtml, modalTitleHtml} from "app/modal-chrome";
-import {openStagedOutputPreview, openVideoPreviewModal} from "app/preview-modals";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
+import {createTimelinePreview, keyframeNoteText} from "app/timeline-preview";
 import {toast} from "app/toast";
 
 /** The least length of a part, in seconds, as the split's plan refuses a shorter one. */
@@ -39,8 +50,16 @@ const MINIMUM_PART_SECONDS = 60;
 /** How much of the file the stretch under the timeline shows on each side of the selected cut. */
 const STRETCH_SECONDS = 15;
 
-/** How far Play Around the Cut plays on each side of the cut. */
-const PLAY_SECONDS = 5;
+/** How far the back and forward buttons under the preview move the playhead, in seconds. */
+const STEP_SECONDS = 5;
+
+/**
+ * How far the frame the preview shows may be from the playhead before the line under the preview
+ * names it, in seconds. The full player's own note waits for a whole second, because it tells a
+ * person who asked for a time where the video went on, and the dialog is about where a cut lands,
+ * where half a second is a line or two of speech.
+ */
+const NOTE_SECONDS = 0.5;
 
 /** The step of a frame when the file's frame rate is not known yet, one frame at 24 frames a second. */
 const DEFAULT_FRAME_SECONDS = 1 / 24;
@@ -60,10 +79,21 @@ const THEN_KEY = "tabularr.timeline-adjust.then";
 const MINIMUM_TRIM_SECONDS = 1;
 
 /**
+ * The dialog's state. `playhead` is where the preview is, `follows` whether it was put on the
+ * selected mark rather than by the person, `shown` the time of the frame the preview shows after its
+ * last seek, and `stream` how the file reaches the browser, once the preview knows.
+ *
  * @type {{data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
- *     frame: number, applying: boolean, opener: HTMLElement|null, dragging: number}}
+ *     frame: number, applying: boolean, opener: HTMLElement|null, dragging: number, dragged: boolean, playhead: number, follows: boolean,
+ *     shown: number|null, stream: import("app/timeline-preview").StreamKind|null, playing: boolean, ready: boolean}}
  */
-const dialog = {data: null, cuts: [], episodes: [], keeps: [true], selected: 0, keyframes: new Map(), frame: DEFAULT_FRAME_SECONDS, applying: false, opener: null, dragging: -1};
+const dialog = {
+    data: null, cuts: [], episodes: [], keeps: [true], selected: 0, keyframes: new Map(), frame: DEFAULT_FRAME_SECONDS, applying: false, opener: null, dragging: -1,
+    dragged: false, playhead: 0, follows: true, shown: null, stream: null, playing: false, ready: false,
+};
+
+/** @type {ReturnType<typeof createTimelinePreview> | null} The preview of the open dialog. */
+let preview = null;
 
 /** @type {import("app/combobox").ComboboxApi[]} The episode pickers of the parts, drawn again with the dialog. */
 let pickers = [];
@@ -89,6 +119,7 @@ function modal() {
     root.addEventListener("pointerdown", startDrag);
     root.addEventListener("keydown", stepWithKeys);
     root.addEventListener("change", changed);
+    root.addEventListener("click", clickStrip);
 
     return root;
 }
@@ -114,6 +145,12 @@ async function open(url, opener) {
     dialog.frame = DEFAULT_FRAME_SECONDS;
     dialog.applying = false;
     dialog.opener = opener;
+    dialog.playhead = dialog.cuts[0] ?? 0;
+    dialog.follows = true;
+    dialog.shown = null;
+    dialog.stream = null;
+    dialog.playing = false;
+    dialog.ready = false;
     const root = modal();
     const title = root.querySelector("[data-tla-title]");
     if (title) {
@@ -126,6 +163,7 @@ async function open(url, opener) {
             ? `${modalHelpHtml("trim-at-the-joins")}${modalCloseHtml({action: "timeline.close"})}`
             : `${modalHelpHtml("timeline-adjust")}${modalCloseHtml({action: "timeline.close"})}`;
     }
+    scaffold(root, data);
     draw();
     openModal(root);
     root.querySelector(".tla-marker.is-selected")?.focus();
@@ -150,6 +188,9 @@ function partEpisodes(data) {
 }
 
 function close() {
+    // The preview's stream ends with the dialog, as a closed player's does.
+    preview?.destroy();
+    preview = null;
     const root = document.getElementById("timeline-adjust-modal");
     if (root instanceof HTMLElement) {
         closeModal(root);
@@ -234,6 +275,10 @@ async function readKeyframes(cut = dialog.cuts[dialog.selected]) {
     }
     dialog.keyframes.set(around, times);
     draw();
+    // The keyframe the part starts on is known only now, so a preview that waits on the mark goes there.
+    if (dialog.follows) {
+        followMark();
+    }
 }
 
 /** Why Apply cannot run with the cuts as they are, or "" when it can. */
@@ -285,13 +330,65 @@ function trimProblem(data) {
     return "";
 }
 
+/**
+ * Puts the dialog's regions in its body once when it opens. The preview keeps its place through
+ * every redraw, because a video taken out of the page stops, and each redraw fills the regions
+ * around it.
+ * @param {HTMLElement} root
+ * @param {TimelineData} data
+ */
+function scaffold(root, data) {
+    const body = root.querySelector("[data-tla-body]");
+    if (!body) {
+        return;
+    }
+    preview?.destroy();
+    // The preview runs beside both strips, from the top of the whole file's to the foot of the stretch,
+    // and the stretch's times and the preview's buttons share the row below them.
+    body.innerHTML = '<div data-tla-top></div><div class="tla-cut"><div class="tla-cut__strips" data-tla-main></div>'
+        + '<div class="tla-preview" data-tla-preview></div><div class="tla-cut__scale" data-tla-scale></div>'
+        + '<div class="tla-cut__side"><div class="tla-preview-controls" data-tla-controls></div><p class="tla-preview-note" data-tla-note role="status"></p></div></div>'
+        + "<div data-tla-table></div>";
+    const host = body.querySelector("[data-tla-preview]");
+    if (!(host instanceof HTMLElement)) {
+        return;
+    }
+    preview = createTimelinePreview(host, data.play, dialog.playhead, {
+        onTime: (seconds) => {
+            dialog.playhead = seconds;
+            dialog.follows = false;
+            dialog.shown = null;
+            placePlayhead();
+            drawNote();
+        },
+        onPlaying: (playing) => {
+            dialog.playing = playing;
+            drawPlayButton();
+        },
+        onShown: (seconds, stream) => {
+            dialog.shown = seconds;
+            dialog.stream = stream;
+            drawNote();
+        },
+        onReady: () => {
+            dialog.ready = true;
+            drawPlayButton();
+        },
+    });
+}
+
 /** Draws the dialog from its state. */
 function draw() {
     const data = dialog.data;
     const root = document.getElementById("timeline-adjust-modal");
     const body = root?.querySelector("[data-tla-body]");
     const footer = root?.querySelector("[data-tla-footer]");
-    if (!data || !body || !footer) {
+    const top = body?.querySelector("[data-tla-top]");
+    const main = body?.querySelector("[data-tla-main]");
+    const scale = body?.querySelector("[data-tla-scale]");
+    const controls = body?.querySelector("[data-tla-controls]");
+    const table = body?.querySelector("[data-tla-table]");
+    if (!data || !root || !body || !footer || !top || !main || !scale || !controls || !table) {
         return;
     }
     const cut = dialog.cuts[dialog.selected];
@@ -299,14 +396,15 @@ function draw() {
     pickers.forEach((picker) => picker.destroy());
     pickers = [];
     const lead = data.removes
-        ? `The join copies the streams without re-encoding, so each stretch starts and ends on the first keyframe at or after its ${escapeHtml(data.mark)}. A blue line marks each join, where the next part starts.`
-        : `The split copies the streams without re-encoding, so a part starts on the first keyframe at or after its ${escapeHtml(data.mark)}. Black screens and chapter marks show where an episode may end, and nearly black screens and scene changes during a silence show where it might.`;
-    body.innerHTML = `<p class="tla-file">${nameHtml(data.file_name)}</p>`
-        + `<p class="tla-lead">${lead}</p>`
-        + overviewHtml(data)
-        + (cut === undefined ? noMarkHtml(data) : stretchHtml(data, cut))
-        + (data.removes ? stretchesHtml(data) : partsHtml(data));
-    body.querySelectorAll("[data-tla-episode]").forEach((slot) => {
+        ? "Mark where each stretch to cut out starts and ends, and clear its Keep box below."
+        : `Move each ${escapeHtml(data.mark)} to where the next episode starts, and Apply splits the file there.`;
+    top.innerHTML = `<p class="tla-file">${nameHtml(data.file_name)}</p>`
+        + `<p class="tla-lead">${lead}</p>`;
+    main.innerHTML = overviewHtml(data) + (cut === undefined ? noMarkHtml(data) : stretchHtml(data, cut));
+    scale.innerHTML = cut === undefined ? "" : stretchScaleHtml(cut);
+    controls.innerHTML = controlsHtml(data);
+    table.innerHTML = data.removes ? stretchesHtml(data) : partsHtml(data);
+    table.querySelectorAll("[data-tla-episode]").forEach((slot) => {
         if (!(slot instanceof HTMLElement)) {
             return;
         }
@@ -325,6 +423,7 @@ function draw() {
             },
         }));
     });
+    drawNote();
     const then = rememberedThen();
     const reason = problem();
     const legend = data.removes ? "<legend>New file</legend>" : "<legend>New parts</legend>";
@@ -392,19 +491,73 @@ function overviewHtml(data) {
     dialog.cuts.forEach((cut, index) => {
         html += markerHtml(data, cut, index, 0, end);
     });
+    html += playheadHtml(0, end);
     return html + `</div><div class="tla-scale"><span>0:00</span><span>${escapeHtml(position(end))}</span></div>`;
 }
 
 /**
- * The line in place of the selected mark's stretch while no mark is set, as Trim at the Joins
- * opens, with the button that adds the first one.
+ * The head of the stretch while no mark is set, as Trim at the Joins opens, with the button that adds
+ * the first one.
  * @param {TimelineData} data
  * @returns {string}
  */
 function noMarkHtml(data) {
-    return data.adds
-        ? `<div class="tla-stretch-head"><span class="tla-spacer"></span><button type="button" class="btn btn--sm" data-action="timeline.add">${iconHtml("add-item")} Add ${escapeHtml(capitalized(data.mark))}</button></div>`
-        : "";
+    return data.adds ? `<div class="tla-stretch-head"><span class="tla-spacer"></span>${markActionsHtml(data)}</div>` : "";
+}
+
+/**
+ * The buttons that add a mark and remove the selected one, at the end of the stretch's head. While no
+ * mark is set, only the one that adds the first.
+ * @param {TimelineData} data
+ * @returns {string}
+ */
+function markActionsHtml(data) {
+    if (!data.adds) {
+        return "";
+    }
+    const mark = escapeHtml(capitalized(data.mark));
+    const removes = dialog.cuts[dialog.selected] !== undefined && dialog.cuts.length > (data.removes ? 0 : 1);
+    return (removes ? `<button type="button" class="btn btn--sm" data-action="timeline.remove">${iconHtml("close")} Remove ${mark}</button>` : "")
+        + `<button type="button" class="btn btn--sm" data-action="timeline.add">${iconHtml("add-item")} Add ${mark}</button>`;
+}
+
+/**
+ * The buttons under the preview: back and forward five seconds and Play, each an icon with its name
+ * in a tooltip, then Go to the Cut and Move the Cut Here, named for the dialog's own mark.
+ * @param {TimelineData} data
+ * @returns {string}
+ */
+function controlsHtml(data) {
+    const mark = escapeHtml(capitalized(data.mark));
+    const none = dialog.cuts[dialog.selected] === undefined ? " disabled" : "";
+    const play = dialog.playing ? "Pause" : "Play";
+    return `<button type="button" class="btn btn--sm btn--icon" data-action="timeline.back" data-tooltip="Back ${STEP_SECONDS} seconds" aria-label="Back ${STEP_SECONDS} seconds">${iconHtml("skip-back")}</button>`
+        + `<button type="button" class="btn btn--sm btn--icon" data-action="timeline.forward" data-tooltip="Forward ${STEP_SECONDS} seconds" aria-label="Forward ${STEP_SECONDS} seconds">${iconHtml("skip-forward")}</button>`
+        + `<button type="button" class="btn btn--sm btn--icon" data-action="timeline.toggle" data-tla-play data-tooltip="${play}" aria-label="${play}"${dialog.ready ? "" : " disabled"}>`
+        + `${iconHtml(dialog.playing ? "transport-pause" : "transport-play")}</button>`
+        + `<button type="button" class="btn btn--sm" data-action="timeline.goto"${none}>${iconHtml("timeline-go-to-mark")} Go to the ${mark}</button>`
+        + `<button type="button" class="btn btn--sm" data-action="timeline.here"${none}>${iconHtml("timeline-move-mark")} Move the ${mark} Here</button>`;
+}
+
+/**
+ * The playhead on a strip, where the preview is, hidden while it is outside the strip. Its handle
+ * below the strip is a slider of its own, apart from the cut's handle above it, which a person drags
+ * or steps with the keys.
+ * @param {number} from
+ * @param {number} to
+ * @returns {string}
+ */
+function playheadHtml(from, to) {
+    const outside = dialog.playhead < from || dialog.playhead > to;
+    const duration = dialog.data?.duration ?? 0;
+    return `<span class="tla-playhead" style="left: ${share(dialog.playhead, from, to)}"${outside ? " hidden" : ""}>`
+        + `<span class="tla-playhead-grip" role="slider" tabindex="0" aria-label="Playhead" aria-valuemin="0" aria-valuemax="${duration}"`
+        + ` aria-valuenow="${dialog.playhead}" aria-valuetext="${escapeHtml(at(dialog.playhead))}" data-tooltip="${escapeHtml(playheadTooltip())}"></span></span>`;
+}
+
+/** @returns {string} the tooltip of the playhead's handle, with where it is and the keys it takes */
+function playheadTooltip() {
+    return `Playhead at ${at(dialog.playhead)}. Drag it, or move it with the arrow keys by a frame, with Shift by a second, and with Page Up and Page Down by five seconds.`;
 }
 
 /**
@@ -420,12 +573,9 @@ function stretchHtml(data, cut) {
     const start = landing(cut);
     let html = `<div class="tla-stretch-head"><strong>${escapeHtml(capitalized(data.mark))} ${dialog.selected + 1} at ${escapeHtml(at(cut))}</strong>`
         + `<span>${data.keyframes ? (start === null ? "Reading the keyframes near it…" : `${data.removes ? `Stretch ${dialog.selected + 2}` : `Part ${dialog.selected + 2}`} starts on the keyframe at ${escapeHtml(at(start))}.`) : ""}</span>`
-        + "<span class=\"tla-spacer\"></span>"
-        + `<button type="button" class="btn btn--sm" data-action="timeline.play">${iconHtml("staged-play")} Play Around the ${escapeHtml(capitalized(data.mark))}</button>`
-        + (data.adds && dialog.cuts.length > (data.removes ? 0 : 1) ? `<button type="button" class="btn btn--sm" data-action="timeline.remove">${iconHtml("close")} Remove ${escapeHtml(capitalized(data.mark))}</button>` : "")
-        + (data.adds ? `<button type="button" class="btn btn--sm" data-action="timeline.add">${iconHtml("add-item")} Add ${escapeHtml(capitalized(data.mark))}</button>` : "")
+        + `<span class="tla-spacer"></span>${markActionsHtml(data)}`
         + `</div><div class="tla-stretch" data-tla-strip="stretch" data-from="${from}" data-to="${to}">`;
-    html += candidatesHtml(data, from, to);
+    html += candidatesHtml(data, from, to, true);
     for (const time of dialog.keyframes.get(keyOf(cut)) ?? []) {
         if (time >= from && time <= to) {
             html += `<button type="button" class="tla-keyframe${start !== null && Math.abs(time - start) < 0.0005 ? " is-landing" : ""}" style="left: ${share(time, from, to)}"`
@@ -433,16 +583,33 @@ function stretchHtml(data, cut) {
         }
     }
     html += markerHtml(data, cut, dialog.selected, from, to);
-    return html + `</div><div class="tla-scale"><span>${escapeHtml(at(from))}</span><span>${escapeHtml(at(to))}</span></div>`
-        + `<p class="tla-keys">${keysHtml(data)}</p>`;
+    html += playheadHtml(from, to);
+    return html + "</div>";
 }
 
 /**
- * @param {TimelineData} data
- * @returns {string} the line that names the keys a selected mark takes
+ * The times at the ends of the selected cut's stretch, under it in the row the preview's buttons share.
+ * @param {number} cut
+ * @returns {string}
  */
-function keysHtml(data) {
-    return `The arrow keys move the selected ${escapeHtml(data.mark)} by a frame, with Shift by a second, and Page Up and Page Down by five seconds.`;
+function stretchScaleHtml(cut) {
+    const data = dialog.data;
+    const from = Math.max(0, cut - STRETCH_SECONDS);
+    const to = Math.min(data?.duration ?? cut + STRETCH_SECONDS, cut + STRETCH_SECONDS);
+    return `<div class="tla-scale"><span>${escapeHtml(at(from))}</span><span>${escapeHtml(at(to))}</span></div>`;
+}
+
+/**
+ * The name a black screen or a nearly black screen carries inside its box on the stretch strip, on
+ * one line where the box is wide enough and on two where it is narrower, which the box's own width
+ * decides, so it holds at every window width. Its button's name and tooltip say the same for a
+ * screen reader and for a box too narrow for any of it.
+ * @param {string} first
+ * @param {string} second
+ * @returns {string}
+ */
+function boxLabelHtml(first, second) {
+    return `<span class="tla-box-label" aria-hidden="true"><span>${escapeHtml(first)}</span> <span>${escapeHtml(second)}</span></span>`;
 }
 
 /**
@@ -452,9 +619,10 @@ function keysHtml(data) {
  * @param {TimelineData} data
  * @param {number} from
  * @param {number} to
+ * @param {boolean} [labeled] whether each box carries its name, as on the stretch strip
  * @returns {string}
  */
-function candidatesHtml(data, from, to) {
+function candidatesHtml(data, from, to, labeled = false) {
     let html = "";
     data.blacks.forEach(([start, end]) => {
         if (end < from || start > to) {
@@ -463,7 +631,7 @@ function candidatesHtml(data, from, to) {
         const middle = (start + end) / 2;
         html += `<button type="button" class="tla-black" style="left: ${share(start, from, to)}; width: max(4px, calc(${share(end, from, to)} - ${share(start, from, to)}))"`
             + ` data-action="timeline.move" data-to="${middle}" data-tooltip="Black screen from ${escapeHtml(at(start))} to ${escapeHtml(at(end))}"`
-            + ` aria-label="Move the ${escapeHtml(data.mark)} to the black screen at ${escapeHtml(at(middle))}"></button>`;
+            + ` aria-label="Move the ${escapeHtml(data.mark)} to the black screen at ${escapeHtml(at(middle))}">${labeled ? boxLabelHtml("Black", "Screen") : ""}</button>`;
     });
     (data.faint ?? []).forEach(([start, end]) => {
         if (end < from || start > to) {
@@ -472,7 +640,7 @@ function candidatesHtml(data, from, to) {
         const middle = (start + end) / 2;
         html += `<button type="button" class="tla-faint" style="left: ${share(start, from, to)}; width: max(4px, calc(${share(end, from, to)} - ${share(start, from, to)}))"`
             + ` data-action="timeline.move" data-to="${middle}" data-tooltip="Nearly black screen from ${escapeHtml(at(start))} to ${escapeHtml(at(end))}"`
-            + ` aria-label="Move the ${escapeHtml(data.mark)} to the nearly black screen at ${escapeHtml(at(middle))}"></button>`;
+            + ` aria-label="Move the ${escapeHtml(data.mark)} to the nearly black screen at ${escapeHtml(at(middle))}">${labeled ? boxLabelHtml("Nearly Black", "Screen") : ""}</button>`;
     });
     (data.scenes ?? []).forEach((scene) => {
         if (scene < from || scene > to) {
@@ -511,7 +679,7 @@ function markerHtml(data, cut, index, from, to) {
     const label = `${capitalized(data.mark)} ${index + 1}`;
     return `<span class="tla-marker${index === dialog.selected ? " is-selected" : ""}" role="slider" tabindex="0" style="left: ${share(cut, from, to)}"`
         + ` data-index="${index}" aria-label="${escapeHtml(label)}" aria-valuemin="0" aria-valuemax="${data.duration}" aria-valuenow="${cut}" aria-valuetext="${escapeHtml(at(cut))}"`
-        + ` data-tooltip="${escapeHtml(label)} at ${escapeHtml(at(cut))}"></span>`;
+        + ` data-tooltip="${escapeHtml(label)} at ${escapeHtml(at(cut))}. Drag it, or move it with the arrow keys by a frame, with Shift by a second, and with Page Up and Page Down by five seconds."></span>`;
 }
 
 /**
@@ -594,11 +762,13 @@ function rememberedThen() {
 }
 
 /**
- * Moves a cut, keeps the cuts in order, and keeps the selection on the moved cut.
+ * Moves a cut, keeps the cuts in order, and keeps the selection on the moved cut. The preview goes
+ * to the keyframe the part after it starts on, unless the cut was moved to the playhead.
  * @param {number} index
  * @param {number} seconds
+ * @param {boolean} [follow]
  */
-function moveCut(index, seconds) {
+function moveCut(index, seconds, follow = true) {
     const data = dialog.data;
     if (!data || index < 0 || index >= dialog.cuts.length) {
         return;
@@ -608,7 +778,134 @@ function moveCut(index, seconds) {
     dialog.cuts.sort((a, b) => a - b);
     dialog.selected = dialog.cuts.indexOf(moved);
     draw();
+    if (follow) {
+        followMark();
+    }
     void readKeyframes();
+}
+
+/**
+ * Puts the playhead and the preview on the keyframe the part after the selected mark starts on, or
+ * on the mark itself while its keyframes are not read.
+ */
+function followMark() {
+    const cut = dialog.cuts[dialog.selected];
+    if (cut === undefined) {
+        return;
+    }
+    setPlayhead(landing(cut) ?? cut, true);
+}
+
+/**
+ * Moves the playhead and the preview.
+ * @param {number} seconds
+ * @param {boolean} follows whether it is put on the selected mark rather than by the person
+ */
+function setPlayhead(seconds, follows) {
+    const time = Math.min(Math.max(seconds, 0), dialog.data?.duration ?? seconds);
+    dialog.follows = follows;
+    // A step of a frame leaves the part on the same keyframe, and the preview is there already.
+    if (Math.abs(time - dialog.playhead) < 0.0005 && dialog.shown !== null) {
+        return;
+    }
+    dialog.playhead = time;
+    dialog.shown = null;
+    preview?.seek(time);
+    placePlayhead();
+    drawNote();
+}
+
+/** Moves the playhead on both strips to where the preview is. */
+function placePlayhead() {
+    document.querySelectorAll("#timeline-adjust-modal [data-tla-strip]").forEach((strip) => {
+        const line = strip.querySelector(".tla-playhead");
+        if (!(strip instanceof HTMLElement) || !(line instanceof HTMLElement)) {
+            return;
+        }
+        const from = Number(strip.dataset.from);
+        const to = Number(strip.dataset.to);
+        line.style.left = share(dialog.playhead, from, to);
+        line.hidden = dialog.playhead < from || dialog.playhead > to;
+        const grip = line.querySelector(".tla-playhead-grip");
+        if (grip instanceof HTMLElement) {
+            grip.setAttribute("aria-valuenow", String(dialog.playhead));
+            grip.setAttribute("aria-valuetext", at(dialog.playhead));
+            grip.dataset.tooltip = playheadTooltip();
+        }
+    });
+}
+
+/** Writes the line under the preview that names the keyframe it shows, when that is far from the playhead. */
+function drawNote() {
+    const note = document.querySelector("#timeline-adjust-modal [data-tla-note]");
+    if (!(note instanceof HTMLElement)) {
+        return;
+    }
+    const cut = dialog.cuts[dialog.selected];
+    const near = cut === undefined ? [] : dialog.keyframes.get(keyOf(cut)) ?? [];
+    const text = keyframeNoteText(dialog.playhead, dialog.shown, dialog.stream, near, at, NOTE_SECONDS);
+    note.textContent = text;
+    note.hidden = text === "";
+}
+
+/** Shows Play or Pause on the button under the preview, without drawing it again, so it keeps the focus. */
+function drawPlayButton() {
+    const button = document.querySelector("#timeline-adjust-modal [data-tla-play]");
+    if (!(button instanceof HTMLButtonElement)) {
+        return;
+    }
+    const name = dialog.playing ? "Pause" : "Play";
+    button.disabled = !dialog.ready;
+    button.dataset.tooltip = name;
+    button.setAttribute("aria-label", name);
+    button.innerHTML = iconHtml(dialog.playing ? "transport-pause" : "transport-play");
+}
+
+/**
+ * Moves the playhead and the preview to the place clicked on an empty spot of either strip, and
+ * leaves every cut where it is. A click on a mark, a black screen, or a keyframe is that control's.
+ * @param {MouseEvent} event
+ */
+function clickStrip(event) {
+    const target = event.target;
+    if (!(target instanceof Element) || dialog.dragged) {
+        return;
+    }
+    const strip = target.closest("[data-tla-strip]");
+    if (!(strip instanceof HTMLElement) || target.closest("button, .tla-marker, .tla-playhead-grip") !== null) {
+        return;
+    }
+    const from = Number(strip.dataset.from);
+    const to = Number(strip.dataset.to);
+    const box = strip.getBoundingClientRect();
+    const seconds = from + (Math.min(Math.max(event.clientX - box.left, 0), box.width) / Math.max(box.width, 1)) * (to - from);
+    setPlayhead(Math.round(seconds * 1000) / 1000, false);
+}
+
+/** @param {number} seconds how far to move the playhead, back when below zero */
+function stepPlayhead(seconds) {
+    setPlayhead(dialog.playhead + seconds, false);
+}
+
+function togglePlay() {
+    if (!preview) {
+        return;
+    }
+    if (preview.isPlaying()) {
+        preview.pause();
+        return;
+    }
+    preview.play();
+}
+
+/** Moves the selected mark to the playhead, which stays where it is. */
+function moveMarkHere() {
+    if (dialog.cuts[dialog.selected] === undefined) {
+        return;
+    }
+    const playhead = dialog.playhead;
+    moveCut(dialog.selected, playhead, false);
+    dialog.follows = false;
 }
 
 /** @param {Event} event */
@@ -636,7 +933,8 @@ function changed(event) {
  */
 function stepWithKeys(event) {
     const marker = event.target;
-    if (!(marker instanceof HTMLElement) || !marker.classList.contains("tla-marker")) {
+    const isGrip = marker instanceof HTMLElement && marker.classList.contains("tla-playhead-grip");
+    if (!(marker instanceof HTMLElement) || (!marker.classList.contains("tla-marker") && !isGrip)) {
         return;
     }
     const steps = {ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1, PageDown: -5, PageUp: 5};
@@ -645,8 +943,13 @@ function stepWithKeys(event) {
         return;
     }
     event.preventDefault();
-    const index = Number(marker.dataset.index);
     const size = event.key.startsWith("Page") ? 1 : (event.shiftKey ? 1 : dialog.frame);
+    if (isGrip) {
+        // The playhead's handle stays where it is through the step, so it keeps the focus.
+        stepPlayhead(Math.round(step * size * 1000) / 1000);
+        return;
+    }
+    const index = Number(marker.dataset.index);
     moveCut(index, dialog.cuts[index] + step * size);
     document.querySelector(`#timeline-adjust-modal .tla-marker[data-index="${dialog.selected}"]`)?.focus();
 }
@@ -657,6 +960,10 @@ function stepWithKeys(event) {
  */
 function startDrag(event) {
     const marker = event.target;
+    if (marker instanceof HTMLElement && marker.classList.contains("tla-playhead-grip")) {
+        dragPlayhead(event, marker);
+        return;
+    }
     if (!(marker instanceof HTMLElement) || !marker.classList.contains("tla-marker")) {
         return;
     }
@@ -684,6 +991,11 @@ function startDrag(event) {
         window.removeEventListener("pointerup", end);
         const index = dialog.dragging;
         dialog.dragging = -1;
+        // The click that ends a drag lands on the strip, where it would move the playhead.
+        dialog.dragged = true;
+        window.setTimeout(() => {
+            dialog.dragged = false;
+        }, 0);
         moveCut(index, dialog.cuts[index]);
         document.querySelector(`#timeline-adjust-modal .tla-marker[data-index="${dialog.selected}"]`)?.focus();
     };
@@ -691,41 +1003,41 @@ function startDrag(event) {
     window.addEventListener("pointerup", end);
 }
 
-/** Plays the original from 5 s before the selected cut and pauses 5 s after it. */
-function playAroundCut() {
-    const data = dialog.data;
-    const cut = dialog.cuts[dialog.selected];
-    if (!data || cut === undefined) {
-        return;
-    }
-    const start = Math.max(0, cut - PLAY_SECONDS);
-    pauseAt(cut + PLAY_SECONDS);
-    if (data.play.index !== null && data.play.staged_id > 0) {
-        openStagedOutputPreview(data.play.staged_id, data.play.index, data.play.ext, data.file_name, start);
-        return;
-    }
-    void openVideoPreviewModal(data.play.file_id, data.file_name, data.play.ext, {startSeconds: start});
-}
-
 /**
- * Pauses the preview that opens next once it reaches `seconds`, once. Media events do not bubble,
- * so the document hears them in the capture phase.
- * @param {number} seconds
+ * Drags the playhead by its handle on either strip. The line follows the pointer, and the preview goes
+ * there once the handle is let go, because a stream that copies the video starts again at each seek.
+ * @param {PointerEvent} event
+ * @param {HTMLElement} grip
  */
-function pauseAt(seconds) {
-    const reached = (/** @type {Event} */ event) => {
-        const video = event.target;
-        if (!(video instanceof HTMLVideoElement) || video.closest("#timeline-adjust-modal")) {
-            return;
-        }
-        if (video.currentTime >= seconds) {
-            video.pause();
-            document.removeEventListener("timeupdate", reached, true);
+function dragPlayhead(event, grip) {
+    const strip = grip.closest("[data-tla-strip]");
+    if (!(strip instanceof HTMLElement)) {
+        return;
+    }
+    event.preventDefault();
+    const from = Number(strip.dataset.from);
+    const to = Number(strip.dataset.to);
+    const box = strip.getBoundingClientRect();
+    const line = grip.parentElement;
+    let seconds = dialog.playhead;
+    const move = (/** @type {PointerEvent} */ moved) => {
+        seconds = Math.round((from + (Math.min(Math.max(moved.clientX - box.left, 0), box.width) / Math.max(box.width, 1)) * (to - from)) * 1000) / 1000;
+        if (line instanceof HTMLElement) {
+            line.style.left = share(seconds, from, to);
         }
     };
-    document.addEventListener("timeupdate", reached, true);
-    // A preview closed before it reached the end stops listening once it is gone.
-    setTimeout(() => document.removeEventListener("timeupdate", reached, true), (PLAY_SECONDS * 2 + 120) * 1000);
+    const end = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        dialog.dragged = true;
+        window.setTimeout(() => {
+            dialog.dragged = false;
+        }, 0);
+        setPlayhead(seconds, false);
+        grip.focus();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
 }
 
 /**
@@ -805,6 +1117,7 @@ function removeCut() {
     dialog.keeps.splice(dialog.selected + 1, 1);
     dialog.selected = Math.max(0, dialog.selected - 1);
     draw();
+    followMark();
     void readKeyframes();
 }
 
@@ -860,7 +1173,11 @@ export function openSkippedTimeline(jobId, fileId, opener = null) {
 registerActions({
     "timeline.close": () => close(),
     "timeline.move": (element) => moveCut(nearestCut(Number(element.dataset.to)), Number(element.dataset.to)),
-    "timeline.play": () => playAroundCut(),
+    "timeline.back": () => stepPlayhead(-STEP_SECONDS),
+    "timeline.forward": () => stepPlayhead(STEP_SECONDS),
+    "timeline.toggle": () => togglePlay(),
+    "timeline.goto": () => followMark(),
+    "timeline.here": () => moveMarkHere(),
     "timeline.add": () => addCut(),
     "timeline.remove": () => removeCut(),
     "timeline.apply": () => void apply(),

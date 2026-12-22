@@ -75,6 +75,18 @@
         "web/assets/js/app/media-grid.js"
       ]
     },
+    "api/HTMLVideoElement/requestVideoFrameCallback": {
+      "reason": "Tested for first. Without it, the timeline dialog's preview takes the video's own time as the frame it shows, a second and a half after a seek.",
+      "files": [
+        "web/assets/js/app/timeline-preview.js"
+      ]
+    },
+    "api/HTMLVideoElement/cancelVideoFrameCallback": {
+      "reason": "Called only where requestVideoFrameCallback gave a call to take back.",
+      "files": [
+        "web/assets/js/app/timeline-preview.js"
+      ]
+    },
     "api/IdleDeadline/timeRemaining": {
       "reason": "The timer that stands in for the idle callback passes its own.",
       "files": [

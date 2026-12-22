@@ -640,7 +640,9 @@ export function mountVideoPlayer(host, options) {
 
     const root = document.createElement("div");
     root.className = "preview-player-wrap";
-    root.innerHTML = "<div class=\"preview-shaka-host\"><video class=\"preview-video\" playsinline></video></div>";
+    // A video that waits paused shows its first picture only when the browser reads past the file's
+    // header, which a browser reads no further by itself, so the element asks for the whole of it.
+    root.innerHTML = "<div class=\"preview-shaka-host\"><video class=\"preview-video\" playsinline preload=\"auto\"></video></div>";
     host.appendChild(root);
     const shakaHost = /** @type {HTMLElement} */ (root.querySelector(".preview-shaka-host"));
     const videoEl = /** @type {HTMLVideoElement} */ (root.querySelector("video"));
@@ -680,7 +682,10 @@ export function mountVideoPlayer(host, options) {
      * video at a position of its own once it knows the stream, and the browser sets the speed of a new
      * stream to normal, so none of them would last through the load.
      *
-     * @type {{from: number|null, seek: number|null, play: boolean, rate: number}|null}
+     * `places` says that the player puts the video at `from` itself, as it does for a file played
+     * from its own address.
+     *
+     * @type {{from: number|null, seek: number|null, play: boolean, rate: number, places?: boolean}|null}
      */
     let whileLoading = {from: startSeconds > 0 ? startSeconds : null, seek: null, play: false, rate: 1};
     /** The number of the last load, which an older one still under way compares with its own. */
@@ -834,8 +839,9 @@ export function mountVideoPlayer(host, options) {
         if (asked === null) {
             return;
         }
-        if (asked.seek !== null) {
-            seekTo(asked.seek);
+        const to = asked.seek ?? (asked.places ? asked.from : null);
+        if (to !== null) {
+            seekTo(to);
         }
         // A speed a person picked while the stream loaded is not the one the browser set.
         if (videoEl.playbackRate === videoEl.defaultPlaybackRate && asked.rate !== videoEl.playbackRate) {
@@ -1078,7 +1084,13 @@ export function mountVideoPlayer(host, options) {
                         return;
                     }
                 } else {
-                    await shakaPlayer.load(srcUrl(), startTime ?? 0, undefined);
+                    // Shaka puts a video it plays from the file's own address at the start time it is
+                    // given only after the first picture, over a seek made while the file loaded, so
+                    // it is given none, and the first picture puts the video where it should be.
+                    if (whileLoading !== null) {
+                        whileLoading.places = true;
+                    }
+                    await shakaPlayer.load(srcUrl(), null, undefined);
                 }
                 if (isReplaced(load)) {
                     return;

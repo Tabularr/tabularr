@@ -383,5 +383,36 @@ class Task
         // itself kept its default, so the change is the task's to declare. See TaskOptionHistory.
         /** @var array<string, list<array{version: int, value: mixed, saved: string}>> */
         public readonly array              $sharedOptionEarlierDefaults = [],
+        // removesTracks: whether a run can leave a video without some of the tracks it had, as a
+        // track removal does, or a conversion that puts the track it makes in the place of the
+        // track it read. Run Task adds the Removes Tracks label beside the effect. See
+        // docs/TASK_ENGINE.md "Task labels".
+        public readonly bool               $removesTracks = false,
+        // takesFilesOut: whether a run can take a file or a folder out of the library and put
+        // nothing in its place under its name, beyond the files it is given, which removesFiles
+        // speaks for: a file it sends to the trash as an OutputKind Trash, TrashConsumed, or
+        // TrashJoined output, an original that its new version replaces under another name, or an
+        // empty folder it removes. Run Task adds the Removes Files label to a task that declares
+        // either, and TaskRemovalLabelsInventoryTest holds every task whose code names one of
+        // those outputs to it. See docs/TASK_ENGINE.md "Task labels".
+        public readonly bool               $takesFilesOut = false,
+        // searchTerms: words a person may search for the task by that its name and description do
+        // not hold, such as OCR for a task that reads image-based subtitles. Nobody sees them.
+        // Run Task's search, the task choices of schedules, triggers, and presets, and the
+        // website's search match them as they match the name. TaskSearchTermsTest fails a term
+        // the name or the description already holds.
+        /** @var list<string> */
+        public readonly array              $searchTerms = [],
+        // reviewReasonForEveryFile: whether the reason a run gives for holding a file for a look is
+        // the same for every file, as the tasks that read image-based subtitles say that Tesseract
+        // can misread a cue, rather than a reason about the file itself, such as a split's cut
+        // times. Staged Files shows such a reason as the tooltip of the file's Needs a look chip,
+        // and a reason about the file as a line under its row. See docs/TASK_ENGINE.md "Staged output".
+        public readonly bool               $reviewReasonForEveryFile = false,
+        // replacesTracksWith: what a task that declares removesTracks puts in the place of the tracks
+        // it takes out, as a conversion to SRT puts SRT tracks or SRT files where its subtitle tracks
+        // were. Run Task labels such a task Replaces Tracks, with the case's own tooltip, rather than
+        // Removes Tracks. Null, the default, means the tracks go with nothing in their place.
+        public readonly ?TrackReplacement  $replacesTracksWith = null,
     ) {}
 }

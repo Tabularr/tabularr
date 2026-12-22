@@ -195,7 +195,7 @@ final class ConvertAssToSrtTest extends TestCase
         $definition = (new TaskRegistry())->get(TaskKeys::of(ConvertAssToSrt::class));
 
         self::assertNotNull($definition);
-        self::assertSame('Convert Embedded ASS to SRT', $definition->getLabel());
+        self::assertSame('Convert ASS Subtitles to SRT Tracks', $definition->getLabel());
         self::assertSame(ContainerFormat::EXTENSIONS, $definition->getDefaultOptions()['include_extensions']);
         self::assertSame(VideoSubtitlePlan::class, $definition->getPlanClass());
         self::assertFalse($definition->requiresPlan());

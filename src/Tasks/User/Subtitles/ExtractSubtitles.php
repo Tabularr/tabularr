@@ -108,7 +108,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
             'type'        => 'tag-input',
             'suggest'     => ValueCatalog::SubtitleLanguage,
             'label'       => 'Track Languages to Extract',
-            'description' => 'Only tracks in these languages are extracted. Leave blank to extract all languages.',
+            'description' => 'Only tracks in these languages are extracted, English by default. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. Clear the field to extract every language.',
             'heading'     => 'Tracks',
         ],
         [
@@ -143,6 +143,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
         ToolFiles::WEBVTT_IN_MKV => [ExternalTool::Ffmpeg],
     ],
+    searchTerms: ['demux'],
 )]
 class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionGuard
 {

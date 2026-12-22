@@ -8,6 +8,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **Tasks — Five subtitle tasks have new names, and a script that starts one by its handle uses the
+  new one.** Convert Embedded Image-Based Subtitles to SRT Files is now Add SRT Files from
+  Image-Based Subtitles, Add SRT Track from Image-Based Subtitles is Add SRT Tracks from Image-Based
+  Subtitles, Add SRT Track from ASS or VTT is Add SRT Tracks from ASS or VTT Subtitles, Convert
+  Embedded ASS to SRT is Convert ASS Subtitles to SRT Tracks, and Convert Embedded VTT to SRT is
+  Convert VTT Subtitles to SRT Tracks. Each does what it did and keeps its key, so your presets,
+  schedules, triggers, and API calls that name its key need nothing. A command line or a script that
+  starts one by its handle, such as `--run convert-embedded-ass-to-srt`, uses the new handle, such
+  as `convert-ass-subtitles-to-srt-tracks`.
+- **Tasks — The image-based subtitle tasks and Extract Audio read only English tracks by default.**
+  A new run of Add SRT Files from Image-Based Subtitles, Add SRT Tracks from Image-Based Subtitles,
+  or Extract Audio works on English tracks, `en` and `enm`, rather than on every language, and so
+  do the two new Convert tasks. Your presets, schedules, and triggers of these tasks keep doing what
+  they did. A script that starts one of them through the API without naming Track Languages to
+  Convert or Track Languages to Extract gets English, and one that wants every language sends an
+  empty list.
 - **Tasks — A script task that starts FFmpeg itself names the format of its output.** The path Tabularr
   gives a script's output ends in `.tabularr-part` after the output's own extension, such as
   `.Movie.a1b2c3d4.mkv.tabularr-part`, so no media server reads the file while it waits. A script that
@@ -88,6 +104,28 @@ All notable changes to this project are documented here. The format follows
   "Less memory than Tabularr needs" after the update. Give it 1 GB, or 2 GB to be comfortable.
 
 ### Added
+
+- **Tasks — Convert Image-Based Subtitles to SRT Files and Convert Image-Based Subtitles to SRT
+  Tracks leave no image-based track behind.** Convert Image-Based Subtitles to SRT Files writes the
+  SRT files as Add SRT Files from Image-Based Subtitles does, and when you accept them in Staged
+  Files, it removes the image-based tracks they were read from, with the video's original in the
+  trash. Reject leaves the video as it was. Convert Image-Based Subtitles to SRT Tracks puts each SRT
+  track in the place of the image-based track it was read from, in the copy of the video that waits
+  in Staged Files. A task named Convert leaves no original behind, and a task named Add keeps it.
+
+- **Tasks — Run Task labels a task that removes or replaces tracks, or removes files, in red.**
+  Removes Tracks sits beside the effect of a task whose run can leave a video without some of its
+  tracks, such as Remove Subtitle Tracks and Edit Tracks, Replaces Tracks beside that of a Convert
+  task that puts SRT tracks or SRT files in the place of the subtitle tracks it takes out, and
+  Removes Files beside that of a task whose
+  run can take files out of the library with nothing in their place, such as Move to Trash, Join
+  Video Parts, and Convert to MKV. Each tooltip says what happens. The Irreversible label is red now
+  too.
+
+- **Tasks — Run Task's search finds a task by words its name does not hold.** A search for OCR finds
+  the tasks that read image-based subtitles, demux finds Extract Audio and Extract Subtitles, and
+  hardsub finds Cover Burned-in Subtitles. The task lists of Schedules, Triggers, and Task Presets
+  and the website's search find them the same way.
 
 - **UI — Edit Options reopens the dialog that starts a dry run's task, and the Delete dialog has a
   Dry Run switch.** A dry run of Set Episode Order in Media Servers, Restore Watch History, Move to
@@ -699,6 +737,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins show the file in a preview of
+  their own.** A small video beside the two strips opens paused on the keyframe the part
+  after the cut starts on and goes there again each time the cut moves, so you see where the next
+  part starts without opening a player. A blue playhead on both strips shows where the preview is,
+  and a click on an empty spot of a strip, a drag of its handle below the strip, or the arrow keys on that
+  handle move it and leave the cut where it is. The buttons
+  under the preview step back and forward five seconds, play and pause, go to the cut, and move the
+  cut to the playhead, and they take the place of Play Around the Cut. A file the browser cannot play
+  asks first, as the player does, and nothing streams until you allow it, and closing the dialog
+  stops the preview. A black screen or a nearly black screen wide enough for its name shows it inside
+  its box, the line under the file name says in one sentence what the dialog is for, and the keys of
+  the selected cut moved into the tooltip of its marker and the help page.
+- **Tasks — The rows of the image-based subtitle tasks say only what is missing.** In Staged Files
+  and the Task Monitor, a row of a task that reads image-based subtitles no longer names each SRT
+  file or counts its cues, and its reason for a look, that Tesseract can misread a cue, is the
+  tooltip of Needs a look rather than a line on every row. A track with a cue Tesseract read no
+  text in gets one line, such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and
+  the Outputs table of a row counts the cues of each subtitle in its Cues column.
 - **Performance — A subtitle track inside an MKV is read without reading the whole video.** Every task
   that reads a subtitle track out of a video, the subtitle text Tabularr keeps for a page, and the
   Edit step read a PGS, SubRip, SSA, or ASS track of an MKV that mkvmerge wrote by the places its
@@ -1664,6 +1720,10 @@ All notable changes to this project are documented here. The format follows
   showed its Restore marks step done, with a check mark and every mark counted, when the server kept
   none of the marks. Such a step now reads done with errors under a warning sign, and its count says
   how many marks the server kept.
+- **UI — A video played from the file's own address goes to the time asked while it loaded.**
+  Shaka put such a video back at the time it opened at once its first picture showed, so a seek made
+  while it loaded was lost, and a player that waits paused, as the timeline dialog's preview does,
+  now loads the picture it opens on rather than only the file's header.
 - **Tasks — On Windows a canceled task, a task stopped by a stop of the Tabularr service, and a task
   stopped with Ctrl+C keep every file they finished.** A task writes the results of its quick files
   in groups, and on Windows Cancel, a stop of the service, and Ctrl+C in a console ended it at once,

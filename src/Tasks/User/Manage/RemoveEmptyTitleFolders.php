@@ -93,6 +93,8 @@ use App\Tasks\Contracts\Triggerable;
         'check_file_use' => 'A folder changed in the last two minutes stays, because a program may be about to put a file in it.',
         'ask_connections_to_rescan' => 'Each media server that shows the library gets a library scan of the folder that held each removed folder. No media manager is asked.',
     ],
+    takesFilesOut: true,
+    searchTerms: ['empty folders', 'cleanup'],
 )]
 class RemoveEmptyTitleFolders extends AbstractBatchProcessor implements ProvidesOwnFilesInterface, SettlesFoundPathsInterface, RunCompletionProcessorInterface
 {

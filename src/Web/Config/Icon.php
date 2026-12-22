@@ -758,6 +758,12 @@ enum Icon: string
     /** Skip backward in audio playback. */
     case SkipBack = 'skip-back';
 
+    /**
+     * Skip forward, as the timeline dialog's preview steps five seconds on. It is Skip Back's arrow
+     * turned the other way, because the arrow that turns right means Run Again and Retry elsewhere.
+     */
+    case SkipForward = 'skip-forward';
+
     /** Import settings, files or a preset. */
     case Import = 'import';
 
@@ -1349,6 +1355,12 @@ enum Icon: string
     /** The adjustment a task offers on its staged output, such as Adjust Cuts on a split. */
     case StagedAdjust = 'staged-adjust';
 
+    /** Go to the Cut in the timeline dialog, which puts the playhead on the selected mark. */
+    case TimelineGoToMark = 'timeline-go-to-mark';
+
+    /** Move the Cut Here in the timeline dialog, which puts the selected mark on the playhead. */
+    case TimelineMoveMark = 'timeline-move-mark';
+
     /** Run Again with Other Options, which runs a staged output's task again for its file. */
     case StagedRunAgain = 'staged-run-again';
 
@@ -1684,6 +1696,7 @@ enum Icon: string
             self::ResetChanges      => 'fa-clock-rotate-left',
             self::Undo              => 'fa-rotate-left',
             self::SkipBack          => 'fa-rotate-left',
+            self::SkipForward       => 'fa-rotate-left',
             self::Import            => 'fa-file-import',
             self::Upload            => 'fa-upload',
             self::Export            => 'fa-file-export',
@@ -1882,6 +1895,8 @@ enum Icon: string
             self::StagedPlayEnd     => 'fa-forward-step',
             self::StagedNeedsLook   => 'fa-glasses',
             self::StagedAdjust      => 'fa-sliders',
+            self::TimelineGoToMark  => 'fa-location-crosshairs',
+            self::TimelineMoveMark  => 'fa-arrows-to-circle',
             self::StagedRunAgain    => 'fa-repeat',
             self::ChangedTo         => 'fa-arrow-right',
             self::TagLinkPushes     => 'fa-arrow-right',
@@ -1951,7 +1966,9 @@ enum Icon: string
     {
         $tone = $this->tone();
 
-        return $this->style() . ' ' . $this->glyph() . ($tone === '' ? '' : ' ' . $tone);
+        $mirror = $this === self::SkipForward ? ' fa-flip-horizontal' : '';
+
+        return $this->style() . ' ' . $this->glyph() . $mirror . ($tone === '' ? '' : ' ' . $tone);
     }
 
     /**
