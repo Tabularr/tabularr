@@ -1771,7 +1771,7 @@ All notable changes to this project are documented here. The format follows
   canceled between two groups of files showed a check mark over Process files, although the run did
   not reach every file. The step now stays unended, which the Task Monitor shows as stopped, as it
   does for a run canceled in a console.
-- **Matching — A release sample beside an episode no longer costs the episode its .plexmatch
+- **Tasks — A release sample beside an episode no longer costs the episode its .plexmatch
   line.** A sample such as `Naruto.Shippuden.S02E01.sample.mkv` beside the episode's file made the
   episode one to review, so Write .plexmatch Files gave neither file a line and Plex placed the
   episode by its file name. Where Sonarr lists the episode's file and not the sample, the sample is

@@ -798,7 +798,7 @@ function record_tmdb(
         static fn(): mixed => $titles->changedOnDay($connection, MediaKind::Movie, ['1' => $changed], $day, new MetadataProviderPass()),
     );
     $recorder->direct(
-        'changes-movie-past-last-page',
+        'changes-movie-past-last-page-400',
         'A page past the last page TMDB serves of a day\'s list answers 400 with status_code 22, which makes the day one Tabularr cannot list in full.',
         $credential->url('/movie/changes', ['start_date' => $day, 'end_date' => $day, 'page' => (string) (SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT + 1)]),
         $credential->headers(),

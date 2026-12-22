@@ -253,7 +253,7 @@ final class TmdbContractTest extends TestCase
     /** A page past the last one TMDB serves of a day answers status_code 22, which the client reads as a day it cannot list in full. */
     public function testAPagePastTheLastTmdbServesIsADayItCannotListInFull(): void
     {
-        $fixture = ContractFixtureLibrary::load(TmdbModule::TYPE, 'changes-movie-past-last-page');
+        $fixture = ContractFixtureLibrary::load(TmdbModule::TYPE, 'changes-movie-past-last-page-400');
         self::assertInstanceOf(ContractFixture::class, $fixture);
         self::assertSame(400, $fixture->status);
         self::assertSame(22, Cast::toInt($fixture->bodyArray()['status_code'] ?? null));
