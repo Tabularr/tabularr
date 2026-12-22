@@ -88,26 +88,24 @@ const THEN_KEY = "tabularr.timeline-adjust.then";
 const MINIMUM_TRIM_SECONDS = 1;
 
 /**
- * The dialog's state. `playhead` is where the preview is, `follows` whether it was put on the
+ * The dialog's state. `reencodedFrom` holds, for each stretch whose keyframes were read, every frame in
+ * it with the first frame that an exact cut there re-encodes. `playhead` is where the preview is, `follows` whether it was put on the
  * selected mark rather than by the person, `shown` the time of the frame the preview shows after its
  * last seek, and `stream` how the file reaches the browser, once the preview knows. `exact` is the
  * Exact Cuts switch, null for a task without it, `refusal` why the file keeps the cuts a copy makes,
  * "" when it does not, null until the keyframes' answer says, and `unread` that the keyframes could
  * not be read. `moved` is the last place a snap moved the selected cut from and to, and `snap` the
- * place of a cut that snaps once the keyframes near it are read. `reencodedFrom` holds, for each
- * stretch whose keyframes were read, every frame in it with the first frame that an exact cut there
- * re-encodes.
+ * place of a cut that snaps once the keyframes near it are read.
  *
- * @type {{data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
+ * @type {{reencodedFrom: Map<number, number[][]>, data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
  *     frame: number, applying: boolean, opener: HTMLElement|null, dragging: number, dragged: boolean, playhead: number, follows: boolean,
  *     shown: number|null, stream: import("app/timeline-preview").StreamKind|null, exact: boolean|null, refusal: string|null, unread: boolean,
- *     moved: {from: number, to: number}|null, snap: {index: number, at: number, nearest: boolean}|null, reading: Set<number>,
- *     reencodedFrom: Map<number, number[][]>}}
+ *     moved: {from: number, to: number}|null, snap: {index: number, at: number, nearest: boolean}|null, reading: Set<number>}}
  */
 const dialog = {
+    reencodedFrom: new Map(),
     data: null, cuts: [], episodes: [], keeps: [true], selected: 0, keyframes: new Map(), frame: DEFAULT_FRAME_SECONDS, applying: false, opener: null, dragging: -1,
     dragged: false, playhead: 0, follows: true, shown: null, stream: null, exact: null, refusal: null, unread: false, moved: null, snap: null, reading: new Set(),
-    reencodedFrom: new Map(),
 };
 
 /** @type {ReturnType<typeof createTimelinePreview> | null} The preview of the open dialog. */
@@ -160,6 +158,7 @@ async function open(url, opener) {
     dialog.keeps = dialog.cuts.map(() => true).concat(true);
     dialog.selected = 0;
     dialog.keyframes = new Map();
+    dialog.reencodedFrom = new Map();
     dialog.frame = DEFAULT_FRAME_SECONDS;
     dialog.applying = false;
     dialog.opener = opener;
@@ -173,7 +172,6 @@ async function open(url, opener) {
     dialog.moved = null;
     dialog.snap = null;
     dialog.reading = new Set();
-    dialog.reencodedFrom = new Map();
     const root = modal();
     const title = root.querySelector("[data-tla-title]");
     if (title) {
