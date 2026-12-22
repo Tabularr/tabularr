@@ -6,8 +6,11 @@ namespace App\Tasks\Execution;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Models\FileStop;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStop;
 use App\Core\Process\CommandDeadline;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
@@ -211,6 +214,38 @@ class TaskDeadline implements CommandDeadline
             return $fileLeft;
         }
         return $fileLeft === null ? $runLeft : min($runLeft, $fileLeft);
+    }
+
+    /** The run wins a tie, as {@see reachedLimit()} has it. */
+    #[Override]
+    public function nextStop(): ?WorkStop
+    {
+        if ($this->secondsLeft() === null) {
+            return null;
+        }
+        $runEndsAt = $this->runStart !== null && $this->runLimit > 0 ? $this->runStart + $this->runLimit : INF;
+        $fileEndsAt = $this->fileStart !== null && $this->fileLimit > 0 ? $this->fileStart + $this->fileLimit : INF;
+
+        return $runEndsAt <= $fileEndsAt ? RunStop::TimeLimit : FileStop::TimeLimit;
+    }
+
+    /**
+     * What stops the work in hand now, or null while it may go on: a Stop a person pressed, or a
+     * time limit that has passed. A read that asks this between two pieces gives its failure the answer.
+     *
+     * @phpstan-impure Another process stores a Stop, and elapsed time changes between reads.
+     */
+    public function stopNow(): ?WorkStop
+    {
+        if ($this->stopAsked()) {
+            return RunStop::Stop;
+        }
+
+        return match ($this->reachedLimit()) {
+            TimeLimit::PerRun => RunStop::TimeLimit,
+            TimeLimit::PerFile => FileStop::TimeLimit,
+            null => null,
+        };
     }
 
     /** The run budget also bounds the engine's delay between files. */

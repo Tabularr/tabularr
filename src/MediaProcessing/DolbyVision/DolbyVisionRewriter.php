@@ -10,6 +10,7 @@ use App\Core\Files\ProducedFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
@@ -285,6 +286,11 @@ class DolbyVisionRewriter
         $key = $command->render();
         if (!isset($this->doviRpuFilter[$key])) {
             $ran = $this->runner->run($command, logDebug: false)->log($this->resultHandler, __METHOD__);
+            // A time limit that ended the question gave no answer about FFmpeg, and the file's next
+            // command says the limit passed.
+            if (WorkStops::in($ran) !== null) {
+                return true;
+            }
             $this->doviRpuFilter[$key] = $ran->isSuccess() && preg_match('/^\s*dovi_rpu\s*$/m', $this->runner->stdout()) === 1;
         }
 

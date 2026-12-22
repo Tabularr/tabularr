@@ -59,7 +59,7 @@ class FfprobeClient
         // goes back to the caller, which validates the content.
         if ($execResult->isFailure() && $output === '') {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe produced no output for: ' . LogText::path($path));
+            return Result::commandFailure('ffprobe produced no output for: ' . LogText::path($path))->withCause($execResult);
         }
 
         return Result::successWithString($output, 'showStreams', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -98,7 +98,7 @@ class FfprobeClient
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the chapters of: ' . LogText::path($path));
+            return Result::commandFailure('ffprobe could not read the chapters of: ' . LogText::path($path))->withCause($execResult);
         }
 
         /** @var array{chapters?: array<int, array<string, mixed>>}|null $decoded */
@@ -203,7 +203,7 @@ class FfprobeClient
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the keyframes of: ' . LogText::path($path));
+            return Result::commandFailure('ffprobe could not read the keyframes of: ' . LogText::path($path))->withCause($execResult);
         }
 
         /** @var array{packets?: array<int, array<string, mixed>>}|null $decoded */
@@ -241,7 +241,7 @@ class FfprobeClient
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the video stream of: ' . LogText::path($path));
+            return Result::commandFailure('ffprobe could not read the video stream of: ' . LogText::path($path))->withCause($execResult);
         }
         $decoded = Json::decodeValue($stdout, $jsonError);
         $decoded = is_array($decoded) ? $decoded : [];
@@ -284,7 +284,7 @@ class FfprobeClient
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the video stream of: ' . LogText::path($path));
+            return Result::commandFailure('ffprobe could not read the video stream of: ' . LogText::path($path))->withCause($execResult);
         }
 
         /** @var array{streams?: array<int, array<string, mixed>>, format?: array<string, mixed>}|null $decoded */
@@ -323,7 +323,7 @@ class FfprobeClient
 
         if ($execResult->isFailure() && $output === '') {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe (json) produced no output for: ' . LogText::path($path));
+            return Result::commandFailure('ffprobe (json) produced no output for: ' . LogText::path($path))->withCause($execResult);
         }
 
         /** @var array{streams?: array<int, array<string, mixed>>}|null $decoded */
@@ -351,7 +351,7 @@ class FfprobeClient
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the subtitle streams of: ' . LogText::path($path));
+            return Result::commandFailure('ffprobe could not read the subtitle streams of: ' . LogText::path($path))->withCause($execResult);
         }
 
         /** @var array{streams?: array<int, array<string, mixed>>}|null $decoded */

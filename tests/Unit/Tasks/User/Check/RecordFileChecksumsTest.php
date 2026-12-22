@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Check;
 
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\NameMark;
+use App\Core\Utils\ResultHandler;
+use App\Library\Checksums\ChecksumReading;
+use App\Library\Checksums\FileChecksumReader;
+use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Contracts\Task;
+use App\Tasks\User\Check\CheckFilesAgainstChecksums;
 use App\Tasks\User\Check\RecordFileChecksums;
 use Tests\Support\Checksums\ChecksumTaskDatabaseTest;
+use Tests\Support\Tasks\ProvidesStoppableDeadline;
 
 /**
  * Record File Checksums reads a file and records its checksum with its size and modified time,
@@ -19,6 +28,8 @@ use Tests\Support\Checksums\ChecksumTaskDatabaseTest;
  */
 final class RecordFileChecksumsTest extends ChecksumTaskDatabaseTest
 {
+    use ProvidesStoppableDeadline;
+
     public function testAFileIsReadAndItsChecksumRecordedWithItsSizeAndTime(): void
     {
         $path = $this->videoFile(10, 'S01E01.mkv', str_repeat('frame', 1000), 1_700_000_100);
@@ -109,6 +120,49 @@ final class RecordFileChecksumsTest extends ChecksumTaskDatabaseTest
         self::assertFalse($outcome->changed);
         self::assertSame('Would record the checksum', $outcome->report?->summary);
         self::assertNull($this->checksumOf(10));
+    }
+
+    /**
+     * A Stop pressed while either task reads a file ends the read, and the file is logged at Info with
+     * the reason, because an Error would make an Events row for a stop a person asked for. A file that
+     * cannot be read keeps its error.
+     */
+    public function testAStopInsideAReadIsNoError(): void
+    {
+        $path = $this->videoFile(5, 'one.mkv', 'bytes');
+        self::assertTrue($this->checksums->record(5, new ChecksumReading(FileChecksumReader::KIND, hash('xxh128', 'bytes'), 5, 1_700_000_000, false))->isSuccess());
+        foreach ([RecordFileChecksums::class => [RecordFileChecksums::OPTION_REPLACE => true], CheckFilesAgainstChecksums::class => []] as $class => $options) {
+            $levels = [];
+            $causes = [];
+            $handler = self::createStub(ResultHandler::class);
+            $handler->method('log')->willReturnCallback(static function (Result $result) use (&$levels, &$causes): void {
+                $levels[$result->getMessage()] = $result->getLogLevel();
+                $causes[] = $result->getCause()?->getMessage();
+            });
+            $clock = self::createStub(MonotonicClock::class);
+            $now = 0.0;
+            $clock->method('now')->willReturnCallback(static function () use (&$now): float {
+                return $now += 2.0;
+            });
+            $asked = 0;
+            $file = $this->runFile($path, 5);
+            $batch = new BatchContext([$file]);
+            // The loop asks once before the file, so the second answer reaches the read itself.
+            $batch->setDeadline($this->deadlineOfAJob($clock, static function () use (&$asked): bool {
+                return ++$asked > 1;
+            }));
+
+            $this->task($class, $options, handler: $handler)->processBatch($batch);
+
+            self::assertSame(LogLevel::Info, $levels["Could not read the file's checksum"] ?? null, $class);
+            self::assertContains('The checksum read stopped before the end of the file', $causes, $class);
+            self::assertTrue($batch->isNotReached($file), $class . ': the run was canceled while it worked on the file, which did not fail');
+        }
+
+        $missing = $this->runFile($this->dir . '/missing.mkv', 5);
+        $failed = $this->task(RecordFileChecksums::class, [RecordFileChecksums::OPTION_REPLACE => true])->processItem($missing);
+        self::assertTrue($failed->isFailure());
+        self::assertSame(LogLevel::Error, $failed->getLogLevel(), 'a file that cannot be read is an error');
     }
 
     public function testTheDefaultsDoWhatTheNameSays(): void

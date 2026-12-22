@@ -1167,7 +1167,9 @@ it between two files through `TaskDeadline::stopAsked()`, so the flag alone stop
 worker no signal ended. `BatchProcessor::run()` asks before each batch, `BatchItemProcessor`
 before each path of a batch, and `AbstractBatchProcessor::processBatch()` before each file. The
 file in work is finished and no other is started, and the files that were not reached are
-recorded as "Not reached before the run was canceled". A file the run had not finished when it
+recorded as "Not reached before the run was canceled". A read that takes long and is safe to end,
+which is a checksum task's, asks for the Stop as it reads and ends on it, and its failure is logged
+at Info, because the person asked for it. A file the run had not finished when it
 ended, because a signal or a dead worker ended it mid-file, is recorded as "Canceled while the run
 was working on it": the file the job's last progress write named in `current_media_file_id`, which
 every write that ends a canceled job reads before it clears it, and any file the run held a claim
@@ -1679,13 +1681,21 @@ The first processed file has no delay. Skipped files add no delay, and the run t
 caps each pause. A mutation claim waits no longer than the active time left.
 
 PHP work finishes its current unit before the engine checks the deadline. A successful
-file keeps its outcome even when it finishes just past its limit. A file that failed or threw
-once its own limit passed records `Failed` with the limit's reason, "Stopped after 1 hour, the
-time limit per file.", and the next file runs. A file whose work the run limit stopped is
+file keeps its outcome even when it finishes just past its limit. A failure counts as a stop only
+when it says that a stop ended the work, never because the clock has passed a limit. What ends the
+work puts a `WorkStop` on its failure: `CommandRunner` for a command it did not start or ended
+because the time had passed, `FileMutationClaim` for a wait the limit cut short, and
+`FileChecksumReader` for a read whose own check answered. `WorkStops::in()` looks for that mark along
+the chain of causes, so code that words a command's failure anew keeps it with `withCause()`, which
+`CommandFailureKeepsItsCauseTest` holds. A file whose failure carries `FileStop` records `Failed`
+with the limit's reason, "Stopped after 1 hour, the time limit per file.", and the next file runs. A
+file whose failure carries `RunStop::TimeLimit` is
 `Skipped` with `FileReport::REASON_RUN_TIME_LIMIT_STOPPED`, "Stopped at the time limit per run",
 and its failure is logged at Info rather than at its own level, because the next run does its work
-from the start and an Error would make an Events page row for a stop the limit asked for. A
-failure with time left, and a file in work when Stop was asked, keep their own result and level.
+from the start and an Error would make an Events page row for a stop the limit asked for. A file
+that an earlier step of the same work had already changed, such as one whose tags were written before
+the limit ended the next command, reads the same, and the version it was given stays. Every other
+failure, and every exception, keeps its own result, cause, and level, whatever the clock says.
 Every stopped file's normal `finally` releases the claim, closes capture, and discards incomplete
 output. `AbstractBatchProcessor::processBatch()` decides this for every batch task.
 
@@ -1693,9 +1703,10 @@ A run limit prevents any further file from starting. Files not reached are `Skip
 `FileReport::REASON_RUN_TIME_LIMIT`, including files in later batches, and they and the file the
 limit stopped count as not reached. Finalization still
 runs, persists the counts, and ends the job as `JobLifecycle::Failed`. Its closing sentence
-names the duration, the limit, and the files the run went through, the skipped ones too, with how
-many of them it checked where that is fewer, as "with 6,853 of 20,000 files gone through, 0
-checked", because a run over files it skips checks none and still goes through thousands. A run fails this way only when the
+names the duration, the limit, the files the run went through, the skipped and the failed ones too,
+and what it did, in the task's own words, as "Stopped after 1 minute, the time limit per run, after
+going through 47 of 247 files, and 3 files were modified." TASK_OUTCOMES.md "Result sentence" has
+each shape of it. A run fails this way only when the
 limit stopped or skipped a file, which `TaskDeadline::markRunLimitApplied()` records. Such a run
 did not reach every file, so `BatchTaskAdapter` and `BatchTaskCliExecutor` leave its Process files
 step unended, through `BatchTaskFinalizer::stoppedAtTheRunTimeLimit()`, as for a run that read a

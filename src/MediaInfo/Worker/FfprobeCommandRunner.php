@@ -93,7 +93,7 @@ final class FfprobeCommandRunner
             $message = 'ffprobe timed out after ' . $timeoutSeconds . ' s for: ' . $filePath;
             $this->logger->warning($message, LogCategory::forClass(self::class));
 
-            return Result::commandFailure($message);
+            return Result::commandFailure($message)->withCause($run);
         }
 
         // A warning rather than the debug line below, because the file did not give this answer.
@@ -106,7 +106,7 @@ final class FfprobeCommandRunner
             );
             $this->logger->warning($message, LogCategory::forClass(self::class));
 
-            return Result::commandFailure($message);
+            return Result::commandFailure($message)->withCause($run);
         }
 
         if ($run->isFailure()) {
@@ -115,7 +115,7 @@ final class FfprobeCommandRunner
             // in media_files, and the caller turns it into a durable not-media marker.
             $this->logger->debug($message, LogCategory::forClass(self::class));
 
-            return Result::commandFailure($message, LogLevel::Debug);
+            return Result::commandFailure($message, LogLevel::Debug)->withCause($run);
         }
 
         $stdout = trim($this->commandRunner->stdout());

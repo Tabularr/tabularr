@@ -94,6 +94,7 @@ class ProcessState
     private int $brokenHardLinkBytes = 0;
 
     private int $runTimeLimitReachedSeconds = 0;
+    private bool $runTimeLimitReachedInDryRun = false;
 
     /** Why the run's list of files could not be written, so it stopped before its first file, or '' when it was. */
     private string $listNotWritten = '';
@@ -169,6 +170,7 @@ class ProcessState
         $this->brokenHardLinks = 0;
         $this->brokenHardLinkBytes = 0;
         $this->runTimeLimitReachedSeconds = 0;
+        $this->runTimeLimitReachedInDryRun = false;
         $this->listNotWritten = '';
         $this->stoppedAtStart = '';
         $this->itemStarted = false;
@@ -201,9 +203,11 @@ class ProcessState
         $this->itemStarted = true;
     }
 
-    public function markRunTimeLimitReached(int $seconds): void
+    /** Records the time limit that stopped the run, and whether the run was a dry run, whose line counts what it found. */
+    public function markRunTimeLimitReached(int $seconds, bool $dryRun): void
     {
         $this->runTimeLimitReachedSeconds = $seconds;
+        $this->runTimeLimitReachedInDryRun = $dryRun;
     }
 
     /** Records that the run stopped before its first file because its list of files could not be written, and why. */
@@ -234,6 +238,11 @@ class ProcessState
     public function getRunTimeLimitReachedSeconds(): int
     {
         return $this->runTimeLimitReachedSeconds;
+    }
+
+    public function runTimeLimitReachedInDryRun(): bool
+    {
+        return $this->runTimeLimitReachedInDryRun;
     }
 
     public function incrementTotalSkippedRunTimeLimit(): void

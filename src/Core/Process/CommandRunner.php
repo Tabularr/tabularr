@@ -12,6 +12,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Platform\HostPlatform;
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\DirectoryMaker;
@@ -418,11 +419,16 @@ class CommandRunner
             $this->timedOut = true;
             $this->output = 'Not started because the time limit has passed.';
             $this->logger->debug($this->output, LogCategory::forClass(self::class));
-            return Result::commandFailure($this->output);
+            return WorkStops::mark(Result::commandFailure($this->output), $this->deadline->nextStop());
         }
+        // A command its own timeout ends failed for a cause of its own, so only the deadline names a stop.
+        $stop = null;
         if ($secondsLeft !== null) {
             $deadlineSeconds = (int) ceil($secondsLeft);
-            $timeoutSeconds = $timeoutSeconds === null ? $deadlineSeconds : min($timeoutSeconds, $deadlineSeconds);
+            if ($timeoutSeconds === null || $deadlineSeconds <= $timeoutSeconds) {
+                $timeoutSeconds = $deadlineSeconds;
+                $stop = $this->deadline->nextStop();
+            }
         }
 
         $this->forgetOutput();
@@ -479,10 +485,10 @@ class CommandRunner
         if ($timedOut) {
             $lines = ToolOutputExcerpt::lines($this->quotableOutput($command));
 
-            return Result::commandFailure(
+            return WorkStops::mark(Result::commandFailure(
                 'Command timed out after ' . $timeoutSeconds . 's: ' . CommandRedactor::redact($this->command)
                 . ($lines === [] ? '' : "\n" . implode("\n", $lines)),
-            );
+            ), $stop);
         }
 
         if ($stopped) {

@@ -22,6 +22,8 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Models\ResultSubtype;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
@@ -1297,6 +1299,44 @@ final class MediaInfoServiceBehaviorTest extends TestCase
             case 'missing stored general': $this->fetchResult = Result::successWithObject(new MediaInfoRecord());
                 break;
         }
+    }
+
+    /**
+     * A read a task's time limit ended says nothing about the file, so it is not read again and leaves
+     * no verdict, and its failure still names the limit to the task.
+     */
+    public function testAReadATimeLimitEndedLeavesNoVerdict(): void
+    {
+        $stopped = Result::commandFailure('Not started, because the time limit per run passed')->withFailureReason(RunStop::TimeLimit);
+        $this->timedOut = true;
+        $this->commandResult = $stopped;
+
+        $read = $this->service()->bringStoredUpToDate(42, $this->path);
+        $inMemory = $this->service()->getMediaInfoForPathInMemory($this->path);
+        $this->cached = Result::successWithObject(new MediaInfoGeneral(mediaFileId: 42, format: 'Matroska', parseSpeed: MediaInfoParseSpeed::Fast));
+        $detailed = $this->service()->readDetailed(42, $this->path);
+
+        self::assertSame([RunStop::TimeLimit, RunStop::TimeLimit, RunStop::TimeLimit], [WorkStops::in($read), WorkStops::in($inMemory), WorkStops::in($detailed)]);
+        self::assertSame([3, [], []], [$this->commandCalls, $this->writes, $this->markedUnreadable]);
+    }
+
+    /** The same holds for ffprobe, which reads a file MediaInfo found nothing in. */
+    #[DataProvider('emptyAnswers')]
+    public function testAnFfprobeReadATimeLimitEndedLeavesNoVerdict(string $case): void
+    {
+        $this->configureUnreadable($case);
+        $this->fallbackResult = Result::commandFailure('ffprobe did not start')->withFailureReason(RunStop::TimeLimit);
+
+        $read = $this->service()->bringStoredUpToDate(42, $this->path);
+
+        self::assertSame([RunStop::TimeLimit, 1, []], [WorkStops::in($read), $this->fallbackCalls, $this->writes]);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function emptyAnswers(): iterable
+    {
+        yield 'no media section' => ['no media'];
+        yield 'a null media section' => ['null media'];
     }
 
     /**

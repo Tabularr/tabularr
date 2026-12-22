@@ -27,6 +27,12 @@ final readonly class CalibrationOptions
         public string $seed,
     ) {}
 
+    /** The scope a person typed, as a run reads it, which is in lower case and without the spaces around it. */
+    public static function scopeOf(string $typed): string
+    {
+        return strtolower(trim($typed));
+    }
+
     /** The library path id a `path:N` scope names, or null for another scope. */
     public function libraryPathId(): ?int
     {

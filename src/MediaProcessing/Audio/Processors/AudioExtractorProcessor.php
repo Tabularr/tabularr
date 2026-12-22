@@ -177,7 +177,7 @@ class AudioExtractorProcessor
     {
         $probeResult = $this->ffprobeClient->audioStreams($source)->log($this->resultHandler, __METHOD__);
         if ($probeResult->isFailure()) {
-            return Result::commandFailure('Could not retrieve audio streams for FFmpeg mapping: ' . $probeResult->getMessage());
+            return Result::commandFailure('Could not retrieve audio streams for FFmpeg mapping: ' . $probeResult->getMessage())->withCause($probeResult);
         }
         $streams = $probeResult->getValue();
 
