@@ -639,7 +639,10 @@ class MediaServerNotifier
                 continue;
             }
             $isComplete = $isComplete && $built->serverAnswered;
-            $requests = $built->atRunEnd;
+            // The library scans of folders go first and the requests of the run's end after them,
+            // because a metadata refresh of a moved title waits until Plex lists the title at its new
+            // folder, which Plex does only once it has been sent the library scan of that folder.
+            $requests = [];
             foreach ($built->now as $key => $send) {
                 $whole = is_string($key) ? ($built->coveredBy[$key] ?? null) : null;
                 if ($whole !== null && count($folders[$server] ?? []) >= SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP) {
@@ -654,6 +657,7 @@ class MediaServerNotifier
                 }
                 $requests[$key] = $send;
             }
+            $requests += $built->atRunEnd;
             foreach ($requests as $key => $send) {
                 $requestKey = RemovalLedgerContents::requestKey($connection->id, (string) $key);
                 if (!isset($contents->sent[$requestKey])) {

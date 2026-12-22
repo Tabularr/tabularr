@@ -3229,10 +3229,12 @@ final class MediaServerNotifierTest extends TestCase
             [$runner, $plex] = $this->notifier([$connection], folderTimes: $times, items: ['C:/media/TV/Old' => ['41']]);
             $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
             $calls = [];
-            $plex->method('getMetadata')->willReturnCallback(static function (string $baseUrl, string $token, int $ratingKey) use (&$calls): Result {
+            // Plex lists the title at its new folder only once it was sent the library scan of that folder.
+            $plex->method('getMetadata')->willReturnCallback(static function (string $baseUrl, string $token, int $ratingKey) use (&$calls, $sent): Result {
                 $calls[] = 'read ' . $ratingKey;
+                $folder = in_array(['7', '/srv/media/TV/New'], $sent->getArrayCopy(), true) ? 'New' : 'Old';
 
-                return Result::successWithArray(['type' => 'movie', 'Media' => [['Part' => [['file' => '/srv/media/TV/New/a.mkv']]]]]);
+                return Result::successWithArray(['type' => 'movie', 'Media' => [['Part' => [['file' => '/srv/media/TV/' . $folder . '/a.mkv']]]]]);
             });
             $plex->method('refreshItem')->willReturnCallback(static function (string $baseUrl, string $token, string $ratingKey) use (&$calls): Result {
                 $calls[] = 'refresh ' . $ratingKey;
