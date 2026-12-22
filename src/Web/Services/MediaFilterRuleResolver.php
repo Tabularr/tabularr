@@ -882,12 +882,7 @@ class MediaFilterRuleResolver
         }
 
         if ($unresolved !== []) {
-            $this->logger->notice(sprintf(
-                '%s filter has unresolved %s: %s — these will match no rows.',
-                LogText::name($fieldLabel),
-                CountFormatter::noun(count($unresolved), 'name', 'names'),
-                implode(', ', $unresolved),
-            ), LogCategory::forClass(self::class));
+            $this->logger->notice(self::unresolvedLine($fieldLabel, $unresolved), LogCategory::forClass(self::class));
         }
 
         $rule['values'] = $names;
@@ -896,5 +891,20 @@ class MediaFilterRuleResolver
             'connection_ids_by_type' => $connectionIdsForTypes,
             'unresolved'             => $unresolved,
         ];
+    }
+
+    /**
+     * The notice of the names a filter holds that resolve to nothing, which match no rows.
+     *
+     * @param list<string> $unresolved
+     */
+    private static function unresolvedLine(string $field, array $unresolved): string
+    {
+        return sprintf(
+            '%s filter has unresolved %s: %s — these will match no rows.',
+            LogText::name($field),
+            CountFormatter::noun(count($unresolved), 'name', 'names'),
+            implode(', ', $unresolved),
+        );
     }
 }

@@ -139,7 +139,7 @@ final class FaintCutDetector
 
         return Result::successWithObject(
             new FaintCuts($blacks, $scenes, $silentBlacks),
-            sprintf('Found %s, %d of them during a silence or in a file with no sound, and %s during a silence.', CountFormatter::withNoun(count($blacks), 'nearly black screen', 'nearly black screens'), count($silentBlacks), CountFormatter::withNoun(count($scenes), 'scene change', 'scene changes')),
+            self::foundLine(count($blacks), count($silentBlacks), count($scenes)),
             LogLevel::Debug,
         );
     }
@@ -159,5 +159,11 @@ final class FaintCutDetector
         }
 
         return false;
+    }
+
+    /** The line of the nearly black screens and scene changes found, and how many of each meet a silence. */
+    private static function foundLine(int $blacks, int $silentBlacks, int $scenes): string
+    {
+        return sprintf('Found %s, %d of them during a silence or in a file with no sound, and %s during a silence.', CountFormatter::withNoun($blacks, 'nearly black screen', 'nearly black screens'), $silentBlacks, CountFormatter::withNoun($scenes, 'scene change', 'scene changes'));
     }
 }

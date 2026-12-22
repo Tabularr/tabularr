@@ -96,12 +96,7 @@ class MediaManagerOwedReads
             ), LogCategory::forClass(self::class));
         }
         if ($settlement->dropped !== []) {
-            $this->logger->info(sprintf(
-                NameMark::fromStars('Read %s %d times without their media manager listing every file, so they are no longer read on each scan. A change their media manager reports, or *Scan & Update*, reads them again: %s.'),
-                CountFormatter::withNoun(count($settlement->dropped), 'title', 'titles'),
-                MediaManagerOwedReadRepository::readLimit(),
-                implode(', ', $settlement->dropped),
-            ), LogCategory::forClass(self::class));
+            $this->logger->info(self::droppedLine(count($settlement->dropped), MediaManagerOwedReadRepository::readLimit(), implode(', ', $settlement->dropped)), LogCategory::forClass(self::class));
         }
     }
 
@@ -127,5 +122,16 @@ class MediaManagerOwedReads
         if ($titlePaths !== []) {
             $this->repository->drop($titlePaths)->log($this->resultHandler, __METHOD__);
         }
+    }
+
+    /** The line of the titles read too often without their media manager listing every file, which no scan reads again. */
+    private static function droppedLine(int $titles, int $reads, string $named): string
+    {
+        return sprintf(
+            NameMark::fromStars('Read %s %d times without their media manager listing every file, so they are no longer read on each scan. A change their media manager reports, or *Scan & Update*, reads them again: %s.'),
+            CountFormatter::withNoun($titles, 'title', 'titles'),
+            $reads,
+            $named,
+        );
     }
 }

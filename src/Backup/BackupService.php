@@ -430,7 +430,7 @@ class BackupService
         }
 
         $this->logger->debug(
-            'Dropped ' . CountFormatter::withNoun(count($ids), 'backup row', 'backup rows') . ' superseded by the compressed archive they name.',
+            self::droppedRowsLine(count($ids)),
             LogCategory::forClass(self::class),
         );
     }
@@ -2332,4 +2332,9 @@ class BackupService
         return $path;
     }
 
+    /** The line that counts the backup rows a compressed archive replaced. */
+    private static function droppedRowsLine(int $rows): string
+    {
+        return 'Dropped ' . CountFormatter::withNoun($rows, 'backup row', 'backup rows') . ' superseded by the compressed archive they name.';
+    }
 }

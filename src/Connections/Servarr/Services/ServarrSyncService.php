@@ -679,10 +679,7 @@ class ServarrSyncService implements MediaManagerScanSync
             ), LogCategory::forClass(self::class));
         }
         if ($deferred > 0) {
-            $this->logger->verbose(sprintf(
-                'Deferred %s to wave 2 — their media info is still being read this scan.',
-                CountFormatter::withNoun($deferred, 'title', 'titles'),
-            ), LogCategory::forClass(self::class));
+            $this->logger->verbose(self::deferredLine($deferred), LogCategory::forClass(self::class));
         }
         $this->logger->verbose('Titles to process: ' . $pass->total, LogCategory::forClass(self::class));
 
@@ -830,10 +827,7 @@ class ServarrSyncService implements MediaManagerScanSync
         }
         $unplaced = count($stats->getUnplacedTitleIds());
         if ($unplaced > 0) {
-            $this->logger->verbose(sprintf(
-                'Left %s with no Lidarr artist and no probe answer unrecorded, so a later pass looks for them again.',
-                CountFormatter::withNoun($unplaced, 'album title', 'album titles'),
-            ), LogCategory::forClass(self::class));
+            $this->logger->verbose(self::unplacedLine($unplaced), LogCategory::forClass(self::class));
         }
     }
 
@@ -1290,5 +1284,20 @@ class ServarrSyncService implements MediaManagerScanSync
                 CountFormatter::format($count),
             ), LogCategory::forClass(self::class));
         }
+    }
+
+    /** The line of the titles left for wave 2, because their media info is still being read. */
+    private static function deferredLine(int $titles): string
+    {
+        return sprintf('Deferred %s to wave 2 — their media info is still being read this scan.', CountFormatter::withNoun($titles, 'title', 'titles'));
+    }
+
+    /** The line of the album titles no Lidarr artist or probe placed, which a later pass looks for. */
+    private static function unplacedLine(int $titles): string
+    {
+        return sprintf(
+            'Left %s with no Lidarr artist and no probe answer unrecorded, so a later pass looks for them again.',
+            CountFormatter::withNoun($titles, 'album title', 'album titles'),
+        );
     }
 }

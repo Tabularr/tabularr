@@ -1212,12 +1212,7 @@ class MetadataProviderTitleSync
         }
         $settled = $this->owed->fail($context->connectionId, $titleIds)->log($this->resultHandler, __METHOD__);
         if ($settled->isSuccess() && $settled->getValue() > 0) {
-            $this->logger->info(sprintf(
-                NameMark::fromStars('%s answered %s with a failure %d times, so they are no longer owed. *Scan & Update* asks for them again.'),
-                LogText::name($context->connection->name),
-                CountFormatter::withNoun($settled->getValue(), 'title', 'titles'),
-                SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT,
-            ), LogCategory::forClass(self::class));
+            $this->logger->info(self::settledLine($context->connection->name, $settled->getValue()), LogCategory::forClass(self::class));
         }
     }
 
@@ -1582,5 +1577,16 @@ class MetadataProviderTitleSync
         }
 
         return TitleName::distinct($names, $title->title);
+    }
+
+    /** The line of the titles a provider failed too often, which are no longer owed a fetch. */
+    private static function settledLine(string $connection, int $titles): string
+    {
+        return sprintf(
+            NameMark::fromStars('%s answered %s with a failure %d times, so they are no longer owed. *Scan & Update* asks for them again.'),
+            LogText::name($connection),
+            CountFormatter::withNoun($titles, 'title', 'titles'),
+            SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT,
+        );
     }
 }

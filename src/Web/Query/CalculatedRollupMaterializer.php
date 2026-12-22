@@ -147,14 +147,7 @@ class CalculatedRollupMaterializer
         }
 
         $state->useMaterializedCalcRollups = true;
-        $this->logger->debug(sprintf(
-            'Materialized %s (%s), %s of them found stored, %s after waiting for another worker, in %.1fms.',
-            CountFormatter::withNoun(count($this->materializedKeys), 'rollup', 'rollups'),
-            implode(', ', $this->materializedKeys),
-            CountFormatter::format($reused + $waited),
-            CountFormatter::format($waited),
-            ($this->monotonicClock->now() - $startedAt) * 1000,
-        ), LogCategory::forClass(self::class));
+        $this->logger->debug(self::materializedLine($this->materializedKeys, $reused + $waited, $waited, ($this->monotonicClock->now() - $startedAt) * 1000), LogCategory::forClass(self::class));
 
         return true;
     }
@@ -364,5 +357,22 @@ class CalculatedRollupMaterializer
         $value = $row->isSuccess() ? $row->getValue() : null;
 
         return $value === null ? null : ['type' => RowCast::string($value['type'] ?? null), 'sql' => RowCast::string($value['sql'] ?? null)];
+    }
+
+    /**
+     * The line of the rollups materialized, how many were found stored, and how many after a wait.
+     *
+     * @param list<string> $keys
+     */
+    private static function materializedLine(array $keys, int $stored, int $waited, float $milliseconds): string
+    {
+        return sprintf(
+            'Materialized %s (%s), %s of them found stored, %s after waiting for another worker, in %.1fms.',
+            CountFormatter::withNoun(count($keys), 'rollup', 'rollups'),
+            implode(', ', $keys),
+            CountFormatter::format($stored),
+            CountFormatter::format($waited),
+            $milliseconds,
+        );
     }
 }

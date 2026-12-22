@@ -931,12 +931,7 @@ final class MediaServerSyncPipeline
             }
         }
         if ($notLocated > 0 && $stats->getPagesFailed() === 0 && !$stats->stoppedEarly()) {
-            $this->logger->info(sprintf(
-                '%s: %s %s not located at their folders, so no library was read.',
-                $connection->id,
-                CountFormatter::withNoun($notLocated, 'title', 'titles'),
-                $notLocated === 1 ? 'was' : 'were',
-            ), LogCategory::forClass(self::class));
+            $this->logger->info(self::notLocatedLine((string) $connection->id, $notLocated), LogCategory::forClass(self::class));
         }
         return $stats;
     }
@@ -1350,14 +1345,7 @@ final class MediaServerSyncPipeline
             $stats->placeFailedPages($stats->getPagesFailed() - $pagesFailedBefore, self::localFolders($library->locations, $run->pathMapper));
             $unplaced = $stats->getEntriesUnplaced() - $unplacedBefore;
             if ($unplaced > 0) {
-                $this->logger->info(sprintf(
-                    '%s library "%s": %s %s a number no file of theirs holds, so they carry no %s data.',
-                    LogText::name($connection->name),
-                    LogText::name($library->label),
-                    CountFormatter::withNoun($unplaced, 'episode or track', 'episodes and tracks'),
-                    $unplaced === 1 ? 'names' : 'name',
-                    LogText::name($service->label()),
-                ), LogCategory::forClass(self::class));
+                $this->logger->info(self::unplacedLine($connection->name, $library->label, $unplaced, $service->label()), LogCategory::forClass(self::class));
             }
             // A check of each show that read every show it had to stores the library's stamps
             // and keeps the time of the last full walk, see MediaServerLibraryWalk::checked().
@@ -2182,5 +2170,29 @@ final class MediaServerSyncPipeline
         $read = $this->libraryPathCache->getAll()->log($this->resultHandler, $origin);
 
         return $read->isFailure() ? null : MediaServerPathPolicy::fromLibraryPathRows($read->getValue());
+    }
+
+    /** The line of the titles a server read did not find at their folders, so it read no library. */
+    private static function notLocatedLine(string $connection, int $titles): string
+    {
+        return sprintf(
+            '%s: %s %s not located at their folders, so no library was read.',
+            $connection,
+            CountFormatter::withNoun($titles, 'title', 'titles'),
+            $titles === 1 ? 'was' : 'were',
+        );
+    }
+
+    /** The line of the episodes and tracks of a library that name a number no file of theirs holds. */
+    private static function unplacedLine(string $connection, string $library, int $unplaced, string $service): string
+    {
+        return sprintf(
+            '%s library "%s": %s %s a number no file of theirs holds, so they carry no %s data.',
+            LogText::name($connection),
+            LogText::name($library),
+            CountFormatter::withNoun($unplaced, 'episode or track', 'episodes and tracks'),
+            $unplaced === 1 ? 'names' : 'name',
+            LogText::name($service),
+        );
     }
 }

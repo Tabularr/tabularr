@@ -102,11 +102,7 @@ final class ServarrSyncWrites
             return;
         }
 
-        $this->logger->warning(sprintf(
-            'Incomplete sync for %s under %s. A Servarr fetch failed, so their satellite data may be missing rows. Freshness stamps are withdrawn. The next quick sync retries them.',
-            CountFormatter::withNoun(count($mediaTitleIds), 'title', 'titles'),
-            LogText::name($scopeLabel),
-        ), LogCategory::forClass(ServarrSyncService::class));
+        $this->logger->warning(self::incompleteLine(count($mediaTitleIds), $scopeLabel), LogCategory::forClass(ServarrSyncService::class));
     }
 
     /**
@@ -245,5 +241,15 @@ final class ServarrSyncWrites
         $this->resultHandler->log($held, __METHOD__);
 
         return $held->isSuccess() && $held->getValue() === true;
+    }
+
+    /** The warning of the titles a failed Servarr fetch left with satellite data that may miss rows. */
+    private static function incompleteLine(int $titles, string $scopeLabel): string
+    {
+        return sprintf(
+            'Incomplete sync for %s under %s. A Servarr fetch failed, so their satellite data may be missing rows. Freshness stamps are withdrawn. The next quick sync retries them.',
+            CountFormatter::withNoun($titles, 'title', 'titles'),
+            LogText::name($scopeLabel),
+        );
     }
 }

@@ -125,7 +125,7 @@ final class CompanionItemReclaimer
         }
 
         $moved > 0
-            ? $this->logger->info('Gave ' . CountFormatter::withNoun($moved, 'side file', 'side files') . ' the video, the episode, or the extra they name.', LogCategory::forClass(self::class))
+            ? $this->logger->info(self::reclaimedLine($moved), LogCategory::forClass(self::class))
             : $this->logger->debug('No side file was waiting for its video.', LogCategory::forClass(self::class));
 
         return Result::successWithInt($moved, 'Reclaim complete.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -163,5 +163,11 @@ final class CompanionItemReclaimer
         }
 
         return Result::successWithInt($moved);
+    }
+
+    /** The line of the side files given back to the video, the episode, or the extra they name. */
+    private static function reclaimedLine(int $sideFiles): string
+    {
+        return 'Gave ' . CountFormatter::withNoun($sideFiles, 'side file', 'side files') . ' the video, the episode, or the extra they name.';
     }
 }

@@ -1107,12 +1107,7 @@ class TaskLifecycleService
         foreach ($remaining as $member) {
             @posix_kill($member, 9);
         }
-        $this->logger->debug(sprintf(
-            'terminateProcess: ended %s the worker pid=%d started outside its process group, %s of them with SIGKILL.',
-            CountFormatter::withNoun(count($members), 'process', 'processes'),
-            $sessionId,
-            CountFormatter::format(count($remaining)),
-        ), LogCategory::forClass(self::class));
+        $this->logger->debug(self::endedOutsideLine(count($members), $sessionId, count($remaining)), LogCategory::forClass(self::class));
     }
 
     /**
@@ -1184,5 +1179,16 @@ class TaskLifecycleService
         }
 
         return !ProcessUtils::isAlive($pid);
+    }
+
+    /** The line of the processes a worker started outside its process group that its stop ended. */
+    private static function endedOutsideLine(int $processes, int $sessionId, int $killed): string
+    {
+        return sprintf(
+            'terminateProcess: ended %s the worker pid=%d started outside its process group, %s of them with SIGKILL.',
+            CountFormatter::withNoun($processes, 'process', 'processes'),
+            $sessionId,
+            CountFormatter::format($killed),
+        );
     }
 }

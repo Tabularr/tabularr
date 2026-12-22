@@ -1952,13 +1952,7 @@ class ScanEnrichmentRunner
                 continue;
             }
             MetadataProviderStep::in($this->progress, $phase)?->expectFetches($count['titles'], $count['due'], $count['dueSeries']);
-            $this->logger->verbose(sprintf(
-                '%s owes %s of the %s of its pass, %s of them series.',
-                LogText::name($phase->shortLabel()),
-                CountFormatter::format($count['due']),
-                CountFormatter::withNoun($count['titles'], 'title', 'titles'),
-                CountFormatter::format($count['dueSeries']),
-            ), LogChannel::LIBRARY_SCAN);
+            $this->logger->verbose(self::owesLine($phase->shortLabel(), $count['due'], $count['titles'], $count['dueSeries']), LogChannel::LIBRARY_SCAN);
         }
     }
 
@@ -2055,10 +2049,7 @@ class ScanEnrichmentRunner
         $abandoned = $this->scanOwedMergeRepository->findAbandoned($jobId)->log($this->resultHandler, __METHOD__);
         $this->abandonedOwedMerges = $abandoned->isSuccess() ? $abandoned->getValue() : [];
         if ($this->abandonedOwedMerges !== []) {
-            $this->logger->verbose(sprintf(
-                '%s stopped before their canonical merge; this scan merges the whole library.',
-                CountFormatter::withNoun(count($this->abandonedOwedMerges), 'earlier scan', 'earlier scans'),
-            ), LogChannel::LIBRARY_SCAN);
+            $this->logger->verbose(self::abandonedMergesLine(count($this->abandonedOwedMerges)), LogChannel::LIBRARY_SCAN);
         }
 
         $this->scanOwedMergeRepository->record($jobId)->log($this->resultHandler, __METHOD__);
@@ -2252,11 +2243,7 @@ class ScanEnrichmentRunner
         if ($merged->isFailure()) {
             return;
         }
-        $this->recordEnrichmentShape(sprintf(
-            'Merged %s the connection lanes finished in %s, before media info ended. The final merge covers them again.',
-            CountFormatter::withNoun(count($titleIds), 'title', 'titles'),
-            DurationFormatter::measuredWords($this->monotonicClock->now() - $startedAt),
-        ));
+        $this->recordEnrichmentShape(self::earlyMergeLine(count($titleIds), DurationFormatter::measuredWords($this->monotonicClock->now() - $startedAt)));
         // Published apart from the run's own set, which holds titles media info owes the final merge.
         $this->publishRowUpdates($changedRows, $heldIds);
     }
@@ -3460,5 +3447,33 @@ class ScanEnrichmentRunner
         }
 
         return $statsByConnection;
+    }
+
+    /** The line of the titles a pass owes a fetch, of the titles it counts, and the series among them. */
+    private static function owesLine(string $phase, int $due, int $titles, int $dueSeries): string
+    {
+        return sprintf(
+            '%s owes %s of the %s of its pass, %s of them series.',
+            LogText::name($phase),
+            CountFormatter::format($due),
+            CountFormatter::withNoun($titles, 'title', 'titles'),
+            CountFormatter::format($dueSeries),
+        );
+    }
+
+    /** The line of the earlier scans that stopped before their canonical merge. */
+    private static function abandonedMergesLine(int $scans): string
+    {
+        return sprintf('%s stopped before their canonical merge; this scan merges the whole library.', CountFormatter::withNoun($scans, 'earlier scan', 'earlier scans'));
+    }
+
+    /** The line of the titles merged early, which the final merge covers again. */
+    private static function earlyMergeLine(int $titles, string $took): string
+    {
+        return sprintf(
+            'Merged %s the connection lanes finished in %s, before media info ended. The final merge covers them again.',
+            CountFormatter::withNoun($titles, 'title', 'titles'),
+            $took,
+        );
     }
 }

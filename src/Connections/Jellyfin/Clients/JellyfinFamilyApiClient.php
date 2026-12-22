@@ -1686,7 +1686,7 @@ class JellyfinFamilyApiClient
             }
         }
 
-        return Result::successWithArray($byId, count($byId) . ' of ' . CountFormatter::withNoun(count($ids), 'item', 'items') . ' read with their people.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($byId, self::readWithPeopleLine(count($byId), count($ids)), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1958,5 +1958,11 @@ class JellyfinFamilyApiClient
     private function label(string $url): string
     {
         return $this->names?->nameAt($url, self::LABEL) ?? self::LABEL;
+    }
+
+    /** The line that counts the items read with their people of those asked for. */
+    private static function readWithPeopleLine(int $read, int $asked): string
+    {
+        return $read . ' of ' . CountFormatter::withNoun($asked, 'item', 'items') . ' read with their people.';
     }
 }
