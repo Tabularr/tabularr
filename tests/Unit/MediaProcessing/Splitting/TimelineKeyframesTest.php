@@ -139,6 +139,7 @@ final class TimelineKeyframesTest extends TestCase
         yield 'none for 40 seconds after the one at 20 seconds' => [[0, 250, 500, 1500, 1750, 2000, 2250], 30.0, [$after]];
         yield 'the other end of those 40 seconds' => [[0, 250, 500, 1500, 1750, 2000, 2250], 50.0, [$after]];
         yield 'the last at 80 seconds, and the end of the file at 100' => [range(0, 2000, 250), 90.0, [$after]];
+        yield 'one 14.8 seconds before the place asked about, and none after it for 10' => [[0, 250, 880, 1500, 1750, 2000, 2250], 50.0, [$after]];
         yield 'the first seconds of a file' => [range(0, 2499, 50), 5.0, []];
     }
 
@@ -159,8 +160,12 @@ final class TimelineKeyframesTest extends TestCase
     {
         $file = self::fileWith(range(0, 2499));
         [$packets, $from] = self::read($file, 50.0, 15.0, true);
+        $started = hrtime(true);
+        $places = TimelineKeyframes::places($packets, $from, 65.0, 35.0, 65.0, 50.0);
+        $seconds = (hrtime(true) - $started) / 1e9;
 
-        self::assertSame([[35.0, 64.96, null, null]], TimelineKeyframes::places($packets, $from, 65.0, 35.0, 65.0, 50.0));
+        self::assertSame([[35.0, 64.96, null, null]], $places);
+        self::assertLessThan(0.3, $seconds);
     }
 
     /**

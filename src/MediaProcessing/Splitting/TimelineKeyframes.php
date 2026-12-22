@@ -133,9 +133,8 @@ final readonly class TimelineKeyframes
         $places = [];
         $current = null;
         foreach ($edges as $index => $edge) {
-            $isAsked = $asked !== null && abs($edge - $asked) < 0.0005;
-            $read = $isAsked ? $packets : self::readOfTheRun($edge, $packets, $readFrom, $readTo, $last, $indexed);
-            if ($read === null || ($edge > $last && !$isAsked)) {
+            $read = $asked !== null && abs($edge - $asked) < 0.0005 ? $packets : self::readOfTheRun($edge, $packets, $readFrom, $readTo, $last, $indexed);
+            if ($read === null) {
                 continue;
             }
             $point = ExactCutPoint::inRead($edge, $read, $reach);
