@@ -145,8 +145,13 @@ final class MediaSplitter
         $file = $source->path;
         $durationSeconds = $source->durationSeconds;
         // The anchor path is never written. It reserves a temp name, checks the free space
-        // for a copy of the whole source, and names the segment template.
-        $anchorResult = $this->outputTemps->forSource($file)->log($this->resultHandler, __METHOD__);
+        // for a copy of the whole source, and names the segment template. An exact split writes the
+        // video of one part at a time as pieces beside the parts, so it needs room for its largest
+        // part once more.
+        $exact = $options->exact !== null && $options->exact->refusal === null ? $options->exact : null;
+        $size = FileRead::size($file);
+        $pieces = $exact === null || $size->isFailure() ? 0 : $exact->largestPartBytes($size->getValue());
+        $anchorResult = $this->outputTemps->forSource($file, pieceBytes: $pieces)->log($this->resultHandler, __METHOD__);
         if ($anchorResult->isFailure()) {
             return $anchorResult;
         }
@@ -176,13 +181,17 @@ final class MediaSplitter
         // The segment muxer cuts each part at a keyframe, which a per-part copy with a seek
         // cannot do without losing the frames up to the next keyframe.
         // Timestamp-reset flags and "-map 0" keep the subtitles and every audio track.
+        // A file whose edit list hides its first frames keeps its own times, below zero for those
+        // frames, so FFmpeg writes part 1 an edit list that hides them too, and the cuts and the
+        // segment list are counted from the file's first picture. Moved to start at zero, as every
+        // other file is, the hidden frames showed and each time was later by as long as they last.
         $cmd = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-fflags', '+genpts')
             ->with('-i', $file)
             ->with('-map', '0')
             ->with('-f', 'segment')
             ->with('-reset_timestamps', '1')
-            ->with('-avoid_negative_ts', 'make_zero')
+            ->with('-avoid_negative_ts', $source->hidesFirstFrames ? 'disabled' : 'make_zero')
             ->with('-segment_atclocktime', '1')
             ->with('-segment_times', implode(',', array_map(self::seconds(...), $cuts)))
             ->with('-segment_list', $listPath)
@@ -197,15 +206,15 @@ final class MediaSplitter
         }
         $cmd = $prepared->getValue();
 
-        if ($options->exact !== null && $options->exact->refusal === null) {
-            $exact = $this->cutExactly($source, $options->exact, $prefix, $ext, $episodes, $finalPaths, $options);
-            if ($exact->isSuccess()) {
+        if ($exact !== null) {
+            $cut = $this->cutExactly($source, $exact, $prefix, $ext, $episodes, $finalPaths, $options);
+            if ($cut->isSuccess()) {
                 $this->discardWritten($prefix, $ext, count($episodes));
                 $this->outputTemps->release($anchor);
 
-                return $exact;
+                return $cut;
             }
-            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not cut the file, so each part starts on the first keyframe at or after its cut.') . "\n" . $exact->getMessage());
+            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not cut the file, so each part starts on the first keyframe at or after its cut.') . "\n" . $cut->getMessage());
         }
 
         if ($options->debug) {
@@ -335,7 +344,7 @@ final class MediaSplitter
             if (!self::stillOnDisk($written)) {
                 $this->outputTemps->release($written);
             }
-            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $end - $start), $from === null ? 0.0 : $reencoded[$from]);
+            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $end - $start), $from === null ? $plan->openingSeconds() : $reencoded[$from]);
         }
 
         return Result::successWithArray($segments, 'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . ' at exact cuts.', LogLevel::Debug);

@@ -659,7 +659,7 @@ scan closes the old row as `changed` and inserts a new row, which takes the item
 replaces. A track, a film, and an extra find that item again by their numbers, their
 part, or their key, and so does an episode that is on the episode its name numbers. An episode file that
 Sonarr, Reorder Files, or a person put on another episode stays there too
-(`LiveFileRegistrar::keptByReplacement()`), because an upgrade under the same name is a new version of the
+(`LiveFileRegistrar::staysByName()`), because an upgrade under the same name is a new version of the
 same episode, and Sonarr's next read moves it where Sonarr says otherwise. Two files that swapped their
 whole names are no replacement: the bytes at each path came from the other, so each goes by its new name.
 A copy with the same bytes that is still at its own path is no sign of that, so a file whose time alone
@@ -791,7 +791,7 @@ hold files, and a folder another title holds, because a title's path is unique.
 
 A film kept loose in a movie path has its file as its title path, because a file at title depth
 is a title of its own. When a task renames or moves such a file to a new
-name that is still a title of its own and that no title holds, `LiveFileRegistrar::itemForRelocation()`
+name that is still a title of its own and that no title holds, `LiveFileRegistrar::lineOfMovedFile()`
 calls `MediaItemIdentityResolver::followLooseFile()`, which points the title at the new name
 inside the move's transaction. Without it the old title would be left empty and the next scan
 would make a new title without the old one's links, tags, and choices. Only a title whose path

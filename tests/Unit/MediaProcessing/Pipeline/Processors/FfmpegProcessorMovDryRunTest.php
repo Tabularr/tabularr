@@ -90,7 +90,7 @@ final class FfmpegProcessorMovDryRunTest extends TestCase
             self::createStub(SubtitleContainerAnalyzer::class),
             ToolPaths::offPath(),
             $verifier,
-            streamCopy: new Mp4StreamCopy($chapters, $titles, new Mp4TrackLanguages(new LanguageUtils(), $probe)),
+            streamCopy: new Mp4StreamCopy($chapters, $titles, new Mp4TrackLanguages(new LanguageUtils(), $probe), \Tests\Support\Mp4DolbyVisionFactory::reading()),
         );
         $processor->setIsDryRun(true);
         $processor->setPreserveContainer(true);

@@ -525,6 +525,9 @@ final class SplitMultiEpisodeFileTest extends TestCase
         // A cut on a keyframe that re-encoded nothing goes unsaid.
         $onKeyframe = new \App\MediaProcessing\Splitting\ExactCutPlan([], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1800.0, 1800.0, 0, 1800.0, 0)]);
         self::assertNull($note->invoke(null, $onKeyframe, $exact));
+        // A file whose edit list hides its first frames has its first part re-encoded up to the first keyframe.
+        $opened = new \App\MediaProcessing\Splitting\ExactCutPlan([], [], 0.0, 0.0, $plan->points, null, new \App\MediaProcessing\Splitting\ExactCutPoint(0.0, 3.52, 88, 0.0, 0));
+        self::assertSame(NameMark::of('Exact Cuts') . ' re-encoded 3.5 seconds at the start of the file and 1.2 seconds at 30:00.0.', $note->invoke(null, $opened, $exact));
     }
 
     /** An exact cutter that cuts any file at `$frame`, whose next keyframe is at `$keyframe`. */

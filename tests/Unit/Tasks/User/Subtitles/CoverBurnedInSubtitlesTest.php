@@ -179,7 +179,7 @@ final class CoverBurnedInSubtitlesTest extends TestCase
             public function __construct(private readonly string $directory, private array &$sizes) {}
 
             #[\Override]
-            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
+            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null, int $pieceBytes = 0): Result
             {
                 $this->sizes[] = $outputBytes;
 

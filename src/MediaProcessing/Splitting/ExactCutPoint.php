@@ -96,6 +96,34 @@ final readonly class ExactCutPoint
     }
 
     /**
+     * The byte of the file the part after the cut at `$frame` starts at, or null when the places of the
+     * packets near it do not tell what stands before it. In a file of several tracks they tell only
+     * where another track's bytes stand between the video's packets, because an MP4 can hold each track
+     * whole, one after the other, and a place in its video then says nothing of the sound of a part.
+     *
+     * @param list<array{float, bool}> $packets As {@see at()} takes them.
+     * @param list<array{int, int}|null> $places The byte place and the size of each packet, in the same order.
+     */
+    public static function placeOf(float $frame, array $packets, array $places, int $streamCount): ?int
+    {
+        $place = null;
+        $between = $streamCount === 1;
+        foreach ($packets as $index => [$time]) {
+            $at = $places[$index] ?? null;
+            if ($at === null) {
+                return null;
+            }
+            $before = $index === 0 ? null : $places[$index - 1] ?? null;
+            $between = $between || ($before !== null && $before[0] + $before[1] !== $at[0]);
+            if ($time >= $frame - self::SAME_FRAME && ($place === null || $at[0] < $place)) {
+                $place = $at[0];
+            }
+        }
+
+        return $between ? $place : null;
+    }
+
+    /**
      * Why the packets read near `$cut` allow no exact cut, as the end of a sentence, such as "because
      * no keyframe lies within 15 seconds after the cut at 22:05.4", for a cut {@see at()} answers
      * null for.

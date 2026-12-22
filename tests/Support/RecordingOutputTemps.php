@@ -20,6 +20,9 @@ final class RecordingOutputTemps extends OutputTempPathProvider
     /** @var array<string, string> */
     private array $recorded = [];
 
+    /** @var list<int> The bytes of pieces each path was asked with. */
+    public array $pieceBytes = [];
+
     /**
      * @noinspection PhpMissingParentConstructorInspection
      * Nothing below the ledger is used.
@@ -27,9 +30,10 @@ final class RecordingOutputTemps extends OutputTempPathProvider
     public function __construct(private readonly string $directory) {}
 
     #[\Override]
-    public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
+    public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null, int $pieceBytes = 0): Result
     {
         $this->issued++;
+        $this->pieceBytes[] = $pieceBytes;
         $path = $this->directory . '/' . pathinfo($sourcePath, PATHINFO_FILENAME) . '.' . $this->issued . '.' . ltrim($extension ?? pathinfo($sourcePath, PATHINFO_EXTENSION), '.');
         $this->recorded[$path] = $sourcePath;
 
@@ -52,5 +56,18 @@ final class RecordingOutputTemps extends OutputTempPathProvider
     public function recordedFor(): array
     {
         return $this->recorded;
+    }
+
+    /** @param non-empty-list<string> $sourcePaths */
+    #[\Override]
+    public function forSources(array $sourcePaths, string $extension, int $pieceBytes = 0): Result
+    {
+        return $this->forSource($sourcePaths[0], $extension, pieceBytes: $pieceBytes);
+    }
+
+    #[\Override]
+    public function heldPathFor(string $tempPath, string $sourcePath): string
+    {
+        return dirname($tempPath) . '/held.' . pathinfo($tempPath, PATHINFO_EXTENSION);
     }
 }

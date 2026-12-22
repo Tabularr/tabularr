@@ -2294,7 +2294,7 @@
         },
         "cf3a9da4": {
             "label": "Set Languages of Undetermined Audio Tracks",
-            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, or the language it speaks when the speech language model from Settings → Media Tools hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
+            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, or the language it speaks when the speech language model from Settings → Media Tools hears it, in MKV, MP4, M4V, and MOV files. Every other undetermined track is listed with why it was left.",
             "icon": "fa-earth-europe"
         },
         "cff71ed8": {
