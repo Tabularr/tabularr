@@ -1811,6 +1811,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Settings — A long task name in a setting's description no longer covers the control beside it.**
+  In a window about 960 pixels wide, with *Show Advanced* on, the name Set Languages of Undetermined
+  Audio Tracks on Settings → Media Tools ran over the line that says no file is at the tool's path.
+  A name wider than its column now continues on a second line.
 - **Tasks — A file the time limit stopped is left for the next run, not failed.** When a run's
   *Time Limit Per Run* passed while a file was in work, such as a checksum read of a large file, the
   file was marked failed with "Stopped after 8 seconds, the time limit per run." and logged as an
