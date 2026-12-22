@@ -248,7 +248,7 @@ class FfprobeClient
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the first packet of: ' . LogText::path($path));
+            return Result::commandFailure('ffprobe could not read the first packet of: ' . LogText::path($path))->withCause($execResult);
         }
         /** @var array{streams?: array<int, array<string, mixed>>, packets?: array<int, array<string, mixed>>}|null $decoded */
         $decoded = Json::decodeValue($stdout, $jsonError);
