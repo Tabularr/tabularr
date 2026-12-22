@@ -360,7 +360,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                             </span>
                         </div>
                         <?php if ($output['cuesNote'] !== ''): ?>
-                            <p class="sf-noteline sf-out-note"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <span><?= ViewEscape::name($output['name']) ?>: <?= ViewEscape::escape($output['cuesNote']) ?></span></p>
+                            <p class="sf-noteline sf-out-note"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <span><?= ViewEscape::name($output['name']) ?>: <?= OptionName::marked($output['cuesNote']) ?></span></p>
                         <?php endif; ?>
                         <?php // A part's own subtitle pieces follow it, each by the name the part's folder gives it.?>
                         <?php foreach ($output['subtitles'] as $subtitle): ?>
@@ -403,7 +403,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                             </span>
                         </div>
                         <?php if ($control['cuesNote'] !== ''): ?>
-                            <p class="sf-noteline sf-out-note"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <span><?= ViewEscape::name($control['name']) ?>: <?= ViewEscape::escape($control['cuesNote']) ?></span></p>
+                            <p class="sf-noteline sf-out-note"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <span><?= ViewEscape::name($control['name']) ?>: <?= OptionName::marked($control['cuesNote']) ?></span></p>
                         <?php endif; ?>
                     <?php endforeach; ?>
                     <?php foreach ($row['subtitlesTrashedWhole'] as $trashedName): ?>
