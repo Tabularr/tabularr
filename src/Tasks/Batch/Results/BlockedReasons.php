@@ -62,7 +62,7 @@ final class BlockedReasons
         '{file} changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again' => 'Changed after its preview',
         'No Plex library holds the series or its folder' => 'No Plex library holds the series',
         'Tabularr does not know the quality profile of this title, so it has to be added in {manager} by hand' => 'No media manager held this title',
-        'An MP4 cannot hold this edit, because it needs a *Default* {kind} track. Turn on *Convert Unsupported Videos to MKV* to edit it' => 'Track edits skip this file because MP4 requires a Default {kind} track. Convert to MKV first',
+        'An MP4 cannot hold this edit, because it needs a *Default* {kind} track. Turn on *Convert Unsupported Videos to MKV* to edit it' => 'Track edits skip this file because MP4 requires a *Default* {kind} track. *Convert to MKV* first',
     ];
 
     /**

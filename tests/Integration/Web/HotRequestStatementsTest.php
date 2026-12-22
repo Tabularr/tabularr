@@ -109,19 +109,22 @@ final class HotRequestStatementsTest extends TestCase
      * The Folder view reads the files of each folder its block lists with one statement, prepared
      * once and run again for each folder, so its first block, which lists a hundred folders of one
      * file each, runs that statement a hundred times, and both of its budgets hold those runs.
+     * A page of folders that shows the Year or the Release Date reads the order of the providers once
+     * before that statement, so the statement holds only that order. It is one statement more for the
+     * page, in place of a read of the settings in each of its folders' runs.
      *
      * @var array<string, array{steady: int, secondWorker: int}>
      */
     private const array BUDGETS = [
         'media page' => ['steady' => 66, 'secondWorker' => 100],
         'media page in folder view' => ['steady' => 185, 'secondWorker' => 195],
-        'folder view block' => ['steady' => 120, 'secondWorker' => 120],
+        'folder view block' => ['steady' => 121, 'secondWorker' => 121],
         'flat view block' => ['steady' => 18, 'secondWorker' => 19],
         'top bar alerts' => ['steady' => 22, 'secondWorker' => 22],
         'top bar health' => ['steady' => 34, 'secondWorker' => 34],
         'metadata matches' => ['steady' => 52, 'secondWorker' => 54],
         'metadata matches menu' => ['steady' => 23, 'secondWorker' => 23],
-        'title page' => ['steady' => 86, 'secondWorker' => 90],
+        'title page' => ['steady' => 86, 'secondWorker' => 91],
         'media panel' => ['steady' => 31, 'secondWorker' => 41],
         'search' => ['steady' => 14, 'secondWorker' => 17],
     ];
