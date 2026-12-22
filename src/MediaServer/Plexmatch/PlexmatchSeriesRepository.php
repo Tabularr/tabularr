@@ -270,6 +270,7 @@ class PlexmatchSeriesRepository
      */
     public function files(PlexmatchSeries $series): Result
     {
+        /* sql-identifier: listsFile() is literal SQL over a column of this statement */
         $rows = $this->runner->fetchAll(
             "SELECT mf.file_path, mf.file_extension, mei.media_entry_id, mv.number AS season, me.number, " . MediaManagerWinningRow::listsFile('mf.id') . " AS listed
                FROM media_items mi

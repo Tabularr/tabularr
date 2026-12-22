@@ -99,8 +99,8 @@ final class RunInfoRecordNames
                 RecordKind::MediaFile   => $this->files($items),
                 RecordKind::SeriesOrder => $this->seriesOrders($items, Cast::toUniquePositiveIntList($options[SetEpisodeOrderSystemTask::OPTION_CONNECTION] ?? null)[0] ?? 0),
                 RecordKind::TrashCopy   => $this->trashCopies($items),
-                RecordKind::CalibrationRun => array_map(static fn(string $item): string => ctype_digit($item) && (int) $item > 0 ? 'Run #' . $item : $item, $items),
-                RecordKind::Upgrades, RecordKind::TrashRows => null,
+                // A calibration run, the one kind left, because the lists are counted above.
+                default                 => array_map(static fn(string $item): string => ctype_digit($item) && (int) $item > 0 ? 'Run #' . $item : $item, $items),
             };
             if ($named !== null) {
                 $names[$key] = $named;
