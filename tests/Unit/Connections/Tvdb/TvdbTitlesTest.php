@@ -109,6 +109,7 @@ final class TvdbTitlesTest extends TestCase
 
         $result = $this->titles(new ScriptedHttpClient($answers))->changedIds($this->connection(), MediaKind::Movie, $day, new MetadataProviderPass());
 
+        self::assertTrue($result->isFailure());
         self::assertSame(MetadataProviderFailure::FeedDayUnlisted, $result->getFailureReason());
         self::assertSame('TVDB lists more than 200 pages of movies updates on ' . gmdate('M j, Y', $start) . '.', $result->getMessage());
     }
