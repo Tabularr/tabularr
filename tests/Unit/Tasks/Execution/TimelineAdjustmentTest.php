@@ -294,7 +294,10 @@ final class TimelineAdjustmentTest extends TestCase
         ], 4, '2026-12-01 10:00:00', FileReport::summary('Joined 3 parts')->withAdjustment(self::JOIN_ADJUSTMENT));
     }
 
-    /** @param array<string, mixed> $skipTimeline */
+    /**
+     * @param array<string, mixed> $skipTimeline
+     * @param array<string, mixed> $jobOptions The options of the run that staged or skipped the file.
+     */
     private function adjustment(?StagedOutput $row, array $skipTimeline = [], bool $waiting = false, bool $latestSkipped = false, int $latestJob = 9, array $jobOptions = [], ?\App\MediaProcessing\Splitting\ExactCutter $exactCutter = null, ?FfprobeClient $ffprobe = null): TimelineAdjustment
     {
         $staged = self::createStub(StagedOutputRepository::class);

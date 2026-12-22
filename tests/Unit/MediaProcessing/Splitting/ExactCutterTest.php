@@ -61,7 +61,7 @@ final class ExactCutterTest extends TestCase
         self::assertContains("noise=drop='lt(pts*tb\\,62.420500)',setts=pts=PTS+10/TB:dts=DTS+10/TB", $copy);
         $head = $this->command('-head.ts');
         // The file starts at 0, so the seek is the frame's own time, less half a thousandth.
-        self::assertSame(['-ss', '60.220500', '-i'], array_slice($head, array_search('-ss', $head, true), 3));
+        self::assertSame(['-ss', '60.220500', '-i'], array_slice($head, (int) array_search('-ss', $head, true), 3));
         self::assertNotContains('-seek_timestamp', $head);
         self::assertContains("select='gte(t\\,60.220500)'", $head);
         self::assertSame('55', $head[array_search('-frames:v', $head, true) + 1]);
@@ -78,10 +78,10 @@ final class ExactCutterTest extends TestCase
         $this->firstPacket = '62.880000,';
         $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.08, 0.08, [new ExactCutPoint(50.72, 52.8, 52, 50.6, 3)]);
         $dir = $this->createTemporaryDirectory('exact-cutter');
-        $this->cutter()->writeVideo('/media/joined.mkv', $plan, 0, null, $dir . '/part.mkv.tabularr-part', static function (): void {});
+        self::assertTrue($this->cutter()->writeVideo('/media/joined.mkv', $plan, 0, null, $dir . '/part.mkv.tabularr-part', static function (): void {})->isSuccess());
 
         $head = $this->command('-head.ts');
-        self::assertSame(['-ss', '50.719500', '-i'], array_slice($head, array_search('-ss', $head, true), 3));
+        self::assertSame(['-ss', '50.719500', '-i'], array_slice($head, (int) array_search('-ss', $head, true), 3));
         self::assertContains("select='gte(t\\,50.799500)'", $head);
     }
 
@@ -104,7 +104,7 @@ final class ExactCutterTest extends TestCase
     {
         $this->firstPacket = '72.400000,';
         $dir = $this->createTemporaryDirectory('exact-cutter');
-        $this->cutter()->writeVideo('/media/Show.mp4', $this->plan(), 0, null, $dir . '/part.mp4.tabularr-part', static function (): void {});
+        self::assertTrue($this->cutter()->writeVideo('/media/Show.mp4', $this->plan(), 0, null, $dir . '/part.mp4.tabularr-part', static function (): void {})->isSuccess());
 
         self::assertContains('setts=pts=PTS-STARTPTS+70.200000/TB:dts=DTS-STARTPTS+70.200000/TB', $this->command('-head.ts'));
     }

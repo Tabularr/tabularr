@@ -460,29 +460,37 @@ final class SplitMultiEpisodeFileTest extends TestCase
      */
     public function testACutIsSentWhereItIsWithExactCutsAndAtTheNearestKeyframeWithout(): void
     {
-        $sent = function (array $options, \App\MediaProcessing\Splitting\ExactCutter $cutter): string {
-            $folder = $this->createTemporaryDirectory('split-exact');
-            $file = $folder . '/Show S01E01-E02 Both Titles.mkv';
-            file_put_contents($file, 'video');
-            $argv = [];
-            $runner = self::createStub(CommandRunner::class);
-            $runner->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$argv): Result {
-                $argv[] = $command->argv();
 
-                return Result::commandFailure('stand-in ffmpeg');
-            });
-            $runner->method('output')->willReturn('');
-            $probe = \Tests\Support\FfprobeChaptersFactory::withKeyframes([], [1790.0, 1797.52, 1805.0]);
-            $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: false, ffmpeg: $runner, options: $options, ffprobe: $probe, splitRunner: $runner, exactCutter: $cutter)
-                ->processItem(new TaskRunFile($file));
-            $segments = array_values(array_filter($argv, static fn(array $args): bool => in_array('-segment_times', $args, true)));
+        self::assertSame('1800', $this->sentCut([], self::exactCutterAt(1800.0, 1805.0)));
+        self::assertSame('1797.519', $this->sentCut(['exact_cuts' => false], self::exactCutterAt(1800.0, 1805.0)));
+        self::assertSame('1797.519', $this->sentCut([], \Tests\Support\ExactCutterFactory::refusing('because the video of this file is interlaced, which Exact Cuts does not re-encode')));
+    }
 
-            return $segments === [] ? '' : $segments[0][(int) array_search('-segment_times', $segments[0], true) + 1];
-        };
+    /**
+     * The time the split sends FFmpeg for the cut of a file whose keyframes are at 1790, 1797.52, and 1805.
+     *
+     * @param array<string, mixed> $options
+     */
+    private function sentCut(array $options, \App\MediaProcessing\Splitting\ExactCutter $cutter): string
+    {
+        $folder = $this->createTemporaryDirectory('split-exact');
+        $file = $folder . '/Show S01E01-E02 Both Titles.mkv';
+        file_put_contents($file, 'video');
+        $argv = [];
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$argv): Result {
+            $argv[] = $command->argv();
 
-        self::assertSame('1800', $sent([], self::exactCutterAt(1800.0, 1805.0)));
-        self::assertSame('1797.519', $sent(['exact_cuts' => false], self::exactCutterAt(1800.0, 1805.0)));
-        self::assertSame('1797.519', $sent([], \Tests\Support\ExactCutterFactory::refusing('because the video of this file is interlaced, which Exact Cuts does not re-encode')));
+            return Result::commandFailure('stand-in ffmpeg');
+        });
+        $runner->method('output')->willReturn('');
+        $probe = \Tests\Support\FfprobeChaptersFactory::withKeyframes([], [1790.0, 1797.52, 1805.0]);
+        $result = $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: false, ffmpeg: $runner, options: $options, ffprobe: $probe, splitRunner: $runner, exactCutter: $cutter)
+            ->processItem(new TaskRunFile($file));
+        self::assertFalse($result->isSuccess(), 'The stand-in FFmpeg writes no parts, so the split fails after it ran.');
+        $segments = array_values(array_filter($argv, static fn(array $args): bool => in_array('-segment_times', $args, true)));
+
+        return $segments === [] ? '' : $segments[0][(int) array_search('-segment_times', $segments[0], true) + 1];
     }
 
     /** A dry run says how many seconds Exact Cuts would re-encode at each cut, and a file it does not cut says why. */
