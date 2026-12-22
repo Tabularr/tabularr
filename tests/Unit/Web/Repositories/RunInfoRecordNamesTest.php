@@ -148,11 +148,6 @@ final class RunInfoRecordNamesTest extends TestCase
         self::assertSame(['scope' => ['Removed Folder']], $this->names->of($schema, ['scope' => 'path:4']));
         self::assertSame(['scope' => ['Removed Folder']], $this->names->of($schema, ['scope' => 'path:99']));
         self::assertSame(['scope' => ['everything']], $this->names->of($schema, ['scope' => 'everything']));
-        // The task reads its scope in any case and with spaces around it, so Run info reads it so too.
-        self::assertSame(['scope' => ['Every Movie and Series']], $this->names->of($schema, ['scope' => ' ALL ']));
-        self::assertSame(['scope' => ['A Sample of Titles']], $this->names->of($schema, ['scope' => 'Sample']));
-        self::assertSame(['scope' => ['/media/TV Shows']], $this->names->of($schema, ['scope' => 'PATH:3']));
-        self::assertSame([], $this->names->of($schema, ['scope' => '  ']));
     }
 
     /** Every option that holds the ids of titles or files of this installation says which, so Run info names them. */

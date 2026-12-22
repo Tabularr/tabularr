@@ -128,7 +128,7 @@ class MatcherCalibrationSystemTask implements ExecutableTask
             trim(Cast::toString($config['provider'] ?? SettingsRegistry::METADATA_PROVIDER_CALIBRATION_PROVIDER)),
             CalibrationLevel::tryFrom(strtolower(trim(Cast::toString($config['level'] ?? SettingsRegistry::METADATA_PROVIDER_CALIBRATION_LEVEL)))) ?? CalibrationLevel::Full,
             NameStyle::fromValues(...array_map(Cast::toString(...), $styles)),
-            CalibrationOptions::scopeOf(Cast::toString($config['scope'] ?? SettingsRegistry::METADATA_PROVIDER_CALIBRATION_SCOPE)),
+            strtolower(trim(Cast::toString($config['scope'] ?? SettingsRegistry::METADATA_PROVIDER_CALIBRATION_SCOPE))),
             Cast::toInt($config['sample_size'] ?? 0),
             Cast::toString($config['seed'] ?? SettingsRegistry::METADATA_PROVIDER_CALIBRATION_SEED),
         );
