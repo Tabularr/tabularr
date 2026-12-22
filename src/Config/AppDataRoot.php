@@ -434,9 +434,10 @@ final class AppDataRoot
         'startup' => ['files' => ['(' . self::STARTUP_ISSUE . '|' . self::SERVED_MARK . ')[.{number}.tmp]']],
         'received' => ['folders' => ['{hex:32}' => 'receivedfiles']],
         'receivedfiles' => ['files' => ['{hex:32}.json'], 'folders' => ['.tmp' => 'uploads']],
-        // An upload and the empty .ignore file FileTransfer marks every folder a file waits in with,
-        // which App\Core\Files\WaitingFolders names.
-        'uploads' => ['files' => ['upload-{hex:32}-{number}.upload[.complete]', '.ignore']],
+        // An upload, under the waiting name App\Core\Files\UploadStaging gives it or the name an
+        // earlier version gave it, and the empty .ignore file FileTransfer marks every folder a file
+        // waits in with, which App\Core\Files\WaitingFolders names.
+        'uploads' => ['files' => ['[.]upload-{hex:32}-{number}(.upload|.tabularr-part)[.complete]', '.ignore']],
         'texts' => ['files' => [self::EMBEDDED_TEXT_QUEUE_LOCK, self::EMBEDDED_TEXT_WORKER_LOCK, self::EMBEDDED_TEXT_WORKER_RESERVED], 'folders' => ['{number}-{number}-{number}' => 'text']],
         'text' => ['files' => [self::LOCK_SUFFIX, '{name}.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)[.styling][.{hex}.tmp]']],
         'updates' => [

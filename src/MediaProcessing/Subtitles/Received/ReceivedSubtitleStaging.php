@@ -163,12 +163,12 @@ final readonly class ReceivedSubtitleStaging
             $this->discard($file);
             $this->logger->debug('Expired received subtitle ' . $id . '.', LogCategory::forClass(self::class));
         }
-        foreach (glob($root . '/*/.tmp/upload-*.upload') ?: [] as $path) {
+        foreach (glob($root . '/*/.tmp/{.,}' . UploadStaging::FILE_PREFIX . '*', GLOB_BRACE) ?: [] as $path) {
+            $id = UploadStaging::stagingIdOf(basename($path));
             $modified = @filemtime($path);
-            if ($modified === false || $modified >= $cutoff) {
+            if ($id === null || str_ends_with($path, UploadStaging::COMPLETE_SUFFIX) || $modified === false || $modified >= $cutoff) {
                 continue;
             }
-            $id = substr(basename($path), strlen(UploadStaging::FILE_PREFIX), 32);
             $key = basename(dirname($path, 2));
             if (preg_match('/^[0-9a-f]{32}$/', $key) !== 1 || preg_match('/^[0-9a-f]{32}$/', $id) !== 1
                 || is_file($root . '/' . $key . '/' . $id . '.json')) {

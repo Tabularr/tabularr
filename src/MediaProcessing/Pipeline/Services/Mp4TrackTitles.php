@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Pipeline\Services;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
@@ -44,7 +45,7 @@ class Mp4TrackTitles
     /** Whether a path's extension names a container whose titles FFmpeg does not read. */
     public static function concerns(string $path): bool
     {
-        return in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['mp4', 'm4v', 'mov'], true);
+        return in_array(strtolower(TempDirectoryNames::extensionOf($path)), ['mp4', 'm4v', 'mov'], true);
     }
 
     /**
