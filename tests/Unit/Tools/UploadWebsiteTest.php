@@ -859,6 +859,40 @@ final class UploadWebsiteTest extends TestCase
         self::assertStringNotContainsString("\n", $out, 'One sentence on one line.');
     }
 
+    /**
+     * The command takes `site runtimes`, which looks for the pinned runtimes on this PC before it sends anything,
+     * and its dry run of `check` says that it reads the address of each pinned runtime.
+     */
+    public function testTheCommandTakesSiteRuntimesAndItsCheckReadsTheRuntimes(): void
+    {
+        $dir      = $this->createTemporaryDirectory('upload-runtimes-command');
+        $settings = $dir . '/website-upload.json';
+        file_put_contents($settings, (string) json_encode(['websites' => ['site' => ['runtimes' => [$dir]] + self::settings()]]));
+        $run = static function (string ...$words) use ($settings): array {
+            $process = proc_open([PHP_BINARY, self::REPOSITORY . '/tools/upload-website.php', ...$words, '--dry-run', '--config=' . $settings], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            self::assertIsResource($process);
+            $out = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+
+            return [proc_close($process), $out];
+        };
+
+        [$code, $out] = $run('site', 'runtimes');
+        self::assertStringNotContainsString('Usage:', $out);
+        self::assertStringContainsString('1. Find the runtimes on this PC', $out);
+        if ($code === 1) {
+            // A checkout whose build caches lack a pinned file stops before anything is sent.
+            self::assertStringContainsString('These pinned runtime files are not on this PC, so nothing was uploaded', $out);
+        } else {
+            self::assertSame(0, $code, $out);
+        }
+
+        [$code, $out] = $run('site', 'check');
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('/updates.json, and the address of each pinned runtime.', $out);
+    }
+
     public function testTheCaFileOptionWinsOverTheSettingAndMustBeAFile(): void
     {
         $file = $this->createTemporaryDirectory('upload-ca') . '/website-upload.json';
