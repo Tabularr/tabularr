@@ -12902,9 +12902,9 @@
             "category": "metadata",
             "labels": [
                 {
-                    "text": "Adds files",
+                    "text": "Removes files",
                     "tone": "neutral",
-                    "title": "Writes new files and leaves the files it reads as they are."
+                    "title": "Deletes files that Tabularr wrote and leaves the videos as they are."
                 }
             ],
             "scope": "user",

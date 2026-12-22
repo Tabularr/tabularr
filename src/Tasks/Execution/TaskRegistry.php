@@ -503,6 +503,7 @@ class TaskRegistry implements TaskLabels
             fileHistoryRestores: $attr->fileHistoryRestores,
             renamesOnly: $attr->renamesOnly,
             changesConnectedApps: $attr->changesConnectedApps,
+            deletesWrittenFiles: $attr->deletesWrittenFiles,
             experimental: $attr->experimental,
             deprecated: $attr->deprecated,
             resultTasks: $attr->resultTasks,
