@@ -21,10 +21,13 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 #[AllowMockObjectsWithoutExpectations]
 final class SubtitleExtractorUsingMkvMergeTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     /** @var ResultHandler&Stub */
     private ResultHandler $resultHandler;
 
@@ -382,22 +385,15 @@ final class SubtitleExtractorUsingMkvMergeTest extends TestCase
     public function testAnMkvTrackIsReadThroughTheReaderByItsIndex(): void
     {
         $fixtures = __DIR__ . '/../../../../Fixtures/EmbeddedSubtitles/';
-        $folder = sys_get_temp_dir() . '/reader-' . bin2hex(random_bytes(4));
-        mkdir($folder);
-        $file = $folder . '/track2.sup';
+        $file = $this->createTemporaryDirectory('reader') . '/track2.sup';
         $taskRunFile = self::createStub(TaskRunFile::class);
         $taskRunFile->method('getRealPath')->willReturn($fixtures . 'fixture.mkv');
         $this->execCommand->expects($this->never())->method('run');
 
-        try {
-            $result = $this->extractor->extractSubtitles($taskRunFile, new SubtitleTrackCollection([$this->createTrack(2, 'S_HDMV/PGS', $file)]));
+        $result = $this->extractor->extractSubtitles($taskRunFile, new SubtitleTrackCollection([$this->createTrack(2, 'S_HDMV/PGS', $file)]));
 
-            $this->assertTrue($result->isSuccess(), $result->getMessage());
-            $this->assertSame(file_get_contents($fixtures . 't2.sup'), file_get_contents($file));
-        } finally {
-            @unlink($file);
-            @rmdir($folder);
-        }
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
+        $this->assertSame(file_get_contents($fixtures . 't2.sup'), file_get_contents($file));
     }
 
     private function createTrack(int $id, string $codecId, string $subtitlePath, string $language = ''): SubtitleTrack
