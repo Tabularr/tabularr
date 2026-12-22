@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -84,7 +85,7 @@ final class FileServeController
         }
 
         // The locator answers the output's real path, so a link swapped in since is refused.
-        $response = $this->playedFile->serve($request, $path, MimeTypes::forExtension(strtolower((string) pathinfo($path, PATHINFO_EXTENSION))));
+        $response = $this->playedFile->serve($request, $path, MimeTypes::forExtension(strtolower((string) TempDirectoryNames::extensionOf($path))));
         if ($request->isMethod('HEAD')) {
             return new Response('', $response->getStatusCode(), $response->getHeaders());
         }
@@ -126,7 +127,7 @@ final class FileServeController
         }
         $filePath = $located;
 
-        $ext = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : (string) pathinfo($filePath, PATHINFO_EXTENSION), '.'));
+        $ext = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : (string) TempDirectoryNames::extensionOf($filePath), '.'));
         $contentType = MimeTypes::forExtension($ext);
         $isVideo = str_starts_with($contentType, 'video/');
         $isText = str_starts_with($contentType, 'text/') || $contentType === 'application/json';

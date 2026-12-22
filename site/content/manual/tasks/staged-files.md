@@ -115,9 +115,9 @@ Check rows to accept or reject many files at once, with the bar at the bottom.
 
 ## Media servers while a file waits
 
-A file that waits here has a dot in front of its name on the disk, such as `.Firefly - S01E01.3f9a1c2e.mkv`, and gets its real name when you accept it. Plex, Jellyfin, and Emby list no file with such a name, so nobody starts a new file you have not looked at yet. Emby on Windows reads such a name too, so Tabularr also puts an empty file named `.ignore` into the folder the file waits in, which keeps Emby out of that folder, and takes it away with the folder. {page:Staged} always shows the name the file will get.
+A file that waits here has a dot in front of its name and `.tabularr-part` at the end of it on the disk, such as `.Firefly - S01E01.3f9a1c2e.mkv.tabularr-part`, and gets its real name when you accept it. Plex, Jellyfin, Emby, Sonarr, Radarr, and Lidarr read no file whose name ends in `.tabularr-part`, so nobody starts a new file you have not looked at yet. Tabularr also puts an empty file named `.ignore` into the folder the file waits in, which keeps Emby out of that folder, and takes it away with the folder. {page:Staged} always shows the name the file will get.
 
-You can still open the file in another program, such as a text editor or a player. Copy its path with the copy button after its name, and paste it where that program opens a file.
+A double click does not open such a file, because no program knows its ending. You can still open it in another program, such as a text editor or a player: copy its path with the copy button after its name, and paste it where that program opens a file.
 
 <!-- fold Why do I not see the file in its folder? -->
 A name that starts with a dot is hidden on Linux and on a Mac, and on a network share of most NAS devices and Linux servers. The folder `.tmp`, which the file waits in, is hidden in the same way. In the Finder of a Mac, press Command, Shift, and the period key to show hidden files. In File Explorer on Windows, choose "View", "Show", and then "Hidden items". Most file managers on Linux show them when you press Ctrl and H.

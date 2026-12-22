@@ -398,7 +398,7 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
     public static function failuresPartway(): iterable
     {
         yield 'the second cover cannot go to the trash' => ['folder.jpg'];
-        yield 'the new cover cannot take its name' => ['.cover.png'];
+        yield 'the new cover cannot take its name' => ['.cover.png.tabularr-part'];
     }
 
     /** A cover that cannot come back from the trash is named, because the folder no longer holds it. */
@@ -409,7 +409,7 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         $this->options->initialize(['existing_files' => 'replace']);
         file_put_contents($this->title . '/folder.jpg', 'the old cover');
 
-        $report = $this->export([$this->video('01 - One.flac', 2)], transfer: $this->transferRefusing('.cover.png', 'folder.jpg.trashed'));
+        $report = $this->export([$this->video('01 - One.flac', 2)], transfer: $this->transferRefusing('.cover.png.tabularr-part', 'folder.jpg.trashed'));
 
         self::assertStringContainsString('folder.jpg could not be put back, so it is still in the trash', $report);
         self::assertSame('the old cover', file_get_contents($this->root . '/trash/folder.jpg.trashed'));

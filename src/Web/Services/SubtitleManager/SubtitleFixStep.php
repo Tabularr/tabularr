@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -153,7 +154,7 @@ final readonly class SubtitleFixStep
             $defaults[(string) $key] = $value;
         }
         $values = [...$defaults, ...$request->options];
-        $mp4 = !$source->isExternal() && ContainerFormat::fromExtension(pathinfo($video->path, PATHINFO_EXTENSION)) === ContainerFormat::Mp4;
+        $mp4 = !$source->isExternal() && ContainerFormat::fromExtension(TempDirectoryNames::extensionOf($video->path)) === ContainerFormat::Mp4;
         $removeOverlaps = Cast::toBool($values[FixEmbeddedSubtitles::MP4_OVERLAP_REMOVAL] ?? FixEmbeddedSubtitles::DEFAULT_MP4_OVERLAP_REMOVAL);
         $holds = $holdsOf[$focus] ?? new CueHolds();
         $fixed = $this->fixPreview->fromText($read['text'], $read['name'], $values, $mp4 && $removeOverlaps, $holds)
@@ -218,7 +219,7 @@ final readonly class SubtitleFixStep
             return self::unreadable('The subtitle cannot be read.');
         }
 
-        return ['state' => 'ready', 'reason' => '', 'text' => $text, 'name' => SubtitleApplyGates::extractedTrackName($source, 'srt'), 'fingerprint' => $source->fingerprint?->ofText($text, strtolower(pathinfo($content->textPath, PATHINFO_EXTENSION)))];
+        return ['state' => 'ready', 'reason' => '', 'text' => $text, 'name' => SubtitleApplyGates::extractedTrackName($source, 'srt'), 'fingerprint' => $source->fingerprint?->ofText($text, strtolower(TempDirectoryNames::extensionOf($content->textPath)))];
     }
 
     /**

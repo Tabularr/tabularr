@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Embedding;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Utils\Cast;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerTrack;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\PlannedTrack;
@@ -145,7 +146,7 @@ final readonly class WrittenSubtitleTrack
 
     private static function formatOfFile(string $path): string
     {
-        return self::textExtension(SubtitleFormat::fromExtension(pathinfo($path, PATHINFO_EXTENSION))->sidecarExtension());
+        return self::textExtension(SubtitleFormat::fromExtension(TempDirectoryNames::extensionOf($path))->sidecarExtension());
     }
 
     /** The extension when a file of it holds text Tabularr reads, as `srt`, `ass`, or `vtt`, or empty. */

@@ -37,6 +37,7 @@ use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderDetailFields;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 use App\MetadataProvider\Support\ShownTitleIdentity;
+use App\MetadataProvider\Support\TitleIdConflicts;
 
 /**
  * Reads one file, title or path by its id or path: the detail panel's file and title
@@ -445,8 +446,8 @@ class MediaDetailRepository
         }
 
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
-            /* sql-identifier: the winning row subquery, connectionIsOn(), and the map's columns are literals MediaManagerWinningRow, MetadataProviderWinningRow, and EpisodeMapTitles build from their own constants */
-            'SELECT p.*, ' . EpisodeMapTitles::selectSql('m') . ', (SELECT value FROM shared_strings WHERE id = p.summary_id) AS summary,
+            /* sql-identifier: the winning row subquery, connectionIsOn(), the map's columns, and the conflict are literals MediaManagerWinningRow, MetadataProviderWinningRow, EpisodeMapTitles, and TitleIdConflicts build from their own constants */
+            'SELECT p.*, ' . EpisodeMapTitles::selectSql('m') . ', ' . TitleIdConflicts::providerSql('p') . ' AS id_conflict, (SELECT value FROM shared_strings WHERE id = p.summary_id) AS summary,
                     c.name AS connection_name, ' . MetadataProviderWinningRow::connectionIsOn('p.connection_id') . ' AS connection_in_use, mt.kind AS title_kind,
                     st.tvdb_id AS manager_tvdb_id, st.tmdb_id AS manager_tmdb_id
                FROM metadataprovider_titles p' . EpisodeMapTitles::joinSql('p', 'm') . '

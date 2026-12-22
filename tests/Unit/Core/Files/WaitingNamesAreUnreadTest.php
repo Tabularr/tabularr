@@ -10,6 +10,7 @@ use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TransferOptions;
 use App\Core\Files\UploadStaging;
+use App\Core\Files\WaitingFolders;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupDefaults;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,9 +27,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  *
  * A hidden folder does not hold that promise alone, because Plex reads the files of a hidden folder
  * when a library scan names the folder itself. So every name Tabularr gives a file before it is in
- * place starts with a dot, which Plex leaves out of every scan, or ends with something that is no
- * media, subtitle, picture, or NFO file. docs/MEDIA_SERVERS.md "What each app reads in a hidden
- * folder" holds what was measured.
+ * place starts with a dot and ends in {@see TempDirectoryNames::WAITING_ENDING}, after the file's own
+ * extension, which no media server, media manager, or player reads. docs/MEDIA_SERVERS.md "What each
+ * app reads in a hidden folder" holds what was measured.
  */
 final class WaitingNamesAreUnreadTest extends TestCase
 {
@@ -40,9 +41,9 @@ final class WaitingNamesAreUnreadTest extends TestCase
      */
     private const array MAKERS = [
         'Core/Files/DeviceIdentity.php' => 'a probe that has no extension',
-        'Core/Files/FileTransfer.php' => 'the eight hex characters a staged copy ends with',
+        'Core/Files/FileTransfer.php' => 'a waiting name',
         'Core/Files/OutputTempPathProvider.php' => 'a waiting name',
-        'Core/Files/UploadStaging.php' => 'the ending .upload',
+        'Core/Files/UploadStaging.php' => 'a waiting name',
         'Library/Artwork/ArtworkExporter.php' => 'a waiting name',
         'Library/Rename/NameTrades.php' => 'a waiting name',
         'Tasks/User/Subtitles/UploadSubtitles.php' => 'a waiting name',
@@ -161,7 +162,10 @@ final class WaitingNamesAreUnreadTest extends TestCase
             self::assertTrue(mb_check_encoding($waiting, 'UTF-8'), 'The name was cut inside a character.');
             self::assertLessThanOrEqual(FittedFileName::MAX_LENGTH - TempDirectoryNames::SPARE_BYTES, strlen($waiting));
             $extension = pathinfo($name, PATHINFO_EXTENSION);
-            self::assertMatchesRegularExpression('/\.[0-9a-f]{8}' . ($extension === '' ? '' : '\.' . preg_quote($extension, '/')) . '$/D', $waiting);
+            self::assertMatchesRegularExpression('/\.[0-9a-f]{8}' . ($extension === '' ? '' : '\.' . preg_quote($extension, '/')) . '\.tabularr-part$/D', $waiting);
+            if ($extension !== '') {
+                self::assertSame($extension, TempDirectoryNames::extensionOf($waiting));
+            }
             self::assertSame([$name], TempDirectoryNames::sourcesOfAppOutput($waiting, $names));
         }
     }
@@ -175,7 +179,7 @@ final class WaitingNamesAreUnreadTest extends TestCase
         file_put_contents($root . '/' . $name, str_repeat('x', 4096));
         $written = [];
         $transfer = FileTransferFactory::crossDeviceWritingWith(static function ($handle, string $chunk) use ($root, &$written): int|false {
-            $written = [...$written, ...array_diff((array) scandir($root . '/new/.tmp'), ['.', '..'])];
+            $written = [...$written, ...array_diff((array) scandir($root . '/new/.tmp'), ['.', '..', WaitingFolders::IGNORE_FILE])];
 
             return fwrite($handle, $chunk);
         });
@@ -204,28 +208,58 @@ final class WaitingNamesAreUnreadTest extends TestCase
         $held = $owed->trades()->hold($videos);
 
         self::assertTrue($held->isSuccess(), $held->getMessage());
-        $waiting = (array) glob($folder . '/.*' . TempDirectoryNames::TRADING_NAMES_SUFFIX . '/{,.}[!.]*', GLOB_BRACE);
+        $waiting = array_filter(
+            (array) glob($folder . '/.*' . TempDirectoryNames::TRADING_NAMES_SUFFIX . '/{,.}[!.]*', GLOB_BRACE),
+            static fn(mixed $path): bool => basename((string) $path) !== WaitingFolders::IGNORE_FILE,
+        );
         self::assertNotSame([], $waiting);
         foreach ($waiting as $path) {
             self::assertUnread((string) $path);
         }
     }
 
-    public function testAnUploadAndAMoveThatFinishesAreUnread(): void
+    public function testAnUploadIsUnread(): void
     {
         self::assertUnread(UploadStaging::pathFor('/media/Movies/Movie (2020)', '0123456789abcdef', 0));
-        self::assertUnread(TempDirectoryNames::moveFinishingName('Movie.mkv'));
+    }
+
+    /** The source a move sets aside is a person's whole file leaving its place, under an ending nothing reads. */
+    public function testTheSourceAMoveSetsAsideHasAnEndingNoServerReads(): void
+    {
+        $name = TempDirectoryNames::moveFinishingName('Movie.mkv');
+
+        self::assertNotContains(strtolower(pathinfo($name, PATHINFO_EXTENSION)), self::readExtensions());
+    }
+
+    /**
+     * Each file a tool writes beside a waiting output, such as a part, a list, a chapter file, a
+     * picture, or a track, waits under the output's name with the ending last.
+     */
+    public function testWhatAToolWritesBesideAWaitingOutputIsUnread(): void
+    {
+        $output = '/media/Movies/Movie (2020)/.tmp/' . TempDirectoryNames::waitingName('Movie (2020)', '.a1b2c3d4.mkv');
+
+        foreach (['_000.mkv', '_segments.csv', '.chapters.xml', '.cover0.jpg', '.track3.mkv'] as $addition) {
+            $beside = TempDirectoryNames::besideWaiting($output, $addition);
+            self::assertUnread($beside);
+            self::assertSame(strtolower(pathinfo($addition, PATHINFO_EXTENSION)), TempDirectoryNames::extensionOf($beside));
+        }
     }
 
     private static function assertUnread(string $path): void
     {
         $name = basename($path);
-        $groups = ExtensionGroupDefaults::BUILT_IN_GROUPS;
-        $read = [...$groups['video'], ...$groups['audio'], ...$groups['subtitle'], ...$groups['image'], 'nfo'];
-        self::assertTrue(
-            str_starts_with($name, '.') || !in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), $read, true),
-            'A media server lists a file named "' . $name . '" while it waits.',
-        );
+        self::assertStringStartsWith('.', $name, 'A file named "' . $name . '" shows in a file browser while it waits.');
+        self::assertStringEndsWith(TempDirectoryNames::WAITING_ENDING, $name, 'A media server or a player reads a file named "' . $name . '" while it waits.');
+        self::assertNotContains(strtolower(pathinfo($name, PATHINFO_EXTENSION)), self::readExtensions());
         self::assertStringStartsNotWith('._', $name, 'Samba refuses this name where its support for Macs is on.');
+    }
+
+    /** @return list<string> The extensions of every file a media server, a media manager, or a player reads. */
+    private static function readExtensions(): array
+    {
+        $groups = ExtensionGroupDefaults::BUILT_IN_GROUPS;
+
+        return [...$groups['video'], ...$groups['audio'], ...$groups['subtitle'], ...$groups['image'], 'nfo'];
     }
 }

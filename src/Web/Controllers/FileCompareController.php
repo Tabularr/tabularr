@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -271,7 +272,7 @@ final class FileCompareController
 
         $outputs = [];
         $sides = [];
-        $files = array_filter($row->files, static fn($file): bool => $file->role->holdsTemp() && MediaInfoVersionReader::reads(pathinfo($file->tempPath, PATHINFO_EXTENSION)));
+        $files = array_filter($row->files, static fn($file): bool => $file->role->holdsTemp() && MediaInfoVersionReader::reads(TempDirectoryNames::extensionOf($file->tempPath)));
         $part = 0;
         foreach ($files as $index => $file) {
             $part++;

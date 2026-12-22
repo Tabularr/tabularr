@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Config\Config;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -113,7 +114,7 @@ class StagedFilesPageController
         // A video or audio output opens the MediaInfo compare in full.
         $comparable = false;
         foreach ($row->files as $file) {
-            $comparable = $comparable || ($file->role->holdsTemp() && MediaInfoVersionReader::reads(pathinfo($file->tempPath, PATHINFO_EXTENSION)));
+            $comparable = $comparable || ($file->role->holdsTemp() && MediaInfoVersionReader::reads(TempDirectoryNames::extensionOf($file->tempPath)));
         }
 
         return Response::html($this->viewRenderer->render('partials/staged-changes.php', [

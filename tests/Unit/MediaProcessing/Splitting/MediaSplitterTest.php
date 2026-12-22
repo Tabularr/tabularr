@@ -103,7 +103,13 @@ final class MediaSplitterTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $written = array_map(static fn(string $path): string => basename($path), array_keys(array_filter($whileCutting, static fn(string $from): bool => $from === $source)));
         sort($written);
-        self::assertSame(['Show - S01E01-E02.1.mkv', 'Show - S01E01-E02.1_000.mkv', 'Show - S01E01-E02.1_001.mkv', 'Show - S01E01-E02.1_002.mkv', 'Show - S01E01-E02.1_segments.csv'], $written);
+        self::assertSame([
+            'Show - S01E01-E02.1.mkv',
+            'Show - S01E01-E02.1_000.mkv.tabularr-part',
+            'Show - S01E01-E02.1_001.mkv.tabularr-part',
+            'Show - S01E01-E02.1_002.mkv.tabularr-part',
+            'Show - S01E01-E02.1_segments.csv.tabularr-part',
+        ], $written, 'Each part and the list wait under a name no server reads.');
         /** @var list<SplitSegment> $segments */
         $segments = $result->getValue();
         self::assertSame([$segments[0]->tempPath, $segments[1]->tempPath], array_keys($temps->recordedFor()), 'only the parts stay recorded');

@@ -79,7 +79,7 @@ final class NfoIdSourcesTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (4, '/movies/Agrees {tmdb-7}', 'movie', 'c', 'u')");
         $this->exec("INSERT INTO nfo_files (id, file_path, role_kind, media_title_id, file_size, file_mtime, state_kind, read_owed, created_at, updated_at) VALUES (4, '/movies/Agrees {tmdb-7}/movie.nfo', 'movie', 4, 1, 1, 'read', 0, 'c', 'u')");
         $this->exec("INSERT INTO nfo_titles (nfo_file_id, media_title_id, is_winner, tmdb_id, created_at, updated_at) VALUES (4, 4, 1, 7, 'c', 'u')");
-        $flags = fn(): array => array_column($this->rows('SELECT media_title_id, id_conflict FROM nfo_titles ORDER BY media_title_id'), 'id_conflict', 'media_title_id');
+        $flags = fn(): array => array_column($this->rows('SELECT media_title_id, EXISTS (SELECT 1 FROM media_title_id_conflicts c WHERE c.media_title_id = nfo_titles.media_title_id AND c.connection_id = 0) AS id_conflict FROM nfo_titles ORDER BY media_title_id'), 'id_conflict', 'media_title_id');
         $refresh = new NfoIdConflictFlags($this->main, $this->sources(), new NfoAlbumIdConflicts($this->main, $this->logger, $this->factory), $this->logger, $this->factory);
 
         self::assertSame(1, self::assertSucceeded($refresh->refresh([1, 2, 4])));

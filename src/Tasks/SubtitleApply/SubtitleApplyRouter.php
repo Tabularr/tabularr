@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\SubtitleApply;
 
 use App\Config\Cli\FinishedOutput;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -549,7 +550,7 @@ readonly class SubtitleApplyRouter
     /** The `.sub` beside a VobSub `.idx`, or null for any other file or when it is missing. */
     private static function vobSubCompanion(string $path): ?string
     {
-        if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) !== 'idx') {
+        if (strtolower(TempDirectoryNames::extensionOf($path)) !== 'idx') {
             return null;
         }
         $base = substr($path, 0, -3);
@@ -630,7 +631,7 @@ readonly class SubtitleApplyRouter
                 'path' => $video->path,
                 'fingerprint' => self::fingerprintArray($video->fingerprint),
                 'files' => [],
-            ] + ($onlyNeeded && !isset($needing[$source->videoId]) && VideoContainers::has(VideoContainers::EMBED_INTO, pathinfo($video->path, PATHINFO_EXTENSION))
+            ] + ($onlyNeeded && !isset($needing[$source->videoId]) && VideoContainers::has(VideoContainers::EMBED_INTO, TempDirectoryNames::extensionOf($video->path))
                 ? ['keeps_container' => true] : []);
             $planEntries[$source->videoId]['files'][] = [
                 'path' => $source->path,

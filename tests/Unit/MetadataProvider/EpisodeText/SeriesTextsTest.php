@@ -85,7 +85,7 @@ final class SeriesTextsTest extends SeriesTextDatabaseTest
         yield 'none' => ["UPDATE metadataprovider_entry_matches SET state = 'none'"];
         yield 'sure and not joined' => ['UPDATE metadataprovider_entry_matches SET joined = 0'];
         yield 'a match found by name' => ["UPDATE metadataprovider_titles SET match_kind = 'search'"];
-        yield 'ids that disagree' => ['UPDATE metadataprovider_titles SET id_conflict = 1'];
+        yield 'ids that disagree' => ['INSERT INTO media_title_id_conflicts (media_title_id, connection_id) SELECT media_title_id, connection_id FROM metadataprovider_titles'];
         yield 'episodes never fetched' => ['UPDATE metadataprovider_titles SET episodes_fetched_at = NULL'];
         yield 'episodes the provider no longer lists' => ['DELETE FROM metadataprovider_entries'];
     }
@@ -173,7 +173,8 @@ final class SeriesTextsTest extends SeriesTextDatabaseTest
     public function testAPersonsAnswerCounts(): void
     {
         $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person'");
-        $this->exec("UPDATE metadataprovider_titles SET match_kind = 'user', id_conflict = 1");
+        $this->exec("UPDATE metadataprovider_titles SET match_kind = 'user'");
+        $this->exec('INSERT INTO media_title_id_conflicts (media_title_id, connection_id) SELECT media_title_id, connection_id FROM metadataprovider_titles');
 
         self::assertCount(2, $this->season(2));
     }

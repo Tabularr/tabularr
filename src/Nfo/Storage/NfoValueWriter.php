@@ -35,7 +35,7 @@ class NfoValueWriter
 
     /** The columns of each table that say nothing of the file itself. */
     private const array NOT_VALUES = [
-        'id', 'nfo_file_id', 'media_title_id', 'media_entry_id', 'is_winner', 'numbers_fit', 'id_conflict', 'speaks', 'season_title', 'season_summary_id',
+        'id', 'nfo_file_id', 'media_title_id', 'media_entry_id', 'is_winner', 'numbers_fit', 'speaks', 'season_title', 'season_summary_id',
         'created_at', 'updated_at',
     ];
 

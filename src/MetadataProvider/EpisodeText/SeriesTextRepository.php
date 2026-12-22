@@ -24,6 +24,7 @@ use App\Core\Utils\RowCast;
 use App\Library\Identity\TitleCastEcho;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
+use App\MetadataProvider\Support\TitleIdConflicts;
 
 /**
  * Reads the series a file belongs to and the providers' text the episode map joins to its entries.
@@ -130,9 +131,9 @@ class SeriesTextRepository
             return Result::successWithArray([], 'No titles.', LogLevel::Debug);
         }
         $in = SqlFragment::inList('p.media_title_id', $titleIds, new SqlPlaceholderAllocator());
-        /* sql-identifier: connectionIsOn() is literal SQL over a literal column */
+        /* sql-identifier: connectionIsOn() and TitleIdConflicts give literal SQL over literal columns */
         $rows = $this->runner->fetchAll(
-            'SELECT p.media_title_id, p.service, c.config_key, p.own_key, p.episodes_own_key, p.match_kind, p.id_conflict, p.episodes_fetched_at
+            'SELECT p.media_title_id, p.service, c.config_key, p.own_key, p.episodes_own_key, p.match_kind, ' . TitleIdConflicts::providerSql('p') . ' AS id_conflict, p.episodes_fetched_at
                FROM metadataprovider_titles p
                JOIN connections c ON c.id = p.connection_id
               WHERE ' . $in->sql . ' AND ' . MetadataProviderWinningRow::connectionIsOn('p.connection_id') . '
@@ -275,7 +276,7 @@ class SeriesTextRepository
      */
     public function sources(int $titleId): Result
     {
-        /* sql-identifier: rowIdSql() is literal SQL over literal columns */
+        /* sql-identifier: rowIdSql() and TitleIdConflicts give literal SQL over literal columns */
         $rows = $this->runner->fetchAll(
             "SELECT p.connection_id, c.config_key, p.service, p.title, p.release_date, p.year, p.own_key, p.episodes_own_key, p.episodes_fetched_at, s.value AS summary,
                     p.tagline, p.original_title
@@ -283,8 +284,8 @@ class SeriesTextRepository
                JOIN connections c ON c.id = p.connection_id
                LEFT JOIN shared_strings s ON s.id = p.summary_id
               WHERE p.media_title_id = :media_title_id AND p.fetched_at IS NOT NULL
-                AND (p.match_kind = 'user' OR (p.match_kind <> 'search' AND p.id_conflict = 0))
-                AND p.id = " . MetadataProviderWinningRow::rowIdSql('p.media_title_id', 'p.service') . '
+                AND (p.match_kind = 'user' OR (p.match_kind <> 'search' AND NOT " . TitleIdConflicts::providerSql('p') . '))
+                AND p.id = ' . MetadataProviderWinningRow::rowIdSql('p.media_title_id', 'p.service') . '
               ORDER BY p.connection_id',
             [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
             'series text sources',
@@ -317,14 +318,14 @@ class SeriesTextRepository
      */
     public function episodeConnections(int $titleId): Result
     {
-        /* sql-identifier: connectionIsOn() is literal SQL over a literal column */
+        /* sql-identifier: connectionIsOn() and TitleIdConflicts give literal SQL over literal columns */
         $rows = $this->runner->fetchAll(
             "SELECT p.connection_id, c.config_key, p.service, p.episodes_own_key
                FROM metadataprovider_titles p
                JOIN connections c ON c.id = p.connection_id
               WHERE p.media_title_id = :media_title_id AND p.fetched_at IS NOT NULL AND p.episodes_fetched_at IS NOT NULL
-                AND (p.match_kind = 'user' OR (p.match_kind <> 'search' AND p.id_conflict = 0))
-                AND " . MetadataProviderWinningRow::connectionIsOn('p.connection_id') . '
+                AND (p.match_kind = 'user' OR (p.match_kind <> 'search' AND NOT " . TitleIdConflicts::providerSql('p') . '))
+                AND ' . MetadataProviderWinningRow::connectionIsOn('p.connection_id') . '
               ORDER BY p.service, p.connection_id',
             [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
             'series episode connections',

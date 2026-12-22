@@ -19,7 +19,7 @@ use App\Config\AppDataRoot;
  * not settled and a directory in the user's library is the last place to bake a guess
  * into. The leading dot hides the directory on Samba, on Linux, and on a Mac. It does not keep
  * Plex from a file in it when a library scan names the directory itself, so a file that waits in
- * it also takes a {@see waitingName()} or an ending that no media server reads.
+ * it also takes a {@see waitingName()}, which ends in {@see WAITING_ENDING}.
  */
 final class TempDirectoryNames
 {
@@ -65,6 +65,13 @@ final class TempDirectoryNames
 
     /** The start of the name of a file that waits in a hidden folder, see {@see waitingName()}. */
     private const string WAITING_PREFIX = '.';
+
+    /**
+     * The end of the name of every file that waits in a hidden folder, after the file's own extension,
+     * see {@see waitingName()}. No media server, media manager, or player reads a file of this ending,
+     * so none of them lists or opens a file before it is in its place.
+     */
+    public const string WAITING_ENDING = '.tabularr-part';
 
     /** What {@see WAITING_PREFIX} is before a name that starts with an underscore. */
     private const string BEFORE_UNDERSCORE = '.-';
@@ -131,23 +138,26 @@ final class TempDirectoryNames
     }
 
     /**
-     * The name a file waits under in a hidden folder until it takes its place: a dot, `$stem`, and
-     * `$rest`, which ends with the file's own extension, cut to fit one file name with
-     * {@see SPARE_BYTES} to spare.
+     * The name a file waits under in a hidden folder until it takes its place: a dot, `$stem`,
+     * `$rest`, which ends with the file's own extension, and {@see WAITING_ENDING}, cut to fit one
+     * file name with {@see SPARE_BYTES} to spare.
      *
      * The folder alone hides nothing from Plex. A library scan of a folder above skips a hidden
      * folder, but a library scan that names the hidden folder itself reads it, and a program that
-     * watches a library for Plex names the folder of every file that appears. Plex leaves out a file
-     * whose own name starts with a dot in either scan. docs/MEDIA_SERVERS.md "What each app reads in a
-     * hidden folder" has the measurements. The extension stays last because FFmpeg chooses the
-     * container by it, and because another program opens the file by it.
+     * watches a library for Plex names the folder of every file that appears. Plex, Jellyfin, Emby,
+     * Sonarr, Radarr, and Lidarr read a file only by an extension they know, so the ending keeps the
+     * file out of each of them whatever asks them to read the folder, and the dot hides it from a
+     * person's file browser as well. docs/MEDIA_SERVERS.md "What each app reads in a hidden folder" has
+     * the measurements. The file's own extension stays in the name before the ending, because
+     * {@see extensionOf()} reads the file's format from it, which {@see \App\Core\Process\ToolOutputFormats}
+     * tells FFmpeg and mkvmerge, since neither chooses it from the ending.
      *
      * A stem that starts with an underscore takes a hyphen after the dot, because Samba refuses a name
      * that starts with `._` where its support for Macs is on.
      */
     public static function waitingName(string $stem, string $rest): string
     {
-        return FittedFileName::fit(str_starts_with($stem, '_') ? self::BEFORE_UNDERSCORE : self::WAITING_PREFIX, $stem, $rest, self::SPARE_BYTES);
+        return FittedFileName::fit(str_starts_with($stem, '_') ? self::BEFORE_UNDERSCORE : self::WAITING_PREFIX, $stem, $rest . self::WAITING_ENDING, self::SPARE_BYTES);
     }
 
     /** The {@see waitingName()} of the file or folder at `$path`, whose own name it keeps after the dot. */
@@ -156,6 +166,48 @@ final class TempDirectoryNames
         $extension = pathinfo($path, PATHINFO_EXTENSION);
 
         return self::waitingName(pathinfo($path, PATHINFO_FILENAME), $extension === '' ? '' : '.' . $extension);
+    }
+
+    /**
+     * The name a copy waits under in the hidden folder beside its destination while it is written: the
+     * {@see waitingName()} of the destination's whole file name with a {@see uniqueSegment()} after it.
+     */
+    public static function stagingCopyName(string $destinationName): string
+    {
+        return self::waitingName($destinationName, '.' . self::uniqueSegment());
+    }
+
+    /** True when a file name ends in {@see WAITING_ENDING}, as the name of every file that waits does. */
+    public static function isWaitingName(string $name): bool
+    {
+        return str_ends_with($name, self::WAITING_ENDING);
+    }
+
+    /** `$path` without {@see WAITING_ENDING}, or `$path` itself when it does not end in it. */
+    public static function withoutWaitingEnding(string $path): string
+    {
+        return self::isWaitingName($path) ? substr($path, 0, -strlen(self::WAITING_ENDING)) : $path;
+    }
+
+    /**
+     * The extension of the file at `$path` as its format is named, without the dot: the one before
+     * {@see WAITING_ENDING} for a file that waits, and the last one for any other file, a file that
+     * waits under the name an earlier version gave it included.
+     */
+    public static function extensionOf(string $path): string
+    {
+        return pathinfo(self::withoutWaitingEnding($path), PATHINFO_EXTENSION);
+    }
+
+    /**
+     * The name of a file a tool writes beside the waiting file at `$waitingPath`, such as a list, a
+     * part, or a picture it takes out of the file, which is `$addition` put before
+     * {@see WAITING_ENDING}, so it waits unread as the file does. `$addition` ends with the extension of
+     * what the tool writes.
+     */
+    public static function besideWaiting(string $waitingPath, string $addition): string
+    {
+        return self::withoutWaitingEnding($waitingPath) . $addition . self::WAITING_ENDING;
     }
 
     /** True when a file name holds a {@see uniqueSegment()}, as every file the app writes into an output temp directory does. */
@@ -170,7 +222,8 @@ final class TempDirectoryNames
      * {@see OutputTempPathProvider} does: the file's name without its extension, a
      * {@see uniqueSegment()}, and the rest, such as the output's extension. A copy to another disk
      * is staged under the file's whole name and a segment, as {@see FileTransfer} stages it. Both
-     * are cut to fit as {@see FittedFileName::fit()} cuts them, see {@see waitingName()}. A person's file named the same way
+     * are cut to fit as {@see FittedFileName::fit()} cuts them, see {@see waitingName()}, and end in
+     * {@see WAITING_ENDING}, which the names earlier versions gave them do not. A person's file named the same way
      * matches only when a file in `$names` has the name it would be made from. A segment followed by
      * more than one extension is part of a file's own name, and a name whose last two parts could
      * both be a segment is tried both ways.
@@ -180,9 +233,11 @@ final class TempDirectoryNames
      */
     public static function sourcesOfAppOutput(string $candidate, array $names): array
     {
+        $ending = self::isWaitingName($candidate) ? self::WAITING_ENDING : '';
+        $bare = self::withoutWaitingEnding($candidate);
         // An output name ends with the segment and at most one extension, so a segment that more
         // follows is part of a file's own name.
-        if (preg_match_all('/\.(?=[0-9]*[a-f])[0-9a-f]{8}(?=(?:\.[^.]*)?$)/', $candidate, $segments, PREG_OFFSET_CAPTURE) < 1) {
+        if (preg_match_all('/\.(?=[0-9]*[a-f])[0-9a-f]{8}(?=(?:\.[^.]*)?$)/', $bare, $segments, PREG_OFFSET_CAPTURE) < 1) {
             return [];
         }
         $byStem = [];
@@ -191,11 +246,11 @@ final class TempDirectoryNames
         }
         $byName = array_fill_keys($names, true);
         $sources = [];
-        foreach (self::waitingStarts($candidate) as $prefix) {
+        foreach (self::waitingStarts($bare) as $prefix) {
             foreach ($segments[0] as [, $offset]) {
-                $stem = substr($candidate, strlen($prefix), $offset - strlen($prefix));
-                $suffix = substr($candidate, $offset);
-                $staged = strlen($suffix) === 9;
+                $stem = substr($bare, strlen($prefix), $offset - strlen($prefix));
+                $suffix = substr($bare, $offset) . $ending;
+                $staged = strlen($suffix) - strlen($ending) === 9;
                 $sources = [...$sources, ...($byStem[$stem] ?? [])];
                 if ($staged && isset($byName[$stem])) {
                     $sources[] = $stem;
@@ -236,10 +291,14 @@ final class TempDirectoryNames
         return $starts;
     }
 
-    /** True when a name is one a copy to another disk is staged under, which ends with a {@see uniqueSegment()}. */
+    /**
+     * True when a name is one a copy to another disk is staged under, which ends with a
+     * {@see uniqueSegment()} and {@see WAITING_ENDING}, or with the segment alone as earlier versions
+     * named it.
+     */
     public static function isStagingCopyName(string $name): bool
     {
-        return preg_match('/\.(?=[0-9]*[a-f])[0-9a-f]{8}$/', $name) === 1;
+        return preg_match('/\.(?=[0-9]*[a-f])[0-9a-f]{8}$/', self::withoutWaitingEnding($name)) === 1;
     }
 
     /**

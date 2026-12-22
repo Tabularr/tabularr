@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -94,7 +95,7 @@ class EmbeddedTrackCueFacts
             // A text track's text is read as a subtitle file's is. An image track's cues hold no
             // text, so it keeps their extent and says why nothing else was checked.
             $reads[$streamOrder] = EmbeddedTrackCueRead::read(is_string($text)
-                ? $this->reader->read($text, pathinfo($path, PATHINFO_EXTENSION))
+                ? $this->reader->read($text, TempDirectoryNames::extensionOf($path))
                 : new SubtitleContentFacts($list->count(), $list->firstStartMs(), $list->lastEndMs(), null, $imageNote, ''));
         }
 
