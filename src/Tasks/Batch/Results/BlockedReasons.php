@@ -17,7 +17,10 @@ use App\Core\Utils\NameMark;
  * A run stores the reason as text, so the answer comes from the task's own declarations: a
  * constant whose {@see SkipReason} is `blocked`, with each placeholder standing for any text. A
  * second sentence is advice that names an option, so a run from before that option's rename is
- * matched by the first sentence alone.
+ * matched by the first sentence alone, unless a reason of the task that is not blocked opens with
+ * the same sentence, where only the whole text tells the two apart. A placeholder can stand for
+ * another reason's words, so a text can match two reasons, and the one with more text of its own
+ * decides, blocked or not.
  * The engine's own reasons and a read only refusal are the same for every task.
  */
 final class BlockedReasons
@@ -56,6 +59,10 @@ final class BlockedReasons
         'Tabularr has no quality profile for this title' => 'The app has no quality profile for this title',
         "Allow Locking Metadata is off in Tabularr's {server} connection" => '{server} does not let Tabularr lock metadata',
         "Allow Writing Watch History is off in Tabularr's {server} connection" => '{server} does not let Tabularr write watch history',
+        '{file} changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again' => 'Changed after its preview',
+        'No Plex library holds the series or its folder' => 'No Plex library holds the series',
+        'Tabularr does not know the quality profile of this title, so it has to be added in {manager} by hand' => 'No media manager held this title',
+        'An MP4 cannot hold this edit, because it needs a *Default* {kind} track. Turn on *Convert Unsupported Videos to MKV* to edit it' => 'Track edits skip this file because MP4 requires a Default {kind} track. Convert to MKV first',
     ];
 
     /**
@@ -69,9 +76,15 @@ final class BlockedReasons
         'A tool it needs cannot run',
         'No subtitle file beside the video can be embedded',
         'The check could not judge the language of any subtitle',
+        'The file trades names in a circle with other files of this run',
+        'Two files would trade names',
+        'The file is not inside a title folder',
     ];
 
-    /** @var array<string, array{pattern: string, globs: list<string>, neutral: list<string>}> each task's blocked reasons and its other texts */
+    /** The blocked reasons no task gives any more that name something, each with `%s` standing for it. */
+    private const array NO_LONGER_GIVEN_SHAPES = ['No black screen or chapter mark near %s, so the file is not split'];
+
+    /** @var array<string, list<array{parts: non-empty-list<string>, blocked: bool}>> each task's reasons as {@see declared()} orders them */
     private static array $declared = [];
 
     /**
@@ -97,16 +110,20 @@ final class BlockedReasons
         if (\in_array($reason, self::engineReasons(), true) || array_any(self::withEarlier(self::ENGINE_STARTS), static fn(string $start): bool => str_starts_with($reason, $start))) {
             return true;
         }
-        foreach (self::ENGINE_TOOL_SHAPES as $shape) {
+        foreach ([...self::ENGINE_TOOL_SHAPES, ...self::NO_LONGER_GIVEN_SHAPES] as $shape) {
             [$before, $after] = explode('%s', rtrim($shape, '.'), 2);
             if (\strlen($reason) > \strlen($before . $after) && str_starts_with($reason, $before) && str_ends_with($reason, $after)) {
                 return true;
             }
         }
-        $declared = self::$declared[$taskClass] ??= self::declared($taskClass);
+        // The first shape the text has decides, as the first arm of the CASE in condition() does.
+        foreach (self::$declared[$taskClass] ??= self::declared($taskClass) as $shape) {
+            if (preg_match('/\A' . implode('.+', array_map(static fn(string $part): string => preg_quote($part, '/'), $shape['parts'])) . '\z/s', $reason) === 1) {
+                return $shape['blocked'];
+            }
+        }
 
-        // A placeholder can stand for another reason's words, so a text declared as it is wins.
-        return $declared['pattern'] !== '' && !\in_array($reason, $declared['neutral'], true) && preg_match($declared['pattern'], $reason) === 1;
+        return false;
     }
 
     /**
@@ -122,23 +139,23 @@ final class BlockedReasons
             SqlFragment::inList($column, self::engineReasons(), $allocator),
             self::anyGlob($column, [
                 ...array_map(static fn(string $start): string => self::globText($start) . '*', self::withEarlier(self::ENGINE_STARTS)),
-                ...array_map(static fn(string $shape): string => implode('?*', array_map(self::globText(...), explode('%s', rtrim($shape, '.'), 2))), self::ENGINE_TOOL_SHAPES),
+                ...array_map(static fn(string $shape): string => self::glob(explode('%s', rtrim($shape, '.'), 2)), [...self::ENGINE_TOOL_SHAPES, ...self::NO_LONGER_GIVEN_SHAPES]),
             ], $allocator),
         );
-        if ($declared['globs'] === []) {
+        if ($declared === []) {
             return SqlFragment::merge('', SqlFragment::raw('('), $engine, SqlFragment::raw(')'));
         }
+        $arms = [];
+        foreach ($declared as $shape) {
+            $arms[] = SqlFragment::merge(
+                '',
+                SqlFragment::raw(' WHEN '),
+                self::anyGlob($column, [self::glob($shape['parts'])], $allocator),
+                SqlFragment::raw($shape['blocked'] ? ' THEN 1' : ' THEN 0'),
+            );
+        }
 
-        return SqlFragment::merge(
-            '',
-            SqlFragment::raw('('),
-            $engine,
-            SqlFragment::raw(' OR (('),
-            self::anyGlob($column, $declared['globs'], $allocator),
-            SqlFragment::raw(') AND NOT '),
-            SqlFragment::inList($column, $declared['neutral'], $allocator),
-            SqlFragment::raw('))'),
-        );
+        return SqlFragment::merge('', SqlFragment::raw('('), $engine, SqlFragment::raw(' OR CASE'), ...[...$arms, SqlFragment::raw(' ELSE 0 END)')]);
     }
 
     /** @param list<string> $globs */
@@ -153,17 +170,18 @@ final class BlockedReasons
         return SqlFragment::merge(' OR ', ...$tests);
     }
 
-    /** @return array{pattern: string, globs: list<string>, neutral: list<string>} */
+    /**
+     * The shapes of the task's reasons, the one with the most text of its own first. A shape is the
+     * reason's text parted at each placeholder, where any text stands.
+     *
+     * @return list<array{parts: non-empty-list<string>, blocked: bool}>
+     */
     private static function declared(string $taskClass): array
     {
-        if (!class_exists($taskClass)) {
-            return ['pattern' => '', 'globs' => [], 'neutral' => []];
-        }
-        $reasons = [];
-        $globs = [];
+        $blocked = [];
         $neutral = [];
         // A parent's private constants are not its child's, so each class is asked in turn.
-        for ($class = new \ReflectionClass($taskClass); $class !== false; $class = $class->getParentClass()) {
+        for ($class = class_exists($taskClass) ? new \ReflectionClass($taskClass) : false; $class !== false; $class = $class->getParentClass()) {
             foreach ($class->getReflectionConstants() as $constant) {
                 $text = $constant->getValue();
                 $declared = ($constant->getAttributes(SkipReason::class)[0] ?? null)?->newInstance();
@@ -171,34 +189,65 @@ final class BlockedReasons
                     continue;
                 }
                 if ($declared->blocked) {
-                    foreach (self::withEarlier([$text]) as $earlier) {
-                        foreach (self::markedAndPlain($earlier) as $spelling) {
-                            $reasons[$spelling] = self::reasonShape($spelling, static fn(string $part): string => preg_quote($part, '/'), '.+');
-                            $globs[$spelling] = self::reasonShape($spelling, self::globText(...), '?*');
-                        }
-                    }
+                    array_push($blocked, ...self::withEarlier([$text]));
                 } else {
-                    array_push($neutral, ...self::markedAndPlain($text));
+                    $neutral[] = $text;
                 }
             }
         }
 
-        return ['pattern' => $reasons === [] ? '' : '/\A(?:' . implode('|', $reasons) . ')\z/us', 'globs' => array_values($globs), 'neutral' => $neutral];
+        $shapes = [];
+        foreach ($blocked as $text) {
+            foreach (self::markedAndPlain($text) as $spelling) {
+                $shapes[] = ['parts' => self::parts($spelling), 'blocked' => true];
+            }
+        }
+        $openings = array_map(self::opening(...), $neutral);
+        foreach ($blocked as $text) {
+            if (!str_contains($text, '. ') || \in_array(self::opening($text), $openings, true)) {
+                continue;
+            }
+            // The advice after the first sentence may have been reworded since the run stored it.
+            foreach (self::markedAndPlain($text) as $spelling) {
+                $shapes[] = ['parts' => self::parts(explode('. ', $spelling, 2)[0] . '. {advice}'), 'blocked' => true];
+            }
+        }
+        foreach ($neutral as $text) {
+            foreach (self::markedAndPlain($text) as $spelling) {
+                $shapes[] = ['parts' => self::parts($spelling), 'blocked' => false];
+            }
+        }
+        usort($shapes, static fn(array $a, array $b): int => \strlen(implode('', $b['parts'])) <=> \strlen(implode('', $a['parts'])));
+
+        return $shapes;
+    }
+
+    /** The first sentence of a declared text in its plain names, with its placeholders left out, to compare with another's. */
+    private static function opening(string $text): string
+    {
+        return implode("\0", self::parts(explode('. ', NameMark::plain(NameMark::fromStars($text)), 2)[0]));
     }
 
     /**
-     * The declared text's first sentence, with each placeholder standing for any text, and any
-     * advice after it.
+     * The text parted at each placeholder.
      *
-     * @param \Closure(string): string $quote
+     * @return non-empty-list<string>
      */
-    private static function reasonShape(string $text, \Closure $quote, string $anyText): string
+    private static function parts(string $text): array
     {
-        $sentences = explode('. ', $text, 2);
-        $parts = preg_split(TaskSkip::PLACEHOLDER, $sentences[0]);
-        $shape = implode($anyText, array_map($quote, $parts === false ? [$sentences[0]] : $parts));
+        $parts = preg_split(TaskSkip::PLACEHOLDER, $text);
 
-        return count($sentences) > 1 ? $shape . $quote('. ') . $anyText : $shape;
+        return $parts === false || $parts === [] ? [$text] : $parts;
+    }
+
+    /**
+     * The parts as a GLOB pattern, with some text between each two.
+     *
+     * @param list<string> $parts
+     */
+    private static function glob(array $parts): string
+    {
+        return implode('?*', array_map(self::globText(...), $parts));
     }
 
     /**
