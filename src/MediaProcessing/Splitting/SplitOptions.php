@@ -27,11 +27,14 @@ final readonly class SplitOptions
      * @param float $blackMinDuration blackdetect `d`, in seconds.
      * @param float $blackPictureRatio blackdetect `pic_th`.
      * @param float $blackPixelLuminance blackdetect `pix_th`.
+     * @param ExactCutPlan|null $exact The exact cuts the split makes, or null for a split that
+     *        copies the streams and starts each part on a keyframe.
      */
     public function __construct(
         public bool $debug = false,
         public float $blackMinDuration = self::DEFAULT_BLACK_MIN_SECONDS,
         public float $blackPictureRatio = self::DEFAULT_BLACK_PICTURE_RATIO,
         public float $blackPixelLuminance = self::DEFAULT_BLACK_PIXEL_LUMINANCE,
+        public ?ExactCutPlan $exact = null,
     ) {}
 }

@@ -106,7 +106,7 @@ describe('The preview in the timeline dialog', () => {
         // The preview runs from the top of the whole file's strip to the foot of the cut's stretch, and
         // the stretch's times and the preview's buttons share the row below them.
         const cut = document.querySelector('#timeline-adjust-modal .tla-cut');
-        expect([...(cut?.children ?? [])].map((child) => child.className)).toEqual(['tla-cut__strips', 'tla-preview', 'tla-cut__scale', 'tla-cut__side']);
+        expect([...(cut?.children ?? [])].map((child) => child.className)).toEqual(['tla-cut__strips', 'tla-preview', 'tla-cut__scale', 'tla-cut__side', 'tla-cut__below']);
         const strips = cut?.querySelector('.tla-cut__strips');
         expect(strips?.firstElementChild?.classList.contains('tla-overview')).toBe(true);
         expect(strips?.lastElementChild?.classList.contains('tla-stretch')).toBe(true);
@@ -117,10 +117,10 @@ describe('The preview in the timeline dialog', () => {
         expect(player.options.autoplay).toBe(false);
         expect(player.options.serveUrl).toBe('/ui/files/28/serve');
         const styles = readFileSync('web/assets/css/app/staged-files.css', 'utf8');
-        expect(styles).toMatch(/\.tla-cut \{[^}]*grid-template-columns: minmax\(0, 1fr\) 320px;[^}]*grid-template-areas:\s*"strips preview"\s*"scale controls";/);
+        expect(styles).toMatch(/\.tla-cut \{[^}]*grid-template-columns: minmax\(0, 1fr\) 320px;[^}]*grid-template-areas:\s*"strips preview"\s*"scale side"\s*"below side";/);
         expect(styles).toMatch(/\.tla-preview \{[^}]*grid-area: preview;[^}]*align-self: stretch;/);
         // A Narrow window stacks the preview under the stretch, by a rule that comes after the one it overrides.
-        const narrow = styles.search(/@media \(width < 960px\) \{\s*\.tla-cut \{[^}]*grid-template-areas:\s*"strips"\s*"scale"\s*"preview"\s*"controls";/);
+        const narrow = styles.search(/@media \(width < 960px\) \{\s*\.tla-cut \{[^}]*grid-template-areas:\s*"strips"\s*"scale"\s*"below"\s*"preview"\s*"side";/);
         expect(narrow).toBeGreaterThan(styles.search(/\.tla-cut \{[^}]*320px;/));
     });
 
@@ -166,37 +166,43 @@ describe('The preview in the timeline dialog', () => {
         expect(styles).toMatch(/\.tla-playhead \{[^}]*var\(--playhead\)/);
     });
 
-    it('offers back, forward, and Play as icons, then Go to the Cut and Move the Cut Here, and no Play Around the Cut', async () => {
+    it('plays with the player\'s own controls inside the video, and offers Go to Cut and Move Cut Here on one line below it', async () => {
         await opened();
 
         const buttons = [...document.querySelectorAll('#timeline-adjust-modal .tla-preview-controls button')];
-        expect(buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent?.trim())).toEqual(['Back 5 seconds', 'Forward 5 seconds', 'Play', 'Go to the Cut', 'Move the Cut Here']);
-        expect(buttons.slice(0, 3).map((button) => [button.getAttribute('data-tooltip'), button.textContent?.trim()])).toEqual([['Back 5 seconds', ''], ['Forward 5 seconds', ''], ['Play', '']]);
-        expect(document.getElementById('timeline-adjust-modal')?.textContent).not.toContain('Play Around');
+        expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Go to Cut', 'Move Cut Here']);
+        expect(document.querySelector('#timeline-adjust-modal [data-action="timeline.toggle"], #timeline-adjust-modal [data-action="timeline.back"]')).toBeNull();
+        const styles = readFileSync('web/assets/css/app/staged-files.css', 'utf8');
+        expect(styles).not.toMatch(/\.tla-preview \.shaka-controls-container/);
+        expect(styles).toMatch(/\.tla-preview-controls \{[^}]*flex-wrap: nowrap;/);
 
-        click('[data-action="timeline.back"]');
-        expect(player.at()).toBe(295.5);
-        click('[data-action="timeline.forward"]');
-        click('[data-action="timeline.forward"]');
-        expect(player.at()).toBe(305.5);
         click('[data-action="timeline.here"]');
-        expect(cutAt()).toBe(305.5);
-        expect(player.at()).toBe(305.5);
-        click('[data-action="timeline.back"]');
+        expect(cutAt()).toBe(300.5);
         click('[data-action="timeline.goto"]');
-        expect(player.at()).toBe(305.5);
+        expect(player.at()).toBe(300.5);
 
-        click('[data-action="timeline.toggle"]');
-        expect(player.playing).toBe(true);
-        player.video?.dispatchEvent(new Event('play'));
-        expect(document.querySelector('#timeline-adjust-modal [data-tla-play]')?.getAttribute('aria-label')).toBe('Pause');
-        if (player.video) {
-            player.video.currentTime = 309.75;
-            player.video.dispatchEvent(new Event('pause'));
+        // The player's own seek bar moves the playhead, and its pause leaves the playhead where the picture stopped.
+        if (!player.video) {
+            throw new Error('No video');
         }
-        expect(document.querySelector('#timeline-adjust-modal [data-tla-play]')?.getAttribute('aria-label')).toBe('Play');
+        // The dialog's own seek to the cut ends first.
+        player.video.dispatchEvent(new Event('seeked'));
+        player.video.currentTime = 296.25;
+        player.video.dispatchEvent(new Event('seeked'));
+        expect(document.querySelector('#timeline-adjust-modal .tla-stretch .tla-playhead-grip')?.getAttribute('aria-valuenow')).toBe('296.25');
+        expect(cutAt()).toBe(300.5);
+        player.video.currentTime = 309.75;
+        player.video.dispatchEvent(new Event('pause'));
         click('[data-action="timeline.here"]');
         expect(cutAt()).toBe(309.75);
+        // A seek the dialog asked for leaves the playhead where the dialog put it, though a stream that
+        // copies the video lands on a keyframe beside it.
+        player.video.currentTime = 296.25;
+        player.video.dispatchEvent(new Event('seeked'));
+        click('[data-action="timeline.goto"]');
+        player.video.currentTime = 310.5;
+        player.video.dispatchEvent(new Event('seeked'));
+        expect(document.querySelector('#timeline-adjust-modal .tla-stretch .tla-playhead-grip')?.getAttribute('aria-valuenow')).toBe('309.75');
     });
 
     it('names the keyframe the preview shows when it is more than half a second from the playhead', async () => {
@@ -308,7 +314,7 @@ describe('The preview in Trim at the Joins', () => {
             await vi.waitFor(() => expect(player.host).not.toBeNull());
 
             const buttons = [...document.querySelectorAll('#timeline-adjust-modal .tla-preview-controls button')];
-            expect(buttons.slice(3).map((button) => [button.textContent?.trim(), button.hasAttribute('disabled')])).toEqual([['Go to the Mark', true], ['Move the Mark Here', true]]);
+            expect(buttons.map((button) => [button.textContent?.trim(), button.hasAttribute('disabled')])).toEqual([['Go to Mark', true], ['Move Mark Here', true]]);
             expect(document.querySelector('#timeline-adjust-modal .tla-cut__strips .tla-stretch-head')?.textContent?.trim()).toBe('Add Mark');
             expect(document.querySelector('#timeline-adjust-modal .tla-lead')?.textContent).toBe('Mark where each stretch to cut out starts and ends, and clear its Keep box below.');
         } finally {

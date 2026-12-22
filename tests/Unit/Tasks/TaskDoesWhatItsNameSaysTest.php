@@ -8,8 +8,11 @@ use App\Core\Utils\Cast;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\ExactCutsOption;
 use App\Tasks\User\Check\CheckSubtitleLanguages;
 use App\Tasks\User\Convert\CleanTrackTitles;
+use App\Tasks\User\Manage\JoinVideoParts;
+use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Tasks\User\Metadata\RemovePlexmatchFiles;
 use App\Tasks\User\Metadata\WriteNfoFiles;
 use App\Tasks\User\Metadata\WritePlexmatchFiles;
@@ -24,9 +27,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A task does what its name says by default, as CODING_STANDARDS "Task names" says. Each option
- * here makes its task do more than its name says, so it sits in the Advanced section of the
- * task's options, and it is off by default unless the main job needs it.
+ * A task does what its name suggests by default, as CODING_STANDARDS "Task names" says, measured by
+ * what a person who reads the name expects. Each option here sits in the Advanced section of the
+ * task's options. One that makes the task do more than its name suggests is off by default, and one
+ * that makes it deliver what its name suggests, as the main job needs, is on, even where that costs
+ * work the person does not see.
  */
 final class TaskDoesWhatItsNameSaysTest extends TestCase
 {
@@ -46,6 +51,11 @@ final class TaskDoesWhatItsNameSaysTest extends TestCase
         yield 'Write .plexmatch Files refreshes Plex' => [WritePlexmatchFiles::class, WritePlexmatchFiles::OPTION_REFRESH, true];
         yield 'Write NFO Files refreshes the media servers' => [WriteNfoFiles::class, WriteNfoFiles::OPTION_REFRESH, true];
         yield 'Rename Files to Episode Order moves to season folders' => [RenameToEpisodeOrder::class, RenameToEpisodeOrder::SEASON_FOLDERS, true];
+        // A person who splits a file expects each episode to start where it starts and does not know
+        // that a copy can only start on a keyframe, so Exact Cuts is on, though it re-encodes a few
+        // seconds at each cut. Trim at the Joins cuts at the marks a person sets the same way.
+        yield 'Split Multi-Episode Files cuts exactly' => [SplitMultiEpisodeFile::class, ExactCutsOption::KEY, true];
+        yield 'Join Video Parts trims exactly' => [JoinVideoParts::class, ExactCutsOption::KEY, true];
     }
 
     /** @param class-string $class */

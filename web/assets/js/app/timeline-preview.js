@@ -5,9 +5,10 @@
  * It plays the same file the full player would: a staged output by its own addresses, and a library
  * file by its row. Before anything streams it decides how the file plays as every player does, so a
  * file the browser cannot play shows the same question in the preview's place, and nothing streams
- * until the person allows it there. It opens paused and has no controls of its own, because the
- * dialog's buttons below it play, pause, and move it. Destroying it ends its stream, as closing the
- * full player does.
+ * until the person allows it there. It opens paused and plays with the player's own controls inside
+ * the video, as every player of Tabularr does. A seek the person makes with its seek bar moves the
+ * dialog's playhead, and a seek the dialog asks for moves the seek bar, so the two follow each other.
+ * Destroying it ends its stream, as closing the full player does.
  *
  * A stream that copies the video can only start a segment at a keyframe, so a seek may show a frame
  * other than the one asked for. After each seek the preview reads the time of the frame it shows and
@@ -26,10 +27,8 @@ const FRAME_WAIT_MS = 1500;
  * @typedef {"direct"|"copy"|"encode"} StreamKind how the file reaches the browser: from its own
  *   address, as a stream that copies the video, or as one that encodes it
  * @typedef {Object} PreviewEvents
- * @property {(seconds: number) => void} onTime the playhead while the preview plays
- * @property {(playing: boolean) => void} onPlaying the preview started or stopped playing
+ * @property {(seconds: number) => void} onTime the playhead while the preview plays, where it stopped, and where the person sought to
  * @property {(seconds: number, kind: StreamKind) => void} onShown the time of the frame shown after a seek while paused
- * @property {() => void} onReady the player is there, so Play can start it
  */
 
 /**
@@ -66,6 +65,8 @@ export function createTimelinePreview(host, play, startSeconds, events) {
     let frameWait = 0;
     /** The browser's call for the next frame drawn, which a newer read or playing takes back. */
     let frameCall = 0;
+    /** The time of a seek the dialog asked for and the player has not finished, which is no seek of the person's. */
+    let asked = /** @type {number|null} */ (null);
 
     /** Stops waiting for the frame of an earlier seek, so its answer never lands on a later one. */
     const stopFrameRead = () => {
@@ -142,23 +143,31 @@ export function createTimelinePreview(host, play, startSeconds, events) {
             autoplay: false,
         });
         const video = player.video;
+        // The player puts the video where the preview opens by itself, which is no seek of the person's.
+        asked = wanted;
         video.addEventListener("play", () => {
             stopFrameRead();
-            events.onPlaying(true);
         });
         // The playhead stops where the picture stopped, which the last time update while it played is short of.
         video.addEventListener("pause", () => {
             events.onTime(video.currentTime);
-            events.onPlaying(false);
         });
-        video.addEventListener("seeked", readShownFrame);
+        // A seek the person makes on the player's own seek bar moves the playhead there. One the dialog
+        // asked for leaves the playhead where the dialog put it, which a stream that copies the video can
+        // show a keyframe away from.
+        video.addEventListener("seeked", () => {
+            if (asked === null) {
+                events.onTime(video.currentTime);
+            }
+            asked = null;
+            readShownFrame();
+        });
         video.addEventListener("loadeddata", readShownFrame, {once: true});
         player.onTimeUpdate((seconds) => {
             if (player?.isPlaying()) {
                 events.onTime(seconds);
             }
         });
-        events.onReady();
     };
     void mount({});
 
@@ -166,21 +175,10 @@ export function createTimelinePreview(host, play, startSeconds, events) {
         /** @param {number} seconds */
         seek(seconds) {
             wanted = Math.max(0, seconds);
-            player?.seek(wanted);
-        },
-        play() {
-            player?.play();
-        },
-        pause() {
-            player?.pause();
-        },
-        /** @returns {boolean} whether the preview plays */
-        isPlaying() {
-            return player?.isPlaying() ?? false;
-        },
-        /** @returns {boolean} whether a player is there to play */
-        isReady() {
-            return player !== null;
+            if (player) {
+                asked = wanted;
+                player.seek(wanted);
+            }
         },
         /** Ends the preview's stream and takes the player away. It runs once. */
         destroy() {

@@ -50,6 +50,11 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class JoinVideoPartsTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    /** @var list<bool> Whether each trim was asked to cut at its marks. */
+    private array $trimsExact = [];
+
+    /** @var array<string, mixed> The task options of the run. */
+    private array $taskOptions = [];
 
     private string $folder;
     private JoinableStack $stack;
@@ -238,6 +243,20 @@ final class JoinVideoPartsTest extends TestCase
         self::assertContains(NameMark::of('Trim at the Joins') . ' cut out 0:05 to 0:07 of the parts joined whole.', array_column($outcome->report->details ?? [], 'text'));
         $timeline = $outcome->report?->adjustmentOf('timeline') ?? [];
         self::assertSame([16.05, [8.026], [[0.0, 5.0], [7.0, 18.05]], [[5000, 7000]]], [$timeline['duration'] ?? null, $timeline['joins'] ?? null, $timeline['kept'] ?? null, $timeline['trims'] ?? null]);
+    }
+
+    /** Trim at the Joins cuts at its marks with Exact Cuts, which is on unless the run turns it off, and the row says what it re-encoded. */
+    public function testTrimAtTheJoinsCutsAtItsMarksUnlessExactCutsIsOff(): void
+    {
+        $this->planned = new \App\Tasks\Plans\ChosenItemsEntry(40, $this->path('Movie (1999) - cd1.avi'), [['id' => 'part:1', 'kept' => true], ['id' => 'part:2', 'kept' => true]], [[5000, 7000]]);
+
+        $outcome = $this->outcome(autoAccept: false);
+        self::assertSame([true], $this->trimsExact);
+        self::assertContains(NameMark::of('Exact Cuts') . ' re-encoded 1.2 seconds at 0:05.0 and 0.8 seconds at 0:07.0.', array_column($outcome->report->details ?? [], 'text'));
+
+        $this->taskOptions = ['exact_cuts' => false];
+        $this->outcome(autoAccept: false);
+        self::assertSame([true, false], $this->trimsExact);
     }
 
     /** The claim on part 1 holds the later part and every part's subtitles, which the join sends to the trash. */
@@ -511,14 +530,15 @@ final class JoinVideoPartsTest extends TestCase
         );
     }
 
-    /** The rescan starts on, and the join waits for Accept. */
+    /** The rescan starts on, Trim at the Joins cuts at its marks, and the join waits for Accept. */
     public function testTheRunOptionsTheTaskStartsWith(): void
     {
         $attribute = (new \ReflectionClass(JoinVideoParts::class))->getAttributes(Task::class)[0]->newInstance();
 
         self::assertSame('always-wait', $attribute->defaults['finished_output'] ?? null);
         self::assertTrue($attribute->defaults['ask_connections_to_rescan'] ?? null);
-        self::assertSame(['skip_processed', 'include_extensions', 'finished_output', 'ask_connections_to_rescan'], array_keys($attribute->defaults));
+        self::assertTrue($attribute->defaults['exact_cuts'] ?? null);
+        self::assertSame(['skip_processed', 'include_extensions', 'finished_output', 'ask_connections_to_rescan', 'exact_cuts'], array_keys($attribute->defaults));
         self::assertSame(SearchMode::QUERY, $this->task(dryRun: false)->getDefaultSearchMode());
     }
 
@@ -597,7 +617,16 @@ final class JoinVideoPartsTest extends TestCase
             self::createStub(StagedOutputHolder::class),
             $this->preparer(),
             $this->plans(),
+            $this->runOptions(),
         );
+    }
+
+    private function runOptions(): \App\Tasks\Execution\TaskRunOptions
+    {
+        $options = new \App\Tasks\Execution\TaskRunOptions();
+        $options->initialize($this->taskOptions);
+
+        return $options;
     }
 
     private function plans(): \App\Tasks\Plans\TaskPlanRegistry
@@ -643,13 +672,14 @@ final class JoinVideoPartsTest extends TestCase
         $joiner->method('discard')->willReturnCallback(static function (string $temp): void {
             @unlink($temp);
         });
-        $joiner->method('trim')->willReturnCallback(function (JoinedParts $joined, array $parts, array $trims): Result {
+        $joiner->method('trim')->willReturnCallback(function (JoinedParts $joined, array $parts, array $trims, bool $exactCuts = false): Result {
             /** @var list<array{int, int}> $trims */
             $this->trims[] = $trims;
+            $this->trimsExact[] = $exactCuts;
             $temp = $this->folder . '/.tmp/trimmed.mkv';
             file_put_contents($temp, 'trimmed');
 
-            return Result::successWithObject($joined->trimmedTo($temp, [[0.0, 5.0], [7.0, 18.05]], 16.05));
+            return Result::successWithObject($joined->trimmedTo($temp, [[0.0, 5.0], [7.0, 18.05]], 16.05, $exactCuts ? NameMark::of('Exact Cuts') . ' re-encoded 1.2 seconds at 0:05.0 and 0.8 seconds at 0:07.0.' : ''));
         });
 
         return $joiner;

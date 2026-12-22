@@ -101,6 +101,31 @@ final class SplitPartWriterTest extends TestCase
         return array_slice($prepared->getValue()->argv(), 9);
     }
 
+    /**
+     * The command an exact cut writes one part with is not the segment muxer's, so an `.m4v` part
+     * names its muxer with `-f`, while the segment muxer names it with `-segment_format`.
+     */
+    public function testAnM4vPartNamesItsMuxerAsItsCommandTakesIt(): void
+    {
+        $writer = $this->writer([self::stream(0, 'video'), self::stream(1, 'audio', 'aac')]);
+        $source = $this->read($writer, '/media/a.m4v');
+
+        $segments = $writer->prepareCut(CommandLine::create('ffmpeg')->with('-i', $source->path, '-map', '0', '-f', 'segment', 'part_%03d.m4v'), $source);
+        $part = $writer->prepareCut(CommandLine::create('ffmpeg')->with('-i', $source->path, '-map', '0:0', 'part.m4v'), $source, segments: false);
+
+        self::assertSame(['-segment_format', 'mp4'], array_slice($segments->getValue()->argv(), -3, 2));
+        self::assertSame(['-f', 'mp4'], array_slice($part->getValue()->argv(), -3, 2));
+        self::assertNotContains('-segment_format', $part->getValue()->argv());
+    }
+
+    /** An exact cut maps the file's streams one by one, covers included, as ffprobe lists them. */
+    public function testTheStreamsOfAFileAreReadWithItsCovers(): void
+    {
+        $streams = [self::stream(0, 'video'), self::stream(1, 'video', 'mjpeg', flags: ['attached_pic'])];
+
+        self::assertSame($streams, $this->writer($streams)->streams('/media/a.mkv')->getValue());
+    }
+
     public function testAMatroskaCoverIsAttachedToEachPartAsItIsCut(): void
     {
         $writer = $this->writer([

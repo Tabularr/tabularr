@@ -518,7 +518,7 @@ is in from its media server. A sync and Set in Plex write it apart from the row'
 that finds the same order journals no change.
 
 V326 keeps the extra work of every saved run of the seven tasks whose options that do more than
-the task's name says turned off by default, as CODING_STANDARDS "Task names" asks. A run reads an
+the task's name suggests turned off by default, as CODING_STANDARDS "Task names" asks. A run reads an
 option it does not hold from the task's default, so a preset of such a task, every stored run, and
 the preset each run kept take each such option on when they leave it out, and a value they hold
 stays. A waiting run runs with them, a run the queue claimed before its worker started is queued
