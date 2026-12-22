@@ -4,7 +4,7 @@ import postcss from "postcss";
 import {describe, expect, it} from "vitest";
 
 /**
- * The video player's window takes the size app/player-window-fit sets, so on a large screen it
+ * The video player's window takes the size fitViewerToPicture() in app/preview-modals sets, so on a large screen it
  * grows past the viewer's 1200 px and its player is as tall as the picture, with no band of the
  * player's 50vh below a picture shorter than that. In full screen the browser sizes the player.
  * The Edit Subtitles preview and the subtitle steps' player keep their own rules.

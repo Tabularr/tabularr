@@ -1,13 +1,13 @@
 /**
- * Tests for player-window-fit.js: the video player's window grows with the browser window to the
+ * Tests for preview-modals.js: the video player's window grows with the browser window to the
  * largest size at which the whole picture fits, at the picture's own shape, and follows the
  * browser window when it is resized.
  *
- * Mirrors: web/assets/js/app/player-window-fit.js
+ * Mirrors: web/assets/js/app/preview-modals.js
  */
 
 import {afterEach, describe, expect, it} from 'vitest';
-import {fitViewerToPicture, pictureSize} from 'app/player-window-fit';
+import {fitViewerToPicture, pictureSize} from 'app/preview-modals';
 
 /** The header and the track bar above the picture, and the window's borders, in pixels. */
 const CHROME = {chromeWidth: 2, chromeHeight: 90};

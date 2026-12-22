@@ -998,7 +998,7 @@ services:
         arguments:
             namespacePrefix: 'App\'
             allowlist:
-                # The owner itself.
+                # The reader itself, the one place a pathinfo() extension read belongs.
                 - App\Core\Files\FileExtension
                 # A schema step does what it did when it shipped, and reads library paths of rows.
                 - App\Core\Database\Migration\
