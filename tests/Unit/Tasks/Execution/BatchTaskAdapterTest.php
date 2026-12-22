@@ -306,6 +306,73 @@ final class BatchTaskAdapterTest extends TestCase
         self::assertSame($state, $states['process']);
     }
 
+    /**
+     * A run that read a Stop between two groups of files did not reach every file, so Process files
+     * stays unended, which the Task Monitor shows as stopped, as a canceled console run leaves it,
+     * and the finalizing line, which says the processing is complete, is not written.
+     */
+    public function testARunStoppedByAStopLeavesProcessFilesUnended(): void
+    {
+        $processor = self::createStub(ProcessorInterface::class);
+        $instantiator = self::createStub(TaskInstantiator::class);
+        $instantiator->method('instantiate')->willReturn($processor);
+        $deadline = new \App\Tasks\Execution\TaskDeadline(new \App\Core\Utils\SystemMonotonicClock());
+        $jobs = self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class);
+        $jobs->method('isCancelRequested')->willReturn(\App\Core\Models\Result::successWithBool(true));
+        $deadline->readsStopOf(42, $jobs, new ResultHandler(self::createStub(LoggerInterface::class)));
+        // The run reads the Stop between two groups and breaks off.
+        $run = self::createStub(\App\Tasks\Batch\Processors\BatchProcessor::class);
+        $run->method('run')->willReturnCallback(static function () use ($deadline): void {
+            $deadline->stopAsked();
+        });
+        $factory = self::createStub(BatchProcessorFactory::class);
+        $factory->method('create')->willReturn($run);
+        $provider = null;
+        $lines = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('setStageSnapshotProvider')->willReturnCallback(
+            static function (?callable $value) use (&$provider): void {
+                $provider = $value;
+            },
+        );
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message) use (&$lines): void {
+            $lines[] = $message;
+        });
+        $finalizer = self::createStub(BatchTaskFinalizer::class);
+        $finalizer->method('failedCount')->willReturn(0);
+        $finalizer->method('finalize')->willReturn(\App\Core\Models\Result::successWithObject(
+            new \App\Tasks\Execution\Models\TaskRunSummary(3, 1, 0, 0, 0),
+        ));
+        $adapter = $this->createAdapter(
+            masterOptions: new RunOptions([]),
+            catalog: $this->createCatalog(['task' => ['class' => 'Some\\Processor', 'defaults' => []]]),
+            instantiator: $instantiator,
+            finalizer: $finalizer,
+            factory: $factory,
+            deadline: $deadline,
+        );
+        $previous = getenv('TASK_JOB_ID');
+        try {
+            putenv('TASK_JOB_ID=42');
+            $result = $adapter->execute(new TaskExecutionContext(42, 'task', ['target_paths' => ['/media/a.mkv']], [], null), $reporter);
+        } finally {
+            putenv($previous === false ? 'TASK_JOB_ID' : 'TASK_JOB_ID=' . $previous);
+        }
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertIsCallable($provider);
+        $snapshot = $provider();
+        self::assertInstanceOf(\App\Core\Progress\StageSnapshot::class, $snapshot);
+        $states = [];
+        foreach ($snapshot->stages as $stage) {
+            $states[$stage->key] = $stage->state->value;
+        }
+        // The stand-in run reached no file, so the step stays as the files left it, never done.
+        self::assertSame('pending', $states['process']);
+        self::assertSame('pending', $states['finish']);
+        self::assertNotContains(\App\Tasks\Execution\Support\BatchRunStages::FINALIZING_LINE, $lines);
+    }
+
     /** The run's option is on by default, so the stage is left out only when both say no. */
     #[\PHPUnit\Framework\Attributes\DataProvider('stageOptions')]
     public function testThePublishedStagesHonorTheRunsAndThePlansChoice(bool $ask, bool $planAsk): void
@@ -663,6 +730,7 @@ final class BatchTaskAdapterTest extends TestCase
         ?\App\Tasks\Execution\Support\StaleTargetResolver $staleTargetResolver = null,
         ?\App\Library\FileUse\WriterHandoverRegistry $handover = null,
         ?\App\Tasks\Execution\History\TaskFileHistoryRepository $history = null,
+        ?\App\Tasks\Execution\TaskDeadline $deadline = null,
     ): BatchTaskAdapter {
         $finalizer ??= self::createStub(BatchTaskFinalizer::class);
 
@@ -720,6 +788,7 @@ final class BatchTaskAdapterTest extends TestCase
             $tagScope,
             null,
             taskFileHistory: $history,
+            deadline: $deadline,
         );
     }
 

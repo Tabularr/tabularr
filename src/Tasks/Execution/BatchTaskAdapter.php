@@ -78,6 +78,8 @@ final class BatchTaskAdapter implements ExecutableTask
         private readonly ?TaskFileHistoryRepository         $taskFileHistory = null,
         /** Where a run whose plan is read in pages reads its entries. Optional for the tests that build the adapter without it, and the container names it. */
         private readonly ?TaskJobRepository                 $jobs = null,
+        /** Says whether the run read a Stop, so a stopped run leaves Process files unended. Optional for the tests that build the adapter without it. */
+        private readonly ?TaskDeadline                      $deadline = null,
     ) {}
 
     /**
@@ -606,8 +608,14 @@ final class BatchTaskAdapter implements ExecutableTask
                 $this->libraryChangeBroadcaster?->setUpdateObserver(null);
             }
 
-            $stages->processed($this->batchTaskFinalizer->failedCount());
-            $reporter->emit('running', 95, BatchRunStages::FINALIZING_LINE, null, 'info');
+            // A run that read a Stop between two groups did not reach every file, so Process files
+            // stays unended, which the Task Monitor shows as stopped, as a canceled console run
+            // leaves it. Its results are still written below.
+            $stopped = $this->deadline?->stopWasRead() === true;
+            if (!$stopped) {
+                $stages->processed($this->batchTaskFinalizer->failedCount());
+                $reporter->emit('running', 95, BatchRunStages::FINALIZING_LINE, null, 'info');
+            }
 
             // The finalizer persists the result counts and the row events and returns the
             // typed run summary. TaskWorkerService, the single lifecycle authority, marks
@@ -621,7 +629,9 @@ final class BatchTaskAdapter implements ExecutableTask
                 ->log($this->resultHandler, __METHOD__);
             // The worker's terminal write reads the snapshot once more, so the finished
             // checklist is what the monitor shows afterwards.
-            $stages->finished();
+            if (!$stopped) {
+                $stages->finished();
+            }
             if ($finalizeResult->isFailure()) {
                 // Counts and row events failing to persist is a real failure rather than
                 // best-effort side work, so it propagates.
