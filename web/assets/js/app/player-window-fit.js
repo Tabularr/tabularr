@@ -6,8 +6,6 @@
  * no black band beside or below it but the film's own letterbox. It follows the browser window when
  * it is resized and the picture when its shape becomes known, and leaves a player in full screen to
  * the browser.
- *
- * Mirrors: tests/js/video-viewer-fit.test.js
  */
 
 /** The share of the browser window the player's window may take, as every viewer's 92vw and 92vh. */
