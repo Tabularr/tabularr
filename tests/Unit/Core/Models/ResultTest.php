@@ -288,6 +288,7 @@ final class ResultTest extends TestCase
         $other = Result::commandFailure('Could not remove the audio tracks')->withCause(Result::commandFailure('FFmpeg exited with code 1'));
         $quiet = Result::commandFailure('Asked by a dry run', LogLevel::Debug)->withCause($refusal);
 
+        self::assertTrue($wrapped->isFailure() && $twice->isFailure() && $other->isFailure() && $quiet->isFailure());
         self::assertSame(LogLevel::Info, $wrapped->getLogLevel());
         self::assertSame(LogLevel::Info, $twice->getLogLevel());
         self::assertSame(LogLevel::Error, $other->getLogLevel());

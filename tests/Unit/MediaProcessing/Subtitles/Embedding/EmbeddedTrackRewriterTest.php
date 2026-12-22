@@ -335,6 +335,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $added = $this->rewriter->addBeside($video, [new SubtitleTrackAddition(TrackRewrite::atSubtitleOrdinal(0), $this->contentPath, 'English (Converted)')]);
         $checked = $this->rewriter->checkInADryRun($video);
 
+        self::assertTrue($rewritten->isFailure() && $added->isFailure() && $checked->isFailure());
         foreach (['rewrite' => $rewritten, 'addition' => $added, 'dry run' => $checked] as $what => $result) {
             self::assertSame('A MOV file cannot hold the language code "fil". Convert this video to MKV first', MovLanguageRefusal::in($result)?->getMessage(), $what);
             self::assertSame(LogLevel::Info, $result->getLogLevel(), $what);
