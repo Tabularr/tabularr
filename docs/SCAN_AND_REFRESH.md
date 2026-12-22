@@ -99,11 +99,13 @@ has a default, so no call site can push an update the user did not choose.
 | A copy | A rescan of the destination. The source is untouched. |
 
 Each title is rescanned once for each call, at its own folder, however many of its files or folders
-changed, because Sonarr and Radarr rescan a whole series or movie for each `RescanSeries` or
+changed and however many pages they come in, because Sonarr and Radarr rescan a whole series or movie for each `RescanSeries` or
 `RescanMovie` they are sent, and Lidarr each folder it is named. `ServarrProcessor::rescanScope()`
 names the title folder that holds a path, the folder moves are handled first, and a title whose
 folder move already rescanned it is not asked again for the files that moved with it. A path no
-title holds is rescanned on its own, once for each folder. A track that lies loose in a Lidarr root
+title holds is rescanned on its own, once for each folder. The end of a large move gives the changes as
+`PathChanges`, the folders it moved whole and then its files a page at a time, and the rescans already
+sent for one page are not sent again for the next. A track that lies loose in a Lidarr root
 folder makes Lidarr rescan that whole root folder, so `LidarrUpdateProcessor` holds that rescan for
 the end of the run, which `LibraryChangeBroadcaster::beginRun()` opens through
 `MediaManagerChangeSink::beginRun()`, and sends it once however many loose tracks the run changed.

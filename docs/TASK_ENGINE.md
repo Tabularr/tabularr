@@ -1530,6 +1530,11 @@ folder, the entries that go into a folder, and every entry a page at a time, and
 plan held whole, as a test or the command line launches one. Move Files works out the folders it moves
 whole, the files it tells Sonarr, Radarr, and the media servers about, the `.plexmatch` it carries, the
 names it fits, and the files it leaves behind from those pages, and writes down only the names it fitted.
+The end of its run gives the changes it tells about as `PathChanges`: the folders it moved whole, and the
+files of folders it moved in part a page of the plan at a time. The media servers are sent one request for
+each folder whatever page its files were in, and ask the plan's entries that go into a folder whether a file
+there came with the move, and Sonarr and Radarr rescan each title once across the pages, so every server and
+manager is sent what it is sent for a plan held whole.
 `StoppedMoveTitles` reads a stopped move's plan the same way, because the background runner asks it. Copy
 Files reads the names it fits from the entries that go into the copy's folder, the files a video never
 takes along from the entries in its folder, and tells the copies it made a page of the plan at a time.
