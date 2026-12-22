@@ -235,7 +235,8 @@ final class MediaSplitter
             return Result::commandFailure('Splitting failed: ' . $execResult->getMessage())->withCause($execResult);
         }
 
-        $requested = [0.0, ...$cuts];
+        // A cut counts from the start of the video, and the segment list from the start of the file.
+        $requested = [0.0, ...array_map(static fn(float $cut): float => $cut + $source->videoStart, $cuts)];
         $listed = $this->readSegmentList($listPath);
         $segments = [];
         $position = 0;
@@ -254,6 +255,7 @@ final class MediaSplitter
                     $start - ($requested[$position] ?? 0.0),
                 ));
             }
+            $startsFile = $position === 0;
             $position++;
 
             if ($start === null || !is_file(WindowsLongPath::forPhp($written))) {
@@ -282,7 +284,7 @@ final class MediaSplitter
                 $this->outputTemps->release($written);
             }
             $this->restoreProperties($source, $tempResult->getValue());
-            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $end - $start));
+            $segments[] = new SplitSegment($tempResult->getValue(), $final, $startsFile ? $start : max(0.0, $start - $source->videoStart), max(0.0, $end - $start), videoStart: $source->videoStart);
         }
 
         // The list goes, and so does the extra segment ffmpeg may write past the last episode.
@@ -342,9 +344,10 @@ final class MediaSplitter
                 return $cut->isFailure() ? $cut : Result::commandFailure('ffmpeg wrote no part: ' . basename($written));
             }
             $start = $from === null ? 0.0 : $plan->points[$from]->frame;
-            $end = $to === null ? $source->durationSeconds : $plan->points[$to]->frame;
+            $startInFile = $from === null ? 0.0 : $start + $source->videoStart;
+            $endInFile = $to === null ? $source->durationSeconds : $plan->points[$to]->frame + $source->videoStart;
             $final = $finalPaths[$position];
-            $tempResult = $this->writtenAgain($source, $written, $final, $start, $end);
+            $tempResult = $this->writtenAgain($source, $written, $final, $startInFile, $endInFile);
             if ($tempResult->isFailure()) {
                 $this->discard($segments);
                 return $tempResult;
@@ -353,7 +356,7 @@ final class MediaSplitter
                 $this->outputTemps->release($written);
             }
             $this->restoreProperties($source, $tempResult->getValue());
-            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $end - $start), $from === null ? $plan->openingSeconds() : $reencoded[$from]);
+            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $endInFile - $startInFile), $from === null ? $plan->openingSeconds() : $reencoded[$from], $source->videoStart);
         }
 
         return Result::successWithArray($segments, 'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . ' at exact cuts.', LogLevel::Debug);

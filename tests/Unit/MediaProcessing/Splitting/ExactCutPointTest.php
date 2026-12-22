@@ -48,6 +48,7 @@ final class ExactCutPointTest extends TestCase
         self::assertSame(62.4, $point->nextKeyframe);
         // 60.2 to 62.4 is 2.2 seconds, 55 frames.
         self::assertSame(55, $point->headFrames);
+        self::assertSame(57.6, $point->keyframeBefore);
     }
 
     public function testThePartBeforeTheCutReencodesOnlyTheFramesThatNeedAFramePastTheCut(): void
@@ -92,6 +93,8 @@ final class ExactCutPointTest extends TestCase
         self::assertSame(57.52, $point->tailFrom);
         self::assertSame(2, $point->tailFrames);
         self::assertSame(0, $point->headFrames);
+        // The pictures re-encoded are decoded from the group before.
+        self::assertSame(52.8, $point->keyframeBefore);
     }
 
     /** A cut after the last keyframe of a file that ends within reach re-encodes the part after it to the end. */

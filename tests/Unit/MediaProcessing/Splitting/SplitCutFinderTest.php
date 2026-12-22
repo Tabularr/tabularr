@@ -348,7 +348,7 @@ final class SplitCutFinderTest extends TestCase
      * @param list<float> $keyframes
      * @param bool $sound whether the file has a sound track, which FFmpeg lists as an audio stream
      */
-    private function finder(array $blacks = [], array $faint = [], array $scenes = [], array $silences = [], array $chapters = [], string $faintFails = '', array $keyframes = [], bool $keyframesFail = false, bool $blackFails = false, bool $sound = true): SplitCutFinder
+    private function finder(array $blacks = [], array $faint = [], array $scenes = [], array $silences = [], array $chapters = [], string $faintFails = '', array $keyframes = [], bool $keyframesFail = false, bool $blackFails = false, bool $sound = true, float $videoStart = 0.0, float $fileStart = 0.0): SplitCutFinder
     {
         $this->commands = [];
         $output = '';
@@ -395,10 +395,11 @@ final class SplitCutFinderTest extends TestCase
         });
         $resultHandler = self::createStub(ResultHandler::class);
         $logger = self::createStub(LoggerInterface::class);
-        $probe = FfprobeChaptersFactory::withKeyframes($chapters, $keyframes);
+        $probe = FfprobeChaptersFactory::withKeyframes($chapters, $keyframes, $videoStart, $fileStart);
         if ($keyframesFail) {
             $probe = self::createStub(FfprobeClient::class);
             $probe->method('chapterStarts')->willReturn(Result::successWithArray($chapters));
+            $probe->method('videoTiming')->willReturn(Result::commandFailure('ffprobe could not read the video stream'));
             $probe->method('keyframeTimes')->willReturn(Result::commandFailure('ffprobe could not read the keyframes'));
         }
 
@@ -409,5 +410,41 @@ final class SplitCutFinderTest extends TestCase
             $resultHandler,
             $logger,
         );
+    }
+
+    /**
+     * Every time of the plan counts from the start of the video, which starts half a second after the
+     * sound here, in a file whose own timestamps start three hours in. FFmpeg's filters count from the
+     * start of the file and a chapter mark is in the file's own timestamps.
+     */
+    public function testEachPlaceIsCountedFromTheStartOfAVideoThatStartsAfterItsSound(): void
+    {
+        $find = fn(SplitCutFinder $finder): SplitCutPlan => $finder->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions());
+
+        $black = $find($this->finder(blacks: [[731.5, 733.5]], chapters: [10800.0, 10900.5], videoStart: 10800.5, fileStart: 10800.0));
+        self::assertSame([732.0], $black->cuts);
+        self::assertSame([[731.0, 733.0]], $black->blacks);
+        self::assertSame([100.0], $black->chapters, 'the mark at the start of the file is before the video');
+        // The window of the video is read, 590 to 870 seconds of it, which starts half a second later in the file.
+        self::assertSame([[590.0, 870.0]], $black->windows);
+        self::assertStringContainsString('-ss 590.5 ', $this->commands[0]);
+
+        self::assertSame([735.0], $find($this->finder(chapters: [11535.5], videoStart: 10800.5, fileStart: 10800.0))->cuts);
+
+        $faint = $find($this->finder(faint: [[735.5, 735.7]], scenes: [[740.5, 30.0]], silences: [[734.0, 741.0]], videoStart: 10800.5, fileStart: 10800.0));
+        self::assertSame([735.1], $faint->cuts);
+        self::assertSame([[735.0, 735.2]], $faint->faint);
+        self::assertSame([740.0], $faint->scenes);
+        self::assertStringContainsString('-ss 590.5 ', $this->commands[1]);
+        self::assertSame([740.0], $find($this->finder(scenes: [[740.5, 30.0]], silences: [[740.0, 741.0]], videoStart: 10800.5, fileStart: 10800.0))->cuts);
+    }
+
+    /** A video that starts with the file, or before its sound, moves nothing, wherever the file's own timestamps start. */
+    public function testAVideoThatStartsTheFileMovesNothing(): void
+    {
+        $plan = $this->finder(blacks: [[731.0, 733.0]], chapters: [10800.4, 10900.4], videoStart: 10800.4, fileStart: 10800.4)->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions());
+
+        self::assertSame([732.0], $plan->cuts);
+        self::assertSame([100.0], $plan->chapters);
     }
 }

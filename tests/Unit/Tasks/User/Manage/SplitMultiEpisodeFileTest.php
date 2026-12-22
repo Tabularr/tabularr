@@ -207,6 +207,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
     {
         $probe = self::createStub(\App\MediaProcessing\Pipeline\Processors\FfprobeClient::class);
         $probe->method('chapterStarts')->willReturn(Result::successWithArray([]));
+        $probe->method('videoTiming')->willReturn(Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04]));
         $probe->method('keyframeTimes')->willReturnCallback(static fn(string $path, float $from, float $to): Result => Result::successWithArray([
             'times' => array_map(floatval(...), range((int) ceil($from), (int) floor($to))),
             'frame' => 0.04,
@@ -516,7 +517,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
     public function testTheRowOfAnExactSplitThatFellBackToACopySaysSo(): void
     {
         $note = new \ReflectionMethod(SplitMultiEpisodeFile::class, 'exactNote');
-        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan([], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1800.0, 1801.2, 30, 1800.0, 0)]);
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan([], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1800.0, 1801.2, 30, 1800.0, 0, 1796.0)]);
         $copied = [new \App\MediaProcessing\Splitting\SplitSegment('/a', '/a', 0.0, 1801.2), new \App\MediaProcessing\Splitting\SplitSegment('/b', '/b', 1801.2, 1798.8)];
         $exact = [new \App\MediaProcessing\Splitting\SplitSegment('/a', '/a', 0.0, 1800.0, 0.0), new \App\MediaProcessing\Splitting\SplitSegment('/b', '/b', 1800.0, 1800.0, 1.2)];
 
@@ -524,10 +525,10 @@ final class SplitMultiEpisodeFileTest extends TestCase
         self::assertSame(NameMark::of('Exact Cuts') . ' re-encoded 1.2 seconds at 30:00.0.', $note->invoke(null, $plan, $exact));
         self::assertNull($note->invoke(null, null, $exact));
         // A cut on a keyframe that re-encoded nothing goes unsaid.
-        $onKeyframe = new \App\MediaProcessing\Splitting\ExactCutPlan([], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1800.0, 1800.0, 0, 1800.0, 0)]);
+        $onKeyframe = new \App\MediaProcessing\Splitting\ExactCutPlan([], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1800.0, 1800.0, 0, 1800.0, 0, 1796.0)]);
         self::assertNull($note->invoke(null, $onKeyframe, $exact));
         // A file whose edit list hides its first frames has its first part re-encoded up to the first keyframe.
-        $opened = new \App\MediaProcessing\Splitting\ExactCutPlan([], [], 0.0, 0.0, $plan->points, null, new \App\MediaProcessing\Splitting\ExactCutPoint(0.0, 3.52, 88, 0.0, 0));
+        $opened = new \App\MediaProcessing\Splitting\ExactCutPlan([], [], 0.0, 0.0, $plan->points, null, new \App\MediaProcessing\Splitting\ExactCutPoint(0.0, 3.52, 88, 0.0, 0, -1.28));
         self::assertSame(NameMark::of('Exact Cuts') . ' re-encoded 3.5 seconds at the start of the file and 1.2 seconds at 30:00.0.', $note->invoke(null, $opened, $exact));
     }
 
@@ -540,7 +541,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             [],
             0.0,
             0.0,
-            [new \App\MediaProcessing\Splitting\ExactCutPoint($frame, $keyframe, (int) round(($keyframe - $frame) * 25), $frame, 0)],
+            [new \App\MediaProcessing\Splitting\ExactCutPoint($frame, $keyframe, (int) round(($keyframe - $frame) * 25), $frame, 0, $frame - 2.0)],
         )));
         $cutter->method('writePart')->willReturn(Result::commandFailure('No exact cut in this test.'));
 

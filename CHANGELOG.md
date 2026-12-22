@@ -1857,6 +1857,11 @@ All notable changes to this project are documented here. The format follows
   cannot hold is, or because the run was stopped or reached a time limit. Those copies are now
   deleted, those of a stopped run by Record Trash Moves. The copies of a video that was replaced, or
   whose new version waits in Staged Files, stay.
+- **Tasks — Split Multi-Episode Files finds the break in a video that starts after its sound.** In
+  such a file the task counted a black screen, a chapter mark, a nearly black screen, and a scene change
+  from the start of the sound, and cut the video that much later, so the first part could hold the first
+  pictures of the next episode. It now counts each from the start of the video, so the cut, the times on
+  the file's row, and the places Adjust Cuts and Choose Where to Cut show all stand at the break.
 - **Tasks — Trim at the Joins puts its first mark on the first picture of the next part.** In a joined
   file whose video starts after its sound, the dialog drew each join, and set the first mark, later than
   the join by the time between the two, usually a frame or two, and showed the preview's times that much

@@ -97,7 +97,7 @@ With *Exact Cuts* on, the row also says how many seconds each cut re-encoded, or
 |---|---|
 | Each part starts at its cut | "*Exact Cuts* re-encoded 2.2 seconds at 1:00.2." In an MP4 that hides its first frames, the row counts the seconds before its first keyframe too, as in "*Exact Cuts* re-encoded 3.5 seconds at the start of the file and 1.8 seconds at 1:08.9." A dry run says what it would re-encode. |
 | The file is of a codec or a kind *Exact Cuts* does not re-encode | "Each part starts on a keyframe, because *Exact Cuts* re-encodes only H.264 and H.265 video, and the video of this file is VP9." The other reasons are interlaced video, a profile other than the common ones, Dolby Vision of a profile other than 8, HDR10+ metadata, no keyframe within 15 seconds of a cut on both sides, no keyframe in the first 15 seconds of an MP4 that hides its first frames, and an FFmpeg without the encoder or the filters the cut needs. |
-| The re-encode failed | "*Exact Cuts* could not re-encode the video, so each part starts on the first keyframe at or after its cut. The log of this run says why." |
+| The re-encode failed, or FFmpeg re-encoded other frames than the ones at the cut | "*Exact Cuts* could not re-encode the video, so each part starts on the first keyframe at or after its cut. The log of this run says why." |
 
 Only a subtitle file whose times cannot be moved keeps the parts in *Staged Files* whatever *Finished Output* says, as [Subtitle files of the original](#subtitle-files-of-the-original) describes.
 

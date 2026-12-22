@@ -29,6 +29,11 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
  * there a weaker sign is most often a scene inside one episode. Each run reads one window alone,
  * which is faster on a long file.
  *
+ * Every time of the plan counts from the start of the video, as the cut the split makes and the
+ * times of the Adjust Cuts dialog do. FFmpeg's filters count from the start of the file, which is
+ * earlier where the sound starts first, and a chapter mark is in the file's own timestamps, so the
+ * video's start is taken off each as it is read.
+ *
  * Picking the black interval whose middle is nearest each expected break is ported from
  * ffmpeg-black-split, https://github.com/slhck/ffmpeg-black-split, MIT licensed,
  * Copyright (c) 2022-2024 Werner Robitza. Its notice is in THIRD-PARTY-NOTICES.txt.
@@ -88,8 +93,11 @@ final class SplitCutFinder
         $missing = [];
         $unsure = [];
 
+        ['start' => $videoStart, 'fileStart' => $fileStart] = $this->starts($filePath);
+        $late = round($videoStart - $fileStart, 6);
+
         // Read once, because the timeline the Adjust Cuts dialog opens on draws every chapter mark.
-        $chapterStarts = $this->chapterStarts($filePath);
+        $chapterStarts = $this->chapterStarts($filePath, $videoStart);
         $windows = [];
         $blacks = [];
         $faint = [];
@@ -104,22 +112,24 @@ final class SplitCutFinder
             $rangeEnd = min($durationSeconds, $target + $window);
             $windows[] = [$rangeStart, $rangeEnd];
 
-            // Run blackdetect over this small range alone, which is fast, and it returns
-            // absolute timestamps. A failed sub-run falls back to no candidates.
+            // Run blackdetect over this small range alone, which is fast, and it returns times from
+            // the start of the file. The range starts no earlier than the video, because in an MPEG
+            // transport stream FFmpeg counts from the start of the video when it is sought to less
+            // than that. A failed sub-run falls back to no candidates.
             $detected = $this->blackScreenDetector
-                ->detectBlackScreens($filePath, $options, $rangeStart, $rangeEnd, $search->downscaleFactor)
+                ->detectBlackScreens($filePath, $options, $rangeStart + $late, $rangeEnd + $late, $search->downscaleFactor)
                 ->log($this->resultHandler, __METHOD__);
             $blackFailed = $blackFailed || $detected->isFailure();
-            $candidates = $detected->isFailure() ? [] : $detected->getValue();
-            foreach ($candidates as $c) {
-                $blacks[] = [(float) ($c['start'] ?? 0.0), (float) ($c['end'] ?? 0.0)];
-            }
+            $candidates = array_map(
+                static fn(array $black): array => [round($black['start'] - $late, 6), round($black['end'] - $late, 6)],
+                $detected->isFailure() ? [] : $detected->getValue(),
+            );
+            array_push($blacks, ...$candidates);
 
             // Find the candidate closest to the target.
             $best = null;
             $bestDist = INF;
-            foreach ($candidates as $c) {
-                $middle = (float) ($c['middle'] ?? 0.0);
+            foreach (self::middles($candidates) as $middle) {
                 $dist = abs($middle - $target);
                 if ($dist < $bestDist) {
                     $bestDist = $dist;
@@ -128,10 +138,10 @@ final class SplitCutFinder
             }
 
             if ($best !== null) {
-                $selected[$index] = (float) $best;
+                $selected[$index] = $best;
                 if ($bestDist > $window * self::UNSURE_CUT_WINDOW_SHARE) {
-                    $doubts[$index] = 'a black screen ' . self::fromExpected((float) $best, $target);
-                    $unsure[$index] = sprintf('the cut at %s lies %s', DurationFormatter::cut((float) $best), self::fromExpected((float) $best, $target));
+                    $doubts[$index] = 'a black screen ' . self::fromExpected($best, $target);
+                    $unsure[$index] = sprintf('the cut at %s lies %s', DurationFormatter::cut($best), self::fromExpected($best, $target));
                 }
                 continue;
             }
@@ -163,12 +173,12 @@ final class SplitCutFinder
             // either can also lie inside an episode.
             if ($runtimesBeyond === null && $faintFailure === null) {
                 $read = $this->faintCutDetector
-                    ->detect($filePath, $rangeStart, $rangeEnd, $search->downscaleFactor, $options->debug)
+                    ->detect($filePath, $rangeStart + $late, $rangeEnd + $late, $search->downscaleFactor, $options->debug)
                     ->log($this->resultHandler, __METHOD__);
                 if ($read->isFailure()) {
                     $faintFailure = $read;
                 } else {
-                    $found = $read->getValue();
+                    $found = $read->getValue()->earlierBy($late);
                     array_push($faint, ...$found->blacks);
                     array_push($scenes, ...$found->sceneChanges);
                     $faintBlack = self::nearestInside(self::middles($found->silentBlacks), $target, $rangeStart, $rangeEnd);
@@ -382,19 +392,35 @@ final class SplitCutFinder
     }
 
     /**
-     * The chapter starts of the file, without the one at its start. A file whose chapters
-     * cannot be read is treated as one with none.
+     * Where the video and the whole file start, in the file's own timestamps. A file whose starts cannot
+     * be read, which the log says, is treated as one that starts at zero with its video.
+     *
+     * @return array{start: float, fileStart: float}
+     */
+    private function starts(string $filePath): array
+    {
+        $read = $this->ffprobe->videoTiming($filePath)->log($this->resultHandler, __METHOD__);
+
+        return $read->isFailure() ? ['start' => 0.0, 'fileStart' => 0.0] : ['start' => $read->getValue()['start'], 'fileStart' => $read->getValue()['fileStart']];
+    }
+
+    /**
+     * The chapter starts of the file after the start of its video, `$videoStart` in the file's own
+     * timestamps, counted from there. A file whose chapters cannot be read is treated as one with none.
      *
      * @return list<float>
      */
-    private function chapterStarts(string $filePath): array
+    private function chapterStarts(string $filePath, float $videoStart): array
     {
         $read = $this->ffprobe->chapterStarts($filePath)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return [];
         }
 
-        return array_values(array_filter($read->getValue(), static fn(float $start): bool => $start > 0.0));
+        return array_values(array_filter(
+            array_map(static fn(float $start): float => round($start - $videoStart, 6), $read->getValue()),
+            static fn(float $start): bool => $start > 0.0,
+        ));
     }
 
     /**

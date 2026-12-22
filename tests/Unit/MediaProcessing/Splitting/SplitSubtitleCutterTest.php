@@ -128,4 +128,18 @@ final class SplitSubtitleCutterTest extends TestCase
 
         return $segments;
     }
+
+    /** The times of a subtitle count from the start of the file, so a video that starts half a second after its sound moves each cut half a second later in it. */
+    public function testASubtitleOfAVideoThatStartsAfterItsSoundIsCutHalfASecondLater(): void
+    {
+        $text = "1\n00:00:59,700 --> 00:01:00,400\nOne\n\n2\n00:01:00,500 --> 00:01:02,000\nTwo\n";
+        $segments = [new SplitSegment('/tmp/a.mkv', '/tv/a.mkv', 0.0, 60.5, videoStart: 0.5), new SplitSegment('/tmp/b.mkv', '/tv/b.mkv', 60.0, 59.5, videoStart: 0.5)];
+        $cut = \Tests\Support\SplitSubtitleCutters::under(sys_get_temp_dir())->cut($text, 'srt', $segments);
+
+        self::assertTrue($cut->isSuccess(), $cut->getMessage());
+        self::assertStringContainsString("00:00:59,700 --> 00:01:00,400\nOne", (string) $cut->getValue()[0]);
+        self::assertStringNotContainsString('Two', (string) $cut->getValue()[0]);
+        self::assertStringContainsString("00:00:00,000 --> 00:00:01,500\nTwo", (string) $cut->getValue()[1]);
+        self::assertStringNotContainsString('One', (string) $cut->getValue()[1]);
+    }
 }

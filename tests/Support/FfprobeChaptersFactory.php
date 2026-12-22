@@ -21,15 +21,17 @@ final class FfprobeChaptersFactory extends TestCase
 
     /**
      * Chapter marks at `$starts` and keyframes at `$keyframes`, of which a read returns those
-     * between the times it asks for.
+     * between the times it asks for, in a file whose video starts at `$videoStart` and which itself starts
+     * at `$fileStart`, both in its own timestamps.
      *
      * @param list<float> $starts
      * @param list<float> $keyframes
      */
-    public static function withKeyframes(array $starts, array $keyframes): FfprobeClient
+    public static function withKeyframes(array $starts, array $keyframes, float $videoStart = 0.0, float $fileStart = 0.0): FfprobeClient
     {
         $probe = self::createStub(FfprobeClient::class);
         $probe->method('chapterStarts')->willReturn(Result::successWithArray($starts));
+        $probe->method('videoTiming')->willReturn(Result::successWithArray(['start' => $videoStart, 'fileStart' => $fileStart, 'frame' => 0.04]));
         $probe->method('keyframeTimes')->willReturnCallback(static fn(string $path, float $from, float $to): Result => Result::successWithArray([
             'times' => array_values(array_filter($keyframes, static fn(float $key): bool => $key >= $from && $key <= $to)),
             'frame' => 0.04,

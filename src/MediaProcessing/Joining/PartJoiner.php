@@ -306,6 +306,11 @@ class PartJoiner
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
+        $timing = $this->ffprobe->videoTiming($joined->tempPath)->log($this->resultHandler, __METHOD__);
+        if ($timing->isFailure()) {
+            return Result::commandFailure('Could not read where the video of the joined file starts')->withCause($timing);
+        }
+        $videoStart = $timing->getValue()['start'];
         $chapters = $this->chapterXmlOf($joined->tempPath, $joined->tempPath)->log($this->resultHandler, __METHOD__);
         if ($chapters->isFailure()) {
             return $chapters;
@@ -315,8 +320,9 @@ class PartJoiner
             return $tempResult;
         }
         $temp = $tempResult->getValue();
+        // A keyframe counts from the start of the video, and mkvmerge from the start of the file.
         $ranges = [];
-        foreach ($landed as $index => [$from, $to]) {
+        foreach ($joined->trimmedTo($temp, $landed, 0.0, videoStart: $videoStart)->keptInFile() as $index => [$from, $to]) {
             $ranges[] = ($index === 0 ? '' : '+') . self::clock($from) . '-' . self::clock($to);
         }
         $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)
@@ -338,7 +344,7 @@ class PartJoiner
                 DurationFormatter::position($expected),
             ))->withCategory(LogCategory::forClass(self::class));
         }
-        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $note);
+        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $note, $videoStart);
         $chaptered = $this->withChapters($trimmed, $chapters->getValue());
         if ($chaptered->isFailure()) {
             return $chaptered;
@@ -441,7 +447,7 @@ class PartJoiner
                 $each[] = sprintf('%s at %s', self::secondsWords($seconds), DurationFormatter::cutTenths($point->frame));
             }
         }
-        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : NameMark::fromStars('*Exact Cuts* re-encoded ') . ListWords::joined($each) . '.');
+        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : NameMark::fromStars('*Exact Cuts* re-encoded ') . ListWords::joined($each) . '.', $plan->start);
         $chaptered = $this->withChapters($trimmed, $chapters->getValue());
         if ($chaptered->isFailure()) {
             $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not write the chapters of the trimmed file, so the stretches are cut on keyframes.'), LogCategory::forClass(self::class));
