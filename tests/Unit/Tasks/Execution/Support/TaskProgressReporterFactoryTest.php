@@ -8,6 +8,7 @@ use App\Core\Events\EventFlusher;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Execution\Support\TaskProgressReporterFactory;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use PHPUnit\Framework\TestCase;
@@ -22,6 +23,7 @@ final class TaskProgressReporterFactoryTest extends TestCase
             self::createStub(MercurePublisher::class),
             self::createStub(ResultHandler::class),
             self::createStub(EventFlusher::class),
+            new RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class)),
         );
 
         $reporter = $factory->create(42, 'test-task');
@@ -37,6 +39,7 @@ final class TaskProgressReporterFactoryTest extends TestCase
             self::createStub(MercurePublisher::class),
             self::createStub(ResultHandler::class),
             self::createStub(EventFlusher::class),
+            new RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class)),
         );
 
         $reporter = $factory->create(99, 'another-task', 777);
@@ -52,6 +55,7 @@ final class TaskProgressReporterFactoryTest extends TestCase
             self::createStub(MercurePublisher::class),
             self::createStub(ResultHandler::class),
             self::createStub(EventFlusher::class),
+            new RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class)),
         );
 
         $r1 = $factory->create(1, 'task-a');
@@ -75,7 +79,7 @@ final class TaskProgressReporterFactoryTest extends TestCase
             }), true)->willReturn(\App\Core\Models\Result::success());
         $events = $this->createMock(EventFlusher::class);
         $events->expects($this->once())->method('flushDuringRun');
-        $factory = new TaskProgressReporterFactory(new \App\Core\Utils\SystemMonotonicClock(), $jobs, $publisher, self::createStub(ResultHandler::class), $events);
+        $factory = new TaskProgressReporterFactory(new \App\Core\Utils\SystemMonotonicClock(), $jobs, $publisher, self::createStub(ResultHandler::class), $events, new RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class)));
 
         $factory->create(99, 'task', 777)->emit('running', 37, 'Working', '/movie.mkv');
     }

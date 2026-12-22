@@ -1202,6 +1202,36 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     }
 
     /**
+     * Writes a running batch's tally so far to its job while the run has not finished, as a stop
+     * that ends the worker does with the tally its last flush did not carry, so the job holds the
+     * count the run reached when the canceled write after it makes the run's sentence.
+     *
+     * @return Result<int>
+     */
+    public function updateRunningCounts(int $jobId, TaskRunSummary $counts): Result
+    {
+        return $this->sqliteStatementRunner->execute('UPDATE "jobs"
+            SET result_evaluated = :result_evaluated,
+                result_failed = :result_failed,
+                result_skipped = :result_skipped,
+                result_deferred = :result_deferred,
+                result_changed = :result_changed,
+                result_matched = :result_matched,
+                result_would_change = :result_would_change,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = :id AND finished_at IS NULL', [
+            ':result_evaluated'    => [max(0, $counts->evaluated), SQLITE3_INTEGER],
+            ':result_failed'       => [max(0, $counts->failed), SQLITE3_INTEGER],
+            ':result_skipped'      => [max(0, $counts->skipped), SQLITE3_INTEGER],
+            ':result_deferred'     => [max(0, $counts->deferred), SQLITE3_INTEGER],
+            ':result_changed'      => [max(0, $counts->changed), SQLITE3_INTEGER],
+            ':result_matched'      => [max(0, $counts->matched), SQLITE3_INTEGER],
+            ':result_would_change' => [max(0, $counts->wouldChange), SQLITE3_INTEGER],
+            ':id'                  => [$jobId, SQLITE3_INTEGER],
+        ], 'updateRunningCounts', LogCategory::forClass(self::class));
+    }
+
+    /**
      * Writes a line and its percent to a run that has not finished, inside whatever transaction
      * the caller holds on the main database, for {@see \App\Tasks\Execution\Support\TaskProgressReporter::writeCommittedLine()}.
      * A finished run keeps the line it ended with.

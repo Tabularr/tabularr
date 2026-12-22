@@ -96,6 +96,9 @@ final class BatchProgressBridge implements BatchProgressListener
     /** The run's tally so far, which the next progress write carries. */
     private ?TaskRunSummary $resultCounts = null;
 
+    /** The number RunStopWrites gave the writer of a tally no progress write has carried yet, or null while there is none. */
+    private ?int $countsHold = null;
+
     /** The line onFileProgress() last wrote, which onItemStarted() repeats. */
     private string $lastProgressLine = '';
 
@@ -208,6 +211,8 @@ final class BatchProgressBridge implements BatchProgressListener
 
         $this->cliDiscoveredSeenPaths = [];
         $this->listNotWritten = '';
+        $this->releaseCountsHold();
+        $this->resultCounts = null;
         $this->taskJobId = 0;
         $this->stages = null;
 
@@ -401,10 +406,25 @@ final class BatchProgressBridge implements BatchProgressListener
         }
     }
 
-    /** Keeps the tally for the next progress write, which the cadence already spaces. */
+    /**
+     * Keeps the tally for the next progress write, which the cadence already spaces, and holds a
+     * writer of it in {@see RunStopWrites} until that write, because a stop writes only what is held
+     * there before it marks the run canceled, and the canceled sentence on the Task Dashboard is made
+     * from the job's counts.
+     */
     public function onResultCounts(TaskRunSummary $counts): void
     {
         $this->resultCounts = $counts;
+        if ($this->countsHold !== null || $this->taskJobId < 1) {
+            return;
+        }
+        $this->countsHold = $this->runStopWrites->hold(function (): void {
+            $this->countsHold = null;
+            if ($this->resultCounts !== null && $this->taskJobId > 0) {
+                $this->taskJobLifecycleRepository->updateRunningCounts($this->taskJobId, $this->resultCounts)
+                    ->log($this->resultHandler, __METHOD__);
+            }
+        });
     }
 
     /**
@@ -492,6 +512,15 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->lastProgressEmitAt = $this->monotonicClock->now();
     }
 
+    /** Lets go of the held tally, because a write carried it or the run is over. */
+    private function releaseCountsHold(): void
+    {
+        if ($this->countsHold !== null) {
+            $this->runStopWrites->release($this->countsHold);
+            $this->countsHold = null;
+        }
+    }
+
     /**
      * One progress write to the job row and its Mercure event, carrying the file in flight. A
      * write after that file ended clears it on the row, as 0, which every reader takes for no
@@ -504,7 +533,7 @@ final class BatchProgressBridge implements BatchProgressListener
         $inFlight = $this->currentFileEnded ? null : $this->currentMediaFileId;
         $stages = $this->stages?->snapshot()->toArray();
         $stagesJson = $stages === null ? null : Json::encodeDisplayValue($stages);
-        $this->taskJobLifecycleRepository->updateProgress(
+        $written = $this->taskJobLifecycleRepository->updateProgress(
             $this->taskJobId,
             'running',
             $percent,
@@ -513,6 +542,9 @@ final class BatchProgressBridge implements BatchProgressListener
             currentMediaFileId: $this->currentFileEnded && $this->currentMediaFileId !== null ? 0 : $inFlight,
             resultCounts: $this->resultCounts,
         )->log($this->resultHandler, __METHOD__);
+        if ($written->isSuccess()) {
+            $this->releaseCountsHold();
+        }
 
         $extra = ['trigger_source' => 'cli'] + $extra;
         if ($stages !== null) {
