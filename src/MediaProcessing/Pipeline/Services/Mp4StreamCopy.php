@@ -49,8 +49,9 @@ class Mp4StreamCopy
     }
 
     /**
-     * The command that splits a file, with its chapter text left out and its titles kept. The
-     * segment muxer writes no chapters.
+     * The command that splits a file, with its chapter text left out and its titles and languages
+     * kept, as {@see prepare()} keeps them, so a part of a MOV refuses a language QuickTime's table
+     * lacks rather than lose it. The segment muxer writes no chapters.
      *
      * @return Result<CommandLine>
      */
@@ -64,6 +65,8 @@ class Mp4StreamCopy
         $prepared = $command->withoutArguments()
             ->withAll(array_slice($argv, 1, -1))->withAll($exclusions->getValue())->with($argv[count($argv) - 1]);
 
-        return $this->titles->prepare($prepared, $sourcePath, $outputContainer);
+        $titled = $this->titles->prepare($prepared, $sourcePath, $outputContainer);
+
+        return $titled->isFailure() ? $titled : $this->languages->prepare($titled->getValue(), $sourcePath, $outputContainer);
     }
 }

@@ -10,6 +10,8 @@ use App\MediaProcessing\Pipeline\Services\Mp4ChapterStreams;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackLanguages;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackTitles;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
+use App\Core\Models\LogLevel;
 use PHPUnit\Framework\TestCase;
 
 /** The titles are placed by the streams that are left once the chapter text is out. */
@@ -54,7 +56,8 @@ final class Mp4StreamCopyTest extends TestCase
         self::assertSame(['ffmpeg', '-i', 'a.mp4', '-map', '0', '-map', '-0:4?', 'part_%03d.mp4'], $prepared->getValue()->argv());
     }
 
-    public function testTheLanguagesAreSetLastOnACopyAlone(): void
+    /** The languages are set last, after the titles, on a copy and on each part of a split. */
+    public function testTheLanguagesAreSetLastOnACopyAndOnASplit(): void
     {
         $chapters = self::createStub(Mp4ChapterStreams::class);
         $chapters->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
@@ -62,11 +65,31 @@ final class Mp4StreamCopyTest extends TestCase
         $titles = self::createStub(Mp4TrackTitles::class);
         $titles->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command->with('titled')));
         $languages = $this->createMock(Mp4TrackLanguages::class);
-        $languages->expects(self::once())->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command->with('spoken')));
+        $languages->expects(self::exactly(2))->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command->with('spoken')));
         $copy = new Mp4StreamCopy($chapters, $titles, $languages);
 
         self::assertSame(['ffmpeg', 'titled', 'spoken'], $copy->prepare(CommandLine::create('ffmpeg'), 'a.mkv', 'mp4')->getValue()->argv());
-        self::assertNotContains('spoken', $copy->prepareSplit(CommandLine::create('ffmpeg')->with('out'), 'a.mkv', 'mkv')->getValue()->argv());
+        self::assertSame(['ffmpeg', 'out', 'titled', 'spoken'], $copy->prepareSplit(CommandLine::create('ffmpeg')->with('out'), 'a.mkv', 'mkv')->getValue()->argv());
+    }
+
+    /**
+     * A part of a split MOV keeps its languages as every other copy does, so a part that would lose
+     * one QuickTime's table lacks refuses with the reason rather than lose it.
+     */
+    public function testASplitAsksTheLanguagesOfItsPartsAsEveryCopyDoes(): void
+    {
+        $command = CommandLine::create('ffmpeg')->with('-i', 'a.mov', '-map', '0', 'part_%03d.mov');
+        $chapters = self::createStub(Mp4ChapterStreams::class);
+        $chapters->method('exclusions')->willReturn(Result::successWithArray([]));
+        $titles = self::createStub(Mp4TrackTitles::class);
+        $titles->method('prepare')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+        $languages = $this->createMock(Mp4TrackLanguages::class);
+        $languages->expects(self::once())->method('prepare')->with($command, 'a.mov', 'mov')
+            ->willReturn(Result::invalidArgumentFailure(MovLanguageRefusal::sentence('the language code "fil"'), LogLevel::Info, MovLanguageRefusal::NotHeld));
+
+        $prepared = (new Mp4StreamCopy($chapters, $titles, $languages))->prepareSplit($command, 'a.mov', 'mov');
+
+        self::assertSame(MovLanguageRefusal::NotHeld, $prepared->getFailureReason());
     }
 
     private static function unchangedLanguages(): Mp4TrackLanguages

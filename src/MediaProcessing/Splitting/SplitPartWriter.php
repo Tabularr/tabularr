@@ -110,6 +110,27 @@ class SplitPartWriter
     }
 
     /**
+     * Asks, in a dry run, whether the parts of a MOV would keep a track whose language QuickTime's
+     * table lacks, as {@see prepareCut()} asks before the cut, from one read of the tracks, and
+     * writes nothing. A part keeps every track but the covers.
+     *
+     * @return Result<null>
+     */
+    public function checkInADryRun(string $path): Result
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return $this->streamCopy->checkBeforeTheCopy($path, $extension, function (array $streams) use ($path, $extension): Result {
+            $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-i', $path, '-map', '0');
+            foreach (FfmpegStreamMap::coverIndexes($streams) as $index) {
+                $command = $command->with('-map', '-0:' . $index);
+            }
+
+            return Result::successWithObject($command->with('part.' . $extension));
+        });
+    }
+
+    /**
      * The command that cuts, with the covers out of its tracks and the flags as they are. Its
      * output template must be its final argument.
      *

@@ -574,6 +574,12 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             if ($doubt !== null) {
                 $report = $report->withDetail(FileReportDetail::text($doubt));
             }
+            // A MOV whose parts would lose a language is skipped with the reason, as the real run skips it.
+            $checked = $this->mediaSplitter->checkInADryRun($filePath)->log($this->resultHandler, __METHOD__);
+            if ($checked->isFailure()) {
+                return Result::commandFailure('Could not split the file', $checked->getLogLevel())->withCause($checked);
+            }
+
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
         }
 
@@ -599,7 +605,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         $cutResult = $this->mediaSplitter->cut($filePath, $cutTimes, $segments, $durationSeconds, $options, $suffixes)
             ->log($this->resultHandler, __METHOD__);
         if ($cutResult->isFailure()) {
-            return Result::commandFailure('Could not split the file')->withCause($cutResult);
+            return Result::commandFailure('Could not split the file', $cutResult->getLogLevel())->withCause($cutResult);
         }
         // A part whose cut has no keyframe within reach starts on the first keyframe after it, and
         // the segment list says where, so its row says how far. A cut a person set says where the
