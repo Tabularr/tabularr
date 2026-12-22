@@ -1638,6 +1638,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Write .plexmatch Files writes a line for every file of a new series before Plex adds it.**
+  Sonarr imports the files of a series one at a time and starts the import trigger's run for each, so
+  the first run knew only the first file, and Plex added the others by their file names at the library
+  scan that run asked for, and kept them there. A run for a series that Plex does not list yet now reads
+  every video already in the series folder first, so its file holds every line before Plex adds the
+  series.
+- **Tasks — A step whose work failed in part no longer shows a check mark.** Restore Watch History
+  showed its Restore marks step done, with a check mark and every mark counted, when the server kept
+  none of the marks. Such a step now reads done with errors under a warning sign, and its count says
+  how many marks the server kept.
 - **Connections — A run that restores watch history series by series waits once for a server that keeps
   no mark.** Write .plexmatch Files, Remove .plexmatch Files, Set Episode Order in Media Servers, and
   Restore Watch History After Renames put the marks of each series back on their own, and each waited up

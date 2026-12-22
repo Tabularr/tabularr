@@ -2212,13 +2212,19 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
   the series there. Such a library has no watch history of the series, so
   nothing is saved for it. Its library scan is sent and not waited for, because Plex answers before it
   has added the series, so the record keeps `read_owed` and the next run that asks Plex sees it read.
-- A series no library scan has read yet, which no metadata provider holds a row for, as one Sonarr just
-  imported when the import trigger's run starts, is read first as a scan reads a series it finds
-  (`NewTitleReads`): the media manager quick sync of the series folder, which reads its Sonarr
-  row, and each metadata provider's `Changed` pass over that folder, which matches the series, fetches it,
+- A series no Plex server lists yet, or no library scan has read yet, which no metadata provider holds a
+  row for, as one Sonarr just imported when the import trigger's run starts, is read first as a scan
+  reads a series it finds (`NewTitleReads`). The scan's file search walks the series folder, and each
+  file Tabularr does not hold yet is added through `LiveFileRegistrar::register()`, because Sonarr
+  imports the files of a series one by one and starts a run for each, so the first run is handed one
+  file while the others are on the disk already, and Plex places an episode only when it adds it. Then
+  the media manager quick sync of the series folder reads its Sonarr row and files, and, for a series no
+  scan has read, each metadata provider's `Changed` pass over that folder matches the series, fetches it,
   and fetches every order the provider offers. The run then merges the series, so the episode map judges
-  its files, and plans as for any other series, every rule above kept. A dry run reads nothing, and a
-  series a scan has read is not read again, so one whose orders failed to fetch is still skipped.
+  its files, and plans as for any other series, every rule above kept, so the first run writes every
+  line before Plex's first library scan of the folder. MediaInfo is left to the next scan. A dry run
+  reads nothing, and a series Plex lists that a scan has read is not read again, so one whose orders
+  failed to fetch is still skipped.
 - A run that finds a file the episode map has not judged merges the series first, because a trigger
   after an import runs before the scan that does. It registers the files it was named as well.
 - A file gets a line where one match is sure or a person's, the order lists that episode once, and

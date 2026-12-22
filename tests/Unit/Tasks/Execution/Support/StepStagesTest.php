@@ -77,6 +77,21 @@ final class StepStagesTest extends TestCase
         self::assertSame(['After', 'done', ''], $rows->rows()[1], 'The failures were the step\'s that ran when they were listed.');
     }
 
+    /** A step that lists failures without counting anything keeps no count, not the count of the step before it. */
+    public function testAStepThatCountedNothingIsNotGivenTheCountOfTheStepBefore(): void
+    {
+        $rows = StageRows::watch();
+        $steps = StepStages::declare(['Read', 'Write'], $rows->reporter());
+        $steps->advance(4, 4);
+        $steps->done();
+        $steps->listFailed('Not Written', ['File', 'Why'], [['a.mkv', 'The disk is full.']]);
+        $steps->done();
+
+        $stage = $steps->snapshot()->stages[1];
+        self::assertInstanceOf(Stage::class, $stage);
+        self::assertSame([StageState::Partial, null, null], [$stage->state, $stage->done, $stage->total]);
+    }
+
     /** @return iterable<string, array{int, string, int}> */
     public static function failures(): iterable
     {
