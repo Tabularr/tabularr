@@ -1716,7 +1716,11 @@ describes. LIBRARY_SCAN_CONTRACT "Title folder exceptions" describes the setting
 
 This is not only for revived rows. When a scan finds a genuinely new file, through
 `insertNewFile()` and `LiveFileRegistrar::insertNewFileRow()`, identity resolution is
-find-or-create at every layer through `MediaItemIdentityResolver`:
+find-or-create at every layer through `MediaItemIdentityResolver`. The insert itself starts with
+the live row of the file's path, read inside the caller's write, and returns that row rather than
+add a second one, because a library scan decides that a file is new when it walks the folder and
+writes the file later, while a task such as Write .plexmatch Files may register the same file in
+between:
 
 - `findTitleByPath($titlePath)` reuses the existing `media_titles` row when the path
   matches, and creates one only if it is absent. A read the database does not answer is a

@@ -20,6 +20,7 @@ final class SplitPartWriterFactory extends TestCase
             static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', false)),
         );
         $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+        $writer->method('checkInADryRun')->willReturn(Result::success());
 
         return $writer;
     }

@@ -61,6 +61,9 @@ final class SplitMultiEpisodeFileTest extends TestCase
     /** The folder of the files the tests name, which is deleted after each test. */
     private string $season;
 
+    /** The split's part writer, or null for one that writes every part. */
+    private ?\App\MediaProcessing\Splitting\SplitPartWriter $partWriter = null;
+
     protected function setUp(): void
     {
         $this->season = $this->createTemporaryDirectory('split-multi-episode');
@@ -165,7 +168,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             FileTransferFactory::sameDevice(),
             OutputTempPaths::alwaysReturning('/unused/.tmp/source.mkv'),
             namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
-            partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
+            partWriter: $this->partWriter ?? \Tests\Support\SplitPartWriterFactory::plain(),
         );
 
         $runOptions = new TaskRunOptions();
@@ -545,5 +548,17 @@ final class SplitMultiEpisodeFileTest extends TestCase
         $provider = self::createStub(TrashPathProvider::class);
         $provider->method('getTrashFile')->willReturn(Result::successWithString('/archive/source.mkv.trashed'));
         return $provider;
+    }
+
+    /** A dry run over a MOV whose parts would lose a language gives the reason the real run skips it with. */
+    public function testADryRunOverAMovWhosePartsWouldLoseALanguageGivesTheReason(): void
+    {
+        $writer = self::createStub(\App\MediaProcessing\Splitting\SplitPartWriter::class);
+        $writer->method('checkInADryRun')->willReturn(Result::invalidArgumentFailure(\App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::sentence('the language code "fil"'), \App\Core\Models\LogLevel::Info, \App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::NotHeld));
+        $this->partWriter = $writer;
+
+        $result = $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: true)->processItem(new TaskRunFile($this->twoEpisodes));
+
+        self::assertNotNull(\App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::in($result));
     }
 }

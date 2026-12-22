@@ -152,6 +152,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
@@ -549,6 +551,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
@@ -670,6 +674,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
@@ -808,6 +814,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
@@ -1000,6 +1008,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
@@ -1086,6 +1096,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
@@ -1289,6 +1301,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
@@ -1488,6 +1502,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
@@ -1670,6 +1686,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -1823,6 +1841,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $mediaRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
@@ -1952,6 +1972,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
@@ -2117,6 +2139,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $mediaRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
@@ -2251,6 +2275,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $mediaRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
@@ -2379,6 +2405,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
@@ -2588,6 +2616,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
@@ -2776,6 +2806,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -2937,6 +2969,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -3080,6 +3114,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
@@ -3286,6 +3322,8 @@ final class LibraryScannerTest extends TestCase
         $titlePathResolver = self::createStub(TitlePathResolver::class);
         $titlePathResolver->method('getTitlePath')->willReturn($scopedDir);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
@@ -3355,6 +3393,8 @@ final class LibraryScannerTest extends TestCase
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
         $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -3429,6 +3469,8 @@ final class LibraryScannerTest extends TestCase
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
         $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
@@ -3540,6 +3582,8 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $mediaIdentityRepository->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
@@ -3590,6 +3634,8 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $mediaIdentityRepository->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
@@ -3647,6 +3693,8 @@ final class LibraryScannerTest extends TestCase
 
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        // No live row lists a path, as a new file's insert first asks.
+        $mediaRepository->method('liveRowOfPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);

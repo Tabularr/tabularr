@@ -18,6 +18,7 @@ final class Mp4StreamCopyFactory extends TestCase
         $unchanged = static fn(CommandLine $command): Result => Result::successWithObject($command);
         $copy->method('prepare')->willReturnCallback($unchanged);
         $copy->method('prepareSplit')->willReturnCallback($unchanged);
+        $copy->method('checkBeforeTheCopy')->willReturn(Result::success());
 
         return $copy;
     }

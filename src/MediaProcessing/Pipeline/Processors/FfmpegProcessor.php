@@ -31,6 +31,7 @@ use App\MediaProcessing\Pipeline\Models\AddedAudioTrack;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackTitles;
 use App\MediaProcessing\Pipeline\Services\TrackEditOutputVerifier;
@@ -134,7 +135,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             return $tempResult;
         }
         if ($this->isDryRun) {
-            return Result::dryRunNoOp('Dry run: would remux the file.');
+            return $this->dryRunOfTheCopy($taskRunFile->getRealPath(), 'Dry run: would remux the file.', fn(): Result => $this->buildRemuxCommand($taskRunFile, $targetContainer));
         }
 
         $this->logger->verbose('Remuxing...');
@@ -190,39 +191,15 @@ class FfmpegProcessor implements RemuxProcessorInterface
         if ($tempResult->isFailure()) {
             return $tempResult;
         }
+        $built = $this->trackTitleCommand($taskRunFile, $streamTitleUpdates);
+        if ($built->isFailure()) {
+            return $built;
+        }
+        [$command, $newTitles] = $built->getValue();
         if ($this->isDryRun) {
-            return Result::dryRunNoOp('Dry run: would update the track titles.');
+            return $this->dryRunOfTheCopy($taskRunFile->getRealPath(), 'Dry run: would update the track titles.', static fn(): Result => Result::successWithObject($command));
         }
-
-        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-i', $taskRunFile->getRealPath(), '-c', 'copy', '-map', '0');
-
-        $newTitles = [];
-        foreach ($streamTitleUpdates as $update) {
-            $streamType = (string) ($update['streamType'] ?? '');
-            $newTitle = (string) ($update['newTitle'] ?? '');
-
-            if ($streamType === 'g') {
-                // General/container metadata title
-                $command = $command->with('-metadata', 'title=' . $newTitle);
-                continue;
-            }
-
-            $streamIndex = (int) ($update['streamIndex'] ?? -1);
-
-            if (!in_array($streamType, ['v', 'a', 's'], true) || $streamIndex < 0) {
-                return Result::invalidMetadataFailure('Invalid stream selector for track title update.');
-            }
-
-            $newTitles[$streamIndex] = $newTitle;
-            $command = $command->withWhen(!Mp4TrackTitles::concerns($taskRunFile->getRealPath()), '-metadata:s:' . $streamIndex, 'title=' . $newTitle);
-        }
-
-        $command = $command
-            ->withWhen(!$this->preserveContainer, '-f', 'matroska')
-            ->with($this->tempFile);
         $this->logger->verbose(['FFmpeg Track Title Command' => CommandRedactor::redact($command->render())]);
-
 
         $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath(), $newTitles)->log($this->resultHandler, __METHOD__);
         $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
@@ -253,6 +230,45 @@ class FfmpegProcessor implements RemuxProcessorInterface
     }
 
     /**
+     * The command that writes the track titles, and each new title by MediaInfo's stream order.
+     *
+     * @param array<int, array{streamType:string,streamIndex?:int,newTitle:string}> $streamTitleUpdates
+     * @return Result<array{CommandLine, array<int, string>}>
+     */
+    private function trackTitleCommand(TaskRunFile $taskRunFile, array $streamTitleUpdates): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-i', $taskRunFile->getRealPath(), '-c', 'copy', '-map', '0');
+
+        $newTitles = [];
+        foreach ($streamTitleUpdates as $update) {
+            $streamType = (string) ($update['streamType'] ?? '');
+            $newTitle = (string) ($update['newTitle'] ?? '');
+
+            if ($streamType === 'g') {
+                // General/container metadata title
+                $command = $command->with('-metadata', 'title=' . $newTitle);
+                continue;
+            }
+
+            $streamIndex = (int) ($update['streamIndex'] ?? -1);
+
+            if (!in_array($streamType, ['v', 'a', 's'], true) || $streamIndex < 0) {
+                return Result::invalidMetadataFailure('Invalid stream selector for track title update.');
+            }
+
+            $newTitles[$streamIndex] = $newTitle;
+            $command = $command->withWhen(!Mp4TrackTitles::concerns($taskRunFile->getRealPath()), '-metadata:s:' . $streamIndex, 'title=' . $newTitle);
+        }
+
+        $command = $command
+            ->withWhen(!$this->preserveContainer, '-f', 'matroska')
+            ->with($this->tempFile);
+
+        return Result::successWithArray([$command, $newTitles]);
+    }
+
+    /**
      * Writes the language of some tracks in one stream-copy pass, for the containers
      * mkvpropedit cannot edit. Every other track keeps its language and its title.
      *
@@ -271,10 +287,6 @@ class FfmpegProcessor implements RemuxProcessorInterface
         if ($tempResult->isFailure()) {
             return $tempResult;
         }
-        if ($this->isDryRun) {
-            return Result::dryRunNoOp('Dry run: would write the track languages.');
-        }
-
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-i', $taskRunFile->getRealPath(), '-c', 'copy', '-map', '0');
         foreach ($languages as $streamIndex => $language) {
@@ -283,6 +295,9 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $command = $command
             ->withWhen(!$this->preserveContainer, '-f', 'matroska')
             ->with($this->tempFile);
+        if ($this->isDryRun) {
+            return $this->dryRunOfTheCopy($taskRunFile->getRealPath(), 'Dry run: would write the track languages.', static fn(): Result => Result::successWithObject($command));
+        }
         $this->logger->verbose(['FFmpeg Track Language Command' => CommandRedactor::redact($command->render())]);
 
         $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
@@ -343,21 +358,15 @@ class FfmpegProcessor implements RemuxProcessorInterface
             return $tempResult;
         }
         if ($this->isDryRun) {
-            return Result::dryRunNoOp('Dry run: would edit the tracks.');
+            return $this->dryRunOfTheCopy($taskRunFile->getRealPath(), 'Dry run: would edit the tracks.', fn(array $streams): Result => Result::successWithObject(
+                $this->trackEditCommand($taskRunFile, $args, $expectedStreams !== [], $mapsIndexes, FfmpegStreamMap::coverIndexes($streams)),
+            ));
         }
         $pictures = $this->trackEditOutputVerifier->attachedPictures($taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
         if ($pictures->isFailure()) {
             return $pictures;
         }
-        $args = $mapsIndexes ? $args : self::mapsPastPictures($args, $pictures->getValue());
-        foreach ($expectedStreams === [] ? [] : $pictures->getValue() as $index) {
-            array_push($args, '-map', '0:' . $index);
-        }
-
-        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-y', '-i', $taskRunFile->getRealPath(), '-c', 'copy')
-            ->withAll($args)
-            ->with('-movflags', '+faststart', '-max_muxing_queue_size', '9999', $this->tempFile);
+        $command = $this->trackEditCommand($taskRunFile, $args, $expectedStreams !== [], $mapsIndexes, $pictures->getValue());
         $this->logger->verbose(['FFmpeg Track Edit Command' => CommandRedactor::redact($command->render())]);
 
         $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
@@ -393,6 +402,48 @@ class FfmpegProcessor implements RemuxProcessorInterface
         }
 
         return Result::success('Track edit complete.');
+    }
+
+    /**
+     * The command of a track edit, its maps naming FFmpeg's stream indexes past the cover art, and
+     * the cover art mapped after the tracks when the caller names the streams it keeps.
+     *
+     * @param list<string> $args
+     * @param list<int> $pictures the stream indexes of the cover art
+     */
+    private function trackEditCommand(TaskRunFile $taskRunFile, array $args, bool $namesStreams, bool $mapsIndexes, array $pictures): CommandLine
+    {
+        $args = $mapsIndexes ? $args : self::mapsPastPictures($args, $pictures);
+        foreach ($namesStreams ? $pictures : [] as $index) {
+            array_push($args, '-map', '0:' . $index);
+        }
+
+        return $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-y', '-i', $taskRunFile->getRealPath(), '-c', 'copy')
+            ->withAll($args)
+            ->with('-movflags', '+faststart', '-max_muxing_queue_size', '9999', $this->tempFile);
+    }
+
+    /**
+     * What a dry run of a stream copy answers: the refusal the copy meets when it writes a MOV that
+     * would keep a track whose language QuickTime's table lacks, asked as the real run asks it, or
+     * that the run would write the copy. The command is built only for a MOV, from one read of the
+     * source's tracks.
+     *
+     * @param \Closure(list<array<string, mixed>>): Result<CommandLine> $command
+     * @return Result<never>
+     */
+    private function dryRunOfTheCopy(string $inputPath, string $message, \Closure $command): Result
+    {
+        $checked = $this->streamCopy->checkBeforeTheCopy($inputPath, $this->tempExtension(), $command)->log($this->resultHandler, __METHOD__);
+        if ($checked->isFailure()) {
+            // The refusal stays the cause, where the batch and the tasks find it as they do in a real run.
+            $level = MovLanguageRefusal::in($checked) !== null ? LogLevel::Info : LogLevel::Error;
+
+            return Result::commandFailure($checked->getMessage(), $level)->withCause($checked);
+        }
+
+        return Result::dryRunNoOp($message);
     }
 
     /**

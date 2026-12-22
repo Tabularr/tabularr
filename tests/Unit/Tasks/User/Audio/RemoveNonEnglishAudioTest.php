@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\User\Audio;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
@@ -21,6 +22,7 @@ use App\MediaProcessing\Pipeline\Models\FileReplacement;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Pipeline\Services\TrackRemovalWriter;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRegistry;
@@ -179,6 +181,28 @@ final class RemoveNonEnglishAudioTest extends TestCase
             ['text' => 'Portuguese (Brazil)', 'title' => 'Track 6, AAC'],
         ], $outcome->report->details[0]->items);
         self::assertSame([], $this->commands);
+    }
+
+    /**
+     * A dry run over a MOV asks the copy's question before anything is written, whether the copy keeps
+     * a track whose language a MOV cannot hold, so it says the file would be skipped and why, as the
+     * real run skips it, rather than that it would change the file.
+     */
+    public function testADryRunOfAMovAsksWhetherItsCopyWouldLoseALanguage(): void
+    {
+        $this->dryRun = true;
+        $refusal = Result::invalidArgumentFailure(MovLanguageRefusal::sentence('the language code "fil"'), LogLevel::Info, MovLanguageRefusal::NotHeld);
+        $ffmpeg = $this->createMock(FfmpegProcessor::class);
+        $ffmpeg->expects($this->exactly(2))->method('setIsDryRun')->with(self::logicalOr(true, false));
+        $ffmpeg->expects($this->once())->method('applyTrackEdits')
+            ->with(self::isInstanceOf(TaskRunFile::class), ['-map', '0', '-map', '-0:3', '-map', '-0:5'])
+            ->willReturn(Result::commandFailure($refusal->getMessage())->withCause($refusal));
+        $this->ffmpeg = $ffmpeg;
+
+        $result = $this->task($this->mixedTracks())->processItem(new TaskRunFile('/library/Movie.mov'));
+
+        self::assertSame('A MOV file cannot hold the language code "fil". Convert this video to MKV first', MovLanguageRefusal::in($result)?->getMessage());
+        self::assertSame(0, $this->installations);
     }
 
     public function testUntaggedRemovalIsOptional(): void

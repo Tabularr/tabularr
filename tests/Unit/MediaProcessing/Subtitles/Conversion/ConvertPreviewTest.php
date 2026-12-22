@@ -98,6 +98,20 @@ final class ConvertPreviewTest extends TestCase
         );
     }
 
+    /** An SSA file is read by the ASS rules and converts to SRT, and only to SRT. */
+    public function testAnSsaFileConvertsToSrtByTheAssRules(): void
+    {
+        $ssa = "[Script Info]\nScriptType: v4.00\n\n[V4 Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, AlphaLevel, Encoding\nStyle: Default,Arial,20,16777215,255,0,0,0,0,1,2,0,2,10,10,10,0,1\n\n[Events]\nFormat: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: Marked=0,0:00:40.12,0:00:41.53,Default,,0,0,0,,{\\i1}Top{\\i0}\n";
+
+        $result = self::preview()->fromText($ssa, 'test.ssa', 'srt');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(1, $result->getValue()['after']->count());
+        self::assertStringContainsString('00:00:40,120', $result->getValue()['afterText']);
+        self::assertStringContainsString('<i>Top</i>', $result->getValue()['afterText']);
+        self::assertSame([true, false], [ConvertPreview::converts('ssa', 'srt'), ConvertPreview::converts('ssa', 'ass')]);
+    }
+
     public function testUnsupportedDirectionIsRefused(): void
     {
         self::assertTrue(self::preview()->fromText(self::VTT, 'test.vtt', 'ass')->isFailure());

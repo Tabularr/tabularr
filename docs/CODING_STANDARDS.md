@@ -3522,10 +3522,12 @@ and why.
 - A class that copies subtitle tracks into a new video, burns one into a picture, or reads a track of
   another kind with the same tools is allowlisted in `phpstan.neon`, each with its reason.
 
-Enforced: `SubtitleTrackReadsGoThroughTheReaderRule`, which fails a method that makes a command line
-of mkvextract with `tracks`, of ffmpeg with a subtitle stream selector, a subtitle codec option, or a
-subtitle muxer, or of mkvmerge that copies the subtitle tracks alone, outside the reader and the
-allowlist.
+Enforced: `SubtitleTrackReadsGoThroughTheReaderRule`, which fails a class that makes a command line
+of mkvextract with `tracks`, of ffmpeg with a subtitle stream selector of any input, a subtitle codec
+option with or without a stream specifier, or a subtitle muxer, or of mkvmerge that copies the
+subtitle tracks alone, outside the reader and the allowlist. It reads the whole class, its constants,
+and the literal parts of interpolated strings, so a command made in one method and finished in another
+is read as one.
 
 ---
 

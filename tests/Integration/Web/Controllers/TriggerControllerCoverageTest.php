@@ -46,6 +46,17 @@ final class TriggerControllerCoverageTest extends SettingsControllerFixture
         ]);
     }
 
+    /** The task list of the trigger wizard finds a task by a search term its name does not hold, as Run Task does. */
+    public function testTheWizardsTaskListCarriesEachTasksSearchTerms(): void
+    {
+        $this->replace(ViewRenderer::class, $this->realRenderer);
+
+        $body = $this->service(TriggerController::class)->index(new Request('GET', '/settings/triggers'))->getBody();
+
+        // The task combobox's options carry the words as keywords, in the page's JSON, HTML-escaped.
+        self::assertStringContainsString('keywords&quot;:&quot;OCR Tesseract SUP bitmap', $body);
+    }
+
     public function testThePageDegradesWhenTheTriggerTableIsGone(): void
     {
         $this->db->exec('DROP TABLE trigger_task_presets');

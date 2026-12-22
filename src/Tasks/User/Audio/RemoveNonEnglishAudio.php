@@ -271,6 +271,12 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
         }
 
         if ($this->runOptions->isDryRun()) {
+            // A MOV whose copy would lose a language is skipped with the reason, as the real run skips it.
+            $checked = $this->removalWriter->checkInADryRun($taskRunFile, 'audio', $ids)->log($this->resultHandler, __METHOD__);
+            if ($checked->isFailure()) {
+                return Result::commandFailure('Could not remove the audio tracks', $checked->getLogLevel())->withCause($checked);
+            }
+
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())
                     ->markWouldChange()

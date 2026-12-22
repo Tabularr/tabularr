@@ -13,7 +13,6 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
-use App\MediaProcessing\Pipeline\Services\TrackRemovalWriter;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\TrackRemoval\ImageTrackRemovalPlan;
@@ -139,7 +138,7 @@ final class RemoveImageTracksSearchQueryTest extends TestCase
             new ResultHandler($logger),
             $this->prefilterMediaInfoService(),
             $selection,
-            self::createStub(TrackRemovalWriter::class),
+            \Tests\Support\TrackRemovalWriterFactory::losingNothing(),
             $installer,
             $taskOptions,
             LiveFileQueryFactory::create(),

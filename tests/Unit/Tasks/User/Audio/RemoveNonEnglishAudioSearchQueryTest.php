@@ -14,7 +14,6 @@ use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\MediaProcessing\Pipeline\Services\TrackRemovalWriter;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
@@ -202,7 +201,7 @@ final class RemoveNonEnglishAudioSearchQueryTest extends TestCase
             $this->prefilterMediaInfoService(),
             $taskOptions,
             new LanguageUtils(),
-            self::createStub(TrackRemovalWriter::class),
+            \Tests\Support\TrackRemovalWriterFactory::losingNothing(),
             new LanguageMatcher(new LanguageUtils()),
             LiveFileQueryFactory::create(),
             new \App\Tasks\Plans\TaskPlanRegistry(),

@@ -278,6 +278,13 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
         // A dry run reports the tracks a real run would remove, so the monitor can show them
         // before anything is rewritten.
         if ($this->runOptions->isDryRun()) {
+            // A MOV whose copy would lose a language is skipped with the reason, as the real run skips it.
+            $orders = array_map(static fn(MediaInfoText $track): ?int => $track->streamOrder, $removedTracks);
+            $checked = $this->removalWriter->checkInADryRun($taskRunFile, 'subtitle', $orders)->log($this->resultHandler, __METHOD__);
+            if ($checked->isFailure()) {
+                return Result::commandFailure('Could not remove the subtitle tracks', $checked->getLogLevel())->withCause($checked);
+            }
+
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())
                     ->markWouldChange()

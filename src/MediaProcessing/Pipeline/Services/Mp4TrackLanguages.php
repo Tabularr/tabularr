@@ -86,6 +86,45 @@ class Mp4TrackLanguages
     }
 
     /**
+     * The refusal {@see prepare()} gives a copy into a MOV, asked before anything is written, which a
+     * dry run asks so it says that the real run would skip the file and why. The command is built
+     * from the source's tracks as FFprobe reports them, and each chapter text track is left out of it,
+     * as the copy leaves it out, so the source is read once. A copy into another container is not
+     * read and loses no language, and a command that cannot be built fails as the real run fails.
+     *
+     * @param \Closure(list<array<string, mixed>>): Result<CommandLine> $command the copy's command, built from the source's tracks
+     * @return Result<null>
+     */
+    public function checkBeforeTheCopy(string $sourcePath, string $outputContainer, \Closure $command): Result
+    {
+        if (!VideoContainers::has(VideoContainers::QUICKTIME_LANGUAGES, $outputContainer)) {
+            return Result::success();
+        }
+        $streams = $this->ffprobe->streamData($sourcePath, true);
+        if ($streams->isFailure()) {
+            return Result::commandFailure('The tracks could not be read')->withCause($streams);
+        }
+        $built = $command($streams->getValue());
+        if ($built->isFailure()) {
+            return $built;
+        }
+        $built = $built->getValue();
+        $argv = $built->argv();
+        $chapters = [];
+        foreach ($streams->getValue() as $stream) {
+            $index = Cast::toIntOrNull($stream['index'] ?? null);
+            if ($index !== null && Mp4ChapterStreams::isChapterText($stream)) {
+                array_push($chapters, '-map', '-0:' . $index . '?');
+            }
+        }
+        // The chapter text maps come after the command's own, before its output, as Mp4ChapterStreams puts them.
+        $copy = $built->withoutArguments()->withAll([...array_slice($argv, 1, -1), ...$chapters, $argv[count($argv) - 1]]);
+        $lost = $this->lostLanguage($copy, $streams->getValue(), FfmpegStreamMap::outputs($copy, $streams->getValue()));
+
+        return $lost === null ? Result::success() : Result::invalidArgumentFailure(MovLanguageRefusal::sentence($lost), LogLevel::Info, MovLanguageRefusal::NotHeld);
+    }
+
+    /**
      * The language, as "the language Zulu" or "the language code \"fil\"", of the first track the
      * copy keeps that QuickTime's table does not hold and whose language the command does not set
      * itself, or null when the copy loses none.
