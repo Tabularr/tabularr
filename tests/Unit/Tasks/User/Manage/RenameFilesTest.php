@@ -2086,6 +2086,61 @@ final class RenameFilesTest extends TestCase
         self::assertEqualsCanonicalizing([$first, $this->tmp . '/First Old.en.srt'], $taken, 'the video\'s rename and its sidecar\'s leave the list');
     }
 
+    /**
+     * A rename written down ahead whose file the run never reached, as when it is stopped after the first file
+     * of a batch, is taken out of the list again when the run settles the batch, its sidecar too, so Undo
+     * names only the rename the run made.
+     */
+    public function testARenameWrittenDownAheadOfAFileTheRunNeverReachedLeavesTheList(): void
+    {
+        $first = $this->makeFile('First Old.mkv');
+        $second = $this->makeFile('Second Old.mkv');
+        $this->makeFile('Second Old.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $first, 'new_name' => 'First New.mkv'],
+            ['media_file_id' => 2, 'path' => $second, 'new_name' => 'Second New.mkv'],
+        ]], $first);
+        $listed = [];
+        $repository = self::createStub(TaskResultRepository::class);
+        $repository->method('appendToGroupList')->willReturnCallback(static function (int $jobId, string $group, string $list, array $item) use (&$listed): Result {
+            if ($list === 'moves') {
+                $listed[] = $item;
+            }
+
+            return Result::successWithInt(1);
+        });
+        $repository->method('groupListItemsStartingWith')->willReturnCallback(static function (string $group, string $list, string $field, string $prefix) use (&$listed): Result {
+            $rows = [];
+            foreach ($listed as $index => $item) {
+                if ($list === 'moves' && str_starts_with(\App\Core\Utils\Cast::toString($item[$field] ?? ''), $prefix)) {
+                    $rows[] = ['job_id' => 7, 'index' => $index, 'item' => $item];
+                }
+            }
+
+            return Result::successWithArray($rows);
+        });
+        $repository->method('rewriteGroupListItem')->willReturnCallback(static function (int $jobId, string $group, string $list, int $index, ?array $item) use (&$listed): Result {
+            if ($item === null) {
+                unset($listed[$index]);
+            } else {
+                $listed[$index] = $item;
+            }
+
+            return Result::successWithInt(1);
+        });
+        $recorder = new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7);
+        $task = $this->task();
+
+        self::assertTrue($task->writeMovesAhead([$first, $second], $recorder)->isSuccess());
+        $batch = new BatchContext([$this->taskRunFile($first)]);
+        $batch->setResultRecorder($recorder);
+        $task->processBatch($batch);
+        $task->settleMovesAhead();
+
+        self::assertFileExists($second);
+        self::assertSame([['old_path' => $first, 'new_path' => $this->tmp . '/First New.mkv']], array_values($listed), 'Undo names only the rename the run made.');
+    }
+
     /** The entry is written before the rename, so one that was not made is taken away again. */
     public function testARenameThatFailsLeavesNoEntryForAnUndo(): void
     {

@@ -851,6 +851,44 @@ final class MoveFilesTest extends TestCase
     }
 
     /**
+     * A run whose plan is read in pages tells each of two folders it moved whole as one change when the name
+     * of one starts with the name of the other, as `show 2` beside `show` does, because the page of the files
+     * below `show` holds none of `show 2`, whose files sort before those of `show`.
+     */
+    public function testARunWhosePlanIsReadInPagesTellsAFolderMovedWholeBesideASiblingWhoseNameGoesOnPastIt(): void
+    {
+        $files = [];
+        foreach (['show', 'show 2'] as $folder) {
+            foreach (['ep1.mkv', 'ep2.mkv'] as $name) {
+                $files[] = $this->makeFile($folder . '/Season 01/' . $name);
+            }
+        }
+        $sources = [PathNormalizer::normalize($this->tmp . '/show'), PathNormalizer::normalize($this->tmp . '/show 2')];
+        $root = PathNormalizer::normalize($this->tmp);
+        $moved = $root . '/moved';
+        $entries = array_map(static fn(string $path, int $i): array => ['media_file_id' => $i + 1, 'path' => $path, 'new_path' => $moved . substr(PathNormalizer::normalize($path), strlen($root))], $files, array_keys($files));
+        $db = $this->seedInPages(['version' => 1, 'destination_dir' => $moved, 'ask_connections_to_rescan' => true, 'entries' => $entries, 'prune_roots' => $sources], 3);
+        $told = [];
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (array $changes) use (&$told): void {
+            $told = $changes;
+        });
+        $task = $this->task(broadcaster: $broadcaster);
+
+        foreach ($files as $file) {
+            self::assertTrue($task->processItem($this->taskRunFile($file))->isSuccess());
+        }
+        $task->afterRun();
+        $db->close();
+
+        self::assertEqualsCanonicalizing([
+            ['kind' => 'folder', 'oldPath' => $sources[0], 'newPath' => $moved . '/show'],
+            ['kind' => 'folder', 'oldPath' => $sources[1], 'newPath' => $moved . '/show 2'],
+        ], $told, 'Sonarr and Radarr hear of each title folder that moved whole as one change.');
+    }
+
+    /**
      * A run whose plan is read in pages holds a page of it, whatever its size: the lookups of every
      * file in the order the run works them and the end of the run take the same memory for a plan of
      * 60,000 entries as for one of 10,000.

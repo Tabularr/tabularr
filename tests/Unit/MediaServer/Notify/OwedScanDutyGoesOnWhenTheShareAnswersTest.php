@@ -30,8 +30,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * Mirrors: src/MediaServer/Notify/OwedScanDuty.php
  *
  * What a stopped run owed waits while its share gives no answer, and goes out once the share answers
- * again, from the same background runner, which holds one duty and one guard for its whole life. Each
- * test asks one of the three places the duty asks the share through the guard: the folders of the
+ * again, from the same background runner, which holds one duty and one guard for its whole life. The
+ * tests ask each of the three places the duty asks the share through the guard: the folders of the
  * ledger, the files {@see RemovalLedgerContents::withMovesMade()} asks about, and the count of a folder a
  * title left. The share is a folder of the test that the guard takes for a network mount, so the
  * questions it lets through read real files.
@@ -90,6 +90,32 @@ final class OwedScanDutyGoesOnWhenTheShareAnswersTest extends TestCase
         $this->passes($duty, 5);
 
         self::assertSame([$from, $to], $this->rescanned, 'The share answers, so the title the run moved in part is rescanned.');
+        self::assertSame([], $this->ledgerFiles());
+    }
+
+    /**
+     * The folders of the ledger get no answer, and the run moved a title that Sonarr and Radarr are not
+     * asked about and wrote down no batch, so the look asks the share nothing else, and still no media
+     * server is asked about the move until the share answers.
+     */
+    public function testAMoveThatAsksNoMediaManagerIsSentOnlyOnceItsFoldersAnswer(): void
+    {
+        $from = $this->holdingAFile('tv/Alone');
+        $to = $this->media . '/foreign/Alone';
+        $this->leave(static fn(RemovalLedger $ledger) => $ledger->moving($from, $to, true, false));
+        $this->disk->hold($this->share);
+        $duty = $this->duty();
+
+        $this->passes($duty, 3);
+        self::assertSame([], $this->sent, 'No media server is asked about the move while the share is silent.');
+        self::assertCount(1, $this->ledgerFiles(), 'The run waits for the share.');
+
+        $this->disk->release($this->share);
+        $this->clock->advance(16.0);
+        $this->passes($duty, 5);
+
+        self::assertSame([$from . ' > ' . $to], $this->sent, 'The share answers, so the media servers are asked about the move.');
+        self::assertSame([], $this->rescanned, 'Sonarr and Radarr are not asked, because the run did not ask them.');
         self::assertSame([], $this->ledgerFiles());
     }
 
