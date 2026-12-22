@@ -117,7 +117,8 @@ All notable changes to this project are documented here. The format follows
   hides its first frames, as an MP4 cut without encoding has, starts on the first picture the file
   shows, with the seconds up to its first keyframe re-encoded and counted on the row. The split
   checks for the room it needs before it writes anything: the size of the file, and its largest part
-  once more for the pieces of video it joins.
+  once more for the pieces of video it joins. Each part keeps every track's title, language, and
+  flags, and the file's covers and fonts.
 - **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins say how a part starts.** Each has an
   Exact Cuts switch that starts as the run had the option and that Apply sends, and a callout under
   the strips that says where the part after the selected cut starts and why: exactly at the cut, with
@@ -1844,6 +1845,15 @@ All notable changes to this project are documented here. The format follows
   a split on keyframes, and Convert to MP4 all wrote the file without it, so the video played as plain
   HDR10, and a profile 5 video in the wrong colors. FFmpeg cannot write the record into a MOV, so a
   copy into a MOV still loses it.
+- **Tasks — A split keeps the region of each track's language.** A part of an MKV lost the region,
+  so a track in `es-419` or `pt-BR` said only Spanish or Portuguese, and a track that is not enabled
+  came out enabled, because FFmpeg copies neither. Split Multi-Episode Files now sets both again on
+  each part with mkvpropedit.
+- **Tasks — A folder an output is about to be written into is no longer removed.** When a task finished
+  with one working file, it removed the hidden `.tmp` folder if it was empty, even when another file
+  was about to be written there, by the same task or by another one with the same Temp Folder, and
+  that file then failed with "No such file or directory". The folder now stays until no file is
+  expected in it.
 - **Tasks — A split on keyframes follows the edit list of an MP4 that hides its first frames.** In an
   MP4 cut without encoding, the first part showed the frames the file hides, and the row gave each
   part's start later than the file's own time, by as long as the hidden frames last. The first part

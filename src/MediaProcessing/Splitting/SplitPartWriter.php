@@ -94,7 +94,7 @@ class SplitPartWriter
             }
             $disposition ??= $flags === [] ? '0' : implode('+', $flags);
             $attachments += ($stream['codec_type'] ?? null) === 'attachment' ? 1 : 0;
-            $measured = array_values(array_filter(array_map(strval(...), array_keys($tags)), static fn(string $tag): bool => preg_match(self::STATISTIC, $tag) === 1));
+            $measured = self::measuredTags($stream);
             if ($measured !== []) {
                 $statistics[$index] = $measured;
             }
@@ -112,6 +112,19 @@ class SplitPartWriter
             '',
             LogLevel::Debug,
         );
+    }
+
+    /**
+     * The tags of a stream that mkvmerge measured over the whole file, which no part of it keeps.
+     *
+     * @param array<string, mixed> $stream as ffprobe reports it
+     * @return list<string>
+     */
+    public static function measuredTags(array $stream): array
+    {
+        $tags = is_array($stream['tags'] ?? null) ? $stream['tags'] : [];
+
+        return array_values(array_filter(array_map(strval(...), array_keys($tags)), static fn(string $tag): bool => preg_match(self::STATISTIC, $tag) === 1));
     }
 
     /**
@@ -138,7 +151,8 @@ class SplitPartWriter
     /**
      * The command that cuts, with the covers out of its tracks and the flags as they are. Its
      * output template must be its final argument. A command that writes one part, as an exact cut
-     * does, is not the segment muxer's, and names the muxer of an `.m4v` part with `-f`.
+     * does, is not the segment muxer's, and names the muxer of an `.m4v` part with `-f`. Its part is
+     * always copied again by {@see writePart()}, which attaches the covers.
      *
      * @return Result<CommandLine>
      */
@@ -166,7 +180,7 @@ class SplitPartWriter
                 }
             }
         }
-        if (!$source->needsASecondPass()) {
+        if ($segments && !$source->needsASecondPass()) {
             $arguments = [...$arguments, ...self::attachArguments($source)];
         }
         // FFmpeg's muxer for an `.m4v` name holds no forced flag and no role.
@@ -191,7 +205,9 @@ class SplitPartWriter
     }
 
     /**
-     * Writes a part again with its chapters and its covers.
+     * Writes a part again with its chapters and its covers. A part of an exact cut is written again
+     * whether it has either or not, because this copy from one input is what stores its picture and its
+     * sound of one moment together, as {@see ExactCutter::writePart()} explains.
      *
      * @return Result<null>
      */

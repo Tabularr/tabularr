@@ -260,9 +260,11 @@ class OutputTempPathProvider
      * every media folder a task has touched holds a stray directory, hidden on Samba and
      * plainly visible over NFS and on a local library.
      *
-     * Only a directory that holds nothing but its `.ignore` file goes, which is the whole
-     * concurrency story: a second job staging into the same folder still has its file there,
-     * and the loser of the race does not remove it. The
+     * Only a directory that holds nothing but its `.ignore` file goes, and only while no
+     * process that is alive holds another name in it, because a tool is given its name before
+     * it writes the file, and a tool finds no folder to write into once an empty one is gone.
+     * An exact cut that failed gave its last piece back so, and the keyframe cut after it then
+     * failed too. A ledger that cannot be read keeps the folder. The
      * {@see TempDirectoryNames::isOutputTempDirectory()} guard keeps this from deleting any
      * folder but a `.tmp/`.
      */
@@ -271,7 +273,11 @@ class OutputTempPathProvider
         $this->registry->forget($path)->log($this->resultHandler, __METHOD__);
 
         $directory = dirname($path);
-        if (TempDirectoryNames::isOutputTempDirectory($directory)) {
+        if (!TempDirectoryNames::isOutputTempDirectory($directory)) {
+            return;
+        }
+        $awaited = $this->registry->isAwaitedIn($directory)->log($this->resultHandler, __METHOD__);
+        if ($awaited->isSuccess() && !$awaited->getValue()) {
             $this->fileTransfer->removeEmptyWaitingFolder($directory);
         }
     }

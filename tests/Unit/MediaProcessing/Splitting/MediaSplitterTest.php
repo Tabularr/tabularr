@@ -44,6 +44,9 @@ final class MediaSplitterTest extends TestCase
     private string $dir;
     private string $tmp;
 
+    /** @var list<array{string, string}> The source and the text of each part given its tracks' properties. */
+    private array $restored = [];
+
     protected function setUp(): void
     {
         $this->dir = $this->createTemporaryDirectory('media-splitter');
@@ -324,6 +327,17 @@ final class MediaSplitterTest extends TestCase
         return $runner;
     }
 
+    /** Notes each part whose tracks are given what the source's have. */
+    private function properties(): \App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties
+    {
+        $properties = self::createStub(\App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties::class);
+        $properties->method('restore')->willReturnCallback(function (string $source, string $copy): void {
+            $this->restored[] = [basename($source), (string) file_get_contents($copy)];
+        });
+
+        return $properties;
+    }
+
     private function splitterWith(CommandRunner $runner, OutputTempPathProvider $temps, ?\App\MediaProcessing\Splitting\ExactCutter $exact = null): MediaSplitter
     {
         $logger = FileTransferFactory::silentLogger();
@@ -339,6 +353,7 @@ final class MediaSplitterTest extends TestCase
             namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
             partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
             exactCutter: $exact ?? \Tests\Support\ExactCutterFactory::unread(),
+            trackProperties: $this->properties(),
         );
     }
 
@@ -357,6 +372,7 @@ final class MediaSplitterTest extends TestCase
             namePolicy: $policy ?? \Tests\Support\Config\FixedLongNameConfig::policy(),
             partWriter: $writer ?? \Tests\Support\SplitPartWriterFactory::plain(),
             exactCutter: $exact ?? \Tests\Support\ExactCutterFactory::unread(),
+            trackProperties: $this->properties(),
         );
     }
 
@@ -367,31 +383,33 @@ final class MediaSplitterTest extends TestCase
     public function testAnExactSplitWritesEachPartByItselfAtItsCuts(): void
     {
         $source = $this->source('Show - S01E01-E02.mkv');
-        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
-        $cutter->method('writeVideo')->willReturn(Result::successWithArray(['list' => $this->tmp . '/list.txt', 'pieces' => []]));
-        $cutter->method('partCommand')->willReturnCallback(
-            static fn(string $from, mixed $plan, ?int $start, ?int $end, array $streams, string $list, string $output): CommandLine => ToolPaths::offPath()->commandLine(\App\Core\Process\ExternalTool::Ffmpeg)->with('-i', $from, 'part ' . ($start ?? 'first'), $output),
-        );
         $written = [];
+        $cutter = \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class), $written);
+        $ran = 0;
         $runner = self::createStub(CommandRunner::class);
-        $runner->method('run')->willReturnCallback(static function (CommandLine $command) use (&$written): Result {
-            $argv = $command->argv();
-            $written[] = $argv[count($argv) - 2];
-            file_put_contents((string) end($argv), $argv[count($argv) - 2]);
+        $runner->method('run')->willReturnCallback(static function () use (&$ran): Result {
+            $ran++;
 
             return Result::success();
         });
         $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0)]);
 
-        $result = $this->splitter($runner, exact: $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
+        $copied = [];
+        $result = $this->splitter($runner, writer: \Tests\Support\SplitPartWriterFactory::plain($copied), exact: $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
+        // The copy from one input is what stores a part's picture beside its sound, with or without chapters.
+        self::assertSame(['part first', 'part 0'], $copied);
         $segments = $result->getValue();
-        self::assertSame(['part first', 'part 0'], $written, 'no segment muxer ran');
+        self::assertSame(['part first to 0', 'part 0 to end'], $written);
+        self::assertSame(0, $ran, 'no segment muxer ran');
         self::assertSame([0.0, 1351.72], [$segments[0]->startSeconds, $segments[1]->startSeconds]);
         self::assertSame([1351.72, 1348.28], [$segments[0]->lengthSeconds, $segments[1]->lengthSeconds]);
         self::assertSame([0.0, 1.28], [$segments[0]->reencodedSeconds, $segments[1]->reencodedSeconds]);
         self::assertSame('part 0', file_get_contents($segments[1]->tempPath));
+        // What a part was made from goes once it is written, and its tracks get what FFmpeg left out.
+        self::assertSame([], glob($this->tmp . '/{,.}*-piece', GLOB_BRACE) ?: []);
+        self::assertSame([['Show - S01E01-E02.mkv', 'part first'], ['Show - S01E01-E02.mkv', 'part 0']], $this->restored);
     }
 
     /** An exact split that fails is logged, and the file is cut as a copy cuts it, whose segments re-encoded nothing. */
@@ -399,7 +417,7 @@ final class MediaSplitterTest extends TestCase
     {
         $source = $this->source('Show - S01E01-E02.mkv');
         $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
-        $cutter->method('writeVideo')->willReturn(Result::commandFailure('Could not re-encode the video from the cut to the next keyframe'));
+        $cutter->method('writePart')->willReturn(Result::commandFailure('Could not re-encode the video from the cut to the next keyframe'));
         $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0)]);
 
         $result = $this->splitter($this->ffmpegWriting(2), exact: $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
@@ -407,6 +425,29 @@ final class MediaSplitterTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([null, null], array_map(static fn(SplitSegment $segment): ?float => $segment->reencodedSeconds, $result->getValue()));
         self::assertSame('segment 1', file_get_contents($result->getValue()[1]->tempPath));
+    }
+
+    /**
+     * An exact cut that fails halfway leaves none of its working files, which are as large as a part's
+     * video, and gives each name back before the keyframe cut starts.
+     */
+    public function testAnExactSplitThatFailsHalfwayLeavesNothingItWorkedWith(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('writePart')->willReturnCallback(static function (string $from, mixed $plan, ?int $start, ?int $end, array $streams, string $output, \App\MediaProcessing\Splitting\ExactCutFiles $files): Result {
+            $files->record($output . '-copy');
+            file_put_contents($output . '-copy', 'the copied video');
+
+            return Result::commandFailure('Could not re-encode the video from the cut to the next keyframe');
+        });
+        $temps = new RecordingOutputTemps($this->tmp);
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0)]);
+
+        $result = $this->splitterWith($this->ffmpegWriting(2), $temps, $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([], array_values(array_filter(scandir($this->tmp) ?: [], static fn(string $name): bool => str_ends_with($name, '-copy'))));
     }
 
     /** A segment list that cannot be read answers no start times, with the reason in the log. */
@@ -471,7 +512,7 @@ final class MediaSplitterTest extends TestCase
         foreach ($plans as [$plan, $expected]) {
             $temps = new RecordingOutputTemps($this->tmp);
             $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
-            $cutter->method('writeVideo')->willReturn(Result::commandFailure('stopped here'));
+            $cutter->method('writePart')->willReturn(Result::commandFailure('stopped here'));
             $result = $this->splitterWith($this->ffmpegWriting(2, fails: true), $temps, $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
 
             self::assertTrue($result->isFailure());
@@ -482,15 +523,8 @@ final class MediaSplitterTest extends TestCase
     /** The seconds re-encoded before the first keyframe of a file that hides its first frames are part 1's. */
     public function testTheFirstPartOfAnExactSplitCountsTheSecondsReencodedAtItsStart(): void
     {
-        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
-        $cutter->method('writeVideo')->willReturn(Result::successWithArray(['list' => $this->tmp . '/list.txt', 'pieces' => []]));
-        $cutter->method('partCommand')->willReturnCallback(static fn(string $from, mixed $plan, ?int $start, ?int $end, array $streams, string $list, string $output): CommandLine => CommandLine::create('ffmpeg')->with($output));
+        $cutter = \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class));
         $runner = self::createStub(CommandRunner::class);
-        $runner->method('run')->willReturnCallback(static function (CommandLine $command): Result {
-            file_put_contents((string) array_last($command->argv()), 'part');
-
-            return Result::success();
-        });
         $point = new \App\MediaProcessing\Splitting\ExactCutPoint(68.92, 70.72, 45, 68.92, 0);
         $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [$point], null, new \App\MediaProcessing\Splitting\ExactCutPoint(0.0, 3.52, 88, 0.0, 0));
 

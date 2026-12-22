@@ -170,6 +170,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
             partWriter: $this->partWriter ?? \Tests\Support\SplitPartWriterFactory::plain(),
             exactCutter: $exactCutter ?? \Tests\Support\ExactCutterFactory::unread(),
+            trackProperties: \Tests\Support\TrackPropertiesFactory::none(),
         );
 
         $runOptions = new TaskRunOptions();
@@ -541,7 +542,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             0.0,
             [new \App\MediaProcessing\Splitting\ExactCutPoint($frame, $keyframe, (int) round(($keyframe - $frame) * 25), $frame, 0)],
         )));
-        $cutter->method('writeVideo')->willReturn(Result::commandFailure('No exact cut in this test.'));
+        $cutter->method('writePart')->willReturn(Result::commandFailure('No exact cut in this test.'));
 
         return $cutter;
     }

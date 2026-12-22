@@ -174,6 +174,7 @@ final class SplitMultiEpisodeFileSearchQueryTest extends TestCase
                 namePolicy: FixedLongNameConfig::policy(),
                 partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
                 exactCutter: \Tests\Support\ExactCutterFactory::unread(),
+                trackProperties: \Tests\Support\TrackPropertiesFactory::none(),
             ),
             \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector($commands, $resultHandler, $logger, ToolPaths::offPath())),
             $this->resolver($logger),
