@@ -374,6 +374,32 @@ final class OutputTempPathProviderTest extends TestCase
     }
 
     /**
+     * A task that writes pieces beside its output and joins it from them, as an exact cut does, needs
+     * room for both in the folder it writes in, and the refusal says how much the two need. Where the
+     * output is installed the pieces are gone, so that disk needs room for the output alone.
+     */
+    public function testAnOutputJoinedFromPiecesNeedsRoomForBoth(): void
+    {
+        file_put_contents($this->source, str_repeat('x', 4 * 1024 * 1024));
+        $output = (float) SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES + 4 * 1024 * 1024;
+        $needed = $output + 3 * 1024 * 1024;
+
+        $refused = $this->provider(freeSpace: $needed - 1)->forSource($this->source, pieceBytes: 3 * 1024 * 1024);
+        $issued = $this->provider(freeSpace: $needed)->forSource($this->source, pieceBytes: 3 * 1024 * 1024);
+        $several = $this->provider(freeSpace: $needed - 1)->forSources([$this->source], 'mkv', 3 * 1024 * 1024);
+
+        self::assertTrue($refused->isFailure());
+        self::assertStringContainsString('with the pieces it is joined from, about 7 MB, was not written.', $refused->getMessage());
+        self::assertTrue($issued->isSuccess(), $issued->getMessage());
+        self::assertTrue($several->isFailure());
+
+        $custom = $this->root . '/custom';
+        mkdir($custom, 0777, true);
+        $beside = $this->provider(TempPlacement::Custom, $custom, freeSpaceBy: static fn(string $directory): float => str_contains(str_replace('\\', '/', $directory), '/custom') ? 1.0e12 : $output);
+        self::assertTrue($beside->forSource($this->source, pieceBytes: 3 * 1024 * 1024)->isSuccess());
+    }
+
+    /**
      * A Temp Directory on another disk with room is not enough, because the output is copied
      * beside the original before the swap, while the original still holds its own room.
      */

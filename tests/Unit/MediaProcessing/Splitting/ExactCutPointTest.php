@@ -122,4 +122,20 @@ final class ExactCutPointTest extends TestCase
         self::assertNull(ExactCutPoint::at(60.2, [[60.0, false], [60.24, false], [62.4, true]]));
         self::assertNull(ExactCutPoint::at(70.0, [[57.6, true], [60.0, false]]));
     }
+
+    /**
+     * The byte a part starts at is the first of its frames in the file. In a file of several tracks it
+     * tells how large the part is only where another track's bytes stand between the video's packets.
+     */
+    public function testTheByteAPartStartsAtIsReadWhereItsTracksStandBetweenEachOther(): void
+    {
+        $packets = [[57.6, true], [60.24, false], [60.2, false], [62.4, true]];
+
+        self::assertSame(2000, ExactCutPoint::placeOf(60.2, $packets, [[1000, 500], [2000, 100], [2100, 50], [2400, 700]], 2));
+        // Each packet follows the one before it, so the other track stands somewhere else.
+        $whole = [[1000, 1000], [2000, 100], [2100, 50], [2150, 700]];
+        self::assertNull(ExactCutPoint::placeOf(60.2, $packets, $whole, 2));
+        self::assertSame(2000, ExactCutPoint::placeOf(60.2, $packets, $whole, 1));
+        self::assertNull(ExactCutPoint::placeOf(60.2, $packets, [[1000, 500], null, [2100, 50], [2400, 700]], 2));
+    }
 }

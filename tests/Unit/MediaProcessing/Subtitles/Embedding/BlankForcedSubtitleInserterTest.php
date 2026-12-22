@@ -102,6 +102,7 @@ final class BlankForcedSubtitleInserterTest extends TestCase
             new SubtitleInsertionPlanFactory(),
             UnreadSourceFactory::reading(),
             new MatroskaCovers($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), self::createStub(OutputTempPathProvider::class)),
+            \Tests\Support\Mp4DolbyVisionFactory::streamCopy(),
         );
         $video = new TaskRunFile('/media/episode.mkv');
         $result = $subject->insert($video, $layout, BlankSubtitleFormat::Srt, 'Forced', 'eng');
@@ -132,8 +133,46 @@ final class BlankForcedSubtitleInserterTest extends TestCase
             new SubtitleInsertionPlanFactory(),
             UnreadSourceFactory::reading(),
             new MatroskaCovers($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), self::createStub(OutputTempPathProvider::class)),
+            \Tests\Support\Mp4DolbyVisionFactory::streamCopy(),
         );
         $result = $subject->insert(new TaskRunFile('/media/episode.mov'), TrackRewriteFixtures::layout('mp4-mov-text.before'), BlankSubtitleFormat::Srt, 'Forced', 'eng');
         self::assertTrue($result->isFailure());
+    }
+
+    /** FFmpeg writes the record of a Dolby Vision source into an MP4 only when told to, so the mux of one says so. */
+    public function testAnMp4WithABlankTrackKeepsItsDolbyVisionRecord(): void
+    {
+        $dir = $this->createTemporaryDirectory('blank-forced');
+        $temp = self::createStub(TempPathProvider::class);
+        $temp->method('getProcessTempDir')->willReturn($dir);
+        $outputPaths = self::createStub(OutputTempPathProvider::class);
+        $outputPaths->method('forSource')->willReturn(Result::successWithString($dir . '/output.mp4'));
+        $argv = [];
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(static function (CommandLine $command) use (&$argv): Result {
+            $argv = $command->argv();
+
+            return Result::commandFailure('stopped here');
+        });
+        $subject = new BlankForcedSubtitleInserter(
+            $temp,
+            $outputPaths,
+            new RewriteCommandBuilder(ToolPaths::offPath()),
+            $runner,
+            self::createStub(ContainerLayoutReader::class),
+            new RewriteVerifier(),
+            self::createStub(ResultHandler::class),
+            self::createStub(LoggerInterface::class),
+            new SubtitleInsertionPlanFactory(),
+            UnreadSourceFactory::reading(),
+            new MatroskaCovers($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), self::createStub(OutputTempPathProvider::class)),
+            \Tests\Support\Mp4DolbyVisionFactory::streamCopy(),
+        );
+
+        $result = $subject->insert(new TaskRunFile('/media/episode.mp4'), TrackRewriteFixtures::layout('mp4-mov-text.before'), BlankSubtitleFormat::Srt, 'Forced', 'eng');
+
+        self::assertTrue($result->isFailure());
+        self::assertSame($dir . '/output.mp4', array_last($argv));
+        self::assertSame('unofficial', $argv[(int) array_search('-strict', $argv, true) + 1]);
     }
 }

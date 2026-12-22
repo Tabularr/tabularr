@@ -16,6 +16,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use App\MediaProcessing\Pipeline\Services\UnreadSource;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
@@ -46,6 +47,7 @@ class BlankForcedSubtitleInserter
         private readonly SubtitleInsertionPlanFactory $plans,
         private readonly UnreadSource $unreadSource,
         private readonly MatroskaCovers $covers,
+        private readonly Mp4StreamCopy $streamCopy,
     ) {}
 
     /** @return Result<string> The verified output path beside the source video. */
@@ -79,7 +81,11 @@ class BlankForcedSubtitleInserter
                 $container === ContainerFormat::Matroska => $this->commands->matroskaInsertSubtitles($video->getRealPath(), $layout, $plan, $outputPath),
                 default => $this->commands->mp4Remux($video->getRealPath(), $plan->tracks, $outputPath, (string) $container->ffmpegMuxer($video->getExtension())),
             };
-            $run = $this->runner->run($command)
+            $kept = $this->streamCopy->keepDolbyVision($command, $video->getRealPath(), $video->getExtension())->log($this->resultHandler, __METHOD__);
+            if ($kept->isFailure()) {
+                return $kept;
+            }
+            $run = $this->runner->run($kept->getValue())
                 ->log($this->resultHandler, __METHOD__);
             $this->covers->remove($covers);
             if ($run->isFailure()) {

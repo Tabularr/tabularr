@@ -50,6 +50,12 @@ class PartJoiner
     /** The joined file may be this much off the parts' lengths together, for each part. */
     private const float SECONDS_OFF_PER_PART = 1.0;
 
+    /** How far after a mark its next keyframe is looked for first, in seconds. */
+    private const float KEYFRAME_WINDOW_SECONDS = 30.0;
+
+    /** The longest stretch of packets read at once for the next keyframe, in seconds, which bounds what FFprobe prints. */
+    private const float KEYFRAME_WINDOW_MOST_SECONDS = 600.0;
+
     /** What the row of a join says when Exact Cuts could not cut the stretches at their marks. */
     private const string EXACT_FAILED = '*Exact Cuts* could not re-encode the video, so each stretch starts and ends on the first keyframe at or after its mark. The log of this run says why.';
 
@@ -423,7 +429,7 @@ class PartJoiner
         // kept the frames before it that need a frame past it. A mark that re-encoded nothing goes unsaid.
         $starts = array_map(static fn(array $stretch): string => sprintf('%.3F', round($stretch[0], 3)), $kept);
         $ends = array_map(static fn(array $stretch): string => sprintf('%.3F', round($stretch[1], 3)), $kept);
-        $each = [];
+        $each = $plan->openingSeconds() >= 0.05 && ($kept[0][0] ?? 1.0) <= ExactCutPoint::SAME_FRAME ? [self::secondsWords($plan->openingSeconds()) . ' at the start of the file'] : [];
         foreach ($plan->points as $position => $point) {
             $mark = sprintf('%.3F', $marks[$position] ?? 0.0);
             $seconds = (in_array($mark, $starts, true) ? $point->headSeconds() : 0.0) + (in_array($mark, $ends, true) ? $point->tailSeconds() : 0.0);
@@ -454,7 +460,13 @@ class PartJoiner
      */
     private function exactStretches(JoinedParts $joined, array $paths, ExactCutPlan $plan, array $marks, array $kept, array $streams): Result
     {
-        $tempResult = $this->outputTemps->forSources($paths, 'mkv')->log($this->resultHandler, __METHOD__);
+        $markAt = static fn(float $time): ?int => ($index = array_search(round($time, 3), $marks, true)) === false ? null : $index;
+        // Every stretch is on the disk, beside the joined file it was cut from, while mkvmerge joins
+        // them, so the trim needs room for the stretches and for the trimmed file.
+        $size = FileRead::size($joined->tempPath);
+        $bytes = $size->isFailure() ? 0 : $size->getValue();
+        $stretchBytes = array_sum(array_map(static fn(array $stretch): int => $plan->bytesBetween($markAt($stretch[0]), $markAt($stretch[1]), $bytes) ?? $bytes, $kept));
+        $tempResult = $this->outputTemps->forSources($paths, 'mkv', min($bytes, $stretchBytes))->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return $tempResult;
         }
@@ -462,7 +474,6 @@ class PartJoiner
         $made = [];
         $stretches = [];
         $landed = [];
-        $markAt = static fn(float $time): ?int => ($index = array_search(round($time, 3), $marks, true)) === false ? null : $index;
         foreach ($kept as $position => [$from, $to]) {
             $fromIndex = $markAt($from);
             $toIndex = $markAt($to);
@@ -540,7 +551,11 @@ class PartJoiner
     /**
      * The first keyframe at or after `$seconds` in the video of `$path`, or `$seconds` itself at the
      * start or the end of the file, where the stream begins or ends, or null when no keyframe follows
-     * `$seconds` within the 30 seconds read after it.
+     * `$seconds` to the end of the file.
+     *
+     * The packets are read a window at a time, the first {@see KEYFRAME_WINDOW_SECONDS} long and each
+     * later one twice as long up to {@see KEYFRAME_WINDOW_MOST_SECONDS}, so a keyframe that stands
+     * near is found without a read of the rest of the file, and one that stands far is found too.
      *
      * @return Result<float|null>
      */
@@ -549,13 +564,19 @@ class PartJoiner
         if ($seconds <= 0.0005 || $seconds >= $duration - 0.0005) {
             return Result::successWithFloat($seconds <= 0.0005 ? 0.0 : $duration);
         }
-        $read = $this->ffprobe->keyframeTimes($path, $seconds - 1.0, $seconds + 30.0)->log($this->resultHandler, __METHOD__);
-        if ($read->isFailure()) {
-            return $read;
+        $window = self::KEYFRAME_WINDOW_SECONDS;
+        for ($from = $seconds; $from < $duration; $from += $window, $window = min(self::KEYFRAME_WINDOW_MOST_SECONDS, $window * 2)) {
+            $read = $this->ffprobe->keyframeTimes($path, $from - 1.0, $from + $window)->log($this->resultHandler, __METHOD__);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $found = array_find($read->getValue()['times'], static fn(float $time): bool => $time >= $seconds - 0.0005);
+            if ($found !== null) {
+                return Result::successWithFloat(min($duration, $found));
+            }
         }
-        $found = array_find($read->getValue()['times'], static fn(float $time): bool => $time >= $seconds - 0.0005);
 
-        return $found === null ? Result::success('No keyframe follows', LogLevel::Debug) : Result::successWithFloat(min($duration, $found));
+        return Result::success('No keyframe follows', LogLevel::Debug);
     }
 
     /**
