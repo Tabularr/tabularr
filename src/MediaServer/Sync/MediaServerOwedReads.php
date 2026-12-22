@@ -1520,14 +1520,17 @@ class MediaServerOwedReads
     private static function firstFillLine(string $server, int $answered, int $late, int $moved, int $undecided): string
     {
         return sprintf(
-            '%s: %s %s in a library this scan filled for the first time and the server has scanned, so no read waits on %s; %s newer than that scan wait, %s of titles the server holds at another folder wait, and %s wait for a library state the server did not give.',
+            '%s: %s %s in a library this scan filled for the first time and the server has scanned, so no read waits on %s; %s newer than that scan %s, %s of titles the server holds at another folder %s, and %s %s for a library state the server did not give.',
             LogText::name($server),
             CountFormatter::withNoun($answered, 'changed file', 'changed files'),
             $answered === 1 ? 'lies' : 'lie',
             CountFormatter::noun($answered, 'it', 'them'),
             CountFormatter::format($late),
+            $late === 1 ? 'waits' : 'wait',
             CountFormatter::format($moved),
+            $moved === 1 ? 'waits' : 'wait',
             CountFormatter::format($undecided),
+            $undecided === 1 ? 'waits' : 'wait',
         );
     }
 
