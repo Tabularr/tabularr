@@ -562,7 +562,24 @@ final class TaskRunSummaryTest extends TestCase
         );
 
         self::assertSame(JobLifecycle::Failed, $summary->terminalLifecycle());
-        self::assertSame('Stopped after 1 second, the time limit per run, with 2 of 5 files done.', $summary->terminalMessage());
+        self::assertSame('Stopped after 1 second, the time limit per run, with 3 of 5 files gone through, 2 checked.', $summary->terminalMessage());
+    }
+
+    /**
+     * The time limit's line counts every file the run went through, the skipped ones too, and the
+     * files it checked of those, because a run over files it skips checked none and still went
+     * through thousands. A run that checked each file it went through says it once.
+     */
+    public function testTheTimeLimitLineCountsTheFilesTheRunWentThrough(): void
+    {
+        self::assertSame(
+            'Stopped after 15 seconds, the time limit per run, with 6,853 of 20,000 files gone through, 0 checked.',
+            (new TaskRunSummary(20000, 0, 0, 20000, 0, runTimeLimitReachedSeconds: 15, notReached: 13147))->terminalMessage(),
+        );
+        self::assertSame(
+            'Stopped after 15 seconds, the time limit per run, with 500 of 20,000 files gone through.',
+            (new TaskRunSummary(20000, 500, 0, 19500, 0, runTimeLimitReachedSeconds: 15, notReached: 19500))->terminalMessage(),
+        );
     }
 
     public function testClosingSentenceTrimsWhitespace(): void

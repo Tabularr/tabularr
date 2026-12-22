@@ -195,6 +195,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
      */
     private function waitForExtractions(array $waiting, TaskExecutionContext $context, TaskProgressReporter $reporter): string
     {
+        $reporter->writeNextLine();
         $reporter->emit('running', 90, sprintf('Waiting for the tracks of %s to be extracted.', CountFormatter::withNoun(count($waiting), 'subtitle', 'subtitles')), null, 'info');
         $until = $this->clock->now() + SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS;
         while ($waiting !== [] && $this->clock->now() < $until) {

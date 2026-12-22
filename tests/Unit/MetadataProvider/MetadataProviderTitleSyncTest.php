@@ -2673,15 +2673,15 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $warnings = $spy->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings, implode("\n", $warnings));
         self::assertStringStartsWith('TMDB listed too many movie changes on ' . $day . ' to read them all, so Tabularr asks the 3 movies it fetched before that day ended whether each changed that day.', $warnings[0]);
-        self::assertContains('TMDB listed too many movie changes on ' . $day . ' to read them all, so each movie is checked for that day: 0 of 3 movies', $progress->lines, 'The line says why before the first movie is asked.');
-        self::assertContains('TMDB listed too many movie changes on ' . $day . ' to read them all, so each movie is checked for that day: 3 of 3 movies', $progress->lines);
+        self::assertContains('Checking 0 of 3 movies for ' . $day, $progress->lines, 'The line says why before the first movie is asked.');
+        self::assertContains('Checking 3 of 3 movies for ' . $day, $progress->lines);
         self::assertContains('reading the list of changes for ' . $day, $progress->lines);
         self::assertContains('fetching the titles that changed and the titles due to be fetched again', $progress->lines, 'The line says the run fetches titles rather than reads a day.');
     }
 
     /**
-     * The line that says the refresh checks each title, and the line that says it fetches, are
-     * each written at once, because the work after each calls no listener for a while, and a line
+     * The line that says the refresh reads a day's list, the line that says it checks each title,
+     * and the line that says it fetches, are each written at once, because the work after each calls no listener for a while, and a line
      * given within a few tenths of a second of the one before would wait until then.
      */
     public function testEachLineThatChangesTheWorkIsWrittenAtOnce(): void
@@ -2714,12 +2714,15 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $day = (new \DateTimeImmutable($today))->format('M j, Y');
-        $check = array_search('TMDB listed too many movie changes on ' . $day . ' to read them all, so each movie is checked for that day: 0 of 1 movie', $progress->events, true);
+        $check = array_search('Checking 0 of 1 movie for ' . $day, $progress->events, true);
         $fetch = array_search('fetching the titles that changed and the titles due to be fetched again', $progress->events, true);
+        $read = array_search('reading the list of changes for ' . $day, $progress->events, true);
         self::assertIsInt($check);
         self::assertIsInt($fetch);
+        self::assertIsInt($read);
         self::assertSame('write the next line at once', $progress->events[$check - 1]);
         self::assertSame('write the next line at once', $progress->events[$fetch - 1]);
+        self::assertSame('write the next line at once', $progress->events[$read - 1], 'A day is read in requests that call no listener until it is read.');
     }
 
     /** A title fetched after the unlisted day ended holds its change already, so it is not asked about the day. */

@@ -10,11 +10,14 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\RecordKind;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -29,8 +32,10 @@ use App\Tasks\System\SetEpisodeOrderSystemTask;
  * The names the Task Monitor's Run info shows for the options of a run that hold rows only this
  * installation has, by their {@see RecordKind}: a title by its title, a file by its file name, and
  * a series with its episode order by the series title and the order's name, such as "Dragon Ball
- * Super: The Movie Database (Sagas)". A row that is gone reads {@see RowReference::goneLabel()}, as
- * a library or a connection that is gone does.
+ * Super: The Movie Database (Sagas)", a trash copy by its file name, and a calibration run as
+ * "Run #N". An option that holds a JSON list reads as how many it holds, such as "2 replaced files".
+ * A row that is gone reads {@see RowReference::goneLabel()}, as a library or a connection that is
+ * gone does.
  */
 final class RunInfoRecordNames
 {
@@ -76,6 +81,15 @@ final class RunInfoRecordNames
             if ($kind === null || !array_key_exists($key, $options)) {
                 continue;
             }
+            if ($kind === RecordKind::Upgrades || $kind === RecordKind::TrashRows) {
+                $count = self::listed($options[$key]);
+                if ($count !== null) {
+                    $names[$key] = [$kind === RecordKind::Upgrades
+                        ? CountFormatter::withNoun($count, 'replaced file', 'replaced files')
+                        : CountFormatter::withNoun($count, 'row', 'rows')];
+                }
+                continue;
+            }
             $items = self::items($options[$key]);
             if ($items === []) {
                 continue;
@@ -84,6 +98,9 @@ final class RunInfoRecordNames
                 RecordKind::Title       => $this->titles($items),
                 RecordKind::MediaFile   => $this->files($items),
                 RecordKind::SeriesOrder => $this->seriesOrders($items, Cast::toUniquePositiveIntList($options[SetEpisodeOrderSystemTask::OPTION_CONNECTION] ?? null)[0] ?? 0),
+                RecordKind::TrashCopy   => $this->trashCopies($items),
+                // A calibration run, the one kind left, because the lists are counted above.
+                default                 => array_map(static fn(string $item): string => ctype_digit($item) && (int) $item > 0 ? 'Run #' . $item : $item, $items),
             };
             if ($named !== null) {
                 $names[$key] = $named;
@@ -114,6 +131,20 @@ final class RunInfoRecordNames
 
         return $paths === null ? null : array_map(
             static fn(string $item): string => isset($paths[(int) $item]) ? PathNormalizer::baseName($paths[(int) $item]) : RowReference::Record->goneLabel(),
+            $items,
+        );
+    }
+
+    /**
+     * @param list<string> $items
+     * @return list<string>|null
+     */
+    private function trashCopies(array $items): ?array
+    {
+        $paths = $this->read('SELECT id, trash_path AS name FROM task_trash_copies WHERE ', 'id', self::ids($items), 'run info trash copies');
+
+        return $paths === null ? null : array_map(
+            static fn(string $item): string => isset($paths[(int) $item]) ? TrashDirectoryNames::withoutSuffix(PathNormalizer::baseName($paths[(int) $item])) : RowReference::Record->goneLabel(),
             $items,
         );
     }
@@ -198,6 +229,17 @@ final class RunInfoRecordNames
         }
 
         return $names;
+    }
+
+    /**
+     * How many entries the JSON list an option holds has, or null for an empty option or one that
+     * holds no JSON list, which Run info then shows as it is.
+     */
+    private static function listed(mixed $value): ?int
+    {
+        $list = is_array($value) ? $value : Json::decodeValue(Cast::toString($value), $error, false);
+
+        return is_array($list) && array_is_list($list) && $list !== [] ? count($list) : null;
     }
 
     /**

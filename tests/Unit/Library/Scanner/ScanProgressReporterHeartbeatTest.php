@@ -179,4 +179,33 @@ final class ScanProgressReporterHeartbeatTest extends TestCase
 
         self::assertSame(1, $listener->written);
     }
+
+    /**
+     * A step's opening line is asked to be written at once, before it goes to the listener, because
+     * the step's first work may call nothing for a while and the line the step before ended with
+     * falls within the cadence of this one.
+     */
+    public function testAStepsOpeningLineIsWrittenAtOnce(): void
+    {
+        $listener = new class implements ScanProgressListener, \App\Core\Progress\LineChangeListener {
+            /** @var list<string> */
+            public array $events = [];
+
+            public function onScanProgress(ScanPhase $phase, int $percent, string $message, ?\App\Core\Progress\ProgressCount $checked = null): void
+            {
+                $this->events[] = 'line';
+            }
+
+            public function writeNextLine(): void
+            {
+                $this->events[] = 'write the next line at once';
+            }
+        };
+        $clock = self::createStub(MonotonicClock::class);
+        $reporter = new ScanProgressReporter(ScanPlan::fromGates(new ScanGates(reconcileFiles: true), []), $listener, $clock, self::createStub(LoggerInterface::class));
+
+        $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list');
+
+        self::assertSame(['write the next line at once', 'line'], $listener->events);
+    }
 }

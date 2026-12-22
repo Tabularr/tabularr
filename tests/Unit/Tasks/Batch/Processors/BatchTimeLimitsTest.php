@@ -166,7 +166,7 @@ final class BatchTimeLimitsTest extends TestCase
         self::assertSame($summary->total, $summary->evaluated + $summary->failed + $summary->skipped);
         self::assertSame(2, $summary->notReached);
         self::assertSame(JobLifecycle::Failed, $summary->terminalLifecycle());
-        self::assertSame('Stopped after 5 seconds, the time limit per run, with 0 of 3 files done.', $summary->terminalMessage());
+        self::assertSame('Stopped after 5 seconds, the time limit per run, with 1 of 3 files gone through, 0 checked.', $summary->terminalMessage());
         $state->reset();
         self::assertSame(0, $state->getRunTimeLimitReachedSeconds());
         self::assertSame(0, $state->getTotalSkippedRunTimeLimit());

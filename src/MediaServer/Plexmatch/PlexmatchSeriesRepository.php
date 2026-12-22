@@ -24,6 +24,8 @@ use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
+use App\Library\Files\ReleaseSampleRule;
+use App\MediaManager\MediaManagerWinningRow;
 use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
@@ -268,8 +270,9 @@ class PlexmatchSeriesRepository
      */
     public function files(PlexmatchSeries $series): Result
     {
+        /* sql-identifier: listsFile() is literal SQL over a column of this statement */
         $rows = $this->runner->fetchAll(
-            "SELECT mf.file_path, mf.file_extension, mei.media_entry_id, mv.number AS season, me.number
+            "SELECT mf.file_path, mf.file_extension, mei.media_entry_id, mv.number AS season, me.number, " . MediaManagerWinningRow::listsFile('mf.id') . " AS listed
                FROM media_items mi
               CROSS JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
                JOIN media_entry_items mei ON mei.media_item_id = mi.id
@@ -285,12 +288,14 @@ class PlexmatchSeriesRepository
             return $rows;
         }
         $primary = array_fill_keys(FileTypeService::primaryMediaExtensions(), true);
-        /** @var array<string, array{entries: list<int>, places: list<string>}> $byPath */
+        /** @var array<string, array{entries: list<int>, places: list<string>, listed: bool, sample: bool}> $byPath */
         $byPath = [];
         foreach ($rows->getValue() as $row) {
-            $path = self::below($series->titlePath, RowCast::string($row['file_path'] ?? null));
+            $filePath = RowCast::string($row['file_path'] ?? null);
+            $path = self::below($series->titlePath, $filePath);
             if ($path !== '' && isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
-                $byPath[$path] ??= ['entries' => [], 'places' => []];
+                $listed = RowCast::int($row['listed'] ?? null) === 1;
+                $byPath[$path] ??= ['entries' => [], 'places' => [], 'listed' => $listed, 'sample' => !$listed && ReleaseSampleRule::isNamedOrFiledAsSampleIn($filePath, $series->titlePath)];
                 $byPath[$path]['entries'][] = RowCast::int($row['media_entry_id'] ?? null);
                 $season = RowCast::nullableInt($row['season'] ?? null);
                 if ($season !== null) {
@@ -303,7 +308,7 @@ class PlexmatchSeriesRepository
         foreach ($byPath as $path => $held) {
             $read = $parser->parse(basename((string) $path));
             $named = array_map(static fn(int $episode): string => $read->getSeason() . ':' . $episode, $read->getSeason() === null ? [] : $read->getEpisodes());
-            $files[] = new PlexmatchSourceFile((string) $path, $held['entries'], $named !== [] ? $named : $held['places'], $named !== []);
+            $files[] = new PlexmatchSourceFile((string) $path, $held['entries'], $named !== [] ? $named : $held['places'], $named !== [], $held['listed'], $held['sample']);
         }
 
         return Result::successWithArray($files, '', LogLevel::Debug);

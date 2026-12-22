@@ -111,6 +111,25 @@ final class RunInfoRecordNamesTest extends TestCase
         self::assertSame([], $this->names->of(self::schema(SetEpisodeOrderSystemTask::class), [SetEpisodeOrderSystemTask::OPTION_PRESERVE => []]));
     }
 
+    /**
+     * A trash copy reads as its file name in the trash, a calibration run as "Run #N", and an option
+     * that holds a JSON list as how many it holds, so a person never reads a copy id or the JSON.
+     */
+    public function testACopyARunAndTheJsonListsReadAsANameAndACount(): void
+    {
+        self::assertTrue($this->db->exec("INSERT INTO task_trash_copies (id, media_file_id, source_path, job_id, task_key, role, trash_path, created_at)
+            VALUES (7, 40, '/tv/Naruto/Season 01/Naruto - S01E01.mkv', 3, 'k', 'backup', '/trash/.trash/Convert/Naruto - S01E01.mkv.trashed', 'n')"), $this->db->lastErrorMsg());
+        $upgrades = '[{"type":"sonarr","file":"/tv/a.mkv","title":"/tv","upgrade":"/tv/b.mkv","id":"1"},{"type":"sonarr","file":"/tv/c.mkv","title":"/tv","upgrade":"/tv/d.mkv","id":"2"}]';
+
+        self::assertSame(['restore_copy_id' => ['Naruto - S01E01.mkv']], $this->names->of(self::schema(\App\Tasks\System\BackupCopyRestoreSystemTask::class), ['restore_copy_id' => 7]));
+        self::assertSame(['restore_copy_id' => ['Removed Record']], $this->names->of(self::schema(\App\Tasks\System\BackupCopyRestoreSystemTask::class), ['restore_copy_id' => 8]));
+        self::assertSame(['rescore_run' => ['Run #12']], $this->names->of(self::schema(\App\Tasks\System\MatcherCalibrationSystemTask::class), ['rescore_run' => 12]));
+        self::assertSame(['upgrades_json' => ['2 replaced files']], $this->names->of(self::schema(\App\Tasks\System\CleanUpAfterUpgradesSystemTask::class), ['upgrades_json' => $upgrades]));
+        self::assertSame(['trash_selection' => ['3 rows']], $this->names->of(self::schema(\App\Tasks\System\TrashEmptySystemTask::class), ['trash_selection' => '["file:4","copy:7","copy:9"]']));
+        self::assertSame(['trash_selection' => ['1 row']], $this->names->of(self::schema(\App\Tasks\System\TrashEmptySystemTask::class), ['trash_selection' => '["file:4"]']));
+        self::assertSame([], $this->names->of(self::schema(\App\Tasks\System\TrashEmptySystemTask::class), ['trash_selection' => '']));
+    }
+
     /** Every option that holds the ids of titles or files of this installation says which, so Run info names them. */
     public function testTheOptionsThatHoldTitlesOrFilesDeclareWhichTheyHold(): void
     {
@@ -128,6 +147,10 @@ final class RunInfoRecordNamesTest extends TestCase
         self::assertSame(RecordKind::Title, $declared[TaskKeys::of(LookForNewOrdersSystemTask::class) . ' ' . LookForNewOrdersSystemTask::OPTION_SERIES] ?? null);
         self::assertSame(RecordKind::Title, $declared[TaskKeys::of(WatchHistoryRestoreSystemTask::class) . ' ' . WatchHistoryRestoreSystemTask::OPTION_TITLES] ?? null);
         self::assertSame(2, count(array_filter($declared, static fn(RecordKind $kind): bool => $kind === RecordKind::MediaFile)));
+        self::assertSame(RecordKind::TrashCopy, $declared[TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class) . ' restore_copy_id'] ?? null);
+        self::assertSame(RecordKind::CalibrationRun, $declared[TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class) . ' rescore_run'] ?? null);
+        self::assertSame(RecordKind::Upgrades, $declared[TaskKeys::of(\App\Tasks\System\CleanUpAfterUpgradesSystemTask::class) . ' upgrades_json'] ?? null);
+        self::assertSame(RecordKind::TrashRows, $declared[TaskKeys::of(\App\Tasks\System\TrashEmptySystemTask::class) . ' trash_selection'] ?? null);
     }
 
     /** @return array<mixed> */

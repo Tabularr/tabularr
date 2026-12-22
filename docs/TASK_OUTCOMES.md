@@ -296,7 +296,12 @@ name what the run did before it stopped, through `TaskResultPresenter::canceledS
 task's own noun and change verb: `Canceled before any file was renamed.`, `Canceled after 2 series
 were set.`, or for a dry run `Canceled after it found 52 files that would be renamed.`. A finder or
 an inspection counts the files it checked, `Canceled after 120 files were checked.`, because what
-it found is no change, and a system task, which counts no files, keeps its closing line.
+it found is no change, and a system task, which counts no files, keeps its closing line. Where the
+run went through more files than it counts, its skipped files among them, the line leads with
+them, `Canceled after going through 40 files, and 3 files were renamed.` or `Canceled after going
+through 12,603 files, before any file was checked.`, because a run that skipped every file it went
+through still went through them. The time limit's line counts them the same way, `with 6,853 of
+20,000 files gone through, 0 checked`, through `TaskRunSummary::countsMessage()`.
 
 ## Terminal status
 
@@ -420,7 +425,7 @@ when its outcome is `notable()`, the same answer its Events row gets.
 | A non-milestone update inside the window is dropped | `TASK_PROGRESS_EMIT_INTERVAL_SECONDS`, 0.35 s |
 | A status change, a terminal state, a cancel request, and 100 percent flush at once | Always |
 | The next line after `writeNextLine()`, which a task calls once a batch of work it cannot take back is committed, such as a purge's batch, waits for the database as a milestone does | Always |
-| A scan step's line that says the run moved to work that reports nothing for a while, such as a refresh that starts fetching a chunk of titles, is written at once, because a service calls `LineChangeListener::writeNextLine()` before it, which `ScanProgressReporter` and `TaskScanProgressListener` pass on to `writeNextLine()` | Always |
+| A line that starts work which reports nothing for a while, such as a refresh that starts fetching a chunk of titles, a scan step's opening, or a system task's step before a vacuum, is written at once, because the task calls `writeNextLine()` before it, or a service calls `LineChange::before()` on its listener, which `ScanProgressReporter` and `TaskScanProgressListener` pass on to `writeNextLine()`. `LinesBeforeSilentWorkAreWrittenAtOnceTest` lists each such line | Always |
 | A non-milestone row write waits for another connection's write lock at most | `TASK_PROGRESS_WRITE_WAIT_MS`, 100 ms, then is left to the next write |
 | The dashboard-wide publish rides at most once per | `TASK_PROGRESS_GLOBAL_PUBLISH_INTERVAL_SECONDS`, 1 s |
 | A file names itself as current once in flight for | `TASK_FILE_IN_FLIGHT_MIN_SECONDS` |

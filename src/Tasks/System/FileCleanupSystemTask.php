@@ -159,6 +159,8 @@ class FileCleanupSystemTask implements ExecutableTask
 
             $completed++;
             $percent = min(95, (int) (($completed / $total) * 95));
+            // The step's line is written at once, because the next step calls nothing until it ends.
+            $reporter->writeNextLine();
 
             if ($result->isFailure()) {
                 $failures[] = $step['label'];

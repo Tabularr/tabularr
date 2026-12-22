@@ -300,6 +300,7 @@ class ScannedFilePipeline
             $this->goneFromTheDisk?->end();
             $this->heldNewFiles = [];
             if ($this->fileNameIndexPause?->isSetAside() === true) {
+                $progress->writeNextLine();
                 $progress->note('building the index of the file names');
             }
             $this->fileNameIndexPause?->endWalk()->log($this->resultHandler, __METHOD__);
@@ -2542,6 +2543,7 @@ class ScannedFilePipeline
             return [];
         }
 
+        $this->progress->writeNextLine();
         $this->progress->note('waiting for a network volume to settle');
         $this->logger->info(sprintf(
             'Files missing under %s sit in folders that list nothing, which a silent share also shows.'
@@ -2990,6 +2992,7 @@ class ScannedFilePipeline
             // transaction a few pieces, with the lock free between two of them. Both are uncounted
             // and the purge walks the cleanup scope, so the line names the step rather than sitting
             // on the last confirmation count.
+            $this->progress->writeNextLine();
             $this->progress->note('cleaning up removed files');
 
             $marked = $this->markedInTurns->markAndPurge($missingPaths, $purgeDirectories, $cleanupFiles, function () use ($missingPaths, $judgment, $start, $read, &$unmeasured, &$unsettled): Result {

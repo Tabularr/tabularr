@@ -72,6 +72,7 @@ use App\Connections\Servarr\Models\ServarrTypeMeta;
 use App\Connections\Tmdb\TmdbClient;
 use App\Connections\Tmdb\TmdbCredential;
 use App\Connections\Tmdb\TmdbEpisodes;
+use App\Connections\Tmdb\TmdbTitleMapper;
 use App\Connections\Tmdb\TmdbTitles;
 use App\Connections\Tvdb\TvdbClient;
 use App\Connections\Tvdb\TvdbCredential;
@@ -786,6 +787,20 @@ function record_tmdb(
         'changes-movie',
         'Page one of a day of movie changes, which ran to 55 to 62 pages a day in mid December 2026.',
         $credential->url('/movie/changes', $window),
+        $credential->headers(),
+    );
+    // A movie the day's list names, read outside every case, so its own change list holds that day's changes.
+    $listed = $client->get($credential, '/movie/changes', $window, new MetadataProviderPass());
+    $changed = $listed->isSuccess() ? (string) (TmdbTitleMapper::changedIds($listed->getValue())[0] ?? '550') : '550';
+    $recorder->viaClient(
+        'change-movie-title',
+        'One movie\'s own change list for a day, which a day too long to list asks of each movie, asked up to the next day because a title\'s list counts its end date out: the changes of that day, each with its key and items.',
+        static fn(): mixed => $titles->changedOnDay($connection, MediaKind::Movie, ['1' => $changed], $day, new MetadataProviderPass()),
+    );
+    $recorder->direct(
+        'changes-movie-past-last-page-400',
+        'A page past the last page TMDB serves of a day\'s list answers 400 with status_code 22, which makes the day one Tabularr cannot list in full.',
+        $credential->url('/movie/changes', ['start_date' => $day, 'end_date' => $day, 'page' => (string) (SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT + 1)]),
         $credential->headers(),
     );
 }

@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Progress\LineChange;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
@@ -520,6 +521,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         // incremental walk reconciles against it, and a full walk seeds the baseline that
         // makes the next run incremental. A total or a clock read after a two-hour walk would
         // exclude everything that changed while it ran.
+        LineChange::before($run->progress);
         $run->progress->note(MediaServerWalkProgress::stage($ctx->libraryName, 'counting items on the server'));
         $baseline = $this->probeIncrementalBaseline($run, $library, $grains['entry']);
 
@@ -1110,6 +1112,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $trackedThrough = $this->targetRepository->newestMediaFileId()->log($this->resultHandler, __METHOD__);
 
         // The listing of every show with its count, one request a page.
+        LineChange::before($run->progress);
         $run->progress->note(MediaServerWalkProgress::stage($ctx->libraryName, 'counting the episodes of each show'));
         /** @var array<string, array{count: int|null, changed: int|null, path: string}> $listed keyed by '#' and the show's id, so a numeric id stays a string */
         $listed = [];
@@ -1691,6 +1694,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             ), LogCategory::forClass(self::class));
         }
 
+        LineChange::before($run->progress);
         $run->progress->note(MediaServerWalkProgress::stage($ctx->libraryName, 'looking up artists on the server'));
         $artistIds = $this->resolveScopedArtistIds(
             $run,
