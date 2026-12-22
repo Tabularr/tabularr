@@ -299,6 +299,29 @@ final class LinuxDataDeletionTest extends TestCase
         self::assertStringNotContainsString('"${BASH_SOURCE[0]}" --as-account', $script);
     }
 
+    /**
+     * The copy the packages leave in /var/lib/tabularr-removed stays while the data root is there, so
+     * the command the removal printed runs again, as after a person moved their own files out of the
+     * data root, and it goes, with its folder, once the data root is gone, which a run that finds the
+     * data root gone already does too. Only root runs the copy, so a Debian guest ran both runs, which
+     * this test cannot, and this test reads where the script deletes it.
+     */
+    public function testTheCopyThePackagesLeaveStaysUntilTheDataRootIsGone(): void
+    {
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/' . self::DELETE_SCRIPT);
+        preg_match('/^remove_copy\(\) \{\n(.*?)\n\}$/ms', $script, $function);
+        self::assertSame(
+            '    if [[ $(id -u) == 0 && $SCRIPT == "$REMOVED_COPY" && ! -e $DATA_ROOT && ! -L $DATA_ROOT ]]; then' . "\n"
+            . '        rm -f -- "$REMOVED_COPY"' . "\n"
+            . '        rmdir -- "${REMOVED_COPY%/*}" 2>/dev/null' . "\n"
+            . '    fi',
+            $function[1] ?? null,
+        );
+        self::assertSame(1, substr_count($script, 'rm -f -- "$REMOVED_COPY"'), 'Only remove_copy deletes the copy.');
+        self::assertStringContainsString("    echo \"\$DATA_ROOT does not exist, so there is nothing to delete.\"\n    remove_copy\n    exit 0", $script);
+        self::assertMatchesRegularExpression('/\nremove_copy\n\nif \[\[ -z \$left_text \]\]; then\n    echo "Tabularr\'s data in/', $script);
+    }
+
     public function testADataRootThatDoesNotExistIsNothingLeft(): void
     {
         $root = $this->createTemporaryDirectory('none') . '/tabularr';
