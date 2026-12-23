@@ -742,8 +742,8 @@ A scan's sync pass decides for each title alone, in `ServarrItemReconcile`, the 
   100,000 imports, which `GET /history/since` answers, took about 75 seconds in the lab on
   2026-11-30, while a page of its 5,000 newest records arrived in about 5 seconds. A day of
   history at a busy library's rate is a single short page, which took 0.1 to 1 second in the lab
-  on 2026-11-29, against 49 to 55 seconds for the catalog of 11,700 series and 15 to 129 seconds
-  for 37,400 movies. `ServarrHistoryClient::eachOnPage()` decodes a page's records from the
+  on 2026-11-29, against 49 to 55 seconds for the series catalog of a large library and 15 to 129 seconds
+  for its movies. `ServarrHistoryClient::eachOnPage()` decodes a page's records from the
   response stream one at a time, and the index keeps of each only its item ID and the file it
   names. A page larger than `SettingsRegistry::SERVARR_HISTORY_LOOKUP_MAX_BYTES`, 32 MB, which a
   page of 5,000 usual records at about 7 MB never reaches, leaves its titles to step 4 without an

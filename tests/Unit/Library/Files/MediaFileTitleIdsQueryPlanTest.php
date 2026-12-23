@@ -23,7 +23,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * `MediaFileRepository::findLiveFileIdsByTitleIds()` and
  * `GeneralSearchRepository::fetchTitlesWithFiles()` filter `mi.media_title_id IN (...)`
  * together with `mf.deleted_at IS NULL`. Written as a plain JOIN with no statistics, SQLite
- * drives from media_files through an index that holds every live row. On the production library that
+ * drives from media_files through an index that holds every live row. On a large library that
  * took about 3 minutes for 4,400 title ids in one Scan & Update, against about 0.06 s pinned.
  *
  * The plan is visible at prepare time at any data size, so this runs against an empty

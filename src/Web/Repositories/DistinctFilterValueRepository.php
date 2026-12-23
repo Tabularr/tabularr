@@ -324,7 +324,7 @@ class DistinctFilterValueRepository
         if (MediaColumnReferenceCatalog::readsSharedString($source, $safeField)) {
             $likeClause = $q !== '' ? " AND LOWER(s.value) LIKE '%' || LOWER(:q) || '%' ESCAPE '\\'" : '';
             // A join streams, so the LIMIT stops the walk early. An IN list would collect
-            // every reference of the table first, 69 ms against 0.2 ms on production's copy.
+            // every reference of the table first, 69 ms against 0.2 ms on a large library's copy.
             $sql = "SELECT DISTINCT s.value AS value
                        FROM {$quotedTable}
                        JOIN " . SharedStrings::TABLE . " s ON s.id = {$quotedField}
@@ -575,8 +575,8 @@ class DistinctFilterValueRepository
      * Every key the JSON objects of one column hold, such as the sources of `metadata_sources_json`.
      *
      * The keys come from a short, closed list, so the whole column is read rather than a sample of
-     * its first rows, which could leave out a key only later rows hold. A whole library of 69,529
-     * titles reads in about 60 ms.
+     * its first rows, which could leave out a key only later rows hold. The titles of
+     * a large library read in about 60 ms.
      *
      * @return Result<array<mixed>>
      */

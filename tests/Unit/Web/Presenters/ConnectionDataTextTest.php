@@ -20,14 +20,14 @@ final class ConnectionDataTextTest extends TestCase
     public static function cleared(): iterable
     {
         yield 'sonarr' => ['sonarr', [
-            [ConnectionDataKind::Titles, 10963], [ConnectionDataKind::Episodes, 396003], [ConnectionDataKind::Files, 334894],
-            [ConnectionDataKind::AlternateTitles, 55343], [ConnectionDataKind::Tags, 123], [ConnectionDataKind::CustomFormats, 200],
+            [ConnectionDataKind::Titles, 2193], [ConnectionDataKind::Episodes, 79201], [ConnectionDataKind::Files, 66979],
+            [ConnectionDataKind::AlternateTitles, 11069], [ConnectionDataKind::Tags, 123], [ConnectionDataKind::CustomFormats, 200],
             [ConnectionDataKind::AutoTaggingRules, 1],
         ], [
-            'The details Sonarr supplied for 10,963 series, 396,003 episodes, and 334,894 files',
+            'The details Sonarr supplied for 2,193 series, 79,201 episodes, and 66,979 files',
             'Names, dates, ratings, and IDs that only Sonarr supplied',
             'The list of its 123 tags, 200 custom formats, and 1 auto tagging rule',
-            '55,343 alternate titles',
+            '11,069 alternate titles',
         ]];
         yield 'radarr, one movie' => ['radarr', [[ConnectionDataKind::Titles, 1], [ConnectionDataKind::Episodes, 0], [ConnectionDataKind::Files, 2]], [
             'The details Radarr supplied for 1 movie and 2 files', 'Names, dates, ratings, and IDs that only Radarr supplied',
@@ -36,12 +36,12 @@ final class ConnectionDataTextTest extends TestCase
             'The details Lidarr supplied for 2 albums and 1 track', 'Names, dates, ratings, and IDs that only Lidarr supplied',
         ]];
         yield 'plex' => ['plex', [
-            [ConnectionDataKind::Titles, 47527], [ConnectionDataKind::Episodes, 349492], [ConnectionDataKind::Files, 383309],
-            [ConnectionDataKind::Labels, 486], [ConnectionDataKind::Collections, 1502], [ConnectionDataKind::Credits, 242934],
+            [ConnectionDataKind::Titles, 9505], [ConnectionDataKind::Episodes, 69898], [ConnectionDataKind::Files, 76662],
+            [ConnectionDataKind::Labels, 486], [ConnectionDataKind::Collections, 1502], [ConnectionDataKind::Credits, 48587],
         ], [
-            'The details Plex supplied for 47,527 titles, 349,492 episodes and tracks, and 383,309 files',
+            'The details Plex supplied for 9,505 titles, 69,898 episodes and tracks, and 76,662 files',
             'Names, dates, ratings, and IDs that only Plex supplied',
-            '242,934 cast and crew credits',
+            '48,587 cast and crew credits',
             'The list of its 486 labels and 1,502 collections',
         ]];
         yield 'tmdb, two domains counting one kind' => ['themoviedb', [

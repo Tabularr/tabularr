@@ -25,8 +25,8 @@ final class MetadataProviderRefetchSpreadTest extends TestCase
     {
         $entering = self::day(SettingsRegistry::METADATA_PROVIDER_REFETCH_SPREAD_DAYS - 1);
 
-        self::assertSame(731, MetadataProviderRefetchSpread::sliceSize([$entering => 43_860], self::limitDay()), 'TheTVDB on 2026-11-17: 43,860 titles over 60 refreshes.');
-        self::assertSame(774, MetadataProviderRefetchSpread::sliceSize([$entering => 46_381], self::limitDay()), 'TMDB on 2026-11-17: 46,381 titles over 60 refreshes.');
+        self::assertSame(147, MetadataProviderRefetchSpread::sliceSize([$entering => 8_772], self::limitDay()), '8,772 titles over 60 refreshes.');
+        self::assertSame(155, MetadataProviderRefetchSpread::sliceSize([$entering => 9_276], self::limitDay()), '9,276 titles over 60 refreshes.');
     }
 
     public function testATitleOnTheLimitsDayIsTakenToday(): void

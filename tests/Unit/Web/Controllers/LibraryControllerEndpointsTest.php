@@ -1102,7 +1102,7 @@ final class LibraryControllerEndpointsTest extends TestCase
 
     /**
      * The save leaves the files under the moved path to the follow-up, which runs once the
-     * answer is sent, because pointing 317,117 files at their new library took 2.7 s and the
+     * answer is sent, because pointing the files of a large music path at their new library took 2.7 s and the
      * save itself takes well under a second without it.
      */
     public function testMovePathPointsTheFilesAtTheirLibraryOnlyAfterTheAnswer(): void

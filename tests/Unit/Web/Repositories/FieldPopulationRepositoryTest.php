@@ -220,7 +220,7 @@ final class FieldPopulationRepositoryTest extends TestCase
      * The same trap one grain over. The mediainfo `extra`/`misc` columns are written by
      * `json_encode()` over a PHP array ({@see \App\Core\Utils\RowCast::mapToJson()}), so a
      * track that carried no extra fields stores '[]'. Not NULL, not '', and NOT '{}'. That
-     * is 57,800 of 136,000 `mediainfo_general_tracks` rows on the production library; without it in
+     * is 57,800 of 136,000 `mediainfo_general_tracks` rows on a large library; without it in
      * the blank set the eight JSON columns would claim to be populated on any library at all,
      * and the builders' "has data" marking would be decoration rather than information.
      *

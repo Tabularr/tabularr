@@ -1145,6 +1145,12 @@ begin
   Result := ExpandConstant('{tmp}\closed-tray-icons.txt');
 end;
 
+// The file Setup's two sweeps write the session and the account of each open window to.
+function OpenWindowsList(): String;
+begin
+  Result := ExpandConstant('{tmp}\open-windows.txt');
+end;
+
 // Setup closes the tray icon of every signed-in person, and the entries above start it again only in
 // Setup's own session. A Setup in session 0, as the Windows service on Local System runs its own update
 // and a management tool runs a silent install, starts no icon at all, so on a Windows 11 lab guest every
@@ -1514,11 +1520,6 @@ procedure StartBringingSetupToFront();
 begin
   FrontTries := 0;
   FrontTimer := SetTimer(0, 0, 100, CreateCallback(@BringSetupToFront));
-end;
-
-procedure DeinitializeSetup();
-begin
-  StopFrontTimer();
 end;
 
 procedure CreateShapePage();
@@ -2505,12 +2506,14 @@ begin
   // open. post-install.ps1, copied fresh into the closed folder, registers the chosen shape
   // afterwards.
   // The sweep writes the session and the account of each icon it closes, so the icons can start again once
-  // the install finished, which StartTrayAgainInOtherSessions does.
+  // the install finished, which StartTrayAgainInOtherSessions does. It writes the same of each open
+  // window, before the installed scripts below end the windows, for OpenWindowsAgain.
   ExtractTemporaryFile('sweep-install-processes.ps1');
   SweepScript := ExpandConstant('{tmp}\sweep-install-processes.ps1');
   Exec('powershell.exe',
     '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + SweepScript
-      + '" -StopIn "' + ExpandConstant('{app}') + '" -IconsAlone -ClosedList "' + ClosedTrayIconsList() + '"',
+      + '" -StopIn "' + ExpandConstant('{app}') + '" -IconsAlone -ClosedList "' + ClosedTrayIconsList()
+      + '" -WindowList "' + OpenWindowsList() + '"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
   // The service stops before either removal below runs. Both removal scripts end every
@@ -2585,7 +2588,7 @@ begin
   // A fresh install sweeps nothing and pays three WMI queries for the answer.
   Exec('powershell.exe',
     '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + SweepScript
-      + '" -StopIn "' + ExpandConstant('{app}') + '"',
+      + '" -StopIn "' + ExpandConstant('{app}') + '" -WindowList "' + OpenWindowsList() + '"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
   // Close the data root last, before [Dirs] and the file copy, so it is never open to another
@@ -3471,6 +3474,55 @@ end;
 // user with an installed-looking app that never starts and no indication why. The log path
 // is named in the message, because the reason lives in the step's own output rather than in
 // anything the wizard shows.
+// Whether this run copied its files, so the scripts in the program folder are its own.
+var
+  FilesInstalled: Boolean;
+
+// Setup ends the window of every signed-in person, because it holds a file Setup replaces, and the finish
+// page's entry that opens Tabularr is skipped in a silent run, which every update from the app is. So a
+// person who clicked Install Update sat before an empty desktop and started Tabularr by hand. This opens
+// Tabularr again for each person whose window the sweep found, in that person's session and with their own
+// rights, and a person who had no window open gets none. open-windows-again.ps1 says how.
+//
+// It runs at Setup's end, however that came. After an update the Server answers by then, and one that did
+// not start, or a Setup that stopped halfway, is what the window then says. Setup's own session is left out
+// where a person clicked through the pages, because the finish page offers to open Tabularr there. The
+// scripts of a program folder that was open to other accounts run only once Setup replaced them.
+procedure OpenWindowsAgain();
+var
+  ResultCode: Integer;
+  SessionId: Cardinal;
+  ExceptSession: String;
+  Script: String;
+  ReportPath: String;
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  if not FileExists(OpenWindowsList()) or (ProgramFolderWasOpen and not FilesInstalled) then
+    Exit;
+  Script := ExpandConstant('{app}\deploy\windows\open-windows-again.ps1');
+  if not FileExists(Script) then
+    Exit;
+  ExceptSession := '-1';
+  SessionId := 0;
+  if not WizardSilent and (ProcessIdToSessionId(GetCurrentProcessId(), SessionId) <> 0) then
+    ExceptSession := IntToStr(SessionId);
+  ReportPath := ExpandConstant('{tmp}\open-windows-again.txt');
+  if not Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + Script
+      + '" -List "' + OpenWindowsList() + '" -ExceptSession ' + ExceptSession + ' -Report "' + ReportPath + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('Could not open the windows again: ' + SysErrorMessage(ResultCode))
+  else if LoadStringsFromFile(ReportPath, Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      Log(Lines[I]);
+end;
+
+procedure DeinitializeSetup();
+begin
+  StopFrontTimer();
+  OpenWindowsAgain();
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -3484,6 +3536,7 @@ var
 begin
   if CurStep <> ssPostInstall then
     Exit;
+  FilesInstalled := True;
 
   // A silent install has nobody to warn, so the libraries the service would miss go to the
   // Setup log, and Settings > Status says the same once the app runs.

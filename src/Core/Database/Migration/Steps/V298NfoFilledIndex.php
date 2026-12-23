@@ -18,7 +18,7 @@ use App\Core\Models\Result;
  *
  * The media panel and the title page ask {@see \App\Nfo\Source\NfoSource} whether any NFO file was
  * filled, two or three times a request. No file is filled on most libraries, so SQLite read the whole
- * table to learn that none is: 383,871 rows on a large library, about 250 ms of a 350 ms media panel,
+ * table to learn that none is, on a large library about 250 ms of a 350 ms media panel,
  * and 2.3 to 2.8 seconds once the database's pages had left memory. The index holds the filled files
  * alone, so the check reads none when none is filled.
  *

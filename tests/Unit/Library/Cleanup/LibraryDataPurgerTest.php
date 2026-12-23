@@ -734,7 +734,7 @@ final class LibraryDataPurgerTest extends TestCase
      * A re-run must be able to finish a scope whose files an earlier purge
      * already removed.
      *
-     * This is the state the under-deleting purge left on the reference library:
+     * This is the state the under-deleting purge left on a large library:
      * zero `media_files`, but 3 523 titles, 4 921 volumes, 54 505 entries and
      * every satellite still present. Collecting identity candidates only through
      * the files being deleted made that state unreachable. Re-running the purge

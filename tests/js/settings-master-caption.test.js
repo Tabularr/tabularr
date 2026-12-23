@@ -4,7 +4,7 @@ import {describe, expect, it} from "vitest";
 import {color, loadThemes, MINIMUM, ratio, srgb, substitute} from "../../tools/css-tone-contrast.mjs";
 
 // The caption under a library's name in the master list of the Libraries settings page, such as
-// "60 paths · 1,075,484 files · 245.04 TB", keeps the muted text on a row that is not selected,
+// "12 paths · 138,000 files · 49.01 TB", keeps the muted text on a row that is not selected,
 // and on the selected row takes a color that reads on the selected wash in every theme.
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");

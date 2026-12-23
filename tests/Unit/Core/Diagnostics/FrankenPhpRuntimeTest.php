@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
  * builds that really are running workers. Both were verified by running the real app under
  * FrankenPHP 1.12.6. The second by pointing {@see FrankenPhpRuntime::WORKER_ENV} and
  * {@see FrankenPhpRuntime::APP_WORKER_ENV} at names nothing sets and confirming that the
- * server still boots and serves, where the marker-only detector reproduced production's
+ * server still boots and serves, where the marker-only detector reproduced a large library's
  * "worker web/index.php has not reached frankenphp_handle_request()" exactly.
  */
 final class FrankenPhpRuntimeTest extends TestCase

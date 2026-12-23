@@ -1337,8 +1337,8 @@ final class CurrentSchema
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediaserver_files_media_file ON mediaserver_files(media_file_id)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediaserver_files_conn_remote ON mediaserver_files(connection_id, remote_id)');
         // Serves the per-service filter subqueries on the four satellites large enough to need
-        // it. Without them a narrow filter took 1.5 to 3 times as long on the reference library
-        // of 2026-09-26.
+        // it. Without them a narrow filter took 1.5 to 3 times as long on a large
+        // library.
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediaserver_titles_service ON mediaserver_titles(service)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediaserver_volumes_service ON mediaserver_volumes(service)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediaserver_entries_service ON mediaserver_entries(service)');
@@ -5082,7 +5082,7 @@ END',
      * The provider records of `metadataprovider_titles` by each ID a record names, its TMDB, TheTVDB,
      * and IMDb ID, each with its title, so a search of Metadata Matches by an ID finds the titles
      * whose records name it in the indexes rather than by reading every record of the table, which
-     * took about 55 ms on a library of 90,000 records. Each is partial, because most records name
+     * took about 55 ms on a large library. Each is partial, because most records name
      * only some of the three. See V308ProviderIdSearchIndexes.
      *
      * @var list<string>
@@ -5099,7 +5099,7 @@ END',
     /**
      * The live files by their media item, with the column that makes them live, so the statement
      * that builds the Posters view's set, which counts each title's live files, reads this index of
-     * about 13 MB rather than the 320 MB of `media_files` on a library of a million files, and reads
+     * about 13 MB rather than the 320 MB of `media_files` on a library of more than 500,000 files, and reads
      * the media items in the order of their ids. With the table not in memory that statement took
      * 9.4 seconds and takes 0.6 with the index. See V294PostersMatchIndex.
      */

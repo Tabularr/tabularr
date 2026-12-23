@@ -13,7 +13,7 @@ use App\Core\Progress\ProgressCount;
  * phase progress in libraries through
  * {@see \App\Library\ValueObjects\ScanPhase::unit()}, which is the right unit for the
  * percent arithmetic and a useless one for the dashboard, because a music library is one
- * countable unit that takes about 593 paged requests to cross. A 296,000-track Jellyfin walk
+ * countable unit that takes hundreds of paged requests to cross. A Jellyfin walk of a large music library
  * sat on one unchanging line for about 35 minutes, which reads as a hung scan while the walk
  * was healthy and had no way to say so.
  *
@@ -95,7 +95,7 @@ final class MediaServerWalkProgress
      * The nesting this class describes cuts both ways. Keeping the library counter as the
      * unit stops the bar rewinding when a new library starts, and it also means the percent
      * stands still for as long as one library takes: 31 minutes on Jellyfin and 56 on Emby
-     * for a single 296,000-track music library, with this page line ticking over the whole
+     * for a single large music library, with this page line ticking over the whole
      * time. Handing the fraction to
      * {@see \App\Core\Progress\WorkProgressListener::note()} lets the listener spend that
      * library's share of the bar smoothly without completing the unit.
@@ -116,7 +116,7 @@ final class MediaServerWalkProgress
     }
 
     /**
-     * One page landed: `Music: 149,000 of 296,000 tracks`.
+     * One page landed: `Music: 30,500 of 59,200 tracks`.
      *
      * `$done` is clamped to `$total`, because the caller counts by whole pages and the last
      * one overshoots. Reporting "296,500 of 296,000" would read as a bug in the line the
@@ -151,7 +151,7 @@ final class MediaServerWalkProgress
 
     /**
      * How long a page may take before the line says the server is slow. A healthy page of 500
-     * takes about a second, and Emby's album pages took 31 s in production's first scan.
+     * takes about a second, and Emby's album pages took 31 s in a large library's first scan.
      */
     public const int SLOW_PAGE_SECONDS = 10;
 

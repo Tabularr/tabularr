@@ -44,7 +44,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * The companion pass reads a companion's part as the scan does and only ever finds an item.
  *
- * It asked for part 1 of every companion. On production's first scan a part 2 subtitle on a
+ * It asked for part 1 of every companion. On a large library's first scan a part 2 subtitle on a
  * part 2 title item stayed there, and the pass minted an empty part 1 title item for it. The
  * part is the one the folder's stack gives the video whose name the subtitle extends.
  */

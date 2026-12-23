@@ -52,7 +52,7 @@ class MediaServerLibraryFillRepository
     public function servedLibraries(): Result
     {
         // It carries `/* bulk-read-allow */` because it returns one row per library and media
-        // server that serves it, a few dozen on the reference library.
+        // server that serves it, a few dozen on a large library.
         /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow */ DISTINCT lp.library_id, lpms.connection_id, c.config_key, c.type, l.config_key AS library_key
@@ -93,7 +93,7 @@ class MediaServerLibraryFillRepository
     public function servedLibraryPaths(): Result
     {
         // It carries `/* bulk-read-allow */` because it returns one row per library path and
-        // media server it names, a few dozen on the reference library.
+        // media server it names, a few dozen on a large library.
         /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow */ lp.library_id, lpms.connection_id, lp.path
@@ -126,7 +126,7 @@ class MediaServerLibraryFillRepository
     public function filledLibraries(): Result
     {
         // It carries `/* bulk-read-allow */` because it returns one row per library and media
-        // server, a few dozen on the reference library.
+        // server, a few dozen on a large library.
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow */ library_id, connection_id FROM "runtime"."mediaserver_library_fills"',
             [],
@@ -194,7 +194,7 @@ class MediaServerLibraryFillRepository
     public function unfinishedFirstScanPaths(): Result
     {
         // It carries `/* bulk-read-allow */` because it returns one row per library path, a few
-        // dozen on the reference library, and none once every first scan has finished.
+        // dozen on a large library, and none once every first scan has finished.
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow */ lp.library_id, lp.path
                FROM library_paths lp
@@ -413,7 +413,7 @@ class MediaServerLibraryFillRepository
     public function liveFileIds(int $libraryId, string $since): Result
     {
         // It carries `/* bulk-read-allow */` because every live file of one library is the
-        // method's purpose, up to 63,400 on the reference library. It is bounded by width, as a
+        // method's purpose, tens of thousands on a large library. It is bounded by width, as a
         // packed int list of about 1 MB, and runs only after a scan died before its settle.
         $fetch = $this->sqliteStatementRunner->fetchColumnList(
             'SELECT /* bulk-read-allow */ id FROM media_files

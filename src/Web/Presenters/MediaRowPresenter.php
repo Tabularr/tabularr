@@ -901,7 +901,7 @@ final class MediaRowPresenter
         //      a text transform or escaping.
         $hasColumnStyles = $styleEvaluator?->hasStyles($columnKey) ?? false;
         // A General-grain raw JSON cell is ONE document, however many ' | ' sequences the
-        // text happens to contain (397 rows on the production library do). Splitting it would
+        // text happens to contain (397 rows on a large library do). Splitting it would
         // draw track dividers through a single value and evaluate its style once per
         // fragment, so this column never takes the multi-track path.
         $keyParts = explode('.', $columnKey, 2);

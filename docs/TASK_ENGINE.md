@@ -330,7 +330,7 @@ found files names them, and the named files that its processor says are elsewher
 after the files the walk found, as a run with the whole list lists them. Such a run keeps its whole
 list when the run names its files one by one, as Move Files and Accept Staged Output do with the
 files their plan names, because the run holds the named files already, so a working table saves it
-no memory, and a real move of 12,183 files took longer by pages. A batch of a named folder holds
+no memory, and a real move of many files took longer by pages. A batch of a named folder holds
 every file of that folder, which is what the mode asks for, and the rest of the run holds a page.
 
 A run that names files without holding them, Run for Real on the files a dry run found and a run
@@ -1020,7 +1020,7 @@ which the scan reads the edge hash of, as FILESYSTEM_WATCHING.md "A file replace
 A join adds them to the waiting scan's inside SQLite, and a running scan that takes a waiting scan
 in takes them with its folders. No PHP process but the scan's own worker ever holds the list,
 because it grows with the changes a long scan waits behind: on 2026-11-27 a waiting scan held
-73,717 files, about 14 MB of JSON, and the background runner died 23 times at its 128 MB limit
+about 14 MB of JSON, and the background runner died 23 times at its 128 MB limit
 decoding it. `TaskJobRepository::JOB_COLUMNS` leaves `watched_files` out of every job read,
 `TaskJobRepository::watchedFiles()` reads it for the worker that runs the scan, and the join
 merges the new files in one `UPDATE`.

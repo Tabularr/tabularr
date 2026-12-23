@@ -58,8 +58,8 @@ final class MediaServerSyncStats
      * id, so repeated hits stay constant-time and de-duplicated.
      *
      * This is the run's merge scope. A post-walk merge that re-materializes every title the
-     * connection has ever decorated covers every `mediaserver_titles` row for it, about 47k
-     * movie and show titles on the production server, so a plain scan that walks one section
+     * connection has ever decorated covers every `mediaserver_titles` row for it, every movie
+     * and show title, so a plain scan that walks one section
      * and changes three titles pays for all of them. A title is recorded here wherever a
      * mediaserver_titles, mediaserver_entries or mediaserver_files row is written for it, so
      * the scope is what changed.

@@ -170,7 +170,7 @@ class MetadataProviderOwedFetchRepository
     public function owed(int $connectionId, ?string $now = null): Result
     {
         $rows = $this->runner->fetchAll(
-            /* bulk-read-allow: two ints per owed title, at most one per movie and series title, 47,000 on the reference library */
+            /* bulk-read-allow: two ints per owed title, at most one per movie and series title, tens of thousands on a large library */
             'SELECT subject_id, detail FROM scan_owed_work_items
               WHERE reason = :reason AND source = :source AND (due_at IS NULL OR ' . DueTime::condition('due_at', ':now', self::longestWaitSeconds())->sql . ')
               ORDER BY written_at, subject_id',

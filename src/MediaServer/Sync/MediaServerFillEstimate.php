@@ -14,7 +14,7 @@ use App\MediaServer\MediaServerService;
  * A scan stopped after its first write into a library leaves that library open, and the next
  * plain scan reads the title folders of the files it added there on each media server that had
  * settled it, and a library a server never settled whole, as after the server was added. A server's dispatch walks the library when that is cheaper, and
- * such a walk can be most of a repeat scan: production's plain scan of 2026-11-17 spent 11 of
+ * such a walk can be most of a repeat scan: a large library's plain scan of 2026-11-17 spent 11 of
  * its 14 minutes walking one library for 20 files.
  */
 // Not final: the scan's progress tests double it.

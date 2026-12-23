@@ -83,7 +83,7 @@ final class JellyfinModuleTest extends TestCase
     }
 
     /**
-     * Production's Jellyfin counted 65,536 items in a library where 65,426 were stored and none was
+     * A large library's Jellyfin counted about a hundred more items in a library than were stored and none was
      * new, and the log said something was removed. The line says which way the count went.
      */
     public function testTheCountMismatchLineSaysWhichWayTheCountWent(): void

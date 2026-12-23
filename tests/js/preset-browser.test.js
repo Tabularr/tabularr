@@ -485,9 +485,9 @@ describe('a preset drawn with the page\'s styles', () => {
 
 describe('a tag set drawn on the library', () => {
     it('calls its total the titles Auto Tagging judges', () => {
-        const said = yoursLead('tag_set', {found: 0, total: 69556, rules: [], milliseconds: 5}).replace(/ /g, ' ');
+        const said = yoursLead('tag_set', {found: 0, total: 13911, rules: [], milliseconds: 5}).replace(/ /g, ' ');
 
-        expect(said).toBe('What each rule would tag, as if it were on, of the 69,556 titles in your library that Auto Tagging judges.');
+        expect(said).toBe('What each rule would tag, as if it were on, of the 13,911 titles in your library that Auto Tagging judges.');
         expect(said).not.toContain('Media Table');
     });
 });

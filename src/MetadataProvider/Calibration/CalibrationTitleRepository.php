@@ -80,7 +80,7 @@ class CalibrationTitleRepository
         $kinds = SqlFragment::inList('mt.kind', [MediaKind::Movie->titleKind(), MediaKind::Series->titleKind()], $allocator);
         $out = [];
         $read = $this->runner->fetchUntil(
-            /* bulk-read-allow: four short columns per movie and series title, 47,000 on the reference library, streamed */
+            /* bulk-read-allow: four short columns per movie and series title, tens of thousands on a large library, streamed */
             /* sql-identifier: the winning row subquery is a literal built from constants */
             'SELECT mt.id, mt.kind, mt.title_path, mt.release_year, st.original_language
                FROM media_titles mt

@@ -402,7 +402,7 @@ final class ServarrTitleRemovalProcessorTest extends TestCase
     /**
      * A title left behind when Sonarr moved the series to another root keeps the series id it
      * synced. Removing that title must not remove the series Sonarr holds at the other folder.
-     * Measured on the reference library on 2026-11-11: 45 Sonarr ids are held by two titles.
+     * Measured on a large library on 2026-11-11: 45 Sonarr ids are held by two titles.
      */
     public function testATitleTheServiceHoldsAtAnotherFolderStaysInTheService(): void
     {

@@ -37,7 +37,7 @@ final class FilterConditionBuilderTest extends TestCase
 
     /**
      * A credit always names a person, so a person field that is not empty reads the credits alone.
-     * Reading every person took 10 s a load on a library of 1.2 million credits.
+     * Reading every person took 10 s a load on a large library.
      */
     public function testAPersonFieldThatIsNotEmptyReadsNoPeople(): void
     {
@@ -173,7 +173,7 @@ final class FilterConditionBuilderTest extends TestCase
     /**
      * A substring no label holds reads the stored value alone, so `contains "AAC"` costs one LIKE
      * per track rather than a label worked out for every track, which took 377 ms against 205 ms
-     * over 712,212 tracks.
+     * over every track of a large library.
      */
     public function testASubstringNoLabelHoldsReadsTheStoredValueAlone(): void
     {
@@ -326,7 +326,7 @@ final class FilterConditionBuilderTest extends TestCase
      * EXISTS. media_files reaches the identity chain through two LEFT JOINs, and the right
      * table of a LEFT JOIN can never be hoisted above its left table. So any other shape
      * forces `SCAN media_files` and pays the probe 138K times however narrow the filter is.
-     * On the production copy that was about 0.6s per query and four queries per page render.
+     * On a copy of a large library that was about 0.6s per query and four queries per page render.
      *
      * @return array<string, array{0: array<string, mixed>}>
      */
@@ -504,7 +504,7 @@ final class FilterConditionBuilderTest extends TestCase
     /**
      * The motivating case: mediainfo records `"IsTruncated":"Yes"` inside General.extra for
      * a damaged MKV, and nothing in the app could find it. Searching the serialized document
-     * as text is deliberate. Measured on the production library, json_extract costs the same
+     * as text is deliberate. Measured on a large library, json_extract costs the same
      * (~500ms, the cost is the 222 MB scan) and cannot reach a nested key at all.
      */
     public function testGeneralExtraContainsCompilesToABoundLikeOnTheRawJsonText(): void
@@ -539,7 +539,7 @@ final class FilterConditionBuilderTest extends TestCase
     /**
      * These columns are never SQL NULL. The parser serializes a track that carried no extra
      * fields as '[]' (an empty PHP array through `RowCast::mapToJson()`; 57,800 of 136,000
-     * `mediainfo_general_tracks` rows on the production library). So a plain `IS NULL` would match
+     * `mediainfo_general_tracks` rows on a large library). So a plain `IS NULL` would match
      * zero rows on any library, and `IS NOT NULL` every row. Both read as a broken filter
      * rather than an empty result.
      *

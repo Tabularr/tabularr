@@ -22,7 +22,7 @@ use App\Tasks\TrackEdit\StreamKind;
  *
  * Each query groups one column of one `mediainfo_*_tracks` table. A language or format
  * column is answered from its covering index. The four lists the builder reads took 190 ms
- * together on the 710,000 audio and 447,000 subtitle tracks of the live copy on 2026-10-02,
+ * together on the audio and subtitle tracks of a copy of a large library on 2026-10-02,
  * and the unindexed `format_level` took 582 ms, so every list is cached under
  * {@see CacheNamespace::FIELD_POPULATION}, which a full library scan that changed something bumps.
  */

@@ -211,7 +211,7 @@ class CompareProvidersRepository
     /**
      * How many series both sites split in seasons differently, and how many of them no TMDB order
      * Tabularr keeps splits as TheTVDB does, which are the counts of Different Seasons on the TMDB
-     * side and on the TheTVDB side. Measured at 57 ms over the 10,848 series of a large library.
+     * side and on the TheTVDB side. Measured at 57 ms over the series of a large library.
      *
      * @return Result<array{differ: int, noOrder: int}>
      */

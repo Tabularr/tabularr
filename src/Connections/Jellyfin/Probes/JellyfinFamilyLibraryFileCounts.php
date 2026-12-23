@@ -18,8 +18,8 @@ use App\Core\Utils\ResultHandler;
 
 /**
  * Counts each Jellyfin or Emby library from `GET /Library/VirtualFolders` and one
- * `TotalRecordCount` read per item type with `Limit=0`, measured on production at 0.33 to
- * 0.80 s for 296,000 tracks.
+ * `TotalRecordCount` read per item type with `Limit=0`, measured on a large library at 0.33 to
+ * 0.80 s for a large music library.
  */
 final readonly class JellyfinFamilyLibraryFileCounts implements ConnectionLibraryFileCounts
 {

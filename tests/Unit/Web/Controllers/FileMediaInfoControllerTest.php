@@ -682,7 +682,7 @@ final class FileMediaInfoControllerTest extends TestCase
 
     /**
      * Null columns are omitted from the dump entirely - the overwhelmingly common case
-     * (of 630,000 live rows all but about 700 have no edition, and 359,000 no release_group).
+     * (almost no live row has an edition, and more than half have no release_group).
      */
     public function testInternalXmlOmitsNullServarrColumns(): void
     {

@@ -34,7 +34,7 @@ final class ScanWorkloadTest extends TestCase
         self::assertSame(40, $whole->unwalkedFiles);
     }
 
-    /** A class the walk has not met yet takes production's files per title. */
+    /** A class the walk has not met yet takes a large library's files per title. */
     public function testAClassWithNoneWalkedTakesProductionsFilesPerTitle(): void
     {
         $whole = new ScanWorkload(newVideoFiles: 800, newOtherTitles: 100)->withUnwalkedNewFiles(2_600, 0);

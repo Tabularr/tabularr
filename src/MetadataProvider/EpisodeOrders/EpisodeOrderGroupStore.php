@@ -185,7 +185,7 @@ class EpisodeOrderGroupStore
         }
         $in = SqlFragment::inList('media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
-            /* bulk-read-allow: the group of each series a media server shows a file of wrong, about 370 on the reference library */
+            /* bulk-read-allow: the group of each series a media server shows a file of wrong, about 370 on a large library */
             /* sql-identifier: the id list is bound */
             'SELECT media_title_id, review_group FROM cache_episode_order_groups WHERE ' . $in->sql . ' AND review_group IS NOT NULL',
             $in->bindings,

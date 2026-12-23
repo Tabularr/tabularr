@@ -735,7 +735,7 @@ manager lists, still become a new title, which the old title merges into once it
 stays as it was, files gone and rows kept, until a user-confirmed purge.
 
 The folder rule is one indexed read per title the scan would create, 0.013 ms each, so a first
-scan of production's copy of 2026-11-20 spends 0.6 s on its 47,000 series and movies. The media
+scan of a copy of a large library spends 0.6 s on its series and movies. The media
 manager's rule reads by ID the same way, and reads the folders of new albums and of new folders
 with no ID in one query per slice, about 70 ms. Only a candidate's folder is checked on disk.
 
@@ -956,7 +956,7 @@ that emptied in the last 7 days and is neither merged nor kept apart, so a title
 not decide, because its media manager did not answer or a copy was in two titles, is decided by a
 later scan, and after the window nothing merges any more. The partial index of removed files finds
 the titles, and each file's successors cost one seek of `idx_media_files_edge_live`, 0.012 ms a
-file on a copy of the live library. The media manager proof asks the network outside every write
+file on a copy of a large library. The media manager proof asks the network outside every write
 transaction, and only for a title the files did not settle.
 
 The scan decides every merge first, outside the write lock, and then `TitleMerge::mergeAll()`
@@ -1135,7 +1135,7 @@ the Title History reads drops the `title_history_` triggers first and creates th
 with `Tests\Support\BeforeTitleHistory`. `TitleChangeWritersRule` lists the classes that may write each
 recorded table or column, so a new writer decides its cause where it is added. A row is about 146
 bytes with its index, and a trigger costs about 1 µs for each folder it records, measured by
-changing all 69,613 folders of a copy of the live library at once. A sync's tag writes pay
+changing every folder of a copy of a large library at once. A sync's tag writes pay
 0.09 µs each and write nothing, because the tag triggers record only a person's and Tabularr's
 tags. A usual year of that library adds about 1 MB, and a year in which Sonarr or Radarr renames
 every folder adds about 12 MB.
@@ -1268,7 +1268,7 @@ title](#a-file-without-a-title) describes.
 | `LiveFileRegistrar::register()` and `insertNewFileRow()` | Write nothing and return no row |
 | The batch loop | Skips the file before a `TaskRunFile` exists and counts it as outside every library. A task declaring `acceptsOutsideLibraryPaths` takes it as an item with no identity, which registers nothing |
 
-On the reference library that row holds 1,041 live files under trees no configured library
+On a large library that row holds 1,041 live files under trees no configured library
 covers, all written before the task paths refused them. "Purge Orphaned Files" removes it
 with its identity and every file on it. Settings, Status counts those live files and links to
 the purge.
@@ -1293,8 +1293,8 @@ sync, and creating there would mint an entry for every track of every album an a
 released, which is a far larger dataset than the episodes of a show the user already
 follows. Radarr is unaffected, because movies are title-level and have no entries.
 
-This reverses an earlier removal, where the find-or-create left 54,000 unreachable series
-entries. What makes it safe is that the reason it hurt was fixed in between:
+This reverses an earlier removal, where the find-or-create left tens of thousands
+of unreachable series entries. What makes it safe is that the reason it hurt was fixed in between:
 `purgeFileIds()` widens its candidate set to the file-less entries and volumes of the
 titles in scope, described in "The candidate set is the scope" below, so these rows are
 reaped with everything else rather than surviving forever.
@@ -1435,8 +1435,8 @@ Ref-counting alone does not empty a purged scope. Walking outwards from the purg
 reaches only identity rows some file referenced, and the metadata sources create many that
 no file ever matched: an unaired Sonarr episode, a season holding only those, an item left
 file-less by an earlier hard delete. Each survives that walk, and each then keeps its title
-alive on the title's own `NOT EXISTS` guard. A real library purged to zero files kept 3,500
-titles, 4,900 volumes, and 55,000 entries, with every satellite row on them.
+alive on the title's own `NOT EXISTS` guard. A library purged to zero files kept its titles,
+volumes, and entries, with every satellite row on them.
 
 Those leftovers are not inert. A later plain scan re-links the surviving entries, but
 `MediaManagerSatelliteRepository::findTitlesNeedingSync()` skips any title whose leftover
@@ -1455,7 +1455,7 @@ before deleting, and reap once after:
    Otherwise Prune History and Logs reaps the shared vocabulary, for a person no credit has named
    for `SettingsRegistry::UNLINKED_PERSON_GRACE_HOURS` and for a person a metadata provider
    alone named, once the provider's credits expire or a person marks the title as not on that
-   provider. A purge that emptied a library left about 152,000 dead rows behind, reported as
+   provider. A purge that emptied a library left many dead rows behind, reported as
    `people_deleted` in the result.
 
 A title that kept an item is the safety property. An item survives only while a live

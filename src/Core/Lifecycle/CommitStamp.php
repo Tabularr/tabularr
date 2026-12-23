@@ -13,7 +13,7 @@ namespace App\Core\Lifecycle;
  * everything that ships through them and empty in every source tree. That leaves a gap. A
  * banner reading `commit: dev` says the code was not packaged, which is the same word for
  * every tree on every machine at every commit, so two logs from code weeks apart are
- * indistinguishable. The live server takes that path, because its app directory is a file
+ * indistinguishable. A live server takes that path, because its app directory is a file
  * copy of a checkout rather than a package, and so does anyone who installs by unpacking a
  * source tree.
  *

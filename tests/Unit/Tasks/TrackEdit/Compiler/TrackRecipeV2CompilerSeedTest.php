@@ -114,7 +114,7 @@ final class TrackRecipeV2CompilerSeedTest extends TestCase
     }
 
     /**
-     * MediaInfo rows of three files in the live copy, as `kind, stream_order, kind_order,
+     * MediaInfo rows of three files in a copy of a large library, as `kind, stream_order, kind_order,
      * language, language_normalized, title, format, commercial, channels, default, forced`.
      *
      * @return array<string, array{original: string, tracks: list<array{string, int, int, ?string, ?string, ?string, string, ?string, ?int, bool, bool}>}>

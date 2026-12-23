@@ -471,7 +471,7 @@ final class PlexSyncServiceTest extends TestCase
 
     /**
      * Reading full metadata says how far it has got after each batch, in its row's words and its
-     * fraction, because on the live server it ran for hours with its row standing still, and the
+     * fraction, because on a live server it ran for hours with its row standing still, and the
      * scan stops a lane that reports nothing for 15 minutes once it waits for the lanes.
      */
     public function testReadingFullMetadataReportsEachBatchItRead(): void
@@ -2827,7 +2827,7 @@ final class PlexSyncServiceTest extends TestCase
     }
 
     /**
-     * One movie in two sections is two Plex items whose casts can differ, as production's
+     * One movie in two sections is two Plex items whose casts can differ, as a large library's
      * shows in two sections did. Each replaced the other's cast on every pass and left the
      * replaced people with no credit, so only the item that wins the title writes the people,
      * here the one in the lower section though its rating key is the higher.
@@ -3099,7 +3099,7 @@ final class PlexSyncServiceTest extends TestCase
     //
     // Live against Plex 1.43.3, 0 of 100 sampled listing items carried Rating[], Label[]
     // or Collection[], while all 50 keys of one /library/metadata batch did. That is why
-    // mediaserver_titles.rating_imdb/rating_tmdb/rating_rt_* were 100% NULL across 14,000 rows
+    // mediaserver_titles.rating_imdb/rating_tmdb/rating_rt_* were 100% NULL across every row
     // and every `labels` read `[]`.
 
     public function testEnrichmentFillsTheProviderRatingsTheListingCannotCarry(): void
@@ -3336,7 +3336,7 @@ final class PlexSyncServiceTest extends TestCase
     }
 
     /**
-     * The leaf pass is the expensive one (~635k episodes vs ~46k titles), so it must stay
+     * The leaf pass is the expensive one (more than ten episodes a title), so it must stay
      * off unless asked for, and the walk must not even collect its target list.
      */
     public function testLeafEnrichmentIsOffByDefault(): void
@@ -3362,7 +3362,7 @@ final class PlexSyncServiceTest extends TestCase
 
     /**
      * With the leaf pass ON, intro/credits land on mediaserver_entries. Both columns were 100%
-     * NULL across 635,366 rows: mapMemberData never emitted the keys at all, nothing
+     * NULL across every row: mapMemberData never emitted the keys at all, nothing
      * parsed Marker[], and both getMetadata() call sites hardcoded includeMarkers=false.
      */
     public function testLeafEnrichmentFillsIntroAndCreditsMarkersWhenEnabled(): void
@@ -3454,7 +3454,7 @@ final class PlexSyncServiceTest extends TestCase
      * A scope of more albums than the read by artist folder takes, each with the Plex id the last
      * read stored, asks Plex for the albums by id, 200 at a time, and never walks the section or
      * asks about a folder. On a guest with stand-ins, 430 albums of a feed's part walked all
-     * 296,286 tracks of the section, about 160 s, where a real Plex 1.43.6 answers 40 albums in
+     * every track of the section, about 160 s, where a real Plex 1.43.6 answers 40 albums in
      * 35 to 47 ms.
      */
     public function testAScopeOfManyArtistFoldersReadsTheAlbumsByTheirPlexIds(): void

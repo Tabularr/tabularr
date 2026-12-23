@@ -62,7 +62,7 @@ final class FilmPartRenumbererTest extends TestCase
         $this->mainDatabase = null;
     }
 
-    /** The reference library's 35 films: a lone `Part 2` on a part-2 item, with its history. */
+    /** A large library's 35 films: a lone `Part 2` on a part-2 item, with its history. */
     public function testALoneFilmNamedPartTwoIsRenumberedInPlace(): void
     {
         $title = $this->root . '/Kizumonogatari Part 2 Nekketsu (2016)';

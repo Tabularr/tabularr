@@ -26,7 +26,7 @@ namespace App\MediaInfo\Parsing;
  *   - `;`, bare, since a semicolon is never part of a name.
  *
  * A bare `/`, `|` or `\` is never a separator, so `AC/DC`, `M|A|R|R|S` and `Qverktett:||`
- * each survive as one value. Measured across the 297,000-row `mediainfo_music_tags` table: 537 of
+ * each survive as one value. Measured across the `mediainfo_music_tags` table of a large library: 537 of
  * the 540 rows carrying a pipe spell it ` | `, and the three that do not are artist names
  * rather than lists. A comma is not a separator either, because 148,000 `performer_sort` rows
  * are `Surname, Forename`, which splitting on `,` would shred.

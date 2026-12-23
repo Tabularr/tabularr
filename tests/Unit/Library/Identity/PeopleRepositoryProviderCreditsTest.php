@@ -164,7 +164,7 @@ final class PeopleRepositoryProviderCreditsTest extends TestCase
     }
 
     /**
-     * TheTVDB knows no cast of many films TMDB knows one of. On the live server, an empty answer of
+     * TheTVDB knows no cast of many films TMDB knows one of. On a live server, an empty answer of
      * TheTVDB after TMDB's took TMDB's cast away and left the title with nobody, so an answer without
      * credits takes only its own connection's away.
      */
