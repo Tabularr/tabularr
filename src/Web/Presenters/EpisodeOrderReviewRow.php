@@ -142,10 +142,10 @@ final readonly class EpisodeOrderReviewRow
         return clone($this, ['runs' => $runs]);
     }
 
-    /** Whether a media server is about to be read again after files of the series were renamed. */
+    /** Whether Tabularr reads a media server again after files of the series were renamed, one that gave no answer yet included. */
     public function readsRenamed(): bool
     {
-        return array_any($this->servers, static fn(EpisodeServerShows $server): bool => $server->renamed());
+        return array_any($this->servers, static fn(EpisodeServerShows $server): bool => $server->renamed() || $server->unread());
     }
 
     /** The row with this count of files named for other episodes than the ones Tabularr has them on. */
@@ -489,9 +489,10 @@ final readonly class EpisodeOrderReviewRow
      *
      * A server still applying the order Set Episode Order set says so and when Tabularr reads the
      * series again, with no count, and its line opens the dialog, which says the same. So does a server
-     * that has not listed renamed files of the series yet, whose dialog reads the server itself.
+     * that has not listed renamed files of the series yet, or that gave no answer when Tabularr read it
+     * for them, whose dialog reads the server itself.
      *
-     * @return list<array{text: string, connection: string, type: string, applying?: bool, renamed?: bool}>
+     * @return list<array{text: string, connection: string, type: string, noCount?: bool, renamed?: bool}>
      */
     public function wrongOnServers(): array
     {
@@ -500,10 +501,10 @@ final readonly class EpisodeOrderReviewRow
         foreach ($this->servers as $shows) {
             $specials = $shows->wrongSpecialsAlone();
             $server = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionId === $shows->connectionId);
-            if ($shows->updating()) {
+            if ($shows->countsNothing()) {
                 // Such a server has no count to give, and a cell of its own says so.
                 if (!isset($celled[$shows->connectionId])) {
-                    $lines[] = ['text' => $shows->updatingSentence(), 'connection' => $server->connectionKey ?? '', 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : ($server->typeLabel ?? ''), 'applying' => true, 'renamed' => $shows->renamed()];
+                    $lines[] = ['text' => $shows->noCountSentence(), 'connection' => $server->connectionKey ?? '', 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : ($server->typeLabel ?? ''), 'noCount' => true, 'renamed' => $shows->renamed() || $shows->unread()];
                 }
                 continue;
             }
@@ -763,7 +764,7 @@ final readonly class EpisodeOrderReviewRow
      * `kept`, and its cell asks for the count of that read as the card is drawn, which takes the
      * place of the count a sync stored, or of Not read yet where no sync did, where it is newer.
      *
-     * @return array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, renamed?: bool, tip?: string}
+     * @return array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, unread?: bool, renamed?: bool, tip?: string}
      */
     private function serverCell(EpisodeOrderUser $server): array
     {
@@ -784,9 +785,11 @@ final readonly class EpisodeOrderReviewRow
      * Updating in place of any count, its tooltip says that the server is still applying the order and
      * when Tabularr reads the series again, and it opens the dialog, which says the same. The cell
      * looks the same while renamed files of the series are not found on the server yet, and its
-     * tooltip says that, while the dialog reads the server and says what it finds.
+     * tooltip says that, while the dialog reads the server and says what it finds. Where the server gave
+     * no answer when Tabularr read it for those files, the cell says Not read yet with no busy icon, its
+     * tooltip says so and when Tabularr tries again, and it opens the same dialog.
      *
-     * @return array{values: list<string>, connection: string, type: string, wrong: bool, applying?: bool, renamed?: bool, tip?: string}
+     * @return array{values: list<string>, connection: string, type: string, wrong: bool, applying?: bool, unread?: bool, renamed?: bool, tip?: string}
      */
     public static function shownCell(?EpisodeServerShows $shows, string $connectionKey, string $typeLabel): array
     {
@@ -794,9 +797,11 @@ final readonly class EpisodeOrderReviewRow
         if ($shows === null) {
             return $plain(self::NOT_READ);
         }
-        if ($shows->updating()) {
-            // The counts are of a read before the change, so the cell shows the busy icon and Updating in place of them, its tooltip says why and until when, and it opens the dialog.
-            return ['values' => [self::UPDATING], 'connection' => $connectionKey, 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : $typeLabel, 'wrong' => false, 'applying' => true, 'renamed' => $shows->renamed(), 'tip' => $shows->updatingSentence() . '.'];
+        if ($shows->countsNothing()) {
+            // The counts are of a read before the change, so the cell shows the busy icon and Updating in place of them, or Not read yet where the server gave no answer, its tooltip says why and until when, and it opens the dialog.
+            $unread = $shows->unread();
+
+            return ['values' => [$unread ? str_replace(' ', self::NBSP, self::NOT_READ) : self::UPDATING], 'connection' => $connectionKey, 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : $typeLabel, 'wrong' => false, 'applying' => !$unread, 'unread' => $unread, 'renamed' => $unread || $shows->renamed(), 'tip' => $shows->noCountSentence() . '.'];
         }
         if ($shows->wrongSpecialsAlone()) {
             // The column is narrow, so "wrong" goes to a line of its own rather than break a word.

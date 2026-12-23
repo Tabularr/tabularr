@@ -49,6 +49,27 @@ final class CueSheetTest extends TestCase
         ));
     }
 
+    /**
+     * A name on Linux or a Mac can hold a backslash, and a sheet written on Windows can hold a path,
+     * so the whole name is tried first and what follows its last backslash second.
+     */
+    public function testANameWithABackslashIsTriedWholeAndThenAsAWindowsPath(): void
+    {
+        $exact = static fn(string $name): string => $name;
+        $named = CueSheet::parse("FILE \"AC\\DC.flac\" WAVE\nTRACK 01 AUDIO\nTRACK 02 AUDIO\n");
+        self::assertCount(2, $named->fileFor('AC\\DC.flac', 'Album.cue', $exact) ?? []);
+        self::assertCount(2, $named->fileFor('AC\\DC.wav', 'Album.cue', $exact) ?? [], 'Another extension.');
+
+        $path = CueSheet::parse("FILE \"C:\\Rips\\The Band\\Album.wav\" WAVE\nTRACK 01 AUDIO\nTRACK 02 AUDIO\n");
+        self::assertCount(2, $path->fileFor('Album.wav', 'Disc.cue', $exact) ?? []);
+        self::assertCount(2, $path->fileFor('Album.flac', 'Disc.cue', $exact) ?? [], 'Another extension.');
+        self::assertNull($path->fileFor('Other.flac', 'Disc.cue', $exact));
+
+        $both = CueSheet::parse("FILE \"DC.flac\" WAVE\nTRACK 01 AUDIO\nFILE \"AC\\DC.flac\" WAVE\nTRACK 02 AUDIO\n");
+        self::assertSame([2], array_column($both->fileFor('AC\\DC.flac', 'Album.cue', $exact) ?? [], 'number'), 'The whole name decides.');
+        self::assertSame([1], array_column($both->fileFor('DC.flac', 'Album.cue', $exact) ?? [], 'number'));
+    }
+
     public function testASheetsFileIsFoundByItsNameByAnotherExtensionOrByTheSheetsName(): void
     {
         $exact = static fn(string $name): string => $name;

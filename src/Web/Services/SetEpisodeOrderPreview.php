@@ -234,6 +234,9 @@ class SetEpisodeOrderPreview
         // The dialog's own read of the server counts, unless it found renamed files missing there still.
         $renamedAt = $shows->notHeld > 0 ? $this->review->renamedReadAt($titleId, $rowId->getValue()) : '';
         $shows = $at === '' ? $shows : $shows->withApplying($at);
+        // A read from before the rename knew the old file names, and the server has not answered since.
+        $unreadAt = $this->review->unansweredReadAt($titleId, $rowId->getValue(), $state->readAt);
+        $shows = $unreadAt === '' ? $shows : $shows->withUnread($unreadAt);
 
         return $renamedAt === '' ? $shows : $shows->withRenamed($renamedAt);
     }
