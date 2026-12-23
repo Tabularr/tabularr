@@ -26,6 +26,9 @@ vi.mock('app/mercure-stream', () => ({
     removeMercureTopics: vi.fn(),
 }));
 
+// The Edit step asks for the window as it loads, so it is there before.
+window.documentPictureInPicture = /** @type {any} */ (new EventTarget());
+const {moveVideoToWindow} = await import('./support/player-window.js');
 const {paintEdit, playingAt, resetEdit} = await import('app/subtitle-step-edit');
 const {newClock, tellTime} = await import('app/subtitle-step-follow');
 const {resetStrip} = await import('app/subtitle-step-waveform');
@@ -250,6 +253,22 @@ describe('the step while the video plays', () => {
         expect(viewStart(root)).toBeCloseTo(video.currentTime - 6, 1);
         expect(root.querySelector('[data-wave-playhead]').hidden).toBe(false);
         expect(parseFloat(root.querySelector('[data-wave-playhead]').style.transform.slice(11))).toBeCloseTo(600, -1);
+    });
+
+    it('follows a video that plays in the Picture-in-Picture window as it follows one in the page', async () => {
+        const {root, video} = panel();
+        await showWave(root);
+        const {view} = moveVideoToWindow(video);
+
+        play(video, 60);
+        playOn(video, 1500);
+        pause(video);
+
+        expect(marked(root)).toEqual([20]);
+        expect(viewStart(root)).toBeCloseTo(video.currentTime - 6, 1);
+        expect(root.querySelector('[data-wave-playhead]').hidden).toBe(false);
+        view.close();
+        expect(root.contains(video)).toBe(true);
     });
 
     it('lets the line leave the center where the view can go no further, at the video\'s start and end', async () => {

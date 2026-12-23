@@ -19,7 +19,7 @@ import {setActionsStatus} from "app/task-picker";
 import {toast} from "app/toast";
 import {createComboBox} from "app/combobox";
 import {countNoun} from "app/count-formatter";
-import {ensurePlayerRuntime} from "app/player-runtime";
+import {ensurePlayerRuntime, videoIn} from "app/player-runtime";
 import {mountVideoPlayer, playbackTokenParam} from "app/player-mount";
 import {graphicsAccelerationNote} from "app/graphics-acceleration";
 import {decideVideoPlayback} from "app/playback-consent";
@@ -179,7 +179,7 @@ function fitViewerToPicture(dialog, body) {
         return () => {};
     }
     /** @returns {HTMLVideoElement | null} */
-    const video = () => body.querySelector("video");
+    const video = () => videoIn(body);
 
     const fit = () => {
         const host = /** @type {HTMLElement | null} */ (body.querySelector(".preview-shaka-host"));

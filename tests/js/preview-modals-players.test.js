@@ -19,7 +19,7 @@ vi.mock('app/csrf', () => ({
     postJson: vi.fn(() => Promise.resolve({ok: true})),
 }));
 vi.mock('app/task-picker', () => ({setActionsStatus: vi.fn()}));
-vi.mock('app/player-runtime', () => ({ensurePlayerRuntime: vi.fn(() => Promise.resolve())}));
+vi.mock('app/player-runtime', async (original) => ({...await original(), ensurePlayerRuntime: vi.fn(() => Promise.resolve())}));
 // The player itself is app/player-mount's, whose own tests cover how it plays. Here it records
 // what the preview asked of it.
 vi.mock('app/player-mount', () => ({

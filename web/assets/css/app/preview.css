@@ -124,8 +124,10 @@ body.preview-modal-open {
     container: preview-player / inline-size;
 }
 
-/* A screen wider than 16:9 leaves black beside the picture, so its height bounds the text. */
-.preview-shaka-host:fullscreen {
+/* A screen or a Picture-in-Picture window wider than 16:9 leaves black beside the picture, so its
+   height bounds the text. */
+.preview-shaka-host:fullscreen,
+.preview-shaka-host.pip-mode {
     --preview-subtitle-size: max(var(--text-micro), min(var(--preview-subtitle-fit), 5vh));
 }
 
@@ -158,6 +160,24 @@ body.preview-modal-open {
 }
 
 .preview-modal-dialog--video .preview-shaka-host:not(:fullscreen) video {
+    max-height: none;
+}
+
+/* The window a player moves to for Picture-in-Picture, which app/player-runtime gives the app's
+   stylesheets. Shaka puts .pip-mode on the player while it stands there, and it fills the window. */
+.preview-pip-window {
+    margin: 0;
+    overflow: hidden;
+    background: var(--black);
+}
+
+.preview-shaka-host.shaka-video-container.pip-mode {
+    height: 100dvh;
+    min-height: 0;
+    max-height: none;
+}
+
+.preview-shaka-host.pip-mode video {
     max-height: none;
 }
 

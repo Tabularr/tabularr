@@ -88,7 +88,7 @@ final class PlayerVendoringTest extends TestCase
     /**
      * The vendored Shaka Player is the published file with the corrections tools/shaka.json lists,
      * and nothing else. An upgrade that leaves them out fails here, and tests/js/shaka-open-gop.test.js
-     * says what each is for.
+     * and tests/js/shaka-picture-in-picture.test.js say what each is for.
      */
     public function testShakaPlayerIsThePublishedFileWithTheListedCorrections(): void
     {

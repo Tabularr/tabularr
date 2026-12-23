@@ -43,6 +43,11 @@ vi.mock('app/playback-consent', () => ({
     })),
 }));
 
+// The module asks for the window as it loads, so it is there before.
+vi.hoisted(() => {
+    window.documentPictureInPicture = /** @type {any} */ (new EventTarget());
+});
+
 const mercure = vi.hoisted(() => ({handlers: new Map(), topics: new Map()}));
 vi.mock('app/mercure-stream', () => ({
     addMercureTopicsFromUrl: vi.fn((key, url) => mercure.topics.set(key, url)),
@@ -58,6 +63,7 @@ import {installActionDelegation} from 'app/actions';
 import {mountVideoPlayer} from 'app/player-mount';
 import {decideVideoPlayback} from 'app/playback-consent';
 import {mountColumn, resetSubtitlePreviewForTests} from 'app/subtitle-preview';
+import {moveVideoToWindow} from './support/player-window.js';
 
 beforeAll(() => installActionDelegation());
 
@@ -222,6 +228,23 @@ describe('subtitle-preview', () => {
         expect(players[0].destroy).not.toHaveBeenCalled();
         expect(second.querySelector('[data-player-host] .preview-player-wrap')).toBe(players[0].root);
         expect(players[0].setSubtitles).toHaveBeenCalledWith([{kind: 'ass', text: '1\n00:00:01,000 --> 00:00:02,000\nTide\n'}]);
+    });
+
+    it('plays on in the next column where the video played in the Picture-in-Picture window', async () => {
+        const first = column();
+        first.querySelector('[data-player-host]').className = 'sp-player';
+        mountColumn(first);
+        await settle();
+        const {view} = moveVideoToWindow(players[0].video);
+        players[0].video.dispatchEvent(new Event('playing'));
+
+        first.remove();
+        await settle();
+        mountColumn(column({source: 'embedded:12:uid:9', kind: 'ass'}));
+        await settle();
+
+        expect(players[0].play).toHaveBeenCalled();
+        view.close();
     });
 
     it('keeps Follow video as the person left it when the next column of the same video takes the player', async () => {

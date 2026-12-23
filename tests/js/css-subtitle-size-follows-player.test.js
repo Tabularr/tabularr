@@ -75,4 +75,9 @@ describe("the size of a subtitle's text", () => {
         expect(sizeAt(3440, 1440)).toBeCloseTo(72, 0);
         expect(sizeAt(1080, 1920)).toBeLessThan(33);
     });
+
+    it("is five percent of the height of a Picture-in-Picture window too", () => {
+        const text = "--preview-subtitle-size";
+        expect(declared(".preview-shaka-host.pip-mode")[text]).toBe(declared(".preview-shaka-host:fullscreen")[text]);
+    });
 });
