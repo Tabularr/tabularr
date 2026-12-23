@@ -134,7 +134,7 @@ $releases = $view->releases;
                     <li>Open the log of any run later</li>
                 </ul>
             </div>
-            <?= $shots->frameHtml('monitor-split', 'The task monitor of a Split Multi-Episode Files run over SpongeBob SquarePants, with each file of two episodes split into two parts that wait in Staged Files') ?>
+            <?= $shots->frameHtml('monitor-split', 'The task monitor of a Split Multi-Episode Files run over Seinfeld, with each file of two episodes split into two parts that wait in Staged Files') ?>
         </div>
         <div class="row-split flip">
             <div class="copy">
@@ -163,7 +163,7 @@ $releases = $view->releases;
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('ctx-runtask', 'The right-click menu with Run Task open') ?><h3>Run a task from any row</h3><p>Right-click a file, a season, or a whole show, and your pinned tasks are one step away.</p></div>
-            <div class="feat"><?= $shots->frameHtml('staged', 'The Staged Files page with the outputs of four tasks waiting') ?><h3>Staged before it lands</h3><p>Set Finished Output to Always Wait, and a modified file waits on Staged Files, where you preview the changes, until you accept or reject it.</p></div>
+            <div class="feat"><?= $shots->frameHtml('staged', 'The Staged Files page with the outputs of five tasks waiting') ?><h3>Staged before it lands</h3><p>Set Finished Output to Always Wait, and a modified file waits on Staged Files, where you preview the changes, until you accept or reject it.</p></div>
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('edit-tracks', 'The Edit Tracks dialog') ?><h3>Edit Tracks</h3><p>Reorder, rename, flag, and remove audio and subtitle tracks across a whole season, with presets for the rules you repeat.</p></div>
@@ -171,7 +171,7 @@ $releases = $view->releases;
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('task-presets', 'The Task Presets settings page') ?><h3>Presets, schedules, and triggers</h3><p>Save a task's options as a preset and run it on a schedule or when Sonarr or Radarr imports a file.</p></div>
-            <div class="feat"><?= $shots->frameHtml('file-history', 'The File History dialog') ?><h3>Every version of a file</h3><p>File History lists each version, from upgrades and moves to the task that made it, newest first.</p></div>
+            <div class="feat"><?= $shots->frameHtml('file-history', 'The File History dialog of an episode that a task renamed') ?><h3>Every version of a file</h3><p>File History lists each version of a file and each time it was moved or renamed, newest first, with the task that did it.</p></div>
         </div>
     </section>
 </div>
@@ -266,7 +266,7 @@ $releases = $view->releases;
                     <li>Plex sets the order only once Allow Setting Episode Orders is on for its connection</li>
                 </ul>
             </div>
-            <?= $shots->frameHtml('set-episode-order', 'Set Episode Order in Media Servers for Slam Dunk, with each file beside the episode Plex shows now in TMDB\'s Netflix order and the one it will show in TMDB\'s Saga Española order, which makes 89 files right and none wrong') ?>
+            <?= $shots->frameHtml('set-episode-order', 'Set Episode Order in Plex for Slam Dunk, with each file beside the episode Plex shows now in TMDB\'s Netflix order and the one it will show in TMDB\'s Saga Española order, which makes 89 files right and none wrong') ?>
         </div>
         <div class="row-split flip wide-copy">
             <div class="copy">

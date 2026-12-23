@@ -472,7 +472,7 @@ shot("task-presets", {viewport: {width: 1220, height: 1600}}, async (page) => {
 });
 
 // File History of the first episode of Rick and Morty that the showcase's Shorten Long Paths for Windows
-// run renamed, so the task stands between the two versions. The build picks the length that
+// run renamed, so the task stands between the file's old name and its new one, both as version 1. The build picks the length that
 // shortens about half of the names it can, so which episodes it renames can change from one
 // build to the next, and the shot finds one by the "..." a shortened name ends its title with.
 shot("file-history", {}, async (page) => {
@@ -544,7 +544,7 @@ async function postForm(page, url, fields) {
 let autoTaggingTagId = 0;
 
 // Settings, Title Tags, Auto Tagging: a new rule that tags 4K titles by their file name, sending
-// the tag to Sonarr and Radarr, with the preview of the titles it would tag. Four of the showcase's
+// the tag to Sonarr, Radarr, and Plex, with the preview of the titles it would tag. Four of the showcase's
 // titles have 2160p in a file name. The rule is never saved.
 shot("auto-tagging", {
     viewport: {width: 1600, height: 1180},
