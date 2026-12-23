@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Splitting;
 
-use App\Core\Models\Result;
 use App\MediaProcessing\Splitting\SubtitleLinesAtCuts;
 use App\MediaProcessing\Subtitles\Timing\VobSubCutter;
 use App\Streaming\EbmlReader;
@@ -55,6 +54,7 @@ final class SubtitleLinesAtCutsTest extends TestCase
 
         $read = (new SubtitleLinesAtCuts())->clusters($this->path, [self::text(3, 25.0)], 25.0, null);
 
+        self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertStringContainsString('settings', $read->getValue()[0]['bytes']);
     }
 
@@ -112,9 +112,10 @@ final class SubtitleLinesAtCutsTest extends TestCase
         self::assertSame(self::vobSub(3500), $was);
         self::assertEqualsWithDelta(2500, VobSubCutter::shownFor($becomes), 12);
         file_put_contents($this->path, 'before' . $was . 'after');
-        self::assertTrue($lines->replace($this->path, 6, $was, $becomes)->isSuccess());
+        $replaced = [$lines->replace($this->path, 6, $was, $becomes)->isSuccess()];
         self::assertSame('before' . $becomes . 'after', file_get_contents($this->path));
-        self::assertTrue($lines->replace($this->path, 6, $was, $becomes)->isFailure(), 'the part holds another picture there');
+        $replaced[] = $lines->replace($this->path, 6, $was, $becomes)->isSuccess();
+        self::assertSame([true, false], $replaced, 'the second time the part holds another picture there');
         self::assertSame('before' . $becomes . 'after', file_get_contents($this->path));
     }
 
@@ -147,7 +148,7 @@ final class SubtitleLinesAtCutsTest extends TestCase
     private static function line(int $track, float $at, string $data, ?float $length = null, string $besides = ''): string
     {
         $times = 1000 * SubtitleLinesAtCuts::FINER;
-        $block = Mkv::element("\xA1", chr(0x80 | $track) . "\0\0\0" . $data);
+        $block = Mkv::element("\xA1", pack('C', 0x80 | $track) . "\0\0\0" . $data);
         $group = $block . ($length === null ? '' : Mkv::element("\x9B", pack('N', (int) round($length * $times)))) . $besides;
 
         return Mkv::element(Mkv::CLUSTER, Mkv::element("\xE7", pack('N', (int) round($at * $times))) . Mkv::element("\xA0", $group));
@@ -187,7 +188,7 @@ final class SubtitleLinesAtCutsTest extends TestCase
     /** A PGS display set of 640 by 360 with composition `$number` in state `$state`, `$pictures` pictures, and a window. */
     private static function pgs(int $number, int $state, int $pictures): string
     {
-        $composition = "\x02\x80\x01\x68\x10" . pack('n', $number) . chr($state) . "\0\0" . chr($pictures) . str_repeat('PICTURE.', $pictures);
+        $composition = "\x02\x80\x01\x68\x10" . pack('n', $number) . pack('C', $state) . "\0\0" . pack('C', $pictures) . str_repeat('PICTURE.', $pictures);
 
         return "\x16" . pack('n', strlen($composition)) . $composition . "\x17\0\x02wd" . "\x80\0\0";
     }

@@ -698,13 +698,9 @@ final class ExactCutterTest extends TestCase
      */
     private static function rounded(array $read): array
     {
-        foreach ($read as $call => [$tracks]) {
-            foreach ($tracks as $track => ['from' => $from]) {
-                $read[$call][0][$track]['from'] = $from === null ? null : round($from, 6);
-            }
-        }
+        $times = static fn(array $track): array => ['number' => $track['number'], 'codec' => $track['codec'], 'from' => $track['from'] === null ? null : round($track['from'], 6)];
 
-        return $read;
+        return array_map(static fn(array $call): array => [array_map($times, $call[0]), $call[1], $call[2]], $read);
     }
 
     /**
