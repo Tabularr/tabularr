@@ -477,11 +477,11 @@ database. The new tasks are:
   NFO file, or a picture named after a video beside it, such as `birthday.en.srt` beside
   `birthday.mp4`, became a title of its own in a library path of the Other kind or in a work folder.
   It now joins the video's title, and the next scan moves such a file there.
-- **Performance — A subtitle track inside an MKV is read without reading the whole video.** Every
-  task and page that reads a subtitle track out of an MKV that mkvmerge wrote now reads only the
-  places the file's index gives for that track. On a test machine, two tracks of an 8.5 GB MKV took
-  2.0 seconds rather than 7.7. A track the index does not hold whole, and every other container, is
-  read from the whole file as before.
+- **Performance — Subtitles inside an MKV are read without reading the whole video.** Every task and
+  page that reads a subtitle track out of an MKV that mkvmerge wrote now reads only the places the
+  file's index gives for that track. On a test machine, two tracks of an 8.5 GB MKV took 2.0 seconds
+  rather than 7.7. A track the index does not hold whole, and every other container, is read from
+  the whole file as before.
 - **Deploy — The GitHub build of the macOS and Linux aarch64 runtimes signs what it built in a job
   of its own.** Only that job, which runs no code of the build, can attest a file as the workflow's,
   so no source the build downloads can attest a file of its own.
