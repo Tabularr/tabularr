@@ -423,6 +423,7 @@ class MetadataProviderEpisodeRepository
         }
 
         $columns = $this->runner->execute(
+            /* sql-identifier: UsualEpisodeLength::storedSql() is literal SQL over two literal columns */
             'UPDATE metadataprovider_titles SET episode_order = :episode_order, episode_order_name = :episode_order_name,
                     episode_order_request = :episode_order_request, episode_order_source = :episode_order_source,
                     episode_order_fell_back = :episode_order_fell_back, episode_orders_json = :episode_orders_json,

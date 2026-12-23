@@ -50,7 +50,8 @@ export function audioPicked(videoId) {
 
 /**
  * The language of a subtitle as its row in the dialog's tree says it, the first one of a file with
- * several, or "" when the row is not there or names no language.
+ * several, or "" when the row is not there or names no language. A received file, which is not saved
+ * yet, has the language of its row in the Upload step, where a person may have chosen another.
  *
  * @param {string} sourceKey the subtitle's source key
  * @returns {string}
@@ -59,7 +60,8 @@ export function subtitleLanguage(sourceKey) {
     if (sourceKey === "") {
         return "";
     }
-    const row = document.querySelector(`#subtitle-manager .sm-row[data-key="${CSS.escape(sourceKey)}"]`);
+    const key = CSS.escape(sourceKey);
+    const row = document.querySelector(`#subtitle-manager .sm-row[data-key="${key}"], #subtitle-manager tr[data-step-row="${key}"][data-language]`);
     const code = row instanceof HTMLElement ? String(row.dataset.language || "").split(" ")[0] : "";
     return code === "??" ? "" : code;
 }

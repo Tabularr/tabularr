@@ -2234,7 +2234,7 @@ what cannot be a partial.
 | `subtitle-step-cue-list.js` | How the Edit step's table scrolls to a row and along with the video, and a person's own scroll of it |
 | `narrow-window.js` | Whether the window is Narrow, where the preview and step 2's list open folded |
 | `subtitle-step-player.js` | Step 2's optional video, which stays while another subtitle of the same file is chosen |
-| `subtitle-audio.js` | The audio track menu below both players, which starts on a track the person picked, else in Sync to Audio on the track the check listened to, else on the audio in the subtitle's language, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
+| `subtitle-audio.js` | The audio track menu below both players, which starts on a track the person picked, else in Sync to Audio on the track the check listened to, else on the audio in the subtitle's language, which a received file has from its row in the Upload step, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
 | `subtitle-step-sync.js` | Basic Sync's offset, step size, and speed, and the cue list and video it retimes while a value changes |
 | `subtitle-step-convert.js` | Convert's target format, and its Before and After switch |
 | `subtitle-step-cover.js` | Cover's Position strip, the box drag on the video, its Before and After switch, and Jump to Cue |

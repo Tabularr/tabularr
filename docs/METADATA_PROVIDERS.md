@@ -461,12 +461,14 @@ in scope. A title stays without an ID only while a source that covers it has not
   any kind takes it up again. A verdict, an unchanged attempt, a person's decline, or an anchor
   settles it. The provider refresh never searches, so it leaves the row.
 - One attempt per inputs: `runtime.metadataprovider_match_attempts` holds the last attempt per
-  title and connection with a hash of `MetadataProviderMatcher::VERSION`, the kind, the folder's
+  title and connection with a hash of `MetadataProviderMatcher::VERSION`, or for a series
+  `SERIES_VERSION`, the kind, the folder's
   title and year, the episodes per season, the runtime in whole minutes, and the audio languages. A
   title whose hash is unchanged is not searched again. A title anchored by an earlier search is
   searched again when its hash changes. The version is raised with any change to the signals, the
   weights, or the retried forms, so the next pass that searches tries again every title an earlier
-  matcher left in review or not found. `MetadataProviderMatchRepository::record()` clears a
+  matcher left in review or not found. A change to what a series alone is scored on raises
+  `SERIES_VERSION`, so no movie is searched again for it. `MetadataProviderMatchRepository::record()` clears a
   title's candidates and writes its attempt and new candidates in one savepoint, so a write that
   fails partway leaves the title's earlier attempt and candidates whole rather than an attempt
   with none.
@@ -634,9 +636,9 @@ title holds that the record lacks or holds another of. An ID of a site that the 
 cannot hold for the title's kind is compared nowhere on the page, because the descriptor's
 `takesIds` lists the IDs its edit page has a field for, so a TMDB movie compares no TheTVDB ID.
 The Seasons row of the Details says under the record's value how many of the episodes on disk
-the record holds, counted season by season as the score counts them. A TMDB series record with no runtime of its
-own compares by the median runtime of its episodes, which `ProviderRecordFacts::$runtimeOfEpisodes`
-marks so the row says so. Each row's Edit on TMDB or Edit on TVDB button opens the `editPages`
+the record holds, counted season by season as the score counts them. A series' record
+compares by the usual length of its stored episodes, which `ProviderRecordFacts::$runtimeOfEpisodes`
+marks so the row says so, and by the record's own runtime where no episode has a length. Each row's Edit on TMDB or Edit on TVDB button opens the `editPages`
 section that holds that data, named by a `ProviderEditPage` case, and
 `MetadataProviderTitlePage::editUrl()` falls back to the main page when a provider declares no
 section of that name. The table is computed before the confirm writes, so it compares the record
@@ -3271,6 +3273,18 @@ code ICU lists for one country, and `xkx` for Kosovo, which TheTVDB uses and ICU
 ISO leaves Kosovo's code to its users. A code for a group, such as `sun` for the Soviet Union, names
 no single country and reads as none.
 
-A TMDB series answers its runtime in `episode_run_time`, which many newer series answer as an empty
-list, so `TmdbTitleMapper` then takes the runtime of `last_episode_to_air` from the same answer, and
-a series with neither keeps none.
+The runtime of a series is the usual length of its regular episodes, which `UsualEpisodeLength`
+gives: the median of their lengths, and of an even count the longer of the two in the middle, because
+a series with as many episodes of 12 minutes as of 24 has none of 18. `MatchEvidenceRepository`
+judges the files on disk by the same class. One episode never stands for the others, so the runtime
+of `last_episode_to_air`, which is often a finale of double length, is read nowhere.
+
+Where the title's episodes are stored, `MetadataProviderEpisodeRepository` writes their usual length
+to the title's `duration` with them, and `MetadataProviderTitleRepository::saveMany()` keeps it when
+the record is fetched again. The provider's own figure stands only for a title with no episode of a
+known length: TheTVDB's average runtime, or TMDB's `episode_run_time`, which many series answer as an
+empty list, and such a series has none. A TMDB candidate of a search has no stored episodes, so
+its record is asked for with `season/1` appended, in the one request it took before, and
+`TmdbTitleMapper` takes the usual length of that season. A search by ID asks the same. A
+runtime no source gives is unknown, and the matcher counts it neither for nor against a candidate.
+Schema step 376 works the runtime out again for every series an earlier version stored.

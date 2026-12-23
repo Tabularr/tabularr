@@ -152,8 +152,8 @@ final class MetadataProviderStoredEpisodesTest extends LibraryMutationDatabaseTe
     {
         $season = static fn(int $number, int ...$minutes): array => ['season_number' => $number, 'name' => 'Season', 'episodes' => array_map(
             static fn(int $index, int $runtime): array => ['id' => $number * 100 + $index, 'episode_number' => $index + 1, 'runtime' => $runtime],
-            array_keys($minutes),
-            $minutes,
+            range(0, count($minutes) - 1),
+            array_values($minutes),
         )];
         $duration = fn(): float => Cast::toFloat($this->main->getDb()->querySingle('SELECT duration FROM metadataprovider_titles WHERE connection_id = 3'));
         $this->exec('UPDATE metadataprovider_titles SET duration = 3060.0 WHERE connection_id = 3');

@@ -41,6 +41,7 @@ final class ScriptTaskApiInventoryTest extends TestCase
         \App\Core\Logging\LoggerInterface::class,
         \App\Core\Models\LogLevel::class,
         \App\Core\Models\Result::class,
+        \App\Core\Models\WorkStops::class,
         \App\Core\Process\CommandLine::class,
         \App\Core\Process\CommandRunner::class,
         \App\Core\Process\ExternalTool::class,

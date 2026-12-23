@@ -73,6 +73,7 @@ final class ConcurrentCommandsTest extends TestCase
 
         $ran = (new ConcurrentCommands($deadline))->run([['command' => self::php('touch(' . var_export($folder . '/started', true) . ');'), 'output' => $folder . '/out']], 2);
 
+        self::assertTrue($ran->isFailure());
         self::assertSame(RunStop::TimeLimit, $ran->getFailureReason());
         self::assertFileDoesNotExist($folder . '/started');
     }
@@ -85,6 +86,7 @@ final class ConcurrentCommandsTest extends TestCase
 
         $ran = (new ConcurrentCommands(new NoCommandDeadline()))->run($runs, 2);
 
+        self::assertTrue($ran->isSuccess());
         self::assertSame([0, 1, 2], $ran->getValue());
     }
 

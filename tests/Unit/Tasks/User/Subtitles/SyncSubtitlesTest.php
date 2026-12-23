@@ -752,7 +752,12 @@ final class SyncSubtitlesTest extends TestCase
         $workflow = self::createStub(SubtitlesWorkflow::class);
         $workflow->method('extractFixEmbed')->willReturnCallback(
             /** @param callable(SubtitleTrack, string): Result<string> $fix */
-            static fn(TaskRunFile $file, SubtitleTrackCollection $received, $planned, callable $fix): Result => $fix(new SubtitleTrack(), self::SRT),
+            static function (TaskRunFile $file, SubtitleTrackCollection $received, $planned, callable $fix): Result {
+                $fixed = $fix(new SubtitleTrack(), self::SRT);
+                self::assertInstanceOf(Result::class, $fixed);
+
+                return $fixed;
+            },
         );
 
         $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, $speech)->processItem($this->tracked($path));

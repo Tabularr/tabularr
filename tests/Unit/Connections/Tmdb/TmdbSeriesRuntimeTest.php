@@ -130,9 +130,9 @@ final class TmdbSeriesRuntimeTest extends TestCase
         }
 
         self::assertSame('2316', $verdict->top()?->providerId, (string) json_encode(array_map(static fn(MatchCandidate $candidate): array => [$candidate->providerId, $candidate->score], $verdict->candidates)));
-        self::assertSame(1.0, $runtimes['2316']);
-        self::assertLessThan(1.0, $runtimes['255778']);
-        self::assertLessThan(1.0, $runtimes['2996']);
+        self::assertSame(1.0, $runtimes['2316'] ?? null);
+        self::assertLessThan(1.0, $runtimes['255778'] ?? null);
+        self::assertLessThan(1.0, $runtimes['2996'] ?? null);
     }
 
     /**
