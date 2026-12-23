@@ -38,7 +38,7 @@ with Infection.
 |---|---|---|
 | PHPUnit unit | `vendor/bin/phpunit --testsuite unit` | `tests/Unit/`, mirroring `src/`, one class per file. |
 | PHPUnit integration | `vendor/bin/phpunit --testsuite integration` | `tests/Integration/`: real SQLite, real clients over recorded contracts, the DI container. |
-| Query-plan gate | `composer test:plan-gate` | The integration suite with `QueryPlanGateExtension` armed. It fails a statement that plans as a hot-table scan or an incomplete key seek. |
+| Query-plan gate | `composer test:plan-gate` | The integration suite with `QueryPlanGateExtension` armed. It fails a statement whose plan uses only a part of a hot table's key or builds an index as it runs, and counts the statements that read a hot table whole without failing them. Each test file can run in a process of its own, side by side. |
 | Vitest | `npm test` | `tests/js/`, mirroring `web/assets/js/app/` on jsdom, plus the ESLint rule fixtures. |
 | Visual | `npm run test:visual` | Playwright screenshots and structural checks of the app's surfaces, described under "The visual suite". |
 | Mutation | `composer mutate` | Infection over the files a branch changed, described in [MUTATION_TESTING.md](MUTATION_TESTING.md). |

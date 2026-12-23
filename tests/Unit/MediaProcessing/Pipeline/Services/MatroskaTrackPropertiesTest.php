@@ -53,7 +53,7 @@ final class MatroskaTrackPropertiesTest extends TestCase
             [self::NAME => 'Described', self::LANGUAGE => 'eng'],
         ]);
 
-        $this->properties()->restore($source, $copy);
+        self::assertTrue($this->properties()->restore($source, $copy)->isSuccess());
 
         self::assertSame([['mkvpropedit', $copy, '--edit', 'track:2', '--set', 'language-ietf=es-419', '--edit', 'track:3', '--set', 'flag-enabled=0']], $this->ran);
         self::assertSame([], $this->logger->messagesAt(LogLevel::Warning));
@@ -85,7 +85,7 @@ final class MatroskaTrackPropertiesTest extends TestCase
     #[DataProvider('lost')]
     public function testEachPropertyThatDiffersIsSetAndNoOther(array $source, array $copy, array $set): void
     {
-        $this->properties()->restore($this->file('source.mkv', [$source]), $this->file('copy.mkv', [$copy]));
+        self::assertTrue($this->properties()->restore($this->file('source.mkv', [$source]), $this->file('copy.mkv', [$copy]))->isSuccess());
 
         $said = array_values(array_filter($this->ran[0] ?? [], static fn(string $argument): bool => str_contains($argument, '=')));
         self::assertSame($set, $said);
@@ -96,29 +96,49 @@ final class MatroskaTrackPropertiesTest extends TestCase
     public function testACopyThatCannotBeEditedIsKeptAndLogged(): void
     {
         $copy = $this->file('copy.mkv', [[]]);
-        $this->properties(Result::dependencyFailure('mkvpropedit was not found'))->restore($this->file('source.mkv', [[self::REGION => 'en-GB']]), $copy);
+        $result = $this->properties(Result::dependencyFailure('mkvpropedit was not found'))->restore($this->file('source.mkv', [[self::REGION => 'en-GB']]), $copy);
 
+        self::assertTrue($result->isSuccess());
         self::assertFileExists($copy);
         self::assertCount(1, $this->logger->messagesAt(LogLevel::Warning));
         self::assertStringContainsString("the regions of its tracks' languages", $this->logger->messagesAt(LogLevel::Warning)[0]);
         self::assertStringContainsString('mkvpropedit was not found', $this->logger->messagesAt(LogLevel::Warning)[0]);
     }
 
+    /**
+     * mkvpropedit takes the old list of tracks out before it writes the new one, so on a full disk it
+     * left a copy with no track, which must not be kept in place of the original.
+     */
+    public function testACopyAFailedEditLeftWithoutItsTracksIsAFailure(): void
+    {
+        $source = $this->file('source.mkv', [[self::REGION => 'en-GB'], []]);
+        foreach (['no list of tracks' => null, 'a track fewer' => [[]]] as $left) {
+            $copy = $this->file('copy.mkv', [[], []]);
+            $result = $this->properties(Result::commandFailure("Updating the 'Tracks' element failed"), function () use ($copy, $left): void {
+                $left === null ? file_put_contents($copy, Mkv::file(Mkv::element(Mkv::INFO, ''), Mkv::cluster(0, 'sound'))) : $this->file('copy.mkv', $left);
+            })->restore($source, $copy);
+
+            self::assertTrue($result->isFailure());
+            self::assertSame('mkvpropedit left a copy without its tracks', $result->getMessage());
+        }
+    }
+
     /** The tracks are compared by their places, so a copy with another number of them is not edited. */
     public function testACopyWithOtherTracksIsNotEdited(): void
     {
-        $this->properties()->restore($this->file('source.mkv', [[], [self::REGION => 'en-GB']]), $this->file('copy.mkv', [[]]));
+        self::assertTrue($this->properties()->restore($this->file('source.mkv', [[], [self::REGION => 'en-GB']]), $this->file('copy.mkv', [[]]))->isSuccess());
 
         self::assertSame([], $this->ran);
         self::assertStringContainsString('The copy has 1 track and the source 2 tracks', $this->logger->messagesAt(LogLevel::Warning)[0] ?? '');
     }
 
     /** @param Result<null>|null $answer */
-    private function properties(?Result $answer = null): MatroskaTrackProperties
+    private function properties(?Result $answer = null, ?\Closure $leaves = null): MatroskaTrackProperties
     {
         $runner = self::createStub(CommandRunner::class);
-        $runner->method('run')->willReturnCallback(function (CommandLine $command) use ($answer): Result {
+        $runner->method('run')->willReturnCallback(function (CommandLine $command) use ($answer, $leaves): Result {
             $this->ran[] = $command->argv();
+            ($leaves ?? static fn(): null => null)();
 
             return $answer ?? Result::success();
         });

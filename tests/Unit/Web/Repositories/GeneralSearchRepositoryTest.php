@@ -79,7 +79,7 @@ final class GeneralSearchRepositoryTest extends TestCase
                 library_type TEXT, remote_library_id TEXT, remote_id TEXT, artwork_flags INTEGER,
                 matched_another_work INTEGER NOT NULL DEFAULT 0
             )',
-            'CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER)',
+            "CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'media', video_item_id INTEGER)",
             'CREATE TABLE media_entry_items (
                 media_entry_id INTEGER, media_item_id INTEGER, media_title_id INTEGER, position INTEGER
             )',
@@ -116,14 +116,14 @@ final class GeneralSearchRepositoryTest extends TestCase
         // The soft-deleted case is the one a naive EXISTS gets wrong: the row is still
         // there, so "has files" comes back true for a title whose files are in the trash.
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_items (id, media_title_id) VALUES (10, 1), (20, 2), (30, 7), (31, 7);
+            "INSERT INTO media_items (id, media_title_id, part_number) VALUES (10, 1, 1), (20, 2, 1), (30, 7, 2), (31, 7, 1);
              INSERT INTO media_files (id, media_item_id, file_path, deleted_at) VALUES
                 (100, 10, '/movies/Dark Alpha/alpha.mkv', NULL),
                 (200, 20, '/movies/Dark Bravo/bravo.mkv', '2026-01-01 00:00:00');",
         ), $this->db->lastErrorMsg());
 
-        // One season with two episodes. "Dark Reckoning" has both parts of a two-part
-        // file set, in reverse id order, so the position ordering is observable;
+        // One season with two episodes. "Dark Reckoning" is in two parts, and part 2 has the
+        // lower file id, so the order of the parts is observable;
         // "Dark Silence" is the episode the library never got.
         self::assertTrue($this->db->exec(
             "INSERT INTO media_volumes (id, media_title_id, number) VALUES (70, 7, 1);
@@ -131,11 +131,11 @@ final class GeneralSearchRepositoryTest extends TestCase
                 (700, 7, 70, 1, 'Dark Reckoning'),
                 (701, 7, 70, 2, 'Dark Silence');
              INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position) VALUES
-                (700, 31, 7, 2),
-                (700, 30, 7, 1);
+                (700, 30, 7, 1),
+                (700, 31, 7, 1);
              INSERT INTO media_files (id, media_item_id, file_path, deleted_at) VALUES
-                (300, 30, '/series/Dark Series/Season 01/S01E01-part1.mkv', NULL),
-                (301, 31, '/series/Dark Series/Season 01/S01E01-part2.mkv', NULL);",
+                (300, 30, '/series/Dark Series/Season 01/S01E01-part2.mkv', NULL),
+                (301, 31, '/series/Dark Series/Season 01/S01E01-part1.mkv', NULL);",
         ), $this->db->lastErrorMsg());
 
         $this->logger = new SpyLogger();
@@ -494,9 +494,9 @@ final class GeneralSearchRepositoryTest extends TestCase
      * the containing folder and select the row instead of filtering the table down to
      * that one episode.
      *
-     * Ordering is asserted, not incidental: a two-part episode must open on part 1, and
-     * the fixture inserts the parts with the higher id first so a lookup that forgot
-     * `ORDER BY position` returns part 2.
+     * Ordering is asserted, not incidental: an episode in two parts must open on part 1, and
+     * the fixture gives the second part the lower file id, so a lookup that forgets the part
+     * returns part 2.
      */
     public function testAnEpisodeResolvesToItsFirstFile(): void
     {
@@ -505,6 +505,35 @@ final class GeneralSearchRepositoryTest extends TestCase
         self::assertSame('/series/Dark Series/Season 01/S01E01-part1.mkv', $hit->libraryFilePath);
         self::assertSame('/series/Dark Series/Season 01/S01E01-part1.mkv', $hit->navigationPath());
         self::assertTrue($hit->inLibrary);
+    }
+
+    /**
+     * A subtitle has a line of its own, and one that is older than its video, as after an upgrade of
+     * the video, has the lower file id. The episode still opens on its video.
+     */
+    public function testAnEpisodeOpensOnItsVideoAndNotOnAnOlderSubtitle(): void
+    {
+        self::assertTrue($this->db->exec(
+            "INSERT INTO media_items (id, media_title_id, kind, video_item_id) VALUES (32, 7, 'companion', 31);
+             INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position) VALUES (700, 32, 7, 1);
+             INSERT INTO media_files (id, media_item_id, file_path, deleted_at) VALUES (250, 32, '/series/Dark Series/Season 01/S01E01-part1.en.srt', NULL);",
+        ), $this->db->lastErrorMsg());
+
+        self::assertSame('/series/Dark Series/Season 01/S01E01-part1.mkv', $this->firstEntryHitFor('Dark Reckoning')->libraryFilePath);
+    }
+
+    /** A subtitle that names no video is no episode on the disk, so the episode reads as missing. */
+    public function testAnEpisodeWithASubtitleAloneIsNotInTheLibrary(): void
+    {
+        self::assertTrue($this->db->exec(
+            "INSERT INTO media_items (id, media_title_id, kind) VALUES (32, 7, 'companion');
+             INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position) VALUES (701, 32, 7, 1);
+             INSERT INTO media_files (id, media_item_id, file_path, deleted_at) VALUES (250, 32, '/series/Dark Series/Season 01/S01E02.en.srt', NULL);",
+        ), $this->db->lastErrorMsg());
+
+        $hit = $this->firstEntryHitFor('Dark Silence');
+        self::assertFalse($hit->inLibrary);
+        self::assertSame('', $hit->libraryFilePath);
     }
 
     /**
