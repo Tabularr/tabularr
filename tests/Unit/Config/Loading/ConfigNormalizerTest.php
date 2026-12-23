@@ -472,6 +472,8 @@ final class ConfigNormalizerTest extends TestCase
         $this->assertSame('', ConfigNormalizer::normalizeBaseUrlPath('/'));
         $this->assertSame('/sonarr', ConfigNormalizer::normalizeBaseUrlPath('sonarr/'));
         $this->assertSame('/a/b', ConfigNormalizer::normalizeBaseUrlPath('\\a\\b'));
+        // What 0.2 and 0.3 saved of `\sonarr` on Linux and macOS becomes right when it is read.
+        $this->assertSame('/sonarr', ConfigNormalizer::normalizeBaseUrlPath('/\\sonarr'));
     }
 
     public function testNormalizeMountMapAbsentSectionYieldsEmptyMap(): void

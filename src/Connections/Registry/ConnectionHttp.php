@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Config\Loading\ConfigNormalizer;
 use App\Config\SettingsRegistry;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogChannel;
@@ -72,10 +73,8 @@ final readonly class ConnectionHttp
         $port = Cast::toInt($connection['port'] ?? 0);
         $portSuffix = ($port > 0) ? ':' . $port : '';
 
-        $basePath = trim(Cast::toString($connection['base_url'] ?? ''), '/');
-        $pathPrefix = $basePath !== '' ? '/' . $basePath : '';
-
-        return $scheme . '://' . $address . $portSuffix . $pathPrefix;
+        // The fields of a dialog that was not saved yet hold the URL Base as it was typed.
+        return $scheme . '://' . $address . $portSuffix . ConfigNormalizer::normalizeBaseUrlPath(Cast::toString($connection['base_url'] ?? ''));
     }
 
     /** @return Result<never> */
