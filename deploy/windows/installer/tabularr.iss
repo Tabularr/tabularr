@@ -3478,6 +3478,51 @@ end;
 var
   FilesInstalled: Boolean;
 
+// Setup ends the window of every signed-in person, because it holds a file Setup replaces, and the finish
+// page's entry that opens Tabularr is skipped in a silent run, which every update from the app is. So a
+// person who clicked Install Update sat before an empty desktop and started Tabularr by hand. This opens
+// Tabularr again for each person whose window the sweep found, in that person's session and with their own
+// rights, and a person who had no window open gets none. open-windows-again.ps1 says how.
+//
+// It runs at Setup's end, however that came. After an update the Server answers by then, and one that did
+// not start, or a Setup that stopped halfway, is what the window then says. Setup's own session is left out
+// where a person clicked through the pages, because the finish page offers to open Tabularr there. The
+// scripts of a program folder that was open to other accounts run only once Setup replaced them.
+procedure OpenWindowsAgain();
+var
+  ResultCode: Integer;
+  SessionId: Cardinal;
+  ExceptSession: String;
+  Script: String;
+  ReportPath: String;
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  if not FileExists(OpenWindowsList()) or (ProgramFolderWasOpen and not FilesInstalled) then
+    Exit;
+  Script := ExpandConstant('{app}\deploy\windows\open-windows-again.ps1');
+  if not FileExists(Script) then
+    Exit;
+  ExceptSession := '-1';
+  SessionId := 0;
+  if not WizardSilent and (ProcessIdToSessionId(GetCurrentProcessId(), SessionId) <> 0) then
+    ExceptSession := IntToStr(SessionId);
+  ReportPath := ExpandConstant('{tmp}\open-windows-again.txt');
+  if not Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + Script
+      + '" -List "' + OpenWindowsList() + '" -ExceptSession ' + ExceptSession + ' -Report "' + ReportPath + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('Could not open the windows again: ' + SysErrorMessage(ResultCode))
+  else if LoadStringsFromFile(ReportPath, Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      Log(Lines[I]);
+end;
+
+procedure DeinitializeSetup();
+begin
+  StopFrontTimer();
+  OpenWindowsAgain();
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -3643,49 +3688,4 @@ begin
         + 'Run Setup again. If it stops here again, the reason is in ' + LogPath + ', which an administrator can open.',
       PostInstallFailedExitCode);
   end;
-end;
-
-// Setup ends the window of every signed-in person, because it holds a file Setup replaces, and the finish
-// page's entry that opens Tabularr is skipped in a silent run, which every update from the app is. So a
-// person who clicked Install Update sat before an empty desktop and started Tabularr by hand. This opens
-// Tabularr again for each person whose window the sweep found, in that person's session and with their own
-// rights, and a person who had no window open gets none. open-windows-again.ps1 says how.
-//
-// It runs at Setup's end, however that came. After an update the Server answers by then, and one that did
-// not start, or a Setup that stopped halfway, is what the window then says. Setup's own session is left out
-// where a person clicked through the pages, because the finish page offers to open Tabularr there. The
-// scripts of a program folder that was open to other accounts run only once Setup replaced them.
-procedure OpenWindowsAgain();
-var
-  ResultCode: Integer;
-  SessionId: Cardinal;
-  ExceptSession: String;
-  Script: String;
-  ReportPath: String;
-  Lines: TArrayOfString;
-  I: Integer;
-begin
-  if not FileExists(OpenWindowsList()) or (ProgramFolderWasOpen and not FilesInstalled) then
-    Exit;
-  Script := ExpandConstant('{app}\deploy\windows\open-windows-again.ps1');
-  if not FileExists(Script) then
-    Exit;
-  ExceptSession := '-1';
-  SessionId := 0;
-  if not WizardSilent and (ProcessIdToSessionId(GetCurrentProcessId(), SessionId) <> 0) then
-    ExceptSession := IntToStr(SessionId);
-  ReportPath := ExpandConstant('{tmp}\open-windows-again.txt');
-  if not Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + Script
-      + '" -List "' + OpenWindowsList() + '" -ExceptSession ' + ExceptSession + ' -Report "' + ReportPath + '"',
-      '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-    Log('Could not open the windows again: ' + SysErrorMessage(ResultCode))
-  else if LoadStringsFromFile(ReportPath, Lines) then
-    for I := 0 to GetArrayLength(Lines) - 1 do
-      Log(Lines[I]);
-end;
-
-procedure DeinitializeSetup();
-begin
-  StopFrontTimer();
-  OpenWindowsAgain();
 end;

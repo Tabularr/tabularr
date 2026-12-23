@@ -1079,7 +1079,10 @@ fn what_a_later_launch_asks(argv: &[String], opens_another_window: bool) -> Late
         return LaterLaunch::SettingsChanged;
     }
     // Setup opens Tabularr again after an update. A person who opened it first has their window.
-    if opens_another_window && !launch.focus && launch.after_update.is_none() {
+    if launch.after_update.is_some() {
+        return LaterLaunch::ShowTheApp;
+    }
+    if opens_another_window && !launch.focus {
         return LaterLaunch::AnotherWindow;
     }
 
