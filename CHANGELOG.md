@@ -8,18 +8,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **MediaInfo — On Windows, Media Tools installs MediaInfo 26.12.** It leaves out the bitrates and
-  sizes that FFmpeg copied from another file into an MKV, so such a track shows no size rather than a
-  wrong one, and Rebuild Track Size Metadata still finds the file and writes the right ones. MediaInfo
-  26.12 also names the container of an MP4 or MOV file differently and swaps the width and height of a
-  video recorded upright. Tabularr stores both as it did before, whichever version reads the file, so
-  your filters and file name templates find new files as they find the old ones.
-
-### Fixed
-
-- **MediaInfo — A file MediaInfo 26.12 cannot open is still read with ffprobe.** That version reports
-  such a file as an error, where earlier versions gave an empty answer, so a read outside a library
-  scan failed instead of asking ffprobe.
 - **Deploy — A stop or an update with a page open keeps Tabularr closed about 5 seconds less.** The
   live connection of an open page never ends by itself, so each stop waited 5 seconds for it and then
   wrote errors with long stack traces into the service's log, although nothing was wrong. The server
@@ -32,6 +20,12 @@ All notable changes to this project are documented here. The format follows
   saved or started, and to try again in a few minutes, and what you typed stays on the page. The API
   answers the same with status 503 and `Retry-After`. A save still waits, and is then made, when the
   compaction ends within its first 10 seconds.
+- **MediaInfo — On Windows, Media Tools installs MediaInfo 26.12.** It leaves out the bitrates and
+  sizes that FFmpeg copied from another file into an MKV, so such a track shows no size rather than a
+  wrong one, and Rebuild Track Size Metadata still finds the file and writes the right ones. MediaInfo
+  26.12 also names the container of an MP4 or MOV file differently and swaps the width and height of a
+  video recorded upright. Tabularr stores both as it did before, whichever version reads the file, so
+  your filters and file name templates find new files as they find the old ones.
 
 ### Fixed
 
@@ -69,6 +63,9 @@ All notable changes to this project are documented here. The format follows
 - **Library — Names with a backslash work in two more places on Linux and a Mac.** A task limited by
   title tags found no file in a folder such as `AC\DC`, and a cue sheet that names `AC\DC.flac`
   matched no file.
+- **MediaInfo — A file MediaInfo 26.12 cannot open is still read with ffprobe.** That version reports
+  such a file as an error, where earlier versions gave an empty answer, so a read outside a library
+  scan failed instead of asking ffprobe.
 
 ### Security
 
