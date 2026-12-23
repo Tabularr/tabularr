@@ -26,8 +26,6 @@ All notable changes to this project are documented here. The format follows
 - **Connections — Allow Changing Library Agents says only what it does.** The text under the permission
   of a Plex connection said that Add to Plex refreshes the libraries you check. Add to Plex gives them
   another agent and asks Plex for no metadata refresh.
-### Fixed
-
 - **Library — Every track of an album in one file is credited with its artists after a library scan.** An
   album ripped to one file with a cue sheet holds all of its tracks, and a library scan gave the
   performer, the composer, and the other credits in the file's tags to its first track alone. The next
