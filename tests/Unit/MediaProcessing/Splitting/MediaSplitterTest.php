@@ -482,6 +482,29 @@ final class MediaSplitterTest extends TestCase
         }
     }
 
+    /** The last copy of a part is told whether an exact cut made it, because a transport stream's part then needs its first decoding times. */
+    public function testTheLastCopyIsToldWhetherThePartIsOfAnExactCut(): void
+    {
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'hevc'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0, 1348.0)]);
+        foreach ([[$plan, [true, true]], [null, [false, false]]] as [$exact, $expected]) {
+            $told = [];
+            $writer = self::createStub(SplitPartWriter::class);
+            $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [['start' => 0.0, 'title' => 'One']], [], 0, '0', false)));
+            $writer->method('streams')->willReturn(Result::successWithArray([]));
+            $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+            $writer->method('writePart')->willReturnCallback(static function (SplitSource $source, string $part, string $output, float $start, float $end, bool $exactly) use (&$told): Result {
+                $told[] = $exactly;
+                file_put_contents($output, 'part');
+
+                return Result::success();
+            });
+            $cutter = \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class));
+
+            self::assertTrue($this->splitter($this->ffmpegWriting(2), null, $writer, $cutter)->cut($this->source('Show - S01E01-E02.ts'), [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $exact))->isSuccess());
+            self::assertSame($expected, $told);
+        }
+    }
+
     /** A part an edit of its tracks broke is not kept: an exact split goes on to the keyframe cut, and that one splits nothing. */
     public function testAPartWhoseTracksAnEditBrokeIsNotKept(): void
     {

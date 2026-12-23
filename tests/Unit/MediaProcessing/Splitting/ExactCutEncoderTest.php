@@ -116,6 +116,19 @@ final class ExactCutEncoderTest extends TestCase
         );
     }
 
+    /** A VOB or an MPG file can hold frames with no time, which a copy that chooses frames by their times cannot tell apart, and a transport stream names one for each. */
+    public function testAProgramStreamKeepsTheCutACopyMakesAndSaysWhy(): void
+    {
+        $stream = ['codec_name' => 'h264', 'profile' => 'High'];
+
+        self::assertSame(
+            'because this file is an MPEG program stream, such as a VOB or an MPG file, which can hold frames with no time of their own, and ' . NameMark::of('Exact Cuts') . ' finds a frame by its time',
+            ExactCutEncoder::refusal($stream, [], 'mpeg'),
+        );
+        self::assertNull(ExactCutEncoder::refusal($stream, [], 'mpegts'));
+        self::assertNull(ExactCutEncoder::refusal($stream));
+    }
+
     /**
      * The Dolby Vision configuration record as ffprobe reports it in a stream's side data.
      *

@@ -78,6 +78,9 @@ final class PartJoinerTest extends TestCase
     /** @var array<string, float> Where a part starts in its own times, by its file name, for one that starts later than at zero. */
     private array $fileStarts = [];
 
+    /** @var array<string, int> How many video tracks MediaInfo reads in a part, by its file name. */
+    private array $videoTracks = [];
+
     /** The container mkvmerge finds in each part. */
     private string $container = 'Matroska';
 
@@ -172,6 +175,12 @@ final class PartJoinerTest extends TestCase
 
         $this->textTracks = ['M - cd2.mkv' => 2];
         self::assertSame('mkvmerge left out 2 subtitle tracks.', $this->joined(['M - cd1.mkv', 'M - cd2.mkv'])->leftOut);
+
+        // It read no video in a VOB whose stream map it could not follow, and the joined file held the sound alone.
+        $this->videoTracks = ['M - cd1.mkv' => 1, 'M - cd2.mkv' => 1];
+        self::assertSame('mkvmerge left out 1 video track.', $this->joined(['M - cd1.mkv', 'M - cd2.mkv'])->leftOut);
+        $this->textTracks = ['M - cd1.mkv' => 1];
+        self::assertSame('mkvmerge left out 1 video track and 1 subtitle track.', $this->joined(['M - cd1.mkv', 'M - cd2.mkv'])->leftOut);
     }
 
     public function testAPartsOwnChaptersAreWrittenIntoTheOutput(): void
@@ -399,6 +408,7 @@ final class PartJoinerTest extends TestCase
                 ? Result::commandFailure('unreadable')
                 : Result::successWithObject(new MediaInfoRecord(
                     general: new MediaInfoGeneral(duration: $length),
+                    videoTracks: array_fill(0, $this->videoTracks[basename($path)] ?? 0, new \App\MediaInfo\Models\MediaInfoVideo()),
                     textTracks: array_fill(0, $this->textTracks[basename($path)] ?? 0, new MediaInfoText(format: 'Timed Text', streamOrder: 3)),
                 ));
         });

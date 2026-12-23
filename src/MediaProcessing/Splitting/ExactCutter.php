@@ -120,8 +120,8 @@ class ExactCutter
         if ($facts->isFailure()) {
             return $facts;
         }
-        ['stream' => $stream, 'sideData' => $sideData, 'formatStart' => $formatStart, 'streamCount' => $streamCount] = $facts->getValue();
-        $refusal = ExactCutEncoder::refusal($stream, $sideData) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
+        ['stream' => $stream, 'sideData' => $sideData, 'formatStart' => $formatStart, 'streamCount' => $streamCount, 'format' => $format] = $facts->getValue();
+        $refusal = ExactCutEncoder::refusal($stream, $sideData, $format) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
         if ($refusal !== null) {
             return Result::successWithObject(ExactCutPlan::refused($refusal), '', LogLevel::Debug);
         }
@@ -143,6 +143,9 @@ class ExactCutter
             $read = $this->ffprobe->videoPackets($path, $from, $cut + self::REACH_SECONDS)->log($this->resultHandler, __METHOD__);
             if ($read->isFailure()) {
                 return $read;
+            }
+            if ($read->getValue()['untimed'] > 0) {
+                return Result::successWithObject(ExactCutPlan::refused(ExactCutEncoder::untimed()), '', LogLevel::Debug);
             }
             $start = $read->getValue()['start'];
             $packets = $read->getValue()['packets'];
@@ -197,9 +200,9 @@ class ExactCutter
         if ($facts->isFailure()) {
             return null;
         }
-        ['stream' => $stream, 'sideData' => $sideData] = $facts->getValue();
+        ['stream' => $stream, 'sideData' => $sideData, 'format' => $format] = $facts->getValue();
 
-        return ExactCutEncoder::refusal($stream, $sideData) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
+        return ExactCutEncoder::refusal($stream, $sideData, $format) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
     }
 
     /**
@@ -212,6 +215,8 @@ class ExactCutter
      * is such a file for that copy to read: its video is stored apart from its sound, and FFmpeg reads
      * an MP4 by its index, in the order of time. Every other part is written as Matroska, with its
      * tracks stored in the order of time, because FFmpeg reads that and the other containers as stored.
+     * A part the caller copies into a transport stream takes the settings of its video from the frames
+     * alone, as {@see MatroskaVideoMerge::merge()} says.
      * The start of `$output` is read once it is written, as {@see startsAsPlanned()} says.
      *
      * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
@@ -254,7 +259,8 @@ class ExactCutter
         if ($joined->isFailure()) {
             return $joined;
         }
-        $merged = $this->merge->merge($tracks, $picture, $number->getValue(), $output)->log($this->resultHandler, __METHOD__);
+        $setsFromTheFrames = in_array(strtolower(FileExtension::of($output)), VideoContainers::TRANSPORT_STREAM, true);
+        $merged = $this->merge->merge($tracks, $picture, $number->getValue(), $output, $setsFromTheFrames)->log($this->resultHandler, __METHOD__);
         $files->discard($tracks, $picture);
 
         return $merged->isFailure() ? $merged : $this->startsAsPlanned($output, $plan, $from);

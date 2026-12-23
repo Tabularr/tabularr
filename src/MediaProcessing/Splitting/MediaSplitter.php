@@ -356,7 +356,7 @@ final class MediaSplitter
             $startInFile = $from === null ? 0.0 : $start + $source->videoStart;
             $endInFile = $to === null ? $source->durationSeconds : $plan->points[$to]->frame + $source->videoStart;
             $final = $finalPaths[$position];
-            $tempResult = $this->writtenAgain($source, $written, $final, $startInFile, $endInFile);
+            $tempResult = $this->writtenAgain($source, $written, $final, $startInFile, $endInFile, exactly: true);
             if ($tempResult->isFailure()) {
                 $this->discard($segments);
                 return $tempResult;
@@ -467,14 +467,14 @@ final class MediaSplitter
      *
      * @return Result<string>
      */
-    private function writtenAgain(SplitSource $source, string $written, string $final, float $start, float $end): Result
+    private function writtenAgain(SplitSource $source, string $written, string $final, float $start, float $end, bool $exactly = false): Result
     {
         $tempResult = $this->outputTemps->forSource($final)->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return $tempResult;
         }
         $temp = $tempResult->getValue();
-        $result = $this->partWriter->writePart($source, $written, $temp, $start, $end);
+        $result = $this->partWriter->writePart($source, $written, $temp, $start, $end, $exactly);
         if ($result->isFailure()) {
             if (is_file(WindowsLongPath::forPhp($temp)) && !@unlink(WindowsLongPath::forPhp($temp))) {
                 $this->logger->warning('Could not remove a split segment: ' . $temp);

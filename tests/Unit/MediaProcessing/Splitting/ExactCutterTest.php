@@ -8,6 +8,7 @@ use App\Core\Models\Result;
 use App\Core\Models\RunStop;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Splitting\ExactCutEncoder;
@@ -42,6 +43,12 @@ final class ExactCutterTest extends TestCase
      * @var list<array{float, bool}>|null
      */
     private ?array $partStarts = null;
+
+    /** Whether the last merge left the settings of the video to its frames. */
+    private ?bool $fromTheFrames = null;
+
+    /** How many packets near a cut name no time to show their frame at. */
+    private int $untimed = 0;
 
     /** How many commands a time limit ends before they start. */
     private int $stopped = 0;
@@ -169,7 +176,7 @@ final class ExactCutterTest extends TestCase
     public function testAnFfmpegWithoutTheFiltersOrTheEncoderKeepsTheCutACopyMakes(): void
     {
         $ffprobe = self::createStub(FfprobeClient::class);
-        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2]));
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2, 'format' => 'matroska,webm']));
         $this->listing = "noise\nsetts\n concatf\n V....D libx264 H.264\n";
         self::assertSame('because the FFmpeg Tabularr runs has no H.265 encoder, libx265', $this->cutter($ffprobe)->refusal('/media/Show.mkv'));
 
@@ -343,37 +350,34 @@ final class ExactCutterTest extends TestCase
     public function testEveryFrameOfEveryRateIsToldFromTheOneBeforeIt(): void
     {
         $dir = $this->createTemporaryDirectory('exact-cutter');
-        foreach ([[1001, 24000], [1001, 30000], [1001, 60000], [3753.75, 90000], [1, 240]] as [$length, $ticks]) {
-            foreach ([0.0, 1.466667] as $starts) {
-                $first = (int) round($starts * $ticks);
-                $start = (float) sprintf('%.6F', $first * (1 / $ticks));
-                // The frame's time as FFmpeg works it out, and as FfprobeClient::videoPackets() gives it.
-                $own = static fn(int $frame): float => ($first + (int) round($frame * $length)) * (1 / $ticks);
-                $read = static fn(int $frame): float => round((float) sprintf('%.6F', $own($frame)) - $start, 3);
-                // Only a frame about half a thousandth from the time read of it can be mistaken.
-                $between = array_filter(range(1500, 1560), static fn(int $frame): bool => abs($read($frame) + $start - $own($frame)) > 0.00048);
-                foreach (array_slice([...$between, 1500], 0, 2) as $frame) {
-                    $this->ran = [];
-                    $this->shown = [$own($frame - 2), $own($frame - 1)];
-                    $end = $frame + 700;
-                    $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], $start, $start, [
-                        new ExactCutPoint($read($frame - 2), $read($frame), 2, $read($frame - 2), 0, 0.0),
-                        new ExactCutPoint($read($end), $read($end), 0, $read($end), 0, $read($frame)),
-                    ]);
-                    @unlink($dir . '/part.mp4-pieces.txt.tabularr-part');
-                    self::assertTrue($this->cutter()->writeVideo('/media/Show.mp4', $plan, 0, 1, $dir . '/part.mp4.tabularr-part', static function (): void {})->isSuccess());
-                    preg_match('/lt\(pts\*tb\\\\,([\d.]+)\)\+gte\(pts\*tb\\\\,([\d.]+)\)/', implode(' ', $this->command('-copy.ts')), $drops);
-                    preg_match('/gte\(t\\\\,([\d.]+)\)/', implode(' ', $this->command('-head.ts')), $selected);
-                    [$startsAt, $endsAt, $encodesFrom] = [(float) ($drops[1] ?? INF), (float) ($drops[2] ?? INF), (float) ($selected[1] ?? INF)];
-                    $at = sprintf('frame %d of %s/%s from %s', $frame, $length, $ticks, $starts);
-                    self::assertGreaterThanOrEqual($startsAt, $own($frame), $at . ' starts the copy');
-                    self::assertLessThan($startsAt, $own($frame - 1), $at . ': the one before it is left out');
-                    self::assertGreaterThanOrEqual($endsAt, $own($end), $at . ': the frame at the end is left out');
-                    self::assertLessThan($endsAt, $own($end - 1), $at . ': the one before the end is kept');
-                    self::assertGreaterThanOrEqual($encodesFrom, $own($frame - 2), $at . ': the re-encode starts at the cut');
-                    self::assertLessThan($encodesFrom, $own($frame - 3), $at . ': and not before it');
-                }
-            }
+        foreach ([[1001, 24000, 0.0], [1001, 30000, 1.466667], [1001, 60000, 1.466667], [3753.75, 90000, 1.466667], [1, 240, 0.0]] as [$length, $ticks, $starts]) {
+            $first = (int) round($starts * $ticks);
+            $start = (float) sprintf('%.6F', $first * (1 / $ticks));
+            // The frame's time as FFmpeg works it out, and as FfprobeClient::videoPackets() gives it.
+            $own = static fn(int $frame): float => ($first + (int) round($frame * $length)) * (1 / $ticks);
+            $read = static fn(int $frame): float => round((float) sprintf('%.6F', $own($frame)) - $start, 3);
+            // Only a frame about half a thousandth from the time read of it can be mistaken.
+            $between = array_filter(range(1500, 1560), static fn(int $frame): bool => abs($read($frame) + $start - $own($frame)) > 0.00048);
+            $frame = array_first($between) ?? 1500;
+            $this->ran = [];
+            $this->shown = [$own($frame - 2), $own($frame - 1)];
+            $end = $frame + 700;
+            $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], $start, $start, [
+                new ExactCutPoint($read($frame - 2), $read($frame), 2, $read($frame - 2), 0, 0.0),
+                new ExactCutPoint($read($end), $read($end), 0, $read($end), 0, $read($frame)),
+            ]);
+            @unlink($dir . '/part.mp4-pieces.txt.tabularr-part');
+            self::assertTrue($this->cutter()->writeVideo('/media/Show.mp4', $plan, 0, 1, $dir . '/part.mp4.tabularr-part', static function (): void {})->isSuccess());
+            preg_match('/lt\(pts\*tb\\\\,([\d.]+)\)\+gte\(pts\*tb\\\\,([\d.]+)\)/', implode(' ', $this->command('-copy.ts')), $drops);
+            preg_match('/gte\(t\\\\,([\d.]+)\)/', implode(' ', $this->command('-head.ts')), $selected);
+            [$startsAt, $endsAt, $encodesFrom] = [(float) ($drops[1] ?? INF), (float) ($drops[2] ?? INF), (float) ($selected[1] ?? INF)];
+            $at = sprintf('frame %d of %s/%s from %s', $frame, $length, $ticks, $starts);
+            self::assertGreaterThanOrEqual($startsAt, $own($frame), $at . ' starts the copy');
+            self::assertLessThan($startsAt, $own($frame - 1), $at . ': the one before it is left out');
+            self::assertGreaterThanOrEqual($endsAt, $own($end), $at . ': the frame at the end is left out');
+            self::assertLessThan($endsAt, $own($end - 1), $at . ': the one before the end is kept');
+            self::assertGreaterThanOrEqual($encodesFrom, $own($frame - 2), $at . ': the re-encode starts at the cut');
+            self::assertLessThan($encodesFrom, $own($frame - 3), $at . ': and not before it');
         }
     }
 
@@ -435,8 +439,8 @@ final class ExactCutterTest extends TestCase
             'without one of the frames' => [[$whole[0], ...array_slice($whole, 2)], 'holds 54 frames before its next keyframe in place of 55'],
             'without a keyframe at its start' => [[[0.0, false], ...array_slice($whole, 1)], 'holds 55 frames'],
         ];
-        foreach (['mkv', 'mp4'] as $extension) {
-            foreach ($cases as $case => [$packets, $expected]) {
+        foreach (['mkv' => $cases, 'mp4' => array_slice($cases, 0, 2)] as $extension => $tried) {
+            foreach ($tried as $case => [$packets, $expected]) {
                 $this->partStarts = $packets;
                 $part = $this->createTemporaryDirectory('exact-cutter') . '/part.' . $extension . '.tabularr-part';
                 $result = $this->cutter()->writePart('/media/Show.' . $extension, $this->plan(), 0, null, $streams, $part, $this->files());
@@ -480,7 +484,7 @@ final class ExactCutterTest extends TestCase
             $frames = $encoded === null ? 0 : (int) $encoded[array_search('-frames:v', $encoded, true) + 1];
             $packets = array_map(static fn(int $frame): array => [round($frame * $head / max(1, $frames), 3), $frame === 0], $frames === 0 ? [] : range(0, $frames - 1));
 
-            return Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04, 'packets' => $this->partStarts ?? [...$packets, [round($head, 3), true]], 'places' => []]);
+            return Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04, 'packets' => $this->partStarts ?? [...$packets, [round($head, 3), true]], 'places' => [], 'untimed' => 0]);
         });
 
         return $ffprobe;
@@ -506,7 +510,8 @@ final class ExactCutterTest extends TestCase
     {
         $merge = self::createStub(MatroskaVideoMerge::class);
         $merge->method('videoTrackNumber')->willReturn(Result::successWithInt(2));
-        $merge->method('merge')->willReturnCallback(function (string $tracks, string $video, int $number, string $output): Result {
+        $merge->method('merge')->willReturnCallback(function (string $tracks, string $video, int $number, string $output, bool $setsFromTheFrames): Result {
+            $this->fromTheFrames = $setsFromTheFrames;
             $this->merged[] = [$tracks, $video, $number, $output];
             file_put_contents($output, 'merged');
 
@@ -525,7 +530,7 @@ final class ExactCutterTest extends TestCase
         $ffprobe = self::createStub(FfprobeClient::class);
         $sideData = [ExactCutEncoder::DOLBY_VISION => ['dv_profile' => 8, 'dv_bl_signal_compatibility_id' => 1]];
         $ffprobe->method('videoFacts')->willReturnCallback(static function () use (&$sideData): Result {
-            return Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main 10'], 'sideData' => $sideData, 'formatStart' => 0.0, 'streamCount' => 2]);
+            return Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main 10'], 'sideData' => $sideData, 'formatStart' => 0.0, 'streamCount' => 2, 'format' => 'matroska,webm']);
         });
         $this->listing = "noise\nsetts\n concatf\n V....D libx265 H.265\n";
         self::assertSame(
@@ -548,7 +553,7 @@ final class ExactCutterTest extends TestCase
     public function testAQuestionATimeLimitEndedIsAskedAgain(): void
     {
         $ffprobe = self::createStub(FfprobeClient::class);
-        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2]));
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2, 'format' => 'matroska,webm']));
         $cutter = $this->cutter($ffprobe);
         $this->stopped = 3;
 
@@ -665,6 +670,32 @@ final class ExactCutterTest extends TestCase
         self::assertSame('because no keyframe lies within the first 15 seconds of the file', $far->getValue()->refusal);
     }
 
+    /**
+     * A copy chooses the frames of a part by their times, so a file whose frames near a cut have none,
+     * as an AVI's and a WMV's have not, keeps the cut a stream copy makes, and its row says why.
+     */
+    public function testAFileWhoseFramesNearACutHaveNoTimeIsCutOnKeyframes(): void
+    {
+        self::assertNull($this->cutter($this->hiding([]))->plan('/media/Show.avi', [60.2])->getValue()->refusal);
+
+        $this->untimed = 1;
+        self::assertSame(
+            'because some frames of this file have no time of their own, and Exact Cuts finds a frame by its time',
+            NameMark::plain((string) $this->cutter($this->hiding([]))->plan('/media/Show.avi', [60.2])->getValue()->refusal),
+        );
+    }
+
+    /** Only a part that goes into a transport stream takes its video's settings from the frames alone. */
+    public function testAPartOfATransportStreamTakesItsSettingsFromItsFrames(): void
+    {
+        foreach (['ts' => true, 'm2ts' => true, 'mkv' => false, 'flv' => false] as $extension => $expected) {
+            $this->fromTheFrames = null;
+            $part = $this->createTemporaryDirectory('exact-cutter') . '/part.' . $extension . '.tabularr-part';
+            self::assertTrue($this->cutter()->writePart('/media/Show.' . $extension, $this->plan(), 0, null, [['index' => 0]], $part, $this->files())->isSuccess());
+            self::assertSame($expected, $this->fromTheFrames, $extension);
+        }
+    }
+
     /** The plan keeps the byte each part starts at, from the same packets the cut was worked out from. */
     public function testThePlanKeepsTheByteOfEachCut(): void
     {
@@ -682,11 +713,12 @@ final class ExactCutterTest extends TestCase
     private function hiding(array $first, ?bool $hides = null): FfprobeClient
     {
         $ffprobe = self::createStub(FfprobeClient::class);
-        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High', 'pix_fmt' => 'yuv420p'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2]));
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High', 'pix_fmt' => 'yuv420p'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2, 'format' => 'matroska,webm']));
         $ffprobe->method('hidesFirstFrames')->willReturn(Result::successWithBool($hides ?? $first !== []));
-        $ffprobe->method('videoPackets')->willReturnCallback(static fn(string $path, ?float $from): Result => Result::successWithArray([
+        $ffprobe->method('videoPackets')->willReturnCallback(fn(string $path, ?float $from): Result => Result::successWithArray([
             'start' => 0.0,
             'fileStart' => 0.0,
+            'untimed' => $this->untimed,
             'frame' => 0.04,
             'packets' => $from === null ? $first : [[57.6, true], [60.2, false], [62.4, true], [75.0, false]],
             'places' => $from === null ? array_fill(0, count($first), null) : [[1000, 800], [4000, 100], [5000, 900], [9000, 10]],

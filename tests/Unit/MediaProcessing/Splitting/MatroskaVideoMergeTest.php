@@ -125,6 +125,31 @@ final class MatroskaVideoMergeTest extends TestCase
         self::assertSame([], $left, 'the clusters after the limit are not copied');
     }
 
+    /**
+     * FFmpeg puts the parameter sets an H.265 track's entry names in front of every keyframe of a
+     * transport stream, so a part made of re-encoded and of copied frames was decoded with the sets of
+     * its first frames alone, and the entry names none for such a part. An H.264 track, whose own sets
+     * FFmpeg leaves as they are, and every other part keep the entry whole.
+     */
+    public function testTheEntryNamesNoParameterSetsForAPartThatTakesThemFromItsFrames(): void
+    {
+        $settings = str_repeat("\x11", 22) . "\x03";
+        foreach ([['V_MPEGH/ISO/HEVC', true, str_repeat("\x11", 22) . "\0"], ['V_MPEGH/ISO/HEVC', false, $settings . 'the sets'], ['V_MPEG4/ISO/AVC', true, $settings . 'the sets']] as [$codec, $setsFromTheFrames, $expected]) {
+            file_put_contents($this->dir . '/tracks.mkv', $this->tracksFile(Mkv::cluster(0, 'sound')));
+            file_put_contents($this->dir . '/video.mkv', Mkv::file(
+                Mkv::element(Mkv::INFO, ''),
+                Mkv::element(Mkv::TRACKS, Mkv::track(1, 1) . Mkv::track(2, 1, ["\x86" => $codec, "\x63\xA2" => $settings . 'the sets', "\x53\x6E" => 'From the pieces'])),
+                Mkv::cluster(0, 'picture'),
+            ));
+            @unlink($this->dir . '/out.mkv');
+            self::assertTrue($this->merge()->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv', $setsFromTheFrames)->isSuccess());
+
+            $entry = iterator_to_array(EbmlReader::children($this->segment()[1]['data']), false)[1];
+            $fields = array_column(iterator_to_array(EbmlReader::children($entry['data']), false), 'data', 'id');
+            self::assertSame([2, 1, $codec, $expected, 'From the pieces'], [EbmlReader::unsignedInt($fields[0xD7]), EbmlReader::unsignedInt($fields[0x83]), $fields[0x86], $fields[0x63A2], $fields[0x536E]]);
+        }
+    }
+
     private function merge(): MatroskaVideoMerge
     {
         return new MatroskaVideoMerge(new NoCommandDeadline());

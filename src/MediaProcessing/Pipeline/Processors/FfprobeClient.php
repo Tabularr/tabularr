@@ -170,14 +170,16 @@ class FfprobeClient
      * `$to` seconds, in decoding order, each with its time and whether it is a keyframe, the
      * stream's start time, the start time of the whole file, and the length of one of the stream's
      * frames, as {@see keyframeTimes()} reads them. A time is counted from the stream's start, to the thousandth, and a packet with no
-     * time is left out. An exact cut reads which frames need which from the order.
+     * time is left out. An exact cut reads which frames need which from the order. `untimed` counts the
+     * packets that name no time to show their frame at, as in an AVI and in parts of an MPEG program
+     * stream, whose time here is that of their decoding, or none.
      *
      * With `$from` null the packets are read from the first one the file holds, with no seek, which
      * is the only read that lists the frames an MP4's edit list hides before its first picture, at
      * times below zero, because a seek to the start passes over them. `places` gives the byte
      * place and the size of each packet, in the same order, or null where FFprobe names none.
      *
-     * @return Result<array{start: float, fileStart: float, frame: float, packets: list<array{float, bool}>, places: list<array{int, int}|null>}>
+     * @return Result<array{start: float, fileStart: float, frame: float, packets: list<array{float, bool}>, places: list<array{int, int}|null>, untimed: int}>
      */
     public function videoPackets(string $path, ?float $from, float $to): Result
     {
@@ -217,10 +219,12 @@ class FfprobeClient
         }
         $packets = [];
         $places = [];
+        $untimed = 0;
         foreach ($decoded['packets'] as $packet) {
             if (!is_array($packet)) {
                 continue;
             }
+            $untimed += is_numeric($packet['pts_time'] ?? null) ? 0 : 1;
             $time = $packet['pts_time'] ?? $packet['dts_time'] ?? null;
             if (is_numeric($time)) {
                 $packets[] = [round((float) $time - $start, 3), str_contains(Cast::toString($packet['flags'] ?? ''), 'K')];
@@ -228,7 +232,7 @@ class FfprobeClient
             }
         }
 
-        return Result::successWithArray(['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame, 'packets' => $packets, 'places' => $places], 'videoPackets', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame, 'packets' => $packets, 'places' => $places, 'untimed' => $untimed], 'videoPackets', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -260,11 +264,11 @@ class FfprobeClient
 
     /**
      * The first video stream of $path as ffprobe reports it, with its side data, the side data of
-     * its first frame, the start time of the whole file, and how many streams it holds, which an
-     * exact cut reads to re-encode as the stream is set, to seek the other tracks, and to tell what
+     * its first frame, the start time of the whole file, how many streams it holds, and FFmpeg's name
+     * of its container, which an exact cut reads to re-encode as the stream is set, to seek the other tracks, and to tell what
      * the byte places of the packets say of a part's size.
      *
-     * @return Result<array{stream: array<string, mixed>, sideData: array<string, array<string, mixed>>, formatStart: float, streamCount: int}>
+     * @return Result<array{stream: array<string, mixed>, sideData: array<string, array<string, mixed>>, formatStart: float, streamCount: int, format: string}>
      */
     public function videoFacts(string $path): Result
     {
@@ -299,6 +303,7 @@ class FfprobeClient
             'sideData' => $sideData,
             'formatStart' => is_numeric($format['start_time'] ?? null) ? (float) $format['start_time'] : 0.0,
             'streamCount' => Cast::toInt($format['nb_streams'] ?? 0),
+            'format' => Cast::toString($format['format_name'] ?? ''),
         ], 'videoFacts', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
