@@ -33,6 +33,8 @@ final readonly class EpisodeServerShows
      *                           Its counts then say nothing, so none is shown, see {@see applying()}.
      * @param string $renamedAt When Tabularr reads the series again after files of it were renamed, such
      *                          as "at 10:42 AM", '' once the server lists them, see {@see renamed()}.
+     * @param string $unreadAt When Tabularr tries again to read a server that gave no answer after files of
+     *                         the series were renamed, such as "at 10:42 AM", '' once it answers, see {@see unread()}.
      */
     public function __construct(
         public int $connectionId,
@@ -48,6 +50,7 @@ final readonly class EpisodeServerShows
         public int $notHeld = 0,
         public string $applyingAt = '',
         public string $renamedAt = '',
+        public string $unreadAt = '',
     ) {}
 
     /**
@@ -87,21 +90,41 @@ final readonly class EpisodeServerShows
         return $this->renamedAt !== '';
     }
 
-    /** Whether the server's counts say nothing until Tabularr reads it again, {@see applying()} or {@see renamed()}. */
-    public function updating(): bool
+    /** The same count while the server has given no answer since files of the series were renamed, with when Tabularr tries again. */
+    public function withUnread(string $at): self
     {
-        return $this->applying() || $this->renamed();
+        return clone($this, ['unreadAt' => $at]);
     }
 
     /**
-     * Why the server's cell says Updating and when Tabularr reads the series again, with the
-     * server's name, which the cell's tooltip and the server's line on the card say.
+     * Whether files of the series were renamed and the server gave no answer when Tabularr read it for
+     * them, as one that is turned off. Its counts are of the read before the rename, so the card's cell
+     * says Not read yet, until the first read the server answers. While a read of another renamed file
+     * is about to run, or the server applies a new order, the cell says Updating instead.
      */
-    public function updatingSentence(): string
+    public function unread(): bool
     {
-        return $this->applying()
-            ? $this->name . ' ' . $this->applyingSentence()
-            : 'Files of this series were renamed, and Tabularr has not found them in ' . $this->name . ' yet. Tabularr reads this series again ' . $this->renamedAt;
+        return $this->unreadAt !== '' && !$this->applying() && !$this->renamed();
+    }
+
+    /** Whether the server's counts say nothing until Tabularr reads it again, {@see applying()}, {@see renamed()}, or {@see unread()}. */
+    public function countsNothing(): bool
+    {
+        return $this->applying() || $this->renamed() || $this->unread();
+    }
+
+    /**
+     * Why the server's cell says Updating or Not read yet in place of a count and when Tabularr reads
+     * the series again, with the server's name, which the cell's tooltip and the server's line on the
+     * card say.
+     */
+    public function noCountSentence(): string
+    {
+        return match (true) {
+            $this->applying() => $this->name . ' ' . $this->applyingSentence(),
+            $this->renamed()  => 'Files of this series were renamed, and Tabularr has not found them in ' . $this->name . ' yet. Tabularr reads this series again ' . $this->renamedAt,
+            default           => 'Files of this series were renamed, and Tabularr could not read ' . $this->name . ' after that. Tabularr tries again ' . $this->unreadAt,
+        };
     }
 
     /**
@@ -174,10 +197,11 @@ final readonly class EpisodeServerShows
      * @param string $typeLabel The name of the server's type, such as Jellyfin.
      * @param string $applyingAt See the constructor.
      * @param string $renamedAt See the constructor.
+     * @param string $unreadAt See the constructor.
      */
-    public static function of(array $row, bool $readsHints, string $typeLabel, string $applyingAt = '', string $renamedAt = ''): self
+    public static function of(array $row, bool $readsHints, string $typeLabel, string $applyingAt = '', string $renamedAt = '', string $unreadAt = ''): self
     {
-        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, $row['unknown'] ?? 0, $row['notHeld'] ?? 0, $applyingAt, $renamedAt);
+        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, $row['unknown'] ?? 0, $row['notHeld'] ?? 0, $applyingAt, $renamedAt, $unreadAt);
     }
 
     /**

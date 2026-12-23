@@ -84,6 +84,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     /** When Tabularr reads series 1 again after files of it were renamed, '' while no read waits. */
     private string $renamed = '';
 
+    /** When Tabularr tries again to read a server that gave no answer after a rename, '' while each answers, for a read from before that rename. */
+    private string $silent = '';
+
     /** @var list<EpisodeOrderLine> The series' orders as its card's season table lists them. */
     private array $lines = [];
 
@@ -430,7 +433,18 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('Plex holds no episode of 1 file on disk. Files of this series were renamed, and Tabularr reads this series again at 6:01 AM.', $html);
         self::assertStringNotContainsString('Scan the library', $html);
         self::assertStringContainsString('>Missing</span>', $html, 'The list still says what the read found.');
-        self::assertStringContainsString('Updating', $this->controller()->showsNow(self::routed('GET', ['connection' => 'plex-1', 'opens' => '1']))->getBody());
+        $cell = fn(): string => str_replace(["\u{a0}", '&nbsp;'], ' ', $this->controller()->showsNow(self::routed('GET', ['connection' => 'plex-1', 'opens' => '1']))->getBody());
+        self::assertStringContainsString('Updating', $cell());
+
+        $this->renamed = '';
+        $this->silent = 'at 6:11 AM';
+        $unread = $cell();
+        self::assertStringContainsString('data-tooltip="Files of this series were renamed, and Tabularr could not read Plex after that. Tabularr tries again at 6:11 AM."', $unread);
+        self::assertStringContainsString('server-shows-wrong?connection=plex-1', $unread, 'The cell opens the dialog it opened before.');
+        self::assertStringContainsString('<span data-reads-waiting hidden></span>Not read yet</button>', $unread, 'It has no busy icon, and is drawn again when the server answers.');
+        self::assertStringNotContainsString('missing', $unread);
+        $this->silent = '';
+        self::assertStringContainsString('1 missing', $cell());
 
         $this->renamed = NameMark::fromStars('when *Finish Media Server Reads* runs');
         $late = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']))->getBody();
@@ -1106,6 +1120,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $review->method('available')->willReturn(true);
         $review->method('applyingOrders')->willReturnCallback(fn(): array => $this->applying === '' ? [] : [1 => array_fill(0, 50, $this->applying)]);
         $review->method('renamedReadAt')->willReturnCallback(fn(): string => $this->renamed);
+        $review->method('unansweredReadAt')->willReturnCallback(fn(): string => $this->silent);
         $review->method('fetchOrders')->willReturnCallback(function (int $titleId): Result {
             $this->fetched[] = $titleId;
 
