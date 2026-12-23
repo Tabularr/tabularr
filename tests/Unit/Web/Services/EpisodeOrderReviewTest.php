@@ -2317,7 +2317,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame([41], array_map(static fn(\App\Web\Presenters\SeriesRun $run): int => $run->jobId, $row->runs));
         self::assertTrue($row->readsRenamed());
         self::assertTrue($shown[2]->renamed());
-        self::assertSame('Files of this series were renamed, and Tabularr has not found them in Plex yet. Tabularr reads this series again after the run that renames them ends', $shown[2]->updatingSentence());
+        self::assertSame('Files of this series were renamed, and Tabularr has not found them in Plex yet. Tabularr reads this series again after the run that renames them ends', $shown[2]->noCountSentence());
         $cell = EpisodeOrderReviewRow::shownCell($shown[5], 'jellyfin-5', 'Jellyfin');
         self::assertSame([EpisodeOrderReviewRow::UPDATING], $cell['values']);
         self::assertTrue($cell['renamed'] ?? false);
@@ -2326,6 +2326,45 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         foreach ($row->wrongOnServers() as $line) {
             self::assertStringNotContainsString('wrong episode', $line['text'], 'The warning gives no count the cell does not.');
         }
+    }
+
+    /**
+     * A-SERVER-THAT-IS-OFF-IS-NOT-SHOWN-WITH-MISSING-FILES-AFTER-A-RENAME: a server that gave no answer
+     * after files of the series were renamed says Not read yet with why and when Tabularr tries again,
+     * in the cell and in the series' line of the warning, and counts no file, because the count it holds
+     * knew the old file names. A read the dialog made after the rename counts, and one from before it
+     * does not. While a read of another renamed file is about to run, the cell says Updating.
+     */
+    public function testAServerThatGaveNoAnswerAfterARenameSaysNotReadYetInPlaceOfItsCount(): void
+    {
+        $this->series(1, 1);
+        $this->plex(1, 'tmdbAiring');
+        $this->jellyfin(1, wrong: true);
+        $renamed = time() - 90;
+        $this->renamedReads = self::createStub(\App\MediaServer\Sync\RenamedSeriesReads::class);
+        $this->renamedReads->method('unanswered')->willReturn([1 => [5 => ['at' => time() + 300, 'renamed' => $renamed]]]);
+
+        $row = $this->card(1);
+        $jellyfin = array_find($row->servers, static fn(\App\Web\Presenters\EpisodeServerShows $shows): bool => $shows->connectionId === 5);
+        self::assertNotNull($jellyfin);
+        self::assertTrue($row->readsRenamed(), 'The card is drawn again when the server answers.');
+        $cell = EpisodeOrderReviewRow::shownCell($jellyfin, 'jellyfin-5', 'Jellyfin');
+        self::assertSame(["Not\u{a0}read\u{a0}yet"], $cell['values']);
+        self::assertSame([false, false, true, true, 'jellyfin-5'], [$cell['wrong'], $cell['applying'] ?? null, $cell['unread'] ?? null, $cell['renamed'] ?? null, $cell['connection']]);
+        self::assertMatchesRegularExpression('~^Files of this series were renamed, and Tabularr could not read Jellyfin after that\. Tabularr tries again at \d+:\d\d [AP]M\.$~', $cell['tip'] ?? '');
+        $lines = implode(' ', array_column($row->wrongOnServers(), 'text'));
+        self::assertStringContainsString('Tabularr could not read Jellyfin after that', $lines);
+        self::assertStringNotContainsString('wrong episode', $lines);
+        self::assertStringNotContainsString('holds no episode', $lines);
+
+        $review = $this->review();
+        self::assertSame('', $review->unansweredReadAt(1, 5, $renamed + 1), 'A read from after the rename counts.');
+        self::assertStringStartsWith('at ', $review->unansweredReadAt(1, 5, $renamed - 1));
+        self::assertSame('', $review->unansweredReadAt(1, 2, $renamed - 1), 'Plex answered.');
+
+        $updating = EpisodeOrderReviewRow::shownCell($jellyfin->withRenamed('at 10:42 AM'), 'jellyfin-5', 'Jellyfin');
+        self::assertSame([EpisodeOrderReviewRow::UPDATING], $updating['values']);
+        self::assertFalse($updating['unread'] ?? true);
     }
 
     /** Runs a fixture step that returns nothing, for a chain of writes. */

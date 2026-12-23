@@ -555,8 +555,8 @@ final class EpisodeOrderController
             return Response::html(self::errorLine('The episode orders could not be read.'));
         }
         // What the servers show wrong only adds a warning, so a failed read is logged and left out.
-        // A server whose cell says Updating is left out of it, because its marks are of the read before the change.
-        $updating = array_values(array_map(static fn(EpisodeServerShows $server): int => $server->connectionId, array_filter($row->getValue()->servers ?? [], static fn(EpisodeServerShows $server): bool => $server->updating())));
+        // A server whose cell says Updating, or Not read yet after a rename, is left out of it, because its marks are of the read before the change.
+        $updating = array_values(array_map(static fn(EpisodeServerShows $server): int => $server->connectionId, array_filter($row->getValue()->servers ?? [], static fn(EpisodeServerShows $server): bool => $server->countsNothing())));
         $wrong = $this->wrong->noticeFor($titleId, $updating)->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->viewRenderer->render('partials/media-detail/episode-orders.php', [
