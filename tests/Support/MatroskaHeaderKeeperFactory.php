@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Core\Files\FileTransfer;
+use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SystemMonotonicClock;
 use App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper;
 
 /** Builds a real {@see MatroskaHeaderKeeper}, which writes to the files a test gives it. */
 final class MatroskaHeaderKeeperFactory
 {
-    public static function create(?FileTransfer $fileTransfer = null): MatroskaHeaderKeeper
+    /** @param (\Closure(int): mixed)|null $pause Stands in for the wait before another try, and is given its microseconds. */
+    public static function create(?FileTransfer $fileTransfer = null, ?MonotonicClock $clock = null, ?\Closure $pause = null): MatroskaHeaderKeeper
     {
         $logger = FileTransferFactory::silentLogger();
 
-        return new MatroskaHeaderKeeper($fileTransfer ?? FileTransferFactory::sameDevice(), $logger, new ResultHandler($logger));
+        return new MatroskaHeaderKeeper($fileTransfer ?? FileTransferFactory::sameDevice(), $logger, new ResultHandler($logger), $clock ?? new SystemMonotonicClock(), $pause);
     }
 }

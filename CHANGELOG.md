@@ -118,10 +118,6 @@ database. The new tasks are:
   fails. A server or container with less than 1 GB, which the pages called enough before, shows the
   warning "Less memory than Tabularr needs" after the update. Give it 1 GB, or 2 GB to be
   comfortable.
-- **Tasks — Split again the files that build 27264 of 0.3.0-beta split.** That build was out for
-  some hours before this one and could leave out pictures after a cut, so reject its parts that wait
-  in Staged Files and split those files again, and for parts you accepted, restore the original from
-  the trash and split it again.
 
 ### Added
 
@@ -994,6 +990,10 @@ database. The new tasks are:
   count the frames before the original goes. When some are missing, the original stays and the
   file's row says how many. If you converted or joined such a video before, the original may still
   be in the trash, from which you can restore it.
+- **Tasks — Split again the files that build 27264 of 0.3.0-beta split.** That build was out for
+  some hours before this one and could leave out pictures after a cut, so reject its parts that wait
+  in Staged Files and split those files again, and for parts you accepted, restore the original from
+  the trash and split it again.
 - **Tasks — An edit of an MKV that fails leaves the file as it was.** Edit Tracks and the other
   tasks that change the titles, languages, flags, or track statistics of an MKV write into the file
   itself. When a full disk, a time limit, or a Cancel ended such an edit partway, the file could be

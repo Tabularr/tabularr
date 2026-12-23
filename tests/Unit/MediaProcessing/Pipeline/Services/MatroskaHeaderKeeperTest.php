@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Pipeline\Services;
 
+use App\Config\SettingsRegistry;
 use App\Core\Files\FileTransfer;
 use App\Core\Models\Result;
 use App\Core\Models\RunStop;
@@ -13,6 +14,7 @@ use App\MediaProcessing\Pipeline\Models\HeaderLoss;
 use App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\MatroskaBytes as Mkv;
 use Tests\Support\MatroskaHeaderKeeperFactory;
@@ -168,6 +170,7 @@ final class MatroskaHeaderKeeperTest extends TestCase
         yield 'another file under its name, and mkvpropedit failed' => [$renamed, Result::commandFailure('mkvpropedit exited with code 2')];
         yield 'another file under its name, and mkvpropedit never started' => [$renamed, Result::commandFailure('mkvpropedit was not found')];
         yield 'another file with fewer tracks, and mkvpropedit edited the old one' => [$renamed, Result::success()];
+        yield 'a shorter file written over it' => [static fn(string $file, string $other): int|false => file_put_contents($file, substr($other, 0, 60)), Result::commandFailure('mkvpropedit exited with code 2')];
         yield 'another file written over it' => [static fn(string $file, string $other): int|false => file_put_contents($file, $other), Result::commandFailure('mkvpropedit exited with code 2')];
     }
 
@@ -183,15 +186,68 @@ final class MatroskaHeaderKeeperTest extends TestCase
     {
         $other = Mkv::file(Mkv::element(Mkv::TRACKS, Mkv::track(1, 1)), Mkv::cluster(0, str_repeat('another picture', 900)), Mkv::cluster(40, str_repeat('and more', 300_000)));
 
-        $result = MatroskaHeaderKeeperFactory::create()->edit($this->file, function () use ($replace, $ended, $other): Result {
+        $result = MatroskaHeaderKeeperFactory::create()->edit($this->file, function () use ($replace, $ended, $other, &$left): Result {
             $replace($this->file, $other);
+            $left = md5_file($this->file);
 
             return $ended;
         });
 
         self::assertTrue($result->isFailure());
+        self::assertSame($left, md5_file($this->file));
+        self::assertSame('The edit failed, and another program replaced or changed the file meanwhile, so Tabularr put nothing back into it.', $result->getMessage());
+        self::assertNull($result->getFailureReason());
+    }
+
+    /** A share that drops for some seconds is what ends many edits, and the file on it is put back once it answers again. */
+    public function testAFileThatCannotBeReadForSomeSecondsIsPutBackWhenItAnswersAgain(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $answersAt = $clock->now() + 8.0;
+        $pause = function (int $microseconds) use ($clock, $answersAt): void {
+            $clock->advance($microseconds / 1_000_000);
+            if ($clock->now() >= $answersAt && is_file($this->file . '.away')) {
+                rename($this->file . '.away', $this->file);
+            }
+        };
+
+        $result = MatroskaHeaderKeeperFactory::create(clock: $clock, pause: $pause)->edit($this->file, $this->tearAndDropTheShare(...));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('The edit failed, and the file was put back as it was before it.', $result->getMessage());
+        $this->assertFileAsItWas();
+    }
+
+    /** A file that cannot be read is not one another program replaced, and it may stand there with no track. */
+    public function testAFileThatCannotBeReadAgainIsNamedAsDamagedWithinTheTimeAStopIsGiven(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $began = $clock->now();
+        $pause = static fn(int $microseconds) => $clock->advance($microseconds / 1_000_000);
+
+        $result = MatroskaHeaderKeeperFactory::create(clock: $clock, pause: $pause)->edit($this->file, $this->tearAndDropTheShare(...));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringStartsWith('The edit failed and left this file damaged, because what it held before could not be put back: ', $result->getMessage());
+        self::assertStringContainsString('My Movie.mkv', explode("\n", $result->getMessage())[0]);
+        self::assertSame(HeaderLoss::NotPutBack, $result->getFailureReason());
+        self::assertLessThan(SettingsRegistry::TASK_TERMINATE_IN_PLACE_EDIT_GRACE_MICROS / 1_000_000 / 2, $clock->now() - $began);
+    }
+
+    /** The share can come back with another file under the name, whose own header stays. */
+    public function testAFileThatReplacedTheEditedOneWhileNothingCouldBeReadIsLeftAlone(): void
+    {
+        $other = Mkv::file(Mkv::element(Mkv::TRACKS, Mkv::track(1, 1)), Mkv::cluster(0, str_repeat('another picture', 200_000)));
+        $clock = new SettableMonotonicClock();
+        $pause = function (int $microseconds) use ($clock, $other): void {
+            $clock->advance($microseconds / 1_000_000);
+            file_put_contents($this->file, $other);
+        };
+
+        $result = MatroskaHeaderKeeperFactory::create(clock: $clock, pause: $pause)->edit($this->file, $this->tearAndDropTheShare(...));
+
+        self::assertTrue($result->isFailure());
         self::assertSame(md5($other), md5_file($this->file));
-        self::assertSame('The edit failed, and another program replaced, moved, or changed the file meanwhile, so Tabularr put nothing back into it.', $result->getMessage());
         self::assertNull($result->getFailureReason());
     }
 
@@ -266,6 +322,19 @@ final class MatroskaHeaderKeeperTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertTrue($held);
         self::assertFalse(StopHold::isHolding());
+    }
+
+    /**
+     * Leaves the file without its tracks where nothing can open it.
+     *
+     * @return Result<null>
+     */
+    private function tearAndDropTheShare(): Result
+    {
+        file_put_contents($this->file, substr_replace($this->bytes, str_repeat("\0", 60), (int) strpos($this->bytes, Mkv::TRACKS), 60));
+        rename($this->file, $this->file . '.away');
+
+        return Result::commandFailure('mkvpropedit exited with code 2');
     }
 
     private function assertFileAsItWas(): void
