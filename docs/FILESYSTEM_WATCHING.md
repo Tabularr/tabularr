@@ -283,6 +283,9 @@ drops, and the duty drops them again as the guarantee.
   so the child runs until the scope changes and is never restarted to find new folders. A
   restart watches nothing until its watches are set up again, which took 5.7 s for 12,000
   folders read cold on Debian 13, and a change in that time is never reported.
+- `inotifywait` writes its startup notices to standard error, and 4.26, which Arch Linux ships,
+  also writes a line there for each new folder it adds a watch for. The duty logs these at debug,
+  and every other line at warning.
 - Each directory costs one watch from `fs.inotify.max_user_watches`, and one `inotifywait`
   that meets the limit watches nothing. So the duty fills the limit path by path, in the order
   the libraries list them, before it starts the child, and hands it only the paths that fit.

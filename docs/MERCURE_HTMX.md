@@ -702,7 +702,9 @@ subscriber, so a task nobody watches makes no per-file POST for that consumer.
   stops, when no page can be subscribed. Each worker flushes its start's events before the
   listener opens, and the background runner outlives it during a stop, so the transport and
   the presence client log that refusal at debug. The transport's circuit breaker still warns
-  when such a hub stays down, after five refusals in a row.
+  when such a hub stays down, after five refusals in a row that last
+  `MERCURE_TRANSPORT_OWN_HUB_START_SECONDS`, 10 s, because the updates a start sends in one
+  moment would otherwise open it and drop the live updates of the next 30 s.
 
 | Policy | Publishes when | Covers |
 |---|---|---|
