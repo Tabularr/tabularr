@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRedactor;
 use App\Core\Process\CommandRunner;
@@ -50,7 +51,8 @@ use App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties;
  * video from the pieces {@see ExactCutter} writes and every other track copied between its cuts,
  * so it starts and ends at them. An exact split that fails for a reason of its own, such as an
  * encoder that refuses the video, is logged and the file is cut as a stream copy cuts it, whose
- * segments carry no re-encoded seconds, so the caller tells the two apart.
+ * segments carry no re-encoded seconds, so the caller tells the two apart. One that a time limit or a
+ * Stop ended fails the split, because the cut that would follow would be stopped too.
  *
  * Holds no run state: everything that varies per run arrives in {@see SplitOptions}.
  *
@@ -217,6 +219,14 @@ final class MediaSplitter
                 $this->outputTemps->release($anchor);
 
                 return $cut;
+            }
+            if (WorkStops::in($cut) !== null) {
+                // The keyframe cut would be stopped too, and Exact Cuts did not fail.
+                $this->logger->info(NameMark::fromStars('*Exact Cuts* was stopped before it had cut the file.'));
+                $this->discardWritten($prefix, $ext, count($episodes));
+                $this->outputTemps->release($anchor);
+
+                return Result::commandFailure('Splitting failed: ' . $cut->getMessage())->withCause($cut);
             }
             $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not cut the file, so each part starts on the first keyframe at or after its cut.') . "\n" . $cut->getMessage());
             // What the exact cut left under a segment's name would take the place of a segment the

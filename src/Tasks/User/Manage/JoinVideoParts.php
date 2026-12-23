@@ -571,9 +571,9 @@ class JoinVideoParts extends AbstractBatchProcessor
     private function joinedSubtitle(array $texts, JoinedParts $joined, string $suffix, string $firstPart): Result
     {
         $extension = FileExtension::of($suffix);
-        $text = $this->subtitleJoiner->join($texts, $joined->starts, $extension, basename($firstPart) . $suffix)->log($this->resultHandler, __METHOD__);
+        $text = $this->subtitleJoiner->join($texts, $joined->ownStarts(), $extension, basename($firstPart) . $suffix)->log($this->resultHandler, __METHOD__);
         if ($text->isSuccess() && $joined->kept !== []) {
-            $text = $this->subtitleJoiner->trimmed($text->getValue(), $joined->keptInFile(), $extension, basename($firstPart) . $suffix)->log($this->resultHandler, __METHOD__);
+            $text = $this->subtitleJoiner->trimmed($text->getValue(), $joined->keptInFile(), $extension, basename($firstPart) . $suffix, $joined->placed)->log($this->resultHandler, __METHOD__);
         }
         if ($text->isFailure()) {
             return Result::parsingFailure('Could not join the subtitles')->withCause($text);

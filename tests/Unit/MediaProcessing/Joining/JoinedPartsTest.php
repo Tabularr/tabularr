@@ -27,6 +27,32 @@ final class JoinedPartsTest extends TestCase
         self::assertSame(1760.0, $joined->outputTime(1800.0));
     }
 
+    /**
+     * mkvmerge starts a stretch where the sound of the one before it ends, a few hundredths of a second after
+     * its last picture, so a stretch the trim found in the file counts from its first picture there, and
+     * what the marks add does not add up over them.
+     */
+    public function testATimeCountsFromTheFirstPictureOfItsStretchWhereTheTrimFoundIt(): void
+    {
+        $joined = (new JoinedParts('/tmp/a.mkv', [0.0, 600.0, 1200.0], 1800.0, []))->trimmedTo('/tmp/b.mkv', [[0.0, 590.0], [610.0, 1190.0], [1210.0, 1800.0]], 1760.0, placed: [0.0, 590.03, 1170.07]);
+
+        self::assertSame(100.0, $joined->outputTime(100.0));
+        self::assertSame(590.03, $joined->outputTime(600.0), 'a time in a stretch cut out lands on the first picture of the next');
+        self::assertSame(600.03, $joined->outputTime(620.0));
+        self::assertSame(1170.07, $joined->outputTime(1200.0));
+        self::assertSame(1760.07, $joined->outputTime(1800.0));
+    }
+
+    /** A part's subtitles and chapters count from where its own file starts, and a trim keeps where that is. */
+    public function testThePartsOwnTimesCountFromTheirFiles(): void
+    {
+        $joined = new JoinedParts('/tmp/a.mkv', [0.0, 131.021], 261.0, [], zeros: [0.0, 130.5]);
+
+        self::assertSame([0.0, 130.5], $joined->ownStarts());
+        self::assertSame([0.0, 130.5], $joined->trimmedTo('/tmp/b.mkv', [[0.0, 70.0]], 70.0)->ownStarts());
+        self::assertSame([0.0, 131.021], (new JoinedParts('/tmp/a.mkv', [0.0, 131.021], 261.0, []))->ownStarts());
+    }
+
     public function testAJoinThatCutNothingKeepsItsTimes(): void
     {
         $joined = new JoinedParts('/tmp/a.mkv', [0.0, 600.0], 1200.0, []);

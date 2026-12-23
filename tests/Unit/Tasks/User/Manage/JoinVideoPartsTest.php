@@ -84,6 +84,12 @@ final class JoinVideoPartsTest extends TestCase
     /** @var list<list<StagedFile>> */
     private array $installs = [];
 
+    /** @var list<float>|null Where each part's own file starts in the joined file, in seconds, or null where that is its first picture. */
+    private ?array $ownStarts = null;
+
+    /** @var list<float> Where the trim found each stretch in the file it wrote, in seconds. */
+    private array $placed = [];
+
     /** Where the video of the joined file starts, in seconds. */
     private float $videoStart = 0.0;
 
@@ -264,6 +270,34 @@ final class JoinVideoPartsTest extends TestCase
 
         self::assertSame("1\n00:00:05,100 --> 00:00:05,400\nLast\n\n2\n00:00:05,500 --> 00:00:06,000\nFirst\n\n3\n00:00:09,026 --> 00:00:10,026\nTwo\n", file_get_contents($outcome->stagedFiles[0]->tempPath));
         self::assertSame([[0.0, 5.0], [7.0, 18.05]], ($outcome->report?->adjustmentOf('timeline') ?? [])['kept'] ?? null);
+    }
+
+    /**
+     * The subtitle of part 2 counts from the start of its file, half a second before its first picture here,
+     * where mkvmerge marks the part and the dialog draws the join. Joined at the mark, it stood 13 frames
+     * late on a lab guest.
+     */
+    public function testTheSubtitleOfALaterPartCountsFromTheStartOfItsFile(): void
+    {
+        file_put_contents($this->path('Movie (1999) - cd1.en.srt'), "1\n00:00:01,000 --> 00:00:02,000\nOne\n");
+        file_put_contents($this->path('Movie (1999) - cd2.en.srt'), "1\n00:00:01,000 --> 00:00:02,000\nTwo\n");
+        $this->ownStarts = [0.0, 9.526];
+
+        self::assertSame("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:10,526 --> 00:00:11,526\nTwo\n", file_get_contents($this->outcome(autoAccept: false)->stagedFiles[0]->tempPath));
+    }
+
+    /** In a trimmed join it counts from there too, and stands where the trim found its stretch in the file. */
+    public function testTheSubtitleOfATrimmedJoinIsPlacedWhereItsStretchWasFound(): void
+    {
+        file_put_contents($this->path('Movie (1999) - cd1.en.srt'), "1\n00:00:01,000 --> 00:00:02,000\nOne\n");
+        file_put_contents($this->path('Movie (1999) - cd2.en.srt'), "1\n00:00:01,000 --> 00:00:02,000\nTwo\n");
+        $this->ownStarts = [0.0, 9.526];
+        $this->planned = new \App\Tasks\Plans\ChosenItemsEntry(40, $this->path('Movie (1999) - cd1.avi'), [['id' => 'part:1', 'kept' => true], ['id' => 'part:2', 'kept' => true]], [[5000, 7000]]);
+        $this->placed = [0.0, 5.03];
+        $outcome = $this->outcome(autoAccept: false);
+
+        self::assertSame("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:08,556 --> 00:00:09,556\nTwo\n", file_get_contents($outcome->stagedFiles[0]->tempPath));
+        self::assertSame([8.056], ($outcome->report?->adjustmentOf('timeline') ?? [])['joins'] ?? null, 'the join line stays on the first picture of part 2');
     }
 
     /** Trim at the Joins cuts at its marks with Exact Cuts, which is on unless the run turns it off, and the row says what it re-encoded. */
@@ -688,7 +722,7 @@ final class JoinVideoPartsTest extends TestCase
             file_put_contents($temp, 'joined');
             ($this->duringJoin ?? static function (): void {})();
 
-            return Result::successWithObject(new JoinedParts($temp, $this->joinedStarts, 18.05, $this->warnings, $this->leftOut));
+            return Result::successWithObject(new JoinedParts($temp, $this->joinedStarts, 18.05, $this->warnings, $this->leftOut, zeros: $this->ownStarts));
         });
         $joiner->method('discard')->willReturnCallback(static function (string $temp): void {
             @unlink($temp);
@@ -700,7 +734,7 @@ final class JoinVideoPartsTest extends TestCase
             $temp = $this->folder . '/.tmp/trimmed.mkv';
             file_put_contents($temp, 'trimmed');
 
-            return Result::successWithObject($joined->trimmedTo($temp, [[0.0, 5.0], [7.0, 18.05]], 16.05, $exactCuts ? NameMark::of('Exact Cuts') . ' re-encoded 1.2 seconds at 0:05.0 and 0.8 seconds at 0:07.0.' : '', $this->videoStart));
+            return Result::successWithObject($joined->trimmedTo($temp, [[0.0, 5.0], [7.0, 18.05]], 16.05, $exactCuts ? NameMark::of('Exact Cuts') . ' re-encoded 1.2 seconds at 0:05.0 and 0.8 seconds at 0:07.0.' : '', $this->videoStart, $this->placed));
         });
 
         return $joiner;
