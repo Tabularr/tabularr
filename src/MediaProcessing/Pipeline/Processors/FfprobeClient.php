@@ -28,6 +28,9 @@ use App\Core\Utils\ResultHandler;
  */
 class FfprobeClient
 {
+    /** The end of a read that goes on to the end of the file, in seconds after its start, which no file is as long as. */
+    private const float PAST_EVERY_END = 10_000_000.0;
+
     public function __construct(
         private readonly CommandRunner   $execCommand,
         private readonly ResultHandler $resultHandler,
@@ -237,7 +240,8 @@ class FfprobeClient
 
     /**
      * The packets of the first video track and of every audio track of $path from `$from` up to `$to`, in
-     * the order the file stores them, each with its track's index, its time, and whether it is a keyframe.
+     * the order the file stores them, each with its track's index, its time, and whether it is a keyframe. A
+     * packet that names no time to be shown at is left out.
      * The times are the file's own, not counted from the start of the video. The read starts on the
      * video's keyframe at or before `$from` in a file with an index, and with `$to` null it goes on to the
      * end of the file. `video` is the index of the video track, or null for a file without one, and
@@ -248,8 +252,10 @@ class FfprobeClient
     public function pictureAndSoundPackets(string $path, float $from, ?float $to = null): Result
     {
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
-            ->with('-v', 'error', '-show_entries', 'packet=stream_index,pts_time,dts_time,flags:stream=index,codec_type:stream_disposition=attached_pic')
-            ->with('-read_intervals', sprintf('%.3F%%', $from) . ($to === null ? '' : sprintf('%.3F', $to)), '-print_format', 'json', $path);
+            ->with('-v', 'error', '-show_entries', 'packet=stream_index,pts_time,flags:stream=index,codec_type:stream_disposition=attached_pic')
+            // FFprobe reads an interval that names no end up to a place it takes from memory it never set, so
+            // it stopped before the first packet of some files, as a lab guest measured. An end is always named.
+            ->with('-read_intervals', sprintf('%.3F%%%.3F', $from, $to ?? $from + self::PAST_EVERY_END), '-print_format', 'json', $path);
         $execResult = $this->execCommand->run($command, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
         $stdout = $this->execCommand->stdout();
         $this->execCommand->clearOutput();
@@ -278,7 +284,7 @@ class FfprobeClient
         $packets = [];
         foreach (is_array($decoded['packets'] ?? null) ? $decoded['packets'] : [] as $packet) {
             $index = is_array($packet) ? Cast::toIntOrNull($packet['stream_index'] ?? null) : null;
-            $time = is_array($packet) ? $packet['pts_time'] ?? $packet['dts_time'] ?? null : null;
+            $time = is_array($packet) ? $packet['pts_time'] ?? null : null;
             if ($index !== null && is_numeric($time) && ($index === $video || in_array($index, $audio, true))) {
                 $packets[] = [$index, (float) $time, str_contains(Cast::toString($packet['flags'] ?? ''), 'K')];
             }
@@ -316,11 +322,11 @@ class FfprobeClient
 
     /**
      * The first video stream of $path as ffprobe reports it, with its side data, the side data of
-     * its first frame, the start time of the whole file, how many streams it holds, and FFmpeg's name
+     * its first frame, the start and the end time of the whole file, how many streams it holds, and FFmpeg's name
      * of its container, which an exact cut reads to re-encode as the stream is set, to seek the other tracks, and to tell what
      * the byte places of the packets say of a part's size.
      *
-     * @return Result<array{stream: array<string, mixed>, sideData: array<string, array<string, mixed>>, formatStart: float, streamCount: int, format: string}>
+     * @return Result<array{stream: array<string, mixed>, sideData: array<string, array<string, mixed>>, formatStart: float, formatEnd: float|null, streamCount: int, format: string}>
      */
     public function videoFacts(string $path): Result
     {
@@ -349,11 +355,13 @@ class FfprobeClient
             }
         }
         $format = is_array($decoded['format'] ?? null) ? $decoded['format'] : [];
+        $formatStart = is_numeric($format['start_time'] ?? null) ? (float) $format['start_time'] : 0.0;
 
         return Result::successWithArray([
             'stream' => $stream,
             'sideData' => $sideData,
-            'formatStart' => is_numeric($format['start_time'] ?? null) ? (float) $format['start_time'] : 0.0,
+            'formatStart' => $formatStart,
+            'formatEnd' => is_numeric($format['duration'] ?? null) ? $formatStart + (float) $format['duration'] : null,
             'streamCount' => Cast::toInt($format['nb_streams'] ?? 0),
             'format' => Cast::toString($format['format_name'] ?? ''),
         ], 'videoFacts', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

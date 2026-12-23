@@ -84,6 +84,15 @@ class ExactCutter
     /** How far past its re-encoded frames the start of a part is read, in seconds. */
     private const float READ_PAST_HEAD = 1.0;
 
+    /** How far before the end of a part its last packets are read, in seconds, in the part and in the source. */
+    private const float READ_BEFORE_END = 2.0;
+
+    /**
+     * How far past a cut the source is read for the sound before it, in seconds, because a transport
+     * stream can store the sound of a moment well after its picture.
+     */
+    private const float READ_PAST_END = 3.0;
+
     /** The bitstream filter that takes every packet out of a track and leaves the track. */
     private const string NO_BLOCKS = 'noise=drop=1';
 
@@ -121,7 +130,7 @@ class ExactCutter
         if ($facts->isFailure()) {
             return $facts;
         }
-        ['stream' => $stream, 'sideData' => $sideData, 'formatStart' => $formatStart, 'streamCount' => $streamCount, 'format' => $format] = $facts->getValue();
+        ['stream' => $stream, 'sideData' => $sideData, 'formatStart' => $formatStart, 'formatEnd' => $formatEnd, 'streamCount' => $streamCount, 'format' => $format] = $facts->getValue();
         $refusal = ExactCutEncoder::refusal($stream, $sideData, $format) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
         if ($refusal !== null) {
             return Result::successWithObject(ExactCutPlan::refused($refusal), '', LogLevel::Debug);
@@ -166,7 +175,7 @@ class ExactCutter
             $places = $places === null || $place === null ? null : [...$places, $place];
         }
 
-        return Result::successWithObject(new ExactCutPlan($stream, $sideData, $start, $formatStart, $points, null, $opening, $places), '', LogLevel::Debug);
+        return Result::successWithObject(new ExactCutPlan($stream, $sideData, $start, $formatStart, $points, null, $opening, $places, $formatEnd), '', LogLevel::Debug);
     }
 
     /**
@@ -247,7 +256,8 @@ class ExactCutter
      * alone, as {@see MatroskaVideoMerge::merge()} says.
      * A subtitle line that runs into the part from before its cut starts at the cut, and a PGS picture on
      * the screen where the part ends is cleared there, as {@see SubtitleLinesAtCuts} explains.
-     * The start of `$output` is read once it is written, as {@see startsAsPlanned()} says.
+     * The start and the end of `$output` are read once it is written, as {@see startsAsPlanned()} and
+     * {@see endsAsPlanned()} say.
      *
      * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
      * @param (callable(CommandLine): Result<CommandLine>)|null $prepare
@@ -265,7 +275,7 @@ class ExactCutter
         if ($video->isFailure()) {
             return $video;
         }
-        ['list' => $list, 'pieces' => $pieces, 'early' => $early] = $video->getValue();
+        ['list' => $list, 'pieces' => $pieces, 'early' => $early, 'shift' => $shift] = $video->getValue();
         $tracks = $isMp4 ? $output : TempDirectoryNames::besideWaiting($output, '-tracks.mkv');
         $pictures = $isMp4 && $crossed !== [] ? $this->linesAtCuts->vobSubPictures($lines, self::linesFrom($plan, $from, $early, $crossed))->log($this->resultHandler, __METHOD__) : Result::successWithArray([]);
         if ($pictures->isFailure()) {
@@ -290,7 +300,9 @@ class ExactCutter
             $files->discard($list, $lines, ...$pieces);
             $drawn = $copied->isFailure() ? $copied : $this->drawnFromTheCut($output, $shown);
 
-            return $drawn->isFailure() ? $drawn : $this->startsAsPlanned($output, $plan, $from);
+            $starts = $drawn->isFailure() ? $drawn : $this->startsAsPlanned($output, $plan, $from, $to);
+
+            return $starts->isFailure() ? $starts : $this->mp4EndsAsPlanned($source, $output, $plan, $from, $to);
         }
         $number = $this->merge->videoTrackNumber($tracks)->log($this->resultHandler, __METHOD__);
         if ($number->isFailure()) {
@@ -311,7 +323,37 @@ class ExactCutter
         $merged = $this->merge->merge($tracks, $picture, $number->getValue(), $output, $setsFromTheFrames, $atCuts->getValue())->log($this->resultHandler, __METHOD__);
         $files->discard($tracks, $picture, $lines);
 
-        return $merged->isFailure() ? $merged : $this->startsAsPlanned($output, $plan, $from);
+        $starts = $merged->isFailure() ? $merged : $this->startsAsPlanned($output, $plan, $from, $to);
+        if ($starts->isFailure() || $merged->isFailure()) {
+            return $starts;
+        }
+        $end = $this->merge->packetsFrom($output, $merged->getValue())->log($this->resultHandler, __METHOD__);
+        if ($end->isFailure()) {
+            return Result::commandFailure('Could not read the end of a part')->withCause($end);
+        }
+        ['video' => $pictures, 'audio' => $sound, 'lines' => $shownLines] = $end->getValue();
+        $begin = self::beginning($plan, $from, $early);
+        $length = $to === null ? null : $plan->points[$to]->frame + $plan->start - $begin;
+        foreach ($length === null ? [] : $shownLines as [$time, $lasts]) {
+            if ($time + ($lasts ?? 0.0) > $length + self::SAME_TIME) {
+                return Result::commandFailure(sprintf('A subtitle line of the part that starts at %.3F seconds runs past its end', $plan->startOf($from)->frame ?? 0.0));
+            }
+        }
+        foreach ($atCuts->getValue() as ['time' => $time]) {
+            if ($time > 0 && !array_any($shownLines, static fn(array $line): bool => abs($line[0] - $time / 1000) < 0.0005)) {
+                return Result::commandFailure(sprintf('The part that starts at %.3F seconds lacks the packet that clears a subtitle picture at its end', $plan->startOf($from)->frame ?? 0.0));
+            }
+        }
+
+        // The times of the video in the pieces are `$shift` from the source's, as writeVideo() says.
+        return $this->endsAsPlanned(
+            $source,
+            $plan,
+            $from,
+            $to,
+            array_map(static fn(float $time): float => $time + $begin - $shift, $pictures),
+            array_map(static fn(array $times): array => array_map(static fn(float $time): float => $time + $begin, $times), $sound),
+        );
     }
 
     /**
@@ -461,23 +503,28 @@ class ExactCutter
      *
      * @return Result<null>
      */
-    private function startsAsPlanned(string $path, ExactCutPlan $plan, ?int $from): Result
+    private function startsAsPlanned(string $path, ExactCutPlan $plan, ?int $from, ?int $to): Result
     {
-        $start = $from === null ? $plan->opening : $plan->points[$from];
+        $start = $plan->startOf($from);
         if ($start === null) {
             return Result::success('', LogLevel::Debug);
         }
-        $head = $start->headSeconds();
+        $head = $plan->headSeconds($from, $to);
+        $wanted = $plan->headFrames($from, $to) ?? 0;
         $read = $this->ffprobe->videoPackets($path, null, $head + self::READ_PAST_HEAD)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Result::commandFailure('Could not read the start of a part')->withCause($read);
         }
+        // FFprobe gives a video of a frame or two the start of the whole file, which is that of its sound, so
+        // the times are counted from the first picture itself.
         $packets = $read->getValue()['packets'];
+        $first = self::latest(array_map(static fn(array $packet): float => -$packet[0], $packets)) ?? 0.0;
+        $packets = array_map(static fn(array $packet): array => [$packet[0] + $first, $packet[1]], $packets);
         $frames = count(array_filter($packets, static fn(array $packet): bool => $packet[0] < $head - self::BEFORE_FRAME));
         $keyframes = array_map(static fn(array $packet): float => $packet[0], array_filter($packets, static fn(array $packet): bool => $packet[1]));
         $startsOn = array_any($keyframes, static fn(float $time): bool => abs($time) <= self::SAME_TIME);
-        $goesOnFrom = $start->toTheEnd || array_any($keyframes, static fn(float $time): bool => abs($time - $head) <= self::SAME_TIME);
-        if ($frames === $start->headFrames && $startsOn && $goesOnFrom) {
+        $goesOnFrom = $plan->isReencodedWhole($from, $to) || array_any($keyframes, static fn(float $time): bool => abs($time - $head) <= self::SAME_TIME);
+        if ($frames === $wanted && $startsOn && $goesOnFrom) {
             return Result::success('', LogLevel::Debug);
         }
 
@@ -485,8 +532,129 @@ class ExactCutter
             'The part that starts at %.3F seconds holds %s before its next keyframe in place of %s',
             $start->frame,
             $goesOnFrom ? CountFormatter::withNoun($frames, 'frame', 'frames') : 'no such keyframe and ' . CountFormatter::withNoun($frames, 'frame', 'frames'),
-            CountFormatter::format($start->headFrames),
+            CountFormatter::format($wanted),
         ));
+    }
+
+    /**
+     * Whether an MP4 part ends as planned. Its first picture tells how far its times are from the source's,
+     * because FFmpeg moves the tracks of a part that starts at a cut together, so that none starts below
+     * zero. The first part keeps the source's times.
+     *
+     * @return Result<null>
+     */
+    private function mp4EndsAsPlanned(string $source, string $path, ExactCutPlan $plan, ?int $from, ?int $to): Result
+    {
+        $timing = $this->ffprobe->videoTiming($path)->log($this->resultHandler, __METHOD__);
+        if ($timing->isFailure()) {
+            return Result::commandFailure('Could not read the end of a part')->withCause($timing);
+        }
+        $begin = $from === null ? self::beginning($plan, null, 0.0) : $plan->points[$from]->frame + $plan->start - $timing->getValue()['start'];
+        $end = $to === null ? $plan->formatEnd : $plan->points[$to]->frame + $plan->start;
+        if ($end === null) {
+            return Result::success('', LogLevel::Debug);
+        }
+        $read = $this->ffprobe->pictureAndSoundPackets($path, max(0.0, $end - $begin - 2 * self::READ_BEFORE_END))->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Result::commandFailure('Could not read the end of a part')->withCause($read);
+        }
+        ['video' => $video, 'audio' => $audio] = $read->getValue();
+
+        return $this->endsAsPlanned(
+            $source,
+            $plan,
+            $from,
+            $to,
+            self::timesOf($video, $read->getValue()['packets'], $begin),
+            array_map(static fn(int $track): array => self::timesOf($track, $read->getValue()['packets'], $begin), $audio),
+        );
+    }
+
+    /**
+     * Fails when a part does not end as the plan says. A part that ends at a cut ends with the frames of the
+     * last second before it, the re-encoded ones included, and with none past it. The last part shows as late a
+     * picture as the source does. In both, each sound track has a packet as late as the source has one there, and none
+     * starts past the cut. FFmpeg ends with no error when it leaves a packet out, so the pictures before the
+     * next cut would go missing unnoticed.
+     *
+     * The source is read near the end of the part alone, and a track it holds no packet of there is not compared.
+     *
+     * @param list<float> $pictures The times of the part's last pictures, in the source's own times.
+     * @param list<list<float>> $sound Those of the last packets of each of its sound tracks.
+     * @return Result<null>
+     */
+    private function endsAsPlanned(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $pictures, array $sound): Result
+    {
+        $point = $to === null ? null : $plan->points[$to];
+        $end = $point === null ? $plan->formatEnd : $point->frame + $plan->start;
+        if ($end === null) {
+            return Result::success('', LogLevel::Debug);
+        }
+        $startsAt = $plan->startOf($from)->frame ?? 0.0;
+        if ($point !== null) {
+            $wanted = array_values(array_filter($point->lastFrames, static fn(float $time): bool => $from === null || $time >= $startsAt - self::BEFORE_FRAME));
+            $held = array_values(array_filter(array_map(static fn(float $time): float => $time - $plan->start, $pictures), static fn(float $time): bool => $time >= ($wanted[0] ?? $startsAt) - self::SAME_TIME));
+            sort($held);
+            $isSame = count($held) === count($wanted) && array_all($wanted, static fn(float $time, int $position): bool => abs($held[$position] - $time) <= self::SAME_TIME);
+            if (!$isSame) {
+                return Result::commandFailure(sprintf(
+                    'The part that starts at %.3F seconds holds %s in place of the %s of its last second, up to the cut at %.3F seconds',
+                    $startsAt,
+                    CountFormatter::withNoun(count($held), 'frame', 'frames'),
+                    CountFormatter::format(count($wanted)),
+                    $point->frame,
+                ));
+            }
+        }
+        $read = $this->ffprobe->pictureAndSoundPackets($source, max($plan->formatStart, $end - self::READ_BEFORE_END), $point === null ? null : $end + self::READ_PAST_END)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Result::commandFailure('Could not read the end of a part in the source')->withCause($read);
+        }
+        ['video' => $video, 'audio' => $audio, 'packets' => $packets] = $read->getValue();
+        $lastPicture = $point === null ? self::latest(self::timesOf($video, $packets)) : null;
+        if ($lastPicture !== null && (self::latest($pictures) ?? 0.0) < $lastPicture - self::SAME_TIME) {
+            return Result::commandFailure(sprintf('The part that starts at %.3F seconds ends before the last picture of the file, at %.3F seconds', $startsAt, $lastPicture - $plan->start));
+        }
+        foreach ($audio as $position => $track) {
+            // A packet that starts within a thousandth or two of the cut can be on either side of it.
+            $before = self::latest(array_filter(self::timesOf($track, $packets), static fn(float $time): bool => $point === null || $time < $end - self::BEFORE_FRAME));
+            $last = self::latest($sound[$position] ?? []);
+            if (($before !== null && ($last ?? -INF) < $before - self::SAME_TIME) || ($point !== null && $last !== null && $last > $end + self::SAME_TIME)) {
+                return Result::commandFailure(sprintf(
+                    'The sound of audio track %d in the part that starts at %.3F seconds ends %s, in place of %.3F seconds',
+                    $position + 1,
+                    $startsAt,
+                    $last === null ? 'before its last seconds' : sprintf('at %.3F seconds', $last - $plan->start),
+                    ($before ?? $end) - $plan->start,
+                ));
+            }
+        }
+
+        return Result::success('', LogLevel::Debug);
+    }
+
+    /**
+     * The times of the packets of one track, `$moved` seconds later than they are.
+     *
+     * @param list<array{int, float, bool}> $packets
+     * @return list<float>
+     */
+    private static function timesOf(?int $track, array $packets, float $moved = 0.0): array
+    {
+        $times = [];
+        foreach ($packets as [$index, $time]) {
+            if ($index === $track) {
+                $times[] = $time + $moved;
+            }
+        }
+
+        return $times;
+    }
+
+    /** @param array<int, float> $times */
+    private static function latest(array $times): ?float
+    {
+        return $times === [] ? null : max($times);
     }
 
     /**
@@ -495,34 +663,36 @@ class ExactCutter
      * the pieces in order, which FFmpeg's `concatf` protocol reads. Each name written is given to `$written`
      * before FFmpeg writes it, so a stopped run cleans it up. `early` is how far before its cut the first
      * frame stands in the pieces, in seconds and below zero, or 0, because a cut is known to the
-     * thousandth and a frame of a rate such as 23.976 stands between two of them.
+     * thousandth and a frame of a rate such as 23.976 stands between two of them. `shift` is how far the
+     * times of the video in the pieces are from FFprobe's.
+     *
+     * A part between two keyframes, or after the last one, holds no frame a copy can start on, so it is
+     * re-encoded whole, as the frames after a cut are.
      *
      * `$besides` holds the options of one more output, which is written with the copy of the video, or by
      * a command of its own for a part of which nothing is copied.
      *
      * @param callable(string): void $written
      * @param list<string> $besides
-     * @return Result<array{list: string, pieces: list<string>, early: float}>
+     * @return Result<array{list: string, pieces: list<string>, early: float, shift: float}>
      */
     public function writeVideo(string $source, ExactCutPlan $plan, ?int $from, ?int $to, string $beside, callable $written, array $besides = []): Result
     {
-        $start = $from === null ? $plan->opening : $plan->points[$from];
+        $start = $plan->startOf($from);
         $end = $to === null ? null : $plan->points[$to];
         $copyFrom = $start?->nextKeyframe;
-        $copyTo = $end?->tailFrom;
-        $toTheEnd = $start !== null && $start->toTheEnd;
-        if ($copyFrom !== null && $copyTo !== null && $copyFrom >= $copyTo - ExactCutPoint::SAME_FRAME) {
-            return Result::logicFailure('The part is shorter than the stretch between its keyframes, so no frame of it is copied');
+        $whole = $plan->isReencodedWhole($from, $to);
+        $headFrames = $plan->headFrames($from, $to);
+        if ($headFrames === null) {
+            return Result::logicFailure('The part holds no keyframe, and how many frames it holds is not known');
         }
         $pieces = [];
         $copy = null;
         $shift = 0.0;
-        // A part that starts after the file's last keyframe is re-encoded to the end, and nothing of
-        // it is copied.
-        if (!$toTheEnd) {
+        if (!$whole) {
             $copy = TempDirectoryNames::besideWaiting($beside, '-copy.ts');
             $written($copy);
-            $copied = $this->run($this->copyCommand($source, $plan, $copyFrom, $copyTo, $copy)->withAll($besides), 'Could not copy the video between the cuts');
+            $copied = $this->run($this->copyCommand($source, $plan, $copyFrom, $end?->tailFrom, $copy)->withAll($besides), 'Could not copy the video between the cuts');
             if ($copied->isFailure()) {
                 return $copied;
             }
@@ -538,10 +708,10 @@ class ExactCutter
                 return $read;
             }
         }
-        if ($start !== null && $start->headFrames > 0) {
+        if ($start !== null && $headFrames > 0) {
             $head = TempDirectoryNames::besideWaiting($beside, '-head.ts');
             $written($head);
-            $encoded = $this->encode($source, $plan, $start->frame, $start->nextKeyframe, $start->headFrames, $start->keyframeBefore, $shift, $head, 'Could not re-encode the video from the cut to the next keyframe');
+            $encoded = $this->encode($source, $plan, $start->frame, $whole && $end !== null ? $end->frame : $start->nextKeyframe, $headFrames, $start->keyframeBefore, $shift, $head, $whole ? 'Could not re-encode the video of a part that holds no keyframe' : 'Could not re-encode the video from the cut to the next keyframe');
             if ($encoded->isFailure()) {
                 return $encoded;
             }
@@ -550,7 +720,7 @@ class ExactCutter
         if ($copy !== null) {
             $pieces[] = $copy;
         }
-        if ($end !== null && $end->tailFrames > 0) {
+        if ($end !== null && $end->tailFrames > 0 && !$whole) {
             $tail = TempDirectoryNames::besideWaiting($beside, '-tail.ts');
             $written($tail);
             $encoded = $this->encode($source, $plan, $end->tailFrom, $end->frame, $end->tailFrames, $end->keyframeBefore, $shift, $tail, 'Could not re-encode the video before the cut');
@@ -566,7 +736,7 @@ class ExactCutter
             return Result::fileSystemFailure('Could not write the list of the video pieces: ' . LogText::path($list))->withCause($saved);
         }
 
-        return Result::successWithArray(['list' => $list, 'pieces' => $pieces, 'early' => min(0.0, $shift)]);
+        return Result::successWithArray(['list' => $list, 'pieces' => $pieces, 'early' => min(0.0, $shift), 'shift' => $shift]);
     }
 
     /**

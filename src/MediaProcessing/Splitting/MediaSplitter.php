@@ -379,7 +379,7 @@ final class MediaSplitter
                 $this->discard($segments);
                 return $restored;
             }
-            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $endInFile - $startInFile), $from === null ? $plan->openingSeconds() : $reencoded[$from], $source->videoStart);
+            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $endInFile - $startInFile), $from === null ? $plan->openingSeconds($to) : $reencoded[$from], $source->videoStart);
         }
 
         return Result::successWithArray($segments, 'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . ' at exact cuts.', LogLevel::Debug);

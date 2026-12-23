@@ -461,16 +461,25 @@ class PartJoiner
                 DurationFormatter::position($expected),
             ), self::EXACT_UNSOUND, $read);
         }
-        // A mark that starts a stretch kept re-encodes the seconds after it, and one that ends a stretch
-        // kept the frames before it that need a frame past it. A mark that re-encoded nothing goes unsaid.
-        $starts = array_map(static fn(array $stretch): string => sprintf('%.3F', round($stretch[0], 3)), $kept);
-        $ends = array_map(static fn(array $stretch): string => sprintf('%.3F', round($stretch[1], 3)), $kept);
-        $each = $plan->openingSeconds() >= 0.05 && ($kept[0][0] ?? 1.0) <= ExactCutPoint::SAME_FRAME ? [self::secondsWords($plan->openingSeconds()) . ' at the start of the file'] : [];
+        // A mark that starts a stretch kept re-encodes the seconds after it, up to the stretch's end where it
+        // holds no keyframe, and one that ends a stretch kept the frames before it that need a frame past
+        // it. A mark that re-encoded nothing goes unsaid.
+        $seconds = array_fill(0, count($plan->points), 0.0);
+        $each = [];
+        foreach ($kept as $stretch) {
+            [$from, $to] = array_map(static fn(float $time): ?int => ($index = array_search(round($time, 3), $marks, true)) === false ? null : $index, $stretch);
+            if ($from !== null) {
+                $seconds[$from] += $plan->headSeconds($from, $to);
+            } elseif ($plan->openingSeconds($to) >= 0.05) {
+                $each[] = self::secondsWords($plan->openingSeconds($to)) . ' at the start of the file';
+            }
+            if ($to !== null) {
+                $seconds[$to] += $plan->tailSeconds($from, $to);
+            }
+        }
         foreach ($plan->points as $position => $point) {
-            $mark = sprintf('%.3F', $marks[$position] ?? 0.0);
-            $seconds = (in_array($mark, $starts, true) ? $point->headSeconds() : 0.0) + (in_array($mark, $ends, true) ? $point->tailSeconds() : 0.0);
-            if ($seconds >= 0.05) {
-                $each[] = sprintf('%s at %s', self::secondsWords($seconds), DurationFormatter::cutTenths($point->frame));
+            if ($seconds[$position] >= 0.05) {
+                $each[] = sprintf('%s at %s', self::secondsWords($seconds[$position]), DurationFormatter::cutTenths($point->frame));
             }
         }
         $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : NameMark::fromStars('*Exact Cuts* re-encoded ') . ListWords::joined($each) . '.', $plan->start, $placed->getValue());

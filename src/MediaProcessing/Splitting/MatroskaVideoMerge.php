@@ -14,6 +14,7 @@ use App\Core\Process\CommandDeadline;
 use App\Core\Process\WindowsLongPath;
 use App\MediaProcessing\MusicTags\Streams;
 use App\Streaming\EbmlReader;
+use App\Streaming\MatroskaBlock;
 use App\Streaming\MatroskaSegment;
 use App\Streaming\MediaFileWindow;
 
@@ -54,8 +55,10 @@ class MatroskaVideoMerge
 
     private const int ID_CODEC_ID = 0x86;
     private const int ID_CODEC_PRIVATE = 0x63A2;
+    private const int ID_CODEC_DELAY = 0x56AA;
 
     private const int VIDEO = 1;
+    private const int AUDIO = 2;
     private const int SUBTITLES = 17;
 
     private const string HEVC = 'V_MPEGH/ISO/HEVC';
@@ -65,6 +68,9 @@ class MatroskaVideoMerge
 
     /** Enough of a cluster for its header, a checksum, and its time. */
     private const int CLUSTER_HEAD_BYTES = 48;
+
+    /** How long the last clusters of a merged file are, in milliseconds, whose place {@see merge()} gives. */
+    private const int END_MS = 5000;
 
     private const string OUT_OF_TIME = 'the time limit has passed';
 
@@ -122,8 +128,11 @@ class MatroskaVideoMerge
      * `$besides` holds clusters neither file has, which are the subtitle lines at the part's cuts, as
      * {@see SubtitleLinesAtCuts::clusters()} gives them, in the order of their times.
      *
+     * The result is the byte the last five seconds of the file start at, which {@see packetsFrom()} reads
+     * them from, because the file has no index to find them by.
+     *
      * @param list<array{time: int, bytes: string}> $besides
-     * @return Result<null>
+     * @return Result<int>
      */
     public function merge(string $tracks, string $video, int $number, string $output, bool $setsFromTheFrames = false, array $besides = []): Result
     {
@@ -145,7 +154,8 @@ class MatroskaVideoMerge
             return Result::fileSystemFailure('Could not create ' . LogText::path($output) . ': ' . PhpErrorMessage::last('no reason was given'))
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $problem = $this->write($first->getValue(), $second->getValue(), $number, $out, $setsFromTheFrames, $besides);
+        $places = [];
+        $problem = $this->write($first->getValue(), $second->getValue(), $number, $out, $setsFromTheFrames, $besides, $places);
         $closed = fclose($out);
         fclose($first->getValue()['handle']);
         fclose($second->getValue()['handle']);
@@ -156,7 +166,65 @@ class MatroskaVideoMerge
             return $problem === self::OUT_OF_TIME ? WorkStops::mark($failure, $this->deadline->nextStop()) : $failure;
         }
 
-        return Result::success('', LogLevel::Debug);
+        return Result::successWithInt($places === [] ? 0 : $places[0][1], '', LogLevel::Debug);
+    }
+
+    /**
+     * The packets of the merged file at `$path` from byte `$at` on, which {@see merge()} gave: the times of
+     * the first video track, those of each audio track, in the order the file lists the tracks, and the
+     * time and the length of each subtitle line, null for one that names none, all in seconds. A sound track
+     * whose encoder writes a lead-in names how long that is, and each of its blocks is stored that much later
+     * than its sound, so that is taken off, as FFprobe does.
+     *
+     * @return Result<array{video: list<float>, audio: list<list<float>>, lines: list<array{float, float|null}>}>
+     */
+    public function packetsFrom(string $path, int $at): Result
+    {
+        $opened = $this->open($path);
+        if ($opened->isFailure()) {
+            return $opened;
+        }
+        $file = $opened->getValue();
+        $types = array_map(static fn(array $entry): int => $entry['type'], $file['entries']);
+        $delays = array_map(static fn(array $entry): float => self::codecDelay($entry['bytes']), $file['entries']);
+        $times = [];
+        $lines = [];
+        for ($cluster = $this->clusterAt($file, max($at, $file['first'])); is_array($cluster); $cluster = $this->clusterAt($file, $cluster['at'] + $cluster['bytes'])) {
+            $bytes = $file['window']->read($cluster['at'], $cluster['bytes']);
+            $header = $bytes === null || strlen($bytes) !== $cluster['bytes'] ? null : EbmlReader::elementHeaderAt($bytes, 0);
+            if ($bytes === null || $header === null) {
+                $cluster = 'the cluster at byte ' . $cluster['at'] . ' came back short';
+                break;
+            }
+            foreach (EbmlReader::childSpans($bytes, $header['length'], strlen($bytes)) as $child) {
+                $block = $child['id'] === MatroskaBlock::ID_SIMPLE_BLOCK ? $child : null;
+                $length = null;
+                foreach ($child['id'] === MatroskaBlock::ID_BLOCK_GROUP ? EbmlReader::childSpans($bytes, $child['start'], $child['start'] + $child['size']) : [] as $field) {
+                    $block = $field['id'] === MatroskaBlock::ID_BLOCK ? $field : $block;
+                    $length = $field['id'] === MatroskaBlock::ID_BLOCK_DURATION ? EbmlReader::unsignedInt(substr($bytes, $field['start'], $field['size'])) / 1000.0 : $length;
+                }
+                $read = $block === null ? null : MatroskaBlock::header(substr($bytes, $block['start'], 8), $block['size']);
+                if ($read === null) {
+                    continue;
+                }
+                $time = ($cluster['time'] + $read['offset']) / 1000.0;
+                if (($types[$read['track']] ?? null) === self::SUBTITLES) {
+                    $lines[] = [$time, $length];
+                } else {
+                    $times[$read['track']][] = $time - ($delays[$read['track']] ?? 0.0);
+                }
+            }
+        }
+        fclose($file['handle']);
+        if (is_string($cluster)) {
+            return self::unread($path, $cluster);
+        }
+
+        return Result::successWithArray([
+            'video' => $times[array_key_first(array_filter($types, static fn(int $type): bool => $type === self::VIDEO)) ?? 0] ?? [],
+            'audio' => array_map(static fn(int $number): array => $times[$number] ?? [], array_keys(array_filter($types, static fn(int $type): bool => $type === self::AUDIO))),
+            'lines' => $lines,
+        ], '', LogLevel::Debug);
     }
 
     /**
@@ -164,9 +232,11 @@ class MatroskaVideoMerge
      * @param array{handle: resource, window: MediaFileWindow, path: string, segment: int, end: int, first: int, head: list<array{id: int, at: int, bytes: int}>, entries: array<int, array{type: int, bytes: string}>} $video
      * @param resource $out
      * @param list<array{time: int, bytes: string}> $besides
+     * @param list<array{int, int}> $places The time and the byte of each of the last clusters written.
+     * @param-out list<array{int, int}> $places
      * @return ?string why it could not be written, or null
      */
-    private function write(array $tracks, array $video, int $number, $out, bool $setsFromTheFrames, array $besides): ?string
+    private function write(array $tracks, array $video, int $number, $out, bool $setsFromTheFrames, array $besides, array &$places): ?string
     {
         if (!isset($tracks['entries'][$number], $video['entries'][$number])) {
             return sprintf('the files do not both hold track %d', $number);
@@ -199,7 +269,7 @@ class MatroskaVideoMerge
                 return self::reason();
             }
         }
-        $problem = $this->clusters($tracks, $video, $out, $besides);
+        $problem = $this->clusters($tracks, $video, $out, $besides, $places);
         if ($problem !== null) {
             return $problem;
         }
@@ -219,8 +289,10 @@ class MatroskaVideoMerge
      * @param array{handle: resource, window: MediaFileWindow, path: string, segment: int, end: int, first: int, head: list<array{id: int, at: int, bytes: int}>, entries: array<int, array{type: int, bytes: string}>} $video
      * @param resource $out
      * @param list<array{time: int, bytes: string}> $besides
+     * @param list<array{int, int}> $places
+     * @param-out list<array{int, int}> $places
      */
-    private function clusters(array $tracks, array $video, $out, array $besides): ?string
+    private function clusters(array $tracks, array $video, $out, array $besides, array &$places): ?string
     {
         $sound = $this->clusterAt($tracks, $tracks['first']);
         $picture = $this->clusterAt($video, $video['first']);
@@ -238,6 +310,10 @@ class MatroskaVideoMerge
             $takesPicture = is_array($picture) && (!is_array($sound) || $picture['time'] <= $sound['time']);
             $file = $takesPicture ? $video : $tracks;
             $cluster = $takesPicture ? $picture : $sound;
+            $places[] = [$time, (int) ftell($out)];
+            while ($places[0][0] < $time - self::END_MS) {
+                array_shift($places);
+            }
             if (!is_array($cluster) || !Streams::copy($file['handle'], $out, $cluster['at'], $cluster['bytes'])) {
                 return self::reason();
             }
@@ -364,6 +440,15 @@ class MatroskaVideoMerge
         }
 
         return $entries;
+    }
+
+    /** How much later than its sound a track with the entry `$entry` stores its blocks, in seconds. */
+    private static function codecDelay(string $entry): float
+    {
+        $header = EbmlReader::elementHeaderAt($entry, 0);
+        $delay = array_find(iterator_to_array(EbmlReader::children(substr($entry, $header['length'] ?? 0)), false), static fn(array $field): bool => $field['id'] === self::ID_CODEC_DELAY);
+
+        return $delay === null ? 0.0 : EbmlReader::unsignedInt($delay['data']) / 1_000_000_000;
     }
 
     /** The entry of an H.265 track without the parameter sets its settings list, and any other entry as it is. */

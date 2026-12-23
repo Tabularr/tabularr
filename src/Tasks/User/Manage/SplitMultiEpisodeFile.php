@@ -415,9 +415,11 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             return sprintf(self::EXACT_FAILED, NameMark::of(ExactCutsOption::LABEL));
         }
         // A cut on a keyframe whose part before it needs no frame past it re-encodes nothing and goes unsaid.
-        $each = $exact->openingSeconds() >= 0.05 ? [self::reencodedWords($exact->openingSeconds()) . ' at the start of the file'] : [];
+        $opening = $exact->openingSeconds($exact->points === [] ? null : 0);
+        $each = $opening >= 0.05 ? [self::reencodedWords($opening) . ' at the start of the file'] : [];
+        $reencoded = $exact->reencodedSeconds();
         foreach ($exact->points as $position => $point) {
-            $seconds = $exact->reencodedSeconds()[$position] ?? 0.0;
+            $seconds = $reencoded[$position] ?? 0.0;
             if ($seconds >= 0.05) {
                 $each[] = sprintf('%s at %s', self::reencodedWords($seconds), DurationFormatter::cutTenths($point->frame));
             }
