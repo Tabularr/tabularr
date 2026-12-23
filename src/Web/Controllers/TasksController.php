@@ -88,7 +88,7 @@ class TasksController
     {
         $mercureUrl = $this->mercureSettings->subscribeUrl([MercureTopics::tasks(), MercureTopics::mem()]);
 
-        $definitions = $this->taskDefinitionPresenter->presentSummaries($this->taskRegistry->all());
+        $definitions = $this->taskDefinitionPresenter->pageSummaries($this->taskRegistry);
 
         $body = $this->viewRenderer->render('pages/tasks/dashboard.php', [
             'mercureUrl'      => $mercureUrl,

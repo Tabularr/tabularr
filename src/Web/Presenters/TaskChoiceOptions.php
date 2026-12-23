@@ -25,7 +25,7 @@ final class TaskChoiceOptions
         'audio'       => 'Add, extract, remove, and repair the audio tracks in video files, and mark what they are.',
         'check'       => 'List video files that fail to decode, subtitles tagged with the wrong language, and files whose bytes changed since their checksums were recorded.',
         'connections' => 'Tag titles, set their audio languages, and add lost titles back in your media managers, or ask your connections to rescan them.',
-        'convert'     => 'Remux files, change their container, or pull their video into a file of its own.',
+        'convert'     => 'Remux files, change their container, convert or remove their Dolby Vision, or pull their video into a file of its own.',
         'edit'        => 'Reorder, remove, and retag the tracks inside video files.',
         'export'      => 'Save the media table as a CSV file.',
         'find'        => 'List files and seasons that match a condition, such as a high bitrate or mixed resolutions.',
@@ -47,7 +47,7 @@ final class TaskChoiceOptions
     public const array SCHEDULE_LINES = [
         ...self::LINES,
         'audio'       => 'Add, remove, and repair the audio tracks in video files, and mark what they are.',
-        'convert'     => 'Change the container of video files to MKV or MP4.',
+        'convert'     => 'Change the container of video files to MKV or MP4, and convert or remove their Dolby Vision.',
         'connections' => 'Tag titles and set their audio languages in your media managers, and ask your connections to rescan them.',
         'manage'      => 'Move episodes into season folders, and remove empty folders.',
     ];

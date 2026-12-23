@@ -118,6 +118,26 @@ for (const {slug, route, label} of pages) {
         // still scroll Save off the screen.
         await expectStickyActionBar(page);
 
+        // The description's words end clear of the first section, also where they take two lines, or
+        // the two read as one text.
+        const room = await page.evaluate(() => {
+            const description = document.querySelector('.settings-header-sub');
+            const main = document.querySelector('.settings-page-main');
+            if (!description || !main) {
+                return null;
+            }
+            const words = document.createRange();
+            words.selectNodeContents(description);
+            const below = [...main.querySelectorAll('*')]
+                .filter((element) => element.children.length === 0)
+                .map((element) => element.getBoundingClientRect())
+                .filter((box) => box.width > 3 && box.height > 3);
+            return Math.min(...below.map((box) => box.top)) - Math.max(...[...words.getClientRects()].map((box) => box.bottom));
+        });
+        if (room !== null) {
+            expect(room, 'the room between the description and the first section').toBeGreaterThanOrEqual(16);
+        }
+
         // A page such as Connections draws each service's logo, which must have loaded.
         await imagesLoaded(page.locator("body"));
         await expect(page, `settings page "${label}" (${route})`)

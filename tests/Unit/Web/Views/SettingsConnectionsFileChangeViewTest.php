@@ -211,6 +211,15 @@ final class SettingsConnectionsFileChangeViewTest extends TestCase
         return $decoded;
     }
 
+    /** Tabularr asks Plex for no metadata refresh of a library, so the permission names none. */
+    public function testTheLibraryAgentPermissionSaysOnlyThatTheAgentChanges(): void
+    {
+        self::assertSame(
+            'Lets Add to Plex, in Settings → Metadata, give the libraries you check another agent.',
+            str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags(ConnectionChangeHelp::sentenceHtml(ConnectionChange::LibraryAgents)), ENT_QUOTES, 'UTF-8')),
+        );
+    }
+
     private function renderPage(): string
     {
         return $this->renderer()->render('pages/settings/connections.php', [

@@ -56,6 +56,9 @@ class VersionedCache
     /** @var array<string,array{version:int,storedAt:float,data:mixed}> */
     private array $entries = [];
 
+    /** @var array<string,array{stamp:string,data:mixed}> One entry per key of {@see getWhileUnchanged()}. */
+    private array $stampedEntries = [];
+
     /** Whether the version memo has been loaded this request, successfully or degraded. */
     private bool $memoLoaded = false;
 
@@ -124,6 +127,43 @@ class VersionedCache
     }
 
     /**
+     * Returns cached data that several namespaces and something outside them shape, running
+     * `$loader` again once any of those namespaces was bumped or `$state` changed.
+     *
+     * `$state` says what no bump announces, such as which tools the disk holds, so it has to be
+     * cheap to work out at every read. One entry is held per key, and a changed one takes its
+     * place, so a state that keeps changing never fills the memory. A namespace with a TTL is not
+     * for this method, because an entry here goes stale by a change and never by age.
+     *
+     * @template T
+     * @param non-empty-list<string> $namespaces
+     * @param callable(): T $loader
+     * @return T
+     * @phpstan-impure
+     */
+    public function getWhileUnchanged(array $namespaces, string $key, string $state, callable $loader): mixed
+    {
+        $this->ensureMemoLoaded();
+
+        $stamp = $state;
+        foreach ($namespaces as $namespace) {
+            $stamp .= "\n" . $namespace . '=' . ($this->versionMemo[$namespace] ?? 0);
+        }
+
+        $entry = $this->stampedEntries[$key] ?? null;
+        if ($entry !== null && $entry['stamp'] === $stamp) {
+            /** @var T */
+            return $entry['data'];
+        }
+
+        $data = $loader();
+        $this->stampedEntries[$key] = ['stamp' => $stamp, 'data' => $data];
+        $this->logger->debug("Stored '{$key}' in local cache.", LogCategory::forClass(self::class));
+
+        return $data;
+    }
+
+    /**
      * Whether an entry stored at `$storedAt` has outlived its namespace's TTL. A namespace
      * for which {@see CacheNamespace::ttlSeconds()} returns null never ages out.
      */
@@ -178,8 +218,9 @@ class VersionedCache
 
         $epoch = $this->databaseEpoch->current();
         if ($this->entriesEpoch !== null && $epoch !== $this->entriesEpoch) {
-            $purged = count($this->entries);
+            $purged = count($this->entries) + count($this->stampedEntries);
             $this->entries = [];
+            $this->stampedEntries = [];
             $this->logger->debug(
                 'The database was replaced by a restore; dropped all '
                 . $purged . ' cached entries.',
