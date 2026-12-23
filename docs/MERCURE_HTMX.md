@@ -580,6 +580,7 @@ mercure {
         path "<data root>/runtime/mercure-history.db"
         size 1000
     }
+    drain_timeout 200ms
     subscriptions
 }
 ```
@@ -616,6 +617,12 @@ this example to the directives of `Caddyfile.template`.
   account, the data root's earlier Caddyfile was the app's own with no history file named, and
   the file is a Bolt history of the app's topics. The installer runs as another account, so it
   leaves `runtime/earlier-hub-history.txt` for the next start to act on.
+- `drain_timeout` ends every subscription within 200 ms once the server stops, each at a moment
+  of its own, and the page connects to the next server. The hub alone ends one only at its write
+  deadline, so without the line a stop with a page open waited for the whole `grace_period` and
+  the hub then logged errors about the subscribers it cut. A reload of the Caddyfile drains none.
+  [PROCESS_LIFECYCLE.md](PROCESS_LIFECYCLE.md#an-open-browser-tab-and-the-stop-budget) has the
+  measurement.
 - A history must never reach the hub large. Bolt without a `size` keeps every update for as
   long as the server runs, and Bolt never shrinks a file. Mercure 1.1.6 trims a history past
   its `size` in one write that holds the hub's lock, so every publish and presence query waits
