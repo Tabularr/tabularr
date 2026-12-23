@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- **Media Table — Edit Tracks says where a codec it shows can be wrong.** A fast MediaInfo read can
+- **MediaInfo — Edit Tracks says where a codec it shows can be wrong.** A fast MediaInfo read can
   show DTS for a DTS-HD Master Audio track, so a file whose tracks can be wrong in this way says so
   above them. Read Detailed MediaInfo beside the notice reads it for every file in the list that
   waits for it, and changes only the codecs and details of those tracks, so your edits stay.
