@@ -114,7 +114,7 @@ final class SettingsConnectionsFileChangeViewTest extends TestCase
         self::assertStringContainsString('<span><span data-connection-type-label></span> Permissions</span>', $html, 'The heading names permissions, not changes.');
         self::assertStringContainsString('Tabularr changes nothing in <span data-connection-type-label></span> until you allow it here.', $html);
 
-        self::assertSame(['emby' => ['watch_history', 'episode_orders', 'metadata_locks'], 'jellyfin' => ['watch_history', 'episode_orders', 'metadata_locks'], 'plex' => ['watch_history', 'episode_orders', 'library_agents', 'metadata_locks'], 'radarr' => ['file_qualities'], 'sonarr' => ['file_qualities']], $this->dialogData($html)['changes'] ?? null);
+        self::assertSame(['emby' => ['watch_history', 'episode_orders', 'metadata_locks'], 'jellyfin' => ['watch_history', 'episode_orders', 'metadata_locks'], 'plex' => ['watch_history', 'episode_orders', 'library_agents', 'metadata_locks'], 'radarr' => ['file_qualities', 'release_profiles'], 'sonarr' => ['file_qualities', 'release_profiles']], $this->dialogData($html)['changes'] ?? null);
         foreach (ConnectionChange::cases() as $change) {
             $id = 'connection-change-' . $change->value;
             self::assertStringContainsString('<div class="field modal-form-row modal-form-row--check modal-form-row--switch" data-connection-change="' . $change->value . '" hidden>', $html);

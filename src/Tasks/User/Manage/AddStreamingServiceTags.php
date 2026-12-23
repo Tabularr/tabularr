@@ -27,7 +27,7 @@ use App\Tasks\Execution\TaskOptionRequirements;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     changesConnectedApps : true,
-    description  : 'The streaming service in each filename becomes a tag on its series or movie in Sonarr or Radarr.',
+    description  : 'The streaming service in each filename becomes a tag on its series or movie in Sonarr or Radarr. The tag alone locks nothing, and Add Locking Tags locks a title.',
     icon         : 'fa-tower-broadcast',
     category     : 'connections',
     defaults     : [

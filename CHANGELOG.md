@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Tasks — Add Locking Tags keeps a series or movie to one release group, streaming service, or word.**
+  It adds a tag such as `lock-mark` to the title in Sonarr or Radarr, and the release profile that
+  requires MARK of every title with that tag, so later downloads come from the group most of its files
+  have. A title you locked with a release profile of your own keeps that lock, and Tabularr never
+  changes a profile you made. Each Sonarr and Radarr connection has a permission for it, *Allow Adding
+  Release Profiles*, which is off until you turn it on. Add Release Group Tags and Add Streaming Service
+  Tags still only tag.
+
 ### Changed
 
 - **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
@@ -17,6 +27,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Add Release Group Tags knows its own tag of a group with a dot in its name.** Sonarr and
+  Radarr hold the group `E.N.D` as the tag `-e-n-d`, which the task did not recognize, so it tried to add
+  the tag again on every run and could give the title a second group's tag.
 - **Processing — A power cut in the middle of an edit of an MKV is undone.** Edit Tracks and the
   other tasks that change an MKV where it stands could leave it with no tracks when the power went,
   or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file

@@ -26,6 +26,8 @@ final class ConnectionChangeHelp
                 . ' lock and unlock titles and summaries. Neither writes any text.',
             ConnectionChange::FileQualities => 'Lets ' . OptionName::html('Rename from MediaInfo') . ' give each file it renames the quality its new name carries, such as SDTV,'
                 . ' so a rename in Sonarr or Radarr does not put the old quality back in the name. A dry run lists the quality it would give without this permission.',
+            ConnectionChange::ReleaseProfiles => 'Lets ' . OptionName::html('Add Locking Tags') . ' add the release profile that locks titles to a release group, a streaming service, or a word.'
+                . ' It never changes or deletes a release profile you made. A dry run lists the profiles it would add without this permission.',
         };
     }
 }

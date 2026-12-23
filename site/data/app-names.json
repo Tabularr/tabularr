@@ -1889,7 +1889,7 @@
         },
         "5184af5c": {
             "label": "Add Release Group Tags",
-            "description": "The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. A tag locks nothing by itself until a release profile in Sonarr or Radarr requires the group for that tag.",
+            "description": "The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. The tag alone locks nothing, and Add Locking Tags locks a title.",
             "icon": "fa-tag"
         },
         "54415b89": {
@@ -2087,6 +2087,11 @@
             "description": "TVDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TVDB connection is enabled.",
             "icon": "fa-tv"
         },
+        "9c14f09e": {
+            "label": "Add Locking Tags",
+            "description": "Sonarr or Radarr downloads each series or movie only from one release group or one streaming service, or only with a word you choose. Tabularr adds the tag and the release profile for it.",
+            "icon": "fa-lock"
+        },
         "a0c5135a": {
             "label": "Add AC3 Track from DTS or TrueHD",
             "description": "An AC3 track made from the main DTS or TrueHD track is added beside it, because many TVs and soundbars cannot pass DTS or TrueHD to the speakers. MKV, MP4, M4V, and MOV files keep their container.",
@@ -2149,7 +2154,7 @@
         },
         "ae01d58d": {
             "label": "Add Streaming Service Tags",
-            "description": "The streaming service in each filename becomes a tag on its series or movie in Sonarr or Radarr.",
+            "description": "The streaming service in each filename becomes a tag on its series or movie in Sonarr or Radarr. The tag alone locks nothing, and Add Locking Tags locks a title.",
             "icon": "fa-tower-broadcast"
         },
         "afd4e3e8": {

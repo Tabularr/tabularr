@@ -32,6 +32,9 @@ enum MetadataChangeKind: string
     /** A tag was removed from the file's title, during duplicate deduplication. */
     case MediaManagerTagRemoved = 'media_manager_tag_removed';
 
+    /** A release profile was added to the media manager of the file's title. */
+    case ReleaseProfileAdded = 'release_profile_added';
+
     /** A Servarr field on the file record was updated: language, quality or monitored. */
     case MediaManagerFieldUpdated = 'media_manager_field_updated';
 
@@ -64,6 +67,7 @@ enum MetadataChangeKind: string
         return match ($this) {
             self::MediaManagerTagAdded      => 'Media manager tag added',
             self::MediaManagerTagRemoved    => 'Media manager tag removed',
+            self::ReleaseProfileAdded       => 'Release profile added',
             self::MediaManagerFieldUpdated  => 'Media manager field updated',
             self::SidecarWritten       => 'Sidecar written',
             self::MediaManagerTitlePathUpdated => 'Media manager title path updated',
