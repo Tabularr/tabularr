@@ -25,7 +25,7 @@ final class DvdFiles
     public static function subtitle(int $substream, ?int $at, string $data): string
     {
         $time = $at === null ? '' : pack('C5', 0x21 | (($at >> 29) & 0x0E), ($at >> 22) & 0xFF, (($at >> 14) & 0xFE) | 1, ($at >> 7) & 0xFF, (($at << 1) & 0xFE) | 1);
-        $body = "\x81" . ($at === null ? "\0" : "\x80") . chr(strlen($time)) . $time . chr($substream) . $data;
+        $body = "\x81" . ($at === null ? "\0" : "\x80") . pack('C', strlen($time)) . $time . pack('C', $substream) . $data;
 
         return str_pad(self::packHeader() . "\0\0\1\xBD" . pack('n', strlen($body)) . $body, 2048, "\0");
     }
@@ -50,7 +50,7 @@ final class DvdFiles
     {
         $header = str_pad('DVDVIDEO-VTS', 2048, "\0");
         $header = substr_replace($header, pack('N', 1), 0xCC, 4);
-        $header[0x200] = chr($video);
+        $header = substr_replace($header, pack('C', $video), 0x200, 1);
         $header = substr_replace($header, pack('n', count($languages)), 0x254, 2);
         foreach ($languages as $i => $language) {
             $header = substr_replace($header, "\x01\0" . str_pad($language, 2, "\0") . "\0\0", 0x256 + 6 * $i, 6);
@@ -60,7 +60,7 @@ final class DvdFiles
         $offset = 8 + 8 * count($chains);
         foreach ($chains as $chain) {
             $table .= pack('NN', 0x81000000, $offset + strlen($bodies));
-            $body = str_pad("\0\0\1" . chr(count($chain['cells'])), 0xEC, "\0");
+            $body = str_pad("\0\0\1" . pack('C', count($chain['cells'])), 0xEC, "\0");
             foreach ($chain['streams'] as $subtitle => $numbers) {
                 $body = substr_replace($body, pack('C4', 0x80 | $numbers[0], $numbers[1], $numbers[2], $numbers[3]), 0x1C + 4 * $subtitle, 4);
             }

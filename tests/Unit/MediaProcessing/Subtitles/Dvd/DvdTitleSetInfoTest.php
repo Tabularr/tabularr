@@ -95,7 +95,7 @@ final class DvdTitleSetInfoTest extends TestCase
     {
         $ifo = DvdFiles::ifo(['en', 'fr'], [['streams' => [[0, 0, 0, 0], [0, 1, 1, 0]], 'cells' => [[0, 50], [51, 99]]]], [0, 34, 81]);
         for ($length = 0; $length < strlen($ifo); $length += 7) {
-            self::readWhole(substr($ifo, 0, $length));
+            self::assertLessThanOrEqual(33, self::readWhole(substr($ifo, 0, $length)));
         }
         mt_srand(967);
         for ($round = 0; $round < 2000; $round++) {
@@ -104,9 +104,8 @@ final class DvdTitleSetInfoTest extends TestCase
                 // Half the damages fall where the file's offsets and counts are.
                 $bytes[$i % 2 === 0 ? mt_rand(0, strlen($ifo) - 1) : [0xCC, 0xE4, 2048, 2056, 2064, 0x254][mt_rand(0, 5)] + mt_rand(0, 3)] = chr(mt_rand(0, 255));
             }
-            self::readWhole($bytes);
+            self::assertLessThanOrEqual(33, self::readWhole($bytes));
         }
-        self::addToAssertionCount(1);
     }
 
     /** A file whose thousands of chains each name 255 cells is left once it asks for more cells than any disc holds. */
@@ -124,14 +123,18 @@ final class DvdTitleSetInfoTest extends TestCase
         self::assertSame([], $info->subtitlesOf(0, PHP_INT_MAX));
     }
 
-    private static function readWhole(string $bytes): void
+    /** Reads the subtitles and the map, and counts what came out, at most the 32 subtitles a title set can hold and the unit asked for. */
+    private static function readWhole(string $bytes): int
     {
         $info = DvdTitleSetInfo::of($bytes);
-        $info?->subtitlesOf(0, 99);
-        $info?->hasUnitAt(34);
+
+        return $info === null ? 0 : count($info->subtitlesOf(0, 99)) + ($info->hasUnitAt(34) ? 1 : 0);
     }
 
-    /** @param list<array{palette?: list<array{int, int, int}>, streams: array<int, list<int>>, cells: list<array{int, int}>}> $chains */
+    /**
+     * @param list<string> $languages
+     * @param list<array{palette?: list<array{int, int, int}>, streams: array<int, list<int>>, cells: list<array{int, int}>}> $chains
+     */
     private static function info(array $languages, array $chains, int $video = 0x5E): DvdTitleSetInfo
     {
         $info = DvdTitleSetInfo::of(DvdFiles::ifo($languages, $chains, [0], $video));
