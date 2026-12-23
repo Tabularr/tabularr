@@ -1016,7 +1016,9 @@ metadata provider's address, the tray's poll, an open page's live-update token r
 release probe itself, because machine polling would keep every worker active for ever. A
 pass where no worker answered stands the fanout down for
 `SettingsRegistry::IDLE_RELEASE_UNREACHABLE_BACKOFF_SECONDS`, because the tick is shared with
-the scheduler and a tier that is down holds no cache.
+the scheduler and a tier that is down holds no cache. The first pass of a background runner logs
+that at debug, because the runner starts beside the web server and asks it before it listens. A
+server that is still silent at the next pass is down, and that pass writes a warning.
 
 The probe authenticates with a token the app mints for itself through
 `SystemApiTokenProvider`, scoped to `system:memory` alone. The scope is internal, so it never
