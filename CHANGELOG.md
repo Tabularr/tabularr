@@ -26,6 +26,70 @@ All notable changes to this project are documented here. The format follows
 - **Connections — Allow Changing Library Agents says only what it does.** The text under the permission
   of a Plex connection said that Add to Plex refreshes the libraries you check. Add to Plex gives them
   another agent and asks Plex for no metadata refresh.
+### Fixed
+
+- **Library — Every track of an album in one file is credited with its artists after a library scan.** An
+  album ripped to one file with a cue sheet holds all of its tracks, and a library scan gave the
+  performer, the composer, and the other credits in the file's tags to its first track alone. The next
+  scan that reads the file credits each of them.
+- **UI — An episode found in the search opens on its video.** An episode whose subtitle Tabularr
+  found before its video, such as one whose video was replaced by a better one, opened on the subtitle,
+  and an episode in two parts could open on part 2. An episode that has only a subtitle in the library
+  now reads as not in the library.
+- **UI — A subtitle alone no longer counts as an episode in a title's panel.** The panel of a
+  series counted an episode whose only file is a subtitle, while the panel of one of its files did not.
+- **Performance — The Extension filter lists its values about five times as fast on a large library.**
+  On a library of 690,000 files the list took 210 ms to read and now takes 44 ms. It offers the
+  extensions of the files in your library, and no longer one that only removed files had.
+- **Performance — The Media Table shows a new sort by an episode field of a media server about half a
+  second sooner.** In the Flat view, the first rows of such a sort, such as by the episode title in
+  Plex, waited until every episode of every media server had been read. On a library of 690,000 files with
+  four servers that took up to 0.6 seconds.
+- **Performance — A library scan looks up merged and moved titles without reading every title.** Each
+  title that lost all of its files cost a scan 10 ms on a library of 70,000 titles, and now costs a
+  tenth of a millisecond.
+- **Connections — A Get Recent Changes from Metadata Providers run that ends early keeps the series
+  it found.** After a day TMDB listed too many changes, the run asks each series whether it changed.
+  It fetched the changed ones only once it had asked them all, so a run that you stopped, that TMDB
+  limited, or that reached its time limit fetched none of them. It now fetches the changed series of
+  every 300 it asks before it asks the next, and fetches what it already knows has changed before it
+  asks the first. The next run does not ask again about the series it fetched.
+- **Diagnostics — Monitor for Changes no longer writes a warning for each new folder on Arch Linux.**
+  `inotifywait` 4.26, which Arch Linux ships, says each folder it starts to watch, and each one
+  became a warning on the Events page, the folders a task works in included. They are now in the log
+  at the debug level alone. A new folder that `inotifywait` cannot watch is still a warning.
+- **Diagnostics — A start of Tabularr no longer writes warnings about its own web server.** The
+  background runner starts beside the web server and asks it to give memory back before the server
+  listens, so the Events page of any install could get three warnings at a start. A web server that
+  is still silent five minutes later is a warning, as before.
+- **UI — Live updates work right after a start.** Several live updates sent in the moment before the
+  web server listens could stop all of them for 30 seconds, with a warning on the Events page.
+- **Tasks — Exact Cuts keeps every picture after a cut.** In an MP4, M4V, or MOV of 23.976, 24,
+  29.97, 30, or 59.94 frames a second, a part could lack the pictures from its cut to the next
+  keyframe, up to several seconds, or show broken ones, while the row said that they were
+  re-encoded. Every part now starts on the picture at its cut, and Tabularr reads the start of each
+  part before it keeps it. Reject the parts that wait in Staged Files from an earlier version, and
+  split those files again.
+- **Tasks — Exact Cuts splits H.265 recordings in TS and M2TS files with a whole picture.** In the
+  parts of such a file the picture broke after the re-encoded seconds and stayed broken.
+- **Tasks — A recording from a television tuner is split whole wherever its clock stands.** The clock
+  of a TS file starts again at zero after 26.5 hours. In a recording that crossed that moment in its
+  first minute, the first part of an exact split could lose most of its sound and run too fast.
+- **Tasks — A VOB or MPG file with H.264 video is split into parts that play.** Exact Cuts wrote parts
+  whose picture could not be read. Such a file is now cut on keyframes, and its row says why, as it
+  does for an AVI or a WMV file.
+- **Tasks — A file replaced while it is split stays in the library.** When Sonarr or another app put a
+  better release in place while Split Multi-Episode Files cut the old one, the new file went to the
+  trash. It now stays, the parts of the old one are deleted, and the row says that the file changed.
+- **Tasks — A full disk no longer leaves a split with a part that cannot play.** A part that was half
+  written, or whose tracks were lost while their languages were set, could be kept while the
+  original went to the trash.
+- **Tasks — Join Video Parts places subtitles and chapters in parts whose times start hours in.** When
+  part 1 was an MKV whose own times start hours from zero, the subtitle files and chapters of part 2
+  were placed that many hours late.
+- **Tasks — A join or a conversion to MKV that lost the video waits for a look.** mkvmerge says nothing
+  of a track it cannot read, and Tabularr named only a missing audio or subtitle track. The row now
+  says "mkvmerge left out 1 video track", and the file waits in Staged Files.
 
 ## [0.3.0-beta] - 2026-12-22
 

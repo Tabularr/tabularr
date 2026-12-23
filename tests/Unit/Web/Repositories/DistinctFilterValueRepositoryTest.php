@@ -118,6 +118,20 @@ final class DistinctFilterValueRepositoryTest extends TestCase
         self::assertTrue($capped->getValue()['over_limit']);
     }
 
+    /** The Extension list offers what the library's live files have, and never what a deleted file alone had. */
+    public function testExtensionsAreThoseOfTheLiveFiles(): void
+    {
+        $db = $this->createInMemoryDb();
+        $db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, file_extension TEXT, deleted_at TEXT)');
+        $db->exec('CREATE INDEX idx_media_files_sort_file_extension ON media_files(file_extension COLLATE NOCASE, id DESC) WHERE deleted_at IS NULL');
+        $db->exec("INSERT INTO media_files (file_extension, deleted_at) VALUES ('mkv', NULL), ('mkv', NULL), ('srt', NULL), ('', NULL), (NULL, NULL), ('avi', '2026-11-01 00:00:00')");
+        $repo = $this->makeRepo($db);
+
+        self::assertSame(['mkv', 'srt'], $repo->fetchDistinctFilterValues('file', 'file_extension')->getValue()['values']);
+        self::assertSame(['srt'], $repo->fetchDistinctFilterValues('file', 'file_extension', 100, 'R')->getValue()['values']);
+        self::assertSame([], $repo->fetchDistinctFilterValues('file', 'file_extension', 100, 'av')->getValue()['values']);
+    }
+
     public function testDistinctFilterValuesSortWholeNumbersByValue(): void
     {
         $db = $this->createInMemoryDb();

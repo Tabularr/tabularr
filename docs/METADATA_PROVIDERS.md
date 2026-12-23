@@ -363,8 +363,12 @@ titles in the reference library on 2026-11-17.
   window starts at the first such day left and ends at the last such day within 14 days of it, and
   a series found changed, or whose answer failed, is asked no more. Both kinds of series fetch
   their episode orders again too, because the days then count as read and no later refresh asks
-  about them. A pass that ends between two windows, at a Stop or a rate limit, leaves the days
-  unread, and the next refresh asks again from the first window. A title's list counts its end
+  about them. The series each chunk of `METADATA_PROVIDER_TITLE_CHUNK`, 300, asks found are fetched
+  before the next chunk is asked, and the titles the day lists named and the movies are fetched
+  before the first ask, because a pass that ends while it asks, at a Stop, a rate limit, or a time
+  limit, keeps only what it wrote. Such a pass leaves the days unread, and the next refresh asks
+  from the first window again about every series but the ones fetched since the days ended. The
+  answer that a series did not change is not kept, so those series are asked again. A title's list counts its end
   date out, unlike a day's list, so a window is asked to the day after its last day: on 2026-12-22
   four movies TMDB's list of 2026-12-21 named answered no change with that day as both ends, and
   their changes of that day from 2026-12-21 to 2026-12-22. TMDB takes 14 days, end counted out, and
@@ -378,6 +382,7 @@ titles in the reference library on 2026-11-17.
   title of that kind fetched before the last of them ended, and no title of the other kind. The run's line
   leads with what it does and its count, "Checking 0 of 43 series for Dec 20, 2026", or "Checking
   0 of 43 series for Dec 13, 2026 to Dec 21, 2026" over several days,
+  or "Fetching 300 of 1,200 titles that changed" for the titles it fetches before the first ask,
   because the Task Dashboard's row shows two lines of it, and the task log keeps one warning that
   says why, with the day's pages and the titles it asks, the day named in one form. The line that
   reads a day's list, the line that says the run checks titles, and the line that says it fetches

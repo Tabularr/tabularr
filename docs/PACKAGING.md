@@ -2084,7 +2084,12 @@ Mac, against the checkout, in place of the run `build-app.sh` makes there.
   a Fedora 43 container pinned by digest: `mkfs.hfsplus` makes an HFS+ volume named Tabularr,
   Mozilla's libdmg-hfsplus, pinned by commit and SHA-256, adds the folder to it keeping each file's
   mode and adds the link to `/Applications`, and its `dmg build` writes the compressed UDIF image, as
-  Mozilla makes Firefox's disk image on Linux.
+  Mozilla makes Firefox's disk image on Linux. The script asks it for zlib, which `hdiutil` packs
+  with too, because `tools/prepare-release.php` reads the app's build, commit, and server tarball
+  out of the image, and the PHP that runs it unpacks zlib without a further extension. Left to
+  itself, `dmg build` packs with bzip2, and the tool then refuses the image as "holds an app of no
+  known build". The image of 0.3.0-beta's app was 210.9 MB with zlib and 197.8 MB with bzip2, and
+  the one `hdiutil` made was 225.0 MB.
 
 A `.dmg` downloaded in a browser carries the quarantine flag. A released image is notarized, so
 its first open asks only whether to open an app downloaded from the internet, with an Open button.

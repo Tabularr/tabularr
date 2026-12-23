@@ -379,11 +379,11 @@ class MediaLocationMoveRepository
                  SELECT id, title_path, merged_into_id FROM media_titles
                   WHERE title_path >= :lo AND title_path < :hi AND merged_into_id IS NOT NULL
                  UNION
-                 SELECT s.id, s.path, t.merged_into_id FROM standing s JOIN media_titles t ON t.id = s.into_id
+                 SELECT s.id, s.path, t.merged_into_id FROM standing s CROSS JOIN media_titles t ON t.id = s.into_id
                   WHERE t.merged_into_id IS NOT NULL
              )
              SELECT s.id, s.path, kept.title_path AS kept_path
-               FROM standing s JOIN media_titles kept ON kept.id = s.into_id
+               FROM standing s CROSS JOIN media_titles kept ON kept.id = s.into_id
               WHERE kept.merged_into_id IS NULL
               ORDER BY s.id',
             [':prefix' => [$prefix, SQLITE3_TEXT], ':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT]],
@@ -482,15 +482,17 @@ class MediaLocationMoveRepository
         if ($folders === [] || $json === null) {
             return Result::successWithArray([], 'No folder was asked about.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
+        // The CROSS JOINs start from the few folders asked about. A plain JOIN let SQLite read every
+        // title and look each up among those folders, on every library scan.
         $rows = $this->runner->fetchAll(
             'WITH RECURSIVE standing(path, into_id) AS (
                  SELECT title_path, merged_into_id FROM media_titles
                   WHERE title_path IN (SELECT value FROM json_each(:folders)) AND merged_into_id IS NOT NULL
                  UNION
-                 SELECT s.path, t.merged_into_id FROM standing s JOIN media_titles t ON t.id = s.into_id
+                 SELECT s.path, t.merged_into_id FROM standing s CROSS JOIN media_titles t ON t.id = s.into_id
                   WHERE t.merged_into_id IS NOT NULL
              )
-             SELECT s.path, kept.id FROM standing s JOIN media_titles kept ON kept.id = s.into_id
+             SELECT s.path, kept.id FROM standing s CROSS JOIN media_titles kept ON kept.id = s.into_id
               WHERE kept.merged_into_id IS NULL',
             [':folders' => [$json, SQLITE3_TEXT]],
             'keptTitlesOfMergedAt',

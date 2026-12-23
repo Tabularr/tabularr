@@ -253,7 +253,10 @@ class TitleMergeRepository
     /**
      * The titles of a title's kind that share its TheTVDB, TMDB, or MusicBrainz release group id,
      * hold a live file, and were first found at or after `$since`, which the media manager is
-     * asked about when the files alone do not show where a title went.
+     * asked about when the files alone do not show where a title went. Each id is looked up in its
+     * own index, which the statement names, because a library whose titles hold few ids yet has
+     * statistics that rate those indexes useless, and a scan asks this once for each title that
+     * emptied.
      *
      * @return Result<list<int>>
      */
@@ -261,11 +264,15 @@ class TitleMergeRepository
     {
         $read = $this->runner->fetchColumnList(
             'SELECT /* bulk-read-allow: the young titles that share one title\'s ids, a handful */ p.id
-               FROM media_titles t
-               JOIN media_titles p ON p.kind = t.kind AND p.id <> t.id AND p.created_at >= :since AND p.merged_into_id IS NULL
-                AND ((t.tvdb_id IS NOT NULL AND p.tvdb_id = t.tvdb_id) OR (t.tmdb_id IS NOT NULL AND p.tmdb_id = t.tmdb_id)
-                     OR (t.musicbrainz_release_group_id IS NOT NULL AND p.musicbrainz_release_group_id = t.musicbrainz_release_group_id COLLATE NOCASE))
-              WHERE t.id = :title
+               FROM (SELECT s.id FROM media_titles t CROSS JOIN media_titles s INDEXED BY idx_media_titles_tvdb_id ON s.tvdb_id = t.tvdb_id WHERE t.id = :title
+                     UNION
+                     SELECT s.id FROM media_titles t CROSS JOIN media_titles s INDEXED BY idx_media_titles_tmdb_id ON s.tmdb_id = t.tmdb_id WHERE t.id = :title
+                     UNION
+                     SELECT s.id FROM media_titles t CROSS JOIN media_titles s INDEXED BY idx_media_titles_musicbrainz_release_group
+                         ON s.musicbrainz_release_group_id = t.musicbrainz_release_group_id COLLATE NOCASE WHERE t.id = :title) shared
+              CROSS JOIN media_titles p ON p.id = shared.id
+              WHERE p.id <> :title AND p.kind = (SELECT t.kind FROM media_titles t WHERE t.id = :title)
+                AND p.created_at >= :since AND p.merged_into_id IS NULL
                 AND EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
                              WHERE mi.media_title_id = p.id AND mf.deleted_at IS NULL)
               ORDER BY p.id LIMIT 10',

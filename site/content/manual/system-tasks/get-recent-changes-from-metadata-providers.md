@@ -81,6 +81,8 @@ TMDB serves up to 1,000 pages of one day's list. On a day it lists more, as it d
 
 When the day TMDB cannot list is today, in UTC, a refresh leaves it for the first refresh after midnight UTC, because more can change before the day ends, and the task log says so.
 
+It fetches the movies, and every title the other days' lists name, before it asks about the first series, and it fetches the series that changed among every 300 it asks before it asks about the next 300. A refresh that ends while it asks, because you stopped it, TMDB kept answering 429, or its time limit passed, therefore keeps what it fetched. The next refresh asks again about the other series, also the ones that had not changed.
+
 TVDB cannot be asked about one title, so after days its list is too long, every title of that kind is fetched again once.
 
 ### The age refetch is spread over 60 days

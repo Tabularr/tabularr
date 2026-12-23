@@ -290,6 +290,33 @@ final class SplitPartWriterTest extends TestCase
         self::assertFalse($this->read($this->writer($streams), '/media/a.mkv')->hidesFirstFrames);
     }
 
+    /**
+     * An exact H.265 part of a transport stream is copied out of a Matroska file that names no parameter
+     * sets, where FFmpeg gives the first frame a decoding time too late for the frames after it, so the
+     * copy gives as many frames as are shown out of order their decoding times, one frame apart.
+     */
+    public function testAnExactH265PartOfATransportStreamGetsItsFirstDecodingTimes(): void
+    {
+        $video = ['index' => 0, 'codec_type' => 'video', 'codec_name' => 'hevc', 'has_b_frames' => 2, 'r_frame_rate' => '25/1'];
+        $said = function (array $stream, string $extension, bool $exactly): ?string {
+            $this->commands = [];
+            $stream = \App\Core\Utils\Cast::toStringKeyedArray($stream);
+            $source = $this->read($this->writer([['index' => 1, 'codec_type' => 'audio'], $stream]), $this->dir . '/a.' . $extension);
+            self::assertTrue($this->writer([['index' => 1, 'codec_type' => 'audio'], $stream])->writePart($source, $this->dir . '/part', $this->dir . '/out.' . $extension, 0.0, 60.0, $exactly)->isSuccess());
+            $argv = array_last($this->commands) ?? [];
+            $at = array_search('-bsf:v:0', $argv, true);
+
+            return $at === false ? null : $argv[$at + 1];
+        };
+
+        self::assertSame("setts=pts=PTS:dts='if(lte(N\\,2)\\,STARTPTS-(2-N)*0.040000/TB\\,DTS)'", $said($video, 'ts', true));
+        self::assertNotNull($said($video, 'm2ts', true));
+        self::assertNull($said($video, 'ts', false), 'a segment of the muxer has its own times');
+        self::assertNull($said($video, 'mkv', true));
+        self::assertNull($said(['codec_name' => 'h264'] + $video, 'ts', true));
+        self::assertNull($said(['has_b_frames' => 0] + $video, 'ts', true), 'no frame is shown out of order');
+    }
+
     /** A chapter is read in the file's own timestamps and kept from the start of the file, as a part's start is, and a cut counts from the video's start. */
     public function testChaptersCountFromTheStartOfTheFile(): void
     {

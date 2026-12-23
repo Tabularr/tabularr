@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Conversion;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 
@@ -20,6 +21,10 @@ final class TracksLeftOut
     public static function between(MediaInfoRecord $source, MediaInfoRecord $output, int $removedAudio = 0, int $removedSubtitles = 0): string
     {
         $missing = [];
+        $video = count($source->videoTracks) - count($output->videoTracks);
+        if ($video > 0) {
+            $missing[] = CountFormatter::withNoun($video, 'video track', 'video tracks');
+        }
         $audio = count($source->audioTracks) - $removedAudio - count($output->audioTracks);
         if ($audio > 0) {
             $missing[] = CountFormatter::withNoun($audio, 'audio track', 'audio tracks');
@@ -29,7 +34,7 @@ final class TracksLeftOut
             $missing[] = CountFormatter::withNoun($text, 'subtitle track', 'subtitle tracks');
         }
 
-        return $missing === [] ? '' : 'mkvmerge left out ' . implode(' and ', $missing) . '.';
+        return $missing === [] ? '' : 'mkvmerge left out ' . ListWords::joined($missing) . '.';
     }
 
     /** How many subtitle tracks the file holds, without the captions inside its video, which have no stream of their own. */
