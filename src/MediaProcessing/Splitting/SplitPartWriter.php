@@ -218,12 +218,18 @@ class SplitPartWriter
      * part's in the original, counted from the start of the file, and `$exactly` says that the part is
      * one of an exact cut.
      *
+     * With `$lines` the part takes the subtitle tracks it names from their own files, each in the place and
+     * with the tags and the flags of the part's own. FFmpeg waits for the track written least far before it
+     * reads on, and those files hold nothing but subtitles, so the picture and the sound, which come from the part alone,
+     * stay together. `$isFinished` says that {@see finishPart()} was called for the part already, which adds to
+     * it what it adds each time.
+     *
      * @return Result<null>
      */
-    public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end, bool $exactly = false): Result
+    public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end, bool $exactly = false, ?SplitPartLines $lines = null, bool $isFinished = false): Result
     {
         $extension = strtolower(FileExtension::of($source->path));
-        $finished = $this->finishPart($source, $partPath);
+        $finished = $isFinished ? Result::success('', LogLevel::Debug) : $this->finishPart($source, $partPath);
         if ($finished->isFailure()) {
             return $finished;
         }
@@ -237,11 +243,21 @@ class SplitPartWriter
         }
         try {
             $takesCovers = $source->isMp4 && $source->covers !== [];
+            // The times of each file are kept, because FFmpeg would move the first line of a file of lines to the
+            // start, and a part that starts later than at zero is moved there.
             $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-                ->with('-y', '-i', $partPath)
+                ->with('-y')
+                ->withAll($lines === null ? [] : ['-copyts', '-itsoffset', sprintf('%.6F', 0.0 - $lines->partStart)])
+                ->with('-i', $partPath)
                 ->with('-f', 'ffmetadata', '-i', $list)
-                ->withWhen($takesCovers, '-i', $source->path)
-                ->with('-map', '0');
+                ->withWhen($takesCovers, '-i', $source->path);
+            $files = array_values(array_unique(array_column([...$lines->tracks ?? [], ...$lines->added ?? []], 'path')));
+            foreach ($files as $file) {
+                $command = $command->with('-itsoffset', sprintf('%.6F', $lines->pictureAt ?? 0.0), '-i', $file);
+            }
+            foreach ($lines === null ? ['0'] : self::indexes($lines->streams) as $index) {
+                $command = $command->with('-map', $lines === null ? '0' : '0:' . $index);
+            }
             foreach ($takesCovers ? $source->covers : [] as $cover) {
                 $command = $command->with('-map', '2:' . $cover['index']);
             }
@@ -255,7 +271,8 @@ class SplitPartWriter
             if ($prepared->isFailure()) {
                 return $prepared;
             }
-            $run = $this->runner->run($prepared->getValue())->log($this->resultHandler, __METHOD__);
+            $command = $lines === null ? $prepared->getValue() : self::withLines($prepared->getValue(), $lines, $files, $takesCovers ? 3 : 2);
+            $run = $this->runner->run($command)->log($this->resultHandler, __METHOD__);
             $run = $run->isFailureOrNoOp() ? $run : UnreadInput::failure($this->runner->output()) ?? $run;
             if ($run->isFailureOrNoOp()) {
                 return Result::commandFailure('Could not write the chapters and the cover of a part')->withCause($run);
@@ -265,10 +282,75 @@ class SplitPartWriter
                 return Result::commandFailure($problem);
             }
 
-            return $this->streamCopy->finish($prepared->getValue(), $partPath, $outputPath, $extension, original: $source->path)->log($this->resultHandler, __METHOD__);
+            return $this->streamCopy->finish($command, $partPath, $outputPath, $extension, original: $source->path)->log($this->resultHandler, __METHOD__);
         } finally {
             $this->delete($list);
         }
+    }
+
+    /**
+     * The command with each track `$lines` names taken from its own file, the inputs from `$firstInput` on, in the place of the
+     * part's. What the command says of the part's own track, such as its title, it says of the output's, so that stands.
+     *
+     * @param list<string> $files
+     */
+    private static function withLines(CommandLine $command, SplitPartLines $lines, array $files, int $firstInput): CommandLine
+    {
+        $argv = array_slice($command->argv(), 1);
+        $options = [];
+        $inputOf = static fn(string $path, int $stream): string => sprintf('%d:%d', $firstInput + (int) array_search($path, $files, true), $stream);
+        // An MP4's copy can leave a track out, such as one it writes chapters from, so the outputs are read from the command.
+        $outputs = FfmpegStreamMap::outputs($command, $lines->streams);
+        foreach ($outputs as $output => $index) {
+            $track = $lines->tracks[$index ?? -1] ?? null;
+            $at = $track === null ? null : array_find_key($argv, static fn(string $argument, int $position): bool => $argument === '0:' . $index && ($argv[$position - 1] ?? '') === '-map');
+            if ($track === null || $at === null || $index === null) {
+                continue;
+            }
+            $argv[$at] = $inputOf($track['path'], $track['stream']);
+            $stream = array_find($lines->streams, static fn(array $stream): bool => Cast::toIntOrNull($stream['index'] ?? null) === $index) ?? [];
+            array_push($options, ...self::asTheSource($stream, $output));
+        }
+        $command = FfmpegStreamMap::withOutputOptions($command->withoutArguments()->withAll(array_values($argv)), $options);
+        // A track the part lacks comes after all of its own, the covers of an MP4 among them.
+        $next = count($outputs);
+        foreach ($lines->added as $track) {
+            $command = self::beforeOutput($command, ['-map', $inputOf($track['path'], $track['stream']), ...self::asTheSource($track['source'], $next++)]);
+        }
+
+        return $command;
+    }
+
+    /**
+     * The options that give output stream `$output` the tags and the flags of `$stream`.
+     *
+     * @param array<string, mixed> $stream
+     * @return list<string>
+     */
+    private static function asTheSource(array $stream, int $output): array
+    {
+        $flags = self::flags($stream);
+
+        return [...ExactCutter::tagsOf([['index' => 0] + $stream], 0, (string) $output), '-disposition:' . $output, $flags === [] ? '0' : implode('+', $flags)];
+    }
+
+    /**
+     * The index of each track of a part. A cover is none, because a Matroska part gets it attached again, and
+     * FFmpeg would write it as a video track.
+     *
+     * @param list<array<string, mixed>> $streams
+     * @return list<int>
+     */
+    private static function indexes(array $streams): array
+    {
+        $indexes = [];
+        foreach ($streams as $position => $stream) {
+            if (!FfmpegStreamMap::isCover($stream)) {
+                $indexes[] = Cast::toIntOrNull($stream['index'] ?? null) ?? $position;
+            }
+        }
+
+        return $indexes;
     }
 
     /**

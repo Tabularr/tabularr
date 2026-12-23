@@ -563,7 +563,7 @@ final class FfprobeClientTest extends TestCase
     {
         $this->runAnswers([
             '{"frames":[{"side_data_list":[{"side_data_type":"Mastering display metadata","red_x":"34000/50000"},{"side_data_type":"Content light level metadata","max_content":1000}]}],'
-            . '"streams":[{"index":0,"codec_name":"hevc","profile":"Main 10","side_data_list":[{"side_data_type":"DOVI configuration record","dv_profile":8}]}],"format":{"start_time":"-0.021000","nb_streams":3}}',
+            . '"streams":[{"index":0,"codec_name":"hevc","profile":"Main 10","side_data_list":[{"side_data_type":"DOVI configuration record","dv_profile":8}]}],"format":{"start_time":"-0.021000","duration":"120.021000","nb_streams":3}}',
         ]);
 
         $result = $this->client->videoFacts(self::PATH);
@@ -574,8 +574,31 @@ final class FfprobeClientTest extends TestCase
         self::assertSame(['DOVI configuration record', 'Mastering display metadata', 'Content light level metadata'], array_keys($facts['sideData']));
         self::assertSame('34000/50000', $facts['sideData']['Mastering display metadata']['red_x']);
         self::assertSame(-0.021, $facts['formatStart']);
+        self::assertEqualsWithDelta(120.0, $facts['formatEnd'], 0.0001);
         self::assertSame(3, $facts['streamCount']);
         self::assertStringContainsString('-select_streams v:0 -read_intervals %+#1 -show_streams -show_format -show_frames', self::unquoted($this->commands[0]));
+    }
+
+    /**
+     * The pictures and the sound come in the order they are stored, in the file's own times, without the
+     * packets of a cover or of a subtitle and without one that names no time. An end is always named, because
+     * FFprobe read nothing of some files on a lab guest for a range without one.
+     */
+    public function testThePicturesAndTheSoundAreReadInTheOrderTheyAreStored(): void
+    {
+        $streams = '"streams":[{"index":0,"codec_type":"video","disposition":{"attached_pic":1}},{"index":1,"codec_type":"audio","disposition":{"attached_pic":0}},{"index":2,"codec_type":"video","disposition":{"attached_pic":0}},{"index":3,"codec_type":"subtitle"},{"index":4,"codec_type":"audio"}]';
+        $this->runAnswers([
+            '{"packets":[{"stream_index":0,"pts_time":"0.0","flags":"K__"},{"stream_index":2,"pts_time":"58.040000","flags":"K__"},{"stream_index":1,"pts_time":"58.010000","flags":"K__"},{"stream_index":2,"flags":"___"},{"stream_index":3,"pts_time":"58.0","flags":"K__"},{"stream_index":2,"pts_time":"58.000000","flags":"___"},{"stream_index":4,"pts_time":"58.020000","flags":"K__"}],' . $streams . '}',
+            '{"packets":[],' . $streams . '}',
+        ]);
+
+        $read = $this->client->pictureAndSoundPackets(self::PATH, 58.0);
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        self::assertSame(['video' => 2, 'audio' => [1, 4], 'packets' => [[2, 58.04, true], [1, 58.01, true], [2, 58.0, false], [4, 58.02, true]]], $read->getValue());
+        self::assertStringContainsString('-read_intervals 58.000%10000058.000', $this->commands[0]);
+        self::assertSame([], $this->client->pictureAndSoundPackets(self::PATH, 1.5, 4.25)->getValue()['packets']);
+        self::assertStringContainsString('-read_intervals 1.500%4.250', $this->commands[1]);
     }
 
     /** A file whose video stream cannot be read answers a failure, and its keyframes are not read. */

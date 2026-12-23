@@ -107,6 +107,7 @@ class PartJoiner
         private readonly UnreadSource           $unreadSource,
         private readonly ExactCutter            $exactCutter,
         private readonly MatroskaTrackProperties $trackProperties,
+        private readonly StretchLineEnds        $lineEnds,
     ) {}
 
     /**
@@ -247,8 +248,9 @@ class PartJoiner
      * keyframe, so each stretch kept starts and ends on the first keyframe at or after the time
      * asked, which ffprobe reads first and the join keeps in {@see JoinedParts::$kept}, and the
      * joined subtitles are cut at the same times. The chapters move with the stretches, a chapter
-     * in a stretch cut out to where the next stretch kept starts. A trim that fails leaves the
-     * join as it was and its temp file in place.
+     * in a stretch cut out to where the next stretch kept starts, and both are placed by the first
+     * picture of each stretch, read from the trimmed file. A trim that fails, or whose times step back
+     * where two stretches meet, leaves the join as it was and its temp file in place.
      *
      * With `$exactCuts`, each stretch kept starts and ends at its marks instead: {@see ExactCutter}
      * writes each one by itself, re-encoding only the frames between a mark and the next keyframe,
@@ -337,23 +339,12 @@ class PartJoiner
         if ($chapters->isFailure()) {
             return $chapters;
         }
-        $tempResult = $this->outputTemps->forSources($paths, 'mkv')->log($this->resultHandler, __METHOD__);
-        if ($tempResult->isFailure()) {
-            return $tempResult;
-        }
-        $temp = $tempResult->getValue();
         // A keyframe counts from the start of the video, and mkvmerge from the start of the file.
-        $ranges = [];
-        foreach ($joined->trimmedTo($temp, $landed, 0.0, videoStart: $videoStart)->keptInFile() as $index => [$from, $to]) {
-            $ranges[] = ($index === 0 ? '' : '+') . self::clock($from) . '-' . self::clock($to);
+        $written = $this->stretchesOnKeyframes($joined, $paths, $landed, $joined->trimmedTo('', $landed, 0.0, videoStart: $videoStart)->keptInFile());
+        if ($written->isFailure()) {
+            return $written;
         }
-        $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)
-            ->with('-o', $temp, '--split', 'parts:' . implode(',', $ranges), '--no-chapters', $joined->tempPath);
-        $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-        if ($execResult->isFailureOrNoOp() || !is_file(WindowsLongPath::forPhp($temp))) {
-            $this->discard($temp);
-            return Result::commandFailure('mkvmerge could not cut the stretches out of the joined file')->withCause($execResult);
-        }
+        $temp = $written->getValue();
 
         $expected = array_sum(array_map(static fn(array $stretch): float => $stretch[1] - $stretch[0], $landed));
         $output = $this->recordOf($temp);
@@ -366,7 +357,13 @@ class PartJoiner
                 DurationFormatter::position($expected),
             ))->withCategory(LogCategory::forClass(self::class));
         }
-        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $note, $videoStart);
+        $placed = $this->placesOnKeyframes($joined->tempPath, $temp, $landed);
+        if ($placed->isFailure()) {
+            $this->discard($temp);
+
+            return $placed;
+        }
+        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $note, $videoStart, $placed->getValue());
         $chaptered = $this->withChapters($trimmed, $chapters->getValue());
         if ($chaptered->isFailure()) {
             return $chaptered;
@@ -444,11 +441,12 @@ class PartJoiner
             return $this->cutOnKeyframes(NameMark::fromStars('*Exact Cuts* could not write the stretches at their marks, so they are cut on keyframes: ') . $written->getMessage(), self::EXACT_FAILED, $written);
         }
         ['temp' => $temp, 'landed' => $landed] = $written->getValue();
-        $placed = $this->placesOfStretches($temp, $plan, $landed);
+        $placed = $this->placesOfStretches($temp, $landed, array_map(static fn(array $stretch): ?float
+            => array_find($plan->points, static fn(ExactCutPoint $point): bool => abs($point->frame - $stretch[1]) <= ExactCutPoint::SAME_FRAME)?->frameBefore, $landed), exactly: true);
         if ($placed->isFailure()) {
             $this->discard($temp);
 
-            return $this->cutOnKeyframes($placed->getMessage(), $placed->isLogicFailure() ? self::EXACT_HELD : self::EXACT_UNSOUND, $placed);
+            return $this->cutOnKeyframes(sprintf(NameMark::fromStars('*Exact Cuts* %s, so the stretches are cut on keyframes.'), $placed->getMessage()), $placed->isLogicFailure() ? self::EXACT_HELD : self::EXACT_UNSOUND, $placed);
         }
         $read = $this->mediaInfo->getMediaInfoForPathInMemory($temp)->log($this->resultHandler, __METHOD__);
         $output = $read->isFailure() ? null : $read->getValue();
@@ -463,16 +461,25 @@ class PartJoiner
                 DurationFormatter::position($expected),
             ), self::EXACT_UNSOUND, $read);
         }
-        // A mark that starts a stretch kept re-encodes the seconds after it, and one that ends a stretch
-        // kept the frames before it that need a frame past it. A mark that re-encoded nothing goes unsaid.
-        $starts = array_map(static fn(array $stretch): string => sprintf('%.3F', round($stretch[0], 3)), $kept);
-        $ends = array_map(static fn(array $stretch): string => sprintf('%.3F', round($stretch[1], 3)), $kept);
-        $each = $plan->openingSeconds() >= 0.05 && ($kept[0][0] ?? 1.0) <= ExactCutPoint::SAME_FRAME ? [self::secondsWords($plan->openingSeconds()) . ' at the start of the file'] : [];
+        // A mark that starts a stretch kept re-encodes the seconds after it, up to the stretch's end where it
+        // holds no keyframe, and one that ends a stretch kept the frames before it that need a frame past
+        // it. A mark that re-encoded nothing goes unsaid.
+        $seconds = array_fill(0, count($plan->points), 0.0);
+        $each = [];
+        foreach ($kept as $stretch) {
+            [$from, $to] = array_map(static fn(float $time): ?int => ($index = array_search(round($time, 3), $marks, true)) === false ? null : $index, $stretch);
+            if ($from !== null) {
+                $seconds[$from] += $plan->headSeconds($from, $to);
+            } elseif ($plan->openingSeconds($to) >= 0.05) {
+                $each[] = self::secondsWords($plan->openingSeconds($to)) . ' at the start of the file';
+            }
+            if ($to !== null) {
+                $seconds[$to] += $plan->tailSeconds($from, $to);
+            }
+        }
         foreach ($plan->points as $position => $point) {
-            $mark = sprintf('%.3F', $marks[$position] ?? 0.0);
-            $seconds = (in_array($mark, $starts, true) ? $point->headSeconds() : 0.0) + (in_array($mark, $ends, true) ? $point->tailSeconds() : 0.0);
-            if ($seconds >= 0.05) {
-                $each[] = sprintf('%s at %s', self::secondsWords($seconds), DurationFormatter::cutTenths($point->frame));
+            if ($seconds[$position] >= 0.05) {
+                $each[] = sprintf('%s at %s', self::secondsWords($seconds[$position]), DurationFormatter::cutTenths($point->frame));
             }
         }
         $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : ExactCutSentence::of($each), $plan->start, $placed->getValue());
@@ -591,53 +598,261 @@ class PartJoiner
     }
 
     /**
-     * Where each stretch kept starts in the trimmed file at `$path`, in seconds from its start, or a failure
-     * when the picture does not play on from one stretch to the next, which the length of the file does not tell, because a picture that stands still for a second
-     * adds no more to it than the sound past the last picture may.
+     * Cuts the stretches `$landed`, which start and end on keyframes, out of the joined file into a new
+     * temp file with mkvmerge, and returns its path.
      *
-     * The packets of the video near each place two stretches meet are read. The last picture of the
-     * stretch stands as far after the stretch's first as in the joined file, and the picture after
-     * it is due once it was shown for as long as there. Each stretch is timed from its own first
+     * Each stretch is written to a file of its own, and mkvmerge appends the files. Told to append the
+     * stretches of one file to each other, it moves each one back by what it left out before it, and counts
+     * that up to the end of the last packet it left out. A subtitle line that runs over the start of a stretch
+     * then moved that stretch back by as long as the line had left, so its pictures and its sound lay over
+     * those of the stretch before it, and without such a line its sound still lay over it by part of a packet.
+     * Stretches that nothing was cut out between are one file.
+     *
+     * @param non-empty-list<string> $paths
+     * @param list<array{float, float}> $landed Each stretch, in seconds from the start of the video.
+     * @param list<array{float, float}> $inFile The same stretches, in seconds from the start of the file.
+     * @return Result<string>
+     */
+    private function stretchesOnKeyframes(JoinedParts $joined, array $paths, array $landed, array $inFile): Result
+    {
+        $ranges = '';
+        /** @var non-empty-list<array{float, float}> $pieces Where each file starts and ends in the joined file's video. */
+        $pieces = [[$landed[0][0] ?? 0.0, $landed[0][0] ?? 0.0]];
+        foreach ($landed as $index => [$from, $to]) {
+            $last = count($pieces) - 1;
+            $follows = $from <= $pieces[$last][1] + 0.0005;
+            $ranges .= ($index === 0 ? '' : ($follows ? ',+' : ',')) . self::clock($inFile[$index][0]) . '-' . self::clock($inFile[$index][1]);
+            if ($follows) {
+                $pieces[$last][1] = $to;
+            } else {
+                $pieces[] = [$from, $to];
+            }
+        }
+        // Several files stand beside the trimmed one while mkvmerge appends them, as in an exact trim.
+        $size = FileRead::size($joined->tempPath);
+        $kept = array_sum(array_map(static fn(array $piece): float => $piece[1] - $piece[0], $pieces));
+        $pieceBytes = count($pieces) === 1 || $size->isFailure() ? 0 : (int) ($size->getValue() * min(1.0, $kept / max(0.001, $joined->durationSeconds)));
+        $tempResult = $this->outputTemps->forSources($paths, 'mkv', $pieceBytes)->log($this->resultHandler, __METHOD__);
+        if ($tempResult->isFailure()) {
+            return $tempResult;
+        }
+        $temp = $tempResult->getValue();
+        $files = new ExactCutFiles(
+            fn(string $path) => $this->outputTemps->recordWritten($path, $paths[0]),
+            function (string $path): void {
+                $this->delete($path);
+                $this->outputTemps->release($path);
+            },
+        );
+        // mkvmerge puts the number of each file before the last dot of the name it is given.
+        $output = count($pieces) === 1 ? $temp : TempDirectoryNames::besideWaiting($temp, '-stretch.mkv');
+        $written = count($pieces) === 1 ? [$temp] : array_map(
+            static fn(int $piece): string => TempDirectoryNames::besideWaiting($temp, sprintf('-stretch.mkv-%03d', $piece + 1)),
+            array_keys($pieces),
+        );
+        if (count($pieces) > 1) {
+            array_map($files->record(...), $written);
+        }
+        $cut = $this->execCommand->run($this->toolPaths->commandLine(ExternalTool::MkvMerge)
+            ->with('-o', $output, '--split', 'parts:' . $ranges, '--no-chapters', $joined->tempPath))->log($this->resultHandler, __METHOD__);
+        $problem = $cut->isFailureOrNoOp() || !array_all($written, static fn(string $path): bool => is_file(WindowsLongPath::forPhp($path)))
+            ? Result::commandFailure('mkvmerge could not cut the stretches out of the joined file')->withCause($cut)
+            : null;
+        if ($problem === null && count($pieces) > 1) {
+            $appended = $this->appendedStretches($temp, $written, $pieces);
+            $problem = $appended->isFailure() ? $appended : null;
+        }
+        $files->discardAll();
+        if ($problem !== null) {
+            $this->discard($temp);
+
+            return $problem;
+        }
+
+        return Result::successWithString($temp, '', LogLevel::Debug);
+    }
+
+    /**
+     * Appends the files of the stretches into `$temp`, each subtitle line that runs past the end of its
+     * stretch ended there first, as {@see StretchLineEnds} explains.
+     *
+     * @param list<string> $written
+     * @param list<array{float, float}> $pieces Where each file starts and ends in the joined file's video.
+     * @return Result<null>
+     */
+    private function appendedStretches(string $temp, array $written, array $pieces): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)->with('-o', $temp);
+        foreach ($written as $position => $stretch) {
+            if ($position < count($written) - 1) {
+                $first = $this->firstPicture($stretch, $pieces[$position][0]);
+                $ended = $first->isFailure() ? $first : $this->lineEnds->endAt($stretch, $first->getValue()['inFile'] + $pieces[$position][1] - $pieces[$position][0])->log($this->resultHandler, __METHOD__);
+                if ($ended->isFailure()) {
+                    return Result::commandFailure('Could not end the subtitle lines at the end of a stretch')->withCause($ended);
+                }
+            }
+            // The first stretch holds the attachments and the tags of the joined file, as each of them does.
+            $command = $position === 0 ? $command->with($stretch) : $command->with('+', '--no-attachments', '--no-global-tags', $stretch);
+        }
+        $appended = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
+
+        return $appended->isFailureOrNoOp() || !is_file(WindowsLongPath::forPhp($temp))
+            ? Result::commandFailure('mkvmerge could not join the stretches cut out of the joined file')->withCause($appended)
+            : Result::success('', LogLevel::Debug);
+    }
+
+    /**
+     * Where the picture a stretch starts on is in the file at `$path`, which starts with that stretch, in
+     * seconds from the start of the file and from that of its video. A stretch that starts on a keyframe
+     * can hold pictures the keyframe shows before itself, so the first picture of the video is not always it.
+     *
+     * @return Result<array{inFile: float, inVideo: float}>
+     */
+    private function firstPicture(string $path, float $from): Result
+    {
+        $timing = $this->ffprobe->videoTiming($path)->log($this->resultHandler, __METHOD__);
+        if ($timing->isFailure()) {
+            return Result::commandFailure('could not read where the video of the trimmed file starts')->withCause($timing);
+        }
+        $start = $timing->getValue()['start'];
+        if ($from <= ExactCutPoint::SAME_FRAME) {
+            return Result::successWithArray(['inFile' => $start, 'inVideo' => 0.0], '', LogLevel::Debug);
+        }
+        $read = $this->ffprobe->videoPackets($path, null, 1.0)->log($this->resultHandler, __METHOD__);
+        $keyframe = $read->isFailure() ? null : array_find($read->getValue()['packets'], static fn(array $packet): bool => $packet[1]);
+        if ($keyframe === null) {
+            return Result::commandFailure('could not read the first keyframe of the trimmed file')->withCause($read);
+        }
+
+        return Result::successWithArray(['inFile' => $start + $keyframe[0], 'inVideo' => $keyframe[0]], '', LogLevel::Debug);
+    }
+
+    /**
+     * Where each stretch cut on keyframes starts in the trimmed file at `$path`, as {@see placesOfStretches()} says.
+     *
+     * @param list<array{float, float}> $landed
+     * @return Result<list<float>>
+     */
+    private function placesOnKeyframes(string $joinedPath, string $path, array $landed): Result
+    {
+        $lastShown = [];
+        foreach (array_slice($landed, 0, -1) as [, $to]) {
+            $read = $this->ffprobe->videoPackets($joinedPath, $to - 1.0, $to + 0.001)->log($this->resultHandler, __METHOD__);
+            if ($read->isFailure()) {
+                return Result::commandFailure('Could not read the pictures of the joined file')->withCause($read);
+            }
+            // mkvmerge ends the stretch before the keyframe in the order the packets are stored, and
+            // the pictures that keyframe shows before itself come after it.
+            $before = [];
+            foreach ($read->getValue()['packets'] as [$time, $isKeyframe]) {
+                if ($isKeyframe && $time >= $to - ExactCutPoint::SAME_FRAME) {
+                    break;
+                }
+                $before[] = $time;
+            }
+            $lastShown[] = $before === [] ? null : max($before);
+        }
+        $placed = $this->placesOfStretches($path, $landed, $lastShown, exactly: false);
+
+        return $placed->isSuccess() ? $placed : Result::commandFailure('The trim ' . $placed->getMessage())->withCause($placed)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Where each stretch kept starts in the trimmed file at `$path`, in seconds from its start, or a failure
+     * when the file does not play on from one stretch to the next: its picture stands still in an exact trim, or its
+     * picture or its sound steps back. The length of the file does not tell, because a picture that stands
+     * still for a second adds no more to it than the sound past the last picture may.
+     *
+     * The packets near each place two stretches meet are read. The last picture of the
+     * stretch stands as far after the stretch's first as in the joined file, the next keyframe stored after
+     * it starts the next stretch, and that one is due once the last picture was shown for as long as in the
+     * joined file. Each stretch is timed from its own first
      * picture as it was found, so the sound past one mark is not counted at the next. A stretch from the
      * first picture on holds what the file has before it too, so it starts with the file.
      *
      * @param list<array{float, float}> $landed Each stretch kept, a start and an end in seconds from the start of the joined file's video.
-     * @return Result<list<float>>
+     * @param list<float|null> $lastShown The time of the last picture of each stretch there, or null where it is not known.
+     * @return Result<list<float>> The message of a failure is the rest of a sentence that starts with what cut the file.
      */
-    private function placesOfStretches(string $path, ExactCutPlan $plan, array $landed): Result
+    private function placesOfStretches(string $path, array $landed, array $lastShown, bool $exactly): Result
     {
-        $timing = $this->ffprobe->videoTiming($path)->log($this->resultHandler, __METHOD__);
-        if ($timing->isFailure()) {
-            return Result::commandFailure(NameMark::fromStars('*Exact Cuts* could not read where the video of the trimmed file starts, so the stretches are cut on keyframes.'))->withCause($timing);
+        // The first frame of an exact stretch was read before the stretches were joined.
+        $begins = $this->firstPicture($path, $exactly ? 0.0 : $landed[0][0] ?? 0.0);
+        if ($begins->isFailure()) {
+            return $begins;
         }
-        $videoStart = $timing->getValue()['start'];
-        $placed = [($landed[0][0] ?? 0.0) <= ExactCutPoint::SAME_FRAME ? 0.0 : $videoStart];
-        $first = 0.0;
-        foreach (array_slice($landed, 0, -1) as [$from, $to]) {
+        ['inFile' => $inFile, 'inVideo' => $first] = $begins->getValue();
+        $videoStart = $inFile - $first;
+        $placed = [($landed[0][0] ?? 0.0) <= ExactCutPoint::SAME_FRAME ? 0.0 : $inFile];
+        foreach (array_slice($landed, 0, -1) as $position => [$from, $to]) {
             $mark = DurationFormatter::cutTenths($to);
-            $before = array_find($plan->points, static fn(ExactCutPoint $point): bool => abs($point->frame - $to) <= ExactCutPoint::SAME_FRAME)?->frameBefore;
+            $before = $lastShown[$position] ?? null;
             $last = $first + ($before ?? $to) - $from;
             $read = $before === null ? null : $this->ffprobe->videoPackets($path, $last - 1.0, $last + self::HOLD_WINDOW_SECONDS)->log($this->resultHandler, __METHOD__);
-            if ($before === null || $read === null || $read->isFailure()) {
-                return Result::commandFailure(sprintf(NameMark::fromStars('*Exact Cuts* could not read the pictures of the trimmed file at the mark at %s, so the stretches are cut on keyframes.'), $mark))->withCause($read ?? Result::logicFailure('The plan names no frame before the mark'));
-            }
+            $packets = $read === null || $read->isFailure() ? [] : $read->getValue()['packets'];
             // Both files hold a time to the thousandth, so the last picture can stand a thousandth or two off.
-            $after = array_filter(array_column($read->getValue()['packets'], 0), static fn(float $time): bool => $time > $last + 0.002);
-            $next = $after === [] ? $last + self::HOLD_WINDOW_SECONDS : min($after);
+            $lastAt = array_find_key($packets, static fn(array $packet): bool => abs($packet[0] - $last) <= 0.0025);
+            if ($before === null || $read === null || $lastAt === null) {
+                return Result::commandFailure('could not read the pictures of the trimmed file at the mark at ' . $mark)->withCause($read ?? Result::logicFailure('The frame before the mark is not known'));
+            }
+            $after = array_slice($packets, $lastAt + 1);
+            $nextAt = array_find_key($after, static fn(array $packet): bool => $packet[1]);
+            $next = $nextAt === null ? $last + self::HOLD_WINDOW_SECONDS : $after[$nextAt][0];
+            $stepsBack = $nextAt === null ? -INF : $last - min($next, ...array_map(static fn(array $packet): float => $packet[0], array_slice($after, $nextAt)));
+            if ($stepsBack > -ExactCutPoint::SAME_FRAME) {
+                return Result::commandFailure(sprintf('wrote a file whose picture steps back by %s at the mark at %s', DurationFormatter::preciseSeconds(max(0.001, $stepsBack)), $mark));
+            }
             $held = $next - $last - ($to - $before);
-            if ($held > self::LONGEST_HOLD_SECONDS) {
+            if ($held > self::LONGEST_HOLD_SECONDS && $exactly) {
                 return Result::logicFailure(sprintf(
-                    NameMark::fromStars('*Exact Cuts* wrote a trimmed file whose picture stands still for %s%s at the mark at %s, so the stretches are cut on keyframes.'),
-                    $after === [] ? 'at least ' : '',
+                    'wrote a trimmed file whose picture stands still for %s%s at the mark at %s',
+                    $nextAt === null ? 'at least ' : '',
                     DurationFormatter::preciseSeconds($held),
                     $mark,
                 ));
+            }
+            $sound = $this->soundStepsBack($path, $videoStart + $last, $videoStart + $next);
+            if ($sound->isFailure()) {
+                return Result::commandFailure('could not read the sound of the trimmed file at the mark at ' . $mark)->withCause($sound);
+            }
+            if ($sound->getValue() > 0.0) {
+                return Result::commandFailure(sprintf('wrote a file whose sound steps back by %s at the mark at %s', DurationFormatter::preciseSeconds($sound->getValue()), $mark));
             }
             $first = $next;
             $placed[] = $videoStart + $next;
         }
 
         return Result::successWithArray($placed, '', LogLevel::Debug);
+    }
+
+    /**
+     * How far the sound of the file at `$path` steps back where a stretch starts with the picture at
+     * `$next`, after one whose last picture is at `$last`, in seconds in the file's own times, or 0. The packets a track stores after that
+     * picture are compared with those it stores before it, so a step a part itself holds is not counted.
+     *
+     * @return Result<float>
+     */
+    private function soundStepsBack(string $path, float $last, float $next): Result
+    {
+        $read = $this->ffprobe->pictureAndSoundPackets($path, $last - 1.0, $next + 1.0)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        ['video' => $video, 'packets' => $packets] = $read->getValue();
+        $latest = [];
+        $starts = false;
+        $steps = 0.0;
+        foreach ($packets as [$track, $time, $isKeyframe]) {
+            if ($track === $video) {
+                $starts = $starts || ($isKeyframe && abs($time - $next) <= 0.0025);
+            } elseif (!$starts) {
+                $latest[$track] = max($latest[$track] ?? $time, $time);
+            } elseif (isset($latest[$track])) {
+                $steps = max($steps, $latest[$track] - $time);
+            }
+        }
+
+        return Result::successWithFloat($steps > ExactCutPoint::SAME_FRAME ? $steps : 0.0, '', LogLevel::Debug);
     }
 
     /** Seconds re-encoded at a mark in words, to the tenth, such as "1.2 seconds" or "1 second". */

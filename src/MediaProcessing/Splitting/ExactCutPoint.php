@@ -26,6 +26,9 @@ final readonly class ExactCutPoint
     /** How far apart two times may be and still name the same frame, in seconds. */
     public const float SAME_FRAME = 0.0005;
 
+    /** How long before a cut the frames that end the part before it are kept, in seconds. */
+    private const float END_SECONDS = 1.0;
+
     /**
      * @param float $frame The time of the frame at the cut, which starts the part after it.
      * @param float $nextKeyframe The first keyframe at or after that frame, where the copy of the part after it starts.
@@ -37,6 +40,7 @@ final readonly class ExactCutPoint
      *        so the part after it is re-encoded to the end and nothing of it is copied, and
      *        `$nextKeyframe` is where the file's last frame ends.
      * @param float|null $frameBefore The time of the last frame before the cut, which ends the part before it, or null when it is not known.
+     * @param list<float> $lastFrames The times of the frames of the last second before the cut, in order, or of the last one alone where none is that near.
      */
     public function __construct(
         public float $frame,
@@ -47,6 +51,7 @@ final readonly class ExactCutPoint
         public float $keyframeBefore,
         public bool $toTheEnd = false,
         public ?float $frameBefore = null,
+        public array $lastFrames = [],
     ) {}
 
     /**
@@ -97,9 +102,12 @@ final readonly class ExactCutPoint
         $count = static fn(float $from, float $to): int => count(array_filter($unique, static fn(string $time): bool => (float) $time >= $from - self::SAME_FRAME && (float) $time < $to - self::SAME_FRAME));
 
         $earlier = array_filter($keyframes, static fn(float $time): bool => $time < $tailFrom - self::SAME_FRAME);
-        $shownBefore = array_filter($times, static fn(float $time): bool => $time < $frame - self::SAME_FRAME);
+        $shownBefore = array_values(array_filter(array_map(floatval(...), $unique), static fn(float $time): bool => $time < $frame - self::SAME_FRAME));
+        sort($shownBefore);
+        $frameBefore = array_last($shownBefore);
+        $lastFrames = array_values(array_filter($shownBefore, static fn(float $time): bool => $time >= min($frameBefore, $frame - self::END_SECONDS)));
 
-        return new self($frame, $next, $count($frame, $next), $tailFrom, $count($tailFrom, $frame), $earlier === [] ? $packets[$before[0]][0] : max($earlier), $toTheEnd, $shownBefore === [] ? null : max($shownBefore));
+        return new self($frame, $next, $count($frame, $next), $tailFrom, $count($tailFrom, $frame), $earlier === [] ? $packets[$before[0]][0] : max($earlier), $toTheEnd, $frameBefore, $lastFrames);
     }
 
     /**
@@ -158,12 +166,6 @@ final readonly class ExactCutPoint
         return $before === []
             ? sprintf('because no keyframe lies within %d seconds before the cut at %s', $reach, $at)
             : sprintf('because no keyframe lies within %d seconds after the cut at %s', $reach, $at);
-    }
-
-    /** The seconds this cut re-encodes, before it and after it. */
-    public function reencodedSeconds(): float
-    {
-        return $this->headSeconds() + $this->tailSeconds();
     }
 
     /** The seconds re-encoded at the start of the part after the cut, from the cut to the next keyframe. */

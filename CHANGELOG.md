@@ -240,6 +240,26 @@ All notable changes to this project are documented here. The format follows
   stood a few hundredths of a second early after each mark, which added up over several marks.
 - **Tasks — The first part of an exact split of an MP4 keeps all of its sound.** The first packet of AC3
   sound, 27 thousandths of a second, was missing.
+- **Tasks — Trim at the Joins on keyframes no longer steps back at a mark.** When a subtitle line ran
+  over the start of a stretch you kept, the picture and the sound jumped back there by as long as the
+  line had left, and everything after it stood that much early beside its chapters and subtitle file.
+  This was with Exact Cuts off, or in a file it does not cut. Each stretch now follows the one before
+  it, and its chapters and subtitles stand on its pictures.
+- **Tasks — Exact Cuts cuts a stretch that holds no keyframe.** Trim at the Joins cut the whole file on
+  keyframes when a stretch you kept lay between two keyframes, or after the last one, though the
+  dialog said that the cut is exact. Such a stretch is now re-encoded whole, and the dialog and the
+  file's row count its seconds.
+- **Tasks — Exact Cuts reads the end of each part before it keeps it.** A part that lacks pictures or
+  sound before its next cut is now cut on keyframes, as one that lacks them at its start is.
+- **Tasks — A subtitle line that runs across a cut on a keyframe is in both parts.** With Exact Cuts
+  off, or in a file it does not cut, such a line was whole in the first part and missing from the
+  second, and a Blu-ray subtitle stayed on the screen. The parts now have it as an exact split does.
+- **Tasks — The DVB subtitles of a recording are cut like the others.** The rest of a line that ran
+  across a cut was missing from the part after it, and one that was on the screen where a part ends
+  could stay there for up to half a minute.
+- **Tasks — A split or a join of a file that was replaced meanwhile says so.** When the new file was
+  shorter, the row of a split said that FFmpeg wrote no segment. A join that failed because a part was
+  replaced gave mkvmerge's reason alone.
 - **Tasks — A split says which track keeps it from cutting exactly.** A recording with a track such as
   teletext is cut on keyframes, and its row said only that the video could not be re-encoded. The row
   and Adjust Cuts now name the track, and no time is spent on an encode that cannot end.
