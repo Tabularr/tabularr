@@ -199,6 +199,7 @@ A run starts at once unless something else has to finish first. It waits in the 
 - another run is changing the same files, a folder they are in, or something inside a folder you chose. A dry run changes nothing, so it waits only for a run on the very same file or folder. A run on a whole library waits for the runs inside that library, and they wait for it, only when its task renames, moves, or deletes files. A conversion of a whole library runs beside them.
 - another run of the same task is going
 - {setting:tasks.max_parallel_workers} runs are already working. {task:344efb6d} is not counted, because it runs beside every other task. On a server with little memory, such as 1 GB, it waits for your task instead.
+- an update of Tabularr is being installed on Linux. The new version starts the run.
 
 A run that waits for another one keeps its place, so a run you start after it on the same files waits behind it. When the run that holds it back has worked for 10 minutes, such as a long conversion, the later runs go ahead, so a new import does not wait for hours. {task:4c0462e8} and {task:e40c0c9c} are the exception: a conversion never goes ahead of a run that waits for the same files, because one conversion after another would keep that run waiting until the last of them is done. The waiting run starts as soon as no run that is working holds its files.
 

@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\DetachedProcess;
 use App\Core\Process\PhpCliCommand;
+use App\Core\Process\ProgramReplacement;
 use App\Core\Process\ServerProcess;
 use App\Core\Utils\ProcessUtils;
 
@@ -46,6 +47,10 @@ class BackgroundRestoreLauncher
     /** @return Result<null> */
     public function start(BackgroundRestoreKind $kind, string $backup): Result
     {
+        $replacing = (new ProgramReplacement())->refusal();
+        if ($replacing !== null) {
+            return $replacing->withCategory(LogCategory::forClass(self::class));
+        }
         $scriptPath = dirname(__DIR__, 3) . '/bin/restore-in-background.php';
         if (!is_file($scriptPath)) {
             return Result::fileNotFoundFailure('The restore script was not found: ' . LogText::path($scriptPath))->withCategory(LogCategory::forClass(self::class));

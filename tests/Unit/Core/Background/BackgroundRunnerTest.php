@@ -688,6 +688,7 @@ final class BackgroundRunnerTest extends TestCase
         ?\App\Core\Database\PendingSchemaMigration $migration = null,
         ?int $memoryLimitBytes = 1024 * 1048576,
         ?\App\Core\Background\RunnerStartupWait $startupWait = null,
+        ?\App\Core\Background\WorkPause $workPause = null,
     ): BackgroundRunner {
         $monotonicClock = self::createStub(\App\Core\Utils\MonotonicClock::class);
         $monotonicClock->method('now')->willReturnCallback($clock ?? (new \App\Core\Utils\SystemMonotonicClock())->now(...));
@@ -711,7 +712,55 @@ final class BackgroundRunnerTest extends TestCase
             wallClock: $wallClock,
             memoryLimitBytes: static fn(): ?int => $memoryLimitBytes,
             startupWait: $startupWait,
+            workPause: $workPause,
         );
+    }
+
+    /**
+     * While a database is compacted the runner writes nothing and stays the runner, although its
+     * lease goes stale, and the first pass afterwards renews the lease and runs the duties.
+     */
+    public function testACompactionHoldsEveryDutyBackAndTheRunnerGoesOnAfterIt(): void
+    {
+        [$pause, $holder] = \Tests\Support\Background\HeldWorkPause::compacting($this->createTemporaryDirectory('runner-pause'));
+        $duty = new FakeDuty('counting');
+        $claims = 0;
+        $this->leases->method('claim')->willReturnCallback(static function () use (&$claims): Result {
+            $claims++;
+
+            return Result::successWithBool(true);
+        });
+        $runner = $this->makeRunner([$duty], workPause: $pause);
+        $this->setLeaseConfirmedAt($runner, -10_000);
+
+        self::assertNull($this->pass($runner, (int) (hrtime(true) / 1e9)));
+        self::assertNull($this->pass($runner, (int) (hrtime(true) / 1e9)));
+        self::assertSame(0, $duty->ticks);
+        self::assertCount(1, array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'background work waits until that has finished')));
+
+        self::assertSame(0, $claims, 'the lease is not asked for while nobody can write');
+
+        $holder->end();
+        self::assertNull($this->pass($runner, (int) (hrtime(true) / 1e9)));
+        self::assertSame([1, 1], [$duty->ticks, $claims]);
+    }
+
+    /** While a package replaces the program no duty runs, and the lease is still renewed, so no second runner starts. */
+    public function testAReplacementOfTheProgramHoldsEveryDutyBackAndRenewsTheLease(): void
+    {
+        $duty = new FakeDuty('counting');
+        $claims = 0;
+        $this->leases->method('claim')->willReturnCallback(static function () use (&$claims): Result {
+            $claims++;
+
+            return Result::successWithBool(true);
+        });
+        $runner = $this->makeRunner([$duty], workPause: \Tests\Support\Background\HeldWorkPause::replacing($this->createTemporaryDirectory('runner-pause')));
+        $this->setLeaseConfirmedAt($runner, -10_000);
+
+        self::assertNull($this->pass($runner, (int) (hrtime(true) / 1e9)));
+
+        self::assertSame([0, 1], [$duty->ticks, $claims]);
     }
 
     /** One pass of the loop, without entering it, for a runner that started at `$startedAt`. */

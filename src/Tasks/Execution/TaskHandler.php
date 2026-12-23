@@ -6,6 +6,7 @@ namespace App\Tasks\Execution;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Background\WorkPause;
 use App\Core\Files\AppFileBoundary;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
@@ -123,6 +124,7 @@ class TaskHandler
         private readonly ?TitleTagPolicyService     $titleTagPolicyService = null,
         private readonly ?WaitingSubtitleFiles      $waitingFiles = null,
         private readonly ?WaitingVideoTracks        $waitingTracks = null,
+        private readonly ?WorkPause                 $workPause = null,
     ) {}
 
     /**
@@ -212,6 +214,16 @@ class TaskHandler
         // being persisted. No caller writes to the session after launching a task.
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
+        }
+
+        // The run is a row of the main database, which takes none while Optimize Databases compacts
+        // it, so a launch somebody asked for waits for a short compaction and is told of a long one.
+        // A deferred launch, which a page makes as it is drawn, does not hold the page up.
+        if (!$this->deferDrainAndPublish && $this->workPause?->waitForCompaction() === false) {
+            return Result::dependencyFailure(
+                'Tabularr is compacting its database, so it cannot take a new task until that has finished. Try again in a few minutes.',
+                LogLevel::Notice,
+            )->withCategory(LogCategory::forClass(self::class));
         }
 
         $reconcileResult = $this->taskJobLifecycleRepository->reconcileOrphanedActiveJobs()->log($this->resultHandler, __METHOD__)
@@ -779,6 +791,11 @@ class TaskHandler
             $queueReasons[] = 'global_worker_cap';
         }
 
+        if ($this->workPause?->reason() !== null) {
+            $shouldQueue = true;
+            $queueReasons[] = 'work_pause';
+        }
+
         // A delayed launch always queues. Its job carries an instant no drain may claim it
         // before, so there is nothing to start now whatever the capacity says.
         if ($this->notBefore !== null) {
@@ -1118,6 +1135,7 @@ class TaskHandler
                         'active_count' => 'another run of this task is active',
                         'parallel_limit' => 'this task has reached its parallel limit',
                         'global_worker_cap' => 'all worker slots are occupied',
+                        'work_pause' => 'Tabularr is being updated or compacts its database',
                         default => 'worker capacity is full',
                     },
                     array_values(array_unique($queueReasons)),

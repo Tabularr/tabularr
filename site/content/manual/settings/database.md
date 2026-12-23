@@ -56,4 +56,4 @@ A music library makes an album of a folder that holds a track, and a folder that
 
 ### Optimize does not run after a purge
 
-A purge or a library removal never starts *Optimize Databases* by itself, because rebuilding a large file locks it while the rebuild runs. The space comes back at the next weekly run, or right away with *Optimize Databases*.
+A purge or a library removal never starts *Optimize Databases* by itself, because rebuilding a large file locks it while the rebuild runs. The space comes back at the next weekly run when it is a tenth of the file or more, or right away with *Optimize Databases*.

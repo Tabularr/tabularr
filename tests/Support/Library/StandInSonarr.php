@@ -45,7 +45,7 @@ final class StandInSonarr
         $series = ['id' => 7, 'title' => basename($this->path), 'path' => $this->path, 'tvdbId' => 1, 'seasons' => []];
 
         return [200, json_encode(match (true) {
-            str_contains($url, '/episodefile') => array_map(static fn(string $path, array $file): array => ['id' => $file['id'], 'seriesId' => 7, 'path' => $path, 'size' => $file['size']], array_keys($this->files), array_values($this->files)),
+            str_contains($url, '/episodefile') => array_map(static fn(string $path, array $file): array => ['id' => $file['id'], 'seriesId' => 7, 'path' => $path, 'size' => $file['size'], 'quality' => ['quality' => ['id' => 7, 'name' => 'Bluray-1080p']], 'customFormats' => [['id' => 5, 'name' => 'Remaster']], 'releaseGroup' => 'STANDIN'], array_keys($this->files), array_values($this->files)),
             str_contains($url, '/episode')     => $this->episodes(),
             str_ends_with($url, '/series/7')   => $series,
             str_contains($url, '/series')      => [$series],

@@ -268,6 +268,19 @@ fi
 mkdir -p /var/lib/rpm-state/tabularr
 sed -n "s/.*const string BUILD = '\([0-9]*\)'.*/\1/p" /opt/tabularr/src/Core/AppVersion.php \
     >/var/lib/rpm-state/tabularr/previous-build 2>/dev/null || true
+# Says that this package is about to replace the program, before rpm changes any file, so that the
+# running server starts no run while half of each version is on the disk. %%post takes it back. The
+# file holds the time in seconds and the process ID of the package manager, which runs the whole
+# transaction, so a server knows when that has ended without %%post. Root writes it directly in /run,
+# which only root can write in, so no link the tabularr account made is followed. See
+# deploy/debian/preinst and App\Core\Process\ProgramReplacement.
+if [ "$1" -ge 2 ] && [ -d /run/systemd/system ] && systemctl is-active --quiet tabularr.service 2>/dev/null; then
+    echo "$(date +%s) $PPID" >/run/tabularr-replacing.new &&
+        chmod 0644 /run/tabularr-replacing.new &&
+        mv -f /run/tabularr-replacing.new /run/tabularr-replacing
+    # A run that started a moment ago gets the time to load its classes.
+    sleep 2
+fi
 exit 0
 
 %post
@@ -278,6 +291,10 @@ FRANKENPHP="$APP_DIR/runtime/frankenphp/frankenphp"
 # does under run-app.sh. runuser passes it on to the account's runs.
 export PHPRC="$APP_DIR/deploy/php.posix.ini"
 STATE_DIR=/var/lib/rpm-state/tabularr
+
+# %%pre said that the program is being replaced, and the server starts no run until this is taken
+# back, which happens however this scriptlet ends, after the restart below when there is one.
+trap 'rm -f /run/tabularr-replacing' EXIT
 
 log() { echo "[tabularr] $*"; }
 
@@ -606,6 +623,7 @@ rm -rf /var/lib/rpm-state/tabularr
 # What the root updater made, which exists only once an update ran from the app: its record of
 # the feeds it accepted, its emptied download folder, and its outcome.
 rm -rf /var/lib/tabularr-update /var/cache/tabularr-update /run/tabularr-update
+rm -f /run/tabularr-replacing
 
 # Nothing generated is left in /opt to delete. The rendered Caddyfile lives in the data root,
 # which is kept. The rmdir stays, because rpm leaves the directory behind whenever anything
