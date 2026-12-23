@@ -120,6 +120,15 @@ class Mp4VideoEnd
             )->withCause($rewritten);
     }
 
+    /**
+     * How many seconds the edit list of an MP4 hides at the start of its video, which mkvmerge writes into an MKV
+     * all the same, or 0 for a file that hides none and for one of another kind.
+     */
+    public function hiddenSeconds(string $path): float
+    {
+        return max([0.0, ...array_column($this->stated($path), 'hidden')]);
+    }
+
     /** Whether the file is an MP4, M4V, or MOV with a video, whose frames {@see kept()} compares. */
     public function concerns(string $path): bool
     {
@@ -194,7 +203,7 @@ class Mp4VideoEnd
      * The frames of each video track the source states, or none for a source that is no MP4 and for one
      * whose index cannot be read, which the log says.
      *
-     * @return list<array{frames: int, plays_parts: bool}>
+     * @return list<array{frames: int, plays_parts: bool, hidden: float}>
      */
     private function stated(string $source): array
     {
@@ -207,7 +216,7 @@ class Mp4VideoEnd
      * The places of the videos that hold fewer frames than the source states. There is none where the
      * tracks do not line up, or where mkvmerge states no count.
      *
-     * @param list<array{frames: int, plays_parts: bool}> $stated
+     * @param list<array{frames: int, plays_parts: bool, hidden: float}> $stated
      * @param list<WrittenVideo> $videos
      * @return list<int>
      */
@@ -226,7 +235,7 @@ class Mp4VideoEnd
      * @param list<WrittenVideo> $videos
      * @param list<int> $sourceIds
      * @param list<int> $short
-     * @param list<array{frames: int, plays_parts: bool}> $stated
+     * @param list<array{frames: int, plays_parts: bool, hidden: float}> $stated
      * @return Result<string>
      */
     private function rewrite(string $source, string $output, array $videos, array $sourceIds, array $short, array $stated): Result
@@ -299,7 +308,7 @@ class Mp4VideoEnd
      *
      * @param list<WrittenVideo> $before
      * @param list<int> $short
-     * @param list<array{frames: int, plays_parts: bool}> $stated
+     * @param list<array{frames: int, plays_parts: bool, hidden: float}> $stated
      * @return Result<null>
      */
     private function checked(string $temp, array $before, array $short, array $stated, int $trackCount): Result

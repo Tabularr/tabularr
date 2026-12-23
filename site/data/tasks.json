@@ -11814,6 +11814,14 @@
                     "when": "A lossless audio track has another bit depth."
                 },
                 {
+                    "reason": "These parts have {format} audio, which cannot be joined",
+                    "when": "The parts have a FLAC audio track, or AVI parts have a WMA one, which mkvmerge cannot join."
+                },
+                {
+                    "reason": "These parts have audio that mkvmerge cannot read, so they cannot be joined",
+                    "when": "The parts have an audio track in another format that mkvmerge cannot read."
+                },
+                {
                     "reason": "{file} holds images and cannot be joined, so the parts are not joined",
                     "when": "A part has a subtitle file that holds images, such as `.sub` and `.idx` or `.sup`."
                 },
