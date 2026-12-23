@@ -678,7 +678,8 @@ final class FfmpegProcessorArgvTest extends TestCase
     {
         $kept = [['kind' => 'video', 'default' => null]];
         foreach (['mov' => ['0:0', '0:d?'], 'mp4' => ['0:0']] as $extension => $maps) {
-            $this->processor->applyTrackEdits($this->taskRunFile('/media/movie.' . $extension, $extension), ['-map', '0:0'], $kept);
+            // The stub writes no file, so the edit fails once its command ran.
+            self::assertTrue($this->processor->applyTrackEdits($this->taskRunFile('/media/movie.' . $extension, $extension), ['-map', '0:0'], $kept)->isFailure());
             $argv = array_last($this->argvs) ?? [];
             self::assertSame($maps, array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-map', true)));
         }
