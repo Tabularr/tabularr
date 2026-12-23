@@ -62,16 +62,14 @@ final class DvdSubtitleInputsTest extends TestCase
         $folder = self::createStub(DvdFolder::class);
         $folder->method('subtitlesOf')->willReturn($dvd);
         $reader = self::createStub(EmbeddedSubtitleReader::class);
-        $reader->method('extractDvdTracks')->willReturnCallback(
-            /** @param list<array{stream: DvdSubtitleStream, file: string}> $tracks */
-            static function (string $vob, array $tracks) use ($written): Result {
-                foreach ($tracks as $track) {
-                    file_put_contents($track['file'], 'index');
-                }
+        $reader->method('extractDvdTracks')->willReturnCallback(static function (string $vob, array $tracks) use ($written): Result {
+            foreach (array_column($tracks, 'file') as $file) {
+                self::assertIsString($file);
+                file_put_contents($file, 'index');
+            }
 
-                return $written ? Result::success() : Result::fileSystemFailure('No space left on device');
-            },
-        );
+            return $written ? Result::success() : Result::fileSystemFailure('No space left on device');
+        });
 
         return new DvdSubtitleInputs($folder, $reader, TempPathProviderFactory::under($this->createTemporaryDirectory('dvd-inputs')), self::createStub(OutputTempPathProvider::class), self::createStub(ResultHandler::class));
     }
