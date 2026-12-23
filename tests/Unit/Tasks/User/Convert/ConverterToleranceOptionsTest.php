@@ -71,7 +71,7 @@ final class ConverterToleranceOptionsTest extends TestCase
     private static function noDvd(): DvdSubtitleInputs
     {
         $inputs = self::createStub(DvdSubtitleInputs::class);
-        $inputs->method('of')->willReturn(Result::successWithArray(['files' => [], 'gap' => '']));
+        $inputs->method('of')->willReturn(Result::successWithArray(['files' => null, 'gap' => '']));
 
         return $inputs;
     }

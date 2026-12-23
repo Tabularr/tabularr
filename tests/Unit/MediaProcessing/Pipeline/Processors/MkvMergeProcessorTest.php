@@ -372,6 +372,17 @@ final class MkvMergeProcessorTest extends TestCase
         );
     }
 
+    /** A part of a long title that holds no subtitle, such as its credits, is read alone too, as the parts before it are. */
+    public function testAVobOfADvdWithNoSubtitleIsReadAlone(): void
+    {
+        $this->expectSuccessfulRun();
+        $this->fileInstaller->method('installNewVersion')->willReturn($this->installed());
+        $this->processor->setSubtitleFiles([]);
+
+        self::assertTrue($this->processor->remux($this->item())->isSuccess());
+        self::assertSame('mkvmerge -o ' . escapeshellarg($this->tempFile) . ' ' . escapeshellarg('=' . $this->sourcePath), $this->commands[0]);
+    }
+
     /** Paths with spaces and parentheses are quoted. This is a shell command. */
     public function testBothPathsAreShellEscaped(): void
     {

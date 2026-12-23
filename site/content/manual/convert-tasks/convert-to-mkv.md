@@ -91,7 +91,7 @@ mkvmerge prints no warning for a track it leaves out. The source keeps it, so *R
 
 A DVD keeps the language and the colors of its subtitles in its `.IFO` files. In a DVD folder copied whole, `VTS_01_0.IFO` is beside `VTS_01_1.VOB` and the other files whose names start with `VTS_01`, and the MKV of each of those VOB files gets the subtitles that the VOB file holds. The subtitles are off until you turn one on in the player. When the IFO file is missing, damaged, or from another disc, the MKV has no subtitles and waits in *Staged Files*, and its row names the IFO file, such as "mkvmerge left out 1 subtitle track. A DVD keeps the language and the colors of its subtitles in its IFO file, and VTS_01_0.IFO is not beside the VOB file."
 
-A DVD spreads a long film over several VOB files. Each VOB file whose subtitles Tabularr reads becomes an MKV of its own. mkvmerge otherwise joins the VOB files that follow, such as `VTS_01_2.VOB`, to `VTS_01_1.VOB`, and the task then refuses the MKV, because it is longer than the one file it was made from.
+A DVD spreads a long film over several VOB files. With the IFO file beside them, each VOB file becomes an MKV of its own. mkvmerge otherwise joins the VOB files that follow, such as `VTS_01_2.VOB`, to `VTS_01_1.VOB`, and the task then refuses the MKV, because it is longer than the one file it was made from.
 
 The task leaves the VOB files in the `VIDEO_TS` folder of a movie as they are, because a player plays that folder only while it is whole.
 

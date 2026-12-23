@@ -32,18 +32,22 @@ class DvdSubtitleInputs
     ) {}
 
     /**
-     * The `.idx` file of each VobSub track, and why the IFO file gives none, a sentence, or ''. Any
-     * file but a VOB has neither. The caller hands the files to {@see delete()} once mkvmerge ran.
+     * The `.idx` file of each VobSub track, null where no IFO file describes the video, and why the
+     * IFO file of a VOB does not, a sentence, or ''. The caller hands the files to {@see delete()}
+     * once mkvmerge ran.
      *
-     * @return Result<array{files: list<string>, gap: string}>
+     * @return Result<array{files: list<string>|null, gap: string}>
      */
     public function of(TaskRunFile $taskRunFile): Result
     {
         $video = $taskRunFile->getRealPath();
         if (!DvdFolder::isVob($taskRunFile->getExtension())) {
-            return Result::successWithArray(['files' => [], 'gap' => ''], '', LogLevel::Debug);
+            return Result::successWithArray(['files' => null, 'gap' => ''], '', LogLevel::Debug);
         }
         $dvd = $this->dvdFolder->subtitlesOf($video);
+        if ($dvd->gap !== '') {
+            return Result::successWithArray(['files' => null, 'gap' => $dvd->gap], '', LogLevel::Debug);
+        }
         $tracks = [];
         foreach ($dvd->streams as $number => $stream) {
             $tracks[] = ['stream' => $stream, 'file' => $this->tempPaths->extractedTrackPath($video, '_dvd' . $number . '.idx')];
@@ -59,7 +63,7 @@ class DvdSubtitleInputs
             return Result::fileSystemFailure('Could not read the subtitles of the DVD')->withCause($written);
         }
 
-        return Result::successWithArray(['files' => $files, 'gap' => $dvd->gap], '', LogLevel::Debug);
+        return Result::successWithArray(['files' => $files, 'gap' => ''], '', LogLevel::Debug);
     }
 
     /**

@@ -60,8 +60,8 @@ final class ConvertToMkvTest extends TestCase
 
     private DvdSubtitleInputs&\PHPUnit\Framework\MockObject\Stub $dvdSubtitles;
 
-    /** @var array{files: list<string>, gap: string} what the DVD beside the source gives */
-    private array $dvd = ['files' => [], 'gap' => ''];
+    /** @var array{files: list<string>|null, gap: string} what the DVD beside the source gives */
+    private array $dvd = ['files' => null, 'gap' => ''];
 
     protected function setUp(): void
     {
@@ -353,18 +353,18 @@ final class ConvertToMkvTest extends TestCase
         $this->mkvMerge->method('remux')->willReturn(Result::successWithString(''));
         $this->mkvMerge->method('finalize')->willReturn(Result::successWithString('/library/VTS_01_1.mkv'));
         $set = [];
-        $this->mkvMerge->method('setSubtitleFiles')->willReturnCallback(static function (array $files) use (&$set): void {
+        $this->mkvMerge->method('setSubtitleFiles')->willReturnCallback(static function (?array $files) use (&$set): void {
             $set[] = $files;
         });
 
         self::assertTrue($this->task()->processItem(new TaskRunFile('/library/VTS_01_1.VOB'))->isSuccess());
-        self::assertSame([['/tmp/en.idx'], []], $set);
+        self::assertSame([['/tmp/en.idx'], null], $set);
     }
 
     /** A subtitle mkvmerge left out of a VOB file is reported with the IFO file that is missing. */
     public function testALeftOutSubtitleOfAVobNamesTheMissingIfoFile(): void
     {
-        $this->dvd = ['files' => [], 'gap' => 'VTS_01_0.IFO is not beside the VOB file.'];
+        $this->dvd = ['files' => null, 'gap' => 'VTS_01_0.IFO is not beside the VOB file.'];
         $this->mediainfo->method('getMediaInfoWithInMemoryFallback')->willReturn(
             Result::successWithObject(new MediaInfoRecord(general: new MediaInfoGeneral(duration: 60.0), textTracks: [new \App\MediaInfo\Models\MediaInfoText(format: 'RLE')])),
         );
