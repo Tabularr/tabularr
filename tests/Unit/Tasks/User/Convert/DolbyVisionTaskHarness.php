@@ -23,6 +23,9 @@ abstract class DolbyVisionTaskHarness extends TestCase
     /** @var list<string> The outputs the task handed to the installer. */
     protected array $installed = [];
 
+    /** @var Result<never>|null What MediaInfo answers for an output it does not read, or null for a file it cannot read. */
+    protected ?Result $unread = null;
+
     protected static function video(string $format, ?string $hdr, ?string $profile = null, ?string $settings = null, ?string $compatibility = null, int $trackId = 1, ?int $frames = 72, ?string $transfer = 'PQ'): MediaInfoVideo
     {
         return new MediaInfoVideo(
@@ -52,7 +55,7 @@ abstract class DolbyVisionTaskHarness extends TestCase
         $service = self::createStub(MediaInfoService::class);
         $service->method('getMediaInfoWithInMemoryFallback')->willReturn(Result::successWithObject(new MediaInfoRecord(videoTracks: [$before])));
         $service->method('getMediaInfoForPathInMemory')->willReturn(
-            $after === null ? Result::commandFailure('Unread') : Result::successWithObject(new MediaInfoRecord(videoTracks: [$after])),
+            $after === null ? $this->unread ?? Result::commandFailure('Unread') : Result::successWithObject(new MediaInfoRecord(videoTracks: [$after])),
         );
 
         return $service;

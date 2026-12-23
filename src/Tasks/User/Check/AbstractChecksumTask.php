@@ -57,10 +57,10 @@ abstract class AbstractChecksumTask extends AbstractBatchProcessor
         'zero_label'  => \App\Tasks\Execution\Models\MasterOptions::UNLIMITED_LABEL,
     ];
 
-    #[SkipReason(when: 'The file is in no library, or no library scan has read it yet, so Tabularr has no record of the file to keep its checksum with.')]
+    #[SkipReason(when: 'The file is in no library, or no library scan has read it yet, so Tabularr has no record of the file to keep its checksum with.', blocked: true)]
     protected const string NOT_IN_LIBRARY = 'No library scan has read the file yet';
 
-    #[SkipReason(when: 'The file\'s size or modified time changed while it was read, because another program was writing it, so the checksum describes no one version of it.')]
+    #[SkipReason(when: 'The file\'s size or modified time changed while it was read, because another program was writing it, so the checksum describes no one version of it.', blocked: true)]
     protected const string CHANGED_WHILE_READ = 'The file changed while it was read';
 
     public function __construct(

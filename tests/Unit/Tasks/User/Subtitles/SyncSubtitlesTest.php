@@ -9,7 +9,10 @@ use App\Config\Config;
 use App\Core\Files\HardLinkCount;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
@@ -723,6 +726,39 @@ final class SyncSubtitlesTest extends TestCase
         self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
         self::assertSame('Already in sync with the audio', $result->getValue()->report?->summary);
         self::assertSame(self::SRT, file_get_contents($path));
+    }
+
+    /** A Stop that ended the read of the audio is the file's stop, so the file reads as canceled, as a stopped checksum read does. */
+    public function testAgainstTheSpeechAStopInsideTheReadOfTheAudioIsTheFilesStop(): void
+    {
+        [$root, $path] = $this->sidecar(self::SRT);
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::noOp('The read of the audio was stopped.', LogLevel::Info));
+
+        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], self::createStub(FileInstaller::class), speech: $speech)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(RunStop::Stop, WorkStops::in($result));
+        self::assertSame(LogLevel::Info, $result->getLogLevel());
+        self::assertSame(self::SRT, file_get_contents($path));
+    }
+
+    /** A Stop leaves every track of a video as it was, because a video written without the later tracks would be half synced. */
+    public function testAgainstTheSpeechAStopInsideTheReadOfATrackIsTheVideosStop(): void
+    {
+        $path = $this->createTemporaryFile('sync-embedded-stopped', 'Movie.mkv');
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::noOp('The read of the audio was stopped.', LogLevel::Info));
+        $workflow = self::createStub(SubtitlesWorkflow::class);
+        $workflow->method('extractFixEmbed')->willReturnCallback(
+            /** @param callable(SubtitleTrack, string): Result<string> $fix */
+            static fn(TaskRunFile $file, SubtitleTrackCollection $received, $planned, callable $fix): Result => $fix(new SubtitleTrack(), self::SRT),
+        );
+
+        $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, $speech)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(RunStop::Stop, WorkStops::in($result));
     }
 
     public function testAgainstTheSpeechASubtitleWithNoVideoIsLeft(): void

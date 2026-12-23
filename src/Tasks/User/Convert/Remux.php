@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Files\FileRead;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
@@ -139,6 +140,9 @@ class Remux extends AbstractBatchProcessor
         }
 
         $originalDuration = $this->durationOf($taskRunFile);
+        if ($originalDuration instanceof Result) {
+            return Result::invalidMetadataFailure('Could not read the original duration')->withCause($originalDuration);
+        }
         if ($originalDuration === null) {
             return Result::invalidMetadataFailure('Could not read the original duration');
         }
@@ -178,6 +182,9 @@ class Remux extends AbstractBatchProcessor
 
         // Verify that the output duration matches the original.
         $outputDuration = $this->durationOf($tempTaskRunFile);
+        if ($outputDuration instanceof Result) {
+            return Result::invalidMetadataFailure('Could not read the output duration')->withCause($outputDuration);
+        }
         if ($outputDuration === null) {
             return Result::invalidMetadataFailure('Could not read the output duration');
         }
@@ -225,9 +232,12 @@ class Remux extends AbstractBatchProcessor
 
     /**
      * The file's duration in seconds, from mkvmerge or else from MediaInfo. mkvmerge reports
-     * no duration for an MP4, so an MP4 remux is measured by MediaInfo.
+     * no duration for an MP4, so an MP4 remux is measured by MediaInfo. A read a time limit ended
+     * says nothing of the file, so its failure is the answer.
+     *
+     * @return float|Result<never>|null
      */
-    private function durationOf(TaskRunFile $item): ?float
+    private function durationOf(TaskRunFile $item): float|Result|null
     {
         $metadata = $this->mkvMergeProvider->getMetadataResult($item)->log($this->resultHandler, __METHOD__);
         /** @var array<string, mixed> $data */
@@ -240,7 +250,7 @@ class Remux extends AbstractBatchProcessor
         $mediainfoResult = $this->mediainfoService->getMediaInfoForPathInMemory($item->getRealPath())
             ->log($this->resultHandler, __METHOD__);
         if ($mediainfoResult->isFailure()) {
-            return null;
+            return WorkStops::in($mediainfoResult) === null ? null : $mediainfoResult;
         }
         $duration = $mediainfoResult->getValue()->general?->duration;
 

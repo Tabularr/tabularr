@@ -1982,7 +1982,7 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   when the dialog says the run ended, so its live update and its task's end draw nothing of them
   there and each card is fetched once. Episode: Set by You says the
   same of each order a person set, from `PersonOrderChoice::fetchState()`.
-- A card and the Order tab name each run that renames files of the series, or writes or removes its
+- A card and the Order tab name each run that renames or moves files of the series, or writes or removes its
   `.plexmatch` files, and has not ended, such as "Rename Files in Media Manager is running for this
   series." `SeriesRuns` reads the runs from their own records on every draw, by the folder and files a
   run was started on, so a redraw, a reload, and a second open page keep the line, and it leaves out a

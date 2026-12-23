@@ -88,8 +88,10 @@ final class MatchQueryTest extends TestCase
         $inputs = ['series', 'Show', 2020, [1 => 10], 45, ['en']];
         $hash = static fn(array $payload): string => hash('xxh128', Json::encodeValue($payload) ?? '');
 
-        self::assertSame($hash([MetadataProviderMatcher::VERSION, ...$inputs]), $query->inputsHash());
+        self::assertSame($hash([MetadataProviderMatcher::SERIES_VERSION, ...$inputs]), $query->inputsHash());
         self::assertNotSame($hash($inputs), $query->inputsHash(), 'An attempt hashed before the version was part of it is searched again.');
-        self::assertNotSame($hash([MetadataProviderMatcher::VERSION - 1, ...$inputs]), $query->inputsHash());
+        self::assertNotSame($hash([3, ...$inputs]), $query->inputsHash(), 'A series 0.2.0-beta scored against a last episode is searched again.');
+        $film = new MatchQuery(MediaKind::Movie, 'Film', 2020, new MatchEvidence([], 6000.0, ['en']));
+        self::assertSame($hash([3, 'movie', 'Film', 2020, [], 100, ['en']]), $film->inputsHash(), 'A film scores as it did, so it is not searched again.');
     }
 }

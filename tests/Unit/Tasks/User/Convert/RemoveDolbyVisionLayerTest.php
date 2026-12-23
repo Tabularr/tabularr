@@ -6,6 +6,8 @@ namespace Tests\Unit\Tasks\User\Convert;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoVideo;
@@ -111,6 +113,21 @@ final class RemoveDolbyVisionLayerTest extends DolbyVisionTaskHarness
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('its video is HEVC with BT.709 transfer, where the original is HEVC with PQ transfer', $result->getMessage());
+    }
+
+    /** The check of the output reads the file with MediaInfo, and a time limit that ends the read says nothing of the output. */
+    public function testATimeLimitThatEndedTheCheckOfTheOutputIsTheFilesStop(): void
+    {
+        $this->unread = Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit);
+        $stopped = $this->runTask(self::profile81(), null, removed: self::removed());
+        $this->unread = null;
+        $unread = $this->runTask(self::profile81(), null, removed: self::removed());
+
+        self::assertSame(RunStop::TimeLimit, WorkStops::in($stopped));
+        self::assertTrue($unread->isFailure());
+        self::assertNull(WorkStops::in($unread));
+        self::assertStringEndsWith('MediaInfo could not read it', $unread->getMessage());
+        self::assertSame([], $this->installed);
     }
 
     /** @return Result<RewrittenVideo> */

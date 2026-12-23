@@ -349,6 +349,10 @@ final class WriteReplayGainTags extends AbstractMusicTagTask
     {
         if (!isset($this->readings[$path])) {
             $measured = $this->meter->measure($path)->log($this->resultHandler, __METHOD__);
+            // A read a time limit ended is not kept, because the next file of the batch has its own time.
+            if ($measured->isFailure() && WorkStops::in($measured) !== null) {
+                return $measured;
+            }
             $this->readings[$path] = $measured->isSuccess() ? $measured->getValue() : $measured;
         }
 

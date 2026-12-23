@@ -40,6 +40,7 @@ use App\MetadataProvider\Models\ProviderRecordFacts;
 use App\MetadataProvider\Models\ResolvedEpisodeOrder;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 use App\MetadataProvider\Support\TitleIdConflicts;
+use App\MetadataProvider\Support\UsualEpisodeLength;
 
 /**
  * Reads and writes `metadataprovider_titles`, one row per title and metadata provider
@@ -326,7 +327,8 @@ class MetadataProviderTitleRepository
             $in = SqlFragment::inList('media_title_id', $chunk, $allocator);
             /* sql-identifier: connectionIsOn() is literal SQL over a literal column */
             $rows = $this->runner->fetchAll(
-                "SELECT media_title_id, connection_id, service, provider_id, title, year, duration, original_language_code, tvdb_id, tmdb_id, imdb_id
+                "SELECT media_title_id, connection_id, service, provider_id, title, year, duration, original_language_code, tvdb_id, tmdb_id, imdb_id,
+                        " . UsualEpisodeLength::storedSql('metadataprovider_titles.media_title_id', 'metadataprovider_titles.connection_id') . " AS usual_length
                    FROM metadataprovider_titles
                   WHERE provider_id <> '' AND " . $in->sql . '
                     AND ' . MetadataProviderWinningRow::connectionIsOn('connection_id') . '
@@ -353,12 +355,6 @@ class MetadataProviderTitleRepository
             foreach ($volumes->getValue() as $volume) {
                 $seasons[RowCast::int($volume['media_title_id'] ?? null)][RowCast::int($volume['connection_id'] ?? null)][RowCast::int($volume['season_number'] ?? null)] = RowCast::int($volume['episode_count'] ?? null);
             }
-            $wanting = self::withoutRuntime($rows->getValue());
-            $read = $wanting === [] ? Result::successWithArray([]) : $this->episodeMedians($wanting);
-            if ($read->isFailure()) {
-                return $read;
-            }
-            $medians = $read->getValue();
             foreach ($rows->getValue() as $row) {
                 $titleId = RowCast::int($row['media_title_id'] ?? null);
                 $service = RowCast::string($row['service'] ?? null);
@@ -374,16 +370,16 @@ class MetadataProviderTitleRepository
                 }
                 $connectionId = RowCast::int($row['connection_id'] ?? null);
                 $runtime = RowCast::nullableFloat($row['duration'] ?? null);
-                $ofEpisodes = ($runtime === null || $runtime <= 0.0) && isset($medians[$titleId][$connectionId]);
+                $usual = RowCast::nullableFloat($row['usual_length'] ?? null);
                 $out[$titleId][$service] = new ProviderRecordFacts(
                     providerId: RowCast::string($row['provider_id'] ?? null),
                     title: RowCast::string($row['title'] ?? null),
                     year: RowCast::nullableInt($row['year'] ?? null),
-                    runtimeSeconds: $ofEpisodes ? $medians[$titleId][$connectionId] : $runtime,
+                    runtimeSeconds: $usual ?? $runtime,
                     languageCode: RowCast::string($row['original_language_code'] ?? null),
                     ids: $ids,
                     seasonEpisodes: $seasons[$titleId][$connectionId] ?? [],
-                    runtimeOfEpisodes: $ofEpisodes,
+                    runtimeOfEpisodes: $usual !== null,
                 );
             }
         }
@@ -392,63 +388,32 @@ class MetadataProviderTitleRepository
     }
 
     /**
-     * The connections of each title whose record holds no runtime of its own.
+     * The usual length of the episodes stored for the record a write answers, or null when none is
+     * stored, or when they are another record's. It stands before the runtime of the title's own
+     * answer, which gives no more than the first season's episodes or a list TMDB leaves empty.
      *
-     * @param list<array<string, mixed>> $rows
-     * @return array<int, list<int>> Keyed by title.
+     * @return float|Result<never>|null
      */
-    private static function withoutRuntime(array $rows): array
+    private function storedEpisodeLength(MetadataProviderTitleWrite $write): float|Result|null
     {
-        $wanting = [];
-        foreach ($rows as $row) {
-            if ((RowCast::nullableFloat($row['duration'] ?? null) ?? 0.0) <= 0.0) {
-                $wanting[RowCast::int($row['media_title_id'] ?? null)][] = RowCast::int($row['connection_id'] ?? null);
-            }
+        if ($write->title?->kind !== MediaKind::Series) {
+            return null;
         }
-
-        return $wanting;
-    }
-
-    /**
-     * The median runtime of the episodes each of these records holds, specials and episodes with no
-     * runtime left out, keyed by title and connection. A record none of whose episodes has a
-     * runtime has no entry. The median of an even count is the mean of the two middle runtimes.
-     *
-     * @param array<int, list<int>> $wanting The connections of each title, keyed by title.
-     * @return Result<array<int, array<int, float>>>
-     */
-    private function episodeMedians(array $wanting): Result
-    {
-        $in = SqlFragment::inList('media_title_id', array_keys($wanting), new SqlPlaceholderAllocator());
-        $rows = $this->runner->fetchAll(
-            /* bulk-read-allow: one runtime per episode of the few titles of one page of Metadata Matches */
-            'SELECT media_title_id, connection_id, duration FROM metadataprovider_entries
-              WHERE ' . $in->sql . ' AND season_number > 0 AND duration > 0
-              ORDER BY media_title_id, connection_id, duration',
-            $in->bindings,
-            'metadata provider episode runtimes',
+        /* sql-identifier: storedSql() is literal SQL over literal columns */
+        $read = $this->runner->fetchOne(
+            'SELECT ' . UsualEpisodeLength::storedSql('p.media_title_id', 'p.connection_id') . ' AS usual_length
+               FROM metadataprovider_titles p
+              WHERE p.media_title_id = :media_title_id AND p.connection_id = :connection_id AND p.provider_id IS :provider_id',
+            [
+                ':media_title_id' => [$write->mediaTitleId, SQLITE3_INTEGER],
+                ':connection_id'  => [$write->connectionId, SQLITE3_INTEGER],
+                ':provider_id'    => [$write->anchor->providerId, SQLITE3_TEXT],
+            ],
+            "usual length of a record's episodes",
             LogCategory::forClass(self::class),
         );
-        if ($rows->isFailure()) {
-            return $rows;
-        }
-        $runtimes = [];
-        foreach ($rows->getValue() as $row) {
-            $titleId = RowCast::int($row['media_title_id'] ?? null);
-            $connectionId = RowCast::int($row['connection_id'] ?? null);
-            if (in_array($connectionId, $wanting[$titleId] ?? [], true)) {
-                $runtimes[$titleId][$connectionId][] = RowCast::float($row['duration'] ?? null);
-            }
-        }
-        $medians = [];
-        foreach ($runtimes as $titleId => $byConnection) {
-            foreach ($byConnection as $connectionId => $sorted) {
-                $middle = intdiv(count($sorted), 2);
-                $medians[$titleId][$connectionId] = count($sorted) % 2 === 1 ? $sorted[$middle] : ($sorted[$middle - 1] + $sorted[$middle]) / 2;
-            }
-        }
 
-        return Result::successWithArray($medians, 'Episode runtimes read.', LogLevel::Debug);
+        return $read->isFailure() ? $read : RowCast::nullableFloat($read->getValue()['usual_length'] ?? null);
     }
 
     /**
@@ -520,6 +485,15 @@ class MetadataProviderTitleRepository
                     $hadData = $write->title === null && $this->hasAnsweredData($write->mediaTitleId, $write->connectionId);
                     $bindings = self::bindings($write, $now);
                     if ($write->title !== null) {
+                        $length = $this->storedEpisodeLength($write);
+                        if ($length instanceof Result) {
+                            $failure = $length;
+
+                            return false;
+                        }
+                        if ($length !== null) {
+                            $bindings[':duration'] = [$length, SQLITE3_FLOAT];
+                        }
                         $summary = SharedStrings::intern($this->runner, SharedStrings::KIND_OVERVIEW, trim($write->title->overview));
                         if ($summary->isFailure()) {
                             $failure = $summary;

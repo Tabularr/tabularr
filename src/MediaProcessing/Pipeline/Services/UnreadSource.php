@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Pipeline\Services;
 use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\UnreadInput;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DurationFormatter;
@@ -59,18 +60,30 @@ class UnreadSource
         }
 
         $lost = $this->lost($sources, $output);
+        if ($lost instanceof Result) {
+            return Result::commandFailure('Could not check whether the source was read to its end')->withCause($lost)->withCategory(LogCategory::forClass(self::class));
+        }
 
         return $lost === null
             ? null
             : Result::commandFailure("Part of the source could not be read\n" . $lost)->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** @param list<string> $sources */
-    private function lost(array $sources, string $output): ?string
+    /**
+     * What of the sources the output does not hold, or null when nothing is known to be missing. A
+     * read a time limit ended leaves the output unchecked, so its failure is the answer.
+     *
+     * @param list<string> $sources
+     * @return string|Result<never>|null
+     */
+    private function lost(array $sources, string $output): string|Result|null
     {
         $stated = [];
         foreach ($sources as $source) {
             $identified = $this->identified($source);
+            if ($identified instanceof Result) {
+                return $identified;
+            }
             if (count($sources) === 1 && self::containerType($identified) === 'AVI') {
                 return $this->aviCutShort($source, $output);
             }
@@ -81,7 +94,11 @@ class UnreadSource
             $stated[] = $frames;
         }
         $expected = self::endToEnd($stated);
-        $written = $expected === null ? [] : self::frames($this->identified($output));
+        $identified = $expected === null ? [] : $this->identified($output);
+        if ($identified instanceof Result) {
+            return $identified;
+        }
+        $written = self::frames($identified);
         $kinds = array_column($written, 'type');
         foreach ($written as $uid => $track) {
             $of = $expected[$uid]['frames'] ?? null;
@@ -95,10 +112,13 @@ class UnreadSource
         return null;
     }
 
-    /** @return array<array-key, mixed> */
-    private function identified(string $path): array
+    /** @return array<array-key, mixed>|Result<never> What mkvmerge reads of the file, nothing when it cannot, or the failure of a read a time limit ended. */
+    private function identified(string $path): array|Result
     {
         $read = $this->mkvMerge->readFresh($path)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure() && WorkStops::in($read) !== null) {
+            return $read;
+        }
 
         return $read->isSuccess() ? $read->getValue() : [];
     }
@@ -168,16 +188,24 @@ class UnreadSource
         return $sum;
     }
 
-    /** How much of an AVI's video is missing, or null. The header states the length. */
-    private function aviCutShort(string $source, string $output): ?string
+    /**
+     * How much of an AVI's video is missing, or null. The header states the length.
+     *
+     * @return string|Result<never>|null
+     */
+    private function aviCutShort(string $source, string $output): string|Result|null
     {
         $probed = $this->ffprobe->container($source, true)->log($this->resultHandler, __METHOD__);
         if ($probed->isFailure()) {
-            return null;
+            return WorkStops::in($probed) === null ? null : $probed;
+        }
+        $identified = $this->identified($output);
+        if ($identified instanceof Result) {
+            return $identified;
         }
         $stated = array_values(array_filter($probed->getValue()['streams'], static fn(array $stream): bool => Cast::toString($stream['codec_type'] ?? null) === 'video'));
         $written = [];
-        foreach (Cast::toList($this->identified($output)['tracks'] ?? null) as $track) {
+        foreach (Cast::toList($identified['tracks'] ?? null) as $track) {
             if (is_array($track) && ($track['type'] ?? null) === 'video') {
                 $written[] = is_array($track['properties'] ?? null) ? $track['properties'] : [];
             }

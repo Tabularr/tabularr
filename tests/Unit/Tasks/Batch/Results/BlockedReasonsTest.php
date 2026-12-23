@@ -15,14 +15,18 @@ use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Audio\RemoveAudioTracks;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
+use App\Tasks\User\Check\CheckFilesAgainstChecksums;
 use App\Tasks\User\Check\CheckSubtitleLanguages;
+use App\Tasks\User\Check\RecordFileChecksums;
 use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Fix\RepairDurationMismatch;
 use App\Tasks\User\Manage\AddToMediaManager;
+use App\Tasks\User\Manage\RemoveReleaseLeftoverFiles;
 use App\Tasks\User\Manage\RenameFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Tasks\User\Manage\UpdateMediaManagerFileLanguages;
+use App\Tasks\User\Metadata\EmbedCoverArtInMusicFiles;
 use App\Tasks\User\Metadata\LockMetadataInPlex;
 use App\Tasks\User\Metadata\RemovePlexmatchFiles;
 use App\Tasks\User\Metadata\UnlockMetadataInPlex;
@@ -31,6 +35,7 @@ use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Tasks\User\Rename\SyncTitleFolderName;
 use App\Tasks\User\Subtitles\AddSrtFilesFromImageBasedSubtitles;
+use App\Tasks\User\Subtitles\EditEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks;
 use App\Tasks\User\Subtitles\SyncEmbeddedSubtitles;
@@ -215,6 +220,30 @@ final class BlockedReasonsTest extends TestCase
         self::assertTrue(BlockedReasons::contain(SyncSubtitleFiles::class, 'Not synced to the audio, because the audio does not line the subtitle up clearly'), 'The sync could not do its work on the file.');
         self::assertTrue(BlockedReasons::contain(SyncSubtitleFiles::class, 'The read of the audio was stopped'), 'The sync could not do its work on the file.');
         self::assertFalse(BlockedReasons::contain(SyncSubtitleFiles::class, 'Already in sync with the audio'), 'The control: a subtitle in sync needed nothing.');
+    }
+
+    /**
+     * Each of these files is one the task would have worked on and something stopped it: a source that
+     * did not answer, a picture that could not be used, a file no scan has read, one that was written to
+     * during the read, a length nobody knows, and an edit of a format that cannot be written.
+     */
+    public function testAFileSomethingKeptTheTaskFromIsBlocked(): void
+    {
+        foreach ([
+            [EmbedCoverArtInMusicFiles::class, 'No cover was written, because TMDB did not answer'],
+            [EmbedCoverArtInMusicFiles::class, 'The album\'s cover could not be used: FFmpeg could not scale the cover'],
+            [RecordFileChecksums::class, 'No library scan has read the file yet'],
+            [RecordFileChecksums::class, 'The file changed while it was read'],
+            [CheckFilesAgainstChecksums::class, 'No library scan has read the file yet'],
+            [CheckFilesAgainstChecksums::class, 'The file changed while it was read'],
+            [RemoveReleaseLeftoverFiles::class, 'The video\'s length is not read yet'],
+            [EditEmbeddedSubtitles::class, 'Tabularr cannot write cues in the format of the subtitle tracks'],
+        ] as [$task, $reason]) {
+            self::assertTrue(BlockedReasons::contain($task, $reason), $task . ': ' . $reason);
+            self::assertTrue(self::selected($task, $reason), $task . ' in SQL: ' . $reason);
+        }
+        self::assertFalse(BlockedReasons::contain(EmbedCoverArtInMusicFiles::class, 'No cover was found for the album'), 'The control: every source answered.');
+        self::assertFalse(BlockedReasons::contain(CheckFilesAgainstChecksums::class, 'No checksum is recorded for the file'), 'The control: there is nothing to compare with.');
     }
 
     public function testASubtitleWithNoVideoToListenToIsNotAFileThatNeededNothing(): void

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MetadataProvider\Repositories;
 
+use App\Config\Model\MediaKind;
 use App\Connections\Tmdb\TmdbEpisodeMapper;
+use App\Connections\Tmdb\TmdbTitleMapper;
 use App\Connections\Tvdb\TvdbEpisodeMapper;
 use App\Core\Utils\Cast;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
@@ -12,11 +14,17 @@ use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Models\MetadataProviderAnchor;
 use App\MetadataProvider\Models\MetadataProviderEpisodeList;
 use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
 use App\MetadataProvider\Models\MetadataProviderEpisodeWrite;
+use App\MetadataProvider\Models\MetadataProviderLocale;
+use App\MetadataProvider\Models\MetadataProviderMatchKind;
+use App\MetadataProvider\Models\MetadataProviderTitleWrite;
 use App\MetadataProvider\Models\ResolvedEpisodeOrder;
 use App\MetadataProvider\Repositories\MetadataProviderEpisodeRepository;
+use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use Tests\Support\Contracts\ContractFixture;
 use Tests\Support\Contracts\ContractFixtureLibrary;
 use Tests\Support\Database\EpisodeMapRows;
@@ -134,6 +142,42 @@ final class MetadataProviderStoredEpisodesTest extends LibraryMutationDatabaseTe
         $this->store(3, 'themoviedb', TmdbEpisodeMapper::airedList([self::answer('themoviedb', 'episodes-aired')], self::aired()));
 
         self::assertSame(['4:k'], array_column($this->rows('SELECT m.episodes_at_number || \':\' || m.episode_map_key AS kept FROM ' . EpisodeMapTitles::TABLE . ' m JOIN metadataprovider_titles p ON p.id = m.provider_title_id'), 'kept'), 'Only TheTVDB\'s row keeps its map row.');
+    }
+
+    /**
+     * The stored runtime of a series follows its episodes, so every page, filter, and sort that reads
+     * it shows their usual length, and an answer of the title alone never puts one episode's length back.
+     */
+    public function testTheStoredRuntimeIsTheUsualLengthOfTheStoredEpisodes(): void
+    {
+        $season = static fn(int $number, int ...$minutes): array => ['season_number' => $number, 'name' => 'Season', 'episodes' => array_map(
+            static fn(int $index, int $runtime): array => ['id' => $number * 100 + $index, 'episode_number' => $index + 1, 'runtime' => $runtime],
+            array_keys($minutes),
+            $minutes,
+        )];
+        $duration = fn(): float => Cast::toFloat($this->main->getDb()->querySingle('SELECT duration FROM metadataprovider_titles WHERE connection_id = 3'));
+        $this->exec('UPDATE metadataprovider_titles SET duration = 3060.0 WHERE connection_id = 3');
+
+        $this->store(3, 'themoviedb', TmdbEpisodeMapper::airedList([['season/0' => $season(0, 5, 5, 5, 5, 5), 'season/1' => $season(1, 22, 22, 23), 'season/2' => $season(2, 22, 51)]], self::aired()));
+        self::assertSame(1320.0, $duration());
+
+        $titles = new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)));
+        $save = static fn(string $id): mixed => $titles->saveMany([new MetadataProviderTitleWrite(
+            1,
+            3,
+            'themoviedb',
+            new MetadataProviderAnchor($id, MetadataProviderMatchKind::SourceId, 'servarr', ExternalIdScheme::Tmdb),
+            null,
+            TmdbTitleMapper::title(['id' => (int) $id, 'name' => 'Series', 'episode_run_time' => [60]], MediaKind::Series, 'US'),
+            new MetadataProviderLocale('en-US', 'US'),
+            true,
+        )])->getValue();
+        self::assertSame([1], $save('1'), 'The answer is stored for the first time.');
+        self::assertSame(1320.0, $duration());
+        self::assertSame([], $save('1'), 'The same answer again changes nothing, though its own runtime is another.');
+
+        $save('2');
+        self::assertSame(3600.0, $duration(), 'The episodes of the record before say nothing of another record.');
     }
 
     private function store(int $connection, string $service, MetadataProviderEpisodeList $list): void

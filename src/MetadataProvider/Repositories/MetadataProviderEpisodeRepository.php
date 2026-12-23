@@ -31,6 +31,7 @@ use App\MetadataProvider\Models\MetadataProviderEpisodeState;
 use App\MetadataProvider\Models\MetadataProviderEpisodeWrite;
 use App\MetadataProvider\Models\MetadataProviderSeason;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
+use App\MetadataProvider\Support\UsualEpisodeLength;
 
 /**
  * Reads and writes `metadataprovider_volumes` and `metadataprovider_entries`, a series' seasons
@@ -426,7 +427,8 @@ class MetadataProviderEpisodeRepository
                     episode_order_request = :episode_order_request, episode_order_source = :episode_order_source,
                     episode_order_fell_back = :episode_order_fell_back, episode_orders_json = :episode_orders_json,
                     episodes_asked_language = :episodes_asked_language, episodes_own_key = :episodes_own_key,
-                    episodes_fetched_at = :now, episodes_failure = NULL, updated_at = :now
+                    episodes_fetched_at = :now, episodes_failure = NULL, updated_at = :now,
+                    duration = coalesce(' . UsualEpisodeLength::storedSql('metadataprovider_titles.media_title_id', 'metadataprovider_titles.connection_id') . ', duration)
               WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
             self::pairBindings($write->mediaTitleId, $write->connectionId) + $columns + [':now' => [$now, SQLITE3_TEXT]],
             'metadata provider episode columns',
