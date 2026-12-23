@@ -12,6 +12,8 @@ use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
+use App\MediaProcessing\Conversion\MkvConversionFailure;
+use App\MediaProcessing\Conversion\Mp4VideoEnd;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Embedding\SubtitleEmbedderUsingMkvMerge;
@@ -22,10 +24,14 @@ use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\Constraint\Callback;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\LedgeredOutputTempPaths;
+use Tests\Support\Mp4VideoEndFactory;
+use Tests\Support\Streaming\Mp4Fixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TempPathProviderFactory;
 use Tests\Support\ToolPaths;
@@ -81,6 +87,7 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
             new \App\Core\Utils\LanguageUtils(),
             UnreadSourceFactory::reading(),
             $this->mkvMerge,
+            Mp4VideoEndFactory::reading(),
         );
     }
 
@@ -578,6 +585,7 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
             new \App\Core\Utils\LanguageUtils(),
             UnreadSourceFactory::reading(),
             $this->mkvMerge,
+            Mp4VideoEndFactory::reading(),
         );
 
         $track = new SubtitleTrack();
@@ -590,6 +598,36 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
         $result = $embedder->embed($taskRunFile, new SubtitleTrackCollection([$track]));
 
         $this->assertTrue($result->isCommandFailure());
+    }
+
+    /** The embedded file is the second MKV, which holds every frame, and a video that cannot be put back embeds nothing. */
+    #[TestWith([2400, true])]
+    #[TestWith([2349, false])]
+    public function testAnMp4WhoseVideoLostItsEndIsWrittenAgain(int $again, bool $embeds): void
+    {
+        $folder = $this->createTemporaryDirectory('embed-end');
+        [$video, $first, $second] = [$folder . '/film.mp4', $folder . '/first.mkv', $folder . '/second.mkv'];
+        file_put_contents($video, Mp4Fixture::videos([['frames' => 2400]]));
+        $this->execCommand->method('run')->willReturnCallback(static function (CommandLine $command): Result {
+            file_put_contents($command->argv()[2], 'MKV');
+
+            return Result::successWithInt(0);
+        });
+        $this->tempPathProvider->method('forSource')->willReturn(Result::successWithString($first));
+        $end = Mp4VideoEndFactory::reading([
+            $video => ['tracks' => [['id' => 0, 'type' => 'video', 'properties' => []]]],
+            $first => Mp4VideoEndFactory::mkv([[2349, 0]]),
+            $second => Mp4VideoEndFactory::mkv([[$again, 0]]),
+        ], $this->execCommand, new LedgeredOutputTempPaths($second));
+        $track = new SubtitleTrack();
+        $track->setSubtitleFile(new SubtitleFile($this->existingSubtitle('srt'), new SubtitleCleanerFileData()));
+        $track->setExtension('srt');
+
+        $result = $this->embedderWithItsHelper($end)->embed(new TaskRunFile($video), new SubtitleTrackCollection([$track]), true);
+
+        self::assertSame($embeds, $result->isSuccess());
+        self::assertSame($embeds ? $second : MkvConversionFailure::FramesMissing, $embeds ? $result->getValue() : $result->getFailureReason());
+        self::assertFileDoesNotExist($first);
     }
 
     /** An MP4 that becomes an MKV on the way keeps its own titles and flags. */
@@ -681,7 +719,7 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
     }
 
     /** An embedder whose helper writes and deletes for real, with cleanup on as a run has it by default. */
-    private function embedderWithItsHelper(): SubtitleEmbedderUsingMkvMerge
+    private function embedderWithItsHelper(?Mp4VideoEnd $end = null): SubtitleEmbedderUsingMkvMerge
     {
         $runOptions = self::createStub(RunOptions::class);
         $runOptions->method('isRemoveTempTracks')->willReturn(true);
@@ -698,6 +736,7 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
             new \App\Core\Utils\LanguageUtils(),
             UnreadSourceFactory::reading(),
             $this->mkvMerge,
+            $end ?? Mp4VideoEndFactory::reading(),
         );
     }
 

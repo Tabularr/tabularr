@@ -17,9 +17,10 @@ use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
  * and Edit Tracks run.
  *
  * Nothing is encoded again. The output replaces the source only when its duration is within the
- * tolerance, and an output that lacks a track of the source, which mkvmerge leaves out without
- * saying so, is held for review instead, because the source would go to the trash. A failure names
- * its step with {@see MkvConversionFailure}, and the task words it.
+ * tolerance and, for an MP4, M4V, or MOV, when it holds every frame of the video, which
+ * {@see Mp4VideoEnd} counts and puts back. An output that lacks a track of the source, which
+ * mkvmerge leaves out without saying so, is held for review instead, because the source would go to
+ * the trash. A failure names its step with {@see MkvConversionFailure}, and the task words it.
  */
 class MkvConversion
 {
@@ -70,6 +71,9 @@ class MkvConversion
         $remuxResult = $this->mkvMergeProcessor->remux($taskRunFile)->log($this->resultHandler, __METHOD__);
         // A worker runs file after file with one processor, so the edits of this file end here.
         $this->mkvMergeProcessor->setTrackEditArgs([], []);
+        if ($remuxResult->getFailureReason() === MkvConversionFailure::FramesMissing) {
+            return Result::commandFailure($remuxResult->getMessage())->withFailureReason(MkvConversionFailure::FramesMissing)->withCause($remuxResult->getCause() ?? $remuxResult);
+        }
         if ($remuxResult->isFailure()) {
             return Result::commandFailure('Could not remux the file')->withFailureReason(MkvConversionFailure::Remux)->withCause($remuxResult);
         }

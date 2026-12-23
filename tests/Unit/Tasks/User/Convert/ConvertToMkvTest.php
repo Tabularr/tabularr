@@ -17,6 +17,7 @@ use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Conversion\DurationToleranceValidator;
 use App\MediaProcessing\Conversion\MkvConversion;
+use App\MediaProcessing\Conversion\MkvConversionFailure;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -28,6 +29,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Mp4VideoEndFactory;
 use Tests\Support\Tasks\LiveFileQueryFactory;
 use Tests\Support\UnreadSourceFactory;
 
@@ -134,7 +136,7 @@ final class ConvertToMkvTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         $sourceTracks = self::createStub(\App\MediaProcessing\Pipeline\Services\MkvSourceTracks::class);
         $sourceTracks->method('options')->willReturn(Result::successWithArray([]));
-        $processor = new MkvMergeProcessor($logger, new ResultHandler($logger), $installer, $temps, $runner, $paths, $sourceTracks, UnreadSourceFactory::reading());
+        $processor = new MkvMergeProcessor($logger, new ResultHandler($logger), $installer, $temps, $runner, $paths, $sourceTracks, UnreadSourceFactory::reading(), Mp4VideoEndFactory::reading());
         $this->primeDurations(3600.0, 3600.0);
         $task = new ConvertToMkv($config, $logger, new ResultHandler($logger), new MkvConversion($processor, $this->mediainfo, new DurationToleranceValidator(), new ResultHandler($logger)), LiveFileQueryFactory::create(), $this->taskRunOptions);
         $file = new TaskRunFile($source);
@@ -414,6 +416,20 @@ final class ConvertToMkvTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->changed);
         self::assertTrue($outcome->needsUpdate);
+    }
+
+    /** The row says how many frames are missing, and the original is not replaced. */
+    public function testAnOutputThatLacksFramesIsNotInstalledAndTheRowSaysSo(): void
+    {
+        $this->primeDurations(3600.0, 3600.0);
+        $said = "The new MKV does not hold the whole video\n51 frames are missing. The original has 2,400 frames, and the new MKV has 2,349. The original stays where it was.";
+        $this->mkvMerge->expects(self::once())->method('remux')->willReturn(Result::commandFailure($said)->withFailureReason(MkvConversionFailure::FramesMissing));
+        $this->mkvMerge->expects(self::never())->method('finalize');
+
+        $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mp4'));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame($said, $result->getMessage());
     }
 
     /**

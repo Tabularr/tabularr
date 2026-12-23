@@ -1788,6 +1788,7 @@ on a read error, mkvmerge with 0 or 1, and their output plays and is too short.
 | A line of the tool | Every read error of FFmpeg. mkvmerge on an MP4, and on an MKV when it stops | `UnreadInput` |
 | The video frames the source states and the output holds | An unreadable area of an MKV that mkvmerge skips, with exit code 0 and no line | `UnreadSource` |
 | The video length an AVI states and the output holds | An AVI, whose video ends at the error while its audio goes on | `UnreadSource` |
+| The video frames the index of an MP4, M4V, or MOV states and the MKV made of it holds | The end of an H.265 video that mkvmerge leaves out, though the source can be read | `Mp4VideoEnd` |
 
 - The frames are those mkvmerge counted as it wrote the source, and counts again for the output, so
   nothing is read twice. A count of another program, or one older than its file, is not compared. The
@@ -1799,6 +1800,23 @@ on a read error, mkvmerge with 0 or 1, and their output plays and is too short.
 - `--ignore-errors` of `bin/run.php` keeps what a tool wrote, as it does for a failed tool.
 - Repair Files Missing Audio or Video and Repair Duration Mismatch keep what could be read. Their
   `remux(isRepair: true)` answers what is missing, and `UnreadPart` adds it to the file's report.
+
+mkvmerge 92 leaves out an H.265 video from its last keyframe on where a subtitle or audio track of the same MP4, M4V, or
+MOV ends before that keyframe. It lost 191 of 1,440 frames of a file whose text ended at 33 of 60 seconds,
+and nothing of an MKV, a TS, or a video in H.264, MPEG-4, AV1, or VP9. Measured on a lab guest on 2026-12-23.
+
+- `Mp4VideoFrames` counts the frames in the tables of the MP4, and in its fragments, so no file is read
+  whole. `Mp4VideoEnd` compares them with those mkvmerge states of its output.
+- A video that lacks frames is read again by itself, which mkvmerge does whole, into a second MKV that takes
+  every other track, the chapters, the tags, and the attachments from the first. The video starts there
+  at the time the first MKV has it, because mkvmerge starts a file it reads at its own first frame, so
+  without that time the picture would move against the sound.
+- Where frames are missing after that too, the file fails with how many, and the original stays. An MP4
+  whose edit list plays several parts of its video has fewer frames in an MKV on purpose, so the lengths
+  decide there.
+- `MkvMergeProcessor`, `SubtitleEmbedderUsingMkvMerge`, and `PartJoiner` ask it, which are the three
+  writers that give mkvmerge a file other than an MKV and put the result in its place. A Join whose
+  frames are missing is made again from an MKV of each such part.
 
 Not found: a hole in an MKV that another program than mkvmerge wrote, one in an AVI that a Join
 appends, and a hole in a stream no tool reads to its end.

@@ -19,6 +19,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Mp4VideoEndFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 use Tests\Support\UnreadSourceFactory;
@@ -95,6 +96,7 @@ final class MkvMergeProcessorFinalizeTest extends TestCase
             ToolPaths::offPath(),
             $sourceTracks,
             UnreadSourceFactory::reading(),
+            Mp4VideoEndFactory::reading(),
         );
     }
 

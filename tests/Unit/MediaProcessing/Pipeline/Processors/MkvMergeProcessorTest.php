@@ -10,16 +10,20 @@ use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Conversion\MkvConversionFailure;
 use App\MediaProcessing\Pipeline\Models\FileReplacement;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\MkvSourceTracks;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\LedgeredOutputTempPaths;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Mp4VideoEndFactory;
+use Tests\Support\Streaming\Mp4Fixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 use Tests\Support\UnreadSourceFactory;
@@ -85,6 +89,7 @@ final class MkvMergeProcessorTest extends TestCase
             ToolPaths::offPath(),
             $this->sourceTracks,
             UnreadSourceFactory::reading(),
+            Mp4VideoEndFactory::reading(),
         );
     }
 
@@ -194,7 +199,7 @@ final class MkvMergeProcessorTest extends TestCase
         $runner = self::createMock(CommandRunner::class);
         $runner->expects($toolRuns ? self::once() : self::never())->method('run')
             ->willReturn(Result::commandFailure('Tool reached'));
-        $processor = new MkvMergeProcessor($this->logger, $handler, $installer, $temps, $runner, ToolPaths::offPath(), $this->sourceTracks, UnreadSourceFactory::reading());
+        $processor = new MkvMergeProcessor($this->logger, $handler, $installer, $temps, $runner, ToolPaths::offPath(), $this->sourceTracks, UnreadSourceFactory::reading(), Mp4VideoEndFactory::reading());
         $source = $this->tempDir . '/' . 'Interseasons Gardeners (2020) - S01E04 - 004 - [Bluray-1080p][10bit][x265][FLAC 2.0][JA] - Golden Gardens Will Sustain the Soil Out of You Even If You Say You Cant Go On Strawberry Roses Have Such Big Buds Leaves Figs and Berries that Yo... -GROUPONE.mkv';
         self::assertSame(254, strlen(basename($source)));
 
@@ -207,6 +212,57 @@ final class MkvMergeProcessorTest extends TestCase
             self::assertTrue($result->isFileSystemFailure());
             self::assertStringContainsString(\App\Core\Files\LongNamePolicy::SETTINGS_REFERENCE, $result->getMessage());
         }
+    }
+
+    // The end of an MP4's video
+
+    /** The second MKV, which holds every frame, is the output, and a run told to ignore errors keeps the first. */
+    #[TestWith([false, 'second.mkv'])]
+    #[TestWith([true, 'Film (2020).tmp.mkv'])]
+    public function testAnMp4WhoseVideoLostItsEndIsWrittenAgain(bool $ignoreErrors, string $output): void
+    {
+        $processor = $this->processorOfAFilmThatLosesItsEnd(2400);
+        $processor->setIsIgnoreErrors($ignoreErrors);
+
+        self::assertTrue($processor->remux(new TaskRunFile($this->tempDir . '/film.mp4'))->isSuccess());
+        self::assertSame($output, basename($processor->getTempFile()));
+    }
+
+    public function testAnMp4WhoseVideoCannotBePutBackIsAFailureAndNothingIsInstalled(): void
+    {
+        $this->fileInstaller->expects(self::never())->method('installNewVersion');
+        $processor = $this->processorOfAFilmThatLosesItsEnd(2349);
+        $processor->setFinalize(true);
+
+        $result = $processor->remux(new TaskRunFile($this->tempDir . '/film.mp4'));
+
+        self::assertSame(MkvConversionFailure::FramesMissing, $result->getFailureReason());
+        self::assertStringContainsString('51 frames are missing.', $result->getMessage());
+    }
+
+    /** @param int $again the frames mkvmerge writes of the video when it reads it by itself */
+    private function processorOfAFilmThatLosesItsEnd(int $again): MkvMergeProcessor
+    {
+        $source = $this->tempDir . '/film.mp4';
+        $second = $this->tempDir . '/second.mkv';
+        file_put_contents($source, Mp4Fixture::videos([['frames' => 2400]]));
+        $writes = static function (CommandLine $command): Result {
+            file_put_contents($command->argv()[2], 'MKV');
+
+            return Result::successWithInt(0);
+        };
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback($writes);
+        $this->sourceTracks->method('options')->willReturn(Result::successWithArray([]));
+        $end = Mp4VideoEndFactory::reading([
+            $source => ['tracks' => [['id' => 0, 'type' => 'video', 'properties' => []]]],
+            $this->tempFile => Mp4VideoEndFactory::mkv([[2349, 0]]),
+            $second => Mp4VideoEndFactory::mkv([[$again, 0]]),
+        ], $runner, new LedgeredOutputTempPaths($second));
+        $processor = new MkvMergeProcessor($this->logger, new ResultHandler($this->logger), $this->fileInstaller, $this->tempPaths, $runner, ToolPaths::offPath(), $this->sourceTracks, UnreadSourceFactory::reading(), $end);
+        $processor->setFinalize(false);
+
+        return $processor;
     }
 
     // The command string
