@@ -85,6 +85,27 @@ final readonly class TaskNeeds
         return array_values(array_filter($missing, static fn(?MissingNeed $need): bool => $need !== null));
     }
 
+    /**
+     * What {@see requiredMissing()} and {@see missing()} answer from, as one short text that changes
+     * once a tool or a model does, so a kept answer of theirs is known to be old. The disk changes
+     * them without any write of Tabularr's, so no version counter can say it.
+     */
+    public function state(): string
+    {
+        $state = [];
+        foreach (ExternalTool::cases() as $tool) {
+            if (!$this->tools->isAvailable($tool)) {
+                $need = $this->toolNeed($tool);
+                $state[] = $tool->value . ': ' . $need->cause . ' ' . $need->step;
+            }
+        }
+        foreach (TaskModel::cases() as $model) {
+            $state[] = $model->value . ': ' . ($this->isInstalled($model) ? 'installed' : 'missing');
+        }
+
+        return implode("\n", $state);
+    }
+
     /** The check a run of the task makes before its first file, which checks nothing while nothing is missing. */
     public function forRun(TaskDefinition $definition, object $processor): RunStartNeeds
     {

@@ -330,6 +330,66 @@ final class VersionedCacheTest extends TestCase
         self::assertSame(2, $calls, 'The entry survived a restore, so it came from a database that is gone.');
     }
 
+    //  An entry several namespaces and a state shape
+
+    public function testAnEntryOfSeveralNamespacesIsLoadedAgainOnceAnyOfThemOrItsStateChanges(): void
+    {
+        $cache = $this->createCache();
+        $otherWorker = $this->createCache();
+        $calls = 0;
+        $read = static function (string $state) use ($cache, &$calls): void {
+            $cache->beginRequest();
+            $cache->getWhileUnchanged(['first_ns', 'second_ns'], 'key', $state, static function () use (&$calls): string {
+                $calls++;
+
+                return 'loaded';
+            });
+        };
+
+        $read('here');
+        $read('here');
+        self::assertSame(1, $calls, 'Nothing changed, so the entry stands.');
+
+        self::assertTrue($otherWorker->bump('first_ns')->isSuccess());
+        $read('here');
+        self::assertSame(2, $calls, 'Another worker bumped the first namespace.');
+
+        self::assertTrue($otherWorker->bump('second_ns')->isSuccess());
+        $read('here');
+        self::assertSame(3, $calls, 'Another worker bumped the second namespace.');
+
+        self::assertTrue($otherWorker->bump('third_ns')->isSuccess());
+        $read('here');
+        self::assertSame(3, $calls, 'A namespace the entry does not name drops nothing.');
+
+        $read('gone');
+        self::assertSame(4, $calls, 'The state changed.');
+        $read('here');
+        self::assertSame(5, $calls, 'One entry is held per key, so the older state was let go.');
+    }
+
+    public function testARestoreDropsAnEntryOfSeveralNamespacesToo(): void
+    {
+        $cache = $this->createCache();
+        $calls = 0;
+        $read = static function () use ($cache, &$calls): void {
+            $cache->beginRequest();
+            $cache->getWhileUnchanged(['first_ns'], 'key', '', static function () use (&$calls): string {
+                $calls++;
+
+                return 'loaded';
+            });
+        };
+        $read();
+        $read();
+        self::assertSame(1, $calls);
+
+        self::assertTrue((new DatabaseEpoch($this->epochPath))->bump()->isSuccess());
+        $read();
+
+        self::assertSame(2, $calls);
+    }
+
     /**
      * Only a *change* purges. Reading the same token on every boundary must not throw the
      * cache away. This runs on every request and every worker-loop iteration, and a purge
