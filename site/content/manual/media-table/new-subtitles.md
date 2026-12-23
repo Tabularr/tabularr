@@ -373,7 +373,7 @@ A check is kept when you rename or move the subtitle or its video, because the f
 | {task:5819ec84}, {task:0dd0c39e}, or {task:0add3a7e} changes the video's timing | Moves to the new video, and to each part of a split |
 | {task:0dd0c39e} cuts a subtitle file beside the video for each part, or {task:5819ec84} joins the subtitle files of the parts | Moves to the new subtitle. A joined subtitle waits when the subtitle of any part waited |
 | You restore an earlier version of the subtitle file, or of the video the subtitle is inside, from *File History* or with {task:397a792f} | The subtitle is checked if you checked that version with that video, or if Tabularr kept your check on it, and waits otherwise. Your check on the later version is kept, so the subtitle is checked again if you restore that one |
-| You restore an earlier version of the video, and the subtitle file beside it stays under its name | Is kept |
+| You restore an earlier version of the video, and the subtitle file beside it stays under its name | The subtitle is checked if you checked it with that version, or if Tabularr kept your check on it, and waits otherwise: "The video changed since you checked this subtitle." Your check with the later version is kept, so the subtitle is checked again if you restore that one. A restore that only puts track names, languages, or flags back keeps the check |
 | The video is replaced from outside Tabularr, such as an upgrade by Sonarr, a remux in another program, or a script task of your own | The subtitle waits again: "The video changed since you checked this subtitle." |
 | The subtitle file is replaced from outside Tabularr, such as a better one from Bazarr | The subtitle waits again: "The subtitle file was replaced since you checked it." |
 

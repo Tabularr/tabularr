@@ -1439,7 +1439,7 @@ class SubtitleChecks
 
     /**
      * Reports a video a scan found for a media item, which may have replaced the item's video
-     * from outside Tabularr. Every checked subtitle of this video that was not checked on its
+     * from outside Tabularr, or an earlier version a person restored. Every checked subtitle of this video that was not checked on its
      * content waits again, so a rename keeps every check, and a video a Tabularr task made keeps
      * the checks {@see videoRewritten()} carried to it. A media item holds every version of a
      * film, so the subtitle of another version, which {@see videoAmong()} tells apart by its
@@ -1908,8 +1908,8 @@ class SubtitleChecks
     }
 
     /**
-     * Puts the checked subtitle files of the videos that changed from outside Tabularr back on the
-     * list, except one already checked on `$video`. A subtitle file that still waits, and that
+     * Puts the checked subtitle files of the videos that changed from outside Tabularr, or that a
+     * person restored, back on the list, except one already checked on `$video`. A subtitle file that still waits, and that
      * nobody ignored, is listed again with the reason it waits for, because the alerts kept for it
      * were read against the old video, and a check against the audio is asked for under the new one
      * only when the row is read again. The answer counts only the checked subtitles that wait again.

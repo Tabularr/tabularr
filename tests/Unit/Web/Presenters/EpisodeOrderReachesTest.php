@@ -699,7 +699,9 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame([EpisodeOrderReach::NOT_READ, null, 'Not read yet', 'Plex Main shows this series in this order. Tabularr has not read which episode it shows for each file yet.'], [$unread->state, $unread->action, $unread->stateWords(), $unread->why], 'Where the cell says Not read yet, so does the panel.');
         $unreadJellyfin = self::named(self::row([self::dvd(), self::aired()], [self::jellyfin(0, lists: [0], wishes: [0 => 'order:dvd'])])->reaches(0, $dates), 'Jellyfin');
         self::assertSame([EpisodeOrderReach::NOT_READ, 'Not read yet'], [$unreadJellyfin->state, $unreadJellyfin->stateWords()]);
-        foreach ([$plex, $tmdb, $none, $jellyfin, $attic, $unread] as $panel) {
+        $silent = self::named(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1], connectionKey: 'plex_main')], [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', unreadAt: 'at 10:58 AM')])->reaches(0, $dates), 'Plex Main');
+        self::assertSame([EpisodeOrderReach::NOT_READ, null, 'Plex Main shows this series in this order. Tabularr has not read which episode it shows for each file since files were renamed.'], [$silent->state, $silent->action, $silent->why], 'A server that gave no answer after a rename is not Done, whatever its last read counted.');
+        foreach ([$plex, $tmdb, $none, $jellyfin, $attic, $unread, $silent] as $panel) {
             self::assertStringNotContainsString('Refresh', $panel->why . $panel->warn, 'The panel of the order a server uses says nothing of a refresh.');
         }
     }
