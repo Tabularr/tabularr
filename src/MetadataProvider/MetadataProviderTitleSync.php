@@ -399,6 +399,8 @@ class MetadataProviderTitleSync
                 break;
             }
         }
+        // A kind whose titles are fetched with no ask comes first, so they are fetched before the asks.
+        uksort($unlisted, static fn(string $a, string $b): int => ($titles->titleChangeWindowDays(MediaKind::from($a)) !== null) <=> ($titles->titleChangeWindowDays(MediaKind::from($b)) !== null));
         foreach ($unlisted as $kind => $days) {
             if ($context->pass->isOver()) {
                 break;

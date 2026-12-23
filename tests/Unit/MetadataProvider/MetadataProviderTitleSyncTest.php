@@ -2929,8 +2929,8 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->heldMovie(50, $day(2) . ' 00:00:01');
         $this->provider->titles['movie:150'] = FakeMetadataProviderTitles::title('150', MediaKind::Movie, 'Film 50');
         $this->markCovered($day(2) . ' 00:00:00');
-        $this->provider->changes['series:' . $day(2)] = ['101'];
-        $this->provider->changes['series:' . $day(1)] = null;
+        $this->provider->changes['series:' . $day(1)] = ['101'];
+        $this->provider->changes['series:' . $day(2)] = null;
         $this->provider->changes['movie:' . $day(1)] = null;
         $progress = new RecordingWorkProgress();
 
