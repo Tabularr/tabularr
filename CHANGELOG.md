@@ -20,6 +20,10 @@ All notable changes to this project are documented here. The format follows
   is an ordinary character, so a file such as AC\DC.mkv can keep it. The dialog refused such a name
   in List mode, and typed no backslash in a name you edit. On Windows, a backslash still separates
   folders and is refused.
+- **Tasks — A folder named in other capitals is found on a Linux disk that ignores them, the
+  library's own folder included.** On an SMB share or an NTFS disk, a task started for
+  /mnt/nas/media/tv while the library is /mnt/nas/Media/TV took every file for one that the library
+  does not know. It now works on the library's files.
 
 ## [0.3.0-beta] - 2026-12-22
 
