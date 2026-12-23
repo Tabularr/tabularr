@@ -6,17 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- **Desktop — On Windows, Tabularr's window opens again after an update.** Install Update closed the
-  window and never opened it again, so you had to start Tabularr yourself. Each window that was open
-  now opens again once the update is done, in front of your other windows and on the page it showed,
-  for everyone who is signed in to the computer. The update to this version opens it on the first
-  page, because 0.3.0-beta does not remember the page.
-- **Settings — Before You Update on the Updates card has the size of the text around it.** Its title
-  and its list were larger than everything else on the card, and a long list has more space between
-  its entries now. A few values on the About and Developer pages, which were larger than their rows
-  too, have the size of the rest.
 ### Changed
 
 - **Deploy — A stop or an update with a page open keeps Tabularr closed about 5 seconds less.** The
@@ -34,6 +23,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Desktop — On Windows, Tabularr's window opens again after an update.** Install Update closed the
+  window and never opened it again, so you had to start Tabularr yourself. Each window that was open
+  now opens again once the update is done, in front of your other windows and on the page it showed,
+  for everyone who is signed in to the computer. The update to this version opens it on the first
+  page, because 0.3.0-beta does not remember the page.
+- **Settings — Before You Update on the Updates card has the size of the text around it.** Its title
+  and its list were larger than everything else on the card, and a long list has more space between
+  its entries now. A few values on the About and Developer pages, which were larger than their rows
+  too, have the size of the rest.
 - **Deploy — An update of a Linux package whose last step fails starts the new version all the same.**
   The old server ran on with its program replaced, so its pages opened and every task failed or stayed
   at starting. The `.deb`, the `.rpm`, and the Arch package now restart the service then too. When the
