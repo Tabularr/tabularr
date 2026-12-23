@@ -123,7 +123,7 @@ Finder whose match word is a noun also declares `none`, as `'none' => 'No skips'
 singular and plural it counts in, as `'noun' => 'skip', 'nouns' => 'skips'`, so its count reads
 "1 skip" and "3 skips" where the match word, a label, would read "1 skips". A task of any profile
 that reports by season or title names its unit in `noun` and `nouns`, as `'noun' => 'title folder',
-'nouns' => 'title folders'`, so a run reads "2 title folders renamed", as "Report units" below says.
+'nouns' => 'title folders'`, so a run reads "2 of 2 title folders renamed", as "Report units" below says.
 A unit task that names none counts in "seasons" or "titles". A task whose rows are no files, though it
 reports by file, names them in `row` and `rows`, as `'row' => 'folder', 'rows' => 'folders'` on Remove
 Empty Title Folders, and the task monitor's progress line, its dry-run sentence, and both Run for Real
@@ -234,7 +234,10 @@ A job is stamped with its unit when the run starts, in `jobs.report_unit`, and k
 in `jobs.unit_counts_json` beside the file counts. The `result_*` columns, and `counts` in
 `/api/v1`, stay file counts. `TaskJob::inReportedUnits()` reads a unit run in its units, which the
 Task Dashboard with its bars, the task results list, the monitor's progress band and chips, and the
-closing sentence count in, in the task's own noun, as "12 title folders renamed". The monitor reads
+closing sentence count in, in the task's own noun, as "12 of 40 title folders renamed". A run that
+counts title folders always gives both numbers, the folders it renamed or would rename and the ones it
+looked at, which `TaskResultWording::partOfWhole()` words from the unit counts, and a noun that names
+what the task wrote, as "2 .plexmatch files written", stands alone. The monitor reads
 the unit from the job, so a run recorded before units keeps listing its files. The API adds `unit`
 and `unitCounts`.
 

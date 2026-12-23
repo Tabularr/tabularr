@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Core\Database\Schema;
 
+use App\Core\Database\MediaInfoTrackFigures;
+use App\Core\Database\ProviderYears;
+
 /**
  * The `app_table_changes` table of the main database and of runtime.db, which counts the writes to
  * each table a stored count of Metadata Matches reads, so the count is kept across a commit to any
@@ -51,7 +54,7 @@ final class TableChangeCounts
      */
     public const array MAIN = [
         // Metadata Priority ranks the providers whose cast a title shows, and the People fields count
-        // that cast. Its main order and the Year field's own order rank the providers whose year a
+        // that cast. Its main order and the Year field's own order rank the providers whose date a
         // title without one of its own shows. No other setting is read by a kept value, so saving one
         // drops nothing. See V373EpisodeMapTitles.
         'app_settings' => ['columns' => ['setting_key', 'setting_value', 'deleted_at'], 'inserts' => true, 'changed' => true, 'only' => ['setting_key', 'metadata.source_precedence', 'metadata.field_precedence']],
@@ -80,6 +83,8 @@ final class TableChangeCounts
         'metadataprovider_episode_map_titles' => ['columns' => ['provider_title_id', 'episodes_fit', 'episodes_at_number', 'episodes_at_another', 'episodes_at_special', 'episodes_without_match', 'episodes_to_review', 'newest_episode_fits', 'episode_map_key'], 'inserts' => true, 'changed' => true],
         'media_entries' => ['columns' => null, 'inserts' => false],
         'media_title_details' => ['columns' => null, 'inserts' => true],
+        // The year the providers give each title, written only where it is another. See V377StoredFigures.
+        ProviderYears::TABLE => ['columns' => null, 'inserts' => true],
         'mediaserver_entries' => ['columns' => null, 'inserts' => false],
         'mediaserver_order_changes' => ['columns' => null, 'inserts' => false],
         'mediaserver_titles' => ['columns' => null, 'inserts' => false],
@@ -92,6 +97,8 @@ final class TableChangeCounts
         'mediainfo_audio_tracks' => ['columns' => null, 'inserts' => false],
         'mediainfo_text_tracks' => ['columns' => null, 'inserts' => false],
         'mediainfo_music_tags' => ['columns' => null, 'inserts' => false],
+        // The figures of all of a file's tracks, written only where one changed. See V377StoredFigures.
+        MediaInfoTrackFigures::TABLE => ['columns' => null, 'inserts' => true],
         // A merge sets updated_at on each volume it reads.
         'media_volumes' => ['columns' => ['id', 'media_title_id', 'number', 'name', 'created_at', 'summary_id'], 'inserts' => false, 'changed' => true],
         'media_entry_items' => ['columns' => null, 'inserts' => true],
@@ -136,9 +143,10 @@ final class TableChangeCounts
         'mediaserver_volume_nfo_echoes' => ['columns' => null, 'inserts' => true],
         'mediaserver_entry_nfo_echoes' => ['columns' => null, 'inserts' => true],
         // The Unplaced Albums warning reads the owed media manager reads by their title folder and
-        // their reads. Each read sets a due time and a detail, which nothing counted reads. See
-        // V366OwedWorkFromRuntimeIndexes.
-        'scan_owed_work_items' => ['columns' => ['reason', 'subject_path', 'attempts'], 'inserts' => true, 'changed' => true],
+        // their reads. Each read sets a due time and a detail, which nothing counted reads, and every
+        // library scan writes rows of other reasons, so only the rows of that reason are counted. See
+        // V377StoredFigures.
+        'scan_owed_work_items' => ['columns' => ['reason', 'subject_path', 'attempts'], 'inserts' => true, 'changed' => true, 'only' => ['reason', 'media-manager-read']],
     ];
 
     /**

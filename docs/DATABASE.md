@@ -411,7 +411,9 @@ trigger, because an upsert that becomes an update, an `INSERT OR IGNORE`, and an
 `ON CONFLICT DO NOTHING` all raise the sequence without inserting a row. A table listed with
 `columns` counts only an update of those columns, so a scan that rewrites a time stamp keeps a
 value that never read it, and a table listed with `changed` counts an update only when one of
-those columns really changes, which the trigger's `WHEN` compares. A generated column is counted
+those columns really changes, which the trigger's `WHEN` compares. A table listed with `only` counts
+the writes to the rows that hold one of its values, and a value that reads another row of it is never
+kept. A generated column is counted
 while every column `TableChangeCounts::GENERATED` says it is computed from is, so the `directory`
 of `media_files` is counted through its path and file name. A table that lists a generated column
 in its `columns` counts it by its own value, so `fetched` and `episodes_fetched` of
@@ -746,6 +748,45 @@ its next read the due time, and its other columns the detail. A sidecar row keep
 subject, and the ledger's sequence moves past the highest ID, because a new sidecar row takes the
 number of its write as its ID. The step then drops the five tables with their indexes, and the count
 runtime.db kept of the media manager reads. A second run finds no table to move.
+
+`V377StoredFigures` stores two values the pages worked out at every read, `mediainfo_track_figures`, which
+"Stored figures of a file's tracks" below describes, and `media_title_provider_years`, the year the
+metadata providers give each title, which METADATA_PROVIDERS.md "The year, date, and IDs a person sees"
+describes with the triggers that keep it. It deletes the rows of New Subtitles that wait only because
+Tabularr's own work listed them, as SUBTITLE_MANAGER.md "Rows an earlier version listed" says, and
+R130 deletes their kept alerts. It counts only the `media-manager-read` rows of the owed work ledger in
+`app_table_changes`, because the count of Unplaced Albums reads no other row and every library scan writes
+some, so a scan leaves the stored count as it is. It adds `media_subtitle_checks.track_number`, the
+number a checked track has in the video of its check, and fills it where the check's row on the page or
+the video its key names still says it. One transaction covers the step. On a library of
+more than 500,000 files it took 7.7 seconds and 29 MB of memory, nearly all of it to store the files' figures.
+
+### Stored figures of a file's tracks
+
+`mediainfo_track_figures` holds one row for each file with MediaInfo: the size of all its tracks, which
+Container Overhead takes from the size of the file, the number of languages of its audio and subtitle
+tracks, and its counts of commentary, forced, and SDH tracks. Each was worked out from every track of
+the file, so a sort of the media table by one read every track of the library.
+
+| First read of a sort, more than 500,000 files | Worked out | Stored |
+|---|---|---|
+| Container Overhead | 1,951 ms | 427 ms |
+| Languages (Audio + Text) | 2,167 ms | 246 ms |
+| Commentary Tracks | 1,726 ms | 259 ms |
+| Forced Audio Tracks | 1,492 ms | 251 ms |
+| Forced Subtitle Tracks | 1,230 ms | 257 ms |
+| SDH Subtitle Tracks | 1,452 ms | 259 ms |
+
+`App\Core\Database\MediaInfoTrackFigures` owns the table and the one statement that writes it, which reads the
+track rows as they are and writes a row only where a figure is another. `MediaInfoRepository`, the only
+class that writes the track rows, runs it in the transaction of each write that can change a figure: a
+read of a file, and a language `MediaInfoDerivationDuty` works out again. A file's row follows its
+MediaInfo to a new `media_files` row and goes with it. `MediaInfoRepositoryTest` holds the stored figures
+to the track rows after each kind of write.
+
+The change journal below names a file whenever its MediaInfo rows change, so it names the file beside
+every change of a figure as well, and `MediaChangeJournal::FOLLOWS_A_FILES_MEDIAINFO` lets a kept Folder
+view or Flat view order that reads a figure stay kept across a scan's writes with no trigger of its own.
 
 ### Change journal
 

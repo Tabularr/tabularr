@@ -478,7 +478,7 @@ final class TaskResultPresenterTest extends TestCase
 
         self::assertSame('1,100 title folders blocked', $this->presenter->summary(TaskResultProfile::Mutation, 'completed', 1100, 1100, 0, 0, 0, 0, 0, $folders, 0, 0, new BlockedFileCounts(0, 1100)));
         self::assertSame('Nothing checked; 3 title folders deferred', $this->presenter->summary(TaskResultProfile::Mutation, 'completed', 3, 0, 0, 3, 0, 0, 0, $folders, 3));
-        self::assertSame('2 title folders renamed; 1 blocked', $this->presenter->summary(TaskResultProfile::Mutation, 'completed', 3, 3, 0, 0, 2, 0, 0, $folders, 0, 0, new BlockedFileCounts(0, 1)));
+        self::assertSame('2 of 3 title folders renamed; 1 blocked', $this->presenter->summary(TaskResultProfile::Mutation, 'completed', 3, 3, 0, 0, 2, 0, 0, $folders, 0, 0, new BlockedFileCounts(0, 1)));
         self::assertSame('Nothing checked; 2 blocked', $this->presenter->summary(TaskResultProfile::Mutation, 'completed', 0, 0, 0, 2, 0, 0, 0, null, 0, 0, new BlockedFileCounts(2)));
     }
 
@@ -558,6 +558,31 @@ final class TaskResultPresenterTest extends TestCase
         self::assertSame('80 files processed', $this->outcomes(TaskResultProfile::Mutation, $folders, ['result_evaluated' => 80])[0][0]);
         $series = TaskResultWording::forProfile(TaskResultProfile::Mutation, 'renamed', resultWords: ['noun' => 'series', 'nouns' => 'series']);
         self::assertSame('2 series renamed', $this->outcomes(TaskResultProfile::Mutation, $series, ['result_evaluated' => 80, 'result_changed' => 2])[0][0], 'The plural is the one declared, not the noun with an s.');
+    }
+
+    /**
+     * A run that counts title folders says of how many it looked at, in a dry run and in a real one,
+     * from the counts of its titles, which every run by title stores. A task whose noun names what it
+     * wrote rather than its titles, such as a .plexmatch file, still counts that alone.
+     */
+    public function testARunThatCountsTitleFoldersSaysOfHowMany(): void
+    {
+        $words = static fn(string $noun, string $nouns, string $verb): TaskResultWording => TaskResultWording::forProfile(TaskResultProfile::Mutation, $verb, resultWords: ['noun' => $noun, 'nouns' => $nouns]);
+        $folders = $words('title folder', 'title folders', 'renamed');
+
+        self::assertSame('2 of 2 title folders would be renamed', $this->titleRunSummary($folders, '{"changed":2}', ['result_would_change' => 80, 'options_json' => '{"dry_run":true}']));
+        self::assertSame('2 of 12 title folders would be renamed', $this->titleRunSummary($folders, '{"changed":2,"unchanged":10}', ['result_would_change' => 9, 'options_json' => '{"dry_run":true}']));
+        self::assertSame('2 of 12 title folders renamed; 3 skipped', $this->titleRunSummary($folders, '{"changed":2,"unchanged":10,"skipped":3}', ['result_changed' => 9]));
+        self::assertSame('1 of 1 title folder renamed', $this->titleRunSummary($folders, '{"changed":1}', ['result_changed' => 9]));
+        self::assertSame('2 .plexmatch files written', $this->titleRunSummary($words('.plexmatch file', '.plexmatch files', 'written'), '{"changed":2,"unchanged":10}', ['result_changed' => 9]));
+    }
+
+    /** @param array<string, mixed> $files The run's counts of files, beside the counts of its titles in $units. */
+    private function titleRunSummary(TaskResultWording $words, string $units, array $files): string
+    {
+        $row = ['id' => 1, 'task_key' => 'task', 'status' => 'completed', 'report_unit' => 'title', 'unit_counts_json' => $units, 'result_total' => 80, 'result_evaluated' => 80];
+
+        return $this->presenter->summaryForJob(self::assertSucceeded(TaskJob::fromRow([...$row, ...$files])), TaskResultProfile::Mutation, $words);
     }
 
     /**

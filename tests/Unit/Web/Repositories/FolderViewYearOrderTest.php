@@ -31,8 +31,9 @@ use Tests\Support\Web\SeedsMediaTableRows;
 /**
  * Folder View shows each title's Year and Release Date in the order Metadata Priority has now.
  *
- * The statement that reads each folder's files holds only that order, which the page reads before it
- * builds the statement, because SQLite prepares the statement again for every folder. The counts of a
+ * The year the providers give is stored, and a saved order writes it again. The statement that reads each
+ * folder's files holds only that order for the date, which the page reads before it builds the
+ * statement, because SQLite prepares the statement again for every folder. The counts of a
  * filtered view keep reading the order in their own statement, so a kept count is dropped when a
  * person changes the order.
  */
@@ -149,12 +150,12 @@ final class FolderViewYearOrderTest extends LibraryMutationDatabaseTest
         $slices = array_values(array_filter($this->recording->prepared, static fn(string $sql): bool => str_contains($sql, 'AS basepath')));
         self::assertCount(1, $slices, 'Every folder of the page shares one statement.');
         self::assertStringNotContainsString('app_settings', $slices[0]);
-        // The year and the date each read one provider and then the other, once.
-        self::assertSame(2, substr_count($slices[0], '(SELECT _sty.year FROM'));
+        // The year is the stored one, and the date reads one provider and then the other, once.
+        self::assertSame(1, substr_count($slices[0], '(SELECT _sty.year FROM media_title_provider_years'));
         self::assertSame(2, substr_count($slices[0], 'THEN COALESCE(_std.release_date'));
     }
 
-    /** A page that shows neither the year nor the date does not read the order. */
+    /** A page that does not show the date does not read the order. */
     public function testAPageWithNoYearReadsNoOrder(): void
     {
         self::assertTrue($this->paginator()->fetch($this->state([]), ['file.filename'])->isSuccess());

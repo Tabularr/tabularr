@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaInfo\Database;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\MediaInfoTrackFigures;
 use App\Core\Database\PathScopeCondition;
 use App\Core\Database\SharedStrings;
 use App\Core\Database\SqlBoundValues;
@@ -1264,6 +1265,12 @@ class MediaInfoRepository
                 }
             }
         }
+        if ($changed) {
+            $wrote = $this->writeTrackFigures($general->mediaFileId);
+            if ($wrote->isFailure()) {
+                return $wrote;
+            }
+        }
         $music = $derived->music !== null && !self::sameDerived($stored->music, $derived->music, self::MUSIC_VALUES);
         $changed = $changed || $music;
         if ($derived->music !== null && ($music || !self::sameDerived($stored->music, $derived->music, ['given']))) {
@@ -1398,6 +1405,10 @@ class MediaInfoRepository
                     return $written;
                 }
             }
+            $figures = $this->writeTrackFigures($mediaFileId);
+            if ($figures->isFailure()) {
+                return $figures;
+            }
             // The music satellite exists only for tagged files. It is upserted when
             // present, preserving created_at, and a stale row is deleted when a file has
             // lost its tags.
@@ -1514,7 +1525,7 @@ class MediaInfoRepository
             $this->logger->debug('Deleting all MediaInfo rows for media_file_id=' . $mediaFileId, LogCategory::forClass(self::class));
 
             $totalDeleted = 0;
-            foreach (['mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags'] as $table) {
+            foreach (['mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', MediaInfoTrackFigures::TABLE] as $table) {
                 $stmt = $this->db->prepare('DELETE FROM ' . $table . ' WHERE media_file_id = :id');
                 if ($stmt === false) {
                     return Result::databaseFailure(sprintf(
@@ -1556,7 +1567,7 @@ class MediaInfoRepository
             }
 
             $totalDeleted = 0;
-            foreach (['mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags'] as $table) {
+            foreach (['mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', MediaInfoTrackFigures::TABLE] as $table) {
                 foreach (array_chunk($mediaFileIds, 500) as $chunk) {
                     $run = SqlFragment::positional(count($chunk));
                     $stmt = $this->db->prepare('DELETE FROM ' . $table . ' WHERE media_file_id IN (' . $run->sql . ')');
@@ -1640,7 +1651,7 @@ class MediaInfoRepository
             ), LogCategory::forClass(self::class));
 
             $total = 0;
-            foreach (['mediainfo_general_tracks', 'mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks', 'mediainfo_music_tags'] as $table) {
+            foreach (['mediainfo_general_tracks', 'mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks', 'mediainfo_music_tags', MediaInfoTrackFigures::TABLE] as $table) {
                 $stmt = $this->db->prepare('UPDATE ' . $table . ' SET media_file_id = :new_id WHERE media_file_id = :old_id');
                 if ($stmt === false) {
                     $this->logger->error('relinkMediaFileId prepare failed: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
@@ -1730,7 +1741,7 @@ class MediaInfoRepository
             }
 
             $deletedRows = 0;
-            foreach (['mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags'] as $table) {
+            foreach (['mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', MediaInfoTrackFigures::TABLE] as $table) {
                 foreach ($scopeChunks as $scope) {
                     $stmt = $this->db->prepare(
                         'DELETE FROM ' . $table . '
@@ -1920,6 +1931,23 @@ class MediaInfoRepository
             LogCategory::forClass(self::class),
         );
         return $fetchResult->isFailure() ? [] : $fetchResult->getValue();
+    }
+
+    /**
+     * Writes the figures the media table reads of all of a file's tracks, from the rows the caller's
+     * transaction just wrote. See {@see MediaInfoTrackFigures}.
+     *
+     * @return Result<int>
+     */
+    private function writeTrackFigures(int $mediaFileId): Result
+    {
+        /* sql-identifier: MediaInfoTrackFigures::writeSql() builds the statement from its own constants, and the file's ID is bound */
+        return $this->runner->execute(
+            MediaInfoTrackFigures::writeSql('g.media_file_id = :media_file_id'),
+            [':media_file_id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'writeTrackFigures',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /** @return Result<null> */

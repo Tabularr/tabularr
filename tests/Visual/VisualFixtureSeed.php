@@ -368,6 +368,10 @@ final class VisualFixtureSeed
                 (9002, 4, 1, 5, 's-9002-ja', 'PGS', 'S_HDMV/PGS', 3120.0, 122,
                  'Japanese Signs', 'ja', 'ja', 0, 1);
 
+            INSERT INTO mediainfo_track_figures
+                (media_file_id, language_count, commentary_count, forced_audio_count, forced_text_count, sdh_count)
+            VALUES (9001, 2, 0, 0, 1, 0), (9002, 2, 0, 0, 1, 0);
+
             INSERT INTO task_presets (id, preset_name, task_key, description, options_json, created_at, updated_at)
             VALUES (9001, 'Keep preferred audio', 'c89a360c' /* Edit Tracks */, 'Stable visual-test preset',
                     '{"track_recipe":{"version":2,"audio":{"default":{"mode":"position","position":1}}}}',

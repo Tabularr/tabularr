@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Database\Schema;
 
+use App\Core\Database\MediaInfoTrackFigures;
+
 /**
  * The `media_changes` table of the main database, where triggers write the id of each file,
  * media item, and title whose row changes in a way a Folder view's filter can read, and of each
@@ -105,6 +107,16 @@ final class MediaChangeJournal
             'inserts' => true,
         ],
     ];
+
+    /**
+     * The tables that hold one row a file, worked out from the file's MediaInfo rows and written in the
+     * transaction of each write of them, so the triggers of {@see TABLES} write the file's ID beside
+     * every change of such a row. A filter or a sort that reads a file's own row of one is kept as one
+     * that reads the MediaInfo rows is, without a trigger of its own.
+     *
+     * @var list<string>
+     */
+    public const array FOLLOWS_A_FILES_MEDIAINFO = [MediaInfoTrackFigures::TABLE];
 
     /**
      * The statements that create the journal, its pruned mark, and the triggers of every table in

@@ -252,7 +252,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
 
         self::assertTrue($ran, 'The purge failed: ' . $db->lastErrorMsg());
         $purges = array_values(array_filter($texts, static fn(string $sql): bool => str_contains($sql, 'deleted_at IS NOT NULL') && !str_starts_with(ltrim($sql), 'EXPLAIN')));
-        self::assertCount(8, $purges, 'Five MediaInfo tables, the Sonarr and Radarr rows, the media server rows, and the release facts. It ran: ' . implode("\n", $texts));
+        self::assertCount(9, $purges, 'Five MediaInfo tables, the figures of the tracks, the Sonarr and Radarr rows, the media server rows, and the release facts. It ran: ' . implode("\n", $texts));
         foreach ($purges as $sql) {
             $plan = $this->explainWrite($db, $sql);
             self::assertStringContainsString('USING INDEX idx_media_files_path_range (file_path>? AND file_path<?)', $plan, $sql);

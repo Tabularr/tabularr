@@ -1267,7 +1267,9 @@ A check belongs to a subtitle's exact content and the video it was checked on, b
 sync belongs to the pair. `media_subtitle_checks` therefore keys it by the xxh128 of the subtitle
 file's whole content, which also reads the middle of a subtitle larger than the 128 KB the edge
 hash covers, and by the edge hash and size of the video, so a rename or a move of either file
-keeps the check without anyone carrying it. A subtitle file has a line of versions of its own,
+keeps the check without anyone carrying it. The check of a track keeps in `track_number` the number the
+track has in that video too, because the same content holds the same track at a number, whatever key
+the track had when it was checked. A subtitle file has a line of versions of its own,
 which names the line of its video, as [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) "A side file has a
 line of its own" describes, so the video of a subtitle file is a live video of that line, the
 subtitle's line read as `COALESCE(video_item_id, id)`, and a check and a row of the page stay on
@@ -1296,7 +1298,7 @@ hash is the key the caller gives the track's content.
 | A task writes a new version of a subtitle file | `subtitleRewritten($oldId, $newId, $how)` | `SubtitleRewrite::ByTabularr`, such as a cleaning, Retime Subtitle Files, Basic Sync and Sync to Audio in Edit Subtitles, or a sync Tabularr asked Bazarr for, carries the row with its state, and a check a person made is saved for the new content. `ByScript`, a person's script task, puts a checked subtitle back with the reason `SubtitleReplaced`. The row takes the hash of the new content either way, so the page reads the subtitle's alerts again as it is after the change. A subtitle the page did not hold stays off it. |
 | A task makes a new video from another | `videoRewritten($oldId, $newId, $how)` | `VideoRewrite::TimingKept`, such as Edit Tracks, a remux, or a conversion that keeps the frame rate, carries every check on the old video to the new one. `Cut`, a task that cuts, splits, or joins, saves the check of each checked subtitle on the new video too, and lists each subtitle of the cut video again at the time of the cut with the state it has (`NewSubtitleRow::readAgain()`), except an ignored one, so Read New Subtitles reads it under the cut video. A media item with several versions has only the subtitles named after the cut version followed, which are the files in its folder whose names start with its name. `ByScript` puts the checked subtitles back as `videoArrived()` does. |
 | A scan finds a video for a media item, or a person restores an earlier version of one | `videoArrived($videoFileId)` | Puts every checked subtitle of the item back on the list whose check is not on this video's content, with the reason `VideoChanged`, which offers Still Fits the Video. When the item has several live videos, such as two versions of a film, only the subtitles named after the arrived video are put back, so a second version leaves the checked subtitles of the first alone. A subtitle of the video that still waits, and that nobody ignored, keeps its reason and is listed again at the time of the scan (`NewSubtitleRow::listedAgain()`), so the alerts kept from the old video no longer hold and Read New Subtitles reads it, and asks for its check against the audio, under the new video. |
-| A person restores the version a task had replaced | `subtitleRestored($supersededId, $restoredId)`, and `EmbeddedTrackChecks::videoRestored()` with `trackRestored()` for the tracks of a video | The restored subtitle or track takes its row back from the version that replaced it, and one the page never held adds no row. It is checked where a check stands on its own content and its video, a check Tabularr carried there among them, with the time of that check, and it waits otherwise. The restore saves no check. An ignored one stays ignored. The check a person made on the later version stays, so restoring that version finds it. A subtitle put back with its video has a row of its own, and `RestoredSidecars::renameBack()` has the row of a subtitle follow the name a restore gives back, and both are held to the same rule. A subtitle file that stays beside the restored video under its own name is held to the same rule: `FileRestoreService::finishRestore()` calls `videoArrived()` for the restored video, so a checked one with no check on that video waits with the reason `VideoChanged`. A restore that writes only track properties back into the file leaves it as it is, because the picture and the sound are the same. A track with no UID, as in an MP4, whose row an earlier video than the restored one listed waits after a retime or a cut is undone, because its stream order alone does not prove which track was checked. |
+| A person restores the version a task had replaced | `subtitleRestored($supersededId, $restoredId)`, and `EmbeddedTrackChecks::videoRestored()` with `trackRestored()` for the tracks of a video | The restored subtitle or track takes its row back from the version that replaced it, and one the page never held adds no row. It is checked where a check stands on its own content and its video, a check Tabularr carried there among them, with the time of that check, and it waits otherwise. The restore saves no check. An ignored one stays ignored. The check a person made on the later version stays, so restoring that version finds it. A subtitle put back with its video has a row of its own, and `RestoredSidecars::renameBack()` has the row of a subtitle follow the name a restore gives back, and both are held to the same rule. A subtitle file that stays beside the restored video under its own name is held to the same rule: `FileRestoreService::finishRestore()` calls `videoArrived()` for the restored video, so a checked one with no check on that video waits with the reason `VideoChanged`. A restore that writes only track properties back into the file leaves it as it is, because the picture and the sound are the same. A track with no UID, as in an MP4, whose row an earlier video than the restored one listed is found by the number its check keeps in the restored video, so it is checked again after a retime or a cut is undone. It waits where the check keeps no number, which a check made before v377 of the database can lack, because its key alone does not prove which track was checked. |
 | A video is back after it was gone, as when a scan finds it again or a person restores it | `videoCameBack($videoFileId)` | Marks every subtitle of the video's line as checked again that waits with the reason `VideoChanged` and was checked on this very video, with the time of that check, because the video and the subtitle are the ones a person checked. A subtitle that waits for another reason, or that was never checked on this video, keeps waiting. |
 | Tabularr embeds a subtitle file into a video | `subtitleEmbedded($subtitleFileId, $newVideoFileId, $trackNumber, $trackHash)` | Moves the subtitle's row and its check into the new track. |
 | Tabularr embeds a subtitle file it knows by content | `contentEmbedded($subtitleHash, $newVideoFileId, $trackNumber, $trackHash)` | Finds the media item's file row with that content and calls `subtitleEmbedded()`. A content the page holds no file of is an existing subtitle the page never listed, so nothing is listed. |
@@ -1341,19 +1343,16 @@ set, and Waiting when neither is, so Ignored wins over the other two.
 
 ### Rows an earlier version listed
 
-Version 0.2.0-beta listed what some tasks wrote, so an install can hold rows that wait only because
-Tabularr's own work put them there. No schema step removes them, because every read of the page can
-leave them out: `SubtitleCheckRepository::MADE_BY_TABULARR` is the condition of such a row, `scope()`
-and every other read of the page's rows carry `ON_THE_PAGE`, and the top bar's count follows. The row
-stays in the table as if the page never held it, so a subtitle that arrives at the same file, or a
-List Existing Subtitles, takes it.
+Version 0.2.0-beta listed what some tasks wrote, so an install could hold rows that waited only because
+Tabularr's own work put them there. `V377StoredFigures` deletes each one the database can tell apart,
+and `R130AlertsOfDeletedNewSubtitles` its kept alerts, so no read of the page asks for them:
 
-| A row that waits | What the page does |
+| A row that waits | What the step does |
 |---|---|
-| From Extract Subtitles, unless its video was replaced from outside after a person checked it | Leaves it out, by its source |
-| A track with the source `task`, a cut or an added one, listed after the video it was first listed in came | Leaves it out, by its source, its key, and the time its video came |
+| From Extract Subtitles, unless its video was replaced from outside after a person checked it | Deletes it, by its source |
+| A track with the source `task`, a cut or an added one, listed after the video it was first listed in came | Deletes it, by its source, its key, and the time its video came |
 | A track of a cut video in a title that also holds a track from outside in a video a task made, or a subtitle file a run was the first to see | Keeps it, because it can be a later part of that one |
-| A subtitle file with the source `task` at a path where a task made a file, which an `added` event in `media_file_events` with `made_from` says, listed as that file came | Leaves it out, by the event |
+| A subtitle file with the source `task` at a path where a task made a file, which an `added` event in `media_file_events` with `made_from` says, listed as that file came | Deletes it, by the event |
 | A subtitle file with the source `task` and no such event | Keeps it, because a run that was the first to see a file gave it the same source, and so did a task's file that was renamed since |
 | A track with the source `task` that a task retimed after a person checked it, and a track of a video a script task made | Keeps it |
 | Any row from a scan, Bazarr, an upload, or a listing, whatever a task did to it since | Keeps it |
@@ -1361,8 +1360,6 @@ List Existing Subtitles, takes it.
 A row a person checked or ignored is always kept. The reasons `video_cut` and `timing_changed`, which
 a task gave a checked subtitle then, name no case of `NewSubtitleReason` now and read as `New`, and
 `NewSubtitleAlertRepository` has such a row read once more, because its kept kinds say Video Changed.
-Stop Ignoring gives a row of one of those sources the source `library`, because a person puts it on
-the page then.
 
 ### What the settings keep
 

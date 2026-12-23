@@ -8,15 +8,36 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A run that renames title folders says how many it looked at.** Rename Title Folders to
+  Match Media Manager and Rename Title Folders from Template end with both numbers, as in "2 of 12
+  title folders would be renamed", in a dry run and in a real one.
+- **Performance — Six sorts of the Media Table open five to nine times as fast on a large library.**
+  Container Overhead, Languages (Audio + Text), Commentary Tracks, Forced Audio Tracks, Forced
+  Subtitle Tracks, and SDH Subtitle Tracks are stored when a file's MediaInfo is read. On a library
+  of more than 500,000 files, the first page of such a sort took 1.2 to 2.2 seconds and takes 0.2 to
+  0.4 seconds now.
+- **Performance — The Release Year chart and a sort by Year are faster where only TMDB or TheTVDB
+  knows the years.** On a library of more than 500,000 files whose titles neither Sonarr, Radarr, nor
+  a media server dates, the chart is counted in 0.3 seconds rather than 1.1, and a sort by Year takes
+  half the time.
+- **Performance — A library scan no longer has Unplaced Albums counted again.** The count is made
+  again only when a scan writes or settles a read that a media manager owes.
+
+### Fixed
+
+- **Processing — A subtitle track you checked is checked again when its video comes back.** In New
+  Subtitles, a track without an ID of its own, as in an MP4, waited after you restored a version that
+  a task had retimed or cut, although you had checked it in that very version. A check that an earlier
+  version of Tabularr made without a record of the track's place still leaves the track waiting.
+- **Processing — The update deletes the subtitles that Tabularr's own tasks had listed in New
+  Subtitles.** 0.2.0-beta listed them, and the page has left them out since 0.3.0-beta, which made the
+  count in the top bar slow where there were thousands. A subtitle that you checked or ignored stays.
 - **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
   audio, and AVI parts with WMA audio, failed with "mkvmerge could not join the parts" after the task
   had started its work. They are left alone now, in a dry run too, and the row says what to do first.
 - **Tasks — Convert to MKV says when an MP4 hides its start.** An MP4 can hold seconds at its start
   that a player leaves out, which an MKV would show, so the conversion is refused and the original
   stays. The row said only that the durations differ. It now says how many seconds the file hides.
-
-### Fixed
-
 - **Processing — A power cut in the middle of an edit of an MKV is undone.** Edit Tracks and the
   other tasks that change an MKV where it stands could leave it with no tracks when the power went,
   or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file

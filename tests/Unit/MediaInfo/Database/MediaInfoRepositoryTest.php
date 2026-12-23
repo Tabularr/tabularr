@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaInfo\Database;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\MediaInfoTrackFigures;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\CacheSchema;
@@ -1370,7 +1371,7 @@ final class MediaInfoRepositoryTest extends TestCase
         self::assertSucceeded($this->repo->replaceRecord($this->record($neighbor)));
         $other = self::assertSucceeded($this->repo->findRecordByMediaFileId($neighbor));
 
-        self::assertSame(6, self::assertSucceeded($this->repo->relinkMediaFileId($old, $new)));
+        self::assertSame(7, self::assertSucceeded($this->repo->relinkMediaFileId($old, $new)));
         self::assertNull(self::assertSucceeded($this->repo->findRecordByMediaFileId($old)));
         $moved = self::assertSucceeded($this->repo->findRecordByMediaFileId($new));
         self::assertNotNull($moved);
@@ -1382,6 +1383,108 @@ final class MediaInfoRepositoryTest extends TestCase
         ]);
         self::assertSame(['eng', 'deu', 'Moved album'], [$moved->audioTracks[0]->language, $moved->textTracks[0]->language, $moved->music?->album]);
         self::assertEquals($other, self::assertSucceeded($this->repo->findRecordByMediaFileId($neighbor)));
+    }
+
+    /**
+     * The stored figures of a file's tracks are what its track rows say after each kind of write of
+     * them: a first read, a second one with other tracks, a read no reader could make, the background
+     * derivation of a language, the writer of the statistics tags, a file's new row, and every delete.
+     */
+    public function testEveryWriterOfAFilesTracksKeepsItsStoredFigures(): void
+    {
+        $id = $this->seedLiveFile($this->tempDir . '/figures/a.mkv');
+        $neighbor = $this->seedLiveFile($this->tempDir . '/figures/b.mkv');
+        $record = static fn(int $file, ?string $language, MediaInfoText ...$text): MediaInfoRecord => new MediaInfoRecord(
+            general: new MediaInfoGeneral(mediaFileId: $file, videoCount: 1),
+            videoTracks: [new MediaInfoVideo(mediaFileId: $file, streamSize: 700)],
+            audioTracks: [new MediaInfoAudio(mediaFileId: $file, streamSize: 200, language: $language), new MediaInfoAudio(mediaFileId: $file, title: 'Director Commentary', language: 'fr', forced: true)],
+            textTracks: array_values($text),
+        );
+        $sdh = static fn(int $file): MediaInfoText => new MediaInfoText(mediaFileId: $file, streamSize: 5, title: 'English (SDH)', language: 'de', forced: true);
+
+        self::assertSucceeded($this->repo->replaceRecord($record($id, 'en', $sdh($id))));
+        self::assertSucceeded($this->repo->replaceRecords([$record($neighbor, 'en')]));
+        self::assertSame([$id => [905, 3, 1, 1, 1, 1], $neighbor => [900, 2, 1, 1, 0, 0]], $this->figures('first reads'));
+
+        self::assertSucceeded($this->repo->replaceRecord($record($id, 'en')));
+        self::assertSame([900, 2, 1, 1, 0, 0], $this->figures('a second read without the subtitle')[$id]);
+
+        $stored = self::assertSucceeded($this->repo->findStoredRecordByMediaFileId($id));
+        self::assertInstanceOf(MediaInfoRecord::class, $stored);
+        $derived = new MediaInfoRecord($stored->general, $stored->videoTracks, [$stored->audioTracks[0]->withDerived(['languageNormalized' => $stored->audioTracks[1]->languageNormalized]), $stored->audioTracks[1]], $stored->textTracks, $stored->music);
+        self::assertSucceeded($this->repo->storeDerived([['stored' => $stored, 'derived' => $derived]]));
+        self::assertSame([900, 1, 1, 1, 0, 0], $this->figures('a language worked out in the background')[$id]);
+
+        $stored = self::assertSucceeded($this->repo->findStoredRecordByMediaFileId($id));
+        self::assertInstanceOf(MediaInfoRecord::class, $stored);
+        self::assertSucceeded($this->repo->storeStatisticsWriter($stored, 'mkvmerge v90.0'));
+        self::assertSame([900, 1, 1, 1, 0, 0], $this->figures('the writer of the statistics tags')[$id]);
+
+        $moved = $this->seedLiveFile($this->tempDir . '/figures/c.mkv');
+        self::assertGreaterThan(0, self::assertSucceeded($this->repo->relinkMediaFileId($id, $moved)));
+        self::assertSame([$neighbor => [900, 2, 1, 1, 0, 0], $moved => [900, 1, 1, 1, 0, 0]], $this->figures('a new row of the file'));
+
+        self::assertSucceeded($this->repo->replaceRecord(new MediaInfoRecord(general: new MediaInfoGeneral(mediaFileId: $moved))));
+        self::assertSame([null, null, null, null, null, null], $this->figures('a file no reader could read')[$moved]);
+
+        self::assertSucceeded($this->repo->deleteByMediaFileId($moved));
+        self::assertSame([$neighbor], array_keys($this->figures('the MediaInfo of one file deleted')));
+        self::assertSucceeded($this->repo->deleteByMediaFileIds([$neighbor]));
+        self::assertSame([], $this->figures('the MediaInfo of several files deleted'));
+
+        self::assertSucceeded($this->repo->replaceRecords([$record($id, 'en'), $record($neighbor, 'en')]));
+        $this->softDelete($id, 'missing');
+        self::assertSucceeded($this->repo->cleanupDeletedRowsInScope([], [$this->tempDir . '/figures/a.mkv']));
+        self::assertSame([$neighbor], array_keys($this->figures('the MediaInfo of deleted files cleaned up')));
+        $this->db->exec('DELETE FROM media_files WHERE id = ' . $neighbor);
+        self::assertSame([], $this->figures('the file purged'));
+    }
+
+    /** Only the repository writes a file's track rows, so no other writer can leave its stored figures behind. */
+    public function testNoOtherClassWritesTheTrackRows(): void
+    {
+        $writers = [];
+        $root = dirname(__DIR__, 4) . '/src';
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            self::assertInstanceOf(\SplFileInfo::class, $file);
+            $path = str_replace('\\', '/', $file->getPathname());
+            if ($file->getExtension() !== 'php' || str_contains($path, '/Core/Database/Migration/') || str_contains($path, '/Core/Database/Schema/')) {
+                continue;
+            }
+            if (preg_match('/(?:INSERT[A-Z ]* INTO|UPDATE|DELETE FROM)\s+"?mediainfo_(?:general|video|audio|text)_tracks/', (string) file_get_contents($path)) === 1) {
+                $writers[] = substr($path, strlen(str_replace('\\', '/', $root)) + 1);
+            }
+        }
+
+        self::assertSame(['MediaInfo/Database/MediaInfoRepository.php'], $writers);
+    }
+
+    /**
+     * Each file's stored figures, which are held to what its rows say.
+     *
+     * @return array<int, list<int|null>>
+     */
+    private function figures(string $after): array
+    {
+        $columns = array_keys(MediaInfoTrackFigures::FIGURES);
+        $worked = $this->figuresOf('SELECT g.media_file_id, ' . implode(', ', array_map(static fn(string $figure): string => MediaInfoTrackFigures::definition($figure, 'g.media_file_id'), $columns)) . ' FROM mediainfo_general_tracks g ORDER BY 1');
+        $stored = $this->figuresOf('SELECT media_file_id, ' . implode(', ', $columns) . ' FROM ' . MediaInfoTrackFigures::TABLE . ' ORDER BY 1');
+        self::assertSame($worked, $stored, $after);
+
+        return $stored;
+    }
+
+    /** @return array<int, list<int|null>> */
+    private function figuresOf(string $sql): array
+    {
+        $figures = [];
+        $read = $this->db->query($sql);
+        self::assertNotFalse($read, $this->db->lastErrorMsg());
+        while (($row = $read->fetchArray(SQLITE3_NUM)) !== false) {
+            $figures[RowCast::int($row[0])] = array_map(RowCast::nullableInt(...), array_slice(array_values($row), 1));
+        }
+
+        return $figures;
     }
 
     /** Scoped cleanup removes every satellite and keeps live and out of scope records. */
@@ -1401,7 +1504,7 @@ final class MediaInfoRepositoryTest extends TestCase
         }
         $this->softDelete($dead, 'missing');
         $this->softDelete($outside, 'missing');
-        self::assertSame(5, self::assertSucceeded($this->repo->cleanupDeletedRowsInScope([], [$this->tempDir . '/cleanup/dead.mkv'])));
+        self::assertSame(6, self::assertSucceeded($this->repo->cleanupDeletedRowsInScope([], [$this->tempDir . '/cleanup/dead.mkv'])));
         self::assertSame([], $this->repo->findVideoTrackRowsByMediaFileId($dead));
         self::assertFalse($this->repo->hasAnyTrackOrMusicRow($dead));
         self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM mediainfo_video_tracks WHERE encoded_library_settings_id IS NOT NULL'));
@@ -1418,7 +1521,7 @@ final class MediaInfoRepositoryTest extends TestCase
         $this->seedInfo($id);
         $this->seedInfo($neighbor);
         $result = $batch ? $this->repo->deleteByMediaFileIds([8 => $id]) : $this->repo->deleteByMediaFileId($id);
-        self::assertSame(4, self::assertSucceeded($result));
+        self::assertSame(5, self::assertSucceeded($result));
         self::assertFalse($this->repo->hasAnyTrackOrMusicRow($id));
         self::assertNotNull(self::assertSucceeded($this->repo->findRecordByMediaFileId($neighbor)));
     }

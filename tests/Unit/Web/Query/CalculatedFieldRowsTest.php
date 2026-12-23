@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Query;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\MediaInfoTrackFigures;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -64,6 +65,33 @@ final class CalculatedFieldRowsTest extends TestCase
                 }
             }
         }
+        self::exec(MediaInfoTrackFigures::writeSql('1 = 1'));
+    }
+
+    /** A stored figure is the one worked out from the tracks of the file, for a file MediaInfo read, one it could not read, and one it never read. */
+    public function testAStoredFigureIsTheOneWorkedOutFromTheTracks(): void
+    {
+        $read = static function (string $sql): array {
+            $values = [];
+            $rows = self::$db->query('SELECT mf.id, (' . $sql . ') FROM media_files mf JOIN mediainfo_general_tracks g ON g.media_file_id = mf.id ORDER BY mf.id');
+            self::assertNotFalse($rows, self::$db->lastErrorMsg());
+            while (($row = $rows->fetchArray(SQLITE3_NUM)) !== false) {
+                $values[RowCast::int($row[0])] = $row[1];
+            }
+
+            return $values;
+        };
+        foreach (['calc_general.language_count_all', 'calc_audio.commentary_count', 'calc_audio.forced_count', 'calc_text.forced_count', 'calc_text.sdh_count'] as $key) {
+            [$source, $field] = explode('.', $key, 2);
+            $worked = $read((string) CalculatedFieldCatalog::storedFrom($source, $field));
+            self::assertGreaterThan(2, count(array_unique($worked, SORT_REGULAR)), $key);
+            self::assertSame($worked, $read((string) CalculatedFieldCatalog::expression($source, $field)), $key);
+        }
+        self::assertSame(
+            $read('mf.file_size - ' . CalculatedFieldCatalog::storedFrom('calc_general', 'container_overhead_bytes')),
+            $read((string) CalculatedFieldCatalog::expression('calc_general', 'container_overhead_bytes')),
+        );
+        self::assertNull(CalculatedFieldCatalog::storedFrom('calc_video', 'track_count'));
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -96,21 +124,24 @@ final class CalculatedFieldRowsTest extends TestCase
 
         foreach (['eq', 'neq', 'gt', 'gte', 'lt', 'lte'] as $operator) {
             foreach ([...array_map(static fn(string $value): array => [$value], self::VALUES), ['0', '2']] as $ruleValues) {
-                $condition = FilterValueConditions::buildCalculatedFieldCondition($source, $field, $operator, $ruleValues, new SqlPlaceholderAllocator());
-                self::assertNotNull($condition);
-                $statement = self::$db->prepare('SELECT mf.id FROM media_files mf WHERE ' . $condition->sql . ' ORDER BY mf.id');
-                self::assertNotFalse($statement, self::$db->lastErrorMsg());
-                foreach ($condition->bindings as $name => [$value, $type]) {
-                    $statement->bindValue($name, $value, $type);
-                }
-                $found = [];
-                $result = $statement->execute();
-                self::assertNotFalse($result);
-                while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-                    $found[] = RowCast::int($row[0]);
-                }
                 $expected = array_keys(array_filter($values, static fn(mixed $value): bool => self::passes($value, $operator, $ruleValues)));
-                self::assertSame($expected, $found, "{$source}.{$field} {$operator} " . implode(',', $ruleValues));
+                // The rule reads every file's value at once, and on a page of known files each file's own.
+                foreach ([false, true] as $onePage) {
+                    $condition = FilterValueConditions::buildCalculatedFieldCondition($source, $field, $operator, $ruleValues, new SqlPlaceholderAllocator(), $onePage);
+                    self::assertNotNull($condition);
+                    $statement = self::$db->prepare('SELECT mf.id FROM media_files mf WHERE ' . $condition->sql . ' ORDER BY mf.id');
+                    self::assertNotFalse($statement, self::$db->lastErrorMsg());
+                    foreach ($condition->bindings as $name => [$value, $type]) {
+                        $statement->bindValue($name, $value, $type);
+                    }
+                    $found = [];
+                    $result = $statement->execute();
+                    self::assertNotFalse($result);
+                    while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
+                        $found[] = RowCast::int($row[0]);
+                    }
+                    self::assertSame($expected, $found, "{$source}.{$field} {$operator} " . implode(',', $ruleValues) . ($onePage ? ' on one page' : ''));
+                }
             }
         }
     }

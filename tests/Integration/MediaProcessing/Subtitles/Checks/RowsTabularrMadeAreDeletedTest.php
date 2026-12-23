@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MediaProcessing\Subtitles\Checks;
 
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\RuntimeSteps\R130AlertsOfDeletedNewSubtitles;
+use App\Core\Database\Migration\Steps\V377StoredFigures;
+use App\Core\Database\Schema\RuntimeDdlOperations;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
@@ -16,16 +22,15 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleSelection;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSettings;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckRepository;
-use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
 
 /**
- * An install that ran 0.2.0-beta holds rows that Tabularr's own work put on New Subtitles. The page
- * and the count in the top bar leave out each one the database can tell apart, and keep every row
- * that arrived from outside, that a person checked or ignored, or that nothing tells apart.
+ * An install that ran 0.2.0-beta holds rows that Tabularr's own work put on New Subtitles. The step to
+ * v377 deletes each one the database can tell apart, with its kept alerts, and keeps every row that
+ * arrived from outside, that a person checked or ignored, or that nothing tells apart.
  */
-final class RowsTabularrMadeLeaveThePageTest extends TestCase
+final class RowsTabularrMadeAreDeletedTest extends TestCase
 {
     use BootsTheAppOnItsOwnRoot;
 
@@ -38,7 +43,7 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->bootTheApp('rows-tabularr-made');
+        $this->bootTheApp('rows-tabularr-made-deleted');
         $this->appDb()->exec("INSERT INTO libraries (id, name, kind) VALUES (2, 'Series', 'library')");
         $this->title = $this->titleRow('Show');
     }
@@ -49,20 +54,27 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
         parent::tearDown();
     }
 
-    public function testARowOnlyTabularrPutThereLeavesThePageAndTheCount(): void
+    public function testARowOnlyTabularrPutThereIsDeletedWithItsAlerts(): void
     {
         $this->row('a track of a part a split cut', 'task', 'video_cut', track: 2);
         $this->row('a track a task added', 'task', 'new', track: 3);
         $this->row('an extracted subtitle', 'extraction', 'new');
         $this->row('an extracted subtitle a task retimed after a person checked it', 'extraction', 'timing_changed');
-        $this->row('a subtitle a task wrote', 'task', 'new', madeByATask: true);
+        $made = $this->row('a subtitle a task wrote', 'task', 'new', madeByATask: true);
+        $arrived = $this->row('a scan found it', 'scan', 'new');
+        $alerts = $this->service(NewSubtitleAlertRepository::class);
+        self::assertTrue($alerts->save([$this->kinds($made, 1), $this->kinds($arrived, 1)], 'rules')->isSuccess());
 
-        self::assertSame([], $this->shown());
-        self::assertSame(0, $this->waiting());
+        $this->update();
+
+        self::assertSame([$arrived], $this->shown());
+        self::assertSame(1, $this->waiting());
+        self::assertSame(1, $this->appDb()->querySingle('SELECT COUNT(*) FROM media_new_subtitles'));
+        self::assertSame($arrived, $this->appDb()->querySingle('SELECT group_concat(new_subtitle_id) + 0 FROM runtime.cache_new_subtitle_alerts'));
     }
 
     /** A file whose date was set, or that another task rewrote, has a newer row at its path, and the run's event names the first one. */
-    public function testASubtitleATaskWroteLeavesThePageAfterItsFileGotANewRow(): void
+    public function testASubtitleATaskWroteIsDeletedAfterItsFileGotANewRow(): void
     {
         $row = $this->row('a subtitle a task wrote', 'task', 'new', madeByATask: true);
         $db = $this->appDb();
@@ -71,6 +83,8 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
             SELECT media_item_id, library_id, file_path, filename, file_extension, 12, 2, '2026-12-10 10:00:00' FROM media_files"));
         self::assertTrue($db->exec('UPDATE media_new_subtitles SET media_file_id = ' . $db->lastInsertRowID() . ' WHERE id = ' . $row));
         $this->row('a track of a part a split cut', 'task', 'video_cut', track: 2);
+
+        $this->update();
 
         self::assertSame([], $this->shown());
     }
@@ -91,6 +105,8 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
             $this->row('an extracted subtitle a person ignored', 'extraction', 'new', ignored: true),
         ];
 
+        $this->update();
+
         self::assertSame($stay, $this->shown());
         self::assertSame(count($stay) - 2, $this->waiting());
     }
@@ -100,6 +116,7 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
     {
         $arrived = $this->row('another episode a scan found', 'embedded', 'new', track: 2);
         $this->row('a part whose original the page did not hold', 'task', 'video_cut', track: 2);
+        $this->update();
         self::assertSame([$arrived], $this->shown(), 'A track of a video no task made says nothing about a cut one.');
 
         $this->title = $this->titleRow('Split');
@@ -107,33 +124,16 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
         $second = $this->row('the second part', 'task', 'video_cut', track: 2);
         $this->title = $this->titleRow('Other');
         $this->row('a part of another title', 'task', 'video_cut', track: 2);
+        $this->update();
 
         self::assertSame([$arrived, $first, $second], $this->shown());
-    }
-
-    /** The reason such a track stays by is one 0.2.0-beta stored, and a move of its video keeps it, so the track does not leave the page unchecked. */
-    public function testATrackKeptOnThePageStaysWhenItsVideoIsRenamed(): void
-    {
-        $first = $this->row('the first part', 'embedded', 'video_cut', track: 2, madeByATask: true);
-        $second = $this->row('the second part', 'task', 'video_cut', track: 2);
-        $retimed = $this->row('a task retimed the track after a person checked it', 'task', 'timing_changed', track: 2);
-        $db = $this->appDb();
-        foreach ([$second, $retimed] as $row) {
-            $old = RowCast::int($db->querySingle('SELECT media_file_id FROM media_new_subtitles WHERE id = ' . $row));
-            self::assertTrue($db->exec("UPDATE media_files SET deleted_at = '2026-12-10 10:00:00', deleted_reason = 'renamed' WHERE id = {$old}"));
-            self::assertTrue($db->exec("INSERT INTO media_files (media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
-                SELECT media_item_id, library_id, '/tv/renamed {$row}.mkv', 'renamed {$row}.mkv', 'mkv', 10, 1, '2026-12-10 10:00:00' FROM media_files WHERE id = {$old}"));
-            self::assertSame(1, $this->service(SubtitleChecks::class)->tracksFollowed($old, $db->lastInsertRowID())->getValue());
-        }
-
-        self::assertSame([$first, $second, $retimed], $this->shown());
-        self::assertSame(3, $this->waiting());
     }
 
     /** A person's script that rewrote an extracted subtitle a person had checked put it back on the list, as a video from outside does. */
     public function testAnExtractedSubtitleReplacedFromOutsideAfterACheckWaits(): void
     {
         $row = $this->row('an extracted subtitle a script rewrote', 'extraction', 'subtitle_replaced');
+        $this->update();
 
         self::assertSame([$row], $this->shown());
         self::assertSame(1, $this->waiting());
@@ -145,30 +145,26 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
         self::assertTrue($this->appDb()->exec("INSERT INTO script_tasks (file_name, task_key, state) VALUES ('MyScript.php', '" . self::TASK . "', 'on')"));
         $track = $this->row('a track of a script', 'task', 'new', track: 2, madeByATask: true);
         $file = $this->row('a subtitle of a script', 'task', 'new', madeByATask: true);
+        $this->update();
 
         self::assertSame([$track, $file], $this->shown());
     }
 
-    /** A row that left the page is as if it was never there, so a listing of the library can list its subtitle. */
-    public function testAListingTakesARowThatIsNotOnThePage(): void
+    /** A subtitle whose row was deleted is as one the page never listed, so a listing of the library can list it. */
+    public function testAListingListsASubtitleWhoseRowWasDeleted(): void
     {
         $extracted = $this->row('an extracted subtitle', 'extraction', 'new');
-        $repository = $this->service(SubtitleCheckRepository::class);
-        self::assertSame([], $repository->listingsByIds([$extracted])->getValue(), 'No other read of the page finds it.');
         $file = RowCast::int($this->appDb()->querySingle('SELECT media_file_id FROM media_new_subtitles WHERE id = ' . $extracted));
-        self::assertSame([], $repository->newSubtitlesOfFile($file)->getValue());
+        $repository = $this->service(SubtitleCheckRepository::class);
+        self::assertSame([], $repository->unlistedSubtitleFiles(2, ['srt'], 0, 10)->getValue());
+        $this->update();
 
-        $unlisted = $repository->unlistedSubtitleFiles(2, ['srt'], 0, 10);
-        self::assertSame([$file], array_column($unlisted->getValue(), 'id'));
-        self::assertTrue($this->appDb()->exec("UPDATE media_new_subtitles SET source_kind = 'extraction'"));
-        $found = $repository->newSubtitlesOfItem(1)->getValue();
-        self::assertSame([], $found);
-        $row = $unlisted->getValue()[0];
-        $added = $repository->addNewSubtitles([new NewSubtitleRow($row['mediaItemId'], $row['id'], null, 'edge:1', NewSubtitleSource::Library, NewSubtitleReason::New, self::FILE_CAME, null, null, 'EN')]);
-
-        self::assertSame(1, $added->getValue());
-        self::assertSame([$extracted], $this->shown());
-        self::assertSame(0, $repository->addNewSubtitles([new NewSubtitleRow($row['mediaItemId'], $row['id'], null, 'edge:2', NewSubtitleSource::Library, NewSubtitleReason::New, self::FILE_CAME, null, null, 'EN')])->getValue(), 'A row on the page stays as it is.');
+        $unlisted = $repository->unlistedSubtitleFiles(2, ['srt'], 0, 10)->getValue();
+        self::assertSame([$file], array_column($unlisted, 'id'));
+        $row = new NewSubtitleRow(RowCast::int($this->appDb()->querySingle('SELECT media_item_id FROM media_files WHERE id = ' . $file)), $file, null, 'edge:1', NewSubtitleSource::Library, NewSubtitleReason::New, self::FILE_CAME, null, null, 'EN');
+        self::assertSame(1, $repository->addNewSubtitles([$row])->getValue());
+        self::assertSame(0, $repository->addNewSubtitles([$row])->getValue(), 'A row on the page stays as it is.');
+        self::assertSame(1, $this->waiting());
     }
 
     /** Stop Ignoring promises that the subtitle waits, so an extracted one a person had ignored is on the page after it. */
@@ -180,6 +176,7 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
 
         self::assertSame([$row], $this->shown());
         self::assertSame(1, $this->waiting());
+        self::assertSame('extraction', $this->appDb()->querySingle('SELECT source_kind FROM media_new_subtitles'), 'The row keeps saying where its subtitle came from.');
     }
 
     /**
@@ -204,6 +201,17 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
 
         self::assertTrue($alerts->save([$this->kinds($row, NewSubtitleAlertKind::NoAlerts->bit())], 'rules')->isSuccess());
         self::assertFalse($alerts->anyOwed(self::settings(), 'rules')->getValue());
+    }
+
+    /** Runs the two steps the update runs, on the rows an earlier version left. */
+    private function update(): void
+    {
+        $logger = self::createStub(LoggerInterface::class);
+        $main = $this->service(MainDatabase::class);
+        $step = (new V377StoredFigures())->apply($main->getDb(), new SchemaDdlOperations($main, $logger), $logger);
+        self::assertTrue($step->isSuccess(), $step->getMessage());
+        $step = (new R130AlertsOfDeletedNewSubtitles())->apply($main->getDb(), new RuntimeDdlOperations(), $logger);
+        self::assertTrue($step->isSuccess(), $step->getMessage());
     }
 
     private function kinds(int $id, int $kinds): NewSubtitleAlertRow

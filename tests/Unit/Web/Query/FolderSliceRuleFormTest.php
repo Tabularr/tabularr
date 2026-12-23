@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Query;
 
 use App\Core\Database\BuiltQuery;
+use App\Core\Database\MediaInfoTrackFigures;
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\RowCast;
 use App\MediaInfo\MediaInfoDerivation;
@@ -44,12 +45,16 @@ final class FolderSliceRuleFormTest extends TestCase
         $this->db->exec('CREATE TABLE mediainfo_audio_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER, language_normalized TEXT)');
         $this->db->exec('CREATE TABLE mediainfo_general_tracks (media_file_id INTEGER, duration REAL, video_count INTEGER, audio_count INTEGER, text_count INTEGER, image_count INTEGER, menu_count INTEGER, other_count INTEGER, derivation_version INTEGER NOT NULL DEFAULT ' . MediaInfoDerivation::VERSION . ', waits_for_read INTEGER NOT NULL DEFAULT 0)');
 
+        $this->db->exec(MediaInfoTrackFigures::DDL);
+        // Files 1, 2, and 4 hold 20, 10, and 0 bytes beside their tracks, and no track of file 3 has a size.
+        $this->db->exec('INSERT INTO mediainfo_track_figures (media_file_id, stream_size_total, language_count) VALUES (1, 80, 2), (2, 90, 1), (3, NULL, 2), (4, 100, 0)');
+
         $this->db->exec("INSERT INTO media_titles (id, title, kind) VALUES (1, 'Show', 'series'), (2, 'Film', 'movie')");
         $this->db->exec('INSERT INTO media_items (id, media_title_id, part_number) VALUES (1, 1, 1), (2, 1, 1), (3, 2, 1), (4, 2, 1)');
         // Folder /m/A holds two episodes of the show and a file of the film; /m/B holds the film's other file.
         foreach ([[1, 1, '/m/A', 'a1.mkv'], [2, 2, '/m/A', 'a2.mkv'], [3, 3, '/m/A', 'a3.mkv'], [4, 4, '/m/B', 'b1.mkv']] as [$id, $item, $dir, $name]) {
-            $this->db->exec("INSERT INTO media_files (id, media_item_id, library_id, file_path, filename, file_extension, deleted_at, created_at, directory)
-                VALUES ({$id}, {$item}, 1, '{$dir}/{$name}', '{$name}', 'mkv', NULL, '2026-01-0{$id} 00:00:00', '{$dir}')");
+            $this->db->exec("INSERT INTO media_files (id, media_item_id, library_id, file_path, filename, file_extension, file_size, deleted_at, created_at, directory)
+                VALUES ({$id}, {$item}, 1, '{$dir}/{$name}', '{$name}', 'mkv', 100, NULL, '2026-01-0{$id} 00:00:00', '{$dir}')");
         }
         // File 1 has two audio languages, file 3 has two, file 2 one, and file 4 none.
         $this->db->exec("INSERT INTO mediainfo_audio_tracks (media_file_id, language_normalized) VALUES (1, 'en'), (1, 'ja'), (2, 'en'), (3, 'en'), (3, 'de')");
@@ -73,6 +78,11 @@ final class FolderSliceRuleFormTest extends TestCase
             ['source' => 'calc_audio', 'field' => 'language_count', 'operator' => 'gt', 'values' => ['1']],
             'GROUP BY media_file_id',
             [1, 3],
+        ];
+        yield 'a stored figure of all of its tracks' => [
+            ['source' => 'calc_general', 'field' => 'container_overhead_bytes', 'operator' => 'gt', 'values' => ['15']],
+            'FROM mediainfo_track_figures t',
+            [1],
         ];
     }
 

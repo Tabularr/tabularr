@@ -1540,8 +1540,9 @@ page with the detail panel's title section.
   `TitleYearMustUseShownAuthorityRule` and `TitleReleaseDateMustUseShownAuthorityRule`, whose
   `ALLOWED` lists name each class that reads the title's own year or date with the reason, and
   `TitleOwnYearReadersTest`, which pins the work paths.
-- The authority is read-time SQL and stores nothing, so the title's own columns stay what the
-  merge wrote. See [METADATA_PROVIDERS.md](./METADATA_PROVIDERS.md#the-year-date-and-ids-a-person-sees).
+- The authority is SQL that a statement reads the year, the date, or the ID through. The year the
+  providers give is stored in a table of its own, which `App\Core\Database\ProviderYears`
+  keeps with triggers, so the title's own columns stay what the merge wrote. See [METADATA_PROVIDERS.md](./METADATA_PROVIDERS.md#the-year-date-and-ids-a-person-sees).
 
 ---
 
