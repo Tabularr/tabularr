@@ -24,6 +24,37 @@ final class ProgramReplacementTest extends TestCase
     protected function tearDown(): void
     {
         putenv(ProgramReplacement::SEEN_ENV);
+        putenv(ProgramReplacement::LINK_ENV);
+        putenv(ProgramReplacement::FOLDER_ENV);
+    }
+
+    /**
+     * `brew upgrade` points the link at the new version's folder and then deletes the old one. A
+     * folder stands for the link here, because making a link takes a right that Windows gives few
+     * accounts, and the check asks only which folder the path leads to.
+     */
+    public function testAServerWhoseLinkNamesAnotherFolderStartsNoRun(): void
+    {
+        $cellar = dirname($this->sign);
+        foreach (['0.2.0', '0.3.0'] as $version) {
+            mkdir($cellar . '/' . $version . '/deploy', recursive: true);
+        }
+        putenv(ProgramReplacement::FOLDER_ENV . '=' . $cellar . '/0.2.0');
+        self::assertFalse($this->replacement()->isUnderWay(), 'a server started from its own folder has no link');
+
+        putenv(ProgramReplacement::LINK_ENV . '=' . $cellar . '/0.2.0/../0.2.0');
+        self::assertFalse($this->replacement()->isUnderWay());
+        self::assertFalse((new ProgramReplacement($this->sign, onLinux: false))->isUnderWay());
+
+        putenv(ProgramReplacement::LINK_ENV . '=' . $cellar . '/0.3.0');
+        self::assertTrue((new ProgramReplacement($this->sign, onLinux: false))->isUnderWay(), 'Homebrew runs on a Mac');
+
+        putenv(ProgramReplacement::LINK_ENV . '=' . $cellar . '/opt');
+        self::assertTrue($this->replacement()->isUnderWay(), 'Homebrew takes the link away for a moment while it makes it again');
+
+        putenv(ProgramReplacement::LINK_ENV . '=' . $cellar . '/0.2.0');
+        rmdir($cellar . '/0.2.0/deploy');
+        self::assertTrue($this->replacement()->isUnderWay(), 'the old folder is gone');
     }
 
     public function testAFreshSignHoldsWhilePackageManagerRuns(): void
