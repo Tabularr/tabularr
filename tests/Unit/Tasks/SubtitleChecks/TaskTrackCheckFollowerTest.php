@@ -15,6 +15,7 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\MediaProcessing\Subtitles\Inventory\VideoChange;
 use App\Tasks\Batch\Results\MediaMutationFact;
@@ -24,6 +25,7 @@ use App\Tasks\User\Manage\AcceptStagedOutput;
 use App\Tasks\User\Manage\JoinVideoParts;
 use App\Tasks\User\Manage\RenameFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\SyncEmbeddedSubtitles;
 use PHPUnit\Framework\TestCase;
 
@@ -52,7 +54,7 @@ final class TaskTrackCheckFollowerTest extends TestCase
 
         $this->follower()->follow(Remux::class, [MediaMutationFact::contentReplaced(10, 11)]);
 
-        self::assertEquals([['videoRewritten', [10, 11, VideoChange::KeptTiming, [self::text(2, '1001')], [self::text(2, '1001')], new EmbeddedTrackFacts()]]], $this->calls);
+        self::assertEquals([['videoRewritten', [10, 11, VideoChange::KeptTiming, [self::text(2, '1001')], [self::text(2, '1001')], new EmbeddedTrackFacts(), false]]], $this->calls);
         self::assertSame(1, $this->notices);
     }
 
@@ -64,7 +66,7 @@ final class TaskTrackCheckFollowerTest extends TestCase
 
         $this->follower()->follow(SyncEmbeddedSubtitles::class, [MediaMutationFact::contentReplaced(10, 11)], [10 => $facts]);
 
-        self::assertEquals([['videoRewritten', [10, 11, VideoChange::KeptTiming, [self::text(2, '1001')], [self::text(2, '1001')], $facts]]], $this->calls);
+        self::assertEquals([['videoRewritten', [10, 11, VideoChange::KeptTiming, [self::text(2, '1001')], [self::text(2, '1001')], $facts, false]]], $this->calls);
     }
 
     public function testWithoutASnapshotTheOldTracksAreUnknown(): void
@@ -73,7 +75,7 @@ final class TaskTrackCheckFollowerTest extends TestCase
 
         $this->follower()->follow(Remux::class, [MediaMutationFact::contentReplaced(10, 11)]);
 
-        self::assertEquals([['videoRewritten', [10, 11, VideoChange::KeptTiming, null, [self::text(2, '1001')], new EmbeddedTrackFacts()]]], $this->calls);
+        self::assertEquals([['videoRewritten', [10, 11, VideoChange::KeptTiming, null, [self::text(2, '1001')], new EmbeddedTrackFacts(), false]]], $this->calls);
     }
 
     public function testAJoinAndASplitCutTheVideo(): void
@@ -86,10 +88,46 @@ final class TaskTrackCheckFollowerTest extends TestCase
         $this->follower()->follow(SplitMultiEpisodeFile::class, [MediaMutationFact::splitIntoIndependent(20, [21, 22])]);
 
         self::assertEquals([
-            ['videoRewritten', [10, 11, VideoChange::Cut, [self::text(2, '1001')], [self::text(2, '1001')], new EmbeddedTrackFacts()]],
-            ['videoRewritten', [20, 21, VideoChange::Cut, [self::text(2, '2001')], [self::text(2, '2001')], new EmbeddedTrackFacts()]],
-            ['videoRewritten', [20, 22, VideoChange::Cut, [self::text(2, '2001')], [self::text(2, '2001')], new EmbeddedTrackFacts()]],
+            ['videoRewritten', [10, 11, VideoChange::Cut, [self::text(2, '1001')], [self::text(2, '1001')], new EmbeddedTrackFacts(), false]],
+            ['videoRewritten', [20, 21, VideoChange::Cut, [self::text(2, '2001')], [self::text(2, '2001')], new EmbeddedTrackFacts(), true]],
+            ['videoRewritten', [20, 22, VideoChange::Cut, [self::text(2, '2001')], [self::text(2, '2001')], new EmbeddedTrackFacts(), true]],
         ], $this->calls);
+    }
+
+    /** A joined video takes the rows of every later part, after its own follow the first part. */
+    public function testAJoinCarriesTheTracksOfEveryPart(): void
+    {
+        $this->records = [11 => [self::text(2, '1001')]];
+
+        $this->follower()->follow(JoinVideoParts::class, [
+            MediaMutationFact::contentReplaced(10, 11),
+            MediaMutationFact::auxConsumed(12),
+            MediaMutationFact::auxConsumed(13),
+        ]);
+
+        self::assertSame(['videoRewritten', 'partJoined', 'partJoined'], array_column($this->calls, 0));
+        self::assertEquals([12, 11, [self::text(2, '1001')]], $this->calls[1][1]);
+        self::assertSame(13, $this->calls[2][1][0]);
+    }
+
+    public function testAVideoAScriptMadeCameFromOutside(): void
+    {
+        $this->records[11] = [self::text(2, '1001')];
+
+        $this->follower()->follow('Tabularr\\ScriptTasks\\MyScript', [MediaMutationFact::renamed(10, 11)]);
+
+        self::assertSame(VideoChange::Outside, $this->calls[0][1][2] ?? null);
+    }
+
+    /** An MP4 file whose subtitle was embedded into an MKV file has another name and other tracks. */
+    public function testAVideoWrittenAgainUnderAnotherNameIsNoPlainRename(): void
+    {
+        $this->records[11] = [self::text(2, '1001')];
+        $facts = (new EmbeddedTrackFacts())->withSidecar(new EmbeddedSidecar('/tv/Show.en.srt', 'en', 1));
+
+        $this->follower()->follow(EmbedSubtitles::class, [MediaMutationFact::renamed(10, 11)], [10 => $facts]);
+
+        self::assertSame('videoRewritten', $this->calls[0][0] ?? null);
     }
 
     public function testARenamedOrMovedVideoTakesItsRows(): void
@@ -129,6 +167,11 @@ final class TaskTrackCheckFollowerTest extends TestCase
             $this->calls[] = ['videoRewritten', array_values($args)];
 
             return Result::successWithInt(1, 'carried', LogLevel::Debug);
+        });
+        $tracks->method('partJoined')->willReturnCallback(function (mixed ...$args): Result {
+            $this->calls[] = ['partJoined', array_values($args)];
+
+            return Result::successWithInt(1, 'joined', LogLevel::Debug);
         });
         $tracks->method('videoMoved')->willReturnCallback(function (mixed ...$args): Result {
             $this->calls[] = ['videoMoved', array_values($args)];

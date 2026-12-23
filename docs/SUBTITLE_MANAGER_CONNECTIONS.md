@@ -236,7 +236,7 @@ whose toast already said why, and how many did what was asked for several.
   `SUBTITLE_RESYNC_POLL_SECONDS` for at most `SUBTITLE_RESYNC_WAIT_SECONDS`, from the history's sync
   row and the list of jobs. Bazarr calls no trigger after a sync, so the runner compares the file
   before and after with `SubtitleTimingComparison` and records the new version as Tabularr's own
-  rewrites are, so the row waits again.
+  rewrites are, so the row keeps its state.
 - Every request that ends calls `NewSubtitlesNotifier::changed()`, so each open page redraws the
   row. A canceled run ends every request it had not finished as failed.
 - A request that ends as failed also calls `NewSubtitlesNotifier::requestFailed()`, which

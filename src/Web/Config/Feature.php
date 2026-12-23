@@ -201,8 +201,8 @@ enum Feature: string
                 new FeatureSetting(
                     SubtitleChecks::ENABLED_SETTING,
                     'List New Subtitles',
-                    'Lists on the New Subtitles page each subtitle that a library scan, an upload, an extraction, a task, or Bazarr adds, so that you can check that it is in sync with its video. When it is off, nothing is added and the top bar shows no link to the page and no count, and the subtitles listed already keep their rows and their checks.',
-                    brief: 'Lists each subtitle that a scan, an upload, a task, or Bazarr adds. When it is off, the top bar shows no link to the page.',
+                    'Lists on the New Subtitles page each subtitle that a library scan, an upload, or Bazarr adds, so that you can check that it is in sync with its video. A subtitle that Tabularr itself writes or changes is never listed. When it is off, nothing is added and the top bar shows no link to the page and no count, and the subtitles listed already keep their rows and their checks.',
+                    brief: 'Lists each subtitle that a scan, an upload, or Bazarr adds. When it is off, the top bar shows no link to the page.',
                 ),
                 new FeatureSetting(
                     SubtitleChecks::LANGUAGES_SETTING,

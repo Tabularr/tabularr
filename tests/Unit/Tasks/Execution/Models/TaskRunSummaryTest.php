@@ -14,6 +14,7 @@ use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\History\OutcomeTally;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
@@ -562,24 +563,49 @@ final class TaskRunSummaryTest extends TestCase
         );
 
         self::assertSame(JobLifecycle::Failed, $summary->terminalLifecycle());
-        self::assertSame('Stopped after 1 second, the time limit per run, with 3 of 5 files gone through, 2 checked.', $summary->terminalMessage());
+        self::assertSame('Stopped after 1 second, the time limit per run, after going through 3 of 5 files, before any file was modified.', $summary->terminalMessage());
     }
 
     /**
-     * The time limit's line counts every file the run went through, the skipped ones too, and the
-     * files it checked of those, because a run over files it skips checked none and still went
-     * through thousands. A run that checked each file it went through says it once.
+     * The time limit's line says what the run did in the task's own words, as a canceled run's line
+     * does. It counts every file the run went through, the skipped and the failed ones too, and a
+     * failed file is neither checked nor changed.
      */
-    public function testTheTimeLimitLineCountsTheFilesTheRunWentThrough(): void
+    #[DataProvider('timeLimitLines')]
+    public function testTheTimeLimitLineSaysWhatTheRunDid(TaskRunSummary $summary, string $expected): void
     {
-        self::assertSame(
-            'Stopped after 15 seconds, the time limit per run, with 6,853 of 20,000 files gone through, 0 checked.',
-            (new TaskRunSummary(20000, 0, 0, 20000, 0, runTimeLimitReachedSeconds: 15, notReached: 13147))->terminalMessage(),
-        );
-        self::assertSame(
-            'Stopped after 15 seconds, the time limit per run, with 500 of 20,000 files gone through.',
-            (new TaskRunSummary(20000, 500, 0, 19500, 0, runTimeLimitReachedSeconds: 15, notReached: 19500))->terminalMessage(),
-        );
+        self::assertSame('Stopped after 1 minute, the time limit per run, ' . $expected, $summary->terminalMessage());
+    }
+
+    /** @return iterable<string, array{TaskRunSummary, string}> */
+    public static function timeLimitLines(): iterable
+    {
+        $checks = TaskResultWording::forProfile(TaskResultProfile::Inspection, processedVerb: 'checked');
+        $series = TaskResultWording::forProfile(TaskResultProfile::Metadata, 'set', resultWords: ['noun' => 'series', 'nouns' => 'series']);
+        $folders = TaskResultWording::forProfile(TaskResultProfile::Mutation, 'removed', resultWords: ['row' => 'folder', 'rows' => 'folders']);
+        $run = static fn(int $evaluated, int $failed, int $skipped, int $changed, int $wouldChange = 0, bool $dryRun = false): TaskRunSummary
+            => new TaskRunSummary(247, $evaluated, $failed, 247 - $evaluated - $failed, $changed, wouldChange: $wouldChange, runTimeLimitReachedSeconds: 60, notReached: 247 - $evaluated - $failed - $skipped, dryRun: $dryRun);
+
+        yield 'some files changed' => [$run(40, 2, 5, 3), 'after going through 47 of 247 files, and 3 files were modified.'];
+        yield 'one file changed' => [$run(40, 2, 5, 1), 'after going through 47 of 247 files, and 1 file was modified.'];
+        yield 'no file changed' => [$run(40, 2, 5, 0), 'after going through 47 of 247 files, before any file was modified.'];
+        yield 'every file changed' => [$run(47, 0, 0, 47), 'after 47 of 247 files were modified.'];
+        yield 'one file, changed' => [$run(1, 0, 0, 1), 'after 1 of 247 files was modified.'];
+        yield 'nothing reached' => [$run(0, 0, 0, 0), 'before any file was modified.'];
+        yield 'only skipped files' => [$run(0, 0, 47, 0), 'after going through 47 of 247 files, before any file was modified.'];
+        yield 'files checked, and some failed' => [$run(40, 2, 5, 0)->inWords($checks), 'after going through 47 of 247 files, and 40 files were checked.'];
+        yield 'a check that only failed' => [$run(0, 2, 0, 0)->inWords($checks), 'after going through 2 of 247 files, before any file was checked.'];
+        yield 'a check that only skipped' => [$run(0, 0, 47, 0)->inWords($checks), 'after going through 47 of 247 files, before any file was checked.'];
+        yield 'every file checked' => [$run(47, 0, 0, 0)->inWords($checks), 'after 47 of 247 files were checked.'];
+        yield 'a dry run that found files' => [$run(40, 2, 5, 0, 4, true), 'after going through 47 of 247 files, and it found 4 files that would be modified.'];
+        yield 'a dry run that found none' => [$run(40, 2, 5, 0, 0, true), 'after going through 47 of 247 files, before it found any file that would be modified.'];
+        yield 'a task with its own noun' => [$run(5, 0, 0, 2)->inWords($series), 'after going through 5 of 247 files, and 2 series were set.'];
+        yield 'a task with its own noun whose every file changed' => [$run(5, 0, 0, 5)->inWords($series), 'after going through 5 of 247 files, and 5 series were set.'];
+        yield 'a task whose rows are folders' => [$run(47, 0, 0, 3)->inWords($folders), 'after going through 47 of 247 folders, and 3 folders were removed.'];
+        yield 'a season run' => [
+            new TaskRunSummary(247, 47, 0, 200, 24, runTimeLimitReachedSeconds: 60, notReached: 200, units: new OutcomeTally(['changed' => 2, 'skipped' => 9]), reportUnit: ReportUnit::Season),
+            'after going through 47 of 247 files, and 2 seasons were modified.',
+        ];
     }
 
     public function testClosingSentenceTrimsWhitespace(): void

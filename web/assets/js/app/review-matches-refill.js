@@ -38,6 +38,16 @@
  * reach that tab before the answer does, so the card a decision is sent from stays until its
  * answer replaces it.
  *
+ * A card also names each run that renames files of its series or writes its `.plexmatch` file, in a
+ * line the server draws from the run's own record and marks with `data-card-run`, the run's ID. The
+ * card is drawn again when that run ends, and the end of any other run leaves it alone. A live update
+ * with a `runId` says that a run was started on the series, so an open card in another tab gets the
+ * line too. After a rename, a server's cell says Updating until Tabularr has read that server again
+ * and is marked `data-reads-waiting`, and the live update of those reads, with `serverReads`, draws
+ * only the cards that hold the mark. Both kinds of card are drawn once more when live updates open,
+ * because an end that came before that reached no page. The Order tab of a series, which draws the
+ * same table on the series' own page, holds the same marks and is drawn again the same way.
+ *
  * An Episode Matching card never leaves the page because of what was done on it: a run of Set
  * Episode Order in Plex names the series it set with `redraw`, and a card whose episode order is
  * still being fetched or set in Plex marks its spinner with `data-order-waiting`, and each such
@@ -403,11 +413,42 @@ function episodeCards(titleIds = null) {
 export function redrawTitles(htmx, titleIds) {
     const cards = episodeCards(titleIds);
     if (cards.length > 0) {
-        for (const card of cards) {
-            void redrawCard(htmx, card);
-        }
+        redrawCards(htmx, cards);
     } else if (episodeCards().length === 0) {
         void refillPage(htmx);
+    }
+}
+
+/**
+ * Draws each of these cards again in its own place.
+ *
+ * @param {HtmxAjax} htmx
+ * @param {HTMLElement[]} cards
+ */
+function redrawCards(htmx, cards) {
+    for (const card of cards) {
+        void redrawCard(htmx, card);
+    }
+}
+
+/**
+ * Draws again each Episode Matching card and each Order tab of these titles, or of every title, that
+ * `follows` answers true for. An Order tab that draws itself again when any task ends, which its
+ * `hx-trigger` says, is left to that.
+ *
+ * @param {HtmxAjax} htmx
+ * @param {(element: HTMLElement) => boolean} follows
+ * @param {Array<number|string>|null} [titleIds]
+ */
+function redrawFollowers(htmx, follows, titleIds = null) {
+    const cards = episodeCards(notDrawnAtRunEnd(titleIds ?? episodeCards().map((card) => card.dataset.matchTitle ?? "")));
+    redrawCards(htmx, cards.filter(follows));
+    const wanted = titleIds === null ? null : new Set(titleIds.map((id) => String(Number(id))));
+    for (const tab of document.querySelectorAll("[data-episode-orders-tab]:not([hx-trigger])")) {
+        const id = tab instanceof HTMLElement ? tab.dataset.episodeOrdersTab ?? "" : "";
+        if (tab instanceof HTMLElement && (wanted === null || wanted.has(id)) && follows(tab)) {
+            void htmx.ajax("GET", `/partials/title/${Number(id)}/episode-orders`, {target: tab, swap: "outerHTML show:none", source: tab});
+        }
     }
 }
 
@@ -451,6 +492,15 @@ export function dropDecidedCards(event) {
     const detail = event instanceof CustomEvent ? event.detail : null;
     const titleIds = detail && Array.isArray(detail.titleIds) ? detail.titleIds : [];
     const box = document.getElementById("review-matches");
+    if (titleIds.length > 0 && detail.redraw === true && (detail.serverReads === true || Number(detail.runId) > 0)) {
+        const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
+        const mark = detail.serverReads === true ? "[data-reads-waiting]" : `[data-card-run="${Number(detail.runId)}"]`;
+        // The end of the reads draws the cards that wait for them, and the start of a run the cards that do not name it yet.
+        if (htmx) {
+            redrawFollowers(htmx, (card) => (card.querySelector(mark) !== null) === (detail.serverReads === true), titleIds);
+        }
+        return;
+    }
     if (titleIds.length === 0 || !(box instanceof HTMLElement)) {
         return;
     }
@@ -559,18 +609,26 @@ document.addEventListener("htmx:afterRequest", (event) => {
 });
 
 // A card that waits for an order to be fetched or set is drawn again in its place once a task
-// ends, and a row of Set by You that waits draws its page again.
-document.addEventListener("task-run-ended", () => {
+// ends, a card that names a run once that run ends, and a row of Set by You that waits draws its
+// page again.
+document.addEventListener("task-run-ended", (event) => {
+    const jobId = Number(event instanceof CustomEvent ? event.detail?.jobId : 0) || 0;
     const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
     if (!htmx) {
         return;
     }
-    const waiting = episodeCards(notDrawnAtRunEnd(episodeCards().map((card) => card.dataset.matchTitle ?? ""))).filter((card) => card.querySelector("[data-order-waiting]") !== null);
-    for (const card of waiting) {
-        void redrawCard(htmx, card);
-    }
-    if (waiting.length === 0 && document.querySelector("#review-matches [data-order-waiting]") !== null) {
+    const waits = (/** @type {HTMLElement} */ card) => card.querySelector(`[data-order-waiting], [data-card-run="${jobId}"]`) !== null;
+    redrawFollowers(htmx, waits);
+    if (!episodeCards(notDrawnAtRunEnd(episodeCards().map((card) => card.dataset.matchTitle ?? ""))).some(waits) && document.querySelector("#review-matches [data-order-waiting]") !== null) {
         void refillPage(htmx);
+    }
+});
+
+// A run or a read that ended before this page was live, or while the connection was down, told it nothing.
+document.addEventListener("live-updates-opened", () => {
+    const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
+    if (htmx) {
+        redrawFollowers(htmx, (card) => card.querySelector("[data-card-run], [data-reads-waiting]") !== null);
     }
 });
 

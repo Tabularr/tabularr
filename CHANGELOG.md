@@ -9,8 +9,9 @@ All notable changes to this project are documented here. The format follows
 ## [0.3.0-beta] - 2026-12-22
 
 0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside
-the video, and installs its own updates on the Mac and on Linux. It is a minor version because it
-adds features and changes the database. The new tasks are:
+the video, reads the subtitles inside an MKV without reading the whole video, and installs its own
+updates on the Mac and on Linux. It is a minor version because it adds features and changes the
+database. The new tasks are:
 
 - For subtitles: Add SRT Files from Image-Based Subtitles, Add SRT Tracks from Image-Based Subtitles,
   Convert Image-Based Subtitles to SRT Files, Convert Image-Based Subtitles to SRT Tracks, Add SRT
@@ -438,13 +439,30 @@ adds features and changes the database. The new tasks are:
 
 ### Changed
 
+- **UI — Staged Files opens one row at a time, and its panel is drawn as part of the row.** Outputs
+  or Changes on a row closes the panel open on another, and the row you pressed stays where it is on
+  the screen. A line down the left side joins the open row to its panel, and a gap below the panel
+  shows where it ends, so you see which file a panel is about.
+- **UI — New Subtitles lists only the subtitles that arrive from outside Tabularr.** Subtitles a
+  task wrote, extracted, or cut were listed too, and so were the subtitle tracks of the parts of a
+  split. Now nothing Tabularr itself writes or changes joins the page, and you check that work in
+  Staged Files or in Edit Subtitles. A subtitle that waits still waits after Tabularr splits, joins,
+  syncs, fixes, or embeds it, and one you marked as checked stays checked. The page also leaves out
+  the rows an earlier version listed for Tabularr's own work, where the database can tell.
+- **UI — The Audio menu of Edit Subtitles stands below the video.** For a video with more than one
+  audio track, the menu that chooses the track you hear was drawn inside the video's black box. It
+  now has a row of its own below the video, and its tooltip shows a long track name in full.
+- **UI — The text of a subtitle in Edit Subtitles follows the size of the video.** SRT and WebVTT
+  subtitles had the same text size on a Small video as on a Large one. The text is now smaller on
+  the Small video, so its lines no longer wrap where they should not, and larger in full screen.
 - **UI — The video player grows with your browser window.** The player takes the largest size at
   which the whole picture fits, and follows the window when you resize it, so a video fills most of
   a 4K screen where the player stopped at 1,200 pixels. The audio player keeps its size.
 - **Tasks — A run stopped at its time limit, and a canceled run, count every file they went
   through.** The line of such a run counted only the files it changed or checked, so it could read
   "0 of 20,000 files done" after thousands of files were skipped. It now says how many files the run
-  went through, for every task that works on files.
+  went through and what it did, such as "Stopped after 1 minute, the time limit per run, after going
+  through 47 of 247 files, and 3 files were modified."
 - **Tasks — Run Info names what a run's options hold.** The Task Monitor's Run Info showed IDs and
   stored values, such as a series' ID or a scope like "path:3". It now shows the series, title,
   file, or library folder by its name, the episode order by the name the dialog gave it, and a list
@@ -938,13 +956,53 @@ adds features and changes the database. The new tasks are:
 
 ### Fixed
 
+- **Tasks — A file or series that needs nothing no longer counts as blocked.** Write .plexmatch
+  Files said that a series was blocked when every file was already at its own episode number, or
+  when no file had a sure episode. Set Audio Languages in Media Manager said it of a file it left
+  because Allow Partial Language Updates is off. Such a file or series is no longer counted as
+  blocked or listed on the Blocked tab, also in a run from before the update.
+- **Library — An Episode Matching card follows a rename to its end.** After Rename in Sonarr renamed
+  the files, the card kept saying that they are named for other episodes until you loaded the page
+  again, and then counted files as missing on Plex, Jellyfin, and Emby that those servers were only
+  about to list. The card now names the rename while it runs, and draws itself again when it ends. A
+  server's cell says Updating until Tabularr has read the server again and found the renamed files,
+  and then gives its count by itself.
 - **Tasks — A file the time limit stopped is left for the next run, not failed.** When a run's Time
   Limit Per Run passed while a file was in work, the file was marked failed, which made an error on
   the Events page. It now reads "Stopped at the time limit per run" and counts with the files the
-  run did not reach.
+  run did not reach. A file that fails for another reason still fails and shows its own cause.
+- **UI — The player's title shows the whole file name in a tooltip.** The video and audio players
+  cut a long file name, with no way to read the rest. Point at the title, or reach it with Tab, to
+  read the whole name.
+- **Processing — A subtitle task that leaves a video as it was leaves nothing in the trash.** Clean
+  Embedded Subtitles and the other tasks that take subtitle tracks out of a video kept copies of the
+  tracks in the trash even when they never changed the video, because the rewrite failed, changed
+  nothing, or was stopped. Those copies are now deleted. The copies of a video that was replaced, or
+  whose new version waits in Staged Files, stay.
+- **Tasks — Split Multi-Episode Files finds the break in a video that starts after its sound.** In
+  such a file the task counted a black screen or a chapter mark from the start of the sound and cut
+  the video that much later, so the first part could hold the first pictures of the next episode. It
+  now counts each from the start of the video, so the cut and the times on the file's row stand at
+  the break.
 - **UI — Picture-in-Picture of the video player no longer opens unstyled.** The `p` key and the
   browser's media controls opened the player in a window without its styles. Picture-in-Picture now
-  uses the video's own window.
+  uses the video's own window. It shows the video alone, without the subtitles.
+- **Tasks — A Dolby Vision MP4 or M4V keeps its Dolby Vision record in every copy.** A player reads
+  the record to show Dolby Vision, and FFmpeg writes it into an MP4 only when told to. A track edit,
+  an added audio track, embedded or changed subtitles, a split, and Convert to MP4 all wrote the
+  file without it, so the video played as plain HDR10, and a profile 5 video in the wrong colors.
+  FFmpeg cannot write the record into a MOV, so a copy into a MOV still loses it.
+- **Tasks — A split keeps the region of each track's language.** A part of an MKV lost the region,
+  so a track in `es-419` or `pt-BR` said only Spanish or Portuguese, and a track that is not enabled
+  came out enabled. Split Multi-Episode Files now sets both again on each part with mkvpropedit.
+- **Tasks — A folder an output is about to be written into is no longer removed.** When a task
+  finished with one working file, it removed the hidden `.tmp` folder if it was empty, even when it
+  or another task was about to write a file there, and that file then failed with "No such file or
+  directory". The folder now stays until no file is expected in it.
+- **Tasks — A split on keyframes follows the edit list of an MP4 that hides its first frames.** In
+  an MP4 cut without encoding, the first part showed the frames the file hides, and the row gave
+  each part's start later than the file's own time, by as long as the hidden frames last. The first
+  part now keeps them hidden, and the row gives the file's own time.
 - **Tasks — Update Library Statistics keeps a library's figures when it cannot read them.** When the
   read of a library's statistics failed, the Media page showed its files and titles as zero. The
   library now keeps the figures it had, and the run ends with errors and names the library.
@@ -962,8 +1020,9 @@ adds features and changes the database. The new tasks are:
   again after a day TMDB listed too many changes.** On a day TMDB lists more changes than it serves,
   as it did on December 20, 2026, every movie and series fetched before that day was fetched again.
   Now only your movies are fetched again, once, and each series is asked whether it changed, so only
-  the ones that did are fetched. A day TheTVDB cannot list in full fetches again only the titles of
-  its own kind.
+  the ones that did are fetched. The current day waits until it has ended, so a run every hour does
+  not ask all of them again each time. A day TheTVDB cannot list in full fetches again only the
+  titles of its own kind.
 - **Tasks — The task log viewer no longer reads "Last line 3 h ago" while a run works.** It now says
   how long ago the run was last active, so a run at work on a long file no longer looks stuck.
 - **Tasks — A step whose work failed in part, or was stopped, no longer shows a check mark.** A step
@@ -1325,7 +1384,7 @@ adds features and changes the database. The new tasks are:
   says why.
 - **Processing — The text subtitles of a MOV video are read.** The tasks that work on the subtitles
   inside a video failed on them or passed them by, because a MOV names its text tracks in another
-  way than an MP4.
+  way than an MP4. A MOV whose video track names no language is no longer refused.
 - **Processing — An MP4 with chapters keeps its chapter track with FFmpeg 9.1.** With that version,
   a task that wrote a subtitle track into an MP4 with chapters failed, or left the chapters out.
 - **Processing — Fix, Clean, and Convert read every cue of a WebVTT subtitle.** Text after a line
@@ -2017,8 +2076,8 @@ adds features and changes the database. The new tasks are:
   episode Sonarr has it on.
 - **Connections — The .plexmatch Files panel waits while Plex applies an order.** It offered hints
   for the files Plex showed wrong before the change. It now waits until Plex has applied the order.
-- **UI — No text says that an episode order fits a series.** Compare Providers, Set Episode Order,
-  and two error messages now say which files are at their own episode numbers instead.
+- **UI — Texts about episode orders say which files are at their own episode numbers.** Compare
+  Providers, Set Episode Order, and two error messages said that an episode order fits a series.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   file was moved away and back, the Task Monitor listed it twice. It now lists it once, with its
   result.

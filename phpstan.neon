@@ -1179,6 +1179,9 @@ services:
                 # A tagged copy of a music file, written to the output temp path that
                 # OutputTempPathProvider issued in the `.tmp/` folder FileTransfer installs from.
                 - App\MediaProcessing\MusicTags\MusicTagFiles
+                # The working copy of a part's tracks, written beside the part in the `.tmp/` folder
+                # OutputTempPathProvider issued, and copied once more by FFmpeg or mkvmerge.
+                - App\MediaProcessing\Splitting\MatroskaVideoMerge
                 # Scratch under the temp directory, `<data root>/temp` or the configured
                 # working directory, which nothing outside the app reads.
                 - App\Tasks\User\Subtitles\EmbedSubtitles

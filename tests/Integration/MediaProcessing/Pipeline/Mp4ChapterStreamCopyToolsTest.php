@@ -189,7 +189,7 @@ final class Mp4ChapterStreamCopyToolsTest extends TestCase
         $this->runner = new CommandRunner(new SystemMonotonicClock(), $this->logger, ToolAvailabilityFactory::configured(), $tempPaths, new NoCommandDeadline());
         $probe = new FfprobeClient($this->runner, $this->handler, ToolPaths::offPath());
         $this->titles = new Mp4TrackTitles($this->runner, ToolPaths::offPath(), $probe, $this->handler);
-        $this->streamCopy = new Mp4StreamCopy(new Mp4ChapterStreams($probe, $this->handler), $this->titles, new Mp4TrackLanguages(new LanguageUtils(), $probe));
+        $this->streamCopy = new Mp4StreamCopy(new Mp4ChapterStreams($probe, $this->handler), $this->titles, new Mp4TrackLanguages(new LanguageUtils(), $probe), new \App\MediaProcessing\Pipeline\Services\Mp4DolbyVision($probe, $this->handler));
         $this->output = $this->root . '/output.' . $extension;
         $this->temps = new LedgeredOutputTempPaths($this->root . '/remux.' . $extension);
         $this->installer = $this->taskFileInstaller($this->output, $this->root . '/original.' . $extension, self::createStub(RunOptions::class), FileTransferFactory::sameDevice(), $this->temps);
@@ -460,7 +460,7 @@ final class Mp4ChapterStreamCopyToolsTest extends TestCase
             $this->streamCopy,
             $this->handler,
             $this->logger,
-        ), \Tests\Support\ExactCutterFactory::unread());
+        ), \Tests\Support\ExactCutterFactory::unread(), \Tests\Support\TrackPropertiesFactory::none());
         $episodes = [
             ['season' => 'S01', 'number' => 'E01', 'title' => 'Pilot', 'prefix' => 'Show - ', 'middle' => ' - ', 'releaseGroup' => ''],
             ['season' => 'S01', 'number' => 'E02', 'title' => 'Second', 'prefix' => 'Show - ', 'middle' => ' - ', 'releaseGroup' => ''],

@@ -210,8 +210,9 @@ class SplitSubtitleCutter
     }
 
     /**
-     * The stretch of each part as the times it starts and ends in the video, in milliseconds,
-     * from the start of the video for the first part to the end of the video for the last.
+     * The stretch of each part as the times it starts and ends in the file, in milliseconds, from the
+     * start of the file for the first part to the end of the file for the last, because the times of a
+     * subtitle count from the start of the file, which is before the video's where the sound starts first.
      *
      * @param list<SplitSegment> $segments
      * @return list<array{int, int|null}>
@@ -221,7 +222,7 @@ class SplitSubtitleCutter
         $stretches = [];
         foreach ($segments as $index => $segment) {
             $next = $segments[$index + 1] ?? null;
-            $stretches[] = [$index === 0 ? 0 : (int) round($segment->startSeconds * 1000), $next === null ? null : (int) round($next->startSeconds * 1000)];
+            $stretches[] = [$index === 0 ? 0 : (int) round($segment->startInFile() * 1000), $next === null ? null : (int) round($next->startInFile() * 1000)];
         }
 
         return $stretches;

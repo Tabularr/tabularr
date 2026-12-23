@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Batch\Results;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Files\WritePolicy;
+use App\Core\Utils\NameMark;
 use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\SkipReason;
@@ -16,9 +17,12 @@ use App\Tasks\User\Audio\RemoveAudioTracks;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
 use App\Tasks\User\Check\CheckSubtitleLanguages;
 use App\Tasks\User\Convert\ConvertToMp4;
+use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Fix\RepairDurationMismatch;
 use App\Tasks\User\Manage\AddToMediaManager;
 use App\Tasks\User\Manage\RenameFiles;
+use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use App\Tasks\User\Manage\UpdateMediaManagerFileLanguages;
 use App\Tasks\User\Metadata\LockMetadataInPlex;
 use App\Tasks\User\Metadata\RemovePlexmatchFiles;
 use App\Tasks\User\Metadata\UnlockMetadataInPlex;
@@ -36,6 +40,12 @@ use PHPUnit\Framework\TestCase;
 /** Pins how a stored reason is told to be one the task could not act on. */
 final class BlockedReasonsTest extends TestCase
 {
+    #[SkipReason(when: 'A reason whose placeholder can hold the words of the next one.')]
+    private const string WIDE = '{file} was left, because {why}';
+
+    #[SkipReason(when: 'A reason with more text of its own than the one before.', blocked: true)]
+    private const string NARROW = '{file} was left, because its folder cannot be written to';
+
     public function testADeclaredReasonIsRecognizedWithItsPlaceholdersFilled(): void
     {
         self::assertTrue(BlockedReasons::contain(RepairDurationMismatch::class, 'The difference of 12.5 s is over the 10 s that is trimmed automatically'));
@@ -78,10 +88,67 @@ final class BlockedReasonsTest extends TestCase
         self::assertTrue(self::selected(RemoveNonEnglishAudio::class, 'Audio tracks are removed from MKV, MP4, M4V, and MOV files only. Turn on an option of another name'));
     }
 
-    /** No task's reason for a file that needed nothing reads as one of its blocked reasons. */
-    public function testNoNeutralReasonOfATaskReadsAsBlocked(): void
+    /**
+     * Every reason a task declares reads as it is declared, blocked or not, with a name in each of
+     * its placeholders, in the marks a run stores now and in the plain names an earlier run stored,
+     * and in the row's answer and in the count's SQL alike.
+     */
+    public function testEveryDeclaredReasonReadsAsItIsDeclared(): void
     {
-        $neutral = 0;
+        $checked = [0, 0];
+        foreach (self::declaredReasons() as [$class, $declared, $blocked]) {
+            foreach (['Sample Name', '3', 'Mr. Den'] as $name) {
+                $stored = TaskSkip::of($declared, ...array_fill_keys(TaskSkip::placeholders($declared), $name))->reason;
+                foreach (array_unique([$stored, NameMark::plain($stored)]) as $text) {
+                    self::assertSame($blocked, BlockedReasons::contain($class, $text), $class . ': ' . $text);
+                    self::assertSame($blocked, self::selected($class, $text), $class . ' in SQL: ' . $text);
+                    $checked[(int) $blocked]++;
+                }
+            }
+        }
+        self::assertGreaterThan(300, $checked[0]);
+        self::assertGreaterThan(300, $checked[1]);
+    }
+
+    /**
+     * Two reasons of a task may open with the same sentence, one blocked and one not, and then the
+     * whole text tells them apart. A blocked reason that shares its first sentence with no other
+     * still reads as blocked after its advice was reworded.
+     */
+    public function testReasonsThatOpenWithTheSameSentenceAreToldApartByTheirWholeText(): void
+    {
+        $order = 'TMDB\'s order *Absolute*';
+        foreach ([
+            'No .plexmatch file was written. Every file is at its own episode number in ' . $order . ', the order Plex uses' => false,
+            'No .plexmatch file was written. Each file that is not right by its file name has no sure episode in ' . $order => false,
+            'No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in ' . $order . ', the order Plex uses, because no match proves the episode of some files, or Plex does not show them by the episode a proving match names' => true,
+            'No .plexmatch file was written. A sentence no version gives' => false,
+        ] as $text => $blocked) {
+            self::assertSame($blocked, BlockedReasons::contain(WritePlexmatchFiles::class, $text), $text);
+            self::assertSame($blocked, self::selected(WritePlexmatchFiles::class, $text), 'In SQL: ' . $text);
+        }
+    }
+
+    /** Where a text matches a blocked reason and one that is not, the reason with more text of its own decides. */
+    public function testTheReasonWithMoreTextOfItsOwnDecides(): void
+    {
+        foreach ([
+            'Sonarr has no name for Klingon' => true,
+            'Sonarr has no name for Klingon, so nothing is set while Allow Partial Language Updates is off' => false,
+        ] as $text => $blocked) {
+            self::assertSame($blocked, BlockedReasons::contain(UpdateMediaManagerFileLanguages::class, $text), $text);
+            self::assertSame($blocked, self::selected(UpdateMediaManagerFileLanguages::class, $text), 'In SQL: ' . $text);
+        }
+        // The same rule the other way round: the blocked reason has more text of its own here.
+        foreach ([[TaskSkip::of(self::NARROW, file: 'a.mkv')->reason, true], [TaskSkip::of(self::WIDE, file: 'a.mkv', why: 'it is right')->reason, false]] as [$text, $blocked]) {
+            self::assertSame($blocked, BlockedReasons::contain(self::class, $text), $text);
+            self::assertSame($blocked, self::selected(self::class, $text), 'In SQL: ' . $text);
+        }
+    }
+
+    /** @return iterable<int, array{string, string, bool}> each task's class, a reason it or a parent of it declares, and whether the reason is blocked */
+    private static function declaredReasons(): iterable
+    {
         foreach ((new TaskRegistry())->builtIn() as $definition) {
             $class = $definition->getClassName();
             for ($reflection = class_exists($class) ? new \ReflectionClass($class) : false; $reflection !== false; $reflection = $reflection->getParentClass()) {
@@ -89,16 +156,11 @@ final class BlockedReasonsTest extends TestCase
                     $declared = ($constant->getAttributes(SkipReason::class)[0] ?? null)?->newInstance();
                     $text = $constant->getValue();
                     if ($declared !== null && is_string($text)) {
-                        // A run stores the reason with each name it writes between asterisks in its mark.
-                        $text = TaskSkip::of($text)->reason;
-                        self::assertSame($declared->blocked, BlockedReasons::contain($class, $text), $class . ': ' . $text);
-                        self::assertSame($declared->blocked, self::selected($class, $text), $class . ' in SQL: ' . $text);
-                        $neutral += $declared->blocked ? 0 : 1;
+                        yield [$class, $text, $declared->blocked];
                     }
                 }
             }
         }
-        self::assertGreaterThan(100, $neutral);
     }
 
     /** The condition a count reads agrees with the row's own answer. */
@@ -259,6 +321,28 @@ final class BlockedReasonsTest extends TestCase
         ] as $task => $general) {
             self::assertTrue(BlockedReasons::contain($task, $general), $task);
             self::assertTrue(self::selected($task, $general), $task . ' in SQL');
+        }
+    }
+
+    /**
+     * The blocked reasons 0.2.0-beta gave in words no task gives now, because the reason was reworded
+     * or the task does that work now, still read as blocked in a run that stored them.
+     */
+    public function testAReasonOf020BetaStillReadsAsBlocked(): void
+    {
+        foreach ([
+            [AddToMediaManager::class, 'No media manager held this title'],
+            [FixSubtitleFiles::class, 'Changed after its preview'],
+            [EditTracks::class, 'Track edits skip this file because MP4 requires a Default audio track. Convert to MKV first'],
+            [WritePlexmatchFiles::class, 'No Plex library holds the series'],
+            [RemovePlexmatchFiles::class, 'No Plex library holds the series'],
+            [RenameFiles::class, 'The file trades names in a circle with other files of this run'],
+            [RenameToEpisodeOrder::class, 'Two files would trade names'],
+            [SplitMultiEpisodeFile::class, 'No black screen or chapter mark near 21:40 and 43:20, so the file is not split'],
+            [SyncTitleFolderName::class, 'The file is not inside a title folder'],
+        ] as [$task, $reason]) {
+            self::assertTrue(BlockedReasons::contain($task, $reason), $task . ': ' . $reason);
+            self::assertTrue(self::selected($task, $reason), $task . ' in SQL: ' . $reason);
         }
     }
 

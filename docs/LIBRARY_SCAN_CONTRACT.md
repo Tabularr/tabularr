@@ -673,7 +673,7 @@ synced.
 
 `ScanEnrichmentRunner::queueAndReconcileChangedTitles()` hands the ledger to three things at
 the end of enrichment: the changed-title rule queue, a scoped
-`TitleTagInboundSync::syncInbound($titleIds)`, and then
+`TitleTagInboundSync::readTags($titleIds)`, and then
 `ChangedTitleTagQueue::applyToChangedTitles($titleIds)`, which runs every enabled Auto Tagging
 rule over those titles, so a title the scan found carries its rule tags when the scan ends. The
 inbound sweep goes first, because a rule can read a tag an app gave the title. The rules run
@@ -686,9 +686,9 @@ rules everything else on this page obeys:
 - It is scoped to the ledger and never wider. The quick Servarr phase is itself scoped to
   the ledger, so the ledger is a superset of every title whose remote tag set can have
   moved.
-- An empty ledger issues no statement at all. That is `syncInbound()`'s own contract for an
+- An empty ledger issues no statement at all. That is `readTags()`'s own contract for an
   empty ID list, so a plain scan that found nothing new pays nothing.
-- `syncInbound(null)` on the scan path is forbidden. Unscoped it walks whole satellite
+- `readTags(null)` on the scan path is forbidden. Unscoped it walks whole satellite
   tables, which is the `sync-title-tags` task's job and the explicit Sync
   button's, both of which the user asked for by name.
 
@@ -1444,7 +1444,7 @@ would wait out its reads with nothing read and end with a notice that the server
 listed the file. A path unchecked after its rows were recorded leaves rows like this.
 
 Every media server connection records follow-up reads, and neither the dialog nor config.json
-turns them off. `MediaServerOwedReads::canRead()` states the eligibility table by Scan
+turns them off. `ReadableMediaServers::canRead()` states the eligibility table by Scan
 Requests, folder monitoring, and change origin.
 
 ### A server that is not watching waits on its library's next scan
@@ -1695,7 +1695,7 @@ upgrade a discovery row without restarting its read count or due time.
 
 `MediaServerNotifier::afterScanLedger()` sends Created for destination title folders and
 Deleted for move-source title folders to connections set to All Changes. It sends Deleted for the
-title folder of each file the scan found gone and marked missing, `ScanState::goneFiles()`, too, once
+title folder of each file the scan found gone and marked missing, `ScanState::getGoneFiles()`, too, once
 per title and under the same cap, and a file gone from a library's own folder reaches the server as
 that folder's one library scan at the run's end, as a file the scan found new there does. `ScanState` keeps
 source folders separately, each with the title folders its files went to, so they never widen the
@@ -1724,7 +1724,8 @@ number of files that server did not list, and records the server's answer.
 A read counts only when it read every page of its connection. `MediaServerOwedReads::settle()`
 takes the connections whose pass read in full, from `readKeysOf()`, and a row of any other
 connection did not get its read. Such a timed row keeps its read count and is due again after
-its own age, between one minute and an hour. A library row stays as it was. An outage therefore
+its own age, between one minute and an hour, and its detail says `unanswered` until a read answers, so an
+Episode Matching card shows its count of that server meanwhile. A library row stays as it was. An outage therefore
 spends none of a file's reads.
 
 Every row ends by `SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS`, 14 days from when
@@ -2328,8 +2329,8 @@ only the titles it names outside those libraries:
   otherwise not counted as seen, because the server saved the item after the walk passed it, or the
   walk kept no key for it, and the next read lists that key again. Counted as seen, such a change
   was passed over by every later read until the server saved the item once more. A run keeps at
-  most `MediaServerReadKeys::LIMIT` keys, about 20 MB, and a key past it leaves its change to the
-  next run.
+  most `SettingsRegistry::MEDIASERVER_READ_KEYS_LIMIT` keys, about 20 MB, and a key past it leaves its
+  change to the next run.
 - A title in a walked library with a change stamped in that moment's second or after it is left
   to the next read, because a stamp counts whole seconds, so a change in that second may have
   been saved after the walk began and after the walk passed the item. Its later changes are not taken in, and the
@@ -4798,10 +4799,10 @@ unplaceable on the previous run, and on the run before that.
 | `ScanChangeAbsorberTest::testTheWalkReportsOnTheScansChangedFoldersRowAndInTheLog` | the walk moves the Changed Folders row's count, ends it with its totals, names its folders in the log before it starts, and reads only the NFO files owed since it began |
 | `ScanProgressReporterChangedFoldersTest` | the row follows NFO files, counts, ends with its totals and time, and is absent without a walk, and media info and the waiting lanes wait for the changed folders while it runs |
 | `NfoScanTest::testAPassOverWhatAWalkOwedSinceItBeganLeavesAFileThatFailedBeforeToTheNextScan` | the walk's NFO read leaves a file the scan's own pass could not read to the next scan |
-| `TaskQueueRepositoryTest::testARunningScanTakesTheQueuedWatchFoldersItWalked` | a watch scan the running scan emptied ends, and one with a folder outside keeps it |
+| `ScanFoldersOwedRepositoryTest::testARunningScanTakesTheFoldersItWalked` | a watch scan the running scan emptied ends, and one with a folder outside keeps it |
 | `WatchFoldersSurviveTheAbsorbTest` | a folder on a silent share, a folder the walk could not open, and a walk that dies all leave the watch scan queued with its folder |
-| `TaskQueueRepositoryTest::testAJobTheWatcherTouchedAfterTheReadKeepsEveryFolder` | a watch scan the watcher changed after the read keeps every folder |
-| `TaskQueueRepositoryTest::testAWatchScanQueuedDuringTheWalkShowsOnlyAsItsOwnScan` | a watch scan queued during the absorber's walk shows once, as its own scan |
+| `ScanFoldersOwedRepositoryTest::testAFolderWrittenAgainAfterTheReadStaysOwed` | a folder the watcher wrote again after the read stays with its watch scan |
+| `ScanFoldersOwedRepositoryTest::testAWaitingScanWrittenDuringTheWalkShowsOnlyAsItsOwnScan` | a watch scan queued during the absorber's walk shows once, as its own scan |
 | `ScanEnrichmentRunnerTest::testAPlainScanWalksTheFoldersThatChangedAndReadsWhatTheWalkQueued` | the runner walks them after media info and reads what the walk queued |
 | `ScanEnrichmentRunnerTest::testARunThatIsNotAScanLeavesTheQueuedWatchScansAlone` | a forced refresh leaves the queue alone |
 | `ScanEnrichmentRunnerTest::testTheLedgerGrowthPassDoesNotReWalkTheMusicSectionsWaveTwoJustWalked` | wave 2's two passes cover the music sections once between them |

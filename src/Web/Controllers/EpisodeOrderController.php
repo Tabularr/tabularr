@@ -27,6 +27,7 @@ use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderPanel;
 use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesViewName;
 use App\Web\Services\EpisodeOrderChoices;
@@ -554,7 +555,9 @@ final class EpisodeOrderController
             return Response::html(self::errorLine('The episode orders could not be read.'));
         }
         // What the servers show wrong only adds a warning, so a failed read is logged and left out.
-        $wrong = $this->wrong->noticeFor($titleId)->log($this->resultHandler, __METHOD__);
+        // A server whose cell says Updating is left out of it, because its marks are of the read before the change.
+        $updating = array_values(array_map(static fn(EpisodeServerShows $server): int => $server->connectionId, array_filter($row->getValue()->servers ?? [], static fn(EpisodeServerShows $server): bool => $server->updating())));
+        $wrong = $this->wrong->noticeFor($titleId, $updating)->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->viewRenderer->render('partials/media-detail/episode-orders.php', [
             'titleId' => $titleId,

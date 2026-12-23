@@ -444,7 +444,12 @@ needs anyway.
   file of Add SRT Files from Image-Based Subtitles and the ASS cover of Cover Burned-in
   Subtitles are. An output that holds more than its source is sized by all it holds: a music tag
   task gives `$outputBytes` as the file plus the most bytes its edit adds, a cover or tags, and
-  an embedder gives `forSources()` the video and every file it adds. `RoomKind` sizes an output
+  an embedder gives `forSources()` the video and every file it adds. A task that writes pieces
+  beside its output and joins the output from them gives `$pieceBytes` too, the most bytes of
+  pieces that stand beside the output at once: an exact cut of Split Multi-Episode Files gives its
+  largest part, and an exact trim of Join Video Parts the stretches it keeps. The pieces are gone
+  when the output is installed, so only the folder the task writes in needs room for them.
+  `RoomKind` sizes an output
   by its kind, read from its extension: a video, an audio file, or a disc image keeps the margin,
   because media is what fills a disk, and a subtitle, a text file such as an NFO file, or a
   picture needs only its own size free, because such a file cannot fill a disk, so it is written on
@@ -478,8 +483,10 @@ needs anyway.
   segments and their list, writes names no `forSource()` handed out. `recordWritten()` records each
   of them against the source before the tool starts, so a stop or the next run on the file removes
   what the tool left, and the caller releases each one once it is renamed or deleted.
-- `.tmp/` is created on demand and removed when it empties. Several runs write into one folder at
-  once, so the run that empties it can remove it just before another opens its staging file there,
+- `.tmp/` is created on demand and removed when it empties. `OutputTempPathProvider::release()` keeps an
+  empty one while the ledger holds a name in it for a process that is alive, because a tool is given its
+  name before it writes the file, and FFmpeg makes no folder. Several runs write into one folder at
+  once, so a staging copy's prune can still remove it just before another run opens its staging file there,
   and `FileTransfer` then makes the folder again and opens the file. A `.tmp/` that is already there and
   leads into a Read Only library or out of every library takes no staging copy, and the write fails
   with the sentence.

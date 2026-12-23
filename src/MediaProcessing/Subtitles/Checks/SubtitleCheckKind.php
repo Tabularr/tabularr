@@ -20,8 +20,8 @@ enum SubtitleCheckKind: string
     case StillInSync = 'still_in_sync';
 
     /**
-     * A Tabularr task made a new video or subtitle from a checked one and kept its timing, such
-     * as a remux or a cleaning that removes lines, so the check came along.
+     * Tabularr made a new video or subtitle from a checked one, such as a remux, a sync, or a part
+     * of a split, so the check a person made came along.
      */
     case Carried = 'carried';
 

@@ -10,6 +10,7 @@ use App\Core\Files\ProducedFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
@@ -285,6 +286,11 @@ class DolbyVisionRewriter
         $key = $command->render();
         if (!isset($this->doviRpuFilter[$key])) {
             $ran = $this->runner->run($command, logDebug: false)->log($this->resultHandler, __METHOD__);
+            // A time limit that ended the question gave no answer about FFmpeg, and the file's next
+            // command says the limit passed.
+            if (WorkStops::in($ran) !== null) {
+                return true;
+            }
             $this->doviRpuFilter[$key] = $ran->isSuccess() && preg_match('/^\s*dovi_rpu\s*$/m', $this->runner->stdout()) === 1;
         }
 
@@ -555,7 +561,9 @@ class DolbyVisionRewriter
      * A new MP4 with the original's other streams and chapters and `$video` with the original's
      * frame times in place of its Dolby Vision video track. The video goes through an MKV first,
      * because mkvmerge alone takes a raw stream with its frame times, and FFmpeg copies the result
-     * into the MP4.
+     * into the MP4. FFmpeg stores the video of one input apart from the sound of another when a
+     * subtitle track has no line for a while, 8 seconds in a file of two minutes on a lab guest, so the MP4 is copied once
+     * more from itself, which FFmpeg reads by its index, in the order of time.
      *
      * @return Result<string>
      */
@@ -593,17 +601,39 @@ class DolbyVisionRewriter
         if ($stream->isTwoTracks()) {
             $command = $command->with('-map', '-0:v:' . $stream->pictureVideoIndex());
         }
-        $command = $command->with('-map_metadata', '0', '-map_chapters', '0', '-c', 'copy')
-            ->withWhen($keepsDolbyVision, '-strict', 'unofficial', '-tag:v:0', 'dvh1')
-            ->with($output->getValue());
-        $prepared = $this->mp4StreamCopy->prepare($command, $source, FileExtension::of($source))->log($this->resultHandler, __METHOD__);
+        $apart = $this->tempFile($source, null);
+        if ($apart->isFailure()) {
+            return $apart;
+        }
+        $kept = $keepsDolbyVision ? ['-strict', 'unofficial', '-tag:v:0', 'dvh1'] : [];
+        $extension = FileExtension::of($source);
+        $command = $command->with('-map_metadata', '0', '-map_chapters', '0', '-c', 'copy')->withAll($kept)->with($apart->getValue());
+        $written = $this->copyIntoMp4($command, $source, $extension);
+        $this->discard($timed->getValue());
+        if ($written->isSuccess()) {
+            $command = $this->tools->commandLine(ExternalTool::Ffmpeg)
+                ->with('-hide_banner', '-loglevel', 'error', '-y', '-i', $apart->getValue(), '-map', '0', '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy')
+                ->withAll($kept)->with($output->getValue());
+            $written = $this->copyIntoMp4($command, $apart->getValue(), $extension);
+        }
+        $this->discard($apart->getValue());
+
+        return $written->isFailure() ? $written : $output;
+    }
+
+    /**
+     * Runs a stream copy into an MP4 with what every one of them needs beyond its maps.
+     *
+     * @return Result<null>
+     */
+    private function copyIntoMp4(CommandLine $command, string $source, string $extension): Result
+    {
+        $prepared = $this->mp4StreamCopy->prepare($command, $source, $extension)->log($this->resultHandler, __METHOD__);
         if ($prepared->isFailure()) {
             return Result::commandFailure('Could not read the chapter tracks of the MP4')->withCause($prepared);
         }
-        $ran = $this->run($prepared->getValue(), 'FFmpeg could not write the new MP4');
-        $this->discard($timed->getValue());
 
-        return $ran->isFailure() ? $ran : $output;
+        return $this->run($prepared->getValue(), 'FFmpeg could not write the new MP4');
     }
 
     /**
@@ -640,7 +670,9 @@ class DolbyVisionRewriter
         );
         $plain = self::PLAIN_SAMPLE_ENTRIES[strtolower($this->codecTag($source, $stream->videoIndex))] ?? null;
         $command = $command->withWhen($container !== DolbyVisionContainer::Matroska && $plain !== null, '-tag:v:' . $stream->videoIndex, (string) $plain);
-        $command = $command->with($output->getValue());
+        // The Dolby Vision record goes with the data the filter removes. The shared copy below keeps the
+        // record of a Dolby Vision source, unless the command says how strictly FFmpeg writes the MP4.
+        $command = $command->withWhen($container === DolbyVisionContainer::Mpeg4, '-strict', 'normal')->with($output->getValue());
         if ($container === DolbyVisionContainer::Mpeg4) {
             // An MP4's chapter text tracks are left out and its chapters written again, as every
             // MP4 stream copy of Tabularr does, because the MOV writer refuses such a track.

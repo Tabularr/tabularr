@@ -32,6 +32,7 @@ final readonly class ExactCutPoint
      * @param int $headFrames The frames from the frame at the cut to that keyframe, re-encoded at the start of the part after it.
      * @param float $tailFrom The time of the first frame re-encoded at the end of the part before, or the frame at the cut when none is.
      * @param int $tailFrames The frames re-encoded at the end of the part before.
+     * @param float $keyframeBefore The last keyframe shown before all that is re-encoded, which every one of those frames is decoded from.
      * @param bool $toTheEnd Whether no keyframe follows the frame at the cut before the file ends,
      *        so the part after it is re-encoded to the end and nothing of it is copied, and
      *        `$nextKeyframe` is where the file's last frame ends.
@@ -42,6 +43,7 @@ final readonly class ExactCutPoint
         public int $headFrames,
         public float $tailFrom,
         public int $tailFrames,
+        public float $keyframeBefore,
         public bool $toTheEnd = false,
     ) {}
 
@@ -92,7 +94,51 @@ final readonly class ExactCutPoint
         $unique = array_values(array_unique(array_map(static fn(float $time): string => sprintf('%.4f', $time), $times)));
         $count = static fn(float $from, float $to): int => count(array_filter($unique, static fn(string $time): bool => (float) $time >= $from - self::SAME_FRAME && (float) $time < $to - self::SAME_FRAME));
 
-        return new self($frame, $next, $count($frame, $next), $tailFrom, $count($tailFrom, $frame), $toTheEnd);
+        $earlier = array_filter($keyframes, static fn(float $time): bool => $time < $tailFrom - self::SAME_FRAME);
+
+        return new self($frame, $next, $count($frame, $next), $tailFrom, $count($tailFrom, $frame), $earlier === [] ? $packets[$before[0]][0] : max($earlier), $toTheEnd);
+    }
+
+    /**
+     * The exact cut at `$cut` from the packets read within `$reach` seconds of it, or null where the run
+     * cuts the file on keyframes, as {@see why()} says. Packets that stop well short of the read's end are
+     * the end of the file.
+     *
+     * @param list<array{float, bool}> $packets As {@see at()} takes them.
+     */
+    public static function inRead(float $cut, array $packets, float $reach): ?self
+    {
+        $last = $packets === [] ? $cut : max(array_map(static fn(array $packet): float => $packet[0], $packets));
+
+        return self::at($cut, $packets, $last < $cut + $reach - 1.0);
+    }
+
+    /**
+     * The byte of the file the part after the cut at `$frame` starts at, or null when the places of the
+     * packets near it do not tell what stands before it. In a file of several tracks they tell only
+     * where another track's bytes stand between the video's packets, because an MP4 can hold each track
+     * whole, one after the other, and a place in its video then says nothing of the sound of a part.
+     *
+     * @param list<array{float, bool}> $packets As {@see at()} takes them.
+     * @param list<array{int, int}|null> $places The byte place and the size of each packet, in the same order.
+     */
+    public static function placeOf(float $frame, array $packets, array $places, int $streamCount): ?int
+    {
+        $place = null;
+        $between = $streamCount === 1;
+        foreach ($packets as $index => [$time]) {
+            $at = $places[$index] ?? null;
+            if ($at === null) {
+                return null;
+            }
+            $before = $index === 0 ? null : $places[$index - 1] ?? null;
+            $between = $between || ($before !== null && $before[0] + $before[1] !== $at[0]);
+            if ($time >= $frame - self::SAME_FRAME && ($place === null || $at[0] < $place)) {
+                $place = $at[0];
+            }
+        }
+
+        return $between ? $place : null;
     }
 
     /**

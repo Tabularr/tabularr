@@ -18,6 +18,7 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Metadata\RemovePlexmatchFiles;
 use App\Tasks\User\Metadata\WritePlexmatchFiles;
+use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Config\SettingsDestination;
 use App\Web\Http\Request;
@@ -29,11 +30,13 @@ use App\Web\Presenters\EpisodeOrderPanelAction;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\RenameInSonarrPreview;
 use App\Web\Presenters\ReorderFilesDialog;
+use App\Web\Presenters\ReorderFilesQueued;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\NfoScheduleOffer;
 use App\Web\Services\RenameInSonarr;
 use App\Web\Services\ReorderFiles;
+use App\Web\Services\SeriesRuns;
 use App\Web\Services\TaskLiveNotices;
 use App\Web\Templating\ViewRenderer;
 
@@ -56,6 +59,7 @@ final class PlexmatchController
         private readonly LoggerInterface $logger,
         private readonly RenameInSonarr $renameInSonarr,
         private readonly ReorderFiles $reorderFiles,
+        private readonly SeriesRuns $runs,
     ) {}
 
     /** GET /partials/title/{id}/plexmatch, nothing where the app wrote no file. */
@@ -81,8 +85,8 @@ final class PlexmatchController
     /**
      * POST /ui/title/{id}/episode-panels/{action}, the button of an Episode Matching card's panel that
      * queues a task for the series alone, Write .plexmatch Files or Rename Files to Episode Order. It
-     * answers with the line the panel shows beside the button, marked to wait for the task, so the
-     * card is drawn again in its own place with what the task did once a task ends.
+     * answers with the line the panel shows beside the button, which names the run, so the card is
+     * drawn again in its own place with what the task did once that run ends.
      */
     public function queuePanelAction(Request $request): Response
     {
@@ -111,7 +115,10 @@ final class PlexmatchController
             return Response::html(InlineStatus::error(ReaderMessage::of($launched), small: true));
         }
 
-        return Response::html(InlineStatus::html($queued, StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-order-waiting' => '']));
+        $jobId = self::jobOf($launched->getValue());
+        $this->runs->announce($titleId, $jobId);
+
+        return Response::html(InlineStatus::html($queued, StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-card-run' => (string) $jobId]));
     }
 
     /**
@@ -148,10 +155,12 @@ final class PlexmatchController
             // The dialog shows the sentence in place of its list, so it counts the files and says which were left out since the list was drawn.
             $queued = count($started->getValue()['queued']);
             $left = $started->getValue()['left'];
+            $this->runs->announce($titleId, $started->getValue()['job']);
 
             return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', [
                 'titleId' => $titleId,
                 'preview' => RenameInSonarrPreview::none(),
+                'run'     => $this->runs->started(RenameFilesInMediaManager::class, $started->getValue()['job']),
                 'queued'  => NameMark::fromStars('*Rename Files in Media Manager* is queued for ') . CountFormatter::withNoun($queued, 'file', 'files') . '.'
                     . ($left > 0 ? ' Tabularr left out ' . CountFormatter::withNoun($left, 'file', 'files') . ' of the list, because ' . ($left === 1 ? 'it' : 'they') . ' changed in Sonarr since the list was drawn.' : ''),
             ]));
@@ -179,7 +188,7 @@ final class PlexmatchController
         if ($titleId === null) {
             return Response::html(InlineStatus::error('Invalid title ID.', small: true), 400);
         }
-        $chosen = self::choices($request);
+        $chosen = $sent = self::choices($request);
         if ($request->getStringInput('again_all') !== '') {
             foreach (Cast::toUniquePositiveIntListFromScalarOrArray($request->getInputParam('again')) as $fileId) {
                 unset($chosen[$fileId]);
@@ -209,7 +218,7 @@ final class PlexmatchController
             $value = new ReorderFilesDialog($value->mode, $value->files, $value->episodes, $renames === 'yes', $value->orderLabel, $value->empty);
         }
 
-        return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', ['titleId' => $titleId, 'dialog' => $value, 'error' => $changed ? ReorderFilesDialog::CHANGED : '']));
+        return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', ['titleId' => $titleId, 'dialog' => $value, 'error' => $changed ? ReorderFilesDialog::CHANGED : '', 'sent' => $sent]));
     }
 
     /**
@@ -242,13 +251,24 @@ final class PlexmatchController
         if ($started->isFailure()) {
             $this->logger->notice(NameMark::fromStars('*Reorder Files* queued nothing title=') . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
         }
+        $queued = $started->isSuccess() ? $started->getValue() : null;
+        if ($queued instanceof ReorderFilesQueued && $queued->run !== null) {
+            $this->runs->announce($titleId, $queued->run->jobId);
+        }
 
-        return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', [
+        $response = Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', [
             'titleId' => $titleId,
             'dialog'  => $value,
-            'queued'  => $started->isSuccess() ? $started->getValue() : null,
+            'sent'    => $chosen,
+            'queued'  => $queued,
             'error'   => $started->isFailure() ? ReaderMessage::of($started) : '',
         ]));
+
+        // A refusal patches the open dialog in its place, and what is queued takes the place of the whole dialog, list and all.
+        return $queued === null ? $response : $response
+            ->withHeader('HX-Retarget', '#reorder-files-modal')
+            ->withHeader('HX-Reswap', 'outerHTML')
+            ->withHeader('HX-Reselect', '#reorder-files-modal');
     }
 
     /**
@@ -332,11 +352,19 @@ final class PlexmatchController
         ])->log($this->resultHandler, __METHOD__);
         if ($launched->isFailure()) {
             $this->logger->notice('A .plexmatch task was not queued title=' . $titleId . ' error=' . $launched->getMessage(), LogCategory::forClass(self::class));
+        } else {
+            $this->runs->announce($titleId, self::jobOf($launched->getValue()));
         }
 
         return $launched->isFailure()
             ? $this->blockResponse($titleId, ReaderMessage::of($launched), true)
             : $this->blockResponse($titleId, $queued);
+    }
+
+    /** The run a launch queued, 0 where its answer names none. */
+    private static function jobOf(mixed $launch): int
+    {
+        return Cast::toInt(is_array($launch) ? $launch['job_id'] ?? 0 : 0);
     }
 
     private function blockResponse(int $titleId, string $notice = '', bool $failed = false): Response

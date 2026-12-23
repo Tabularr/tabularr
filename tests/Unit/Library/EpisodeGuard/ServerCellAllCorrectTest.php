@@ -458,7 +458,7 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     {
         $config = self::createStub(Config::class);
         $config->method('settingBool')->willReturn(false);
-        $checked = (new EpisodeGuard($this->repository(), $config))->check([1]);
+        $checked = (new EpisodeGuard($this->repository(), $config, new \App\Library\Owed\RenamedFileReads($this->main, $this->logger, $this->factory)))->check([1]);
         self::assertTrue($checked->isSuccess(), $checked->getMessage());
     }
 

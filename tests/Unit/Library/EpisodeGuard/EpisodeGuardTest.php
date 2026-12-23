@@ -532,6 +532,32 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
             VALUES ({$entryId}, 2, 'plex', '7', '{$entryId}', {$guid}, '{$title}', {$date}, {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
     }
 
+    /**
+     * EPISODE-MATCHING-CARD-FOLLOWS-A-RENAME, 2026-12-22: a merge between a rename and the next read
+     * of Plex judged the new episodes by what Plex showed of the old names, so the series moved to
+     * Wrong Order for minutes. While a read of the renamed file is owed the marks stay as they were
+     * before the rename, one set since goes, and the end of the reads judges the series.
+     */
+    public function testARenamedFileAwaitedOnTheServerMovesNoMarkUntilTheReadsEnd(): void
+    {
+        self::assertSame(2, $this->check());
+        $this->exec("UPDATE mediaserver_entries SET shown_episode_since = '2026-11-24 11:00:00' WHERE media_entry_id = 102");
+        $this->exec("UPDATE mediaserver_entries SET shown_episode_since = '2026-11-24 12:00:05' WHERE media_entry_id = 103");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (101, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason) VALUES (7, 101, '/tv/old.mkv', 'old.mkv', 'mkv', 1, 1, '2026-11-01 00:00:00', '" . self::NOW . "', 'renamed')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (8, 101, '/tv/new.mkv', 'new.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, attempts, due_at, written_at, written_seq) VALUES ('media-server-read', '2', 8, '/tv/Some Show', '{\"app_change\":1,\"remote_library_id\":null}', 0, '2026-11-24 12:01:00', '" . self::NOW . "', 1)");
+        // The rename put the file on the episode Plex shows wrong by its old name.
+        $this->exec("UPDATE mediaserver_entries SET guid = 'plex://episode/4', title = 'Landfall', originally_available_at = '2024-01-22', tmdb_id = 4 WHERE media_entry_id = 101");
+
+        self::assertSame(1, $this->check());
+        self::assertSame([101 => null, 102 => 'another', 103 => null], $this->marks(), 'The new file is not marked, the mark from before the rename stays, and the one set since goes.');
+
+        $this->exec('DELETE FROM scan_owed_work_items');
+        self::assertSame(2, $this->check(), 'Once no read is owed, a file Plex still shows wrong is said to be wrong.');
+        self::assertSame([101 => 'another', 102 => 'another', 103 => 'unmatched'], $this->marks());
+    }
+
     /** Gives each episode of the library that has none a file on disk. */
     private function putEveryEpisodeOnDisk(): void
     {
@@ -545,7 +571,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
     {
         $config = self::createStub(Config::class);
         $config->method('settingBool')->willReturnCallback(static fn(string $key): bool => $key === EpisodeGuard::SPECIALS_SETTING && $specials);
-        $checked = (new EpisodeGuard($this->repository(), $config))->check([1]);
+        $checked = (new EpisodeGuard($this->repository(), $config, new \App\Library\Owed\RenamedFileReads($this->main, $this->logger, $this->factory)))->check([1]);
         self::assertTrue($checked->isSuccess(), $checked->getMessage());
 
         return $checked->getValue();

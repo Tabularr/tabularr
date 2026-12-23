@@ -9,6 +9,7 @@ use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\RenameInSonarrPreview;
 use App\Web\Presenters\RenameInSonarrRow;
+use App\Web\Presenters\SeriesRun;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 
@@ -29,11 +30,14 @@ use App\Web\Presenters\ViewEscape;
  * @var RenameInSonarrPreview $preview
  * @var string $queued The sentence that the task is queued, or '' before Rename.
  * @var string $error Why the task was not started, or ''.
+ * @var SeriesRun|null $run The run that was queued, which the series' card then names, or null before Rename.
  * @var string $sonarrUrl The series in Sonarr, which Open in Sonarr beside the Rename button opens, or ''. When the files hold
  *                        the episodes their old names give, as after TVDB reordered a season, renaming gives
  *                        each a wrong title, and a person who knows Sonarr chooses the episodes there.
  */
 $queued ??= '';
+$run ??= null;
+$seriesRuns = $run === null ? [] : [$run];
 $sonarrUrl ??= '';
 $error ??= '';
 $button = $queued === '' ? $preview->buttonLabel() : '';
@@ -82,5 +86,6 @@ $listed = $queued === '' && $preview->emptyText() === '';
     </div>
 </div>
 <?php if ($queued !== ''): ?>
-<div hx-swap-oob="innerHTML:#episode-card-<?= (int) $titleId ?> [data-named-otherwise] [data-reach-status]"><?= InlineStatus::html('Rename Files in Media Manager is queued for the files named for other episodes.', StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-order-waiting' => '']) ?></div>
+<?php // The line of the run on the series' card, where the card draws its runs, so this page follows the run before a live update names it.?>
+<div hx-swap-oob="innerHTML:#episode-card-<?= (int) $titleId ?> [data-card-runs]"><?php require __DIR__ . '/series-runs.php'; ?></div>
 <?php endif; ?>

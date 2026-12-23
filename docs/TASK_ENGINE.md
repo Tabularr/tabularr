@@ -439,7 +439,7 @@ A launch is refused, with no job, when any of these holds:
 | No usable connection serves a role the task declares in `requiredConnections`, refused as "Add Release Group Tags cannot run: no Radarr or Sonarr is connected. Add one under Settings → Connections." | `TaskConnectionPreflight`, which `bin/run.php` asks too |
 | The task implements `WritesNfoFiles` and Allow Tabularr to Write NFO Files is off, refused as "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings → Scanning page.", a dry run too. Run Task shows the sentence on the tile from `setting_refusal` | `TaskNfoPreflight`, which `bin/run.php` asks too |
 | The task writes files and Library Access is read only | `WritePolicy::isReadOnly()` |
-| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library, and except a file that the Undo of Move Files brings back into a library or a work folder. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()`, `WaitingVideoTracks::at()`, and for the exceptions the plan's `returning` entries, and `MovePlan::readsMovesAtStart()` for an Undo Move that reads its moves at its start, whose run then skips a file outside every library that does not come back into one |
+| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Add SRT Files from Image-Based Subtitles or Convert Image-Based Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library, and except a file that the Undo of Move Files brings back into a library or a work folder. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()`, `WaitingVideoTracks::at()`, and for the exceptions the plan's `returning` entries, and `MovePlan::readsMovesAtStart()` for an Undo Move that reads its moves at its start, whose run then skips a file outside every library that does not come back into one |
 | A task that takes the files it is given out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all`. Remove Release Leftover Files, which declares `removesOnlyWhatItFinds` because it takes out only the leftovers it finds among its files, is made for such a run | `TaskDefinition::refusesWholeLibraries()`, `LibraryPathGuard::pathsHoldingARoot()`, and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
 | A target sits in a library the app may not write | `WritePolicy::verdictFor()` |
 | The folder a Copy or Move plan writes into is one the app may not write, such as a read-only library or a folder that runs programs at sign-in | `WritesIntoFolder`, asked of `WritePolicy::verdictFor()` and `AppFileBoundary::diskRefusal()` |
@@ -1109,8 +1109,8 @@ scan still walked are counted again with the new titles.
 | `cancel_requested` | A running job with `cancel_requested_at` set, as the dashboard and monitor show it | No |
 | `completed` | Finished normally with no failed file | Yes |
 | `completed_with_errors` | Finished normally with one or more failed files | Yes |
-| `failed` | Crashed, never started, failed validation, or reached its run time limit | Yes |
-| `canceled` | Stopped by the user | Yes |
+| `failed` | Crashed, never started, failed validation, or reached its run time limit, apart from the tasks "Time limits" below names | Yes |
+| `canceled` | Stopped by the user, or by its run time limit in a system task whose next run goes on from the place this one reached | Yes |
 
 `TaskJobLifecycleRepository::markFinished()` writes a terminal state once, and the first
 terminal write wins. One job ends without a worker: a waiting Library Scan whose folders a
@@ -1167,7 +1167,9 @@ it between two files through `TaskDeadline::stopAsked()`, so the flag alone stop
 worker no signal ended. `BatchProcessor::run()` asks before each batch, `BatchItemProcessor`
 before each path of a batch, and `AbstractBatchProcessor::processBatch()` before each file. The
 file in work is finished and no other is started, and the files that were not reached are
-recorded as "Not reached before the run was canceled". A file the run had not finished when it
+recorded as "Not reached before the run was canceled". A read that takes long and is safe to end,
+which is a checksum task's, asks for the Stop as it reads and ends on it, and its failure is logged
+at Info, because the person asked for it. A file the run had not finished when it
 ended, because a signal or a dead worker ended it mid-file, is recorded as "Canceled while the run
 was working on it": the file the job's last progress write named in `current_media_file_id`, which
 every write that ends a canceled job reads before it clears it, and any file the run held a claim
@@ -1679,13 +1681,21 @@ The first processed file has no delay. Skipped files add no delay, and the run t
 caps each pause. A mutation claim waits no longer than the active time left.
 
 PHP work finishes its current unit before the engine checks the deadline. A successful
-file keeps its outcome even when it finishes just past its limit. A file that failed or threw
-once its own limit passed records `Failed` with the limit's reason, "Stopped after 1 hour, the
-time limit per file.", and the next file runs. A file whose work the run limit stopped is
+file keeps its outcome even when it finishes just past its limit. A failure counts as a stop only
+when it says that a stop ended the work, never because the clock has passed a limit. What ends the
+work puts a `WorkStop` on its failure: `CommandRunner` for a command it did not start or ended
+because the time had passed, `FileMutationClaim` for a wait the limit cut short, and
+`FileChecksumReader` for a read whose own check answered. `WorkStops::in()` looks for that mark along
+the chain of causes, so code that words a command's failure anew keeps it with `withCause()`, which
+`CommandFailureKeepsItsCauseTest` holds. A file whose failure carries `FileStop` records `Failed`
+with the limit's reason, "Stopped after 1 hour, the time limit per file.", and the next file runs. A
+file whose failure carries `RunStop::TimeLimit` is
 `Skipped` with `FileReport::REASON_RUN_TIME_LIMIT_STOPPED`, "Stopped at the time limit per run",
 and its failure is logged at Info rather than at its own level, because the next run does its work
-from the start and an Error would make an Events page row for a stop the limit asked for. A
-failure with time left, and a file in work when Stop was asked, keep their own result and level.
+from the start and an Error would make an Events page row for a stop the limit asked for. A file
+that an earlier step of the same work had already changed, such as one whose tags were written before
+the limit ended the next command, reads the same, and the version it was given stays. Every other
+failure, and every exception, keeps its own result, cause, and level, whatever the clock says.
 Every stopped file's normal `finally` releases the claim, closes capture, and discards incomplete
 output. `AbstractBatchProcessor::processBatch()` decides this for every batch task.
 
@@ -1693,9 +1703,10 @@ A run limit prevents any further file from starting. Files not reached are `Skip
 `FileReport::REASON_RUN_TIME_LIMIT`, including files in later batches, and they and the file the
 limit stopped count as not reached. Finalization still
 runs, persists the counts, and ends the job as `JobLifecycle::Failed`. Its closing sentence
-names the duration, the limit, and the files the run went through, the skipped ones too, with how
-many of them it checked where that is fewer, as "with 6,853 of 20,000 files gone through, 0
-checked", because a run over files it skips checks none and still goes through thousands. A run fails this way only when the
+names the duration, the limit, the files the run went through, the skipped and the failed ones too,
+and what it did, in the task's own words, as "Stopped after 1 minute, the time limit per run, after
+going through 47 of 247 files, and 3 files were modified." TASK_OUTCOMES.md "Result sentence" has
+each shape of it. A run fails this way only when the
 limit stopped or skipped a file, which `TaskDeadline::markRunLimitApplied()` records. Such a run
 did not reach every file, so `BatchTaskAdapter` and `BatchTaskCliExecutor` leave its Process files
 step unended, through `BatchTaskFinalizer::stoppedAtTheRunTimeLimit()`, as for a run that read a
@@ -2046,8 +2057,8 @@ under every value. Schema step 343 moved every stored value of the old switch, `
 command line take only the new values.
 
 With Finished Output at `always-wait`, a successful output stays at its temp path in `<source dir>/.tmp/`,
-which the scan and the watcher ignore, under a name that starts with a dot, which no media server
-lists, see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder). Nothing after the install happens: no
+which the scan and the watcher ignore, under a name that starts with a dot and ends in
+`.tabularr-part`, which no media server lists, see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder). Nothing after the install happens: no
 `OutputFileReconciler` pass, no Servarr rescan or media server notification, no version tag,
 and no `task_file_processed` row. The outcome is `ProcessOutcome::staged()`, and the file's
 state is staged. A task may also stage an output for a look whatever Finished Output says,
@@ -2172,14 +2183,18 @@ dialog with that item checked.
 
 Trim at the Joins opens the Timeline dialog on the joined file that waits, which it plays and
 reads keyframes from, with a line at each join from the timeline's `joins`, no mark set, and a Keep
-box on each stretch the marks bound. Apply sends each stretch left unchecked, in the output's own
+box on each stretch the marks bound. The `joins` count from the start of the file, as the chapters
+do, and the dialog's times from the start of the video, so the dialog reads the video's start as it
+opens and draws each join that much earlier. Apply sends each stretch left unchecked, in the output's own
 time, and `TimelineAdjustment` moves it to the time of the parts joined whole past the stretches
 the output already lost, from the timeline's `kept`, joins it with those, from its `trims`, and
 runs the join again with the output's parts and every stretch in the `ChosenItemsPlan` entry's
 `trims_ms`. `PartJoiner::trim()` cuts them out of the joined file with mkvmerge's split by parts,
 each stretch kept starting and ending on the first keyframe at or after its mark, moves the
 chapters with them, and `SubtitlePartJoiner::trimmed()` cuts the joined subtitles at the same
-times. Choose Parts joins the parts again with no trim, because a stretch marked on one order of
+times. The marks and `kept` count from the start of the video, while mkvmerge, the chapters, and the
+subtitles count from the start of the file, so those take `JoinedParts::keptInFile()`, which adds the
+video's start. Choose Parts joins the parts again with no trim, because a stretch marked on one order of
 the parts lies elsewhere in another.
 
 `EditorAdjustment` opens Edit Subtitles from a staged row, `GET /partials/subtitles?staged_id=`,
@@ -2200,14 +2215,29 @@ The file menu's Edit, Episode Cuts shows only on a video whose split waits in St
 whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,
 so the Media Table reads nothing for it. Split's report holds its timeline: the runtime, the cuts it sent FFmpeg, each cut's
 expected place and search window, every black stretch, chapter mark, nearly black screen, and scene
-change during a silence found, and the episodes a part may become. A cut the task found is sent a thousandth of a second before the keyframe nearest
+change during a silence found, and the episodes a part may become. Every one of these times counts from
+the start of the video, as the cut that is made and the dialog's own times do. FFmpeg's filters count
+from the start of the file, which comes first where the sound starts before the video, and FFprobe gives a
+chapter mark in the file's own timestamps, so `SplitCutFinder` takes the video's start off each, as
+`FfprobeClient::videoTiming()` reads it. The chapters and the subtitle files of a part count from the
+start of the file, so they are cut later than the video by as much, at `SplitSegment::startInFile()`.
+A cut the task found is sent a thousandth of a second before the keyframe nearest
 it, which `SplitCutFinder::keyframeCuts()` reads within 15 seconds of the cut, because the stream
 copy starts a part on the first keyframe at or after the time sent, and the timeline carries that
 time so the dialog's keyframe line names the keyframe the part starts on. The keyframes come from
 `FfprobeClient::keyframeTimes()`, which takes the packets flagged as keyframes, the ones the segment
 muxer starts a part on, and counts them from the video stream's start as a read of the stream alone
 gives it, which is the time the stream copy compares a cut with. A cut a person set is
-sent as set. A skip because a cut was found nowhere carries the same timeline, with the cuts it found
+sent as set. With Exact Cuts the frames from a cut to the next keyframe are re-encoded by a command
+sought to a second before the keyframe they are decoded from, because FFmpeg's seek to the cut itself lands
+on the keyframe after it in an MPEG transport stream, TS and M2TS alike, and can in a fragmented MP4.
+FFmpeg names the time of the first and the last frame it re-encoded, and `ExactCutter` fails the exact cut
+when they are not the frames asked for, so the file is cut on keyframes and its row says so. A cut with no
+keyframe within 15 seconds on one side puts the whole file on keyframes too, as `ExactCutPoint::inRead()`
+answers for the run. The dialog's read of the packets near a cut asks the same function about every place in
+it, through `TimelineKeyframes::places()`, and the answer's `exact_places` lets the callout say what the run
+will do as a cut is dragged, with no other question. A place that read does not tell is read again, from
+twice as far and then around the cut itself, exactly as the run reads it. A skip because a cut was found nowhere carries the same timeline, with the cuts it found
 where they are and each missing one at its even share.
 
 `SplitCutFinder::find()` looks for each cut by itself, in this order: a black screen, a chapter mark,

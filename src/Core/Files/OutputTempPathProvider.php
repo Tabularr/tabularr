@@ -74,9 +74,12 @@ class OutputTempPathProvider
      *                              output by every file it holds, so the room asked for holds the
      *                              whole output. {@see RoomKind} says how much room each kind of
      *                              output keeps beside it.
+     * @param int $pieceBytes The most bytes of pieces the task writes beside the output in its temp
+     *                        folder and joins it from, as an exact cut does, which need room there on
+     *                        top of the output and none where the output is installed.
      * @return Result<string>
      */
-    public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
+    public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null, int $pieceBytes = 0): Result
     {
         $rootResult = $this->rootFor($sourcePath);
         if ($rootResult->isFailure()) {
@@ -84,24 +87,25 @@ class OutputTempPathProvider
         }
         $root = $rootResult->getValue();
 
-        return $this->issuePath($root, $sourcePath, $sourcePath, $extension, $sizedBy, installsBeside: true, outputBytes: $outputBytes);
+        return $this->issuePath($root, $sourcePath, $sourcePath, $extension, $sizedBy, installsBeside: true, outputBytes: $outputBytes, pieceBytes: $pieceBytes);
     }
 
     /**
      * A fresh, unused output path for one file made from all of these, beside the first of
-     * them. The free space check covers their sizes together.
+     * them. The free space check covers their sizes together, and `$pieceBytes` as
+     * {@see forSource()} takes them.
      *
      * @param non-empty-list<string> $sourcePaths
      * @return Result<string>
      */
-    public function forSources(array $sourcePaths, string $extension): Result
+    public function forSources(array $sourcePaths, string $extension, int $pieceBytes = 0): Result
     {
         $rootResult = $this->rootFor($sourcePaths[0]);
         if ($rootResult->isFailure()) {
             return $rootResult;
         }
 
-        return $this->issuePath($rootResult->getValue(), $sourcePaths[0], $sourcePaths[0], $extension, $sourcePaths, installsBeside: true);
+        return $this->issuePath($rootResult->getValue(), $sourcePaths[0], $sourcePaths[0], $extension, $sourcePaths, installsBeside: true, pieceBytes: $pieceBytes);
     }
 
     /**
@@ -121,9 +125,10 @@ class OutputTempPathProvider
      *                             another folder also needs room there for the output's copy,
      *                             while the original still holds its own.
      * @param int|null $outputBytes The output's known size, which takes the place of `$sizedBy`.
+     * @param int $pieceBytes The bytes of the pieces that stand beside the output in the root alone.
      * @return Result<string>
      */
-    private function issuePath(string $root, string $sourcePath, string $namePath, ?string $extension, ?array $sizedBy = null, bool $installsBeside = false, ?int $outputBytes = null): Result
+    private function issuePath(string $root, string $sourcePath, string $namePath, ?string $extension, ?array $sizedBy = null, bool $installsBeside = false, ?int $outputBytes = null, int $pieceBytes = 0): Result
     {
         $this->removeAbandonedOutputs($sourcePath);
 
@@ -137,7 +142,7 @@ class OutputTempPathProvider
         // The output is of the kind of the file it is written as, which is the name's own unless
         // a conversion gives it another extension, as a subtitle file read from a video is.
         $output = OutputRoom::outputOf($sourcePath, $extension ?? FileExtension::of($namePath));
-        $spaceResult = $this->checkFreeSpace($root, $output, $sizedBy ?? [$sourcePath], $outputBytes);
+        $spaceResult = $this->checkFreeSpace($root, $pieceBytes > 0 ? OutputRoom::withPieces($output) : $output, $sizedBy ?? [$sourcePath], $outputBytes, $pieceBytes);
         if ($spaceResult->isFailure()) {
             return $spaceResult;
         }
@@ -255,9 +260,11 @@ class OutputTempPathProvider
      * every media folder a task has touched holds a stray directory, hidden on Samba and
      * plainly visible over NFS and on a local library.
      *
-     * Only a directory that holds nothing but its `.ignore` file goes, which is the whole
-     * concurrency story: a second job staging into the same folder still has its file there,
-     * and the loser of the race does not remove it. The
+     * Only a directory that holds nothing but its `.ignore` file goes, and only while no
+     * process that is alive holds another name in it, because a tool is given its name before
+     * it writes the file, and a tool finds no folder to write into once an empty one is gone.
+     * An exact cut that failed gave its last piece back so, and the keyframe cut after it then
+     * failed too. A ledger that cannot be read keeps the folder. The
      * {@see TempDirectoryNames::isOutputTempDirectory()} guard keeps this from deleting any
      * folder but a `.tmp/`.
      */
@@ -266,7 +273,11 @@ class OutputTempPathProvider
         $this->registry->forget($path)->log($this->resultHandler, __METHOD__);
 
         $directory = dirname($path);
-        if (TempDirectoryNames::isOutputTempDirectory($directory)) {
+        if (!TempDirectoryNames::isOutputTempDirectory($directory)) {
+            return;
+        }
+        $awaited = $this->registry->isAwaitedIn($directory)->log($this->resultHandler, __METHOD__);
+        if ($awaited->isSuccess() && !$awaited->getValue()) {
             $this->fileTransfer->removeEmptyWaitingFolder($directory);
         }
     }
@@ -391,9 +402,9 @@ class OutputTempPathProvider
      * @param list<string> $sizedBy
      * @return Result<string>
      */
-    private function checkFreeSpace(string $root, WrittenFile $output, array $sizedBy, ?int $outputBytes = null): Result
+    private function checkFreeSpace(string $root, WrittenFile $output, array $sizedBy, ?int $outputBytes = null, int $pieceBytes = 0): Result
     {
-        $needed = $outputBytes ?? 0;
+        $needed = ($outputBytes ?? 0) + $pieceBytes;
         foreach ($outputBytes === null ? $sizedBy : [] as $path) {
             $size = @filesize(WindowsLongPath::forPhp($path));
             if ($size === false) {

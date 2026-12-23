@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
@@ -100,11 +101,11 @@ final readonly class RenameInSonarr
      * Starts Rename Files in Media Manager on these files of the series, among those the dialog
      * would list now, never on another file of it. It asks Sonarr again, because the list the
      * person saw can be older than a change made in Sonarr since. The answer holds the files queued
-     * and how many of the files asked for were left out, so the dialog can say so, because it no
+     * and its run, and how many of the files asked for were left out, so the dialog can say so, because it no
      * longer shows its list.
      *
      * @param list<int> $fileIds
-     * @return Result<array{queued: list<int>, left: int}>
+     * @return Result<array{queued: list<int>, left: int, job: int}>
      */
     public function start(int $titleId, array $fileIds): Result
     {
@@ -123,9 +124,12 @@ final readonly class RenameInSonarr
             'trigger_source' => 'manual',
         ]);
 
-        return $launched->isFailure()
-            ? $launched
-            : Result::successWithArray(['queued' => $ids, 'left' => count(array_unique($fileIds)) - count($ids)], NameMark::fromStars('*Rename in Sonarr* queued.'), LogLevel::Debug);
+        if ($launched->isFailure()) {
+            return $launched;
+        }
+        $launch = $launched->getValue();
+
+        return Result::successWithArray(['queued' => $ids, 'left' => count(array_unique($fileIds)) - count($ids), 'job' => Cast::toInt(is_array($launch) ? $launch['job_id'] ?? 0 : 0)], NameMark::fromStars('*Rename in Sonarr* queued.'), LogLevel::Debug);
     }
 
     /** @return Result<list<FileNamedOtherwise>> */

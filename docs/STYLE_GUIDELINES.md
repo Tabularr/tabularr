@@ -672,7 +672,7 @@ Never reference a background level, a neutral border, or the accent directly.
 The geometry tokens define the canonical field box, so every field renders at the same height and radius without hand-coded values:
 
 - `--ctl-height` (`34px`) and `--ctl-height-sm` (`28px`) are the standard and compact, meaning toolbar, field heights.
-- `--ctl-height-xs` (`24px`) is the `.btn--xs` button in a dense panel header, tree toolbar, or row. No field uses it.
+- `--ctl-height-xs` (`24px`) is the `.btn--xs` button in a dense panel header, tree toolbar, or row, and the `combobox--xs` that stands with such buttons. No other field uses it.
 - `--ctl-padding-x` (`10px`) and `--ctl-padding-x-compact` (`6px`) are the horizontal padding of a standard field and of a compact one.
 - `--ctl-radius` (`--radius-sm`, `4px`) is every form field's corner radius.
 - `--ctl-font-size` (`--text-base`) / `--ctl-font-size-compact` (`--text-sm`).
@@ -707,6 +707,13 @@ role offers gets a component token in `tokens.css`, never a mix in its own style
   Columns never take it, because they hide no rows. The edge is a 1px highlight line with no
   word beside it, a deliberate exception to the rule below, because the shorter list under it
   carries the meaning.
+- `--reencoded` colors the diagonal lines over what Exact Cuts re-encodes on the strip of Adjust Cuts,
+  Choose Where to Cut, and Trim at the Joins, and their sample in the legend. It is the purple of the
+  series, because the strip's cut is yellow, its playhead blue, its chapter marks pink, its keyframes
+  gray, and the keyframe a part starts on teal.
+- `--chapter-mark` colors the chapter marks and the join lines on the strips of the same dialogs, and
+  their samples in the legend. It is a bright pink of its own, the same in every theme, so a thin line of
+  it is told from the blue playhead, the purple lines, and the red edge of a stretch cut out.
 - `--playhead`, `--playhead-bg`, and `--playhead-content` mark where the video is in Edit Subtitles:
   the line on the waveform of Edit Cues with the number and the box of the cue being spoken, the row
   of the cue being spoken in the preview panel, and the line of Sync to Audio the video plays from.
@@ -1166,7 +1173,7 @@ never builds a copy under its own prefix (CO9).
 |---|---|---|
 | [Buttons](#buttons) | `buttons.css` | `btn--xs`, `btn--sm`, default; `btn--icon`, `btn--fold` |
 | [Inputs](#inputs) | `forms.css` | `control--sm`, default; `control--mono`, `control--static`, `control--bare`, `control--fit`; `control-join` |
-| [Combobox](#combobox) | `combobox.css` | `combobox--sm`, default; `combobox--fit` |
+| [Combobox](#combobox) | `combobox.css` | `combobox--xs`, `combobox--sm`, default; `combobox--fit` |
 | [Date field](#date-field) | `date-field.css` | `combobox--sm`, default |
 | [Modals](#modals-canonical-structure) | `modals.css` | `modal-size--sm`, `--md`, `--lg`, `--standard`, `--builder`, `--wide`, `--elastic`; `modal-header--sm`, `modal-title--sm`; `modal-header--wrap`, `modal-header__main--wrap`, `modal-header--toolbar`, `modal-body--scrollable`, `modal-body--flush-block`, `modal-statusbar--strip`, `modal-form-grid--described`, `--balanced`, `modal-footer--split` |
 | [Modal art](#modal-art) | `modal-art.css` | default |
@@ -1532,8 +1539,12 @@ measures both, through the `--combobox-content-sized` and `--combobox-sized-to-v
 start of a `.field`. Suggestions under a text field are a combobox with `allowFreeText`, as
 the local folder of a path mapping is. The default size is
 a standard form field. `combobox--sm` is the toolbar and dense-row size, at
-`--ctl-height-sm`, and sits beside `control--sm` fields in Edit Tracks and Bulk Rename. A
-feature passes it as the `className` option rather than resizing the input or the chevron.
+`--ctl-height-sm`, and sits beside `control--sm` fields in Edit Tracks and Bulk Rename.
+`combobox--xs` stands with `btn--xs` buttons, at their `--ctl-height-xs` and text size, as the Audio
+menu below the video of Edit Subtitles does. A feature passes the size as the `className` option
+rather than resizing the input or the chevron. A closed box that cuts its value shows it whole in a
+native title, or, with `clippedTooltip`, in the app's own tooltip, which shows an option's `title`
+where its label is short of the whole text.
 A `neutralValue` option names the value that leaves a list whole, and any other value puts
 `is-active` on the wrapper and `data-combo-narrowing` on the host element, so the host's
 siblings can follow it. `combobox--flat` draws `is-active` with a highlight edge, icon, and
@@ -1549,7 +1560,9 @@ default. Such a dropdown draws a described option's badge at the end of its name
 `combobox-option__name-line`, so the description under the name keeps the menu's whole width, while
 every other menu keeps its badges at the end of the row. `searchable` gives the list a
 search box, and `searchAbove` shows it only while the list holds more options than that, which
-is 10 for a list of the user's presets. An option's `group` puts it under a heading, as the
+is 10 for a list of the user's presets. `openAt` names the option a list with no value opens at, near the
+middle of its menu, as a blank list of Reorder Files opens at the episode the file is on: the first arrow
+key lands on that option, and Enter does nothing before, because nobody chose it. An option's `group` puts it under a heading, as the
 builders' lists put hidden presets under Hidden, and `outsideAll` keeps a multi-select that
 holds the option from consolidating to `allValue`. The list is a [Menu](#menu). The icon menus are `combobox--icon-menu`, `--icon-menu-nav`,
 and `--icon-menu-quiet`, and `combobox--sm` on one is the 28px kebab of a table row or the
@@ -1646,7 +1659,9 @@ All modals share this anatomy. Reuse `.modal-backdrop`, `.modal-content`, `.moda
   body's text, which `.modal-description` sets, and gives each number `--space-3` of room before
   its text and each step `--space-3` above it, as the gate pages' steps have.
 - `.modal-title` is an `h2` at `1.2rem`, weight 600, with its icon in `--accent-icon`.
-  `modal-title--sm` is the viewers' one-line title at `--text-sm`, cut with an ellipsis.
+  `modal-title--sm` is the viewers' one-line title at `--text-sm`, cut with an ellipsis. The video
+  and audio players' title carries its whole file name as a `data-tooltip` and is a Tab stop, through
+  `modalTitleHtml()`'s `tooltip`, because a portrait video makes the player narrower than most names.
   `.modal-title-icon` is the 32px accent badge that leads a title, as in the task monitor,
   Edit Subtitles, and the title tag dialogs, and `.modal-header__main--icon` puts a subtitle
   under a title that has one.
@@ -2580,7 +2595,7 @@ in `help-list-place` and its words in bold.
 Stylesheet `tooltip.css`, and one module, `app/tooltip`. It shows the help that says what a
 control does. A value a reader sees clipped, such as a long file name in a cell, keeps its
 native `title`, because that is a value rather than help, and it is the only native `title`
-the app draws. A view writes it with `ValueTitle::attribute()`, and a script with
+the app draws. The players' title is the exception, whose file name is a `data-tooltip`. A view writes it with `ValueTitle::attribute()`, and a script with
 `setValueTitle()` or `valueTitleHtml()` from `app/value-title`, and both mark the element with
 `data-title-value`. Every other native `title` is refused wherever it is set, whatever it says:
 the `tabularr/no-native-title` lint rule reads the scripts, `NativeTitleGuardTest` reads the
@@ -2733,7 +2748,8 @@ line with an empty message, in the element its row needs, as
   field's own error. `inline-status--fade` fades a confirmation after 3.5 s, as the settings
   pages' Saved line does.
 - An empty line takes no room, so a script empties it rather than hiding it, and
-  `InlineStatus::html('')` draws an empty holder. In a dialog body the line keeps 8px from the
+  `InlineStatus::html('')` draws an empty holder. `busy: true` leads the line with the app's turning busy
+  icon, for a line that says work goes on, such as the run an Episode Matching card names. In a dialog body the line keeps 8px from the
   field above it. Footer feedback aligns to the right, immediately before the action buttons,
   and shares their row so a short confirmation does not change the footer's height. A long one
   wraps beside the buttons rather than push them onto a row of their own, as

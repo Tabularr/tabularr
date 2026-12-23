@@ -15,6 +15,8 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\RuntimeProcessContext;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\RowCast;
 
 /**
@@ -210,6 +212,35 @@ class TempFileRegistry
         }
 
         return Result::successWithArray($rows, 'Temp files for one source loaded.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether a process that is alive holds a name recorded in the folder `$directory`, whose file it
+     * may not have written yet.
+     *
+     * @return Result<bool>
+     */
+    public function isAwaitedIn(string $directory): Result
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT path, pid FROM "runtime"."temp_files"',
+            [],
+            'isAwaitedIn',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+
+        $awaited = array_any($fetchResult->getValue(), static function (array $row) use ($directory): bool {
+            $pid = RowCast::int($row['pid'] ?? null);
+
+            return PathNormalizer::equalsOnDisk(dirname(RowCast::string($row['path'] ?? null)), $directory)
+                && $pid > 0 && ProcessUtils::isAlive($pid);
+        });
+
+        return Result::successWithBool($awaited, 'Temp files of one folder looked up.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

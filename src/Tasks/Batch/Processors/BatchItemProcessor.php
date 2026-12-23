@@ -1588,6 +1588,8 @@ class BatchItemProcessor
         $notReached = [];
         foreach ($taskRunFiles as $key => $taskRunFile) {
             if ($batchContext->isNotReached($taskRunFile)) {
+                // A file a Stop ended while it was in work logged why.
+                $this->foldUnpersistedFileLog($taskRunFile);
                 $notReached[] = $taskRunFile;
                 unset($taskRunFiles[$key]);
             }

@@ -140,7 +140,7 @@ the Show Advanced rule. A piece shared across the app is a component of
 | `.settings-section-head`, `.settings-section-text`, `.settings-section-actions` | The header `$sectionHead()` renders: an `icon-tile icon-tile--sm`, the `<h2>` with its tag and the `<p>`, and the section's buttons. The buttons and a save message take at most half the head and wrap there, so neither squeezes the title nor runs over the rail. Below 960px they take a line of their own under the description, lined up with its text after the icon tile. |
 | `.card`, `.card--flush` | The card holding the rows, the shared [Card](STYLE_GUIDELINES.md#card). A flush card holds a table. |
 | `.settings-section-rows` | Ordinary rows inside a flush card, above a table or a loaded island. |
-| `.settings-row`, `.settings-row-key`, `.settings-row-desc`, `.settings-row-value` | One row: label and description on the left, the control on the right. |
+| `.settings-row`, `.settings-row-key`, `.settings-row-desc`, `.settings-row-value` | One row: label and description on the left, the control on the right. A name in the text, an `option-name`, keeps one line where it fits, and one wider than the column wraps inside it, so it never covers the control. |
 | `.settings-row--block` | A row that is one wide block, such as the path mapping editor. Its value sits under its key. |
 | `.settings-stack` | A card in a column too narrow for a row's two tracks, such as Status' Updates. Each row's control sits under its text at every width. |
 | `.settings-row--align-start` | A row whose control is taller than its text, aligned to the top. |

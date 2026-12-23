@@ -121,6 +121,44 @@ final class FolderSliceQueryTest extends TestCase
     }
 
     /**
+     * SQLite prepares the statement once for the page, however many files each folder gives. It
+     * reads a bare bound LIMIT while it plans, and then prepares the whole statement again for each
+     * folder with another number of files. SQLite asks the authorizer about each part of a statement
+     * it prepares, and never while it runs one, so a call after the first prepare is another prepare.
+     */
+    public function testTheStatementIsPreparedOnceForFoldersOfDifferentSizes(): void
+    {
+        $asked = 0;
+        $this->db->setAuthorizer(static function () use (&$asked): int {
+            $asked++;
+
+            return \SQLite3::OK;
+        });
+        $template = (new MediaTableQueryBuilder())->buildFolderSliceQuery($this->makeState(), ['file.filename']);
+        $stmt = $this->db->prepare(preg_replace('/ INDEXED BY \w+/', '', $template->sql) ?? $template->sql);
+        self::assertNotFalse($stmt);
+        $prepared = $asked;
+        self::assertGreaterThan(0, $prepared);
+
+        $rows = [];
+        foreach ([['/media/tv/Alpha', 0, 2], ['/media/tv/Beta', 1, 3], ['/media/tv/Alpha', 0, 5]] as [$directory, $offset, $count]) {
+            $stmt->reset();
+            foreach ($template->forDirectory($directory, $offset, $count)->bindings as $name => [$value, $type]) {
+                $stmt->bindValue($name, $value, $type);
+            }
+            $result = $stmt->execute();
+            self::assertNotFalse($result);
+            for ($read = 0; $result->fetchArray(SQLITE3_NUM) !== false;) {
+                $read++;
+            }
+            $rows[] = $read;
+        }
+
+        self::assertSame([2, 3, 5], $rows);
+        self::assertSame($prepared, $asked, 'SQLite prepared the statement again for a folder.');
+    }
+
+    /**
      * A Whole folder slice seeks its own folder in the membership's groups table, which
      * SQLite otherwise reads whole each time the statement runs, and still drops a folder
      * outside the membership.

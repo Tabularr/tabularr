@@ -227,9 +227,15 @@ class SetEpisodeOrderPreview
         }
         $plan = $this->keptShownNow($connection, $titleId, $read);
         $shows = $plan === null ? null : EpisodeServerShows::ofKeptRead($plan, $connection->name, OrderServer::labelOf($connection), $rowId->getValue(), $connection->type, $this->review->readsHints($connection->type));
-        $at = $shows === null ? '' : $this->applyingAt($connection, $titleId);
+        if ($shows === null) {
+            return null;
+        }
+        $at = $this->applyingAt($connection, $titleId);
+        // The dialog's own read of the server counts, unless it found renamed files missing there still.
+        $renamedAt = $shows->notHeld > 0 ? $this->review->renamedReadAt($titleId, $rowId->getValue()) : '';
+        $shows = $at === '' ? $shows : $shows->withApplying($at);
 
-        return $shows === null || $at === '' ? $shows : $shows->withApplying($at);
+        return $renamedAt === '' ? $shows : $shows->withRenamed($renamedAt);
     }
 
     /**

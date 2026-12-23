@@ -248,7 +248,8 @@ function boxZone(panel, picture) {
 
 /**
  * The box zone under a pointer on the Cover panel's video, or null when the pointer is
- * elsewhere, on a button or the seek bar, or the box is hidden. The player's control bar spans
+ * elsewhere, on a button, the seek bar, or the Audio menu, whose open list can lie over the picture,
+ * or the box is hidden. The player's control bar spans
  * the bottom of the picture where the box sits, so only its controls themselves win.
  *
  * @param {PointerEvent} event
@@ -256,7 +257,7 @@ function boxZone(panel, picture) {
  */
 function zoneAt(event) {
     const target = event.target;
-    if (!(target instanceof Element) || side !== "after" || target.closest("button, input, .shaka-range-container")) {
+    if (!(target instanceof Element) || side !== "after" || target.closest("button, input, .shaka-range-container, .sm-audio")) {
         return null;
     }
     const host = target.closest("[data-cover-panel] [data-step-player]");

@@ -925,6 +925,51 @@ describe('combobox label association', () => {
         expect(container.querySelector('.combobox-input').getAttribute('aria-label')).toBe('Actions for Nightly backup');
     });
 
+    // A list beside a video says a long track name whole in the app's own tooltip, and only while its box cuts it.
+    it('shows a value its box cuts in the app tooltip in place of the native title, when asked to', () => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        const menu = createComboBox({
+            container,
+            options: [{ value: '0', label: 'Commentary by the Director [English]' }, { value: '1', label: 'French' }],
+            selectedValue: '0',
+            clippedTooltip: true,
+        });
+        const input = container.querySelector('.combobox-input');
+        let textWidth = 240;
+        Object.defineProperties(input, { clientWidth: { get: () => 120 }, scrollWidth: { get: () => textWidth } });
+        const point = (type = 'mouseover') => input.dispatchEvent(new Event(type, { bubbles: true }));
+
+        point();
+        expect(input.dataset.tooltip).toBe('Commentary by the Director [English]');
+        expect(input.hasAttribute('title')).toBe(false);
+
+        textWidth = 60;
+        menu.setValue('1');
+        point();
+        expect(input.dataset.tooltip).toBeUndefined();
+        expect(input.hasAttribute('title')).toBe(false);
+
+        textWidth = 240;
+        point('focusin');
+        expect(input.dataset.tooltip).toBe('French');
+    });
+
+    it('shows the whole text of an option whose label is short of it, though the box cuts nothing', () => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        createComboBox({
+            container,
+            options: [{ value: '0', label: 'Commentary by the… [English]', title: 'Commentary by the Director [English]' }],
+            selectedValue: '0',
+            clippedTooltip: true,
+        });
+        const input = container.querySelector('.combobox-input');
+
+        input.dispatchEvent(new Event('mouseover', { bubbles: true }));
+        expect(input.dataset.tooltip).toBe('Commentary by the Director [English]');
+    });
+
     // The stylesheets light the icon from the input's hover and focus through `~`.
     it('puts the icon right after the input, behind the title', () => {
         container = document.createElement('div');
@@ -1615,6 +1660,55 @@ describe('initComboboxAuto()', () => {
         expect(document.querySelector('#one .combobox-input').value).toBe('S01E02 Second');
         expect(document.querySelector('#two .combobox-input').value).toBe('S01E01 Pilot');
         expect(document.querySelector('#one input[name="choice[7]"]').value).toBe('2');
+    });
+
+    /**
+     * A-BLANK-LIST-OPENS-AT-THE-FILES-EPISODE: a blank list of Reorder Files opened at the first
+     * special, so a person scrolled past every episode before the one the file is on.
+     */
+    it('opens a blank list at the option openAt names, which the arrows start from and Enter does not take', () => {
+        const options = Array.from({ length: 30 }, (_, index) => ({ value: String(index), label: `Episode ${index}` }));
+        const build = (/** @type {object} */ config) => {
+            document.body.innerHTML = `<div id="blank" data-combo='${JSON.stringify({ name: 'choice[7]', searchable: true, options, ...config })}'></div>`;
+            initComboboxAuto();
+            const slot = document.getElementById('blank');
+            const field = slot.querySelector('.combobox-input');
+            const search = slot.querySelector('.combobox-search');
+            const press = (/** @type {string} */ key) => search.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+            const type = (/** @type {string} */ text) => {
+                search.value = text;
+                search.dispatchEvent(new Event('input', { bubbles: true }));
+            };
+            return { field, press, type, value: () => slot.querySelector('input[name="choice[7]"]').value, lit: () => slot.querySelector('.is-highlighted')?.getAttribute('data-value') ?? null, open: () => field.getAttribute('aria-expanded') === 'true' };
+        };
+
+        const blank = build({ value: '', openAt: '13' });
+        blank.field.click();
+        expect([blank.open(), blank.lit()]).toEqual([true, null]);
+        blank.press('Enter');
+        expect([blank.open(), blank.value()], 'Enter right after the list opens sets nothing.').toEqual([true, '']);
+        blank.press('ArrowDown');
+        expect(blank.lit(), 'The first arrow lands on the episode.').toBe('13');
+        blank.press('ArrowUp');
+        expect(blank.lit()).toBe('12');
+        blank.type('Episode 2');
+        expect(blank.lit(), 'A search highlights its first match, as today.').toBe('2');
+        blank.type('');
+        expect(blank.lit(), 'Clearing it goes back to the episode.').toBeNull();
+        blank.press('ArrowUp');
+        blank.press('Enter');
+        expect([blank.open(), blank.value()]).toEqual([false, '13']);
+
+        const left = build({ value: '', openAt: '13' });
+        left.field.click();
+        left.field.click();
+        expect([left.open(), left.value(), left.field.value], 'Closing the list leaves it blank.').toEqual([false, '', '']);
+
+        for (const [config, lit] of [[{ value: '5', openAt: '13' }, '5'], [{ value: '', openAt: '' }, '0'], [{ value: '' }, '0']]) {
+            const other = build(config);
+            other.field.click();
+            expect(other.lit()).toBe(lit);
+        }
     });
 
     it('passes ariaLabel through to the text input', () => {

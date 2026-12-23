@@ -78,6 +78,12 @@ final class VideoContainers
     public const array MP4_FAMILY = ['mp4', 'm4v', 'mov'];
 
     /**
+     * The containers of the Matroska family, whose track headers hold a language with its region and
+     * whether a track is enabled, which FFmpeg copies neither of.
+     */
+    public const array MATROSKA_FAMILY = ['mkv', 'mk3d', 'webm'];
+
+    /**
      * The containers Edit Tracks writes again whole with ffmpeg for any edit, which the browser's
      * Edit Tracks reads from the page: the MP4 family it offers.
      *

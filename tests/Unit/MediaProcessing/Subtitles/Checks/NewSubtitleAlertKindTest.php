@@ -99,8 +99,6 @@ final class NewSubtitleAlertKindTest extends TestCase
         return [
             'nothing to say' => [NewSubtitleReason::New, $fits, [NewSubtitleAlertKind::NoAlerts]],
             'video changed' => [NewSubtitleReason::VideoChanged, $fits, [NewSubtitleAlertKind::VideoChanged]],
-            'video cut' => [NewSubtitleReason::VideoCut, $fits, [NewSubtitleAlertKind::VideoChanged]],
-            'timing changed' => [NewSubtitleReason::TimingChanged, $fits, [NewSubtitleAlertKind::VideoChanged]],
             'file replaced' => [NewSubtitleReason::SubtitleReplaced, $fits, [NewSubtitleAlertKind::VideoChanged]],
             'ends late' => [NewSubtitleReason::New, self::facts(self::EPISODE_MS + 44_000, 0), [NewSubtitleAlertKind::Timing]],
             'a frame rate speed' => [NewSubtitleReason::New, self::facts((int) (self::EPISODE_MS * 25 / 23.976), 0, 25.0), [NewSubtitleAlertKind::Timing]],
@@ -123,7 +121,7 @@ final class NewSubtitleAlertKindTest extends TestCase
             'long lines' => [NewSubtitleReason::New, $content(SubtitleContentCheck::LongLines), [NewSubtitleAlertKind::LongLines]],
             'text errors' => [NewSubtitleReason::New, $content(SubtitleContentCheck::TextErrors), [NewSubtitleAlertKind::TextErrors]],
             'several at once, in the order of the menu' => [
-                NewSubtitleReason::VideoCut,
+                NewSubtitleReason::VideoChanged,
                 SubtitleRowFacts::describe(new SubtitleContentFacts(400, 1_000, self::EPISODE_MS + 44_000, 2, '', '', null, [new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 1, 'x')]), self::EPISODE_MS, 23.976, language: SubtitleTextLanguages::english()),
                 [NewSubtitleAlertKind::AdsFound, NewSubtitleAlertKind::TextErrors, NewSubtitleAlertKind::Timing, NewSubtitleAlertKind::VideoChanged],
             ],

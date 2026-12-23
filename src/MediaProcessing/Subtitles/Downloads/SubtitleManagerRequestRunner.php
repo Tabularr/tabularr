@@ -438,8 +438,9 @@ class SubtitleManagerRequestRunner
 
     /**
      * Records the version the sync wrote at the same path as Tabularr's own rewrites are, so the
-     * New Subtitles row follows it and waits again, because the timing changed, and the request
-     * follows it too, so the row keeps saying what the sync moved.
+     * New Subtitles row follows it with the state it has, and the request follows it too, so the
+     * row keeps saying what the sync moved. Tabularr asked for the sync, so it is Tabularr's work,
+     * which never puts a checked subtitle back.
      */
     private function recordRewrite(SubtitleManagerRequest $request, string $path): void
     {
@@ -448,7 +449,7 @@ class SubtitleManagerRequestRunner
             return;
         }
         $newFileId = $registered->getValue()['new_media_file_id'];
-        $this->checks->subtitleRewritten($request->mediaFileId, $newFileId, SubtitleRewrite::TimingChanged)->log($this->resultHandler, __METHOD__);
+        $this->checks->subtitleRewritten($request->mediaFileId, $newFileId, SubtitleRewrite::ByTabularr)->log($this->resultHandler, __METHOD__);
         $this->requests->followFile($request->id, $newFileId)->log($this->resultHandler, __METHOD__);
     }
 

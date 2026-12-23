@@ -208,8 +208,10 @@ class MediaTableQueryBuilder
             : '';
 
         $inDirectory = " AND mf.directory = {$directoryName}" . $removedRowsRange;
+        // SQLite reads a bare bound LIMIT while it plans, and prepares the whole statement again when
+        // the next folder binds another number. It does not read a sum, so the page prepares once.
         $slice = $where->sql . $inDirectory . MediaTableOrdering::buildOrderBy($state, oneFolder: true)
-            . ' LIMIT ' . $limitName . ' OFFSET ' . $offsetName;
+            . ' LIMIT ' . $limitName . ' + 0 OFFSET ' . $offsetName;
 
         if ($projectedRollups !== [] && $sortRollups === []) {
             $sortKeys = MediaTableOrdering::expandVisibleColumnKeysForSort([], $state);

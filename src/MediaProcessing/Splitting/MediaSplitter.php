@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileRead;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
@@ -26,6 +27,8 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Formats\VideoContainers;
+use App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties;
 
 /**
  * Cuts a multi-episode media file into one file per episode, in the output temp directory.
@@ -70,6 +73,7 @@ final class MediaSplitter
         private readonly LongNamePolicy $namePolicy,
         private readonly SplitPartWriter $partWriter,
         private readonly ExactCutter $exactCutter,
+        private readonly MatroskaTrackProperties $trackProperties,
     ) {}
 
     /**
@@ -145,8 +149,13 @@ final class MediaSplitter
         $file = $source->path;
         $durationSeconds = $source->durationSeconds;
         // The anchor path is never written. It reserves a temp name, checks the free space
-        // for a copy of the whole source, and names the segment template.
-        $anchorResult = $this->outputTemps->forSource($file)->log($this->resultHandler, __METHOD__);
+        // for a copy of the whole source, and names the segment template. An exact split writes the
+        // video of one part at a time as pieces beside the parts, so it needs room for its largest
+        // part once more.
+        $exact = $options->exact !== null && $options->exact->refusal === null ? $options->exact : null;
+        $size = FileRead::size($file);
+        $pieces = $exact === null || $size->isFailure() ? 0 : $exact->largestPartBytes($size->getValue());
+        $anchorResult = $this->outputTemps->forSource($file, pieceBytes: $pieces)->log($this->resultHandler, __METHOD__);
         if ($anchorResult->isFailure()) {
             return $anchorResult;
         }
@@ -176,13 +185,17 @@ final class MediaSplitter
         // The segment muxer cuts each part at a keyframe, which a per-part copy with a seek
         // cannot do without losing the frames up to the next keyframe.
         // Timestamp-reset flags and "-map 0" keep the subtitles and every audio track.
+        // A file whose edit list hides its first frames keeps its own times, below zero for those
+        // frames, so FFmpeg writes part 1 an edit list that hides them too, and the cuts and the
+        // segment list are counted from the file's first picture. Moved to start at zero, as every
+        // other file is, the hidden frames showed and each time was later by as long as they last.
         $cmd = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-fflags', '+genpts')
             ->with('-i', $file)
             ->with('-map', '0')
             ->with('-f', 'segment')
             ->with('-reset_timestamps', '1')
-            ->with('-avoid_negative_ts', 'make_zero')
+            ->with('-avoid_negative_ts', $source->hidesFirstFrames ? 'disabled' : 'make_zero')
             ->with('-segment_atclocktime', '1')
             ->with('-segment_times', implode(',', array_map(self::seconds(...), $cuts)))
             ->with('-segment_list', $listPath)
@@ -197,15 +210,15 @@ final class MediaSplitter
         }
         $cmd = $prepared->getValue();
 
-        if ($options->exact !== null && $options->exact->refusal === null) {
-            $exact = $this->cutExactly($source, $options->exact, $prefix, $ext, $episodes, $finalPaths, $options);
-            if ($exact->isSuccess()) {
+        if ($exact !== null) {
+            $cut = $this->cutExactly($source, $exact, $prefix, $ext, $episodes, $finalPaths);
+            if ($cut->isSuccess()) {
                 $this->discardWritten($prefix, $ext, count($episodes));
                 $this->outputTemps->release($anchor);
 
-                return $exact;
+                return $cut;
             }
-            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not cut the file, so each part starts on the first keyframe at or after its cut.') . "\n" . $exact->getMessage());
+            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not cut the file, so each part starts on the first keyframe at or after its cut.') . "\n" . $cut->getMessage());
         }
 
         if ($options->debug) {
@@ -219,10 +232,11 @@ final class MediaSplitter
         if ($execResult->isFailure()) {
             $this->discardWritten($prefix, $ext, count($episodes));
             $this->outputTemps->release($anchor);
-            return Result::commandFailure('Splitting failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Splitting failed: ' . $execResult->getMessage())->withCause($execResult);
         }
 
-        $requested = [0.0, ...$cuts];
+        // A cut counts from the start of the video, and the segment list from the start of the file.
+        $requested = [0.0, ...array_map(static fn(float $cut): float => $cut + $source->videoStart, $cuts)];
         $listed = $this->readSegmentList($listPath);
         $segments = [];
         $position = 0;
@@ -241,6 +255,7 @@ final class MediaSplitter
                     $start - ($requested[$position] ?? 0.0),
                 ));
             }
+            $startsFile = $position === 0;
             $position++;
 
             if ($start === null || !is_file(WindowsLongPath::forPhp($written))) {
@@ -268,7 +283,8 @@ final class MediaSplitter
             if (!self::stillOnDisk($written)) {
                 $this->outputTemps->release($written);
             }
-            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $end - $start));
+            $this->restoreProperties($source, $tempResult->getValue());
+            $segments[] = new SplitSegment($tempResult->getValue(), $final, $startsFile ? $start : max(0.0, $start - $source->videoStart), max(0.0, $end - $start), videoStart: $source->videoStart);
         }
 
         // The list goes, and so does the extra segment ffmpeg may write past the last episode.
@@ -284,13 +300,14 @@ final class MediaSplitter
 
     /**
      * Writes each part by itself at its exact cuts, under the name the segment muxer would give it,
-     * and hands each to the same steps a segment takes. A part that fails leaves none.
+     * and copies it once more under its own, as {@see ExactCutter::writePart()} asks. A part that fails
+     * leaves none, nor any file it was made from.
      *
      * @param array<int|string, mixed> $episodes
      * @param list<string> $finalPaths
      * @return Result<list<SplitSegment>>
      */
-    private function cutExactly(SplitSource $source, ExactCutPlan $plan, string $prefix, string $ext, array $episodes, array $finalPaths, SplitOptions $options): Result
+    private function cutExactly(SplitSource $source, ExactCutPlan $plan, string $prefix, string $ext, array $episodes, array $finalPaths): Result
     {
         $streams = $this->ffprobeStreams($source->path);
         if ($streams->isFailure()) {
@@ -307,27 +324,30 @@ final class MediaSplitter
                 return Result::logicFailure('The exact plan has fewer cuts than the file has parts');
             }
             $written = self::writtenSegment($prefix, $ext, $position);
-            $pieces = $this->exactCutter->writeVideo($source->path, $plan, $from, $to, $written, function (string $path) use ($source): void {
-                $this->outputTemps->recordWritten($path, $source->path);
-            });
-            if ($pieces->isFailure()) {
+            $files = new ExactCutFiles(
+                fn(string $path) => $this->outputTemps->recordWritten($path, $source->path),
+                $this->discardWorkingFile(...),
+            );
+            $cut = $this->exactCutter->writePart(
+                $source->path,
+                $plan,
+                $from,
+                $to,
+                $streams->getValue(),
+                $written,
+                $files,
+                fn(CommandLine $command): Result => $this->partWriter->prepareCut($command, $source, segments: false),
+            );
+            $files->discardAll();
+            if ($cut->isFailure() || !is_file(WindowsLongPath::forPhp($written))) {
                 $this->discard($segments);
-                return $pieces;
-            }
-            $command = $this->exactCutter->partCommand($source->path, $plan, $from, $to, $streams->getValue(), $pieces->getValue()['list'], $written);
-            $prepared = $this->partWriter->prepareCut($command, $source, segments: false);
-            $ran = $prepared->isFailure() ? $prepared : $this->runPart($prepared->getValue(), $options);
-            $this->discardPieces($pieces->getValue());
-            if ($ran->isFailure() || !is_file(WindowsLongPath::forPhp($written))) {
-                $this->discard($segments);
-                return $ran->isFailure() ? $ran : Result::commandFailure('ffmpeg wrote no part: ' . basename($written));
+                return $cut->isFailure() ? $cut : Result::commandFailure('ffmpeg wrote no part: ' . basename($written));
             }
             $start = $from === null ? 0.0 : $plan->points[$from]->frame;
-            $end = $to === null ? $source->durationSeconds : $plan->points[$to]->frame;
+            $startInFile = $from === null ? 0.0 : $start + $source->videoStart;
+            $endInFile = $to === null ? $source->durationSeconds : $plan->points[$to]->frame + $source->videoStart;
             $final = $finalPaths[$position];
-            $tempResult = $source->needsASecondPass()
-                ? $this->writtenAgain($source, $written, $final, $start, $end)
-                : $this->segmentTempFor($written, $final);
+            $tempResult = $this->writtenAgain($source, $written, $final, $startInFile, $endInFile);
             if ($tempResult->isFailure()) {
                 $this->discard($segments);
                 return $tempResult;
@@ -335,7 +355,8 @@ final class MediaSplitter
             if (!self::stillOnDisk($written)) {
                 $this->outputTemps->release($written);
             }
-            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $end - $start), $from === null ? 0.0 : $reencoded[$from]);
+            $this->restoreProperties($source, $tempResult->getValue());
+            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $endInFile - $startInFile), $from === null ? $plan->openingSeconds() : $reencoded[$from], $source->videoStart);
         }
 
         return Result::successWithArray($segments, 'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . ' at exact cuts.', LogLevel::Debug);
@@ -351,33 +372,26 @@ final class MediaSplitter
         return $this->partWriter->streams($path);
     }
 
-    /** @return Result<null> */
-    private function runPart(CommandLine $command, SplitOptions $options): Result
+    /** Gives the tracks of a Matroska part what FFmpeg leaves out of each copy, both ways of cutting alike. */
+    private function restoreProperties(SplitSource $source, string $part): void
     {
-        if ($options->debug) {
-            $this->logger->debug(CommandRedactor::redact($command->render()), LogChannel::COMMAND);
+        if (in_array(strtolower(FileExtension::of($source->path)), VideoContainers::MATROSKA_FAMILY, true)) {
+            $this->trackProperties->restore($source->path, $part);
         }
-        $ran = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-        $ran = $ran->isFailure() ? $ran : UnreadInput::failure($this->execCommand->output()) ?? $ran;
-
-        return $ran->isFailure() ? Result::commandFailure('Could not write a part at its exact cuts')->withCause($ran) : Result::success('', LogLevel::Debug);
     }
 
     /**
-     * Deletes the pieces of a part's video and their list once the part is written, and gives
-     * their names back to the ledger.
-     *
-     * @param array{list: string, pieces: list<string>} $pieces
+     * Deletes a file an exact cut worked with and gives its name back. One that could not be deleted
+     * stays recorded, for the next run on the source to remove.
      */
-    private function discardPieces(array $pieces): void
+    private function discardWorkingFile(string $path): void
     {
-        foreach ([...$pieces['pieces'], $pieces['list']] as $path) {
-            if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
-                $this->logger->warning('Could not remove a piece of an exact cut: ' . LogText::path($path));
-                continue;
-            }
-            $this->outputTemps->release($path);
+        if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
+            $this->logger->warning('Could not remove a working file of an exact cut: ' . LogText::path($path));
+
+            return;
         }
+        $this->outputTemps->release($path);
     }
 
     /**
@@ -423,8 +437,8 @@ final class MediaSplitter
     }
 
     /**
-     * The part written again with what the segment muxer left out, under the ledgered temp name
-     * of its episode. The muxer's own file goes, so one part at a time is on the disk twice.
+     * The part written again with what the segment muxer left out, or in order for an exact cut, under
+     * the ledgered temp name of its episode. The muxer's own file goes, so one part at a time is on the disk twice.
      *
      * @return Result<string>
      */

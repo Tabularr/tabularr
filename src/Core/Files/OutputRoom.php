@@ -74,6 +74,12 @@ class OutputRoom
         return new WrittenFile('the output of ' . LogText::path($path), RoomKind::ofPath($extension === null ? $path : 'output.' . $extension));
     }
 
+    /** The output with the pieces a task writes beside it and joins it from, as an exact cut does. */
+    public static function withPieces(WrittenFile $output): WrittenFile
+    {
+        return new WrittenFile($output->what . ' with the pieces it is joined from', $output->kind);
+    }
+
     /**
      * "the copy of" a file, as the refusal names a copy a task writes elsewhere, with the number of
      * files that go with it, such as a video's subtitles, when there are any. It is of the kind of

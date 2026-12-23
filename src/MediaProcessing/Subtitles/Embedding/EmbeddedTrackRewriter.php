@@ -19,6 +19,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackLanguages;
 use App\MediaProcessing\Pipeline\Services\UnreadSource;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
@@ -68,6 +69,7 @@ class EmbeddedTrackRewriter
         private readonly SubtitleInsertionPlanFactory $insertionPlans,
         private readonly MatroskaCovers $covers,
         private readonly Mp4TrackLanguages $movLanguages,
+        private readonly Mp4StreamCopy $streamCopy,
     ) {}
 
     /** True when the rewrite supports the container of a file with this extension. */
@@ -374,7 +376,9 @@ class EmbeddedTrackRewriter
     {
         $muxer = (string) ContainerFormat::Mp4->ffmpegMuxer($extension);
 
-        return $this->muxWithFfmpeg($this->commands->mp4Remux($sourcePath, $plan, $outputPath, $muxer), $sourcePath, $outputPath);
+        $command = $this->streamCopy->keepDolbyVision($this->commands->mp4Remux($sourcePath, $plan, $outputPath, $muxer), $sourcePath, $extension)->log($this->resultHandler, __METHOD__);
+
+        return $command->isFailure() ? $command : $this->muxWithFfmpeg($command->getValue(), $sourcePath, $outputPath);
     }
 
     /**
@@ -435,7 +439,7 @@ class EmbeddedTrackRewriter
         }
 
         return Result::commandFailure($step . ' failed: ' . $run->getMessage())
-            ->withCategory(LogCategory::forClass(self::class));
+            ->withCategory(LogCategory::forClass(self::class))->withCause($run);
     }
 
     /**

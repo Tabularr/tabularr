@@ -18,6 +18,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Splitting\ExactCutter;
+use App\MediaProcessing\Splitting\TimelineKeyframes;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
@@ -203,12 +204,18 @@ class TimelineAdjustment
 
     /**
      * The keyframes within {@see KEYFRAME_REACH_SECONDS} of `$at` in the original of staged row
-     * `$stagedId`, or, with `$stagedId` 0, in library file `$mediaFileId`, and the length of one
-     * frame, which the dialog's arrow keys step by.
+     * `$stagedId`, or, with `$stagedId` 0, in library file `$mediaFileId`, the length of one frame,
+     * which the dialog's arrow keys step by, how long after the start of the file its video starts,
+     * why the file keeps the cuts a copy makes with Exact Cuts on, and for a file Exact Cuts cuts, how
+     * far back a cut at each frame there re-encodes and whether the run cuts at each place there exactly, as
+     * {@see TimelineKeyframes::places()} says, all from one read of the packets.
      *
-     * @return Result<array{times: list<float>, frame: float}>
+     * With `$wide` the packets are read from twice as far, for a place an earlier read could not tell, and
+     * `$indexed` is what that read told of how the file is read.
+     *
+     * @return Result<array{times: list<float>, frame: float, video_start: float, exact_refusal: ?string, reencoded_from: list<array{float, float}>, exact_places: list<array{float, float, ?string, ?float}>, indexed: ?bool}>
      */
-    public function keyframes(int $stagedId, int $mediaFileId, float $at): Result
+    public function keyframes(int $stagedId, int $mediaFileId, float $at, bool $wide = false, ?bool $indexed = null): Result
     {
         if ($stagedId > 0) {
             $staged = $this->stagedRow($stagedId);
@@ -234,14 +241,30 @@ class TimelineAdjustment
             }
         }
 
-        $read = $this->ffprobe->keyframeTimes($path, $at - self::KEYFRAME_REACH_SECONDS, $at + self::KEYFRAME_REACH_SECONDS)->log($this->resultHandler, __METHOD__);
+        // The start of a file is read with no seek, as the run reads it.
+        $reach = $wide ? 2 * self::KEYFRAME_REACH_SECONDS : self::KEYFRAME_REACH_SECONDS;
+        $from = $at <= $reach ? null : $at - $reach;
+        $to = $at + $reach;
+        $read = $this->ffprobe->videoPackets($path, $from, $to)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return $read;
         }
-
+        ['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame, 'packets' => $packets] = $read->getValue();
         // Why the file keeps the cuts a stream copy makes with Exact Cuts on, which the dialog says
         // under the strips, or null when it is cut exactly.
-        return Result::successWithArray($read->getValue() + ['exact_refusal' => $this->exactCutter->refusal($path)], 'keyframes', LogLevel::Debug);
+        $refusal = $this->exactCutter->refusal($path);
+
+        return Result::successWithArray([
+            'times' => TimelineKeyframes::times($packets, $from ?? 0.0, $to),
+            'frame' => $frame,
+            'video_start' => round($start - $fileStart, 6),
+            'exact_refusal' => $refusal,
+            'reencoded_from' => $refusal === null ? TimelineKeyframes::reencodedFrom($packets, $from ?? 0.0, $to) : [],
+            'exact_places' => $refusal === null
+                ? TimelineKeyframes::places($packets, $from, $to, max(0.0, $at - self::KEYFRAME_REACH_SECONDS), $at + self::KEYFRAME_REACH_SECONDS, $wide ? null : $at, $indexed)
+                : [],
+            'indexed' => $indexed ?? TimelineKeyframes::startsOnAKeyframe($packets, $from),
+        ], 'keyframes', LogLevel::Debug);
     }
 
     /**

@@ -121,6 +121,7 @@ final class NewSubtitleRowText
             NewSubtitleSource::Upload => 'Uploaded',
             NewSubtitleSource::Extraction => 'Extracted',
             NewSubtitleSource::Task => 'From a task',
+            NewSubtitleSource::Script => 'From a script',
             NewSubtitleSource::Library => 'Already in the library',
             NewSubtitleSource::Checked => 'Checked in Edit Subtitles',
         };
@@ -135,9 +136,7 @@ final class NewSubtitleRowText
         return match ($reason) {
             NewSubtitleReason::New => '',
             NewSubtitleReason::VideoChanged => 'Video changed',
-            NewSubtitleReason::VideoCut => 'Video cut',
             NewSubtitleReason::SubtitleReplaced => 'File replaced',
-            NewSubtitleReason::TimingChanged => 'Timing changed',
         };
     }
 
@@ -147,9 +146,7 @@ final class NewSubtitleRowText
         return match ($reason) {
             NewSubtitleReason::New => '',
             NewSubtitleReason::VideoChanged => self::VIDEO_CHANGED,
-            NewSubtitleReason::VideoCut => 'A task cut, split, or joined the video since you checked this subtitle.',
             NewSubtitleReason::SubtitleReplaced => 'The subtitle file was replaced since you checked it.',
-            NewSubtitleReason::TimingChanged => 'A task changed the timing of this subtitle since you checked it.',
         };
     }
 

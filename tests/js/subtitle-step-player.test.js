@@ -95,6 +95,15 @@ describe('the optional video of step 2', () => {
         const bar = /** @type {HTMLElement} */ (root.querySelector('[data-step-player] .sm-audio'));
         expect(bar.hidden).toBe(false);
         expect(/** @type {HTMLInputElement} */ (bar.querySelector('input')).value).toBe('English [AC-3] [6ch]');
+
+        // The menu is a row of its own below the video, in the colors of the page's theme, and the
+        // black box with the dark theme's colors holds the player alone.
+        const host = /** @type {HTMLElement} */ (root.querySelector('[data-step-player]'));
+        const screen = vi.mocked(mountVideoPlayer).mock.calls[0][0];
+        expect([...host.children]).toEqual([screen, bar]);
+        expect(screen.className).toBe('sm-step-screen');
+        expect(screen.contains(bar)).toBe(false);
+        expect(bar.closest('[data-theme]')).toBeNull();
     });
 
     it('plays from the cue a diff row shows on a double-click', async () => {
@@ -237,6 +246,7 @@ describe('the optional video of step 2', () => {
         expect(decideVideoPlayback).not.toHaveBeenCalled();
         expect(host.hidden).toBe(false);
         expect(host.querySelector('.empty-state--error')?.textContent).toBe(sentence);
+        expect(host.querySelector('.empty-state--error')?.closest('.sm-step-screen')?.parentElement).toBe(host);
 
         showVideo(root, false);
         showVideo(root, true);
@@ -245,7 +255,7 @@ describe('the optional video of step 2', () => {
     });
 
     it("draws in the dark theme, because the video's place is black in either theme", async () => {
-        // The conversion question and the player's own messages are drawn into the host, and the
+        // The conversion question and the player's own messages are drawn into the black box, and the
         // light theme's text measures 1.43 to 1 on that black.
         /** @type {string[]} */
         const themes = [];

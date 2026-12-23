@@ -264,7 +264,27 @@
     background: var(--bg-selected-hover);
 }
 
-.sf-item.is-open > .sf-row {
+/* The open row and its panel are one block: the accent line runs down the left side of both, and an
+   edge and a gap below the panel say where it ends. Nothing here moves what the row holds. A checked
+   row keeps its own background, which tells it from a row that is only open. */
+.sf-item.is-open {
+    position: relative;
+    margin-bottom: var(--space-7);
+    border-bottom: 1px solid var(--border);
+}
+
+.sf-item.is-open::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 3px;
+    background: var(--accent);
+    pointer-events: none;
+}
+
+.sf-item.is-open:not(.is-selected) > .sf-row {
     background: var(--bg-hover);
 }
 
@@ -833,6 +853,23 @@
     background: var(--text-emphasis);
 }
 
+/*
+ * What Exact Cuts re-encodes at the selected cut: diagonal lines over the whole height of its stretch,
+ * as the task monitor draws a skipped file, in a color no mark of the strip has. They are the strip's
+ * first child, so every box and mark stands in front of them, and they take no click.
+ */
+.tla-reencoded,
+.tla-legend__sample--reencoded {
+    background: repeating-linear-gradient(135deg, var(--reencoded) 0 2px, transparent 2px 5px);
+}
+
+.tla-reencoded {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+}
+
 /* A nearly black screen and a scene change during a silence are weaker signs, so each is drawn
  * as a lighter copy of the black screen or the chapter mark. */
 .tla-faint {
@@ -855,7 +892,7 @@
     bottom: 0;
     width: 3px;
     margin-left: -1px;
-    background: var(--info);
+    background: var(--chapter-mark);
 }
 
 .tla-keyframe {
@@ -1048,8 +1085,8 @@
 /*
  * Both strips on the left, and on their right the preview, which runs from the top of the whole file's
  * strip to the foot of the stretch, so its edges line up with theirs. The stretch's times and the
- * preview's buttons share the row below, and under the times the legend and the Exact Cuts switch
- * with its callout take the rest of the left column.
+ * preview's buttons share the row below, and under the times the legend with the Exact Cuts switch
+ * at the end of its row, and the callout below them, take the rest of the left column.
  */
 .tla-cut {
     display: grid;
@@ -1070,11 +1107,28 @@
     margin-top: var(--space-5);
 }
 
+/*
+ * The legend's row, with the Exact Cuts switch at its right end. The legend's names go on to a second
+ * line beside the switch, and the switch goes below the legend once the row leaves the legend less
+ * than its least width beside it.
+ */
+.tla-legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-3) var(--space-9);
+}
+
+.tla-legend-row > :first-child {
+    flex: 1 1 480px;
+    min-width: 0;
+}
+
 /* The legend under the stretch: a small sample of each mark with its name to its right. */
 .tla-legend {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-3) var(--space-7);
+    gap: 0 var(--space-7);
     margin: 0;
     padding: 0;
     color: var(--text-muted);
@@ -1082,9 +1136,11 @@
     list-style: none;
 }
 
+/* Each line is as tall as the small switch, so the switch's name is level with the first line. */
 .tla-legend li {
     display: inline-flex;
     align-items: center;
+    min-height: 20px;
     gap: var(--space-3);
 }
 
@@ -1111,6 +1167,10 @@
     background: var(--text-muted);
 }
 
+.tla-legend__sample--reencoded {
+    width: 14px;
+}
+
 .tla-legend__sample--landing {
     background: var(--success);
 }
@@ -1130,7 +1190,7 @@
 .tla-legend__sample--chapter,
 .tla-legend__sample--join {
     width: 3px;
-    background: var(--info);
+    background: var(--chapter-mark);
 }
 
 .tla-legend__sample--scene {
@@ -1146,15 +1206,9 @@
     background: var(--warning-border-muted);
 }
 
-/* The Exact Cuts switch, and under it the callout that says how the part after the cut starts. */
-.tla-exact {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-3);
-}
-
-.tla-exact:empty {
+/* A task without the Exact Cuts switch has neither the switch nor the callout. */
+.tla-exact:empty,
+.tla-says:empty {
     display: none;
 }
 

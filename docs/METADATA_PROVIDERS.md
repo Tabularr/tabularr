@@ -238,7 +238,7 @@ rule in full.
 - Each provider keeps its own throttle, its own owed rows, and its own lane, so TMDB and TheTVDB
   run at the same time.
 - A pass works its titles in chunks of `METADATA_PROVIDER_TITLE_CHUNK`, 300, and fetches and saves
-  a chunk's episode lists `METADATA_PROVIDER_EPISODE_SLICE`, 24 series, at a time, because the lists
+  a chunk's episode lists `METADATA_PROVIDER_EPISODE_SLICE`, 20 series, at a time, because the lists
   of 300 long series held at once grew the TMDB lane past 900 MB, and PHP keeps a process's highest
   point until it ends. Every title of one provider ID goes in the same slice, so the ID is asked once.
 - The job log's line for each provider counts the titles it fetched again because a source moved
@@ -345,6 +345,11 @@ titles in the reference library on 2026-11-17.
   TMDB refuses with `status_code` 22, is a day TMDB cannot list in full, which TMDB's movie list
   for 2026-12-20 was, with 1,704 pages. TMDB has raised its limit before, so the setting's
   docblock says how to check it, and it is the one value to change when TMDB raises it again.
+- A day that has not ended is left alone when the provider cannot list it. A title fetched during
+  that day does not hold what changes later in it, so every refresh of the day would fetch each
+  movie and ask each series again, 24 times over at one refresh an hour. The refresh says at Info that the
+  day has not ended, and the feed's mark stays at the day's start, so the first refresh after
+  midnight UTC reads the day again and asks about it once.
 - The days a provider cannot list in full for one kind cost only the titles of that kind fetched
   before the last of those days ended and not fetched already by the refresh, and each such title
   costs one request a window however many such days the gap holds.
@@ -356,7 +361,10 @@ titles in the reference library on 2026-11-17.
   and the series whose answer failed, because a series' fetch is that request, one more for each 20
   seasons (`TmdbEpisodeMapper::SEASON_APPEND_CAP`), and one for each episode group it reads. A
   window starts at the first such day left and ends at the last such day within 14 days of it, and
-  a series found changed, or whose answer failed, is asked no more. A title's list counts its end
+  a series found changed, or whose answer failed, is asked no more. Both kinds of series fetch
+  their episode orders again too, because the days then count as read and no later refresh asks
+  about them. A pass that ends between two windows, at a Stop or a rate limit, leaves the days
+  unread, and the next refresh asks again from the first window. A title's list counts its end
   date out, unlike a day's list, so a window is asked to the day after its last day: on 2026-12-22
   four movies TMDB's list of 2026-12-21 named answered no change with that day as both ends, and
   their changes of that day from 2026-12-21 to 2026-12-22. TMDB takes 14 days, end counted out, and
@@ -752,7 +760,7 @@ retries. An adapter calls `recordAnswer()` with every status it gets, a retried 
 the pass counts the answers and the 429s of any provider.
 
 - A provider that is down often still answers, with a 502 or a 503 from the server in front of it,
-  so `METADATA_PROVIDER_SERVER_ERROR_LIMIT`, 24, such answers in a row end the pass as a provider
+  so `METADATA_PROVIDER_SERVER_ERROR_LIMIT`, 20, such answers in a row end the pass as a provider
   that stopped answering. The titles not yet asked stay owed with no failure counted against them,
   where a pass that asked on would have counted one failed answer for every title of the library.
   The limit is two batches, because one batch can hold a few records that the provider fails every
@@ -1457,10 +1465,12 @@ because the copies are part of the map's key, a length MediaInfo reads later bui
 - The episode's title is Sonarr's, because Sonarr's placement is the check. Where Sonarr gives none,
   or only a placeholder such as "TBA", it is the provider's title of the episode the entry is matched
   to in the order Tabularr numbers the series by, `MetadataProviderNumberingRow`, as the card's notice
-  for a series no media manager manages compares a file. That match is the one stored from the map's
-  last build, so a series whose numbering order holds no match yet, as at its first build, has
-  `EpisodeFiles::$waits` set, and `EpisodeMapBuilder::rebuild()` builds it once more after the build
-  that wrote the matches.
+  for a series no media manager manages compares a file. Where that order has no match of the entry, or
+  only a placeholder for its title, it is the title of the other provider's match, because the copy
+  puts that match in doubt too: TMDB can have no episode at a file's number where TheTVDB has one, as
+  for Naruto Shippuden S02E01. That match is the one stored from the map's last build, so a series
+  whose numbering order holds no match yet, as at its first build, has `EpisodeFiles::$waits` set, and
+  `EpisodeMapBuilder::rebuild()` builds it once more after the build that wrote the matches.
 - Two exceptions name no other episode. A copy whose title agrees with the title in the entry's
   file's name names what that file names, so two copies named alike are no doubt, even where the name
   is out of date and Sonarr gives the episode another title since, as on Ted Lasso S04E10 of a library
@@ -1557,7 +1567,7 @@ disagrees.
   wrong episode. Where the server shows the file under IDs no match of Tabularr names, the file is
   shown right when the server's episode title is Sonarr's whole title, case, punctuation, colons, and
   spacing aside, `EpisodeTitleAgreement::shownAgrees()`, `HeldEpisode::whyNotKnown()`, and
-  `ShownEpisodeRepository::agreeingWithSonarr()`, and otherwise it is not known because of those IDs,
+  `ShownEpisodeRepository::markOf()`, and otherwise it is not known because of those IDs,
   never because Tabularr is not sure of its episode. A server shows whole titles, so a title that is
   only the start of Sonarr's names another episode, and a placeholder such as "Episode 3" on either
   side says only a number, so neither shows the file right.
@@ -1839,8 +1849,8 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   `EpisodeOrderReaches::plexmatchFacts()` reads from the stored lists of each Plex server, so the
   button stands only where the task would write a file. While a Plex server is still applying the
   order Set Episode Order set, the panel of that order says Not yet with the reason
-  (`EpisodeOrderReaches::applyingPlex()`), because the count Tabularr holds is the one from before the
-  change. The files panel is Not possible while a
+  (`EpisodeOrderReaches::updatingPlex()`), because the count Tabularr holds is the one from before the
+  change, and the same holds while it has not listed renamed files of the series. The files panel is Not possible while a
   media manager manages the series, because the manager would rename the files back, and until the
   order is set in Tabularr, because a rename gives the files the numbers of the order Tabularr uses.
   A manager manages a series while its `mediamanager_titles` row holds the manager's ID of it. A row
@@ -1972,6 +1982,31 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   when the dialog says the run ended, so its live update and its task's end draw nothing of them
   there and each card is fetched once. Episode: Set by You says the
   same of each order a person set, from `PersonOrderChoice::fetchState()`.
+- A card and the Order tab name each run that renames files of the series, or writes or removes its
+  `.plexmatch` files, and has not ended, such as "Rename Files in Media Manager is running for this
+  series." `SeriesRuns` reads the runs from their own records on every draw, by the folder and files a
+  run was started on, so a redraw, a reload, and a second open page keep the line, and it leaves out a
+  preview and a run whose start time is still ahead. The line carries the run's ID in
+  `data-card-run`, and `app/review-matches-refill` draws the card again when that run ends, however it
+  ends, and leaves the end of every other run alone. A start from the card or its dialogs, which are
+  Reorder Files, Rename in Sonarr, Rename Files to Episode Order, and the two `.plexmatch` tasks, puts
+  the line on the card with its answer, and `SeriesRuns::announce()` names the run and the series in the
+  live update `run_id`, so a card in another tab gets the line too.
+- A server's cell says Updating after files of the series were renamed, `EpisodeServerShows::renamed()`,
+  because the names in the last read of the server are the old ones. `RenamedFileReads` finds the files:
+  a rename closes a file's row and writes the next one of its line in the same second, whoever renamed
+  the file, and the file counts while a timed read of it is owed, as
+  [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) says of `media-server-read`, and the server lists
+  it nowhere. A row whose last read got no answer, one that waits on the server's own library scans, and
+  one on a connection no timed read can confirm hold back nothing, so the cell gives its count, and it
+  never says Updating once the last timed read has run. While a run renames the files or a scan finds
+  them renamed, the reads are not recorded yet, and `RenamedSeriesReads::duringRuns()` has the cell say
+  that the read follows that run. The server's line in the warning and its panel say no count either,
+  and `EpisodeGuard` sets no mark on the series there and takes off one set since the rename, so the
+  series stays in the half of Media Server: No Match it was in and no notification names it.
+  `RenamedSeriesEnds` judges the series again as each read is settled and names it in the live update
+  `server_reads`, which draws the cards that hold `data-reads-waiting` and no other. The dialog the cell
+  opens reads the server itself, and the cell takes that read's count unless files are missing in it.
 - The result of a Set in Tabularr is a toast beside the Undo in the Tabularr panel rather than a
   line on the card. In Plex says only whether Plex offers the
   order, Offered or Not offered, and a TheTVDB row that Plex lists says Not updated, because
@@ -3146,22 +3181,26 @@ classifying it, and for a call of the page's provider image methods outside the 
 
 ### The year, date, and IDs a person sees
 
-A title whose only match is a search match has no year, no release date, and no IDs of its own,
-but what a person sees still shows the provider's. `ShownTitleIdentity::titleYearSql()` reads the
+A title whose only match is a search match has no year, no release date, and no IDs of its own, but
+what a person sees still shows the provider's. `ShownTitleIdentity::titleYearSql()` reads the
 title's own year, else the year of the winning row of each provider in the order the Year field has
 in Metadata Priority: the field's own order, else the main order, each completed as the merge
 completes an order that leaves a provider out, so TheTVDB comes before TMDB until a person puts TMDB
 first. A provider the Year field does not use gives no year. The statement reads the order from
-`metadata.field_precedence` and `metadata.source_precedence` itself, once, so a saved change shows on
-the next page. The media table's Year column with its filters, sorts, and comparisons, the Posters
-view, the title page, the statistics, the New Subtitles page, the tag editor, the watch history, and
-both searches read it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own ID or by
-its winning provider row's, through `ShownTitleIdentity::idMatchSql()` and
-`providerTitleIdsSql()`. The TVDB ID and TMDB ID columns and the detail panel show the ID a confirmed
-provider row stands on, else the title's own, else, through `ShownTitleIdentity::idSql()`, the ID of
-the fetched provider row a search found that stands on an ID of that kind, while their filters and
-sorts read the title's own. A year from a confirmed match, an app, a media server, an NFO file, or
-the folder name is the title's own and wins over the provider's.
+`metadata.field_precedence` and `metadata.source_precedence` itself, once, so a saved change shows
+on the next page. The Folder view's page runs one statement for each folder it shows, so it reads
+the order once with `savedOrderSql()` and `inSavedOrder()` leaves only that order in the statement.
+A statement that counts or filters the files keeps reading the settings itself, because that read is
+what drops a kept count when the order changes. The media table's Year column with its filters,
+sorts, and comparisons, the Posters view, the title page, the statistics, the New Subtitles page,
+the tag editor, the watch history, and both searches read it. A search by a TMDB, TheTVDB, or IMDb
+ID finds a title by its own ID or by its winning provider row's, through
+`ShownTitleIdentity::idMatchSql()` and `providerTitleIdsSql()`. The TVDB ID and TMDB ID columns and
+the detail panel show the ID a confirmed provider row stands on, else the title's own, else, through
+`ShownTitleIdentity::idSql()`, the ID of the fetched provider row a search found that stands on an
+ID of that kind, while their filters and sorts read the title's own. A year from a confirmed match,
+an app, a media server, an NFO file, or the folder name is the title's own and wins over the
+provider's.
 
 `ShownTitleIdentity::titleDateSql()` reads the title's own release date, else the date of the
 provider whose year the title shows: for a title with no year of its own, the provider whose year

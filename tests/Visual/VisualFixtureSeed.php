@@ -8,6 +8,7 @@ use App\Config\Writing\ConfigJsonStore;
 use App\Core\Process\ExternalTool;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\Library\Statistics\LibraryStatisticsCalculator;
+use App\MediaInfo\MediaInfoDerivation;
 
 /**
  * The row data behind the visual-regression fixture, kept in one place so that
@@ -273,7 +274,7 @@ final class VisualFixtureSeed
      */
     public static function insertSql(): string
     {
-        return <<<'SQL'
+        return str_replace('{derivation_version}', (string) MediaInfoDerivation::VERSION, <<<'SQL'
             INSERT INTO libraries (id, config_key, name, description, deleted_at, created_at, updated_at)
             VALUES (900, 'anime-shows', 'Anime Shows', 'Deterministic browser-test library', NULL,
                     '2026-01-15 12:00:00', '2026-01-15 12:00:00');
@@ -323,12 +324,12 @@ final class VisualFixtureSeed
             INSERT INTO mediainfo_general_tracks
                 (media_file_id, source_mtime, source_size, mediainfo_version, video_count, audio_count,
                  text_count, file_extension, format, file_size, duration, overall_bit_rate, frame_rate,
-                 is_streamable, title, created_at, updated_at)
+                 is_streamable, title, derivation_version, created_at, updated_at)
             VALUES
                 (9001, 1736942400, 4294967296, '24.12', 1, 2, 2, 'mkv', 'Matroska', 4294967296,
-                 2820.0, 12184300, 23.976, 1, 'Aster Station - Episode 1', '2026-01-15 12:00:00', '2026-01-15 12:00:00'),
+                 2820.0, 12184300, 23.976, 1, 'Aster Station - Episode 1', {derivation_version}, '2026-01-15 12:00:00', '2026-01-15 12:00:00'),
                 (9002, 1736942400, 3221225472, '24.12', 1, 2, 2, 'mkv', 'Matroska', 3221225472,
-                 3120.0, 8259552, 24.0, 1, 'Beacon Harbor - Episode 7', '2026-01-15 12:00:00', '2026-01-15 12:00:00');
+                 3120.0, 8259552, 24.0, 1, 'Beacon Harbor - Episode 7', {derivation_version}, '2026-01-15 12:00:00', '2026-01-15 12:00:00');
 
             INSERT INTO mediainfo_video_tracks
                 (media_file_id, stream_order, stream_kind_order, track_id, unique_id, format, codec_id,
@@ -488,7 +489,7 @@ final class VisualFixtureSeed
 
             INSERT INTO job_inputs (job_id, target_paths_json)
             VALUES (9100, '["/media/media/media/Series/ANIME"]');
-            SQL;
+            SQL);
     }
 
     /**

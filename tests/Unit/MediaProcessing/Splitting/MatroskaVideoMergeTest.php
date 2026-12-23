@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Splitting;
+
+use App\MediaProcessing\Splitting\MatroskaVideoMerge;
+use App\Streaming\EbmlReader;
+use App\Streaming\MatroskaSegment;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\MatroskaBytes as Mkv;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * The merge that stores a part's picture beside its sound. FFmpeg stored them 1,791 seconds apart on a
+ * lab guest when it copied them from two inputs, one of which had a subtitle track with no line yet.
+ */
+final class MatroskaVideoMergeTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $this->dir = $this->createTemporaryDirectory('matroska-merge');
+    }
+
+    /** The clusters of both files follow each other in time, the picture first at the same time, however the two came. */
+    public function testThePictureStandsAmongTheSoundOfItsMoment(): void
+    {
+        $sound = array_map(static fn(int $at): string => Mkv::cluster($at, 'sound ' . $at), range(0, 60000, 500));
+        $picture = array_map(static fn(int $at): string => Mkv::cluster($at, 'picture ' . $at), range(0, 60000, 750));
+
+        self::assertTrue($this->merged($this->tracksFile(...$sound), $this->videoFile(...$picture)));
+
+        $times = [];
+        $blocks = 0;
+        foreach ($this->segment() as $element) {
+            if ($element['id'] !== 0x1F43B675) {
+                continue;
+            }
+            $fields = iterator_to_array(EbmlReader::children($element['data']), false);
+            $time = EbmlReader::unsignedInt($fields[1]['data']);
+            $isPicture = str_starts_with($fields[2]['data'], 'picture');
+            self::assertSame(($isPicture ? 'picture ' : 'sound ') . $time, $fields[2]['data']);
+            $times[] = $time * 2 + ($isPicture ? 0 : 1);
+            $blocks++;
+        }
+        $sorted = $times;
+        sort($sorted);
+        self::assertSame($sorted, $times);
+        self::assertSame(121 + 81, $blocks);
+    }
+
+    /** The video's entry comes from the video's file, in the place the source has it, with its tags, and nothing of either file's own layout. */
+    public function testEveryTrackKeepsItsPlaceAndTheVideoTakesItsOwnEntry(): void
+    {
+        self::assertTrue($this->merged($this->tracksFile(Mkv::cluster(0, 'sound')), $this->videoFile(Mkv::cluster(0, 'picture'))));
+
+        $elements = $this->segment();
+        self::assertSame(
+            [MatroskaSegment::ID_INFO, MatroskaSegment::ID_TRACKS, 0x1941A469, MatroskaSegment::ID_TAGS, MatroskaSegment::ID_TAGS, 0x1F43B675, 0x1F43B675],
+            array_column($elements, 'id'),
+        );
+        self::assertSame(['of the tracks', 'of the video'], [$elements[3]['data'], $elements[4]['data']]);
+        $names = [];
+        foreach (EbmlReader::children($elements[1]['data']) as $entry) {
+            $fields = iterator_to_array(EbmlReader::children($entry['data']), false);
+            $names[] = $fields[2]['data'];
+        }
+        self::assertSame(['Sound', 'From the pieces', 'Lines'], $names);
+    }
+
+    public function testTheVideosNumberIsReadFromTheFileOfTheTracks(): void
+    {
+        file_put_contents($this->dir . '/tracks.mkv', $this->tracksFile());
+        self::assertSame(2, (new MatroskaVideoMerge())->videoTrackNumber($this->dir . '/tracks.mkv')->getValue());
+
+        file_put_contents($this->dir . '/none.mkv', Mkv::file(Mkv::element(Mkv::TRACKS, Mkv::track(1, 2))));
+        $none = (new MatroskaVideoMerge())->videoTrackNumber($this->dir . '/none.mkv');
+        self::assertTrue($none->isFailure());
+        self::assertStringContainsString('it lists no video track', $none->getMessage());
+    }
+
+    /** A file cut short, one that is no Matroska file, and one without the track fail, so the caller cuts on keyframes. */
+    public function testAFileThatCannotBeReadWholeFails(): void
+    {
+        $whole = $this->videoFile(Mkv::cluster(0, 'picture'), Mkv::cluster(500, 'picture'));
+
+        self::assertFalse($this->merged($this->tracksFile(Mkv::cluster(0, 'sound')), substr($whole, 0, -20)));
+        self::assertFalse($this->merged($this->tracksFile(Mkv::cluster(0, 'sound')), 'no Matroska file'));
+        self::assertFalse($this->merged(Mkv::file(Mkv::element(Mkv::TRACKS, Mkv::track(1, 2))), $whole));
+        // A cluster that says it is longer than what is left of the file.
+        self::assertFalse($this->merged($this->tracksFile(Mkv::cluster(0, 'sound')), Mkv::file(Mkv::element(Mkv::TRACKS, Mkv::track(1, 1) . Mkv::track(2, 1)), Mkv::cluster(0, 'picture') . substr(Mkv::cluster(500, 'picture'), 0, -3))));
+        @unlink($this->dir . '/out.mkv');
+        self::assertStringContainsString('the element at byte ', (new MatroskaVideoMerge())->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv')->getMessage());
+        // A cluster that says no time cannot be placed.
+        self::assertFalse($this->merged($this->tracksFile(Mkv::element(Mkv::CLUSTER, Mkv::element("\xA3", 'sound'))), $whole));
+    }
+
+    private function merged(string $tracks, string $video): bool
+    {
+        file_put_contents($this->dir . '/tracks.mkv', $tracks);
+        file_put_contents($this->dir . '/video.mkv', $video);
+        @unlink($this->dir . '/out.mkv');
+
+        return (new MatroskaVideoMerge())->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv')->isSuccess();
+    }
+
+    /** The source's tracks as FFmpeg copies them, the video's without a block. */
+    private function tracksFile(string ...$clusters): string
+    {
+        return Mkv::file(
+            Mkv::element(Mkv::SEEK_HEAD, 'places'),
+            Mkv::element(Mkv::VOID, str_repeat("\0", 30)),
+            Mkv::element(Mkv::INFO, Mkv::element("\x2A\xD7\xB1", "\x0F\x42\x40")),
+            Mkv::element(Mkv::TRACKS, Mkv::element(Mkv::CRC, 'abcd')
+                . Mkv::track(1, 2, ["\x53\x6E" => 'Sound']) . Mkv::track(2, 1, ["\x53\x6E" => 'From the source']) . Mkv::track(3, 17, ["\x53\x6E" => 'Lines'])),
+            Mkv::element(Mkv::ATTACHMENTS, 'fonts'),
+            Mkv::element(Mkv::TAGS, 'of the tracks'),
+            ...[...$clusters, Mkv::element(Mkv::CUES, 'places')],
+        );
+    }
+
+    /** The pieces joined, whose video FFmpeg numbered 2, after a track without a block. */
+    private function videoFile(string ...$clusters): string
+    {
+        return Mkv::file(
+            Mkv::element(Mkv::INFO, ''),
+            Mkv::element(Mkv::TRACKS, Mkv::track(1, 1, ["\x53\x6E" => 'Empty']) . Mkv::track(2, 1, ["\x53\x6E" => 'From the pieces'])),
+            Mkv::element(Mkv::TAGS, 'of the video'),
+            ...[...$clusters, Mkv::element(Mkv::CUES, 'places')],
+        );
+    }
+
+    /** @return list<array{id: int, data: string}> what the Segment holds, whose size is the rest of the file */
+    private function segment(): array
+    {
+        $file = (string) file_get_contents($this->dir . '/out.mkv');
+        $header = EbmlReader::elementHeaderAt($file, 0);
+        self::assertNotNull($header);
+        $at = $header['length'] + (int) $header['size'];
+        $segment = EbmlReader::elementHeaderAt($file, $at);
+        self::assertNotNull($segment);
+        self::assertSame(MatroskaSegment::ID_SEGMENT, $segment['id']);
+        self::assertSame(strlen($file) - $at - $segment['length'], $segment['size']);
+
+        return iterator_to_array(EbmlReader::children(substr($file, $at + $segment['length'])), false);
+    }
+}

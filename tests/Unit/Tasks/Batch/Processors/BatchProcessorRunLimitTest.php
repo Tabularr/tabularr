@@ -83,6 +83,24 @@ final class BatchProcessorRunLimitTest extends TestCase
         self::assertSame(JobLifecycle::Failed, TaskRunSummary::fromProcessState($state)->terminalLifecycle());
     }
 
+    /** A dry run changes nothing, so its line says what it found. */
+    public function testADryRunTheLimitStoppedSaysWhatItFound(): void
+    {
+        foreach ([[true, 'before it found any file that would be modified.'], [false, 'before any file was modified.']] as [$dryRun, $ending]) {
+            $clock = new SettableMonotonicClock();
+            $state = new ProcessState();
+            $deadline = new TaskDeadline($clock);
+            $processor = $this->makeProcessor($clock, $state, static function () use ($clock, $deadline): void {
+                $clock->advance(10);
+                $deadline->markRunLimitApplied();
+            }, $deadline, dryRun: $dryRun);
+
+            $processor->run(1);
+
+            self::assertStringEndsWith($ending, TaskRunSummary::fromProcessState($state)->terminalMessage());
+        }
+    }
+
     /**
      * A run whose list of files could not be saved works on no file, because it would change files
      * with no record of what it changed, and it fails with the reason as its sentence.
@@ -113,7 +131,7 @@ final class BatchProcessorRunLimitTest extends TestCase
      * @param \Closure(): void $work
      * @param list<string> $paths One batch is made of each.
      */
-    private function makeProcessor(SettableMonotonicClock $clock, ProcessState $state, \Closure $work, ?TaskDeadline $deadline = null, array $paths = ['/a'], ?BatchProgressListener $listener = null): BatchProcessor
+    private function makeProcessor(SettableMonotonicClock $clock, ProcessState $state, \Closure $work, ?TaskDeadline $deadline = null, array $paths = ['/a'], ?BatchProgressListener $listener = null, bool $dryRun = false): BatchProcessor
     {
         $runOptions = self::createStub(RunOptions::class);
         $runOptions->method('getFileSource')->willReturn('automatic');
@@ -122,6 +140,7 @@ final class BatchProcessorRunLimitTest extends TestCase
         $runOptions->method('getDirectories')->willReturn([]);
         $runOptions->method('getRunTimeLimitSeconds')->willReturn(5);
         $runOptions->method('getFileTimeLimitSeconds')->willReturn(0);
+        $runOptions->method('isDryRun')->willReturn($dryRun);
 
         $processorInterface = self::createStub(ProcessorInterface::class);
         $processorInterface->method('getDefaultSearchMode')->willReturn('');

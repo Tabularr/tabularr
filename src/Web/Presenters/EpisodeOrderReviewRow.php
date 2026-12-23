@@ -85,6 +85,8 @@ final readonly class EpisodeOrderReviewRow
      * @param int $namedInTabularr The files of a series no media manager manages whose file names give other
      *                             episode titles than the episodes Tabularr has them on, so the card's
      *                             notice counts them and Reorder Files stands beside it.
+     * @param list<SeriesRun> $runs The runs that rename files of the series or write or remove its
+     *                              `.plexmatch` file and have not ended.
      */
     public function __construct(
         public int $titleId,
@@ -127,7 +129,24 @@ final readonly class EpisodeOrderReviewRow
         public int $tvdbByNumberAlone = 0,
         public array $toChoose = [],
         public int $namedInTabularr = 0,
+        public array $runs = [],
     ) {}
+
+    /**
+     * The row with the runs of the series that have not ended.
+     *
+     * @param list<SeriesRun> $runs
+     */
+    public function withRuns(array $runs): self
+    {
+        return clone($this, ['runs' => $runs]);
+    }
+
+    /** Whether a media server is about to be read again after files of the series were renamed. */
+    public function readsRenamed(): bool
+    {
+        return array_any($this->servers, static fn(EpisodeServerShows $server): bool => $server->renamed());
+    }
 
     /** The row with this count of files named for other episodes than the ones Tabularr has them on. */
     public function withNamedInTabularr(int $count): self
@@ -469,9 +488,10 @@ final readonly class EpisodeOrderReviewRow
      * or Identify, which that sentence names, has no place in the table.
      *
      * A server still applying the order Set Episode Order set says so and when Tabularr reads the
-     * series again, with no count, and its line opens the dialog, which says the same.
+     * series again, with no count, and its line opens the dialog, which says the same. So does a server
+     * that has not listed renamed files of the series yet, whose dialog reads the server itself.
      *
-     * @return list<array{text: string, connection: string, type: string, applying?: bool}>
+     * @return list<array{text: string, connection: string, type: string, applying?: bool, renamed?: bool}>
      */
     public function wrongOnServers(): array
     {
@@ -480,10 +500,10 @@ final readonly class EpisodeOrderReviewRow
         foreach ($this->servers as $shows) {
             $specials = $shows->wrongSpecialsAlone();
             $server = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionId === $shows->connectionId);
-            if ($shows->applying()) {
-                // A server still applying a new order has no count to give, and a cell of its own says so.
+            if ($shows->updating()) {
+                // Such a server has no count to give, and a cell of its own says so.
                 if (!isset($celled[$shows->connectionId])) {
-                    $lines[] = ['text' => $shows->name . ' ' . $shows->applyingSentence(), 'connection' => $server->connectionKey ?? '', 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : ($server->typeLabel ?? ''), 'applying' => true];
+                    $lines[] = ['text' => $shows->updatingSentence(), 'connection' => $server->connectionKey ?? '', 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : ($server->typeLabel ?? ''), 'applying' => true, 'renamed' => $shows->renamed()];
                 }
                 continue;
             }
@@ -743,7 +763,7 @@ final readonly class EpisodeOrderReviewRow
      * `kept`, and its cell asks for the count of that read as the card is drawn, which takes the
      * place of the count a sync stored, or of Not read yet where no sync did, where it is newer.
      *
-     * @return array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string}
+     * @return array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, renamed?: bool, tip?: string}
      */
     private function serverCell(EpisodeOrderUser $server): array
     {
@@ -762,9 +782,11 @@ final readonly class EpisodeOrderReviewRow
      * file right, and Not read yet where Tabularr holds no read of the series there. While the
      * server is still applying the order Set Episode Order set, the cell shows the busy icon and
      * Updating in place of any count, its tooltip says that the server is still applying the order and
-     * when Tabularr reads the series again, and it opens the dialog, which says the same.
+     * when Tabularr reads the series again, and it opens the dialog, which says the same. The cell
+     * looks the same while renamed files of the series are not found on the server yet, and its
+     * tooltip says that, while the dialog reads the server and says what it finds.
      *
-     * @return array{values: list<string>, connection: string, type: string, wrong: bool, applying?: bool, tip?: string}
+     * @return array{values: list<string>, connection: string, type: string, wrong: bool, applying?: bool, renamed?: bool, tip?: string}
      */
     public static function shownCell(?EpisodeServerShows $shows, string $connectionKey, string $typeLabel): array
     {
@@ -772,9 +794,9 @@ final readonly class EpisodeOrderReviewRow
         if ($shows === null) {
             return $plain(self::NOT_READ);
         }
-        if ($shows->applying()) {
-            // The server is still moving its files to the new order, so the cell shows the busy icon and Updating in place of a count, its tooltip says why and until when, and it opens the dialog, which says the same.
-            return ['values' => [self::UPDATING], 'connection' => $connectionKey, 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : $typeLabel, 'wrong' => false, 'applying' => true, 'tip' => $shows->name . ' ' . $shows->applyingSentence() . '.'];
+        if ($shows->updating()) {
+            // The counts are of a read before the change, so the cell shows the busy icon and Updating in place of them, its tooltip says why and until when, and it opens the dialog.
+            return ['values' => [self::UPDATING], 'connection' => $connectionKey, 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : $typeLabel, 'wrong' => false, 'applying' => true, 'renamed' => $shows->renamed(), 'tip' => $shows->updatingSentence() . '.'];
         }
         if ($shows->wrongSpecialsAlone()) {
             // The column is narrow, so "wrong" goes to a line of its own rather than break a word.
@@ -886,6 +908,10 @@ final readonly class EpisodeOrderReviewRow
         foreach ($this->servers as $shows) {
             if ($shows->applying() && isset($kept[$shows->connectionId])) {
                 $kept[$shows->connectionId] = $kept[$shows->connectionId]->withApplying($shows->applyingAt);
+            }
+            // A read the dialog made since the rename counts, unless it found files of the series missing on the server still.
+            if ($shows->renamed() && isset($kept[$shows->connectionId]) && $kept[$shows->connectionId]->notHeld > 0) {
+                $kept[$shows->connectionId] = $kept[$shows->connectionId]->withRenamed($shows->renamedAt);
             }
         }
         $servers = array_values(array_filter($this->servers, static fn(EpisodeServerShows $shows): bool => !isset($kept[$shows->connectionId])));

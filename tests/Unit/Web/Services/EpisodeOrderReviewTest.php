@@ -113,6 +113,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
     /** Whether a TMDB connection is on. */
     private bool $tmdbOn = true;
+    private ?\App\Web\Services\SeriesRuns $runs = null;
+    private ?\App\MediaServer\Sync\RenamedSeriesReads $renamedReads = null;
 
     protected function setUp(): void
     {
@@ -2289,6 +2291,43 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         return array_map(static fn(EpisodeOrderReviewRow $row): int => $row->titleId, $page->getValue());
     }
 
+    /**
+     * EPISODE-MATCHING-CARD-FOLLOWS-A-RENAME: a server owed a read of renamed files says Updating with
+     * when it is read again, in the cell and in the series' line of the warning, and names the run that
+     * still renames them. While that run works its reads are not recorded, so the read follows the run.
+     */
+    public function testAServerOwedAReadOfRenamedFilesSaysUpdatingInPlaceOfItsCount(): void
+    {
+        $this->series(1, 1);
+        $this->plex(1, 'tmdbAiring');
+        $this->jellyfin(1, wrong: true);
+        $this->runs = self::createStub(\App\Web\Services\SeriesRuns::class);
+        $this->runs->method('of')->willReturn([1 => [new \App\Web\Presenters\SeriesRun(41, 'Rename Files in Media Manager', false)]]);
+        $this->runs->method('renamingSince')->willReturn([1 => self::NOW]);
+        $this->renamedReads = self::createStub(\App\MediaServer\Sync\RenamedSeriesReads::class);
+        $this->renamedReads->method('nextReads')->willReturn([1 => [5 => time() + 60]]);
+        $this->renamedReads->method('duringRuns')->willReturnCallback(static fn(array $since): array => $since === [] ? [] : [1 => [2]]);
+
+        $row = $this->card(1);
+        $shown = [];
+        foreach ($row->servers as $server) {
+            $shown[$server->connectionId] = $server;
+        }
+
+        self::assertSame([41], array_map(static fn(\App\Web\Presenters\SeriesRun $run): int => $run->jobId, $row->runs));
+        self::assertTrue($row->readsRenamed());
+        self::assertTrue($shown[2]->renamed());
+        self::assertSame('Files of this series were renamed, and Tabularr has not found them in Plex yet. Tabularr reads this series again after the run that renames them ends', $shown[2]->updatingSentence());
+        $cell = EpisodeOrderReviewRow::shownCell($shown[5], 'jellyfin-5', 'Jellyfin');
+        self::assertSame([EpisodeOrderReviewRow::UPDATING], $cell['values']);
+        self::assertTrue($cell['renamed'] ?? false);
+        self::assertFalse($cell['wrong']);
+        self::assertMatchesRegularExpression('~^Files of this series were renamed, and Tabularr has not found them in Jellyfin yet\. Tabularr reads this series again at \d+:\d\d [AP]M\.$~', $cell['tip'] ?? '');
+        foreach ($row->wrongOnServers() as $line) {
+            self::assertStringNotContainsString('wrong episode', $line['text'], 'The warning gives no count the cell does not.');
+        }
+    }
+
     /** Runs a fixture step that returns nothing, for a chain of writes. */
     private function exists(\Closure $step): bool
     {
@@ -2363,6 +2402,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             new \App\MediaServer\EpisodeOrders\KeptOrderRepository($this->main, $this->logger, $this->factory),
             new \App\MediaServer\EpisodeOrders\OrderFollowUpRepository($this->main, $this->logger, $this->factory),
             new \App\Core\Utils\DateFormatterFactory($config, new \App\Config\Automatic\AutomaticSettings()),
+            $this->runs ?? self::createStub(\App\Web\Services\SeriesRuns::class),
+            $this->renamedReads ?? self::createStub(\App\MediaServer\Sync\RenamedSeriesReads::class),
         );
     }
 

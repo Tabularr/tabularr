@@ -97,3 +97,23 @@ test("a joined field and its buttons stay inside the settings row", async ({page
 
     expect(outside).toEqual([]);
 });
+
+/**
+ * In a window 960 pixels wide a settings row's text column is 186 pixels wide, which is less than a
+ * long task name takes on one line. On Media Tools the row of the speech model's program names Set
+ * Languages of Undetermined Audio Tracks, and the name was drawn over the control beside it.
+ */
+test("a long name in a settings row's text stays in its column at 960 pixels", async ({page}, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-light", "One width check, not four.");
+    await page.setViewportSize({width: 960, height: 900});
+    await preparePage(page, "/settings/tools", "light");
+    const outside = await page.evaluate(() => {
+        document.querySelectorAll("[data-hide-advanced]").forEach((element) => element.removeAttribute("data-hide-advanced"));
+        const names = [...document.querySelectorAll(".settings-row-key > .settings-row-desc .option-name")];
+        const past = names.filter((name) => name.getBoundingClientRect().right > name.closest(".settings-row-key").getBoundingClientRect().right + 1);
+
+        return {read: names.length, past: past.map((name) => name.textContent)};
+    });
+    expect(outside.read).toBeGreaterThan(0);
+    expect(outside.past).toEqual([]);
+});

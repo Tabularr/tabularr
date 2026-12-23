@@ -313,7 +313,8 @@ final class TaskDashboardRowPresenterTest extends TestCase
         yield 'a dry run, before it found a file to change' => [$canceled + ['options_json' => '{"dry_run":true}', 'result_evaluated' => 9], 'Canceled after going through 9 files, before it found any file that would be modified.'];
         yield 'a dry run, after it found four files to change' => [$canceled + ['options_json' => '{"dry_run":true}', 'result_evaluated' => 9, 'result_would_change' => 4], 'Canceled after going through 9 files, and it found 4 files that would be modified.'];
         yield 'a finder, before its first file' => [$canceled + $finder, 'Canceled before any file was checked.'];
-        yield 'a finder, after it checked files' => [$canceled + $finder + ['result_evaluated' => 118, 'result_failed' => 2, 'result_matched' => 7], 'Canceled after 120 files were checked.'];
+        yield 'a finder, after it checked files' => [$canceled + $finder + ['result_evaluated' => 118, 'result_failed' => 2, 'result_matched' => 7], 'Canceled after going through 120 files, and 118 files were checked.'];
+        yield 'a finder, after each file it went through failed' => [$canceled + $finder + ['result_failed' => 2], 'Canceled after going through 2 files, before any file was checked.'];
         yield 'a task that changes files, when each file it went through changed' => [$canceled + ['result_evaluated' => 3, 'result_changed' => 3], 'Canceled after 3 files were modified.'];
         yield 'a finder that skipped every file it went through' => [$canceled + $finder + ['result_skipped' => 12603], 'Canceled after going through 12,603 files, before any file was checked.'];
         yield 'a finder that skipped some of the files it went through' => [$canceled + $finder + ['result_evaluated' => 10, 'result_skipped' => 5], 'Canceled after going through 15 files, and 10 files were checked.'];

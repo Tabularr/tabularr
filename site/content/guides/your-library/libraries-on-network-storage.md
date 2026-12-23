@@ -177,7 +177,7 @@ Some drives exist only in the session that made them: RaiDrive, an rclone mount 
 | Runs while nobody is signed in | No | Yes |
 | Sees mapped drives and RaiDrive, rclone, or Google Drive | Yes | No |
 | Sees `\\server\share` | Yes | With an account that can open it |
-| Installs its own updates | Yes, after Windows asks you to allow the installer | Only as Local System or an administrator account. As Network Service, the default, it downloads them for you to run |
+| Installs its own updates | Yes, after Windows asks you to allow the installer | Yes, as Local System or an administrator account. As Network Service, the default, once a person signed in to Windows chooses *Install Update* in the menu of Tabularr's tray icon and allows the installer |
 
 Choose the service only for a computer that stays on with nobody signed in, with every library on a local disk or a `\\server\share` path.
 

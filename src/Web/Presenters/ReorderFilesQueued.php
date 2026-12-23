@@ -11,9 +11,11 @@ namespace App\Web\Presenters;
  */
 final readonly class ReorderFilesQueued
 {
+    /** @param SeriesRun|null $run The rename that was queued, which the series' card names until it ends. */
     public function __construct(
         public string $sentence,
         public bool $warns = false,
+        public ?SeriesRun $run = null,
     ) {}
 
     /** The tone the dialog says it in. */

@@ -1091,7 +1091,9 @@ class MediaServerOwedReadRepository
     }
 
     /**
-     * Moves clock rows whose read did not happen to `$retryAt`, without counting a read.
+     * Moves clock rows whose read did not happen to `$retryAt`, without counting a read, and marks
+     * them as unanswered until a later read answers, because a server that cannot be read holds back
+     * nothing of what a page says, see {@see \App\Library\Owed\RenamedFileReads}.
      *
      * @param list<OwedRead> $rows
      * @return Result<int> the rows moved
@@ -1105,7 +1107,7 @@ class MediaServerOwedReadRepository
         return $this->ledger->write(function (int $seq) use ($rows, $retryAt): Result {
             $moved = 0;
             foreach ($rows as $row) {
-                $result = $this->postpone($row['connection_id'], $row['media_file_id'], $row['reads'], $retryAt, $seq);
+                $result = $this->postpone($row['connection_id'], $row['media_file_id'], $row['reads'], $retryAt, $seq, unanswered: true);
                 if ($result->isFailure()) {
                     return $result;
                 }
@@ -1158,13 +1160,15 @@ class MediaServerOwedReadRepository
     }
 
     /** @return Result<int> */
-    private function postpone(int $connectionId, int $mediaFileId, int $reads, string $nextReadAt, int $seq): Result
+    private function postpone(int $connectionId, int $mediaFileId, int $reads, string $nextReadAt, int $seq, bool $unanswered = false): Result
     {
         return $this->sqliteStatementRunner->execute(
-            'UPDATE scan_owed_work_items
-                SET attempts = :reads, due_at = :next, written_seq = :seq
-              WHERE reason = :reason AND source = :cid AND subject_id = :fid',
+            "UPDATE scan_owed_work_items
+                SET attempts = :reads, due_at = :next, written_seq = :seq,
+                    detail = CASE WHEN :unanswered = 1 THEN json_set(detail, '$.unanswered', 1) ELSE json_remove(detail, '$.unanswered') END
+              WHERE reason = :reason AND source = :cid AND subject_id = :fid",
             [
+                ':unanswered' => [$unanswered ? 1 : 0, SQLITE3_INTEGER],
                 ':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
                 ':seq'   => [$seq, SQLITE3_INTEGER],
                 ':reads' => [$reads, SQLITE3_INTEGER],

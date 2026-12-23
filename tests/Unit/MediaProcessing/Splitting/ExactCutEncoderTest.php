@@ -79,7 +79,10 @@ final class ExactCutEncoderTest extends TestCase
 
         $arguments = ExactCutEncoder::arguments($stream, self::dolbyVision(8, 1), 55);
 
-        self::assertNull(ExactCutEncoder::refusal($stream, self::dolbyVision(8, 1)));
+        // Measured on every re-encoded frame over HDR10 (1), SDR (2), and HLG (4).
+        foreach ([1, 2, 4] as $compatibility) {
+            self::assertNull(ExactCutEncoder::refusal($stream, self::dolbyVision(8, $compatibility)));
+        }
         self::assertSame('1', $arguments[array_search('-dolbyvision', $arguments, true) + 1]);
         self::assertStringContainsString(':vbv-maxrate=40000:vbv-bufsize=40000', $arguments[array_search('-x265-params', $arguments, true) + 1]);
         self::assertNotContains('-dolbyvision', ExactCutEncoder::arguments($stream, [], 55));

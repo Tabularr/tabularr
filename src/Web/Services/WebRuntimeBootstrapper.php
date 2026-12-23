@@ -327,7 +327,7 @@ class WebRuntimeBootstrapper
         // The topbar health badge. It is injected as the service rather than a resolved
         // list for the same reason as the memory probe above, because the layout renders
         // once per request and asking the service then is what keeps the badge live. The
-        // expensive part, probing six tools across PATH, is cached inside ToolAvailability
+        // expensive part, probing every tool across PATH, is cached inside ToolAvailability
         // under the namespace a tool-path save bumps. The boot-error check is a file stat
         // that is not cached, because any process can append to that log at any time.
         $this->viewRenderer->setGlobal('systemHealth', $this->systemHealth);

@@ -16,6 +16,9 @@ enum OwedTrashSettlement: string
     /** A file held for a title that was never removed went back where it was. */
     case PutBack = 'put_back';
 
+    /** A copy of a subtitle track, kept for a change of its video that never happened, was deleted. */
+    case TakenBack = 'taken_back';
+
     /** Nothing reached the trash, so the record was taken back. */
     case NothingMoved = 'nothing_moved';
 

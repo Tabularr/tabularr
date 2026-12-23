@@ -209,6 +209,7 @@ use App\Tasks\Staging\WaitWhenUnsureSentence;
     ],
     toolsFor: [
         'A file it splits' => [ExternalTool::Ffmpeg, ExternalTool::Ffprobe],
+        'An MKV with a language that names a region or a track that is not enabled' => [ExternalTool::MkvPropEdit],
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
@@ -405,7 +406,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             return sprintf(self::EXACT_FAILED, NameMark::of(ExactCutsOption::LABEL));
         }
         // A cut on a keyframe whose part before it needs no frame past it re-encodes nothing and goes unsaid.
-        $each = [];
+        $each = $exact->openingSeconds() >= 0.05 ? [self::reencodedWords($exact->openingSeconds()) . ' at the start of the file'] : [];
         foreach ($exact->points as $position => $point) {
             $seconds = $exact->reencodedSeconds()[$position] ?? 0.0;
             if ($seconds >= 0.05) {

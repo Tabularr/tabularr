@@ -1051,6 +1051,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
             namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
             partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
             exactCutter: \Tests\Support\ExactCutterFactory::unread(),
+            trackProperties: \Tests\Support\TrackPropertiesFactory::none(),
         );
 
         $runOptions = new TaskRunOptions();

@@ -168,11 +168,18 @@ first row of the run's changes to the file's records when those rows stand for t
 | `failed_output` | `FixAudioDelay` | An output that failed the task's checks, with no `original_path` |
 | `rejected` | `StagedOutputDecisions` | A staged output the user rejected, with `original_path` set to the path it would have installed at |
 
-A MOV that `EmbeddedTrackRewriter` refuses for a language QuickTime's table lacks is left as it was,
-so `SubtitlesWorkflow` takes back the `extracted_subtitle`, `cleaned_subtitle`, and
-`converted_subtitle` copies that its pipeline kept of that file's tracks before the rewrite, the
-files through `TrashPathProvider::takeBackCopy()` and their records through
-`TaskRunFile::takeBackTrashFiles()`, and the Trash page lists none for a file the run did not change.
+The three copies a subtitle pipeline keeps of a video's tracks, `extracted_subtitle`,
+`cleaned_subtitle`, and `converted_subtitle`, say what a change of the video did, so they go when
+the change never came. `SubtitlesWorkflow` takes back the copies its pipeline kept, the files
+through `TrashPathProvider::takeBackCopy()` and their records through
+`TaskRunFile::takeBackTrackCopies()`, whenever the pipeline leaves the video as it was: a rewrite that
+fails, finds nothing to change, or refuses the file, an install that fails, a later track that
+fails, or a throw. A task that installs the video itself, as Clean Embedded Subtitles and Fix
+Embedded Subtitles do at Wait When Unsure, passes `finalize()` the number of copies the file had
+before the pipeline. The copies stay when the video was replaced or its new version waits in Staged
+Files, and so does a copy an earlier step kept, and the original of a video an install moved and could not put back.
+`OwedTrashRecordSettler` does the same for a run that was stopped, as "Owed records, written before
+the move" below says.
 
 `TrashCopyRole` names the roles. `TrashCopyRoleVocabulary` gives the label, the icon, and the
 explanation the task monitor and Settings, Trash show, and a role it lacks shows as Backup copy.
@@ -273,11 +280,22 @@ each row from the disk.
 | A ledger records the path | Nothing more, the row goes |
 | No file at the trash path | Nothing moved, the row goes |
 | A file held for a title Delete Title did not remove | Put back where it was, or recorded when something took its place |
+| A copy of a subtitle track whose video is still the one the run began with, and no new version of it waits in Staged Files | The copy is deleted with the empty folders it leaves, and the row goes |
 | A file moved aside for another to take its name, role `replaced`, while neither name holds a file | Put back where it was |
 | The source gone from a library that answers, while a live row sits there | The row is soft-deleted as `trashed` with the copy's path, as the run would have done |
 | The same, for a file of role `trashed_with` that names another file, such as a video's NFO file on a library that lists NFO files | The row is soft-deleted as `trashed` with no trash entry of its own, and a `task_trash_copies` row of role `trashed_with` names the other file, so that file's restore puts it back |
 | Anything else | A `task_trash_copies` row, with the role the variant marker named, else `trashed` when the source is gone or `unfinished` when it stayed |
 | The trash root or the library does not answer | The row waits for a later pass |
+
+A copy of an extracted subtitle track names in its row the video as it was before the change, its
+size, modified time, and number on the disk, through `TrashRecordHint::$videoBefore`. The settler
+compares the video at the anchor path with it. A run stopped inside its install left no video there
+and the original in the trash, whose own row comes after the copies' rows, so the settler puts the
+original back first and then deletes the copies. A video that is there and differs was changed, so
+its copies are recorded, and so are the copies of a video that is gone for another reason. A row an
+earlier version wrote names no video, and its copy is recorded too. Only `SubtitlesWorkflow` names
+the video, because Check Subtitle Languages keeps its copies to be read after a run that changes
+nothing.
 
 Nothing in this path deletes a file of a person. A stop, a time limit, a kill, a full disk, or a
 power cut at any point leaves every file in the trash recorded once the process that moved it is

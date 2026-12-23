@@ -48,4 +48,22 @@ final class JoinedPartsTest extends TestCase
             JoinedChapters::moved($xml, $joined->outputTime(...)),
         );
     }
+
+    /**
+     * The stretches kept count from the start of the video, as the marks do, and a chapter, a subtitle,
+     * and a part's start count from the start of the file, half a second earlier here. A stretch from the
+     * first picture on keeps the half second of sound before it, and one that ends with the file ends there.
+     */
+    public function testATimeOfTheFileIsHalfASecondAfterOneOfAVideoThatStartsAfterItsSound(): void
+    {
+        $whole = new JoinedParts('/tmp/a.mkv', [0.0, 600.5], 1200.0, []);
+        $fromTheStart = $whole->trimmedTo('/tmp/b.mkv', [[0.0, 590.0], [610.0, 1200.0]], 1180.0, videoStart: 0.5);
+        self::assertSame([[0.0, 590.5], [610.5, 1200.0]], $fromTheStart->keptInFile());
+        self::assertSame([[0.0, 590.0], [610.0, 1200.0]], $fromTheStart->kept);
+        self::assertSame(590.5, $fromTheStart->outputTime(600.5));
+
+        $later = $whole->trimmedTo('/tmp/b.mkv', [[20.0, 1200.0]], 1180.0, videoStart: 0.5);
+        self::assertSame(79.5, $later->outputTime(100.0));
+        self::assertSame(0.0, $later->outputTime(20.5));
+    }
 }

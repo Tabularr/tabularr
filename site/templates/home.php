@@ -287,7 +287,7 @@ $releases = $view->releases;
         <div class="group-head">
             <div class="kicker caps">New Subtitles</div>
             <h2>Every new subtitle read against its video when&nbsp;it&nbsp;arrives</h2>
-            <p>New Subtitles lists each subtitle that a scan, Bazarr, or a task adds to your library, and reads it against its video, so you know which ones need a look before anyone watches them.</p>
+            <p>New Subtitles lists each subtitle that a scan, Bazarr, or an upload adds to your library, and reads it against its video, so you know which ones need a look before anyone watches them.</p>
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('new-subtitles', 'New Subtitles with the nine new English subtitles of a season, each checked against the speech in its video, four of them with a green check, and alerts for one whose lines start 2.2 seconds late, one whose lines start 1.7 seconds early, one that reads as French, one that ends 44 seconds after its video, and one with advertisements and text errors') ?><h3>What asks for a look</h3><p>A green check says nothing needs a look. An alert names what Tabularr found, and pressing it opens the step of Edit Subtitles that fixes it:</p><ul class="feat-list feat-list-spaced"><li>Lines that start before or after the speech</li><li>Advertisements, such as a subtitle site's address</li><li>Text errors, such as characters that a wrong encoding broke</li><li>Text in another language than the subtitle's name says</li><li>A last line that ends long after the video does</li></ul></div>

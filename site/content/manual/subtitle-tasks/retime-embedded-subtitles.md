@@ -38,7 +38,7 @@ With the *Sync Method* *Against the Audio*, each track is lined up with the audi
 
 The task monitor's line says "Synced" and the change, with a row that counts the cues it moved. A track left as it was is listed under its reason, such as *Would lose every cue* or *No cue timing*. When no track of the video changed and the tracks were left for different reasons, the line counts both, such as "3 subtitles were left as they were, for 2 different reasons", and a row of tags for each reason names its tracks. It ends with "and some need a look" when the audio could not line up one of them.
 
-A synced track that {page:NewSubtitles} lists waits there until you mark it as checked, also when you synced it in *Edit Subtitles*, because a sync can be the first of several fixes a subtitle needs. A track you had already checked waits again with "A task changed the timing of this subtitle since you checked it."
+A synced track that {page:NewSubtitles} lists waits there until you mark it as checked, also when you synced it in *Edit Subtitles*, because a sync can be the first of several fixes a subtitle needs. A track you had already checked stays checked.
 
 ### Undo
 

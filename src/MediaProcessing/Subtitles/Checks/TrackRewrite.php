@@ -7,17 +7,14 @@ namespace App\MediaProcessing\Subtitles\Checks;
 /** What happened to one subtitle track the page holds when its video was replaced. */
 enum TrackRewrite: string
 {
-    /** The track is the same content in the new video, so its check carries over with it. */
+    /** The track is the same content in the new video, so it keeps its key and its state. */
     case Kept = 'kept';
 
     /**
-     * A task changed the track's timing, whether a task run or a sync in Edit Subtitles asked
-     * for it, so the track waits for a person to mark it as checked.
+     * Tabularr changed the track or its video, as a sync, a cut, a split, or a join does, so the
+     * track takes a new key, which has its alerts read again, and keeps its state.
      */
-    case TimingChanged = 'timing_changed';
-
-    /** The task cut, split, or joined the video, so a checked track waits again. */
-    case VideoCut = 'video_cut';
+    case Changed = 'changed';
 
     /** The video came from outside Tabularr, so a checked track waits again. */
     case VideoChanged = 'video_changed';
