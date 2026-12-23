@@ -153,7 +153,7 @@ final class ExactCutterTest extends TestCase
         // What mkvmerge measured over the whole file is not true of a part.
         self::assertSame([], array_values(array_intersect(['BPS=1', 'DURATION=1'], $argv)));
         // The part ends at the next cut on the output's own times, never on the input's.
-        self::assertSame(['-copypriorss', '0', '-tag:v', 'hvc1', '-t', '59.760000', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -9));
+        self::assertSame(['-copypriorss', '0', '-tag:v', 'hvc1', '-bsf:s', "setts=duration='min(DURATION\\,max(0\\,59.760000/TB-PTS))'", '-t', '59.760000', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -11));
         self::assertSame(1, count(array_keys($argv, '-t', true)));
     }
 
@@ -243,6 +243,33 @@ final class ExactCutterTest extends TestCase
         }
         self::assertSame([[$dir . '/part.mkv-tracks.mkv.tabularr-part', $dir . '/part.mkv-video.mkv.tabularr-part', 2, $part]], $this->merged);
         self::assertSame(['part.mkv.tabularr-part'], array_values(array_diff(scandir($dir) ?: [], ['.', '..'])));
+    }
+
+    /**
+     * A subtitle line is one packet that keeps its whole length past the part's end, and mkvmerge starts
+     * the next stretch only where that line ends, so each line is ended at the cut, on the part's own
+     * times. A part that runs to the end of the file, and one with no subtitle track, change no line.
+     */
+    public function testASubtitleLineThatRunsPastTheEndOfAPartEndsAtTheCut(): void
+    {
+        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.5, 0.0, [new ExactCutPoint(60.2, 62.4, 55, 60.2, 0, 57.6), new ExactCutPoint(120.0, 120.0, 0, 120.0, 0, 115.2)]);
+        $streams = [['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'subtitle'], ['index' => 2, 'codec_type' => 'subtitle']];
+        $ended = function (?int $from, ?int $to, string $extension, bool $hasLines = true) use ($plan, $streams): ?string {
+            $this->ran = [];
+            $part = $this->createTemporaryDirectory('exact-cutter') . '/part.' . $extension . '.tabularr-part';
+            self::assertTrue($this->cutter()->writePart('/media/Show.' . $extension, $plan, $from, $to, $hasLines ? $streams : [$streams[0]], $part, $this->files())->isSuccess());
+            $argv = $extension === 'mkv' ? $this->command('-tracks.mkv') : array_last($this->ran) ?? [];
+            $at = array_search('-bsf:s', $argv, true);
+
+            return $at === false ? null : $argv[$at + 1];
+        };
+        foreach (['mkv', 'mp4'] as $extension) {
+            // The first part starts with the file, whose video starts half a second in.
+            self::assertSame("setts=duration='min(DURATION\\,max(0\\,60.700000/TB-PTS))'", $ended(null, 0, $extension));
+            self::assertSame("setts=duration='min(DURATION\\,max(0\\,59.800000/TB-PTS))'", $ended(0, 1, $extension));
+            self::assertNull($ended(1, null, $extension));
+            self::assertNull($ended(0, 1, $extension, false));
+        }
     }
 
     /** An MP4, M4V, or MOV part is one command, because the caller's next copy reads it by its index, in the order of time. */

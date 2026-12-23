@@ -58,6 +58,8 @@ final class ExactCutPointTest extends TestCase
         $atBFrame = ExactCutPoint::at(60.2, self::closedGroups(52.8, 4));
         self::assertNotNull($atBFrame);
         self::assertSame(0, $atBFrame->tailFrames);
+        // The frame before the cut is the last one shown before it, which is not the last one decoded before it.
+        self::assertSame(60.16, $atBFrame->frameBefore);
         self::assertSame(60.2, $atBFrame->tailFrom);
 
         // A cut at 60.24 leaves the B-frame at 60.2 in part 1, and that frame is decoded after the

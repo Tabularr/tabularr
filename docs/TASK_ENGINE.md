@@ -2232,7 +2232,15 @@ sent as set. With Exact Cuts the frames from a cut to the next keyframe are re-e
 sought to a second before the keyframe they are decoded from, because FFmpeg's seek to the cut itself lands
 on the keyframe after it in an MPEG transport stream, TS and M2TS alike, and can in a fragmented MP4.
 FFmpeg names the time of the first and the last frame it re-encoded, and `ExactCutter` fails the exact cut
-when they are not the frames asked for, so the file is cut on keyframes and its row says so. A cut with no
+when they are not the frames asked for, so the file is cut on keyframes and its row says so. The other
+tracks are copied between the two cuts, and a subtitle line that runs past the end of its part or stretch is
+ended at the cut by FFmpeg's `setts` filter, because mkvmerge starts the next stretch of a trim only where
+the longest track of the one before it ends, and the last picture would stand still until then. A PGS line
+carries no length, so it stays on the screen until the next one of its track. After a trim's stretches are
+joined, `PartJoiner::playsOnAcrossMarks()` reads the pictures around each mark, and a picture that stands
+there over 0.15 seconds longer than in the joined file puts the trim on keyframes, with the reason in the
+row and the mark and the time in the log. The sound's last packet can hold the picture for almost its own
+length, measured as 0.03 seconds with AAC and 0.1 with the longest packets of Opus, 0.12 seconds. A cut with no
 keyframe within 15 seconds on one side puts the whole file on keyframes too, as `ExactCutPoint::inRead()`
 answers for the run. The dialog's read of the packets near a cut asks the same function about every place in
 it, through `TimelineKeyframes::places()`, and the answer's `exact_places` lets the callout say what the run

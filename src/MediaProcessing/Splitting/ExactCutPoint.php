@@ -36,6 +36,7 @@ final readonly class ExactCutPoint
      * @param bool $toTheEnd Whether no keyframe follows the frame at the cut before the file ends,
      *        so the part after it is re-encoded to the end and nothing of it is copied, and
      *        `$nextKeyframe` is where the file's last frame ends.
+     * @param float|null $frameBefore The time of the last frame before the cut, which ends the part before it, or null when it is not known.
      */
     public function __construct(
         public float $frame,
@@ -45,6 +46,7 @@ final readonly class ExactCutPoint
         public int $tailFrames,
         public float $keyframeBefore,
         public bool $toTheEnd = false,
+        public ?float $frameBefore = null,
     ) {}
 
     /**
@@ -95,8 +97,9 @@ final readonly class ExactCutPoint
         $count = static fn(float $from, float $to): int => count(array_filter($unique, static fn(string $time): bool => (float) $time >= $from - self::SAME_FRAME && (float) $time < $to - self::SAME_FRAME));
 
         $earlier = array_filter($keyframes, static fn(float $time): bool => $time < $tailFrom - self::SAME_FRAME);
+        $shownBefore = array_filter($times, static fn(float $time): bool => $time < $frame - self::SAME_FRAME);
 
-        return new self($frame, $next, $count($frame, $next), $tailFrom, $count($tailFrom, $frame), $earlier === [] ? $packets[$before[0]][0] : max($earlier), $toTheEnd);
+        return new self($frame, $next, $count($frame, $next), $tailFrom, $count($tailFrom, $frame), $earlier === [] ? $packets[$before[0]][0] : max($earlier), $toTheEnd, $shownBefore === [] ? null : max($shownBefore));
     }
 
     /**

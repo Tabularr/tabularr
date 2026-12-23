@@ -59,8 +59,25 @@ class PartJoiner
     /** The longest stretch of packets read at once for the next keyframe, in seconds, which bounds what FFprobe prints. */
     private const float KEYFRAME_WINDOW_MOST_SECONDS = 600.0;
 
+    /**
+     * The longest a trimmed file's picture may stand still where two stretches meet, past the time the
+     * file has it stand, in seconds. The sound of a stretch ends with its last whole packet, which can
+     * reach past the last picture by nearly its own length, and mkvmerge starts the next stretch there.
+     * The longest such packet, 0.12 seconds of Opus, held the picture for 0.1 seconds on a lab guest.
+     */
+    private const float LONGEST_HOLD_SECONDS = 0.15;
+
+    /** How far after the last picture of a stretch the next picture is looked for, in seconds. */
+    private const float HOLD_WINDOW_SECONDS = 10.0;
+
     /** What the row of a join says when Exact Cuts could not cut the stretches at their marks. */
     private const string EXACT_FAILED = '*Exact Cuts* could not re-encode the video, so each stretch starts and ends on the first keyframe at or after its mark. The log of this run says why.';
+
+    /** What the row says when the picture of the file Exact Cuts wrote stood still at a mark. */
+    private const string EXACT_HELD = '*Exact Cuts* left the picture standing still at a mark, so each stretch starts and ends on the first keyframe at or after its mark. The log of this run says for how long.';
+
+    /** What the row says when the file Exact Cuts wrote could not be checked, or is not as long as the stretches. */
+    private const string EXACT_UNSOUND = '*Exact Cuts* wrote a file that did not pass its check, so each stretch starts and ends on the first keyframe at or after its mark. The log of this run says why.';
 
     /** The chapter file beside the temp output, named after it, see {@see TempDirectoryNames::besideWaiting()}. */
     private const string CHAPTER_FILE_SUFFIX = '.chapters.xml';
@@ -422,6 +439,13 @@ class PartJoiner
             return Result::logicFailure(NameMark::fromStars(self::EXACT_FAILED));
         }
         ['temp' => $temp, 'landed' => $landed] = $written->getValue();
+        $playsOn = $this->playsOnAcrossMarks($temp, $plan, $landed);
+        if ($playsOn->isFailure()) {
+            $this->discard($temp);
+            $this->logger->warning($playsOn->getMessage(), LogCategory::forClass(self::class));
+
+            return Result::logicFailure(NameMark::fromStars($playsOn->isLogicFailure() ? self::EXACT_HELD : self::EXACT_UNSOUND));
+        }
         $output = $this->recordOf($temp);
         $duration = $output === null ? 0.0 : self::lengthOf($output);
         $expected = array_sum(array_map(static fn(array $stretch): float => $stretch[1] - $stretch[0], $landed));
@@ -433,7 +457,7 @@ class PartJoiner
                 DurationFormatter::position($expected),
             ), LogCategory::forClass(self::class));
 
-            return Result::logicFailure(NameMark::fromStars(self::EXACT_FAILED));
+            return Result::logicFailure(NameMark::fromStars(self::EXACT_UNSOUND));
         }
         // A mark that starts a stretch kept re-encodes the seconds after it, and one that ends a stretch
         // kept the frames before it that need a frame past it. A mark that re-encoded nothing goes unsaid.
@@ -526,6 +550,48 @@ class PartJoiner
         $this->trackProperties->restore($joined->tempPath, $temp);
 
         return Result::successWithArray(['temp' => $temp, 'landed' => $landed]);
+    }
+
+    /**
+     * Whether the picture of the trimmed file at `$path` plays on from each stretch kept to the next,
+     * which the length of the file does not tell, because a picture that stands still for a second
+     * adds no more to it than the sound past the last picture may.
+     *
+     * The packets of the video near each place two stretches meet are read. The last picture of the
+     * stretch stands as far after the stretch's first as in the joined file, and the picture after
+     * it is due once it was shown for as long as there. Each stretch is timed from its own first
+     * picture as it was found, so the sound past one mark is not counted at the next.
+     *
+     * @param list<array{float, float}> $landed Each stretch kept, a start and an end in seconds from the start of the joined file's video.
+     * @return Result<null>
+     */
+    private function playsOnAcrossMarks(string $path, ExactCutPlan $plan, array $landed): Result
+    {
+        $first = 0.0;
+        foreach (array_slice($landed, 0, -1) as [$from, $to]) {
+            $mark = DurationFormatter::cutTenths($to);
+            $before = array_find($plan->points, static fn(ExactCutPoint $point): bool => abs($point->frame - $to) <= ExactCutPoint::SAME_FRAME)?->frameBefore;
+            $last = $first + ($before ?? $to) - $from;
+            $read = $before === null ? null : $this->ffprobe->videoPackets($path, $last - 1.0, $last + self::HOLD_WINDOW_SECONDS)->log($this->resultHandler, __METHOD__);
+            if ($before === null || $read === null || $read->isFailure()) {
+                return Result::commandFailure(sprintf(NameMark::fromStars('*Exact Cuts* could not read the pictures of the trimmed file at the mark at %s, so the stretches are cut on keyframes.'), $mark));
+            }
+            // Both files hold a time to the thousandth, so the last picture can stand a thousandth or two off.
+            $after = array_filter(array_column($read->getValue()['packets'], 0), static fn(float $time): bool => $time > $last + 0.002);
+            $next = $after === [] ? $last + self::HOLD_WINDOW_SECONDS : min($after);
+            $held = $next - $last - ($to - $before);
+            if ($held > self::LONGEST_HOLD_SECONDS) {
+                return Result::logicFailure(sprintf(
+                    NameMark::fromStars('*Exact Cuts* wrote a trimmed file whose picture stands still for %s%s at the mark at %s, so the stretches are cut on keyframes.'),
+                    $after === [] ? 'at least ' : '',
+                    DurationFormatter::preciseSeconds($held),
+                    $mark,
+                ));
+            }
+            $first = $next;
+        }
+
+        return Result::success('', LogLevel::Debug);
     }
 
     /** Seconds re-encoded at a mark in words, to the tenth, such as "1.2 seconds" or "1 second". */
