@@ -12,6 +12,7 @@ use App\Library\ValueObjects\LostRootReason;
 use App\Library\ValueObjects\MovedEpisodes;
 use App\Library\ValueObjects\TitleMetadata;
 use App\Library\ValueObjects\UnreachableDirectory;
+use App\MediaInfo\Services\StatisticsWriterRun;
 
 /**
  * The mutable pipeline accumulator for LibraryScanner::scan().
@@ -154,6 +155,8 @@ final class ScanState
     /** @var array<string, bool> The folders of move sources this scan asked about, by whether their storage answers. */
     private array $moveSourceStorage = [];
 
+    private readonly StatisticsWriterRun $statisticsWriterRun;
+
     /**
      * @param array<string, int> $initialMissingPathMap
      * @param ?string $scanStartedAt When the scan started, or now when it starts with this state.
@@ -161,8 +164,15 @@ final class ScanState
     public function __construct(array $initialMissingPathMap = [], ?string $scanStartedAt = null)
     {
         $this->stats = new ScanStats();
+        $this->statisticsWriterRun = new StatisticsWriterRun();
         $this->missingPathMap = $initialMissingPathMap;
         $this->scanStartedAt = $scanStartedAt ?? DbClock::now();
+    }
+
+    /** The reads of the writers of statistics tags of the scan, which every MediaInfo pass of it shares. */
+    public function statisticsWriterRun(): StatisticsWriterRun
+    {
+        return $this->statisticsWriterRun;
     }
 
     /** When the scan this state belongs to started, in the database's clock. */
