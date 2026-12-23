@@ -116,6 +116,7 @@ final class MatroskaHeaderKeeperTest extends TestCase
 
             return Result::commandFailure('Applying track properties failed: Command timed out')->withCause($stopped);
         });
+        self::assertTrue($result->isFailure());
         $row = MatroskaHeaderKeeper::failureOf('Could not write the track titles', $result);
 
         self::assertStringStartsWith('The edit failed and left this file damaged, because what it held before could not be put back: ', $row->getMessage());
@@ -136,6 +137,7 @@ final class MatroskaHeaderKeeperTest extends TestCase
             return Result::commandFailure('mkvpropedit exited with code 2');
         });
 
+        self::assertTrue($result->isFailure());
         self::assertSame('The edit failed, and the file was put back as it was before it, except for 636 bytes that the edit added at its end and that could not be cut off.', $result->getMessage());
         self::assertNull($result->getFailureReason());
     }
