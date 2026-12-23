@@ -15,6 +15,7 @@ use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Libraries\LibraryPathCache;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Owed\RenamedFileReads;
 use App\Library\Rename\OwedNameTradeRepository;
 use App\Library\Rename\ShortenedFileNameRepository;
@@ -24,6 +25,7 @@ use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\State\TitleTagSendStatus;
 use App\Library\TitleTags\State\TitleTagSource;
 use App\MediaManager\FileRecords\OwedFileRecordRepository;
+use App\MediaProcessing\Subtitles\Checks\OwedTrackListingRepository;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileStore;
@@ -169,6 +171,27 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $ledger = $this->naming($plans, 'scan_owed_work_items');
         self::assertMatchesRegularExpression('/SEARCH \w+ USING (COVERING )?INDEX \w+ \(reason=\?\)/', $ledger);
         self::assertDoesNotMatchRegularExpression('/SCAN scan_owed_work_items(?! USING)( |$)/', $ledger);
+    }
+
+    /**
+     * Taking the owed listings of subtitle tracks of some videos seeks the ledger by its reason and
+     * those videos, and finds which of them are live by their IDs, so it reads neither the rest of the
+     * owed work nor the library's files.
+     */
+    public function testTheOwedTrackListingsOfSomeVideosSeekTheirRowsAndFiles(): void
+    {
+        $db = $this->appDb();
+        self::assertTrue($db->exec("INSERT INTO scan_owed_work_items (reason, subject_id, written_at, written_seq) VALUES ('" . OwedWorkLedger::TRACK_LISTING . "', 1, '2026-12-22 10:00:00', 1)"));
+        $owed = $this->service(OwedTrackListingRepository::class);
+        [$taken, $texts] = $db->recordingStatements(static fn(): bool => $owed->take([1, 2])->isSuccess());
+        self::assertTrue($taken);
+
+        $deletes = array_values(array_filter($texts, static fn(string $sql): bool => str_starts_with(ltrim($sql), 'DELETE FROM scan_owed_work_items')));
+        self::assertCount(1, $deletes);
+        self::assertMatchesRegularExpression('/SEARCH scan_owed_work_items USING (COVERING )?INDEX \w+ \(reason=\? AND subject_id=\?\)/', $this->explainWrite($db, $deletes[0]));
+        $reads = array_values(array_filter($texts, static fn(string $sql): bool => preg_match('/^\s*SELECT\b.*\bFROM media_files\b/s', $sql) === 1));
+        self::assertCount(1, $reads);
+        self::assertMatchesRegularExpression('/SEARCH media_files USING INTEGER PRIMARY KEY/', $this->explain($db, $reads[0]));
     }
 
     /**
