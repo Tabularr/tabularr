@@ -239,6 +239,46 @@ final class FlatSortPlanOrderingTest extends TestCase
         }
     }
 
+    /**
+     * The key a file with no source row sorts by is asked for each page, and it reads no row of any
+     * table, whatever the sort. The plan does not show it, because SQLite names a table it never
+     * opens, so every row read passes through a view that counts it.
+     */
+    public function testTheKeyOfAFileWithNoSourceRowReadsNoRow(): void
+    {
+        $this->seedLibrary();
+        $read = 0;
+        $this->db->createFunction('row_read', static function () use (&$read): int {
+            $read++;
+            return 1;
+        }, 0);
+        $tables = ['media_titles', 'media_title_people', 'media_volumes', 'media_entries', 'media_entry_items', 'media_items', 'media_files', 'mediaserver_titles', 'mediaserver_volumes', 'mediaserver_entries'];
+        $plans = [];
+        foreach (['plex_entry.title', 'jellyfin_volume.title', 'title.release_date', 'calc_title.people_count', 'calc_title.file_count', 'calc_entry.file_count'] as $sort) {
+            $plan = FlatSortPlanBuilder::buildFlatSortPlan(FlatSortPlanBuilderTest::state($sort, 'asc'));
+            self::assertNotNull($plan, $sort);
+            $plans[$sort] = $plan->noSourceSql;
+        }
+        $keys = [];
+        try {
+            foreach ($tables as $table) {
+                self::assertTrue($this->db->exec("CREATE TEMP VIEW $table AS SELECT * FROM main.$table WHERE row_read()"), $this->db->lastErrorMsg());
+            }
+            self::assertGreaterThan(0, Cast::toInt($this->db->querySingle('SELECT COUNT(*) FROM media_titles')));
+            self::assertGreaterThan(0, $read, 'A read of a table is counted.');
+            foreach ($plans as $sort => $sql) {
+                $read = 0;
+                $keys[$sort] = $this->db->querySingle($sql);
+                self::assertSame(0, $read, $sort . ' reads no row');
+            }
+        } finally {
+            foreach ($tables as $table) {
+                $this->db->exec("DROP VIEW IF EXISTS temp.$table");
+            }
+        }
+        self::assertSame(['plex_entry.title' => null, 'jellyfin_volume.title' => null, 'title.release_date' => null, 'calc_title.people_count' => 0, 'calc_title.file_count' => 0, 'calc_entry.file_count' => 0], $keys);
+    }
+
     /** A list of the whole table holds the order of the ordinary sort, for the keys no source plan serves. */
     public function testAListOrdersRowsByEveryOtherKey(): void
     {

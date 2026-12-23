@@ -63,19 +63,14 @@ final class FlatSortPlanBuilder
             'duration' => $quotedKey,
             default => MediaTableOrdering::buildDynamicSortExpression($state),
         };
-        // The source's own table and alias lead every FROM, so joining it on nothing gives the one
-        // row of NULLs the ordinary sort reads for a file that has no source row. Every other join
-        // joins on nothing too, which reads the same NULLs, because a calculated column's join
-        // would otherwise count the whole library to join none of it.
-        $nothing = preg_match('/\A[a-z_]+ [a-z_]+/', $from, $base) === 1
-            ? '(SELECT 1 AS one) no_source LEFT JOIN ' . $base[0] . ' ON 0'
-                . preg_replace('/ ON (?!0 )/', ' ON 0 AND ', substr($from, strlen($base[0])))
-            : null;
-
+        // An aggregate over no rows answers one row of NULLs, which is what the ordinary sort reads for
+        // a file that has no source row, and SQLite opens no table for a WHERE that is never true. A
+        // LEFT JOIN ON 0 answers the same row and reads its whole table first, such as the 1,700,000
+        // episode rows the media servers give a large library, for each page sorted by one of their fields.
         return new FlatSortPlan(
             'SELECT source_id, ' . $sortExpression . ' AS k FROM (SELECT '
             . $sourceId . ' AS source_id, ' . $projection[0] . ' FROM ' . $from . $where . ') sort_source',
-            $nothing === null ? 'SELECT NULL AS k' : 'SELECT ' . $sortExpression . ' AS k FROM (SELECT ' . $projection[0] . ' FROM ' . $nothing . ') sort_source',
+            'SELECT ' . $sortExpression . ' AS k FROM (SELECT ' . $projection[0] . ', COUNT(*) AS files FROM ' . $from . ' WHERE 0) sort_source',
             $grain,
             !in_array($state->sort, ['title', 'duration'], true),
             $grain !== 'file',
