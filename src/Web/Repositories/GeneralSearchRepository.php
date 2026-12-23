@@ -19,6 +19,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\RowCast;
+use App\Library\Identity\MediaItemKind;
 use App\Web\Config\GeneralSearchTypeCatalog;
 use App\Web\Models\GeneralSearchResult;
 use App\Web\Query\CloseSearchMatch;
@@ -400,9 +401,11 @@ class GeneralSearchRepository
     /**
      * The first live file behind each entry, keyed by `media_entries.id`.
      *
-     * "First" is the entry's own ordering (`media_entry_items.position`), so a
-     * multi-part episode opens on part 1 rather than on whichever row SQLite returned
-     * first. Null means the lookup failed and callers must not conclude anything.
+     * "First" is a video or audio file before a side file, then the lowest part, so an episode
+     * opens on its video rather than on a subtitle that is older than it, and an episode in two
+     * parts opens on part 1. A file that holds the episode alone comes before one that holds it
+     * after another. A side file that names no video is no episode on the disk, so an entry with
+     * nothing else has no file. Null means the lookup failed and callers must not conclude anything.
      *
      * @param non-empty-list<int> $entryIds
      * @return array<int, array{id: int, path: string}>|null
@@ -411,15 +414,17 @@ class GeneralSearchRepository
     {
         $in = SqlBoundValues::of($entryIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
+        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $fetch = $this->statementRunner->fetchAll(
             'SELECT mei.media_entry_id AS media_entry_id,
                     mf.id AS file_id,
                     mf.file_path AS file_path
                FROM media_entry_items mei
+               JOIN media_items mi ON mi.id = mei.media_item_id AND ' . MediaItemKind::holdsItsEntriesSql('mi') . '
                JOIN media_files mf ON mf.media_item_id = mei.media_item_id
               WHERE mei.media_entry_id IN (' . $in->sql . ')
                 AND mf.deleted_at IS NULL
-              ORDER BY mei.media_entry_id, mei.position, mf.id',
+              ORDER BY mei.media_entry_id, mi.kind = \'' . MediaItemKind::COMPANION . '\', mi.part_number, mei.position, mf.id',
             $in->bindings,
             'fetchEntryFiles',
             LogCategory::forClass(self::class),

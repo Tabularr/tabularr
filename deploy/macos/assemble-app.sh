@@ -23,8 +23,11 @@
 # deploy/macos/dmg-window.DS_Store as its folder's .DS_Store, as build-app.sh's image does.
 # hdiutil runs on macOS alone, so a Fedora container, pinned by digest, makes an HFS+ volume with
 # mkfs.hfsplus, fills it with Mozilla's libdmg-hfsplus at a pinned commit, which keeps each file's
-# mode, and writes the compressed image, as Mozilla makes Firefox's. It needs Podman, as
-# deploy/linux/build-frankenphp.sh does. The last line on stdout is `DMG=<path>`.
+# mode, and writes the compressed image, as Mozilla makes Firefox's. The image is packed with zlib,
+# as hdiutil packs build-app.sh's, because tools/prepare-release.php reads the app's build out of
+# the image and PHP unpacks zlib without a further extension, where the tool's own choice is bzip2.
+# It needs Podman, as deploy/linux/build-frankenphp.sh does. The last line on stdout is
+# `DMG=<path>`.
 
 set -euo pipefail
 
@@ -192,7 +195,7 @@ mkfs.hfsplus -v Tabularr /tmp/volume.hfs >/dev/null
 /tmp/libdmg/build/hfs/hfsplus /tmp/volume.hfs addall /tmp/image --symlinks clone_link --special-modes no >/dev/null
 /tmp/libdmg/build/hfs/hfsplus /tmp/volume.hfs symlink /Applications /Applications
 /tmp/libdmg/build/hfs/hfsplus /tmp/volume.hfs ls /
-/tmp/libdmg/build/dmg/dmg build /tmp/volume.hfs /work/Tabularr.dmg >/dev/null'
+/tmp/libdmg/build/dmg/dmg --compression zlib build /tmp/volume.hfs /work/Tabularr.dmg >/dev/null'
 
 make_image() {
     local name version image dmg
