@@ -50,10 +50,14 @@ from:
   backslashes of a file's `relativePath` when `ServarrContext::usesWindowsPaths()` says that Sonarr
   or Radarr runs on Windows, and `SeriesTextRepository::seriesOfFile()` turns those of the file a
   Plex server names when the path holds no slash, which a path from Linux or macOS always does.
+- The name in a whole path of another program, such as the path a media server gives a file, is
+  `serviceBaseName()`, which reads the path by its own start on every host.
 - A URL Base is part of a web address, so `ConfigNormalizer::normalizeBaseUrlPath()` reads a
   backslash in it as a slash on every host.
 - The browser asks `holdsASeparator()` of `app/rename-edits` about a typed name, which reads the
-  host from `data-server-windows` and so answers as the server does.
+  host from `data-server-windows` and so answers as the server does. `pathBaseName()` and
+  `pathSegments()` of `app/client-paths` split a path as `toUnix()` does on that host, and every
+  name the browser cuts out of a path goes through them.
 
 - `MediaFileLifecycleRepository::insertMediaFile()` and `replaceProcessedFile()` are the only
   statements that put a path into `media_files.file_path`, and both normalize it. A rename

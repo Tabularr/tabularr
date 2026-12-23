@@ -29,7 +29,7 @@ use App\Core\Utils\RowCast;
 class ConnectionDataClearRepository
 {
     /** The properties a clear resets. A deleted connection loses every property. */
-    private const array CLEARED_PROPERTIES = ['change_feed_through', ConnectionProperty::ServerChangedFrom->value];
+    private const array CLEARED_PROPERTIES = ['change_feed_through', 'change_feed_asked', ConnectionProperty::ServerChangedFrom->value];
 
     private readonly SqliteStatementRunner $runner;
     private readonly SqliteTransactionRunner $transactions;

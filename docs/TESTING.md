@@ -38,7 +38,7 @@ with Infection.
 |---|---|---|
 | PHPUnit unit | `vendor/bin/phpunit --testsuite unit` | `tests/Unit/`, mirroring `src/`, one class per file. |
 | PHPUnit integration | `vendor/bin/phpunit --testsuite integration` | `tests/Integration/`: real SQLite, real clients over recorded contracts, the DI container. |
-| Query-plan gate | `composer test:plan-gate` | The integration suite with `QueryPlanGateExtension` armed. It fails a statement whose plan uses only a part of a hot table's key or builds an index as it runs, and counts the statements that read a hot table whole without failing them. Each test file can run in a process of its own, side by side. |
+| Query-plan gate | `composer test:plan-gate` | The integration suite with `QueryPlanGateExtension` armed. It fails a statement whose plan uses only a part of a hot table's key or builds an index as it runs, and counts the statements that read a hot table whole without failing them. Each test file can run in a process of its own, side by side. It is a step of a release and never of a landing, see "What the query-plan gate does not see". |
 | Vitest | `npm test` | `tests/js/`, mirroring `web/assets/js/app/` on jsdom, plus the ESLint rule fixtures. |
 | Visual | `npm run test:visual` | Playwright screenshots and structural checks of the app's surfaces, described under "The visual suite". |
 | Mutation | `composer mutate` | Infection over the files a branch changed, described in [MUTATION_TESTING.md](MUTATION_TESTING.md). |
@@ -50,6 +50,15 @@ the rules.
 `phpunit.xml.dist` fails a run on a PHPUnit notice or deprecation, so a `createMock()` that
 should be a `createStub()` fails the build. It also fails a run on any PHP warning or notice,
 one a test file raises included, so a fixture write that does not land fails at the write.
+
+## What the query-plan gate does not see
+
+`composer test:plan-gate` judges the statements the integration suite runs. A statement that only a
+unit test runs, or that no test runs, is never judged there, and a unit test that opens a plain SQLite
+connection has no `QueryPlanAuditor` at all. The app audits its own statements as it runs, so a server
+with a real library logs what the gate missed: between 2026-12-17 and 2026-12-22 one logged a blocking
+notice 201 times for a statement that only unit tests ran. Before each release its logs are therefore
+read beside the gate, as [VERSIONING.md "Release procedure"](VERSIONING.md#release-procedure) says.
 
 ## The checks on a pull request
 

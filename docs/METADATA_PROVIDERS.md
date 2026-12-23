@@ -366,9 +366,17 @@ titles in the reference library on 2026-11-17.
   about them. The series each chunk of `METADATA_PROVIDER_TITLE_CHUNK`, 300, asks found are fetched
   before the next chunk is asked, and the titles the day lists named and the movies are fetched
   before the first ask, because a pass that ends while it asks, at a Stop, a rate limit, or a time
-  limit, keeps only what it wrote. Such a pass leaves the days unread, and the next refresh asks
-  from the first window again about every series but the ones fetched since the days ended. The
-  answer that a series did not change is not kept, so those series are asked again. A title's list counts its end
+  limit, keeps only what it wrote. The series are asked in the order of their title IDs, each chunk
+  over all its windows before the next, and the last one asked is kept on the connection in the
+  property `change_feed_asked`, with the day it was asked through and the series that answered they
+  changed and still wait for their fetch (`ChangeFeedAsks`). The next refresh fetches those first,
+  asks the series after the last one about every day, and then asks the series before it about the
+  days that came since. A series whose windows were not all asked, or whose answer failed as the pass
+  ended, is asked again, and asks past a day whose list failed count only through the day before it.
+  Once the last series was asked, the feed's mark moves past the days asked, also when the pass ends
+  later. With 1,200 series of which 60 changed, two refreshes that ended early and a whole one asked
+  604, 303, and 299 times, where they asked 604, 874, and 1,168 times when each began at the first
+  series again (measured with a stand-in provider on 2026-12-23). A title's list counts its end
   date out, unlike a day's list, so a window is asked to the day after its last day: on 2026-12-22
   four movies TMDB's list of 2026-12-21 named answered no change with that day as both ends, and
   their changes of that day from 2026-12-21 to 2026-12-22. TMDB takes 14 days, end counted out, and
@@ -388,8 +396,10 @@ titles in the reference library on 2026-11-17.
   reads a day's list, the line that says the run checks titles, and the line that says it fetches
   them are each written at once through `LineChange::before()`, because the work after each
   reports nothing until its first chunk ends.
-- Only a refresh that finishes marks the feed, at its start or at the first day it could not
-  read. A forced pass over every library that runs to its end marks it too, and one its scan
+- A refresh that finishes marks the feed, at its start or at the first day it could not
+  read, and one that ends early marks only the days about which it asked every series. After a gap
+  longer than the window it fetches the titles fetched before the window ahead of its first ask, so
+  the mark leaves none of them behind. A forced pass over every library that runs to its end marks it too, and one its scan
   stops does not. A plain scan and Scan & Update never do, because they fetch only what is
   missing. Deep Scan & Update fetches every title but never marks the feed either, because its
   recheck leaves every fetch time and the feed's mark as they were, as

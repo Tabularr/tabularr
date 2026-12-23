@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\NameMark;
+use App\Core\Utils\PathNormalizer;
 
 /**
  * A failure that {@see FileTransfer} or {@see \App\Core\Utils\DirectoryMaker} wrote, in the plain
@@ -323,11 +325,11 @@ final class FileSystemFailureWords
         return null;
     }
 
-    /** The folder that holds a path, in the path's own separators. */
+    /** The folder that holds a whole path, in the path's own separators, where a backslash in a name of Linux or macOS separates nothing. */
     private static function parent(string $path): string
     {
         $path = rtrim($path, '/\\');
-        $cut = max((int) strrpos($path, '/'), (int) strrpos($path, '\\'));
+        $cut = (int) strrpos(PathNormalizer::toUnix($path, HostPlatform::Linux), '/');
 
         return $cut > 0 ? substr($path, 0, $cut) : $path;
     }
