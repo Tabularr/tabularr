@@ -18,15 +18,17 @@ use App\Streaming\MatroskaSegment;
 use App\Streaming\MediaFileWindow;
 
 /**
- * What an exact part shows of the subtitle lines its cuts go through, as Matroska clusters that
- * {@see MatroskaVideoMerge} puts among the part's own.
+ * What a part shows of the subtitle lines its cuts go through, as Matroska clusters that
+ * {@see MatroskaVideoMerge} puts among an exact part's own, or as a file of all the lines of a part cut on
+ * keyframes, which {@see KeyframePartLines} puts in the place of the part's subtitle tracks.
  *
  * FFmpeg copies a subtitle line as one packet and leaves out a packet that starts before the cut, so
  * a line that runs into the part showed nothing in it. Such a line starts at the cut here, for as long
  * as it had left. A PGS picture carries no length and leaves the screen with the next packet of its
  * track, so one that is on the screen at the cut that starts the part is shown from its first moment,
  * and one on the screen at the cut that ends it is followed there by an empty picture, because the
- * packet that would clear it is not in the part.
+ * packet that would clear it is not in the part. The pages of a DVB subtitle are drawn and cleared so too,
+ * as {@see DvbPagesAtCuts} says.
  *
  * The lines are read from a Matroska file {@see ExactCutter} writes with the copy of the video, which
  * reads the whole file in any case. Its times count from the start of the source's file, and each is
@@ -43,6 +45,12 @@ class SubtitleLinesAtCuts
 
     /** FFmpeg's name of a VobSub track, whose pictures hold the time they are cleared at themselves. */
     public const string VOBSUB = 'dvd_subtitle';
+
+    /** FFmpeg's name of a DVB subtitle track, whose pages are drawn from the packets before them. */
+    public const string DVB = 'dvb_subtitle';
+
+    /** The tracks that name no length, so what they show at the end of a part is cleared there. */
+    public const array WITHOUT_LENGTH = [self::PGS, self::DVB];
 
     private const int PGS_COMPOSITION = 0x16;
 
@@ -91,6 +99,132 @@ class SubtitleLinesAtCuts
         }
 
         return Result::successWithArray($clusters, '', LogLevel::Debug);
+    }
+
+    /**
+     * The options that write the subtitle tracks `$tracks` of FFmpeg's first input to `$output`, a file {@see clusters()} reads,
+     * each up to its `until`, in seconds in the input's times, or whole for null. `$start` is the time the
+     * lines are counted from.
+     *
+     * @param list<array{index: int, until: float|null}> $tracks
+     * @return list<string>
+     */
+    public static function fileOptions(array $tracks, float $start, string $output): array
+    {
+        $options = [];
+        foreach ($tracks as $track) {
+            array_push($options, '-map', '0:' . $track['index']);
+        }
+        array_push($options, '-c', 'copy');
+        $finer = sprintf("max(0\,PTS%+.6F/TB)*%d", -$start, self::FINER);
+        foreach ($tracks as $position => $track) {
+            $drop = $track['until'] === null ? '' : sprintf("noise=drop='gt(pts*tb\,%.6F)',", $track['until']);
+            array_push($options, '-bsf:s:' . $position, $drop . sprintf("setts=pts='%1\$s':dts='%1\$s':duration=DURATION*%2\$d", $finer, self::FINER));
+        }
+
+        return [...$options, '-map_chapters', '-1', '-avoid_negative_ts', 'disabled', $output];
+    }
+
+    /**
+     * The filters that start a line of an MP4 that is shown at the start of a part there, and end one that
+     * runs past `$end`, the length of the part in seconds, or null for a part that ends with the file. A
+     * line that is over before the part starts is left out.
+     */
+    public static function mp4TextFilter(?string $end): string
+    {
+        $until = $end === null ? 'PTS+DURATION' : sprintf('min(PTS+DURATION\,%s/TB)', $end);
+
+        return sprintf("noise=drop='lt(pts\,0)*lte(pts+duration\,0)',setts=pts='max(0\,PTS)':dts='max(0\,PTS)':duration='max(0\,%s-max(0\,PTS))'", $until);
+    }
+
+    /**
+     * Whether a line or a picture is shown across either cut of a part.
+     *
+     * @param string $path As {@see clusters()} takes it.
+     * @param list<array{number: int, codec: string, from: float|null}> $tracks As {@see clusters()} takes them.
+     * @return Result<bool>
+     */
+    public function isCrossed(string $path, array $tracks, float $start, ?float $end): Result
+    {
+        $atCuts = $this->clusters($path, $tracks, $start, $end);
+        if ($atCuts->isFailure() || $atCuts->getValue() !== [] || $end === null) {
+            return $atCuts->isFailure() ? $atCuts : Result::successWithBool($atCuts->getValue() !== [], '', LogLevel::Debug);
+        }
+        $isCrossed = false;
+        $read = $this->eachPacket($path, static function (int $number, array $packet) use ($tracks, $end, &$isCrossed): void {
+            $track = $tracks[$number - 1] ?? null;
+            if ($track !== null && self::isIn($packet, $track, $end) && $packet['at'] + self::shownFor($packet, $track['codec']) > $end + 0.001) {
+                $isCrossed = true;
+            }
+        });
+
+        return $read->isFailure() ? $read : Result::successWithBool($isCrossed, '', LogLevel::Debug);
+    }
+
+    /**
+     * Gives `$write` the clusters of every line a part shows, one after the other: the lines at the cut that
+     * starts it, those within it, and the empty pictures at the cut that ends it, in the part's own
+     * times. A line that runs past the end is ended there. Each packet is read and let go.
+     *
+     * @param string $path As {@see clusters()} takes it.
+     * @param list<array{number: int, codec: string, from: float|null}> $tracks As {@see clusters()} takes them.
+     * @param \Closure(string): void $write
+     * @return Result<null>
+     */
+    public function eachCluster(string $path, array $tracks, float $start, ?float $end, \Closure $write): Result
+    {
+        $atCuts = $this->clusters($path, $tracks, $start, $end);
+        if ($atCuts->isFailure()) {
+            return $atCuts;
+        }
+        foreach ($atCuts->getValue() as $cluster) {
+            if ($cluster['time'] === 0) {
+                $write($cluster['bytes']);
+            }
+        }
+        $read = $this->eachPacket($path, static function (int $number, array $packet) use ($tracks, $start, $end, $write): void {
+            $track = $tracks[$number - 1] ?? null;
+            if ($track === null || !self::isIn($packet, $track, $end)) {
+                return;
+            }
+            $left = $packet['length'] === null || $packet['length'] <= 0.0 ? null : $packet['length'];
+            $left = $left === null || $end === null ? $left : min($left, $end - $packet['at']);
+            $write(self::cluster(max(0, (int) round(($packet['at'] - $start) * 1000)), self::block($track['number'], $packet['data'], $left, $packet['besides']))['bytes']);
+        });
+        if ($read->isFailure()) {
+            return $read;
+        }
+        foreach ($atCuts->getValue() as $cluster) {
+            if ($cluster['time'] > 0) {
+                $write($cluster['bytes']);
+            }
+        }
+
+        return Result::success('', LogLevel::Debug);
+    }
+
+    /**
+     * Whether a packet starts within the part.
+     *
+     * @param array{at: float, ...} $packet
+     * @param array{from: float|null, ...} $track
+     */
+    private static function isIn(array $packet, array $track, ?float $end): bool
+    {
+        return ($track['from'] === null || !self::isBefore($packet, $track['from'])) && ($end === null || self::isBefore($packet, $end));
+    }
+
+    /**
+     * How long a line is shown, in seconds, or 0 for a picture that names no length. The length of a VobSub
+     * picture in an MP4 runs to the next one, whenever the picture itself says that it is cleared.
+     *
+     * @param array{length: float|null, data: string, ...} $packet
+     */
+    private static function shownFor(array $packet, string $codec): float
+    {
+        $own = $codec === self::VOBSUB ? VobSubCutter::shownFor($packet['data']) : null;
+
+        return min($packet['length'] ?? 0.0, $own === null ? INF : $own / 1000);
     }
 
     /**
@@ -146,8 +280,8 @@ class SubtitleLinesAtCuts
 
     /**
      * What each track shows at the cuts: the lines on the screen at the cut that starts the part, each with
-     * what is left of it in seconds and what it was in the source, and the display set that clears a PGS
-     * picture at the cut that ends it, or null where none is on the screen. Each packet is read and let go,
+     * what is left of it in seconds and what it was in the source, and the packet that clears a PGS or a
+     * DVB picture at the cut that ends it, or null where none is on the screen. Each packet is read and let go,
      * because the PGS tracks of a disc can hold hundreds of megabytes together.
      *
      * @param list<array{number: int, codec: string, from: float|null}> $tracks
@@ -157,14 +291,17 @@ class SubtitleLinesAtCuts
     {
         $lines = array_fill(0, count($tracks), []);
         $leansBack = $shows = $followed = $composition = $windows = [];
-        $read = $this->eachPacket($path, function (int $number, array $packet) use ($tracks, $end, &$lines, &$leansBack, &$shows, &$followed, &$composition, &$windows): void {
+        $pages = array_map(static fn(array $track): ?DvbPagesAtCuts => $track['codec'] === self::DVB ? new DvbPagesAtCuts() : null, $tracks);
+        $read = $this->eachPacket($path, function (int $number, array $packet) use ($tracks, $end, $pages, &$lines, &$leansBack, &$shows, &$followed, &$composition, &$windows): void {
             $position = $number - 1;
             $track = $tracks[$position] ?? null;
             if ($track === null) {
                 return;
             }
             $isBeforeThePart = $track['from'] !== null && self::isBefore($packet, $track['from']);
-            if ($track['codec'] === self::PGS) {
+            if (isset($pages[$position])) {
+                $pages[$position]->take($packet, $isBeforeThePart, $end !== null && self::isBefore($packet, $end));
+            } elseif ($track['codec'] === self::PGS) {
                 $composed = self::segment($packet['data'], self::PGS_COMPOSITION);
                 if ($isBeforeThePart) {
                     // The sets since the last one that carries every palette and picture it shows draw the screen.
@@ -191,6 +328,11 @@ class SubtitleLinesAtCuts
         }
         $shown = [];
         foreach ($tracks as $position => $track) {
+            $page = $pages[$position] ?? null;
+            if ($page !== null) {
+                $shown[] = ['lines' => $track['from'] === null ? [] : $page->shownFrom($track['from']), 'empty' => $end === null ? null : $page->clearedAt($end)];
+                continue;
+            }
             $isDrawn = $track['codec'] !== self::PGS || ($shows[$position] ?? false) || ($leansBack[$position] ?? false);
             $shown[] = ['lines' => $isDrawn ? $lines[$position] : [], 'empty' => self::emptyPicture($composition[$position] ?? null, $windows[$position] ?? null)];
         }

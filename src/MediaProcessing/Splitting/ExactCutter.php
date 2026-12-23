@@ -255,7 +255,7 @@ class ExactCutter
      * A part the caller copies into a transport stream takes the settings of its video from the frames
      * alone, as {@see MatroskaVideoMerge::merge()} says.
      * A subtitle line that runs into the part from before its cut starts at the cut, and a PGS picture on
-     * the screen where the part ends is cleared there, as {@see SubtitleLinesAtCuts} explains.
+     * the screen where the part ends is cleared there, as a DVB page is, as {@see SubtitleLinesAtCuts} explains.
      * The start and the end of `$output` are read once it is written, as {@see startsAsPlanned()} and
      * {@see endsAsPlanned()} say.
      *
@@ -359,9 +359,9 @@ class ExactCutter
     /**
      * The subtitle tracks whose lines at the part's cuts are written by {@see SubtitleLinesAtCuts}, each with
      * its place among the subtitle tracks of the part. A line of text or a VobSub picture can run into the
-     * part from before the cut that starts it, and a PGS picture can also stay on the screen at the cut that
-     * ends it. The pages of a DVB subtitle and an ARIB caption are drawn from the packets before them in
-     * ways of their own, so those tracks are copied as they are. FFmpeg starts the lines of an MP4 at the
+     * part from before the cut that starts it, and a PGS or a DVB picture can also stay on the screen at the cut that
+     * ends it. An ARIB caption is drawn from the packets before it in a way of its own, so that track is
+     * copied as it is. FFmpeg starts the lines of an MP4 at the
      * cut itself, as {@see mp4Lines()} says, but for VobSub pictures.
      *
      * @param list<array<string, mixed>> $streams
@@ -378,8 +378,8 @@ class ExactCutter
             $codec = Cast::toString($stream['codec_name'] ?? '');
             $isCrossed = match (true) {
                 $isMp4 => $from !== null && $codec === SubtitleLinesAtCuts::VOBSUB,
-                $codec === SubtitleLinesAtCuts::PGS => $from !== null || $to !== null,
-                default => $from !== null && !in_array($codec, ['dvb_subtitle', 'arib_caption'], true),
+                in_array($codec, SubtitleLinesAtCuts::WITHOUT_LENGTH, true) => $from !== null || $to !== null,
+                default => $from !== null && $codec !== 'arib_caption',
             };
             if ($isCrossed) {
                 $tick = preg_match('~^([1-9]\d*)/([1-9]\d*)$~', Cast::toString($stream['time_base'] ?? ''), $parts) === 1 ? (int) $parts[1] / (int) $parts[2] : 0.001;
@@ -394,27 +394,20 @@ class ExactCutter
     /**
      * The options that write those tracks to `$output` beside the copy of the video, which reads the whole
      * file, with the times {@see SubtitleLinesAtCuts} reads. A track of text or of VobSub pictures is
-     * written up to the cut that starts the part, and a PGS track up to the one that ends it.
+     * written up to the cut that starts the part, and a PGS or a DVB track up to the one that ends it.
      *
      * @param list<array{index: int, place: int, codec: string, tick: float}> $tracks
      * @return list<string>
      */
     private static function linesOutput(ExactCutPlan $plan, ?int $from, ?int $to, array $tracks, string $output): array
     {
-        $options = [];
-        foreach ($tracks as $track) {
-            array_push($options, '-map', '0:' . $track['index']);
-        }
-        array_push($options, '-c', 'copy');
-        $finer = sprintf("max(0\,PTS%+.6F/TB)*%d", -$plan->formatStart, SubtitleLinesAtCuts::FINER);
-        foreach ($tracks as $position => $track) {
-            $until = $track['codec'] === SubtitleLinesAtCuts::PGS ? $to : $from;
-            // A little past the cut, because the times written tell which packet starts before it.
-            $drop = $until === null ? '' : sprintf("noise=drop='gt(pts*tb\,%.6F)',", $plan->points[$until]->frame + $plan->start + self::SAME_TIME);
-            array_push($options, '-bsf:s:' . $position, $drop . sprintf("setts=pts='%1\$s':dts='%1\$s':duration=DURATION*%2\$d", $finer, SubtitleLinesAtCuts::FINER));
-        }
+        $cutAt = static fn(?int $cut): ?float => $cut === null ? null : $plan->points[$cut]->frame + $plan->start + self::SAME_TIME;
 
-        return [...$options, '-map_chapters', '-1', '-avoid_negative_ts', 'disabled', $output];
+        // A little past the cut, because the times written tell which packet starts before it.
+        return SubtitleLinesAtCuts::fileOptions(array_map(static fn(array $track): array => [
+            'index' => $track['index'],
+            'until' => $cutAt(in_array($track['codec'], SubtitleLinesAtCuts::WITHOUT_LENGTH, true) ? $to : $from),
+        ], $tracks), $plan->formatStart, $output);
     }
 
     /**
@@ -762,7 +755,7 @@ class ExactCutter
         foreach (self::indexes($streams) as $index) {
             $command = $command->with('-map', $index === $videoIndex ? '1:v:0' : '0:' . $index);
         }
-        $command = $command->withAll(self::videoTags($streams, $videoIndex, 'v:0'))->with('-map_chapters', '-1', '-c', 'copy')->withAll(self::FROM_THE_CUT_ON)
+        $command = $command->withAll(self::tagsOf($streams, $videoIndex, 'v:0'))->with('-map_chapters', '-1', '-c', 'copy')->withAll(self::FROM_THE_CUT_ON)
             ->withWhen($from === null && self::has('audio', $streams), '-copypriorss:a', '1', '-bsf:a', "noise=drop='lt(pts\,0)*lte(pts+duration\,0)'");
         if (Cast::toString($plan->stream['codec_tag_string'] ?? '') === 'hvc1') {
             $command = $command->with('-tag:v', 'hvc1');
@@ -822,7 +815,7 @@ class ExactCutter
         $last = 'v:' . ($number - 1);
 
         return $command
-            ->withAll(self::videoTags($streams, $videoIndex, $last))
+            ->withAll(self::tagsOf($streams, $videoIndex, $last))
             ->with('-map_chapters', '-1', '-c', 'copy', '-disposition:' . $last, $flags === [] ? '0' : implode('+', $flags))
             ->withWhen(ExactCutEncoder::dolbyVisionProfile($plan->sideData) !== null, '-bsf:' . $last, self::DOLBY_VISION_RECORD)
             // The tracks without a block give FFmpeg nothing to wait for.
@@ -917,12 +910,12 @@ class ExactCutter
                 array_push($cleared, '-copypriorss:s:' . $track['place'], '0');
             }
         }
-        $until = $to === null ? 'PTS+DURATION' : sprintf('min(PTS+DURATION\,%s/TB)', self::endOf($plan, $from, $to, $early));
+        $end = $to === null ? null : self::endOf($plan, $from, $to, $early);
 
         return [
             '-copypriorss:s', '1', ...$cleared,
-            '-bsf:s', sprintf("noise=drop='lt(pts\,0)*lte(pts+duration\,0)',setts=pts='max(0\,PTS)':dts='max(0\,PTS)':duration='max(0\,%s-max(0\,PTS))'", $until),
-            ...($to === null ? [] : ['-t', self::endOf($plan, $from, $to, $early)]),
+            '-bsf:s', SubtitleLinesAtCuts::mp4TextFilter($end),
+            ...($end === null ? [] : ['-t', $end]),
         ];
     }
 
@@ -939,7 +932,7 @@ class ExactCutter
     }
 
     /**
-     * The options that give the video at `$track` of the output the tags of the source's video, such as
+     * The options that give the stream at `$track` of the output the tags of the source's stream `$index`, such as
      * its language and its title, but for those mkvmerge measured over the whole file.
      *
      * Each tag is said on its own, because one stream metadata map, even for the video alone, stops
@@ -949,11 +942,11 @@ class ExactCutter
      * @param list<array<string, mixed>> $streams
      * @return list<string>
      */
-    private static function videoTags(array $streams, int $videoIndex, string $track): array
+    public static function tagsOf(array $streams, int $index, string $track): array
     {
         $options = [];
         foreach ($streams as $stream) {
-            if (Cast::toIntOrNull($stream['index'] ?? null) !== $videoIndex || !is_array($stream['tags'] ?? null)) {
+            if (Cast::toIntOrNull($stream['index'] ?? null) !== $index || !is_array($stream['tags'] ?? null)) {
                 continue;
             }
             $left = ['DURATION', ...SplitPartWriter::measuredTags($stream)];

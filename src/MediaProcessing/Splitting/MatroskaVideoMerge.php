@@ -170,6 +170,50 @@ class MatroskaVideoMerge
     }
 
     /**
+     * Writes `$output`, a new file, with the tracks of the Matroska file at `$path` and the clusters `$fill`
+     * gives in the place of its own, whose times are in thousandths of a second.
+     *
+     * @param \Closure(\Closure(string): void): Result<null> $fill Gives its closure the bytes of each cluster.
+     * @return Result<null>
+     */
+    public function withClusters(string $path, string $output, \Closure $fill): Result
+    {
+        $opened = $this->open($path);
+        if ($opened->isFailure()) {
+            return $opened;
+        }
+        ['handle' => $handle, 'entries' => $entries, 'segment' => $segment] = $opened->getValue();
+        $tracks = implode('', array_column($entries, 'bytes'));
+        $scale = self::element(MatroskaSegment::ID_TIMESTAMP_SCALE, 8) . pack('J', MatroskaSegment::DEFAULT_TIMESTAMP_SCALE);
+        error_clear_last();
+        $out = @fopen(WindowsLongPath::forPhp($output), 'xb');
+        if ($out === false) {
+            fclose($handle);
+
+            return self::linesUnwritten($output);
+        }
+        $written = Streams::copy($handle, $out, 0, $segment) && Streams::write($out, self::element(MatroskaSegment::ID_SEGMENT, 0));
+        fclose($handle);
+        $start = ftell($out);
+        $written = $written && Streams::write($out, self::element(MatroskaSegment::ID_INFO, strlen($scale)) . $scale . self::element(MatroskaSegment::ID_TRACKS, strlen($tracks)) . $tracks);
+        $filled = $fill(static function (string $cluster) use ($out, &$written): void {
+            $written = $written && Streams::write($out, $cluster);
+        });
+        $end = ftell($out);
+        $written = $written && $start !== false && $end !== false && fseek($out, $start - 8) === 0 && Streams::write($out, self::size($end - $start));
+        $closed = fclose($out);
+
+        return $filled->isFailure() ? $filled : ($written && $closed ? Result::success('', LogLevel::Debug) : self::linesUnwritten($output));
+    }
+
+    /** @return Result<never> */
+    private static function linesUnwritten(string $output): Result
+    {
+        return Result::fileSystemFailure('Could not write the subtitle lines of a part to ' . LogText::path($output) . ': ' . self::reason())
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The packets of the merged file at `$path` from byte `$at` on, which {@see merge()} gave: the times of
      * the first video track, those of each audio track, in the order the file lists the tracks, and the
      * time and the length of each subtitle line, null for one that names none, all in seconds. A sound track
