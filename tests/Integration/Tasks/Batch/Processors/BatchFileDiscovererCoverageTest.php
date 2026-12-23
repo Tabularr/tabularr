@@ -514,9 +514,8 @@ final class BatchFileDiscovererCoverageTest extends TestCase
     public function testAWalkOfAFolderNamedInAnotherCaseWalksTheFolderTheLibraryStores(): void
     {
         if (!is_dir($this->root . '/library/SHOW é')) {
-            // Links of the other spelling stand for a disk that finds a name in any case.
+            // A link of the other spelling stands for a disk that finds the library's folder in any case.
             symlink($this->root . '/Library', $this->root . '/library');
-            symlink($this->root . '/Library/Show é', $this->root . '/Library/SHOW é');
         }
         $expected = [$this->root . '/Library/Show é/Season 01/one.mkv', $this->root . '/Library/Show é/Season 02/二.mp4', $this->root . '/Library/Show é/loose.mkv'];
         $walk = function (bool $byPages): array {

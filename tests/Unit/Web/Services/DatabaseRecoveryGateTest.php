@@ -284,7 +284,9 @@ final class DatabaseRecoveryGateTest extends TestCase
     public function testABackupThatCannotBeUnpackedReadsAsWholeSentences(): void
     {
         $name = 'backup_cut_short.db.gz';
-        file_put_contents($this->backupDir . '/' . $name, substr((string) gzencode(str_repeat('tabularr', 4000)), 0, 40));
+        // The last four bytes of a gzip file give the size it unpacks to, which the disk must have
+        // room for, so they are given here rather than left to the cut.
+        file_put_contents($this->backupDir . '/' . $name, substr((string) gzencode(str_repeat('tabularr', 4000)), 0, 36) . pack('V', 32000));
         $gate = $this->gate();
         $gate->response(
             new Request('POST', DatabaseRecoveryGate::ACTION_PATH, [], [], ['action' => 'restore', 'backup' => $name, 'form_token' => $this->codes->formToken()]),
