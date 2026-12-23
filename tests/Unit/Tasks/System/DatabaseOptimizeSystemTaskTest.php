@@ -300,7 +300,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         self::assertStringEndsWith('1 of 2 databases compacted.', $result->getMessage());
     }
 
-    /** The task's description, which its manual page opens with, does not say that every run compacts every database. */
+    /** Add Schedule shows the task's description, so it says that a scheduled run can leave a database as it is. */
     public function testTheDescriptionSaysWhatTheScheduledRunLeaves(): void
     {
         self::assertSame(0.1, SettingsRegistry::OPTIMIZE_COMPACT_MIN_FREE_SHARE, 'The description says a tenth.');
