@@ -120,9 +120,6 @@ class Mp4TrackTitles
      * The command with every title the copy would clear set again. A title the command sets
      * itself still wins, because FFmpeg takes the last value of a tag.
      *
-     * FFmpeg's muxer for an `.m4v` name writes no track title, so a command that names no muxer
-     * gets the MP4 one, which is the one the other tasks name.
-     *
      * @param array<int, string> $newTitles titles that replace the file's own, by MediaInfo's stream order
      * @return Result<CommandLine>
      */
@@ -153,15 +150,6 @@ class Mp4TrackTitles
             }
             array_push($arguments, '-metadata:s:' . $output, 'title=' . $title);
             array_push($arguments, '-metadata:s:' . $output, 'handler_name=');
-        }
-
-        if ($arguments !== [] && strtolower($outputContainer) === 'm4v') {
-            $muxer = array_search('-f', $command->argv(), true);
-            $arguments = match (true) {
-                $muxer === false => [...$arguments, '-f', 'mp4'],
-                ($command->argv()[(int) $muxer + 1] ?? '') === 'segment' => [...$arguments, '-segment_format', 'mp4'],
-                default => $arguments,
-            };
         }
 
         return Result::successWithObject(FfmpegStreamMap::withOutputOptions($command, $arguments));

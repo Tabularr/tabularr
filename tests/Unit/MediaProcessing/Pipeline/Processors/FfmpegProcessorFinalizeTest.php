@@ -868,4 +868,34 @@ final class FfmpegProcessorFinalizeTest extends TestCase
         self::assertFileDoesNotExist($this->tempFile);
         self::assertSame('ORIGINAL', file_get_contents($source));
     }
+
+    /**
+     * A writer FFmpeg stops with an error leaves the original where it was, with its bytes, whichever
+     * container it writes and whichever of the copies ran.
+     */
+    public function testAWriterThatFailsLeavesTheOriginalWhereItWas(): void
+    {
+        $this->installer->expects(self::never())->method('installNewVersion');
+        $this->execSucceeds = false;
+        $this->theOutputLanded();
+        $this->processor->setFinalize(true);
+        $this->processor->setPreserveContainer(true);
+        $folder = $this->createTemporaryDirectory('writer-fails');
+
+        foreach (['mp4', 'm4v', 'mov'] as $extension) {
+            $original = $folder . '/movie.' . $extension;
+            file_put_contents($original, 'the original');
+            $file = $this->taskRunFile($original, $extension);
+            foreach ([
+                $this->processor->remux($file),
+                $this->processor->updateTrackLanguages($file, [1 => 'fra']),
+                $this->processor->applyTrackEdits($file, ['-map', '0:0']),
+                $this->processor->fixAac6ChannelLayout($file, []),
+                $this->processor->trimToVideoDuration($file, 10.0, null),
+            ] as $copy) {
+                self::assertTrue($copy->isFailure());
+            }
+            self::assertStringEqualsFile($original, 'the original');
+        }
+    }
 }

@@ -99,6 +99,7 @@ final class BatchItemProcessorTest extends TestCase
         $reflection = new \ReflectionClass(BatchItemProcessor::class);
         /** @var BatchItemProcessor $instance */
         $instance = $reflection->newInstanceWithoutConstructor();
+        $this->setProp($instance, 'lostDolbyVisionRecords', null);
         $this->setProp($instance, 'processorInterface', self::createStub(ProcessorInterface::class));
         $this->setProp($instance, 'leavesDiscTreesWhole', false);
 
@@ -257,6 +258,7 @@ final class BatchItemProcessorTest extends TestCase
             $reflection = new \ReflectionClass(BatchItemProcessor::class);
             /** @var BatchItemProcessor $instance */
             $instance = $reflection->newInstanceWithoutConstructor();
+            $this->setProp($instance, 'lostDolbyVisionRecords', null);
             $this->setProp($instance, 'leavesDiscTreesWhole', false);
             $this->setProp($instance, 'taskEvaluatesFilters', false);
             $this->setProp($instance, 'deadline', new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));
@@ -310,6 +312,7 @@ final class BatchItemProcessorTest extends TestCase
             $reflection = new \ReflectionClass(BatchItemProcessor::class);
             /** @var BatchItemProcessor $instance */
             $instance = $reflection->newInstanceWithoutConstructor();
+            $this->setProp($instance, 'lostDolbyVisionRecords', null);
             $this->setProp($instance, 'leavesDiscTreesWhole', false);
             $this->setProp($instance, 'taskEvaluatesFilters', false);
             $this->setProp($instance, 'deadline', new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));
@@ -360,6 +363,7 @@ final class BatchItemProcessorTest extends TestCase
             $reflection = new \ReflectionClass(BatchItemProcessor::class);
             /** @var BatchItemProcessor $instance */
             $instance = $reflection->newInstanceWithoutConstructor();
+            $this->setProp($instance, 'lostDolbyVisionRecords', null);
             $this->setProp($instance, 'leavesDiscTreesWhole', false);
             $this->setProp($instance, 'taskEvaluatesFilters', false);
             $this->setProp($instance, 'deadline', new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));
@@ -411,6 +415,7 @@ final class BatchItemProcessorTest extends TestCase
             $reflection = new \ReflectionClass(BatchItemProcessor::class);
             /** @var BatchItemProcessor $instance */
             $instance = $reflection->newInstanceWithoutConstructor();
+            $this->setProp($instance, 'lostDolbyVisionRecords', null);
             $this->setProp($instance, 'leavesDiscTreesWhole', false);
             $this->setProp($instance, 'taskEvaluatesFilters', false);
             $this->setProp($instance, 'deadline', new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));
@@ -478,6 +483,7 @@ final class BatchItemProcessorTest extends TestCase
         $reflection = new \ReflectionClass(BatchItemProcessor::class);
         /** @var BatchItemProcessor $instance */
         $instance = $reflection->newInstanceWithoutConstructor();
+        $this->setProp($instance, 'lostDolbyVisionRecords', null);
         $this->setProp($instance, 'leavesDiscTreesWhole', $leavesDiscTreesWhole);
         $this->setProp($instance, 'deadline', new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));
         $this->setProp($instance, 'pacing', self::createStub(\App\Tasks\Execution\TaskPacing::class));
@@ -1327,6 +1333,7 @@ final class BatchItemProcessorTest extends TestCase
         $reflection = new \ReflectionClass(BatchItemProcessor::class);
         /** @var BatchItemProcessor $instance */
         $instance = $reflection->newInstanceWithoutConstructor();
+        $this->setProp($instance, 'lostDolbyVisionRecords', null);
         $this->setProp($instance, 'processorInterface', self::createStub(ProcessorInterface::class));
         $this->setProp($instance, 'runOptions', $runOptions);
         $this->setProp($instance, 'processState', new ProcessState());
@@ -1504,6 +1511,7 @@ final class BatchItemProcessorTest extends TestCase
         $reflection = new \ReflectionClass(BatchItemProcessor::class);
         /** @var BatchItemProcessor $instance */
         $instance = $reflection->newInstanceWithoutConstructor();
+        $this->setProp($instance, 'lostDolbyVisionRecords', null);
         $this->setProp($instance, 'processorInterface', $processor ?? self::createStub(ProcessorInterface::class));
         $this->setProp($instance, 'leavesDiscTreesWhole', false);
         $this->setProp($instance, 'task', null);
@@ -1809,6 +1817,7 @@ final class BatchItemProcessorTest extends TestCase
         $reflection = new \ReflectionClass(BatchItemProcessor::class);
         /** @var BatchItemProcessor $instance */
         $instance = $reflection->newInstanceWithoutConstructor();
+        $this->setProp($instance, 'lostDolbyVisionRecords', null);
         $this->setProp($instance, 'processorInterface', $processor ?? self::createStub(ProcessorInterface::class));
         $this->setProp($instance, 'leavesDiscTreesWhole', false);
         $this->setProp($instance, 'deadline', new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));

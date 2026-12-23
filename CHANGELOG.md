@@ -18,6 +18,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Convert to MP4 tags H.265 video as Apple's devices ask.** FFmpeg tagged H.265 from an MKV
+  `hev1`, which Apple advises against. It is now tagged `hvc1`, and Dolby Vision profile 5 `dvh1`. A
+  video that comes from an MP4 keeps the tag it had.
 - **Connections — A series' runtime on TMDB and TVDB is the usual length of its episodes.** For many
   series Tabularr took the length of the last episode, which is often a finale of double length, so
   the right series scored 0% on *Runtime* in Title Matching, and another of the same name could stand
@@ -50,6 +53,16 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Tasks that ask Sonarr or Radarr about a file find it when the app runs on Windows and
   Tabularr on Linux.** Set Audio Languages in Media Manager and the tasks that read a file's release
   group found no record of a file in a season folder. They find each file again.
+- **Tasks — A Dolby Vision MOV keeps its Dolby Vision record.** Every task that copied one, such as Edit
+  Tracks, wrote it without the record, so it played without Dolby Vision, and a profile 5 video in the
+  wrong colors. The copy now keeps the record, and with it the tags a phone or a camera wrote, such as
+  its model. A MOV with something FFmpeg cannot write beside the record, such as PCM sound or the
+  sensor tracks of a phone, still loses it, and the file's row now says so.
+- **Tasks — An M4V with H.265 video can be copied.** Remux, Edit Tracks, Fix AAC 5.1 Channel Layout,
+  Repair Duration Mismatch, and Remove Dolby Vision Layer failed on one whose tracks have no titles.
+- **Tasks — Split Multi-Episode Files finds a break in a TS or M2TS file it used to miss.** It did not
+  see the pictures between the start of its search and the next keyframe, so a file with few keyframes
+  could be left whole. It now sees the whole stretch it searches.
 - **Library — Every track of an album in one file is credited with its artists after a library scan.** An
   album ripped to one file with a cue sheet holds all of its tracks, and a library scan gave the
   performer, the composer, and the other credits in the file's tags to its first track alone. The next

@@ -160,19 +160,6 @@ final class Mp4TrackTitlesTest extends TestCase
         );
     }
 
-    /** FFmpeg's muxer for the name writes no title. */
-    public function testAnM4vIsWrittenByTheMp4Muxer(): void
-    {
-        $titles = $this->titles($this->tracks());
-        $named = $this->command('0')->with('-f', 'mp4');
-        $split = CommandLine::create('ffmpeg')->with('-i', '/media/a.m4v', '-map', '0', '-f', 'segment', 'part_%03d.m4v');
-
-        self::assertContains('-f', $titles->prepare($this->command('0'), '/media/a.m4v', 'm4v')->getValue()->argv());
-        self::assertCount(1, array_keys($titles->prepare($named, '/media/a.m4v', 'm4v')->getValue()->argv(), '-f', true));
-        self::assertContains('-segment_format', $titles->prepare($split, '/media/a.m4v', 'm4v')->getValue()->argv());
-        self::assertNotContains('-f', $titles->prepare($this->command('0'), '/media/a.m4v', 'mp4')->getValue()->argv());
-    }
-
     public function testAnotherContainerRunsNothing(): void
     {
         $runner = $this->createMock(CommandRunner::class);

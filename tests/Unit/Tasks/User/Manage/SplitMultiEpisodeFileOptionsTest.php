@@ -36,8 +36,8 @@ use Tests\Support\ToolPaths;
  *
  * BlackScreenDetector and SplitSegmentNamer are both final, so both are real here.
  * That turns out to be the better test anyway: the only thing stubbed is the process
- * call, so what is asserted is the actual ffmpeg command the options produce. `-ss` and
- * `-t` for the window, `scale=iw/N` for the downscale. Every run is a dry run and no
+ * call, so what is asserted is the actual ffmpeg command the options produce. `trim`
+ * for the window, `scale=iw/N` for the downscale. Every run is a dry run and no
  * ffmpeg executes.
  */
 final class SplitMultiEpisodeFileOptionsTest extends TestCase
@@ -146,12 +146,9 @@ final class SplitMultiEpisodeFileOptionsTest extends TestCase
     }
 
     /**
- * The window the task asked ffmpeg to scan, recovered from the real command:
- * `-ss <start>` and `-t <duration>`.
- *
- * The quote character is whatever escapeshellarg() emits, which is a double quote on
- * Windows and a single quote everywhere else. This test is written on the former and
- * runs on the latter, so it must not care.
+ * The window the task asked ffmpeg to scan, recovered from the real command, whose `trim` filter
+ * keeps the pictures of the window. The file here has no keyframe before the window, so it is read
+ * from its start and the filter's times are the file's.
  *
  * @return array{start: float, end: float}
  */
@@ -159,18 +156,11 @@ final class SplitMultiEpisodeFileOptionsTest extends TestCase
     {
         // `fail()` rather than an assert*: it returns never, so both the test and the
         // analyzer learn that the capture groups exist below.
-        // Quotes optional: a bare number needs none, and CommandLine only quotes what
-        // would otherwise be split. The value is what this reads, not its packaging.
-        if (preg_match('/-ss ["\']?([0-9.]+)["\']?/', $command, $ss) !== 1) {
-            self::fail("no -ss in: $command");
-        }
-        if (preg_match('/-t ["\']?([0-9.]+)["\']?/', $command, $t) !== 1) {
-            self::fail("no -t in: $command");
+        if (preg_match('/trim=start=([0-9.]+):end=([0-9.]+)/', $command, $trim) !== 1) {
+            self::fail("no trim in: $command");
         }
 
-        $start = (float) $ss[1];
-
-        return ['start' => $start, 'end' => $start + (float) $t[1]];
+        return ['start' => (float) $trim[1], 'end' => (float) $trim[2]];
     }
 
     // intro_padding_seconds

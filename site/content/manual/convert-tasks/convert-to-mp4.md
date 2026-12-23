@@ -32,6 +32,7 @@ The task rewrites each such file with FFmpeg as an MP4, puts the index at the st
 4. When a track cannot go into an MP4, *Incompatible Subtitle Handling* decides. *Skip File* skips the file and names the tracks, and *Drop Tracks* converts it without them.
 5. FFmpeg writes the new file:
    - It copies the video, audio, and data tracks and the chapters.
+   - It marks H.265 video the way Apple asks for, `hvc1`, and Dolby Vision profile 5 as `dvh1`.
    - It writes each text subtitle as an MP4 text track.
    - It puts the index at the start of the file.
 

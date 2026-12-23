@@ -49,6 +49,13 @@ final class SplitCutFinder
     /** How far on each side of a cut its keyframes are read, in seconds. */
     public const float KEYFRAME_REACH_SECONDS = 15.0;
 
+    /**
+     * How long before a keyframe a search is sought, in seconds, as an exact cut's re-encode is.
+     * FFmpeg finds a place in an MPEG transport stream by the decoding times of its packets, which
+     * come before the time a keyframe is shown at.
+     */
+    private const float SEEK_BEFORE_KEYFRAME = 1.0;
+
     public function __construct(
         private readonly BlackScreenDetector $blackScreenDetector,
         private readonly FaintCutDetector $faintCutDetector,
@@ -116,8 +123,9 @@ final class SplitCutFinder
             // the start of the file. The range starts no earlier than the video, because in an MPEG
             // transport stream FFmpeg counts from the start of the video when it is sought to less
             // than that. A failed sub-run falls back to no candidates.
+            $readFrom = $this->readFrom($filePath, $rangeStart, $late);
             $detected = $this->blackScreenDetector
-                ->detectBlackScreens($filePath, $options, $rangeStart + $late, $rangeEnd + $late, $search->downscaleFactor)
+                ->detectBlackScreens($filePath, $options, $rangeStart + $late, $rangeEnd + $late, $search->downscaleFactor, $readFrom)
                 ->log($this->resultHandler, __METHOD__);
             $blackFailed = $blackFailed || $detected->isFailure();
             $candidates = array_map(
@@ -173,7 +181,7 @@ final class SplitCutFinder
             // either can also lie inside an episode.
             if ($runtimesBeyond === null && $faintFailure === null) {
                 $read = $this->faintCutDetector
-                    ->detect($filePath, $rangeStart + $late, $rangeEnd + $late, $search->downscaleFactor, $options->debug)
+                    ->detect($filePath, $rangeStart + $late, $rangeEnd + $late, $search->downscaleFactor, $options->debug, $readFrom)
                     ->log($this->resultHandler, __METHOD__);
                 if ($read->isFailure()) {
                     $faintFailure = $read;
@@ -235,6 +243,38 @@ final class SplitCutFinder
             self::notes($search, $durationSeconds, $episodeCount, $missing !== [], $blackFailed, $faintFailure),
             blacksOverSound: self::inOrder($blacksOverSound, $order),
         );
+    }
+
+    /**
+     * Where a search of the window that starts at `$windowStart`, counted from the start of the video,
+     * is sought to, counted from the start of the file: a second before the keyframe its first picture
+     * is decoded from, or 0 to read the file from its start.
+     *
+     * A seek to the window itself lands on the keyframe after it in an MPEG transport stream, which has
+     * no index of its keyframes, and can land there in a fragmented MP4, so a break between the two was
+     * not seen, as a lab guest measured (the private
+     * verify/exact-cuts-in-ts-files-and-cuts-counted-from-the-video-2026-12-22). Every file is sought
+     * this way, because its container's name does not tell where a seek lands. The keyframe is looked
+     * for further back each time none is found, because keyframes can stand minutes apart. A file whose
+     * keyframes cannot be read, which the log says, is sought to the window.
+     */
+    private function readFrom(string $filePath, float $windowStart, float $late): float
+    {
+        $to = $windowStart;
+        for ($reach = self::KEYFRAME_REACH_SECONDS; $to > 0.0; $reach *= 4) {
+            $from = max(0.0, $windowStart - $reach);
+            $read = $this->ffprobe->keyframeTimes($filePath, $from, $to)->log($this->resultHandler, __METHOD__);
+            if ($read->isFailure()) {
+                return $windowStart + $late;
+            }
+            $before = array_last($read->getValue()['times']);
+            if ($before !== null) {
+                return max(0.0, round($before + $late - self::SEEK_BEFORE_KEYFRAME, 6));
+            }
+            $to = $from;
+        }
+
+        return 0.0;
     }
 
     /**

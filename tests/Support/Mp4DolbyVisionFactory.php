@@ -8,6 +8,7 @@ use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords;
 use App\MediaProcessing\Pipeline\Services\Mp4ChapterStreams;
 use App\MediaProcessing\Pipeline\Services\Mp4DolbyVision;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
@@ -24,13 +25,16 @@ final class Mp4DolbyVisionFactory extends TestCase
         ['index' => 1, 'codec_type' => 'audio'],
     ];
 
-    /** @param list<array<string, mixed>> $streams */
-    public static function reading(array $streams = []): Mp4DolbyVision
+    /**
+     * @param list<array<string, mixed>> $streams
+     * @param array<string, string> $tags the tags of the file itself
+     */
+    public static function reading(array $streams = [], array $tags = [], LostDolbyVisionRecords $lost = new LostDolbyVisionRecords()): Mp4DolbyVision
     {
         $probe = self::createStub(FfprobeClient::class);
-        $probe->method('streamData')->willReturn(Result::successWithArray($streams));
+        $probe->method('container')->willReturn(Result::successWithArray(['streams' => $streams, 'title' => '', 'tags' => $tags]));
 
-        return new Mp4DolbyVision($probe, self::createStub(ResultHandler::class));
+        return new Mp4DolbyVision($probe, self::createStub(ResultHandler::class), $lost);
     }
 
     /** A stream copy that keeps the record of a Dolby Vision source and leaves the rest of each command as it is. */

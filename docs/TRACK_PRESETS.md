@@ -605,6 +605,12 @@ ffmpeg 7 reads no track title from an MP4, M4V, or MOV file, so a stream copy wo
 one. `Mp4TrackTitles` reads them with MediaInfo and writes each again, with an empty handler name,
 which MediaInfo would join to the title. Every task that copies streams with ffmpeg goes through it.
 
+An M4V is always written by ffmpeg's MP4 muxer, which `ToolOutputFormats` names, because the one
+ffmpeg chooses for the name refuses H.265. A Dolby Vision MOV is written by the MP4 muxer too, because
+the MOV muxer writes no Dolby Vision record. `Mp4DolbyVision` leaves a MOV with a track the MP4 muxer
+would lose or change, such as PCM sound, to the MOV muxer, and the file's row says that the record was
+lost.
+
 A flag, title, or language the file already has is no change, and a plan of none writes
 nothing. MediaInfo reports no forced flag in an MP4, so an edit of one is written on every run,
 and so is a default flag an MP4's MediaInfo leaves out.
