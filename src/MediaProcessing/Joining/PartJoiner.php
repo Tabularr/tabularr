@@ -38,6 +38,7 @@ use App\MediaProcessing\Pipeline\Services\UnreadSource;
 use App\MediaProcessing\Splitting\ExactCutFiles;
 use App\MediaProcessing\Splitting\ExactCutPlan;
 use App\MediaProcessing\Splitting\ExactCutPoint;
+use App\MediaProcessing\Splitting\ExactCutSentence;
 use App\MediaProcessing\Splitting\ExactCutter;
 
 /**
@@ -475,7 +476,7 @@ class PartJoiner
                 $each[] = sprintf('%s at %s', self::secondsWords($seconds), DurationFormatter::cutTenths($point->frame));
             }
         }
-        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : NameMark::fromStars('*Exact Cuts* re-encoded ') . ListWords::joined($each) . '.', $plan->start, $placed->getValue());
+        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : ExactCutSentence::of($each), $plan->start, $placed->getValue());
         $chaptered = $this->withChapters($trimmed, $chapters->getValue());
         if ($chaptered->isFailure()) {
             return $this->cutOnKeyframes(NameMark::fromStars('*Exact Cuts* could not write the chapters of the trimmed file, so the stretches are cut on keyframes.'), self::EXACT_FAILED, $chaptered);
