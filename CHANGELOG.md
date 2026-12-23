@@ -9,10 +9,14 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - **Performance — The background service uses less memory.** It is the part of Tabularr that runs
-  all day, and it now loads what a job needs once there is work for it rather than at its start.
-  MEMORY_TEXT
+  all day, and it now loads what a job needs once there is work for it rather than at its start. On
+  a Debian computer with a small library, it held 116 MB of memory after its start rather than 139
+  MB.
 - **Performance — A task keeps most of its speed after an update that works MediaInfo values out
-  again.** Tabularr then goes through every file once in the background, and MOVE_TEXT
+  again.** Tabularr then goes through every file once in the background, and a task beside that work
+  took up to twice as long. The work now rests while a task runs. On a computer with 2 cores, a move
+  of 3,000 files took 46 seconds beside it and now takes 30, where it takes 22 with nothing beside
+  it. The work itself ends later when tasks run meanwhile.
 - **Performance — Update Library Statistics and Rebuild Music Credits use less memory on a large
   library.** On a library of more than 500,000 files, Update Library Statistics held 17 MB rather
   than 61 MB for its counting, and Rebuild Music Credits 3 MB rather than 27 MB, in the same time as
@@ -24,8 +28,6 @@ All notable changes to this project are documented here. The format follows
   background service could not start, the whole service did not start, and no schedule or folder
   watcher ran. Now the other parts go on, the Events page says which one failed and why, and
   Tabularr tries it again every minute.
-### Fixed
-
 - **Performance — The first jump far down the Folder view after a scan is quick again.** In a large
   library, the first jump to the end of the *Folder* view after a scan or any other change walked
   every folder before it showed a row. It now shows the rows from the folder counts the scan kept,
