@@ -596,9 +596,6 @@ class FfmpegProcessor implements RemuxProcessorInterface
             ->with('-y', '-i', $taskRunFile->getRealPath())
             ->withAll(self::addedAudioArguments($audioCount, $added))
             ->withWhen($this->isMp4FamilyContainer($this->tempExtension()) || $this->tempExtension() === 'mov', '-movflags', '+faststart')
-            // FFmpeg writes a file named .m4v with its iPod muxer, which refuses an E-AC-3 or a DTS
-            // track an M4V can hold, so it is written as the MP4 it is.
-            ->withWhen($this->tempExtension() === 'm4v', '-f', 'mp4')
             ->with($this->tempFile);
         // An MP4 keeps each copied track's title through Mp4StreamCopy, which reads the maps and
         // would give a new track its source's title, so the new tracks' titles are said again after it.

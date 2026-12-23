@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Tasks — Convert to MP4 tags H.265 video as Apple's devices ask.** FFmpeg tagged H.265 from an MKV
+  `hev1`, which Apple advises against. It is now tagged `hvc1`, and Dolby Vision profile 5 `dvh1`. A
+  video that comes from an MP4 keeps the tag it had.
+
+### Fixed
+
+- **Tasks — A Dolby Vision MOV keeps its Dolby Vision record.** Every task that copied one, such as Edit
+  Tracks, wrote it without the record, so it played without Dolby Vision, and a profile 5 video in the
+  wrong colors. The copy now keeps the record, and with it the tags a phone or a camera wrote, such as
+  its model. A MOV with something FFmpeg cannot write beside the record, such as PCM sound or the
+  sensor tracks of a phone, still loses it, and the file's row now says so.
+- **Tasks — An M4V with H.265 video can be copied.** Remux, Edit Tracks, Fix Incompatible AAC Audio,
+  Repair Duration Mismatch, and Remove Dolby Vision Layer failed on one whose tracks have no titles.
+- **Tasks — Split Multi-Episode Files finds a break in a TS or M2TS file it used to miss.** It did not
+  see the pictures between the start of its search and the next keyframe, so a file with few keyframes
+  could be left whole. It now sees the whole stretch it searches.
+
 ## [0.3.0-beta] - 2026-12-22
 
 0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside

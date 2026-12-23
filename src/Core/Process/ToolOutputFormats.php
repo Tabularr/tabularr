@@ -18,7 +18,9 @@ use App\Core\Files\TempDirectoryNames;
  * the segment muxer writes each part in, Blu-ray's form of an MPEG transport stream for `.m2ts`, and
  * the encoder of a lone picture. mkvmerge writes Matroska under any name and WebM only for a name that
  * ends in a WebM extension, so a WebM output is told so. Every output therefore holds the same bytes
- * under a waiting name as under its own name. An output whose command states its format keeps it.
+ * under a waiting name as under its own name, except an `.m4v`. FFmpeg would choose its iPod muxer for
+ * one, which refuses H.265 video and E-AC-3 and DTS sound and writes no track title, so the MP4 muxer
+ * is named here for every one. An output whose command states its format keeps it.
  *
  * It is stated here, where {@see CommandLine::spawnArgv()} gives every run its arguments, rather than
  * in each command, so no writer can leave it out.
@@ -27,12 +29,12 @@ final class ToolOutputFormats
 {
     /**
      * The muxer FFmpeg chooses for an output by its extension, as FFmpeg 6.1 and 7.1 choose it, for
-     * each extension a library group names that FFmpeg writes. FFmpeg writes no file of an extension
-     * left out, under its own name or under a waiting name.
+     * each extension a library group names that FFmpeg writes, and the MP4 muxer for `.m4v`. FFmpeg
+     * writes no file of an extension left out, under its own name or under a waiting name.
      */
     private const array MUXERS = [
         '3g2' => '3g2', '3gp' => '3gp', 'asf' => 'asf', 'avi' => 'avi', 'dv' => 'dv', 'f4v' => 'f4v',
-        'flv' => 'flv', 'm2ts' => 'mpegts', 'm2v' => 'mpeg2video', 'm4v' => 'ipod', 'mkv' => 'matroska',
+        'flv' => 'flv', 'm2ts' => 'mpegts', 'm2v' => 'mpeg2video', 'm4v' => 'mp4', 'mkv' => 'matroska',
         'mov' => 'mov', 'mp4' => 'mp4', 'mpeg' => 'mpeg', 'mpg' => 'mpeg', 'mts' => 'mpegts', 'ogv' => 'ogv',
         'rm' => 'rm', 'ts' => 'mpegts', 'vob' => 'svcd', 'webm' => 'webm', 'wmv' => 'asf',
         'aac' => 'adts', 'ac3' => 'ac3', 'aif' => 'aiff', 'aifc' => 'aiff', 'aiff' => 'aiff', 'dts' => 'dts',

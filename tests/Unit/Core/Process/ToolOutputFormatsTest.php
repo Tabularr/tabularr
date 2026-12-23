@@ -12,7 +12,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Every FFmpeg and mkvmerge that writes a file under a waiting name, which ends in `.tabularr-part`, is
  * told the format the file's own extension names, as each would have chosen it from that extension,
- * so an output is the same file under a waiting name as under its own name. A file named as the value
+ * so an output is the same file under a waiting name as under its own name. An M4V is told the MP4
+ * muxer, which holds what FFmpeg's own choice for the name refuses. A file named as the value
  * of another option, and every output whose format the command states, are left as they are.
  */
 final class ToolOutputFormatsTest extends TestCase
@@ -33,9 +34,10 @@ final class ToolOutputFormatsTest extends TestCase
             ['ffmpeg', '-i', '/media/a.mkv', '-map', '0:s:0', self::DIR . '.a.a1b2c3d4.srt.tabularr-part'],
             ['ffmpeg', ...$in, '-map', '0:s:0', '-f', 'srt', self::DIR . '.a.a1b2c3d4.srt.tabularr-part'],
         ];
-        yield 'an extension in capitals' => [
+        // FFmpeg would choose its iPod muxer for the name, which refuses H.265.
+        yield 'an M4V, with its extension in capitals' => [
             ['ffmpeg', '-i', '/media/a.mkv', self::DIR . '.a.a1b2c3d4.M4V.tabularr-part'],
-            ['ffmpeg', ...$in, '-f', 'ipod', self::DIR . '.a.a1b2c3d4.M4V.tabularr-part'],
+            ['ffmpeg', ...$in, '-f', 'mp4', self::DIR . '.a.a1b2c3d4.M4V.tabularr-part'],
         ];
         yield 'an output after a flag' => [
             ['ffmpeg', '-i', '/media/a.mkv', '-shortest', self::DIR . '.a.a1b2c3d4.mp4.tabularr-part'],
@@ -54,6 +56,10 @@ final class ToolOutputFormatsTest extends TestCase
                 '-segment_list_type', 'csv', '-c', 'copy', self::DIR . '.a.a1b2c3d4_%03d.mkv.tabularr-part'],
             ['ffmpeg', ...$in, '-f', 'segment', '-segment_list', self::DIR . '.a.a1b2c3d4_segments.csv.tabularr-part',
                 '-segment_list_type', 'csv', '-c', 'copy', '-segment_format', 'matroska', self::DIR . '.a.a1b2c3d4_%03d.mkv.tabularr-part'],
+        ];
+        yield 'segments of an M4V' => [
+            ['ffmpeg', '-i', '/media/a.m4v', '-f', 'segment', '-c', 'copy', self::DIR . '.a.a1b2c3d4_%03d.m4v.tabularr-part'],
+            ['ffmpeg', '-format_whitelist', self::MEDIA, '-i', '/media/a.m4v', '-f', 'segment', '-c', 'copy', '-segment_format', 'mp4', self::DIR . '.a.a1b2c3d4_%03d.m4v.tabularr-part'],
         ];
         yield 'segments of a Blu-ray transport stream' => [
             ['ffmpeg', '-i', '/media/a.mkv', '-f', 'segment', '-c', 'copy', self::DIR . '.a.a1b2c3d4_%03d.m2ts.tabularr-part'],

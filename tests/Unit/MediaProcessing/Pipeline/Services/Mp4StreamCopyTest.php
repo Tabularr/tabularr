@@ -8,6 +8,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
+use App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords;
 use App\MediaProcessing\Pipeline\Services\Mp4ChapterStreams;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackLanguages;
@@ -104,8 +105,8 @@ final class Mp4StreamCopyTest extends TestCase
 
     /**
      * FFmpeg writes the Dolby Vision record into an MP4 or an M4V only when told to, so a copy and
-     * each part of a split of a Dolby Vision file say so, and a copy into another container, a MOV
-     * included, and a command that says so itself come back as they were.
+     * each part of a split of a Dolby Vision file say so, and a copy into another container and a
+     * command that says so itself come back as they were.
      */
     public function testTheDolbyVisionRecordIsKeptInACopyAndInEachPartOfASplit(): void
     {
@@ -128,9 +129,7 @@ final class Mp4StreamCopyTest extends TestCase
                 $copy->prepareSplit(CommandLine::create('ffmpeg')->with('-i', 'a.mp4', '-f', 'segment', 'part_%03d'), 'a.mp4', $container)->getValue()->argv(),
             );
         }
-        foreach (['mkv', 'mov'] as $container) {
-            self::assertSame($command->argv(), $copy->prepare($command, 'a.mkv', $container)->getValue()->argv());
-        }
+        self::assertSame($command->argv(), $copy->prepare($command, 'a.mkv', 'mkv')->getValue()->argv());
         self::assertSame($kept, $copy->prepare($copy->prepare($command, 'a.mkv', 'mp4')->getValue(), 'a.mkv', 'mp4')->getValue()->argv());
 
         $plain = new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages(), Mp4DolbyVisionFactory::reading([['index' => 0, 'codec_type' => 'video']]));

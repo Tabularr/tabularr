@@ -45,9 +45,10 @@ final class BlackScreenDetector
      * @param string $file Full path to the video.
      * @param SplitOptions $options Per-run options.
      * @param float|null $start Optional start time in seconds (seek start).
-     * @param float|null $end Optional end time in seconds (absolute time). If both $start and $end provided,
-     *                                    duration = $end - $start and is passed to ffmpeg as -t (after -i).
+     * @param float|null $end Optional end time in seconds (absolute time).
      * @param float|null $downscaleFactor Optional downscale factor, where 2 means width/2. Null or 1 does not scale.
+     * @param float|null $readFrom Where FFmpeg is sought to, at or before `$start`, as {@see SplitCutFinder} finds it,
+     *                             because a seek can land past its time. Null seeks to `$start` itself.
      * @return Result<list<array{start:float, end:float, middle:float, duration:float}>>
      */
     public function detectBlackScreens(
@@ -56,6 +57,7 @@ final class BlackScreenDetector
         ?float       $start = null,
         ?float       $end = null,
         ?float       $downscaleFactor = null,
+        ?float       $readFrom = null,
     ): Result {
         if (!file_exists(WindowsLongPath::forPhp($file))) {
             return Result::fileNotFoundFailure('File not found: ' . LogText::path($file));
@@ -63,24 +65,21 @@ final class BlackScreenDetector
 
         $cmd = $this->toolPaths->commandLine(ExternalTool::Ffmpeg);
 
-        // A given $start uses input seek, which is a fast container-level seek.
-        if ($start !== null && $start > 0.0) {
-            $cmd = $cmd->with('-ss', (string) $start);
+        // An input seek is a fast container-level seek, and every time FFmpeg gives counts from it.
+        $sought = max(0.0, min($readFrom ?? INF, $start ?? 0.0));
+        if ($sought > 0.0) {
+            $cmd = $cmd->with('-ss', (string) $sought);
         }
 
         $cmd = $cmd->with('-i', $file);
 
-        // Both ends given, with start before end, becomes a duration passed as -t.
-        if ($start !== null && $end !== null && $end > $start) {
-            $duration = $end - $start;
-            $cmd = $cmd->with('-t', (string) $duration);
-        } elseif ($start === null && $end !== null) {
-            // An end with no start becomes -to, an absolute timestamp.
-            $cmd = $cmd->with('-to', (string) $end);
+        if ($end !== null && $end > ($start ?? 0.0)) {
+            $cmd = $cmd->with('-t', (string) round($end - $sought, 6));
         }
 
-        // Build the filtergraph: optionally downscale, then blackdetect.
-        $vfParts = [];
+        // Build the filtergraph: leave out what comes before the window, optionally downscale, then
+        // blackdetect.
+        $vfParts = SearchWindow::filters($start ?? 0.0, $end, $sought);
         if ($downscaleFactor !== null && $downscaleFactor > 1.0) {
             // Shrink by the factor and keep the aspect: scale=iw/FACTOR:-1
             $vfParts[] = 'scale=iw/' . (int) $downscaleFactor . ':-1';
@@ -93,7 +92,10 @@ final class BlackScreenDetector
 
         $cmd = $cmd
             ->with('-vf', implode(',', $vfParts))
-            ->with('-an', '-f', 'null', '-');
+            // The sound is copied to nowhere rather than left out, because in an MPEG transport stream
+            // FFmpeg counts its times from the start of the tracks it reads, and the sound can start
+            // before the video.
+            ->with('-map', '0:V:0', '-map', '0:a?', '-c:a', 'copy', '-f', 'null', '-');
 
         if ($options->debug) {
             $this->logger->debug(CommandRedactor::redact($cmd->render()), LogChannel::COMMAND);
@@ -114,13 +116,12 @@ final class BlackScreenDetector
             return ['start' => $s, 'end' => $e, 'middle' => ($s + $e) / 2.0, 'duration' => $e - $s];
         }, $matches);
 
-        // With -ss before -i the times are relative to the seek start, so a caller-supplied
-        // $start is added back to every time to make them absolute.
-        if ($start !== null && $start > 0.0) {
+        // With -ss before -i the times count from the seek, which is added back to each.
+        if ($sought > 0.0) {
             foreach ($results as &$r) {
-                $r['start'] += $start;
-                $r['end'] += $start;
-                $r['middle'] += $start;
+                $r['start'] += $sought;
+                $r['end'] += $sought;
+                $r['middle'] += $sought;
             }
             unset($r);
         }
