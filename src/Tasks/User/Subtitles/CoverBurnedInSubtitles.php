@@ -109,6 +109,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     // pairing.
     hiddenSharedOptions: ['update_version_tag'],
     takesFilesOut: true,
+    removesFilesTitle: 'Puts the cover in place of the original subtitle file, which goes to the trash. This happens only while Keep Original Subtitle is off.',
     searchTerms: ['hardsub', 'hardcoded'],
 )]
 final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements TaskOptionSchemaProvider

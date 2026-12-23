@@ -44,24 +44,25 @@ final class TaskRemovalLabelsInventoryTest extends TestCase
 
     /**
      * The tasks whose run can take a file or a folder out of the library with nothing in its place
-     * under its name: those that remove the files they are given, those that send another file to
-     * the trash, those whose new version replaces the original under another name, as a conversion
-     * to MKV or an edit that converts to MKV does, and the one that removes empty folders.
+     * under its name, each with the tooltip of its Removes Files label: those that remove the files
+     * they are given, those that send another file to the trash, those whose new version replaces the
+     * original under another name, as a conversion to MKV or an edit that converts to MKV does, and
+     * the one that removes empty folders.
      */
     private const array REMOVES_FILES = [
-        'ConvertSubtitles',
-        'ConvertToMkv',
-        'ConvertToMp4',
-        'CoverBurnedInSubtitles',
-        'DeleteTitle',
-        'EditTracks',
-        'EmbedSubtitles',
-        'ExportArtwork',
-        'JoinVideoParts',
-        'MoveToTrash',
-        'RemoveEmptyTitleFolders',
-        'RemoveReleaseLeftoverFiles',
-        'SplitMultiEpisodeFile',
+        'ConvertSubtitles' => 'Puts the converted subtitle in place of the original subtitle file, which goes to the trash. With Keep Original Subtitle on, the original stays.',
+        'ConvertToMkv' => 'Puts an MKV file in place of the original video, which goes to the trash.',
+        'ConvertToMp4' => 'Puts an MP4 file in place of the original video, which goes to the trash.',
+        'CoverBurnedInSubtitles' => 'Puts the cover in place of the original subtitle file, which goes to the trash. This happens only while Keep Original Subtitle is off.',
+        'DeleteTitle' => 'Moves every file of the title to the trash and removes the folders left empty. Nothing takes their place.',
+        'EditTracks' => 'Puts an MKV file in place of a video that it has to convert, and the original goes to the trash. This happens only while Convert Unsupported Videos to MKV is on.',
+        'EmbedSubtitles' => 'Puts the subtitle files into the video as tracks and moves the files to the trash, unless Keep Embedded Subtitle Files is on. With Convert Video to MKV on, an MKV file also takes the place of the original video, which goes to the trash.',
+        'ExportArtwork' => 'Puts the new image in place of the one in the folder, which goes to the trash. This happens only while Existing Artwork Files is set to Replace or Replace When Different.',
+        'JoinVideoParts' => 'Puts one joined video in place of the parts, which go to the trash.',
+        'MoveToTrash' => 'Moves the files to the trash, and nothing takes their place.',
+        'RemoveEmptyTitleFolders' => 'Deletes title and season folders that hold no file. They do not go to the trash.',
+        'RemoveReleaseLeftoverFiles' => 'Moves the files a release left behind, such as .txt files and sample videos, to the trash, and nothing takes their place.',
+        'SplitMultiEpisodeFile' => 'Puts a new file for each episode in place of the original video, which goes to the trash.',
     ];
 
     /** A trash output a task names in its code, which takes a file out of the library with nothing in its place. */
@@ -114,7 +115,25 @@ final class TaskRemovalLabelsInventoryTest extends TestCase
         $declared = array_keys(array_filter($this->definitions(), static fn(TaskDefinition $definition): bool => $definition->takesFilesOut()));
         sort($declared);
 
-        self::assertSame(self::REMOVES_FILES, $declared);
+        self::assertSame(array_keys(self::REMOVES_FILES), $declared);
+    }
+
+    /** Each built-in task that shows Removes Files says in its own words what goes and what takes its place, and no other task declares such a sentence. */
+    public function testEveryRemovesFilesLabelHasTheTasksOwnSentence(): void
+    {
+        $shown = [];
+        foreach ($this->definitions() as $task => $definition) {
+            $titles = array_column(TaskLabels::of($definition), 'title', 'text');
+            if (!isset($titles[TaskLabels::REMOVES_FILES])) {
+                self::assertSame('', $definition->removesFilesTitle(), $task . ' shows no Removes Files label, so its sentence is never read.');
+                continue;
+            }
+            self::assertNotSame(TaskLabels::REMOVES_FILES_TITLE, $titles[TaskLabels::REMOVES_FILES], $task . ' declares removesFilesTitle, because the general sentence is for a script.');
+            $shown[$task] = $titles[TaskLabels::REMOVES_FILES];
+        }
+        ksort($shown);
+
+        self::assertSame(self::REMOVES_FILES, $shown);
     }
 
     /** A task that removes tracks through the shared removal code shows Removes Tracks or Replaces Tracks, so a new one cannot leave it out. */

@@ -78,6 +78,7 @@ use App\Tasks\Execution\TaskRunOptions;
     mutatesFiles : true,
     hiddenSharedOptions: ['update_version_tag'],
     removesFiles : true,
+    removesFilesTitle : 'Moves the files to the trash, and nothing takes their place.',
     showInTaskPicker: false,
     notice: [
         'message' => 'The title stays in its media manager, which may download the files again unless ' . NameMark::OPEN . 'Unmonitor in Media Manager' . NameMark::CLOSE . ' is on.',

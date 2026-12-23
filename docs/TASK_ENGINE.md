@@ -2745,10 +2745,18 @@ none. A system task that Run Task does not offer shows no labels and has none.
   declares `deletesWrittenFiles` shows no Removes Files for what it declares through
   `takesFilesOut`, because it deletes only files Tabularr wrote, which its Removes files effect
   names, and no file of the library goes. Remove .plexmatch Files is such a task.
+- `removesFilesTitle` is the tooltip of that label, a sentence of the task's own that says what the
+  run takes out, what takes its place where something does, and where the original goes, as Split
+  Multi-Episode Files says "Puts a new file for each episode in place of the original video, which
+  goes to the trash." It names the option it depends on where there is one, and never says that a
+  file goes to the trash where the run deletes it. Every built-in task that shows the label declares
+  it. A script task may leave it out, and its label then says only that the script can remove files
+  or folders from the library.
 - The Irreversible effect takes the danger tone too, so no label looks riskier than it.
 - `TaskRemovalLabelsInventoryTest` holds the tasks of both labels, and fails a task that removes
   tracks through the shared track removal, or names a trash output in its code, without its label,
-  unless its effect is Removes files.
+  unless its effect is Removes files. It also fails a built-in task that shows Removes Files with no
+  `removesFilesTitle`.
   The labels come from the declarations and never from a list of names, so a new task gets its
   label from what it declares.
 - `lossy` marks a task that re-encodes audio or video, and adds a Lossy label after the effect and
@@ -3143,7 +3151,8 @@ to a script too, except that a script cannot declare `stagesOutput`.
    connected app, `#[ChangesMediaServer]` beside `#[Task]` for the change in a media server it
    exists to make, `lossy` for a re-encode, `removesTracks` for a run that can leave a video
    without some of its tracks, and `takesFilesOut` for one that can take files out of the library
-   with nothing in their place. [Task labels](#task-labels) lists the rules, and
+   with nothing in their place. A task that declares `takesFilesOut` or `removesFiles` also declares
+   `removesFilesTitle`, the tooltip of its Removes Files label. [Task labels](#task-labels) lists the rules, and
    `TaskEffectInventoryTest` and `TaskRemovalLabelsInventoryTest` take the new task's rows.
    Declare `searchTerms` for words a person may search for the task by that its name and
    description do not hold, as [Task search terms](#task-search-terms) says.

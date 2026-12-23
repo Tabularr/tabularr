@@ -1523,7 +1523,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Puts a new file for each episode in place of the original video, which goes to the trash."
                 }
             ],
             "search_terms": [
@@ -3849,7 +3849,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Puts the subtitle files into the video as tracks and moves the files to the trash, unless Keep Embedded Subtitle Files is on. With Convert Video to MKV on, an MKV file also takes the place of the original video, which goes to the trash."
                 }
             ],
             "scope": "user",
@@ -8117,7 +8117,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Puts the cover in place of the original subtitle file, which goes to the trash. This happens only while Keep Original Subtitle is off."
                 }
             ],
             "search_terms": [
@@ -10379,7 +10379,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Puts an MKV file in place of the original video, which goes to the trash."
                 }
             ],
             "scope": "user",
@@ -11631,7 +11631,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Puts one joined video in place of the parts, which go to the trash."
                 }
             ],
             "search_terms": [
@@ -15739,7 +15739,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Puts the converted subtitle in place of the original subtitle file, which goes to the trash. With Keep Original Subtitle on, the original stays."
                 }
             ],
             "scope": "user",
@@ -16614,7 +16614,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Moves every file of the title to the trash and removes the folders left empty. Nothing takes their place."
                 }
             ],
             "scope": "user",
@@ -18559,7 +18559,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Puts the new image in place of the one in the folder, which goes to the trash. This happens only while Existing Artwork Files is set to Replace or Replace When Different."
                 }
             ],
             "search_terms": [
@@ -19732,7 +19732,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Moves the files a release left behind, such as .txt files and sample videos, to the trash, and nothing takes their place."
                 }
             ],
             "search_terms": [
@@ -19898,7 +19898,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Puts an MKV file in place of a video that it has to convert, and the original goes to the trash. This happens only while Convert Unsupported Videos to MKV is on."
                 },
                 {
                     "text": "Detailed MediaInfo",
@@ -20128,7 +20128,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Moves the files to the trash, and nothing takes their place."
                 }
             ],
             "search_terms": [
@@ -20234,7 +20234,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Deletes title and season folders that hold no file. They do not go to the trash."
                 }
             ],
             "search_terms": [
@@ -24096,7 +24096,7 @@
                 {
                     "text": "Removes Files",
                     "tone": "danger",
-                    "title": "Takes files or folders out of the library and puts nothing in their place under their names."
+                    "title": "Puts an MP4 file in place of the original video, which goes to the trash."
                 }
             ],
             "scope": "user",

@@ -95,6 +95,7 @@ use App\Tasks\Facts\LiveFileQuery;
         'type' => 'info',
     ],
     takesFilesOut: true,
+    removesFilesTitle: 'Puts an MKV file in place of the original video, which goes to the trash.',
 )]
 class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard, TriggerOptionGuard
 {

@@ -68,6 +68,7 @@ use App\Tasks\Execution\TaskRunOptions;
     changeVerb: 'updated',
     reportUnit: ReportUnit::Title,
     takesFilesOut: true,
+    removesFilesTitle: 'Puts the new image in place of the one in the folder, which goes to the trash. This happens only while Existing Artwork Files is set to Replace or Replace When Different.',
     searchTerms: ['fanart', 'folder.jpg', 'cover'],
 )]
 final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSchemaProvider, ScheduleOptionGuard

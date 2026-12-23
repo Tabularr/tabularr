@@ -145,6 +145,7 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     ],
     removesTracks: true,
     takesFilesOut: true,
+    removesFilesTitle: 'Puts an MKV file in place of a video that it has to convert, and the original goes to the trash. This happens only while Convert Unsupported Videos to MKV is on.',
     searchTerms: ['default track', 'forced', 'language', 'mkvpropedit'],
 )]
 class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfoInterface, PlansAtRunStartInterface

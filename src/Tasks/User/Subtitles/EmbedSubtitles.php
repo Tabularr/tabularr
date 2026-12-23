@@ -192,6 +192,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
     takesFilesOut: true,
+    removesFilesTitle: 'Puts the subtitle files into the video as tracks and moves the files to the trash, unless Keep Embedded Subtitle Files is on. With Convert Video to MKV on, an MKV file also takes the place of the original video, which goes to the trash.',
 )]
 class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidator, ScheduleOptionGuard, TriggerOptionGuard
 {
