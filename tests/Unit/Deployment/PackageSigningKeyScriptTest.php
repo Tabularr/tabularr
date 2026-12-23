@@ -61,7 +61,9 @@ final class PackageSigningKeyScriptTest extends TestCase
 
     /**
      * A gpg with the same commands and no cryptography. The real one waits for its agent, which
-     * takes minutes on a busy Windows machine, and the lab runs the script with it.
+     * takes minutes on a busy Windows machine, and the lab runs the script with it. It reads what it
+     * signs, as the real one does, because the script's `echo` into it otherwise fails with a broken
+     * pipe on a busy machine, where the stand-in can end before the `echo` writes.
      */
     private const string GPG = <<<'SH'
         #!/bin/bash
@@ -86,7 +88,7 @@ final class PackageSigningKeyScriptTest extends TestCase
         --export) printf 'PUBLIC %s\n' "${keys[@]}" >"$out" ;;
         --export-secret-keys) printf 'SECRET %s\n' "${keys[@]}" >"$out" ;;
         --import) sed -n 's/^SECRET //p' "${keys[@]}" >>"$store" ;;
-        --detach-sign) [[ " ${held[*]} " == *" ${keys[0]} "* ]] ;;
+        --detach-sign) cat >/dev/null; [[ " ${held[*]} " == *" ${keys[0]} "* ]] ;;
         esac
         SH;
 
