@@ -201,7 +201,7 @@ final class V1NotificationPayloads implements NotificationPayloads
             if ($volume->isFailure()) {
                 return $volume;
             }
-            $entries[] = ['id' => $record->id, 'volumeNumber' => $volume->getValue()?->number, 'number' => $record->number, 'name' => $record->name];
+            $entries[] = ['id' => $record->id, 'volumeNumber' => $volume->getValue()?->number, 'volumeRelease' => $volume->getValue()?->release, 'number' => $record->number, 'name' => $record->name];
         }
         $library = $this->library($file?->libraryId);
         if ($library->isFailure()) {

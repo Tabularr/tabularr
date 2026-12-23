@@ -28,7 +28,7 @@ import {countText} from "app/count-formatter";
 import {confirmAsk} from "app/confirm";
 import {postJson} from "app/csrf";
 import {detailWithRows, TRIGGER_BODY_HEADER} from "app/htmx-json-body";
-import {forDisplay} from "app/client-paths";
+import {forDisplay, pathBaseName} from "app/client-paths";
 import {refreshMediaTable} from "app/filters";
 // A drop belongs to the window it landed on and to no other. The listener below covers it.
 import {listenToThisWindow} from "app/desktop-events";
@@ -712,23 +712,13 @@ async function importDropped(paths, target, {cut = false} = {}) {
  * @returns {string}
  */
 function describeSources(paths, files) {
-    const named = paths.slice(0, 3).map((path) => isolate(baseName(forDisplay(path)))).join(", ");
+    const named = paths.slice(0, 3).map((path) => isolate(pathBaseName(path) || path)).join(", ");
     const rest = paths.length - 3;
     const dropped = rest > 0 ? named + " and " + rest + " more" : named;
 
     return paths.length === files
         ? "From: " + dropped
         : "From: " + dropped + ". " + files + " files in total.";
-}
-
-/**
- * @param {string} path
- * @returns {string}
- */
-function baseName(path) {
-    const parts = String(path).split(/[\\/]/);
-
-    return parts[parts.length - 1] || path;
 }
 
 // A row from this installation, dropped back into one of its own windows.

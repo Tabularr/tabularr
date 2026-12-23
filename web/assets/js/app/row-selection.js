@@ -7,6 +7,7 @@ import {dom} from "app/dom";
 import {pushLayer} from "app/escape-layers";
 import {updatePanelLayout} from "app/panel-layout";
 import {collectFilterParams} from "app/presets";
+import {pathBaseName} from "app/client-paths";
 import {clearRowFocus} from "app/row-focus";
 import {
     applyModelToDom,
@@ -175,7 +176,7 @@ function getUnifiedSelection() {
 
     payload.files.forEach((id) => {
         const path = appState.selectedFileIdToPath.get(id) || "";
-        const name = path.split(/[\\/]/).filter(Boolean).pop() || "File";
+        const name = pathBaseName(path) || "File";
         entries.push({type: "file", id, path, name});
     });
 

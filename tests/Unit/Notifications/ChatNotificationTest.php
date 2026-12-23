@@ -136,6 +136,20 @@ final class ChatNotificationTest extends TestCase
         self::assertSame('Pioneer One - S01E01.mkv and 1 more', $this->facts($this->chat($envelope))['Target']);
     }
 
+    /** A file name with a backslash in it is named whole, and a path mapped for a receiver on Windows is split at its backslashes. */
+    public function testATargetWithABackslashInItsNameIsNamedWhole(): void
+    {
+        $target = function (string $path): string {
+            $task = $this->chat(ChatDeliveryFactory::envelope('task.finished', 'Done.', ['job' => self::SCAN_JOB, 'targetPathsAfterRun' => [$path]]));
+
+            return $this->facts($task)['Target'];
+        };
+
+        self::assertSame('AC\\DC.mkv', $target('/media/music/AC\\DC.mkv'));
+        self::assertSame('Show', $target('Z:\\TV\\Show\\'));
+        self::assertSame('Mushi-Shi (2005)', $target('/media/series/Mushi-Shi (2005)/'));
+    }
+
     /** Error shows only when it says more than the sentence. */
     public function testTheErrorThatRepeatsTheSentenceIsLeftOut(): void
     {

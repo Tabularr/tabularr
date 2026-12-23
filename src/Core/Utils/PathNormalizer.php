@@ -89,6 +89,17 @@ final class PathNormalizer
     }
 
     /**
+     * The last name of a whole path another program gave, such as a media server's own path of a
+     * file, split as the system that program runs on splits it. A path from Windows starts with a
+     * drive or a `\\` share, so both slashes separate its names. Any other whole path comes from Linux or
+     * macOS, where a backslash belongs to a name. The answer is the same on every host.
+     */
+    public static function serviceBaseName(string $path): string
+    {
+        return self::baseName($path, HostPlatform::Linux);
+    }
+
+    /**
      * The separator a path is shown with, decided as {@see forDisplay()} decides it: `\` for a
      * Windows-form path, and for a `//` share on a Windows host, and `/` for everything else.
      */

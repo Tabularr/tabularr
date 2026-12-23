@@ -273,5 +273,12 @@ describe('a backslash in a name', () => {
         expect(pathBaseName('/srv/tv/Back\\Slash Show/Part\\One.mkv')).toBe('Part\\One.mkv');
         expect(pathBaseName('C:\\TV\\Show\\')).toBe('Show');
         expect(pathBaseName('/')).toBe('');
+        // A server on Windows reads every backslash as a separator, as PathNormalizer::toUnix() does there.
+        document.body.dataset.serverWindows = '1';
+        try {
+            expect(pathBaseName('TV\\Show')).toBe('Show');
+        } finally {
+            delete document.body.dataset.serverWindows;
+        }
     });
 });

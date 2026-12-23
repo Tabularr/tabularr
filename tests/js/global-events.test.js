@@ -182,6 +182,21 @@ describe('"Scan this path" suggestion', () => {
         expect(btn.classList.contains('is-loading')).toBe(false);
     });
 
+    it('names a folder whole whose name holds a backslash', async () => {
+        const btn = renderSuggestion('/media/AC\\DC');
+        globalThis.fetch = () => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({ok: true, data: {job_id: 9}})});
+        const success = vi.spyOn(toast, 'success').mockImplementation(() => {});
+
+        try {
+            click(btn);
+            await vi.waitFor(() => expect(success).toHaveBeenCalled());
+
+            expect(success.mock.calls[0][0]).toBe('Tabularr is scanning \u2068AC\\DC\u2069.');
+        } finally {
+            success.mockRestore();
+        }
+    });
+
     it('stays on the page once the scan starts, with a button that opens the folder', async () => {
         const btn = renderSuggestion('S:\\media\\Series');
         document.body.insertAdjacentHTML('afterbegin', '<input id="top-search">');

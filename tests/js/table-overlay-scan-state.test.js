@@ -86,6 +86,14 @@ describe('empty-table overlay — scan in progress', () => {
         expect(document.querySelector('.media-table-overlay-scan-link')).toBeNull();
     });
 
+    it('names a folder that is not on disk whole, a backslash in its name included', () => {
+        appState._pendingScanError = {path: '/media/AC\\DC', message: 'No such folder.'};
+
+        showEmptyOverlay();
+
+        expect(overlayText()).toContain('"AC\\DC"');
+    });
+
     it('still offers a scan when none is running', () => {
         renderScanButton(false);
 

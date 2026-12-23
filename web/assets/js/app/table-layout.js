@@ -1,5 +1,6 @@
 import {folderSortDirection, sortFoldersBy} from "app/folder-sort";
 import {escapeHtml, SHOW_ALL_FILTER_PRESET_ID} from "app/core";
+import {pathBaseName} from "app/client-paths";
 import {formatCount} from "app/count-formatter";
 import {buildFilterChipHtml, taskResultsChips, tempFilterChips} from "app/filter-chips";
 import {clearAllFiltersAndSubmit, submitFilters} from "app/filters";
@@ -691,7 +692,7 @@ function showEmptyOverlay() {
     } else if (pendingScanError && typeof pendingScanError.path === "string") {
         // The queued scan was rejected, because the typed path is not on disk or for another
         // reason, so the overlay says why rather than leaving the scanning message stuck.
-        const errorBasename = pendingScanError.path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() || pendingScanError.path;
+        const errorBasename = pathBaseName(pendingScanError.path) || pendingScanError.path;
         html += iconHtml("error-alert", "empty-state__icon");
         html += emptyStateTextHtml("Path not found.", "&quot;" + escapeHtml(errorBasename) + "&quot;<br>does not exist on disk.", {markup: true});
     } else if (activeFilters.length > 0) {

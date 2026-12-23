@@ -625,6 +625,7 @@ describe("media detail title tags", () => {
 
     it.each([
         ["/media/Series/Show (2020)", "/media/Series-LQ", "/media/Series-LQ/Show (2020)"],
+        ["/media/Series/AC\\DC (2020)", "/media/Series-LQ", "/media/Series-LQ/AC\\DC (2020)"],
         ["C:/media/Series/Show (2020)", "C:\\media\\Series-LQ", "C:\\media\\Series-LQ\\Show (2020)"],
         ["C:/media/Series/Show (2020)", "C:\\", "C:\\Show (2020)"],
         ["//nas/media/Series/Show (2020)", "\\\\nas\\media\\Series-LQ\\", "\\\\nas\\media\\Series-LQ\\Show (2020)"],

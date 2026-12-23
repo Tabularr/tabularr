@@ -13,6 +13,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RunSentence;
 use App\Core\Utils\TitleYear;
 
@@ -503,12 +504,8 @@ final class ChatNotificationFacts
      */
     private static function firstPath(array $paths): string
     {
-        $names = array_map(static function (string $path): string {
-            $trimmed = rtrim($path, '/\\');
-            $cut = max((int) strrpos($trimmed, '/'), (int) strrpos($trimmed, '\\'));
-
-            return $cut > 0 || str_starts_with($trimmed, '/') ? substr($trimmed, $cut + 1) : $trimmed;
-        }, $paths);
+        // A mapped path is the receiver's own, so its start says which slashes separate its names.
+        $names = array_map(PathNormalizer::serviceBaseName(...), $paths);
 
         return ListWords::firstAndMore($names, 1);
     }

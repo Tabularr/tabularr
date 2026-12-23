@@ -111,13 +111,23 @@ final class TagViewQuery
         $order = self::tagOrder($view, $sort);
         $direction = self::direction($dir);
         [$page, $per, $offset] = self::pagination($page, $per);
+        $ordering = "ORDER BY {$order} {$direction}, t.label_normalized, t.id";
+        $window = "WHERE {$where} {$ordering} LIMIT :limit OFFSET :offset";
+        // A sort by the number of titles knows its page only once the titles of every tag are
+        // counted. Every other sort chooses its page first and counts the titles of that page alone.
+        $countsEveryTag = str_contains($order, 'u.');
+        $chosen = $countsEveryTag ? '' : "shown AS MATERIALIZED (
+                SELECT t.id FROM tags t LEFT JOIN tag_groups g ON g.id = t.group_id {$window}
+             ),";
+        $counted = $countsEveryTag ? '' : 'WHERE tag_id IN (SELECT id FROM shown)';
+        $listed = $countsEveryTag ? $window : "WHERE t.id IN (SELECT id FROM shown) {$ordering}";
         /* sql-identifier: tagOrder and direction return only fixed SQL expressions selected by this class */
         $rows = $this->runner->fetchAll(
-            "WITH usage AS (
+            "WITH {$chosen} usage AS (
                 SELECT tag_id, COUNT(DISTINCT media_title_id) AS title_count,
                        SUM(source_kind = 'person') AS manual_assignment_count,
                        SUM(source_kind = 'rule') AS rule_assignment_count
-                  FROM media_title_tags GROUP BY tag_id
+                  FROM media_title_tags {$counted} GROUP BY tag_id
              )
              SELECT t.*, g.name AS group_name, ac.name AS archive_connection_name, ac.type AS archive_connection_type,
                     COALESCE(u.title_count, 0) AS title_count,
@@ -127,9 +137,7 @@ final class TagViewQuery
                LEFT JOIN usage u ON u.tag_id = t.id
                LEFT JOIN tag_groups g ON g.id = t.group_id
                LEFT JOIN connections ac ON ac.id = t.archive_connection_id
-              WHERE {$where}
-              ORDER BY {$order} {$direction}, t.label_normalized, t.id
-              LIMIT :limit OFFSET :offset",
+              {$listed}",
             [
                 ...$bindings,
                 ':limit' => [$per, SQLITE3_INTEGER],
