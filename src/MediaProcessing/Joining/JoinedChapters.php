@@ -129,6 +129,23 @@ final class JoinedChapters
             . "</ChapterLanguage></ChapterDisplay></ChapterAtom>\n";
     }
 
+    /**
+     * The chapters `$seconds` earlier, which counts them from the start of a part whose own times start
+     * that late. One before the start stands at it.
+     *
+     * @param list<PartChapter> $chapters
+     * @return list<PartChapter>
+     */
+    public static function earlier(array $chapters, float $seconds): array
+    {
+        $by = (int) round($seconds * self::NANOSECONDS);
+
+        return $by === 0 ? $chapters : array_map(
+            static fn(PartChapter $chapter): PartChapter => new PartChapter(max(0, $chapter->start - $by), self::shifted($chapter->atom, -$by)),
+            $chapters,
+        );
+    }
+
     /** The atom moved later by `$by`, nested atoms too, without the UIDs that could repeat across parts. */
     private static function shifted(string $atom, int $by): string
     {
@@ -136,7 +153,7 @@ final class JoinedChapters
 
         return preg_replace_callback(
             '~<(ChapterTimeStart|ChapterTimeEnd)>([^<]*)</\1>~',
-            static fn(array $match): string => '<' . $match[1] . '>' . self::time(self::nanoseconds($match[2]) + $by) . '</' . $match[1] . '>',
+            static fn(array $match): string => '<' . $match[1] . '>' . self::time(max(0, self::nanoseconds($match[2]) + $by)) . '</' . $match[1] . '>',
             $atom,
         ) . "\n";
     }

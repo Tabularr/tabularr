@@ -96,8 +96,8 @@ With *Exact Cuts* on, the row also says how many seconds each cut re-encoded, or
 | What happened | What the row says |
 |---|---|
 | Each part starts at its cut | "*Exact Cuts* re-encoded 2.2 seconds at 1:00.2." In an MP4 that hides its first frames, the row counts the seconds before its first keyframe too, as in "*Exact Cuts* re-encoded 3.5 seconds at the start of the file and 1.8 seconds at 1:08.9." A dry run says what it would re-encode. |
-| The file is of a codec or a kind *Exact Cuts* does not re-encode | "Each part starts on a keyframe, because *Exact Cuts* re-encodes only H.264 and H.265 video, and the video of this file is VP9." The other reasons are interlaced video, a profile other than the common ones, Dolby Vision of a profile other than 8, HDR10+ metadata, no keyframe within 15 seconds of a cut on both sides, no keyframe in the first 15 seconds of an MP4 that hides its first frames, and an FFmpeg without the encoder or the filters the cut needs. |
-| The re-encode failed, or FFmpeg re-encoded other frames than the ones at the cut | "*Exact Cuts* could not re-encode the video, so each part starts on the first keyframe at or after its cut. The log of this run says why." |
+| The file is of a codec or a kind *Exact Cuts* does not re-encode | "Each part starts on a keyframe, because *Exact Cuts* re-encodes only H.264 and H.265 video, and the video of this file is VP9." The other reasons are interlaced video, a profile other than the common ones, Dolby Vision of a profile other than 8, HDR10+ metadata, no keyframe within 15 seconds of a cut on both sides, no keyframe in the first 15 seconds of an MP4 that hides its first frames, frames that have no time of their own, as in an AVI or a WMV file and in any MPEG program stream, such as a VOB or an MPG file, and an FFmpeg without the encoder or the filters the cut needs. |
+| The re-encode failed, FFmpeg re-encoded other frames than the ones at the cut, or a part did not start with them | "*Exact Cuts* could not re-encode the video, so each part starts on the first keyframe at or after its cut. The log of this run says why." |
 
 Only a subtitle file whose times cannot be moved keeps the parts in *Staged Files* whatever *Finished Output* says, as [Subtitle files of the original](#subtitle-files-of-the-original) describes.
 
@@ -320,6 +320,10 @@ When the parts go into the library straight away, the split records itself in *S
 - *Reject* undoes it. It puts the folder back as it was before the split: it takes the parts already in the folder back out, removes each part's folder in the `Subs` folder that is left empty, brings the original and the files named after it back from the trash if the run had moved them there, and then moves every part to the trash, or deletes the parts when the library has no trash. The original, its subtitle files, its NFO file, and its pictures come back with the modified times they had before the split, also from a trash on another disk. When the run was stopped while it copied a file to a trash on another disk, *Reject* also removes the unfinished copy it left there. When a part in the folder is no longer the file the split made, because something else put a file under that part's name, *Reject* moves nothing, keeps the row, and names the parts, so you can move that file away and reject again.
 
 A run of the task over the same file skips it while the row waits. While the run that recorded the row is still working, the row is marked *Installing*, and neither *Accept* nor *Reject* touches it.
+
+### A file that changes while it is split stays as it is
+
+Another app can put another file in the original's place while the task cuts it, such as Sonarr with a better release. The parts then hold the old file, so the task deletes them, leaves the new file where it is, and marks the file failed with "The file changed while it was split, so it was left as it is. Run the task again to split it." When the file changes later, while the parts wait in *Staged Files*, *Accept* installs nothing and says that the original changed.
 
 ### A part whose name is taken stops the Accept
 

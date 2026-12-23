@@ -13,6 +13,7 @@ use App\Core\Utils\Cast;
 final readonly class PartTrack
 {
     private function __construct(
+        public ?int    $id,
         public string  $type,
         public string  $codec,
         public ?string $codecId,
@@ -47,6 +48,7 @@ final readonly class PartTrack
             $language = Cast::toString($properties['language'] ?? null);
             $ietf = Cast::toString($properties['language_ietf'] ?? null);
             $tracks[] = new self(
+                id              : Cast::toIntOrNull($track['id'] ?? null),
                 type            : Cast::toString($track['type'] ?? null),
                 codec           : Cast::toString($track['codec'] ?? null),
                 codecId         : Cast::toStringOrNull($properties['codec_id'] ?? null),

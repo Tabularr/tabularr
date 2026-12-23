@@ -204,13 +204,14 @@ class PartJoiner
             return $tempResult;
         }
         $temp = $tempResult->getValue();
+        $fileStarts = array_map($this->fileStartOf(...), $paths);
 
         $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)
             ->with('-o', $temp, '--generate-chapters', 'when-appending', '--generate-chapters-name-template', 'Part <NUM>');
         $attachments = self::attachmentOptions($identified);
         foreach ($paths as $index => $path) {
             $command = $command->withWhen($index > 0, '+')
-                ->withAll($index === 0 ? $options->getValue() : $attachments[$index] ?? [])
+                ->withAll($index === 0 ? [...$options->getValue(), ...self::startAtZero($identified[0] ?? [], $fileStarts[0] ?? 0.0)] : $attachments[$index] ?? [])
                 ->with('--no-chapters', $path);
         }
         $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
@@ -227,7 +228,7 @@ class PartJoiner
             return $unread;
         }
 
-        $checked = $this->checkedOutput($temp, $paths, $identified, $records->getValue(), $warnings);
+        $checked = $this->checkedOutput($temp, $paths, $identified, $records->getValue(), $warnings, $fileStarts);
         if ($checked->isFailure()) {
             $this->discard($temp);
         }
@@ -547,7 +548,12 @@ class PartJoiner
 
             return Result::commandFailure('mkvmerge could not join the stretches cut at their marks')->withCause($joinedStretches);
         }
-        $this->trackProperties->restore($joined->tempPath, $temp);
+        $restored = $this->trackProperties->restore($joined->tempPath, $temp);
+        if ($restored->isFailure()) {
+            $this->discard($temp);
+
+            return $restored;
+        }
 
         return Result::successWithArray(['temp' => $temp, 'landed' => $landed]);
     }
@@ -656,6 +662,41 @@ class PartJoiner
         return (int) round($seconds * 1000) . 'ms';
     }
 
+    /** Where a part starts in its own times, in seconds, or 0 for one that starts before zero or whose start cannot be read, which the log says. */
+    private function fileStartOf(string $path): float
+    {
+        $timing = $this->ffprobe->videoTiming($path)->log($this->resultHandler, __METHOD__);
+
+        return $timing->isFailure() ? 0.0 : max(0.0, $timing->getValue()['fileStart']);
+    }
+
+    /**
+     * The options that move part 1 to start at zero when its own times start later. mkvmerge does so for
+     * every other container and for each part it appends, but it keeps the times of a Matroska file it
+     * reads first, which a copy of a recording can start hours from zero. The starts of the later parts,
+     * which their subtitles and chapters are placed by, then counted those hours too.
+     *
+     * @param array<array-key, mixed> $identified Part 1 as mkvmerge identifies it.
+     * @return list<string>
+     */
+    private static function startAtZero(array $identified, float $fileStart): array
+    {
+        $milliseconds = (int) round($fileStart * 1000);
+        // What mkvmerge found in the file, because another container can carry a Matroska file's extension.
+        $container = is_array($identified['container'] ?? null) ? $identified['container'] : [];
+        if ($milliseconds < 1 || Cast::toString($container['type'] ?? null) !== 'Matroska') {
+            return [];
+        }
+        $options = [];
+        foreach (PartTrack::listFrom($identified) as $track) {
+            if ($track->id !== null) {
+                array_push($options, '--sync', $track->id . ':-' . $milliseconds);
+            }
+        }
+
+        return $options;
+    }
+
     /**
      * The options that leave out of each later part the attachments an earlier part has too, such as
      * the cover of every part of an MP4. mkvmerge itself drops only one with the same UID.
@@ -718,9 +759,10 @@ class PartJoiner
      * @param list<array<array-key, mixed>> $identified
      * @param list<MediaInfoRecord> $records
      * @param list<string> $warnings
+     * @param list<float> $fileStarts Where each part starts in its own times, in seconds.
      * @return Result<JoinedParts>
      */
-    private function checkedOutput(string $temp, array $paths, array $identified, array $records, array $warnings): Result
+    private function checkedOutput(string $temp, array $paths, array $identified, array $records, array $warnings, array $fileStarts): Result
     {
         $written = $this->mkvMerge->readFresh($temp)->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
@@ -752,7 +794,7 @@ class PartJoiner
             ))->withCategory(LogCategory::forClass(self::class));
         }
 
-        $chapters = $this->writeChapters($temp, $paths, $identified, $starts);
+        $chapters = $this->writeChapters($temp, $paths, $identified, $starts, $fileStarts);
         if ($chapters->isFailure()) {
             return $chapters;
         }
@@ -769,9 +811,10 @@ class PartJoiner
      * @param non-empty-list<string> $paths
      * @param list<array<array-key, mixed>> $identified
      * @param list<float> $starts
+     * @param list<float> $fileStarts Where each part starts in its own times, in seconds, which its chapters are in.
      * @return Result<null>
      */
-    private function writeChapters(string $temp, array $paths, array $identified, array $starts): Result
+    private function writeChapters(string $temp, array $paths, array $identified, array $starts, array $fileStarts): Result
     {
         $byPart = [];
         foreach ($paths as $index => $path) {
@@ -779,7 +822,7 @@ class PartJoiner
             if ($chapters->isFailure()) {
                 return $chapters;
             }
-            $byPart[] = $chapters->getValue();
+            $byPart[] = JoinedChapters::earlier($chapters->getValue(), $fileStarts[$index] ?? 0.0);
         }
         if (array_all($byPart, static fn(array $chapters): bool => $chapters === [])) {
             return Result::success('No part has chapters of its own.', LogLevel::Debug);

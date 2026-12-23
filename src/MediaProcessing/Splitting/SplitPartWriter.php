@@ -20,6 +20,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
@@ -214,13 +215,18 @@ class SplitPartWriter
      * Writes a part again with its chapters and its covers. A part of an exact cut is written again
      * whether it has either or not, because this copy from one input is what stores its picture and its
      * sound of one moment together, as {@see ExactCutter::writePart()} explains. `$start` and `$end` are the
-     * part's in the original, counted from the start of the file.
+     * part's in the original, counted from the start of the file, and `$exactly` says that the part is
+     * one of an exact cut.
      *
      * @return Result<null>
      */
-    public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end): Result
+    public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end, bool $exactly = false): Result
     {
         $extension = strtolower(FileExtension::of($source->path));
+        $times = $exactly && in_array($extension, VideoContainers::TRANSPORT_STREAM, true) ? $this->firstDecodingTimes($partPath) : Result::successWithArray([]);
+        if ($times->isFailure()) {
+            return $times;
+        }
         $list = $this->scratchPath('split-chapters', 'txt');
         if (@file_put_contents(WindowsLongPath::forPhp($list), self::chapterList($source->chaptersBetween($start, $end))) === false) {
             return Result::fileSystemFailure('Could not write the chapter list: ' . $list);
@@ -239,6 +245,7 @@ class SplitPartWriter
                 ->with('-map_metadata', '0', '-map_chapters', '1', '-c', 'copy', '-disposition:0', $source->disposition)
                 ->withAll(self::attachArguments($source))
                 ->withWhen($extension === 'm4v', '-f', 'mp4')
+                ->withAll($times->getValue())
                 ->with($outputPath);
             $prepared = $this->streamCopy->prepare($command, $partPath, $extension)->log($this->resultHandler, __METHOD__);
             if ($prepared->isFailure()) {
@@ -258,6 +265,34 @@ class SplitPartWriter
         } finally {
             $this->delete($list);
         }
+    }
+
+    /**
+     * The options that give the first H.265 frames of an exact part their decoding times. The part's
+     * Matroska file names no parameter sets, as {@see MatroskaVideoMerge::merge()} says, so FFmpeg learns
+     * how many frames are shown out of order only after it gave the first frame its time, and moved the
+     * frames after it to follow. As many frames as that stand before the first one shown, one frame apart.
+     *
+     * @return Result<list<string>>
+     */
+    private function firstDecodingTimes(string $partPath): Result
+    {
+        $streams = $this->streams($partPath);
+        if ($streams->isFailure()) {
+            return $streams;
+        }
+        $video = array_find($streams->getValue(), static fn(array $stream): bool => ($stream['codec_type'] ?? null) === 'video') ?? [];
+        $early = Cast::toInt($video['has_b_frames'] ?? 0);
+        $rate = Cast::toString($video['r_frame_rate'] ?? '');
+        if (($video['codec_name'] ?? null) !== 'hevc' || $early < 1 || preg_match('~^([1-9]\d*)/([1-9]\d*)$~', $rate, $parts) !== 1) {
+            return Result::successWithArray([], '', LogLevel::Debug);
+        }
+
+        return Result::successWithArray(
+            ['-bsf:v:0', sprintf('setts=pts=PTS:dts=\'if(lte(N\,%1$d)\,STARTPTS-(%1$d-N)*%2$.6F/TB\,DTS)\'', $early, (int) $parts[2] / (int) $parts[1])],
+            '',
+            LogLevel::Debug,
+        );
     }
 
     /** Deletes the cover copies {@see read()} made. */

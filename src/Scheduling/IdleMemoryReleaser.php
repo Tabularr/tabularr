@@ -87,6 +87,15 @@ class IdleMemoryReleaser
      */
     private ?float $unreachableAt = null;
 
+    /**
+     * Whether the web server may still be starting, which holds until the first pass that asks it.
+     * The background runner starts beside the server and its first pass runs before the server
+     * listens, so an unanswered first pass is no sign of a server that is down, and a server that
+     * has just started holds no memory to give back. A server that is down is reported by the next
+     * pass, once the stand-down is over.
+     */
+    private bool $serverMayBeStarting = true;
+
     /** @var \Closure(int): void sleeps for the given number of microseconds */
     private readonly \Closure $sleep;
 
@@ -316,8 +325,16 @@ class IdleMemoryReleaser
         // restarting or wedged. The test is "nobody answered" rather than "something
         // failed". A pass where one probe timed out and another came back has reached a
         // live web tier, and standing down on that would silence a pool that is busy.
+        $mayBeStarting = $this->serverMayBeStarting;
+        $this->serverMayBeStarting = false;
         if ($errors > 0 && $seen === []) {
             $this->unreachableAt = $this->clock->now();
+            if ($mayBeStarting) {
+                return $this->skip(
+                    IdleReleaseOutcome::REASON_UNREACHABLE,
+                    'The web tier does not answer yet, so it may still be starting — standing down.',
+                );
+            }
         }
 
         $webAfter = null;
@@ -441,11 +458,17 @@ class IdleMemoryReleaser
     private function readPayload(array $response): ?array
     {
         if (!$response['ok']) {
-            $this->logger->warning(sprintf(
+            $message = sprintf(
                 'Release call failed (http=%d): %s',
                 $response['status'],
                 $response['error'] ?? 'no error detail',
-            ), LogCategory::forClass(self::class));
+            );
+            // Status 0 is no answer at all, which a server that is still starting gives.
+            if ($response['status'] === 0 && $this->serverMayBeStarting) {
+                $this->logger->debug($message, LogCategory::forClass(self::class));
+            } else {
+                $this->logger->warning($message, LogCategory::forClass(self::class));
+            }
             return null;
         }
 

@@ -55,6 +55,9 @@ final class ExactCutEncoder
     /** The side data ffprobe reports a stream's Dolby Vision configuration in. */
     public const string DOLBY_VISION = Mp4DolbyVision::RECORD;
 
+    /** FFmpeg's name of an MPEG program stream, which a VOB and an MPG file are. */
+    private const string PROGRAM_STREAM = 'mpeg';
+
     /** The side data ffprobe reports a frame's HDR10+ metadata in. */
     private const string HDR10_PLUS = 'HDR Dynamic Metadata SMPTE2094-40 (HDR10+)';
 
@@ -77,8 +80,9 @@ final class ExactCutEncoder
      *
      * @param array<string, mixed> $stream The first video stream, as ffprobe reports it.
      * @param array<string, array<string, mixed>> $sideData Its side data by type, from the stream and its first frame.
+     * @param string $format FFmpeg's name of the file's container.
      */
-    public static function refusal(array $stream, array $sideData = []): ?string
+    public static function refusal(array $stream, array $sideData = [], string $format = ''): ?string
     {
         $codec = Cast::toString($stream['codec_name'] ?? '');
         if (!isset(self::CODECS[$codec])) {
@@ -107,8 +111,19 @@ final class ExactCutEncoder
         if (isset($sideData[self::HDR10_PLUS])) {
             return 'because ' . NameMark::of('Exact Cuts') . ' cannot keep the HDR10+ metadata of this file in the seconds it re-encodes';
         }
+        // A frame that starts within the packet of the one before it has no time there, so a copy that
+        // chooses its frames by their times keeps such frames of every other part too.
+        if ($format === self::PROGRAM_STREAM) {
+            return 'because this file is an MPEG program stream, such as a VOB or an MPG file, which can hold frames with no time of their own, and ' . NameMark::of('Exact Cuts') . ' finds a frame by its time';
+        }
 
         return null;
+    }
+
+    /** Why a file whose frames near a cut name no time keeps the cut a stream copy makes, as {@see refusal()} says it. */
+    public static function untimed(): string
+    {
+        return 'because some frames of this file have no time of their own, and ' . NameMark::of('Exact Cuts') . ' finds a frame by its time';
     }
 
     /**

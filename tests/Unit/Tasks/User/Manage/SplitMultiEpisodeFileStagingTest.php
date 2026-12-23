@@ -97,6 +97,9 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
      */
     private array $listedParts = [];
 
+    /** What another program does to the original while the segment muxer runs. */
+    private ?\Closure $meanwhile = null;
+
     /** What gives the original's subtitle files and other sidecars their rows, when a test watches it. */
     private ?\App\MediaProcessing\Splitting\SplitSidecarRows $subtitleRows = null;
 
@@ -993,6 +996,40 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         yield 'a black screen near the cut' => [true, false, 'black_start:268 black_end:270 black_duration:2'];
     }
 
+    /**
+     * Another program, such as Sonarr with a better release, can put another file under the original's
+     * name while the parts are written. The parts hold the old file, so they go and the new file stays,
+     * where it went to the trash and left the library with the parts of the old one.
+     */
+    public function testAFileReplacedWhileItWasSplitStaysAndItsPartsGo(): void
+    {
+        foreach ([true, false] as $autoAccept) {
+            file_put_contents($this->source, 'original');
+            $this->meanwhile = function (): void {
+                file_put_contents($this->source, 'a better release');
+            };
+            $installer = $this->createMock(StagedOutputInstaller::class);
+            $installer->expects($this->never())->method('install');
+
+            $this->split(autoAccept: $autoAccept, installer: $installer, expectFailure: null);
+
+            self::assertTrue($this->lastResult?->isLogicFailure());
+            self::assertSame('The file changed while it was split, so it was left as it is. Run the task again to split it.', $this->lastResult->getMessage());
+            self::assertSame('a better release', file_get_contents($this->source));
+            self::assertSame([], glob($this->season . '/.tmp/{,.}*S01E0*', GLOB_BRACE) ?: []);
+        }
+    }
+
+    /** The original's entry holds the file as the split read it, so Accept refuses one that changed since. */
+    public function testTheOriginalsEntryHoldsTheFileAsTheSplitReadIt(): void
+    {
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class));
+
+        $archive = array_last($outcome->stagedFiles);
+        self::assertSame(StagedFileRole::Archive, $archive?->role);
+        self::assertTrue($archive->sourceStamp()?->matches(\App\Core\Files\FileStamp::of($this->source)));
+    }
+
     /** An archive refusal removes temporary parts and reports the archive cause. */
     public function testArchiveFailureCarriesItsCause(): void
     {
@@ -1115,6 +1152,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
                 return Result::success();
             }
             $this->segmentRuns++;
+            ($this->meanwhile ?? static fn(): null => null)();
             $times = $argv[array_search('-segment_times', $argv, true) + 1] ?? '';
             $template = (string) end($argv);
             for ($i = 0; $i <= count(explode(',', (string) $times)); $i++) {
