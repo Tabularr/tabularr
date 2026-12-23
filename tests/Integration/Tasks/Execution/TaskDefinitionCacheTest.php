@@ -147,15 +147,109 @@ final class TaskDefinitionCacheTest extends TestCase
         self::assertEquals(array_reverse($definitions), $this->cache(readHere: true)->read());
     }
 
-    /** A worker never writes the file, so its own reading cannot replace the classes' reading. */
-    public function testAWorkersSyncWritesNoFile(): void
+    /**
+     * 966 2: the background runner's sync reads the definitions from the file while it is current and
+     * leaves the file as it is. A runner that finds none, or one of other code, reads the classes and
+     * writes the file, so the runner after it finds it.
+     */
+    public function testTheBackgroundRunnersSyncReadsTheFileAndWritesItOnlyWhenItIsNotCurrent(): void
     {
-        $worker = new TaskRegistry(null, $this->cache(readHere: true));
-        $synced = (new TaskCatalogTable($this->library, new SqliteRunnerFactory(), $this->logger, $worker, $this->cache(readHere: true), new ResultHandler($this->logger)))->sync();
+        $sync = function (): TaskRegistry {
+            $registry = new TaskRegistry(null, $this->cache(readHere: true));
+            $synced = (new TaskCatalogTable($this->library, new SqliteRunnerFactory(), $this->logger, $registry, $this->cache(readHere: true), new ResultHandler($this->logger)))->sync();
+            self::assertTrue($synced->isSuccess(), $synced->getMessage());
 
-        self::assertTrue($synced->isSuccess(), $synced->getMessage());
+            return $registry;
+        };
+        self::assertFalse($sync()->readUserTasksFromFile(), 'The first runner of a new install finds no file.');
+        $file = (glob($this->runtimeDir . '/task-definitions-*') ?: [''])[0];
+        self::assertFileExists($file);
+        touch($file, 1_000_000_000);
+        clearstatcache();
 
-        self::assertSame([], glob($this->runtimeDir . '/task-definitions-*') ?: []);
+        $second = $sync();
+
+        self::assertTrue($second->readUserTasksFromFile());
+        self::assertSame(1_000_000_000, filemtime($file), 'A file that is current is not written again.');
+        self::assertSame(serialize(new TaskRegistry()->all()), serialize($second->all()));
+
+        file_put_contents($file, 'tabularr-task-definitions of-another-version' . substr((string) file_get_contents($file), 58));
+        self::assertFalse($sync()->readUserTasksFromFile(), 'A file of other code is not read.');
+        self::assertNotNull($this->cache(readHere: true)->read(), 'It is written again.');
+    }
+
+    /** 966 3: the file is the task workers' and the background runner's, and every other process reads the classes. */
+    public function testATaskWorkerAndTheBackgroundRunnerReadTheFile(): void
+    {
+        $argv = $GLOBALS['argv'] ?? null;
+        try {
+            $reads = [];
+            foreach (['task-worker.php', 'background-runner.php', 'run.php', 'library-scan.php'] as $script) {
+                $GLOBALS['argv'] = ['/opt/tabularr/bin/' . $script];
+                $reads[$script] = TaskDefinitionCache::readsInThisProcess();
+            }
+        } finally {
+            $GLOBALS['argv'] = $argv;
+        }
+
+        self::assertSame(['task-worker.php' => true, 'background-runner.php' => true, 'run.php' => false, 'library-scan.php' => false], $reads);
+    }
+
+    /**
+     * 966 3: a change to any file of the app a definition is made from, here one no list names, makes
+     * the file hold nothing for the changed code, and so does the file's removal.
+     */
+    public function testAChangeToAnyLoadedFileMakesTheFileHoldNothing(): void
+    {
+        $source = $this->createTemporaryDirectory('app-source');
+        $options = $source . '/Options' . bin2hex(random_bytes(4)) . '.php';
+        file_put_contents($options, '<?php return 1;');
+        require $options;
+        $cache = fn(): TaskDefinitionCache => new TaskDefinitionCache($this->runtimeDir, self::PROGRAM_DIR, TaskRegistry::userTaskDir(), true, $source);
+        self::assertTrue($cache()->write(new TaskRegistry()->userTaskDefinitions())->isSuccess());
+        self::assertNotNull($cache()->read());
+
+        file_put_contents($options, '<?php return 2;');
+        self::assertNull($cache()->read(), 'a changed file');
+        file_put_contents($options, '<?php return 1;');
+        self::assertNotNull($cache()->read());
+        unlink($options);
+        self::assertNull($cache()->read(), 'a removed file');
+    }
+
+    /**
+     * 966 3: every file of the app that a process loads to read the definitions from the classes is
+     * one the file names, so no definition reads a file whose change a worker would miss. A process
+     * of its own loads them, because this one has loaded them already.
+     */
+    public function testTheFileNamesEveryFileADefinitionReads(): void
+    {
+        $script = $this->createTemporaryDirectory('definition-sources') . '/read.php';
+        file_put_contents($script, '<?php
+            require ' . var_export(dirname(__DIR__, 4) . '/vendor/autoload.php', true) . ';
+            \App\Connections\Registry\ConnectionTypes::install(\App\Kernel\Definitions\ConnectionsDefinitions::MODULES);
+            $definitions = new \App\Tasks\Execution\TaskRegistry()->userTaskDefinitions();
+            $read = get_included_files();
+            $written = new \App\Tasks\Execution\TaskDefinitionCache($argv[1], $argv[2], \App\Tasks\Execution\TaskRegistry::userTaskDir(), false)->write($definitions);
+            echo json_encode([$written->isSuccess(), $read]);
+        ');
+        $output = (string) shell_exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, $script, $this->runtimeDir, self::PROGRAM_DIR])));
+        $answer = json_decode($output, true);
+        self::assertIsArray($answer, $output);
+        [$written, $read] = $answer;
+        self::assertTrue($written);
+        self::assertIsArray($read);
+        $root = str_replace('\\', '/', dirname(__DIR__, 4)) . '/src/';
+        $read = array_map(static fn(mixed $file): string => str_replace('\\', '/', is_string($file) ? $file : ''), $read);
+        $ofTheApp = array_map(static fn(string $file): string => substr($file, strlen($root)), array_values(array_filter($read, static fn(string $file): bool => str_starts_with($file, $root))));
+
+        $named = explode('|', explode("\n", (string) file_get_contents((glob($this->runtimeDir . '/task-definitions-*') ?: [''])[0]), 3)[1]);
+
+        self::assertSame([], array_values(array_diff($ofTheApp, $named)));
+        foreach (['Library/Artwork/ArtworkExportOptions.php', 'Connections/Registry/ConnectionTypeCatalog.php', 'Tasks/Contracts/ChangesMediaServer.php'] as $file) {
+            self::assertContains($file, $named);
+        }
+        self::assertNotNull($this->cache(readHere: true)->read(), 'A process that loaded other files reads it.');
     }
 
     /**

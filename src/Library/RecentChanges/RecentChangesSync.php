@@ -55,6 +55,7 @@ class RecentChangesSync
     public function __construct(
         private readonly ConnectionRegistry $connectionRegistry,
         private readonly ConnectionChangeFeeds $feeds,
+        private readonly FeedConnections $feedConnections,
         private readonly ConnectionChangeCursorRepository $cursors,
         private readonly RecentChangeTargetRepository $targets,
         private readonly TitlePathResolver $titlePaths,
@@ -77,36 +78,6 @@ class RecentChangesSync
          */
         private readonly ?ConnectionRunWatch $runWatch = null,
     ) {}
-
-    /**
-     * The usable media manager and media server connections whose type has a change feed.
-     *
-     * @return list<Connection>
-     */
-    public function feedConnections(): array
-    {
-        return array_values(array_filter($this->enabledWithFeed(), static fn(Connection $connection): bool => $connection->isUsable()));
-    }
-
-    /**
-     * The enabled connections of those types that hold no API key, which a run leaves out.
-     *
-     * @return list<Connection>
-     */
-    public function keylessFeedConnections(): array
-    {
-        return array_values(array_filter($this->enabledWithFeed(), static fn(Connection $connection): bool => $connection->lacksApiKey()));
-    }
-
-    /** @return list<Connection> */
-    private function enabledWithFeed(): array
-    {
-        return array_values(array_filter(
-            $this->connectionRegistry->getEnabledConnections(),
-            fn(Connection $connection): bool => in_array(ConnectionRole::forType($connection->type), [ConnectionRole::MediaManager, ConnectionRole::MediaServer], true)
-                && $this->feeds->forType($connection->type) !== null,
-        ));
-    }
 
     /**
      * One run over every connection with a feed, at `$now` in this machine's clock.
@@ -154,7 +125,7 @@ class RecentChangesSync
     private function runOpen(int $now, ?\Closure $mayGoOn, ?\Closure $progress, string $onlyConnection): RecentChangesOutcome
     {
         $outcome = new RecentChangesOutcome($this->runWatch?->notRead() ?? $this->reach->notRead());
-        $feeds = $this->feedConnections();
+        $feeds = $this->feedConnections->usable();
         if ($onlyConnection !== '') {
             $feeds = array_values(array_filter($feeds, static fn(Connection $connection): bool => $connection->id === $onlyConnection));
         }

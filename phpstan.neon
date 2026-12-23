@@ -256,6 +256,10 @@ services:
                 # SettingReadMustUseRegistryDefaultRule keeps it unreachable in committed
                 # code, so the LogicException tripwire is the correct shape here.
                 - App\Config\SettingsRegistry
+                # PHP makes the service of a lazy proxy inside a call of the service's own method,
+                # so a service the container cannot build has no Result to be returned in.
+                # DeferredDuty turns the failure into one.
+                - App\Core\Background\DeferredService
                 # The preset website's build stops at the first thing it cannot draw, and only its
                 # command calls it, so there is no Result chain to return a failure to.
                 - PresetSite\Preview\CatalogBuilder

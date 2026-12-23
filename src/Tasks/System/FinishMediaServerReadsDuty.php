@@ -10,7 +10,8 @@ use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
-use App\MediaServer\EpisodeOrders\OrderFollowUps;
+use App\MediaServer\EpisodeOrders\OrderFollowUpRepository;
+use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\MediaServer\Sync\MediaServerOwedReads;
 use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
@@ -41,8 +42,9 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
     private ?float $lastTick = null;
 
     public function __construct(
+        private readonly MediaServerOwedReadRepository $waitingReads,
+        private readonly OrderFollowUpRepository $orderFollowUps,
         private readonly MediaServerOwedReads $owedReads,
-        private readonly OrderFollowUps $orderFollowUps,
         private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
@@ -83,8 +85,8 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
         if ($active->getValue() > 0) {
             return $this->wakeTheWaitingRun($taskKey);
         }
-        $plan = $this->owedReads->nextFollowUp();
-        $orders = $this->orderFollowUps->firstDue();
+        $plan = $this->aReadWaits() ? $this->owedReads->nextFollowUp() : null;
+        $orders = $this->firstOrderDue();
         $ordersDue = $orders !== null && $orders <= time();
         if (($plan === null || $plan->startsAt > time()) && !$ordersDue) {
             return Result::noOp();
@@ -113,7 +115,7 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
      */
     private function wakeTheWaitingRun(string $taskKey): Result
     {
-        $due = $this->orderFollowUps->firstDue();
+        $due = $this->firstOrderDue();
         if ($due === null) {
             return Result::noOp();
         }
@@ -122,6 +124,25 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
             ->log($this->handler, __METHOD__);
 
         return $woken->isSuccess() && $woken->getValue() > 0 ? Result::success() : Result::noOp();
+    }
+
+    /**
+     * Whether any file waits for a read. It is asked first, because planning the reads takes the
+     * whole media server sync, which the background runner holds only once a file has waited.
+     */
+    private function aReadWaits(): bool
+    {
+        $waiting = $this->waitingReads->anyWaiting()->log($this->handler, __METHOD__);
+
+        return $waiting->isSuccess() && $waiting->getValue();
+    }
+
+    /** When the first series whose new episode order waits falls due, as a Unix time, or null while none waits. */
+    private function firstOrderDue(): ?int
+    {
+        $first = $this->orderFollowUps->firstDue()->log($this->handler, __METHOD__);
+
+        return $first->isFailure() || $first->getValue() === '' ? null : DbClock::parse($first->getValue());
     }
 
     /** Nothing is held between passes. */

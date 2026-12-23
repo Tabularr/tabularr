@@ -12,7 +12,8 @@ use App\Core\Models\Result;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
-use App\MediaServer\EpisodeOrders\OrderFollowUps;
+use App\MediaServer\EpisodeOrders\OrderFollowUpRepository;
+use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\MediaServer\Sync\MediaServerFollowUpPlan;
 use App\MediaServer\Sync\MediaServerOwedReads;
 use App\Tasks\Execution\TaskHandler;
@@ -37,7 +38,8 @@ final class FinishMediaServerReadsDutyTest extends TestCase
     private TaskHandler&MockObject $handler;
     private TaskJobRepository&MockObject $jobs;
     private SettableMonotonicClock $clock;
-    private ?OrderFollowUps $orderFollowUps = null;
+    private ?OrderFollowUpRepository $orderFollowUps = null;
+    private bool $aReadWaits = true;
 
     protected function setUp(): void
     {
@@ -69,8 +71,8 @@ final class FinishMediaServerReadsDutyTest extends TestCase
      */
     public function testADueOrderFollowUpLaunchesTheTaskWithoutFiles(): void
     {
-        $followUps = self::createStub(OrderFollowUps::class);
-        $followUps->method('firstDue')->willReturn(time() - 1);
+        $followUps = self::createStub(OrderFollowUpRepository::class);
+        $followUps->method('firstDue')->willReturn(Result::successWithString(DbClock::fromTimestamp(time() - 1)));
         $this->orderFollowUps = $followUps;
         $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(null);
         $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
@@ -86,8 +88,8 @@ final class FinishMediaServerReadsDutyTest extends TestCase
 
     public function testAnOrderFollowUpNotDueYetCreatesNoJob(): void
     {
-        $followUps = self::createStub(OrderFollowUps::class);
-        $followUps->method('firstDue')->willReturn(time() + 45);
+        $followUps = self::createStub(OrderFollowUpRepository::class);
+        $followUps->method('firstDue')->willReturn(Result::successWithString(DbClock::fromTimestamp(time() + 45)));
         $this->orderFollowUps = $followUps;
         $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(null);
         $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
@@ -109,6 +111,17 @@ final class FinishMediaServerReadsDutyTest extends TestCase
     public function testNothingWaitingCreatesNoJob(): void
     {
         $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(null);
+        $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
+        $this->handler->expects(self::never())->method('launch');
+
+        self::assertTrue($this->duty()->tick()->isNoOp());
+    }
+
+    /** While no file waits for a read, no plan is asked for, because planning takes the whole media server sync. */
+    public function testNoWaitingFileAsksForNoPlan(): void
+    {
+        $this->aReadWaits = false;
+        $this->pending->expects(self::never())->method('nextFollowUp');
         $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
         $this->handler->expects(self::never())->method('launch');
 
@@ -137,8 +150,8 @@ final class FinishMediaServerReadsDutyTest extends TestCase
     public function testAWaitingRunIsWokenForASeriesReadThatFallsDueSooner(): void
     {
         $due = time() + 60;
-        $followUps = self::createStub(OrderFollowUps::class);
-        $followUps->method('firstDue')->willReturn($due);
+        $followUps = self::createStub(OrderFollowUpRepository::class);
+        $followUps->method('firstDue')->willReturn(Result::successWithString(DbClock::fromTimestamp($due)));
         $this->orderFollowUps = $followUps;
         $this->pending->expects(self::never())->method('nextFollowUp');
         $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(1));
@@ -189,8 +202,8 @@ final class FinishMediaServerReadsDutyTest extends TestCase
     public function testASeriesReadIsNeverHeldByTheStartupWait(): void
     {
         $this->sinceRunnerStart = 60;
-        $followUps = self::createStub(OrderFollowUps::class);
-        $followUps->method('firstDue')->willReturn(time() - 1);
+        $followUps = self::createStub(OrderFollowUpRepository::class);
+        $followUps->method('firstDue')->willReturn(Result::successWithString(DbClock::fromTimestamp(time() - 1)));
         $this->orderFollowUps = $followUps;
         $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(new MediaServerFollowUpPlan(['/m/One'], 'Plex: 1 file in 1 title (One). Read 1 of 3.', time() - 1));
         $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
@@ -221,9 +234,15 @@ final class FinishMediaServerReadsDutyTest extends TestCase
 
     private function duty(): FinishMediaServerReadsDuty
     {
+        $waiting = self::createStub(MediaServerOwedReadRepository::class);
+        $waiting->method('anyWaiting')->willReturnCallback(fn(): Result => Result::successWithBool($this->aReadWaits));
+        $noFollowUps = self::createStub(OrderFollowUpRepository::class);
+        $noFollowUps->method('firstDue')->willReturn(Result::successWithString(''));
+
         return new FinishMediaServerReadsDuty(
+            $waiting,
+            $this->orderFollowUps ?? $noFollowUps,
             $this->pending,
-            $this->orderFollowUps ?? self::createStub(OrderFollowUps::class),
             $this->afterStartupLauncher($this->handler),
             new TaskRegistry(),
             $this->jobs,

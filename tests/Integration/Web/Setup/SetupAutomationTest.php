@@ -701,7 +701,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertSucceeded($this->service(TriggerRepository::class)->retireHookPath($before->id, $old));
         $this->calls = [];
         $this->installedUrl = 'http://192.168.1.10:7676' . $old . '/sonarr-library-scan';
-        self::assertTrue($this->service(SetupTriggers::class)->hasRetiredUrls());
+        self::assertTrue(self::assertSucceeded($this->service(TriggerRepository::class)->hasRetiredConnectionUrl()));
 
         $written = self::assertSucceeded($this->service(SetupTriggers::class)->rewriteRetiredUrls());
 
@@ -710,7 +710,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertNull($this->trigger()->retiredHookPath);
         self::assertNotSame($before->tokenId, $this->trigger()->tokenId);
         self::assertTrue($this->service(ApiTokenRepository::class)->findById((int) $before->tokenId)->getValue()?->isRevoked());
-        self::assertFalse($this->service(SetupTriggers::class)->hasRetiredUrls());
+        self::assertFalse(self::assertSucceeded($this->service(TriggerRepository::class)->hasRetiredConnectionUrl()));
 
         self::assertSucceeded($this->service(TriggerRepository::class)->retireHookPath($before->id, $old));
         $this->installedUrl = 'http://192.168.1.10:7676/hooks/triggers/' . str_repeat('d', 32) . '/sonarr-library-scan';

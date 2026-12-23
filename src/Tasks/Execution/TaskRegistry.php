@@ -89,12 +89,14 @@ class TaskRegistry implements TaskLabels
     /** @var list<TaskDefinition>|null The user tasks' definitions, read on first use. */
     private ?array $userTaskDefinitions = null;
 
+    private bool $readFromFile = false;
+
     /**
      * @param ScriptTaskCatalog|null $scriptTasks The script half, or null for the built-in
      *        tasks alone. The container binds it explicitly, because PHP-DI never autowires
      *        an optional parameter.
-     * @param TaskDefinitionCache|null $definitionCache Where a task worker reads the user tasks'
-     *        definitions without loading their classes, or null to read the classes always.
+     * @param TaskDefinitionCache|null $definitionCache Where a task worker and the
+     *        background runner read the user tasks' definitions without loading their classes, or null to read the classes always.
      */
     public function __construct(
         private readonly ?ScriptTaskCatalog $scriptTasks = null,
@@ -668,10 +670,10 @@ class TaskRegistry implements TaskLabels
     }
 
     /**
-     * The definitions of the user tasks under `src/Tasks/User`. A task worker reads them from
-     * {@see TaskDefinitionCache} when it holds them for this code, and loads only the class of
-     * each run it runs, and every other process, or a worker without them, reads every class's
-     * `#[Task]` attribute, which loads the class.
+     * The definitions of the user tasks under `src/Tasks/User`. A task worker and the background
+     * runner read them from {@see TaskDefinitionCache} when it holds them for this code, and a
+     * worker loads only the class of each run it runs. Every other process, or one of these
+     * without them, reads every class's `#[Task]` attribute, which loads the class.
      *
      * @return list<TaskDefinition>
      */
@@ -683,6 +685,8 @@ class TaskRegistry implements TaskLabels
         if ($this->definitionCache?->readsHere() === true) {
             $cached = $this->definitionCache->read();
             if ($cached !== null) {
+                $this->readFromFile = true;
+
                 return $this->userTaskDefinitions = $cached;
             }
         }
@@ -699,6 +703,12 @@ class TaskRegistry implements TaskLabels
         }
 
         return $this->userTaskDefinitions = $definitions;
+    }
+
+    /** Whether {@see userTaskDefinitions()} took the definitions from the file rather than from the classes. */
+    public function readUserTasksFromFile(): bool
+    {
+        return $this->readFromFile;
     }
 
     /** The folder of the user tasks, whose files {@see TaskDefinitionCache} hashes. */
