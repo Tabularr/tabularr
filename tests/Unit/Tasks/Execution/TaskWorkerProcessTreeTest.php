@@ -197,6 +197,10 @@ final class TaskWorkerProcessTreeTest extends TestCase
             }
             $timeoutPid = (int) trim((string) file_get_contents($marker));
             self::assertGreaterThan(0, $timeoutPid);
+            // The shell writes the number as it starts timeout, which makes its own group a moment later.
+            while (posix_getpgid($timeoutPid) !== $timeoutPid && hrtime(true) < $until) {
+                usleep(10_000);
+            }
             self::assertSame($timeoutPid, posix_getpgid($timeoutPid), 'timeout leads its own process group');
             self::assertNotSame(posix_getpgid($pid), posix_getpgid($timeoutPid));
 
