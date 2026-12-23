@@ -547,7 +547,11 @@ final class ExactCutterTest extends TestCase
         $lines = self::createStub(SubtitleLinesAtCuts::class);
         $lines->method('clusters')->willReturnCallback(function (string $path, array $tracks, float $start, ?float $end): Result {
             /** @var list<array{number: int, codec: string, from: float|null}> $tracks */
-            $this->linesRead[] = [$tracks, round($start, 6), $end === null ? null : round($end, 6)];
+            $read = [];
+            foreach ($tracks as $track) {
+                $read[] = ['number' => $track['number'], 'codec' => $track['codec'], 'from' => $track['from'] === null ? null : round($track['from'], 6)];
+            }
+            $this->linesRead[] = [$read, round($start, 6), $end === null ? null : round($end, 6)];
 
             return is_file($path) ? Result::successWithArray([['time' => 0, 'bytes' => 'the line']]) : Result::parsingFailure('no file of the lines');
         });
@@ -593,7 +597,7 @@ final class ExactCutterTest extends TestCase
             ['-map', '0:1', '-map', '0:2', '-c', 'copy', '-bsf:s:0', "noise=drop='gt(pts*tb\,61.704000)'," . $finer, '-bsf:s:1', "noise=drop='gt(pts*tb\,121.504000)'," . $finer],
             array_slice($copy, -15, 10),
         );
-        self::assertSame([[[['number' => 3, 'codec' => 'subrip', 'from' => 60.3], ['number' => 4, 'codec' => 'hdmv_pgs_subtitle', 'from' => 60.3]], 60.3, 120.1]], self::rounded($this->linesRead));
+        self::assertSame([[[['number' => 3, 'codec' => 'subrip', 'from' => 60.3], ['number' => 4, 'codec' => 'hdmv_pgs_subtitle', 'from' => 60.3]], 60.3, 120.1]], $this->linesRead);
         self::assertSame([['time' => 0, 'bytes' => 'the line']], $this->besides);
 
         $written(null, 0);
@@ -690,17 +694,6 @@ final class ExactCutterTest extends TestCase
             self::assertSame($expected, $this->cutter($ffprobe)->plan($path, [])->getValue()->refusal, $path);
             self::assertStringNotContainsString($path, implode(' ', array_merge(...$this->ran)), 'FFmpeg read nothing of the file');
         }
-    }
-
-    /**
-     * @param list<array{list<array{number: int, codec: string, from: float|null}>, float, float|null}> $read
-     * @return list<array{list<array{number: int, codec: string, from: float|null}>, float, float|null}>
-     */
-    private static function rounded(array $read): array
-    {
-        $times = static fn(array $track): array => ['number' => $track['number'], 'codec' => $track['codec'], 'from' => $track['from'] === null ? null : round($track['from'], 6)];
-
-        return array_map(static fn(array $call): array => [array_map($times, $call[0]), $call[1], $call[2]], $read);
     }
 
     /**

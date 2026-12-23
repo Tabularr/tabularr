@@ -127,8 +127,7 @@ final class SubtitleLinesAtCutsTest extends TestCase
             file_put_contents($this->path, $bytes);
             self::assertTrue((new SubtitleLinesAtCuts())->clusters($this->path, $track, 25.0, null)->isFailure());
         }
-        unlink($this->path);
-        self::assertTrue((new SubtitleLinesAtCuts())->clusters($this->path, $track, 25.0, null)->isFailure());
+        self::assertTrue((new SubtitleLinesAtCuts())->clusters($this->path . '-gone', $track, 25.0, null)->isFailure());
         file_put_contents($this->path, Mkv::file(Mkv::element(Mkv::INFO, '')));
         self::assertSame([], $this->clusters($track, 25.0, null));
     }
