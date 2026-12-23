@@ -419,7 +419,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         $before = self::fingerprints([...$parts, ...$subtitles->paths()]);
         $joinedResult = $this->partJoiner->join($parts, array_values($identified))->log($this->resultHandler, __METHOD__);
         if ($joinedResult->isFailure()) {
-            return self::changedOr($before, 'Could not join the parts', $joinedResult);
+            return self::changedOr($before, Result::commandFailure('Could not join the parts')->withCause($joinedResult));
         }
         $joined = $joinedResult->getValue();
         // Trim at the Joins cuts the stretches a person marked out of the joined file, and the
@@ -430,7 +430,7 @@ class JoinVideoParts extends AbstractBatchProcessor
             $trimmed = $this->partJoiner->trim($joined, $parts, $trims, $exactCuts)->log($this->resultHandler, __METHOD__);
             if ($trimmed->isFailure()) {
                 $this->partJoiner->discard($joined->tempPath);
-                return self::changedOr($before, 'Could not cut the marked stretches out of the joined file', $trimmed);
+                return self::changedOr($before, Result::commandFailure('Could not cut the marked stretches out of the joined file')->withCause($trimmed));
             }
             $joined = $trimmed->getValue();
         }
@@ -658,17 +658,17 @@ class JoinVideoParts extends AbstractBatchProcessor
 
     /**
      * The failure of a join: that a part was replaced meanwhile, which a person needs to know of whatever
-     * failed because of it, or `$message`. One that a time limit or a Stop caused stays that.
+     * failed because of it, or `$failure` itself. One that a time limit or a Stop caused stays that.
      *
      * @param array<string, FileStamp|null> $before
-     * @param Result<mixed> $cause
+     * @param Result<never> $failure
      * @return Result<never>
      */
-    private static function changedOr(array $before, string $message, Result $cause): Result
+    private static function changedOr(array $before, Result $failure): Result
     {
-        return WorkStops::in($cause) === null && self::changedSince($before)
+        return WorkStops::in($failure) === null && self::changedSince($before)
             ? Result::logicFailure(self::CHANGED_WHILE_JOINED)->withCategory(LogCategory::forClass(self::class))
-            : Result::commandFailure($message)->withCause($cause);
+            : $failure;
     }
 
     /**
