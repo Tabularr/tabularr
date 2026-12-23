@@ -115,7 +115,7 @@ class SplitPartWriter
         }
 
         return Result::successWithObject(
-            new SplitSource($path, $durationSeconds, $covers, $inFile, $statistics, $attachments, $disposition ?? '0', $isMp4, $hides->getValue(), round($videoStart - $fileStart, 6)),
+            new SplitSource($path, $durationSeconds, $covers, $inFile, $statistics, $attachments, $disposition ?? '0', $isMp4, $hides->getValue(), round($videoStart - $fileStart, 6), $extension === 'mov' ? PartTimecode::of($streams->getValue()) : null),
             '',
             LogLevel::Debug,
         );
@@ -222,11 +222,12 @@ class SplitPartWriter
      * with the tags and the flags of the part's own. FFmpeg waits for the track written least far before it
      * reads on, and those files hold nothing but subtitles, so the picture and the sound, which come from the part alone,
      * stay together. `$isFinished` says that {@see finishPart()} was called for the part already, which adds to
-     * it what it adds each time.
+     * it what it adds each time. `$pictureAt` is when the picture a later part starts on is shown, in seconds after the
+     * start of the video, from which the part gets a timecode of its own where the file has one.
      *
      * @return Result<null>
      */
-    public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end, bool $exactly = false, ?SplitPartLines $lines = null, bool $isFinished = false): Result
+    public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end, bool $exactly = false, ?SplitPartLines $lines = null, bool $isFinished = false, ?float $pictureAt = null): Result
     {
         $extension = strtolower(FileExtension::of($source->path));
         $finished = $isFinished ? Result::success('', LogLevel::Debug) : $this->finishPart($source, $partPath);
@@ -265,6 +266,7 @@ class SplitPartWriter
                 ->with('-map_metadata', '0', '-map_chapters', '1', '-c', 'copy', '-disposition:0', $source->disposition)
                 ->withAll(self::attachArguments($source))
                 ->withWhen($extension === 'm4v', '-f', 'mp4')
+                ->withAll($pictureAt === null ? [] : $source->timecode?->options($pictureAt) ?? [])
                 ->withAll($times->getValue())
                 ->with($outputPath);
             $prepared = $this->streamCopy->prepare($command, $partPath, $extension, part: true)->log($this->resultHandler, __METHOD__);

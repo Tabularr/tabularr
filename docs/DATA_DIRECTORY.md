@@ -65,7 +65,8 @@ agent sets `TABULARR_DATA_DIR` to it as well.
   transcode/         (HLS transcode work)
   runtime/           process state: sessions, pid markers, detached-worker
                      logs, boot-error fallback log, HLS segments,
-                     media-server pacing locks and owed requests, the rendered Caddyfile,
+                     media-server pacing locks and owed requests, the headers of the MKVs
+                     that are edited where they stand, the rendered Caddyfile,
                      the live updates hub's history mercure-history.db, which every start
                      deletes, the note earlier-hub-history.txt an upgrade leaves for the
                      next start to delete an earlier history, the server's admin socket,

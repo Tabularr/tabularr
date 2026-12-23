@@ -106,7 +106,7 @@ class EmbeddedTrackChecks
     /**
      * Takes the videos among these, or every video when none are given, whose listing an earlier
      * scan owed, so the caller lists their tracks now that MediaInfo has read them. A video that
-     * is gone is dropped.
+     * is gone is dropped, and one in the trash stays owed for its restore.
      *
      * @param list<int>|null $videoFileIds
      * @return Result<array<int, TracksATaskAdded>> The tracks a task added to each, by its id, for {@see videoFound()}.

@@ -58,7 +58,7 @@ final class ConverterToleranceOptionsTest extends TestCase
             $this->config(),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
-            new MkvConversion($mkvMergeProcessor, $this->mediainfoService($originalDuration, $outputDuration), new DurationToleranceValidator(), self::createStub(ResultHandler::class)),
+            new MkvConversion($mkvMergeProcessor, $this->mediainfoService($originalDuration, $outputDuration), new DurationToleranceValidator(), self::createStub(ResultHandler::class), \Tests\Support\Mp4VideoEndFactory::reading()),
             LiveFileQueryFactory::create(),
             $this->runOptions($options),
         );

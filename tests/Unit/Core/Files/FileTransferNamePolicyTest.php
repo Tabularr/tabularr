@@ -63,6 +63,8 @@ final class FileTransferNamePolicyTest extends TestCase
     /** @var array<string, string> Caller method to the original name it restores. */
     private const array EXEMPT_RESTORE = [
         'App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper::putBack' => 'Gives a file that an edit failed on the bytes it held before, at its own path, and names nothing.',
+        'App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper::settle' => 'Gives a file whose edit was stopped the bytes it held before, at its own path, and names nothing.',
+        'App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper::edit' => 'Waits until the edited file is on its disk, at its own path, and names nothing.',
         'App\Library\Artwork\ArtworkExporter::putBack' => 'Returns trashed images to their exact original paths after a failed install.',
         'App\Library\Cleanup\TrashFileMover::putBack' => 'Restores the exact original name after exactNameRefusal checks 255 bytes.',
         'App\Library\Restore\RestoredNfoFiles::putBackWith' => 'Puts an NFO file back at its recorded name after exactNameRefusal checks 255 bytes, only where no file stands.',

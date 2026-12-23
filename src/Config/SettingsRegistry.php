@@ -2800,6 +2800,14 @@ final class SettingsRegistry
     public const int OWED_TRASH_RECORD_LOOK_SECONDS = 15;
     /** How old an owed trash record of no run is before its move is taken as over, for a web process that lives on. */
     public const int OWED_TRASH_RECORD_UNOWNED_SECONDS = 3600;
+    /** How often the background runner looks for an MKV whose edit was stopped, and the time until it tries one again that it could not put back. */
+    public const int STOPPED_MKV_EDIT_LOOK_SECONDS = 60;
+    /** How long neither the video nor its kept header was written before it is put back, because mkvpropedit outlives a worker that was killed. */
+    public const int STOPPED_MKV_EDIT_QUIET_SECONDS = 60;
+    /** The longest time between two such tries, each of which waits twice as long as the one before. */
+    public const int STOPPED_MKV_EDIT_MOST_RETRY_SECONDS = 3600;
+    /** How long the background runner goes on looking for an MKV that is not where it was edited, before it forgets it. */
+    public const int STOPPED_MKV_EDIT_FORGET_SECONDS = 30 * 86400;
     /** How often the background runner looks for renames whose run ended before it finished them. */
     public const int STOPPED_RENAME_LOOK_SECONDS = 15;
     /** The seconds until the next attempt after the first one that could not finish a rename of a stopped run. Each wait after it is twice as long. */

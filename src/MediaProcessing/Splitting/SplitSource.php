@@ -26,6 +26,7 @@ final readonly class SplitSource
      * @param bool $hidesFirstFrames whether the file's edit list hides the frames before its first picture
      * @param string $disposition the flags of the first stream that is copied, as FFmpeg names them
      * @param float $videoStart how far after the start of the file its video starts, in seconds, which a cut counts from
+     * @param PartTimecode|null $timecode the timecode of a MOV's own track, which FFmpeg gives the first part alone
      */
     public function __construct(
         public string $path,
@@ -38,6 +39,7 @@ final readonly class SplitSource
         public bool $isMp4,
         public bool $hidesFirstFrames = false,
         public float $videoStart = 0.0,
+        public ?PartTimecode $timecode = null,
     ) {}
 
     /** Whether each part is written a second time, because the segment muxer cannot give it all. */

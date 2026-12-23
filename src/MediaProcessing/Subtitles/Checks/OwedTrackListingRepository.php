@@ -30,7 +30,8 @@ use App\MediaProcessing\Subtitles\Inventory\TracksATaskAdded;
  * MediaInfo has read them. A read that failed, as one of a file still being copied does, would
  * leave the video noted only in the memory of a scan that ends, so the scan owes the listing
  * here, and a later scan whose gap fill reads the video's MediaInfo takes it and lists the
- * tracks. A row of a video that is gone is dropped when it is taken. A task that makes a new file
+ * tracks. A row of a video that is gone is dropped when it is taken, while a row of a video in the trash
+ * stays until a restore or the end of its copy there, because a restored video is listed then. A task that makes a new file
  * of an owed video, a rename, and a restore take the row to the new file with {@see follow()}, and
  * the row then says which tracks a task added, because those did not arrive with it.
  */
@@ -38,6 +39,11 @@ class OwedTrackListingRepository
 {
     /** The ids one statement names, below SQLite's limit of bound values. */
     private const int CHUNK = 500;
+
+    /** Leaves out the row of a video whose copy is in the trash, where a person can still restore it. */
+    private const string NOT_IN_THE_TRASH = ' AND NOT EXISTS (SELECT 1 FROM media_file_trash_entries AS t
+            JOIN media_files AS f ON f.id = t.media_file_id
+            WHERE t.media_file_id = scan_owed_work_items.subject_id AND t.deleted_at IS NULL AND f.deleted_at IS NOT NULL)';
 
     private readonly SqliteStatementRunner $runner;
     private readonly OwedWorkLedger $ledger;
@@ -120,7 +126,7 @@ class OwedTrackListingRepository
     /**
      * Takes the owed videos among these, or every owed video when none are given, and returns
      * the subtitle tracks a task added to it, by the id of each that is still live. Each
-     * taken row is deleted, so a video is listed once.
+     * taken row is deleted, so a video is listed once. The row of a video in the trash is not taken.
      *
      * @param list<int>|null $mediaFileIds
      * @return Result<array<int, TracksATaskAdded>>
@@ -132,7 +138,7 @@ class OwedTrackListingRepository
         foreach ($chunks as $chunk) {
             $in = $chunk === null ? SqlFragment::raw('1 = 1') : SqlFragment::inList('subject_id', $chunk, new SqlPlaceholderAllocator());
             $deleted = $this->runner->executeReturning(
-                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND ' . $in->sql . ' RETURNING subject_id, detail',
+                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND ' . $in->sql . self::NOT_IN_THE_TRASH . ' RETURNING subject_id, detail',
                 [...$in->bindings, ':reason' => [OwedWorkLedger::TRACK_LISTING, SQLITE3_TEXT]],
                 'Take owed listings of subtitle tracks',
                 self::category(),

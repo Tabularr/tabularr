@@ -114,6 +114,25 @@ final class Mp4VideoEndTest extends TestCase
         self::assertFileExists($this->source);
     }
 
+    /**
+     * mkvmerge leaves out the 206 frames of an H.265 video before its first keyframe, which no player shows, so
+     * the MKV without them is whole. One that lacks frames after the keyframe as well is still refused.
+     */
+    public function testFramesBeforeTheFirstKeyframeAreNotMissing(): void
+    {
+        file_put_contents($this->source, Mp4Fixture::videos([['frames' => 2400, 'codec' => 'hvc1', 'sync' => [207, 457]]]));
+        $read = [$this->source => self::mp4(['video', 'audio', 'subtitles'])];
+
+        self::assertSame($this->output, $this->end([...$read, $this->output => Mp4VideoEndFactory::mkv([[2194, 0]])])->kept($this->source, $this->output)->getValue());
+        self::assertSame([], $this->commands);
+        $short = Mp4VideoEndFactory::mkv([[2193, 0]]);
+        $kept = $this->end([...$read, $this->output => $short, $this->second => $short])->kept($this->source, $this->output);
+
+        self::assertTrue($kept->isFailure());
+        self::assertSame(MkvConversionFailure::FramesMissing, $kept->getFailureReason());
+        self::assertStringContainsString('1 frame is missing. The original has 2,194 frames, and the new MKV has 2,193.', $kept->getMessage());
+    }
+
     /** @return iterable<string, array{array<string, mixed>|null}> */
     public static function secondFilesThatAreNotKept(): iterable
     {
