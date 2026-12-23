@@ -102,7 +102,7 @@ async function openDryRun(page, name) {
 shot("monitor-dry", {}, async (page) => openDryRun(page, "Remove Subtitles in Other Languages"));
 
 // The task monitor of the Split Multi-Episode Files run the showcase holds over four files of two
-// episodes of SpongeBob SquarePants, with Details and Full paths on, so each line shows the file's
+// episodes of Seinfeld, with Details and Full paths on, so each line shows the file's
 // path, the two parts it was split into with where each starts, and that they wait in Staged Files.
 shot("monitor-split", {}, async (page) => {
     const monitor = await openRun(page, "Split Multi-Episode Files");
