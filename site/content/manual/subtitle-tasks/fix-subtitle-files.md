@@ -195,6 +195,7 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 *Standard Fix* keeps your line breaks and leaves the switches that reshape a subtitle off, such as *Merge and Split Cues*, *Extend Short Cues*, *Unwrap Short Lines*, and the moves to the top. So two cues meant to show at once stay two cues, and a cue too short to read keeps its time. A subtitle that looks crowded or blinks past after a run may need *Advanced One-Line Reshape*, which turns them on.
 
 ### The OCR repairs follow the language of the subtitle
+<!-- earlier name: The English OCR repairs follow the language of the subtitle -->
 
 *Repair Text Errors* repairs the letters and signs that OCR misreads in English, French, Swedish, and Spanish text, the same repairs {task:38fe7369} makes when it reads an image-based subtitle, so a subtitle that a person or another program read with OCR gets them too. Each repair changes only text that no correct subtitle holds:
 

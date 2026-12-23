@@ -39,6 +39,8 @@ It changes no media file, so there is nothing to undo. It only updates Tabularr'
 The same as {task:df67aee3}. Without a Jellyfin or Emby connection, it does exactly what {task:df67aee3} does.
 
 ## Options
+<!-- earlier name: Include All Libraries and Libraries to Cover -->
+<!-- earlier name: Worker Memory Limit -->
 
 <!-- task:options 46b98506 -->
 

@@ -145,6 +145,7 @@ pages name. Keep every old address, because a link to it can be anywhere.
 | A GitHub table | A table. A first header cell of Field, Option, Run option, or Choice takes the options icon, Works from the start a check mark, and Waits for Read and Write a gold lock, as `SiteIcons::TABLE_HEADERS` lists them |
 | `<!-- task:options dca621c0 -->` on a line of its own | The facts that task declares, as [Writing a task page](#writing-a-task-page) lists them |
 | `<!-- conditions:keys -->` on a line of its own | Every condition key in `x-condition-keys` of the API description, a table for each source. The app's help build has no API description, so there the block says where the list is |
+| `<!-- earlier name: Metadata Enrichment -->` on a line of its own right under a heading | Nothing a reader sees. An address that ends in the heading's earlier name, such as `#metadata-enrichment`, goes to the heading, as [The headings' addresses](#the-headings-addresses) describes |
 | `<!-- pages:children -->` on a line of its own | The list of the pages under this one, as [The menu](#the-menu) describes. A page with children that leaves it out gets the list at its end |
 | `<!-- tabs -->`, then `<!-- tab Linux -->` before each version, then `<!-- /tabs -->` | One step's versions for each system, as tabs. Without script each version shows under its label |
 | `<!-- fold What is a service? -->`, the text, then `<!-- /fold -->` | An explanation that stays closed until the reader clicks its label, as [Explain for a newcomer](#explain-for-a-newcomer) describes. It needs no script |
@@ -160,6 +161,28 @@ download page treats it.
 Raw HTML is escaped and unsafe links are refused. Headings get ids from their text, and the
 contents column lists the `##` and `###` headings. `SitePagesTest` fails a link to a missing
 page or anchor and a shot with no file in either theme.
+
+#### The headings' addresses
+
+A heading's address ends in its text, as `/manual/settings/scanning#mediainfo-and-matching` does, so a
+heading that gets another name would lose it, and a bookmark, a link on another website, or the help of
+an older Tabularr would open the page at its top. A renamed heading therefore keeps each name it had
+beside it:
+
+```markdown
+## MediaInfo and Matching
+<!-- earlier name: Metadata Enrichment -->
+```
+
+- Write the old text, or the end of the old address. A heading takes one line for each name.
+- When a heading goes and another section has its subject now, put its name under that section's
+  heading. When none has, put it under the nearest heading above the place it stood.
+- A link inside the site goes by the name a heading has, and `SitePagesTest` refuses an earlier one there.
+- `tools/published-headings.json` records every heading the website has published, and
+  `PublishedHeadingsTest` fails a page that no longer answers one of them, with the line to write.
+  `php tools/published-headings.php` adds the headings of the pages here to the record, which
+  [VERSIONING.md](../docs/VERSIONING.md#publish-a-release) runs before the website is published. A heading
+  that was never published needs no earlier name.
 
 `content/manual/reference/mediainfo-fields.md` is written down to its `## General` heading, and
 `php tools/export-mediainfo-field-reference.php` writes the rest from the app's column catalog
@@ -494,8 +517,9 @@ four ports, `PageLinks`, `AppReferences`, `ShotFrames`, and `BlockMarkup`, and
 `MarkdownPorts::site()` holds this site's answers. docs/HELP_PAGES.md describes the app's.
 
 The header keys, the syntax, and the URLs above are the contract the help build reads. A
-heading's id comes from its text, so a renamed heading breaks a link into it as a renamed file
-breaks a link to the page.
+heading's id comes from its text, so a renamed heading keeps its earlier name beside it, as
+[The headings' addresses](#the-headings-addresses) describes, and a page that moves keeps its address in
+`moved_from`.
 
 ## The site's code
 

@@ -117,6 +117,7 @@ A tag belongs to one group or none, and *Edit Group* sets the group's *Name*, *C
 *Delete Group* asks first. It deletes the group and the filters that add new tags to it. The tags stay, without a group, keeping the colors and icons they show.
 
 ## Links to connection tags
+<!-- earlier name: Links to app tags -->
 
 A link connects a tag here to one tag on one connection, and several connections can link to the same tag. *Pull* brings each change made in the linked connection here and sends nothing back, so a tag you remove here stays removed. *Both Ways* also sends each change made here, by you, a rule, or another connection, to the linked connection. A connection tag that doesn't exist yet is created along with the first one.
 
@@ -227,6 +228,7 @@ A saved rule, a rule turned on, and a change of its conditions apply to the whol
 A rule's tag reaches the connections it is sent to at the next {task:15411cb5} run, which also runs after *Scan & Update* for a connection that syncs its tags with Tabularr. A plain library scan sends nothing to a connection. A tag is not sent to a series, movie, or artist ID that names another title there now, as it can after the database of Sonarr, Radarr, or Lidarr was restored from a backup. The tag waits, and its line asks you to run {task:df67aee3}, which reads every title there again.
 
 ### Sending to connections
+<!-- earlier name: Sending to Sonarr, Radarr, and Lidarr -->
 
 *Send to Connections* lists each output tag with each Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on, the same connections *Link a Connection Tag* lists in the tag's own editor. A checked box links the tag to that connection's tag *Both Ways*, the link the tag editor makes, so nothing has to be linked by hand first. The link appears under *Linked connection tags* on the tag's row, in the tag's editor, and in the count of that connection on {page:Settings.Tags}. Each line says what the box does:
 
@@ -280,6 +282,7 @@ In the sentence: *any file* and `@video, @disc`. The two rules on *No Track* loo
 Most starters about a video's picture, sound, or subtitles look at `@video, @disc`. Remux by File Name and Wrong Media Server Match look at `@video` alone, because a disc image is no remux and a media server doesn't match one to an episode.
 
 #### A media server shows another episode
+<!-- earlier name: A wrong Plex episode match -->
 
 Tags a series where a media server shows a file as another episode than the one its name says.
 

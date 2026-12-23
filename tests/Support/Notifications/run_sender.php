@@ -10,6 +10,9 @@ declare(strict_types=1);
  * once on a data root where `flock()` locks. This script skips the lock, which is what two
  * senders on a data root where it does not lock amount to, so the test proves the claims
  * alone send each delivery once.
+ *
+ * Given a folder, it says there that it has started and waits for the test to let every sender
+ * go, because a busy computer can start one sender only after another has sent everything.
  */
 
 use App\Notifications\NotificationSender;
@@ -23,5 +26,15 @@ require_once dirname(__DIR__, 3) . '/bin/_cli_bootstrap.php';
 
 /** @var NotificationSender $sender */
 $sender = $container->get(NotificationSender::class);
+
+$folder = (string) ($argv[1] ?? '');
+if ($folder !== '') {
+    touch($folder . '/started-' . getmypid());
+    $until = time() + 90;
+    while (!is_file($folder . '/go') && time() < $until) {
+        usleep(10_000);
+        clearstatcache();
+    }
+}
 
 exit($sender->run(60, 0)->isSuccess() ? 0 : 1);

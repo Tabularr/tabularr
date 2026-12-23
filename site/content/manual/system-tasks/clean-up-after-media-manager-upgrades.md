@@ -61,6 +61,7 @@ Nothing overrides it.
 ## Pitfalls and quirks
 
 ### The results count only what moved
+<!-- earlier name: The closing line counts only what moved -->
 
 They read "No changes needed" when every file was left in place. The run's file list gives the reason for each.
 

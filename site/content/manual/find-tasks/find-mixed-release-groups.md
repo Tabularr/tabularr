@@ -82,6 +82,7 @@ By default the run leaves out every file under a folder named `Specials`, throug
 With *Ignore Unknown Release Groups* off, a file with no group in its name counts as Unknown, and it reads as different from the rest of its season. Turn the option on, or rename the file so it keeps its group.
 
 ### The name is trusted
+<!-- earlier name: A name with a quality tag and no group reads a wrong group -->
 
 The task believes the file name. A file someone else renamed has whatever group its new name gives.
 

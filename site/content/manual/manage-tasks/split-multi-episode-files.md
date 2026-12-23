@@ -117,6 +117,7 @@ The task monitor shows a held split as "Split into 2 parts, waiting in *Staged F
 A MOV file that holds a track in a language QuickTime's own list lacks, such as Filipino, is skipped with "A MOV file cannot hold the language code "fil". Convert this video to MKV first", in a dry run too, because its parts would lose that language. A dry run stops before the cut. It still looks for the breaks, so it takes about as long as that search. It reports "Would split into 2 parts" with the sentence that says where the file would be cut below it, or skips the file as a run would when it finds no break for a cut. It lists the subtitle files it would cut under *Subtitles cut with the parts*, and says which go to the trash whole. The task monitor and the *Staged Files* row list the other files named after the original under *Files that go to the trash with the original*.
 
 ### Multi-episode file names it reads
+<!-- earlier name: Multi-episode names it reads -->
 
 A file's episodes come from the library, and the library learns them two ways:
 
@@ -289,6 +290,7 @@ Some settings outside the options affect a split too:
 ## Pitfalls and quirks
 
 ### With Exact Cuts off, a part starts on the keyframe nearest its cut
+<!-- earlier name: A part starts on the keyframe after its cut -->
 
 With *Exact Cuts* off, the split is a stream copy, and a stream copy can only start a part on a keyframe, so a part starts on the keyframe nearest the cut the task found, before or after it, and the *Parts* row shows where that is. How far it lands from the cut depends on how often the source has a keyframe: up to 15 seconds before or after the cut, and when no keyframe lies within 15 seconds of it, on the first keyframe after it, however far that is. The row then says how far the part starts from its cut and why, as in "Part 2 starts 24 seconds after its cut, on the first keyframe after it, because no keyframe lies within 15 seconds of the cut." A dry run, which cuts nothing, says only that the part starts on the first keyframe after its cut. In the two examples below it is 0.07 seconds at a DVD encode's chapter mark, which sits on a keyframe, and 0.42 seconds before the cut in a WEB-DL with a keyframe every few seconds, where the next keyframe after the cut is 10 seconds into the next episode. The previous part runs up to the same keyframe, so nothing is lost: when the keyframe is before the cut, the last fraction of the episode plays at the start of the next part, and when it is after the cut, the first seconds of the next episode play at the end of the previous part. A cut you set yourself with *Adjust Cuts* starts its part on the first keyframe at or after it, and the dialog shows that keyframe.
 

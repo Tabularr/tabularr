@@ -190,10 +190,12 @@ Once the older version works as you expect, you can delete the files it set asid
 ## Pitfalls
 
 ### The page says the data comes from a newer version
+<!-- earlier name: The page says the database comes from a newer release -->
 
 An older version was installed over a newer one's data. Nothing was changed. Install the newer version again and everything is back as it was, or restore the backup the page offers, as [Go back to an older version](#go-back-to-an-older-version) describes.
 
 ### Windows Setup does not install the older version in a silent install
+<!-- earlier name: Windows Setup refuses to install the older version -->
 
 A silent install has nobody to read what is lost, so *Setup* stops when a newer version changed the data. Run *Setup* without `/SILENT` to read it and choose, or add `/FORCEDOWNGRADE` to install the older version anyway.
 

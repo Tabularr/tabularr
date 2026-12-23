@@ -273,6 +273,11 @@ section.help-section > .help-section-head::before {
     scroll-margin-top: var(--space-11);
 }
 
+/* An earlier name of a heading, which an old address goes to, stops where the heading does. */
+.help-body :is(h2, h3, h4) > span[id] {
+    scroll-margin-top: inherit;
+}
+
 /* A name the text gives, in semibold, outlined when it names a button. A menu item takes the
    shared `option-name`. A page or a task carries its icon at its first mention in a section,
    with a gap on its left wider than a word space, kept on one line with the name's first word. */

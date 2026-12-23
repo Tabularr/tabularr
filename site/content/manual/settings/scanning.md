@@ -69,6 +69,7 @@ Some files are never read, whatever these settings say:
 - a recycle bin, a snapshot folder, and the folders an operating system keeps beside the media, such as `#recycle`, `@eaDir`, or `System Volume Information`
 
 ## MediaInfo and Matching
+<!-- earlier name: Metadata Enrichment -->
 
 | Setting | What it does |
 |---|---|

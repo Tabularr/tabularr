@@ -57,6 +57,8 @@ It changes no media file, so there is nothing to undo. It only writes Tabularr's
 It needs a TVDB connection that is turned on, on {page:Settings.Connections}. A released build comes with a TVDB key, so the connection needs no key of its own. Music libraries are never read, because TVDB holds no albums.
 
 ## Options
+<!-- earlier name: Include All Libraries and Libraries to Cover -->
+<!-- earlier name: Worker Memory Limit -->
 
 <!-- task:options 92a9f0b3 -->
 

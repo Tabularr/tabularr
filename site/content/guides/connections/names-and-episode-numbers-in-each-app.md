@@ -104,6 +104,7 @@ A dialog says what a save would change before you save: how many titles, how man
 ## Common cases
 
 ### The names differ from your media server's
+<!-- earlier name: The names differ from Plex's -->
 
 Tabularr takes a title from Sonarr or Radarr first, then from NFO files where a path reads them, then from Plex, Jellyfin, and Emby in that order, unless you changed *Metadata Priority*. To follow your media server instead, choose it as *First Source* for the path, or move it to the top of *Metadata Priority* for everything.
 

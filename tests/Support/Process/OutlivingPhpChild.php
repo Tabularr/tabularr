@@ -9,9 +9,11 @@ namespace Tests\Support\Process;
  * fails to end it.
  *
  * The child stamps its start, prints `started`, and writes a late marker once it has lived
- * {@see LATE_SECONDS}. A deadline under that is proved by the marker never appearing, which the
- * child's own clock decides, so a busy computer cannot fail it. The wall time a test reads also
- * holds the kill and the release of the child's files, which take seconds under load.
+ * {@see LATE_SECONDS}, which is long after every deadline a test ends it by and before every later
+ * limit a test sets beside it. A deadline that ended the child is proved by the child being gone
+ * with no marker. The child holds a lock for as long as it lives, so a test learns that it is gone
+ * from the lock, at once, and waits out no time to be sure. A busy computer took over 4 seconds to
+ * end a child whose limit was 1 second, so the marker comes far later than that.
  *
  * It ends by itself once {@see end()} drops its stop file, so a test whose deadline failed
  * still leaves no running child and no held file behind.
@@ -19,10 +21,10 @@ namespace Tests\Support\Process;
 final class OutlivingPhpChild
 {
     /** How long the child lives before it writes its late marker. */
-    public const float LATE_SECONDS = 4.0;
+    public const float LATE_SECONDS = 20.0;
 
     /** How long the child lives at most, which a deadline that failed would have waited for. */
-    public const float LIFE_SECONDS = 30.0;
+    public const float LIFE_SECONDS = 60.0;
 
     /** How long {@see end()} waits for the child's files to be released. */
     private const float RELEASE_SECONDS = 60.0;
@@ -33,12 +35,16 @@ final class OutlivingPhpChild
 
     private readonly string $stop;
 
+    /** The file the child keeps locked while it lives. */
+    private readonly string $alive;
+
     /** @param string $directory A directory of the test's own, outside the runner's temp folder. */
     public function __construct(string $directory)
     {
         $this->started = $directory . '/started';
         $this->late = $directory . '/late';
         $this->stop = $directory . '/stop';
+        $this->alive = $directory . '/alive';
     }
 
     /** The file the child creates once it runs, for {@see \Tests\Support\Clock\ClockHeldUntilFile}. */
@@ -50,7 +56,8 @@ final class OutlivingPhpChild
     /** The child's code, for `php -r`. It prints `finished` only if it lives its whole life. */
     public function code(): string
     {
-        return 'echo "started"; file_put_contents(' . var_export($this->started, true) . ', (string) (hrtime(true) / 1e9));'
+        return '$alive = fopen(' . var_export($this->alive, true) . ', "c"); flock($alive, LOCK_EX);'
+            . ' echo "started"; file_put_contents(' . var_export($this->started, true) . ', (string) (hrtime(true) / 1e9));'
             . ' $t0 = hrtime(true);'
             . ' while (!is_file(' . var_export($this->stop, true) . ')) {'
             . ' $lived = (hrtime(true) - $t0) / 1e9;'
@@ -67,14 +74,19 @@ final class OutlivingPhpChild
     }
 
     /**
-     * Whether the child lived {@see LATE_SECONDS}. It first waits until the child would have
+     * Whether the child lived {@see LATE_SECONDS}. It first waits until the child is gone or has
      * written its marker, so a child that a deadline did not end has had the time to say so.
      */
     public function outlivedItsDeadline(): bool
     {
-        $due = $this->startedAt() + self::LATE_SECONDS + 0.5;
-        while (hrtime(true) / 1e9 < $due) {
-            usleep(50_000);
+        // A child ended while PHP was still starting never made the file.
+        $handle = is_file($this->alive) ? fopen($this->alive, 'r+') : false;
+        while ($handle !== false && !is_file($this->late) && !flock($handle, LOCK_EX | LOCK_NB)) {
+            usleep(20_000);
+            clearstatcache();
+        }
+        if ($handle !== false) {
+            fclose($handle);
         }
 
         return is_file($this->late);

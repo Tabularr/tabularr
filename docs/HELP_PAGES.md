@@ -75,7 +75,9 @@ column of short labels stays on one line.
 
 `BlockMarkup` takes each `##` section with its heading's anchor and text, and a step with its
 number as well, so the app draws a section as an element of its own and a step with its number in a
-tile. The website draws a section as its heading and its blocks, with no element of its own. A shot
+tile. The website draws a section as its heading and its blocks, with no element of its own. An
+`<!-- earlier name: … -->` under a heading becomes an empty element inside it that carries the earlier
+name's anchor, so the panel and the full page open an old address at the heading too. A shot
 carries the size of its file, so the text keeps its place while it loads, and a shot with no file
 draws nothing in the app. `help-body.js` opens a shot at its full size, and loads a page's shots
 once the page has loaded, because an unloaded one prints as an empty frame.

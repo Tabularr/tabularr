@@ -791,7 +791,8 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         $english = (string) file_get_contents($path);
         file_put_contents($path, strrev($english));
         self::assertSame(strlen($english), (int) filesize($path));
-        touch($path, time() - 540);
+        $rewrittenAt = time() - 540;
+        touch($path, $rewrittenAt);
         $facts();
         $afterRewrite = $reads();
         self::assertGreaterThan($first, $afterRewrite, 'A rewrite that keeps the size is read.');
@@ -800,7 +801,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         // A rewrite in the same second with the same size is the same version to the scan too.
         file_put_contents($path, $english);
-        touch($path, time() - 540);
+        touch($path, $rewrittenAt);
         $facts();
         self::assertSame($afterRewrite, $reads(), 'A rewrite that keeps the size and the second is not seen.');
 

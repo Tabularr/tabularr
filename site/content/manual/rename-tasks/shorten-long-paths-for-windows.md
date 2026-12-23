@@ -83,6 +83,7 @@ It needs only write access to the folder. For a library that other computers rea
 This limit belongs to this task alone. Every other renaming task follows {setting:library.long_names} and {setting:library.windows_path_limit} instead, and those tasks cut by characters rather than at whole words.
 
 ### Fewest Characters Kept in the Title
+<!-- earlier name: Fewest Words Kept in the Title -->
 
 The first 12 characters of a title, such as `Someday in the` of `Someday in the Catskills`, usually still say which episode or movie a file is, and fewer often do not. The cut still ends after a whole word, so a title keeps its first whole words that reach this many characters, which is often a few more, as `Someday in the` keeps 14. Raise it when your episode titles start alike, such as a show whose every title begins with "The Adventure of", and lower it when you would rather keep a short title than rename a folder. Characters are counted rather than words, spaces and punctuation included, so a title of long words and a title of short ones keep about the same room. A title no longer than this is never cut, and neither is a title whose cut would not make the name shorter, such as `Alpha Beta Gamma I`, where the three dots are as long as the ` I` they would replace.
 

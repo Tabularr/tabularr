@@ -546,8 +546,9 @@ final class PlannerStatisticsRefresherTest extends TestCase
             ]);
             self::assertSame('PlannerStatisticsRefresher', $retries[1][1]);
             self::assertIsString($retries[1][0]);
+            // Either table can be the one that took longest, because each took only as long as the computer let it.
             self::assertMatchesRegularExpression(
-                '/^Refreshed query-planner statistics: 2 index rows from 2 tables in \d+ ms \(longest single lock hold \d+ ms on main\.jobs\); bumped the schema cookie of 2 schemas\.$/',
+                '/^Refreshed query-planner statistics: 2 index rows from 2 tables in \d+ ms \(longest single lock hold \d+ ms on (main\.jobs|runtime\.job_logs)\); bumped the schema cookie of 2 schemas\.$/',
                 $retries[1][0],
             );
         } finally {

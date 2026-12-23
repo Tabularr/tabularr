@@ -24,6 +24,7 @@ use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Background\HeldWorkPause;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -56,7 +57,7 @@ final class BackgroundSupervisorTest extends TestCase
     public function testAStaleLeaseLaunchesTheRunnerRegardlessOfAnyWatchCapability(): void
     {
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(7001, 'launched'));
+        $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(NoSuchProcess::PID, 'launched'));
 
         self::assertTrue($this->supervisorWithLease($this->staleLease(), $launcher)->ensureRunning()->isSuccess());
     }
@@ -77,7 +78,7 @@ final class BackgroundSupervisorTest extends TestCase
         $never = $this->createMock(BackgroundLauncher::class);
         $never->expects(self::never())->method('launch');
         $once = $this->createMock(BackgroundLauncher::class);
-        $once->expects(self::once())->method('launch')->willReturn(Result::successWithInt(7001, 'launched'));
+        $once->expects(self::once())->method('launch')->willReturn(Result::successWithInt(NoSuchProcess::PID, 'launched'));
 
         $held = $this->supervisorWithLease($this->staleLease(), $never, new \App\Core\Database\Migration\OtherRootsCopy($otherRoot, $copyFolder . '/tabularr.db'))->ensureRunning(force: true);
         $own = $this->supervisorWithLease($this->staleLease(), $once, new \App\Core\Database\Migration\OtherRootsCopy($ownRoot, $copyFolder . '/tabularr.db'))->ensureRunning(force: true);
@@ -181,7 +182,7 @@ final class BackgroundSupervisorTest extends TestCase
         $launcher->expects(self::once())->method('launch')
             ->willReturnCallback(function (?string $token) use (&$launchedWith): Result {
                 $launchedWith = $token;
-                return Result::successWithInt(7001, 'launched');
+                return Result::successWithInt(NoSuchProcess::PID, 'launched');
             });
 
         self::assertTrue($this->supervisorWith($lease, $launcher)->ensureRunning()->isSuccess());
@@ -290,7 +291,7 @@ final class BackgroundSupervisorTest extends TestCase
         putenv(BackgroundSupervisor::DISABLED_ENV . '=' . $value);
 
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(7001, 'launched'));
+        $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(NoSuchProcess::PID, 'launched'));
 
         self::assertTrue($this->supervisorWithLease($this->staleLease(), $launcher)->ensureRunning()->isSuccess());
     }
@@ -424,7 +425,7 @@ final class BackgroundSupervisorTest extends TestCase
         $launcher->expects(self::once())->method('launch')
             ->willReturnCallback(function (?string $token) use (&$launchedWith): Result {
                 $launchedWith = $token;
-                return Result::successWithInt(7001, 'launched');
+                return Result::successWithInt(NoSuchProcess::PID, 'launched');
             });
 
         $probed = [];
@@ -536,7 +537,7 @@ final class BackgroundSupervisorTest extends TestCase
             ->willReturnCallback(function (?string $token, ?ServerProcess $server, bool $replacesALiveRunner) use (&$launched): Result {
                 $launched = [$token, $server, $replacesALiveRunner];
 
-                return Result::successWithInt(7001, 'launched');
+                return Result::successWithInt(NoSuchProcess::PID, 'launched');
             });
 
         $logger = new SpyLogger();
@@ -627,7 +628,7 @@ final class BackgroundSupervisorTest extends TestCase
                 return Result::successWithBool(true);
             });
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->with(self::isString(), $thisServer, true)->willReturn(Result::successWithInt(7001, 'launched'));
+        $launcher->expects(self::once())->method('launch')->with(self::isString(), $thisServer, true)->willReturn(Result::successWithInt(NoSuchProcess::PID, 'launched'));
 
         $logger = new SpyLogger();
         $supervisor = $this->supervisorWith(
@@ -683,7 +684,7 @@ final class BackgroundSupervisorTest extends TestCase
         $lease->expects(self::never())->method('claim');
         $lease->expects(self::once())->method('takeOver')->with(LeaseRole::Background, $holder)->willReturn(Result::successWithBool(true));
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->with(self::isString(), null, true)->willReturn(Result::successWithInt(7001, 'launched'));
+        $launcher->expects(self::once())->method('launch')->with(self::isString(), null, true)->willReturn(Result::successWithInt(NoSuchProcess::PID, 'launched'));
 
         self::assertTrue($this->supervisorWith($lease, $launcher, static fn(int $pid): bool => true)->ensureRunning()->isSuccess());
     }
@@ -693,7 +694,7 @@ final class BackgroundSupervisorTest extends TestCase
     {
         foreach ([false, null] as $answer) {
             $launcher = $this->createMock(BackgroundLauncher::class);
-            $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(7001, 'launched'));
+            $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(NoSuchProcess::PID, 'launched'));
             $lease = self::createStub(ProcessLeaseRepository::class);
             $lease->method('read')->willReturn(Result::successWithObject($this->leaseOnThisHost(4242, 600)));
             $lease->method('claim')->willReturn(Result::successWithBool(true));
@@ -716,7 +717,7 @@ final class BackgroundSupervisorTest extends TestCase
                 return Result::successWithBool(true);
             });
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->with(self::isString(), $thisServer, false)->willReturn(Result::successWithInt(7001, 'launched'));
+        $launcher->expects(self::once())->method('launch')->with(self::isString(), $thisServer, false)->willReturn(Result::successWithInt(NoSuchProcess::PID, 'launched'));
 
         $supervisor = $this->supervisorWith($lease, $launcher, null, null, static fn(): ServerProcess => $thisServer);
 
@@ -796,7 +797,7 @@ final class BackgroundSupervisorTest extends TestCase
         $launcher->method('launch')->willReturnCallback(static function () use (&$launches): Result {
             $launches++;
 
-            return Result::successWithInt(77);
+            return Result::successWithInt(NoSuchProcess::PID);
         });
         [$compacting, $holder] = HeldWorkPause::compacting($this->runtimeDir);
         foreach ([$compacting, HeldWorkPause::replacing($this->runtimeDir)] as $pause) {
@@ -819,7 +820,7 @@ final class BackgroundSupervisorTest extends TestCase
         $lease->method('read')->willReturn(Result::successWithObject($this->leaseOnThisHost(4242, 300)));
         $lease->method('claim')->willReturn(Result::successWithBool(true));
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(77));
+        $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(NoSuchProcess::PID));
         $unknown = static fn(int $pid): ?bool => null;
         $lock = $this->runtimeDir . '/ended.lock';
         $pause = new WorkPause(new DatabaseCompaction($lock), new ProgramReplacement($this->runtimeDir . '/no-sign', onLinux: true));

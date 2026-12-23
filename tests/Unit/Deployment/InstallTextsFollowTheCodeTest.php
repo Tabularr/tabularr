@@ -27,6 +27,12 @@ final class InstallTextsFollowTheCodeTest extends TestCase
 
     private const string LINUX_DATA = '/var/lib/tabularr';
 
+    /**
+     * When a script that only prints a text counts as hung. It ends at once on a quiet computer, and a
+     * busy one took more than 30 seconds to start its bash.
+     */
+    private const int HUNG_SECONDS = 240;
+
     /** Where a removal copies the script that deletes what Tabularr stored in the data root. */
     private const string DELETE_SCRIPT = '/var/lib/tabularr-removed/delete-data-root.sh';
 
@@ -269,7 +275,7 @@ final class InstallTextsFollowTheCodeTest extends TestCase
         $said = static function (string $argument) use ($bash, $script): string {
             $process = new Process([$bash, '-s', '--', $argument]);
             $process->setInput($script);
-            $process->setTimeout(30);
+            $process->setTimeout(self::HUNG_SECONDS);
             $process->run();
             self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
 
@@ -344,7 +350,7 @@ final class InstallTextsFollowTheCodeTest extends TestCase
             self::assertStringContainsString("{$function}() {", $functions, $file);
             $process = new Process([$bash, '-s']);
             $process->setInput("{$before}\n{$functions}{$call}\n");
-            $process->setTimeout(30);
+            $process->setTimeout(self::HUNG_SECONDS);
             $process->run();
             self::assertSame('', $process->getOutput(), 'It goes to standard error.');
 
@@ -658,7 +664,7 @@ final class InstallTextsFollowTheCodeTest extends TestCase
             // On stdin, because a script this long does not survive a Windows command line.
             $process = new Process([$bash, '-s']);
             $process->setInput("set -e\n{$fakes}{$lines}\n");
-            $process->setTimeout(30);
+            $process->setTimeout(self::HUNG_SECONDS);
             $process->run();
 
             return (string) preg_replace('/\s+/', ' ', $process->getOutput() . $process->getErrorOutput());
@@ -696,7 +702,7 @@ final class InstallTextsFollowTheCodeTest extends TestCase
         self::assertSame(1, preg_match('/^validate_id\(\) \{\n.*?^\}\n/ms', $this->read('deploy/docker/entrypoint.sh'), $function));
         $run = static function (string $arguments) use ($bash, $function): string {
             $process = new Process([$bash, '-c', "fatal() { printf '%s\\n' \"\$@\"; exit 78; }\n" . ($function[0] ?? '') . "validate_id {$arguments}"]);
-            $process->setTimeout(30);
+            $process->setTimeout(self::HUNG_SECONDS);
             $process->run();
 
             return (string) preg_replace('/\s+/', ' ', $process->getOutput());

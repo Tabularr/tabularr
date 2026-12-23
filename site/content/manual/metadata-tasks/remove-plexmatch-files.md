@@ -74,6 +74,7 @@ Run [Change Media Location](/manual/system-tasks/change-media-location) first. U
 With *Keep Watch History* on, a server that does not answer leaves the file as it is, because an emptied file moves the episodes at Plex's next scan and nothing was saved. When Plex stops answering after the file was emptied, the file stays empty and the result says so. The next run deletes it.
 
 ### With Scan Series in Plex off
+<!-- earlier name: With Refresh Series in Plex off -->
 
 The task empties the file, and Plex reads the empty file at its next scan. Only a run with *Scan Series in Plex* on sees Plex read it, so only such a run deletes the file. Until then the file stays empty, and a run with the option off skips the series with the reason "Its .plexmatch is empty and waits for a run that has Plex scan the series".
 

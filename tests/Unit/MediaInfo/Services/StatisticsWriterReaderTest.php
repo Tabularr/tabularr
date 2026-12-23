@@ -8,6 +8,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Core\Utils\TempPathProvider;
 use App\MediaInfo\Models\MediaInfoGeneral;
@@ -33,9 +34,10 @@ final class StatisticsWriterReaderTest extends TestCase
     private const string PE_OF_FF = '{"programs":[],"stream_groups":[],"streams":[{"index":0,"codec_type":"video","tags":{"ENCODER":"Lavc60.31.102 libx264","BPS":"1985571","_STATISTICS_WRITING_APP":"mkvpropedit v82.0 (\'I\'m The President\') 64-bit","_STATISTICS_TAGS":"BPS DURATION NUMBER_OF_FRAMES NUMBER_OF_BYTES"}},{"index":1,"codec_type":"audio","tags":{"language":"eng","_STATISTICS_WRITING_APP":"mkvpropedit v82.0 (\'I\'m The President\') 64-bit"}}]}';
 
     /**
-     * The ffprobe stand-in of {@see testManyFilesAreReadAsManyAtOnceAsAllowedEachByItsKey()}. A file
-     * under `/ok/` answers a writer after 0.8 s and logs when it ran, `/fail/` fails as ffprobe does
-     * on a file it cannot open, and `/hang/` never answers.
+     * The ffprobe stand-in of the two tests of many files. A file under `/ok/` answers a writer once
+     * three of them have begun, however long a busy computer takes to start them, and logs when it
+     * ran, `/fail/` fails as ffprobe does on a file it cannot open, and `/hang/` says that it runs
+     * and never answers. One that is read alone, with too few beside it, answers after 20 seconds.
      */
     private const string STAND_IN = <<<'PHP'
         <?php
@@ -46,11 +48,15 @@ final class StatisticsWriterReaderTest extends TestCase
             exit(1);
         }
         if (str_contains($path, '/hang/')) {
-            sleep(30);
+            touch('__RECORDS__/hangs');
+            sleep(60);
             exit(0);
         }
         $began = microtime(true);
-        usleep(800000);
+        touch('__RECORDS__/began-' . $name);
+        while (str_contains($path, '/ok/') && count(glob('__RECORDS__/began-*')) < 3 && microtime(true) - $began < 20) {
+            usleep(10000);
+        }
         file_put_contents('__RECORDS__/runs.log', sprintf("%.6f %.6f\n", $began, microtime(true)), FILE_APPEND | LOCK_EX);
         echo json_encode(['streams' => [['index' => 0, 'codec_type' => 'video', 'tags' => ['_STATISTICS_WRITING_APP' => 'mkvpropedit v92.0 for ' . $name]]]]), "\n";
         PHP;
@@ -117,34 +123,19 @@ final class StatisticsWriterReaderTest extends TestCase
     /**
      * The writers of many files are read by as many ffprobe
      * processes at once as the caller allows, each answer by its file's key, and a read that fails
-     * or passes its time is no answer while the others still are.
+     * is no answer while the others still are. The limit is far past what any read here takes, because
+     * one of 3 seconds ended reads that a busy computer had only begun.
      */
     public function testManyFilesAreReadAsManyAtOnceAsAllowedEachByItsKey(): void
     {
-        $directory = $this->createTemporaryDirectory('statistics-writer-reads');
-        $records = $directory . '/records';
-        mkdir($records);
-        $script = $directory . '/stand-in-ffprobe.php';
-        file_put_contents($script, str_replace('__RECORDS__', addslashes($records), self::STAND_IN));
-        $tempPaths = self::createStub(TempPathProvider::class);
-        $tempPaths->method('getProcessTempDir')->willReturn($directory);
-        $reader = new StatisticsWriterReader(
-            self::createStub(LoggerInterface::class),
-            self::createStub(CommandRunner::class),
-            ToolPaths::offPath(),
-            ToolAvailabilityFactory::configured(['ffprobe' => __DIR__ . '/no-such-directory/ffprobe']),
-            new SystemMonotonicClock(),
-            $tempPaths,
-            CommandLine::create(PHP_BINARY)->with($script),
-        );
+        $records = $this->createTemporaryDirectory('statistics-writer-records');
         $paths = [];
         foreach ([11, 12, 13, 14, 15, 16] as $id) {
             $paths[$id] = '/ok/' . $id . '.mkv';
         }
         $paths[20] = '/fail/20.mkv';
-        $paths[21] = '/hang/21.mkv';
 
-        $answers = $reader->readMany($paths, 3, 3);
+        $answers = $this->readerOfMany($records, new SystemMonotonicClock())->readMany($paths, 3, 300);
 
         self::assertSame(array_keys($paths), array_keys($answers));
         foreach ([11, 12, 13, 14, 15, 16] as $id) {
@@ -152,8 +143,57 @@ final class StatisticsWriterReaderTest extends TestCase
             self::assertSame('mkvpropedit v92.0 for ' . $id, $answers[$id]->getValue());
         }
         self::assertTrue($answers[20]->isFailure(), 'a read that failed is no answer');
-        self::assertTrue($answers[21]->isFailure(), 'a read that passed its time is no answer');
         self::assertSame(3, self::mostAtOnce($records), 'as many reads at once as allowed, and no more');
+    }
+
+    /**
+     * A read that passes its time is no answer, and the file after it is still read. The reader's
+     * clock stands still until the stand-in says that it hangs, and is then past the limit, so only
+     * the read that hangs meets it.
+     */
+    public function testAReadThatPassesItsTimeIsNoAnswerAndTheNextFileIsStillRead(): void
+    {
+        $records = $this->createTemporaryDirectory('statistics-writer-records');
+        // The two other reads the file after it waits for.
+        touch($records . '/began-a');
+        touch($records . '/began-b');
+        $clock = new class ($records . '/hangs') implements MonotonicClock {
+            public function __construct(private readonly string $hangs) {}
+
+            #[\Override]
+            public function now(): float
+            {
+                clearstatcache();
+
+                return is_file($this->hangs) ? 1000.0 : 0.0;
+            }
+        };
+
+        $answers = $this->readerOfMany($records, $clock)->readMany([21 => '/hang/21.mkv', 11 => '/ok/11.mkv'], 1, 300);
+
+        self::assertTrue($answers[21]->isFailure(), 'a read that passed its time is no answer');
+        self::assertTrue($answers[11]->isSuccess(), $answers[11]->getMessage());
+        self::assertSame('mkvpropedit v92.0 for 11', $answers[11]->getValue());
+    }
+
+    /** A reader whose ffprobe is the stand-in, which keeps its records in `$records`. */
+    private function readerOfMany(string $records, MonotonicClock $clock): StatisticsWriterReader
+    {
+        $directory = $this->createTemporaryDirectory('statistics-writer-reads');
+        $script = $directory . '/stand-in-ffprobe.php';
+        file_put_contents($script, str_replace('__RECORDS__', addslashes($records), self::STAND_IN));
+        $tempPaths = self::createStub(TempPathProvider::class);
+        $tempPaths->method('getProcessTempDir')->willReturn($directory);
+
+        return new StatisticsWriterReader(
+            self::createStub(LoggerInterface::class),
+            self::createStub(CommandRunner::class),
+            ToolPaths::offPath(),
+            ToolAvailabilityFactory::configured(['ffprobe' => __DIR__ . '/no-such-directory/ffprobe']),
+            $clock,
+            $tempPaths,
+            CommandLine::create(PHP_BINARY)->with($script),
+        );
     }
 
     /** The most stand-in runs whose times overlap, from the start and end each one logged. */

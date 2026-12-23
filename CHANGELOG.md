@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Docs — An old link into the manual still finds its heading.** When a heading of the manual or the
+  guides got another name, a bookmark of its address opened the page at its top. An address with an
+  earlier name now goes to the heading, on the website and in the app's help panel.
+
 ## [0.3.0-beta] - 2026-12-23
 
 0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside

@@ -42,6 +42,7 @@ Each view that lists something says “Metadata from TVDB” under its descripti
 The search field on the right of each view's toolbar keeps the titles whose name, year, or folder name holds the text you type. A search of only digits, such as `467036`, also finds the title that has that ID on TMDB or TVDB. The line above the list says how many titles the search finds.
 
 ## Only on TVDB or TMDB
+<!-- earlier name: Missing Titles -->
 
 *Compare: Only on TVDB* and *Compare: Only on TMDB* list every title that has a match on one site while the other site's search found nothing for it, or while you marked it as not on the other site. Each title has a box of its own, drawn as the titles of *Title Matching* are, with a bar across its top that says which site it is not on. Each box shows:
 
@@ -70,6 +71,7 @@ On the side of What TMDB Has and TVDB Lacks, the best known titles come first, b
 A scan does not search the site again for a title whose folder name has not changed. So once you have added a title, use *Search Match* in its box to match it.
 
 ## *Compare: Unlinked Records*
+<!-- earlier name: Unlinked Records -->
 
 *Compare: Unlinked Records* lists the titles that have a match on both sites, whose record on one site names no record on the other, or names a different record from the one Tabularr matched. Each row shows two links. Under *Links to TVDB* are the ID of the TMDB record and the ID on TVDB that it names, and under *Links to TMDB* are the ID of the TVDB record and the ID on TMDB that it names, with each site's logo over its IDs. The arrow between the two IDs of a link points from the record to the ID it names, and it points both ways when the record it names names it back. *Names none* stands where a record names no record on the other site. Each record's own ID is plain text you can select and copy, and the small button after it opens the record's page on its site in a new tab.
 
@@ -82,6 +84,7 @@ The button on each row opens the page on the site that lacks the link where you 
 The side of What TVDB Has and TMDB Lacks lists only series, because TMDB's record of a movie has no place for a TVDB ID. On the other side, the IDs a TVDB record names are read when Tabularr fetches the record, so a change you make on TVDB shows here after the next update of that title.
 
 ## *Compare: Different Seasons*
+<!-- earlier name: Different Seasons -->
 
 *Compare: Different Seasons* lists the series that the two sites split into seasons differently: the same episodes, with a different number in each season. Each series has a card with a table of how many episodes each season holds, one season to a column, the same table the views of *Episode Matching* show. Its rows are:
 

@@ -84,6 +84,7 @@ With *Keep Other Locks* off, a title you typed and locked in the server is unloc
 An item that the *Edit Metadata* dialog of Jellyfin or Emby locked as a whole keeps every field, and the task never turns that lock off. The result counts its title and summary as not unlocked, or, with *Keep Other Locks* on, as locks set in the server that stay.
 
 ### Locks on another server
+<!-- earlier name: Locks on another Plex server -->
 
 Tabularr remembers which server it locked items on, by the ID the server gives itself, which Plex calls its machine identifier. After a connection is pointed at another server, or the server is installed anew at the same address, the new server's items may have the same numbers as the old one's, and none of them is the same item. So the run leaves them alone, skips the series with *Its locks are on another media server*, and keeps the record. *Undo Lock* and this task reach those locks again once the first server answers at the connection. A lock the new server gets from a run of its own is kept apart from the old one's. When the first server will not come back, *Forget Earlier Server* in the connection's menu on [Connections](../settings/connections.md#forget-earlier-server) forgets its locks. While the connection is paused, as *Connections* describes, this task changes nothing on the new server and says why.
 
