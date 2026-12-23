@@ -75,7 +75,9 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - **UI — The title of File History, Folder History, and Title History stays on one line.** Beside a long
-  folder path it broke into two lines. The path now ends in an ellipsis sooner instead.
+  folder path it broke into two lines. The path now ends in an ellipsis sooner instead. In *Save as
+  Preset* and in the dialog of a preset collection, a long name beside the title broke both of them,
+  and now stands on a line of its own below the title.
 - **Tasks — An H.265 film keeps its end when an MP4, M4V, or MOV becomes an MKV.** mkvmerge left out the
   last seconds of the video, 8 of them in a test, when the subtitles or a sound track ended earlier
   than the video, and Tabularr said nothing and moved the original to the trash. Convert to MKV, Edit

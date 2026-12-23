@@ -203,7 +203,7 @@ function collectionHtml(review, from) {
     const subtitle = [countedText(review.members), head.author === "" ? "" : `by ${head.author}`, head.number > 0 ? `version ${head.number}` : ""].filter((part) => part !== "").join(", ");
 
     return `<div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="preset-collection-title">
-        <div class="modal-header"><div class="modal-header__main">${modalTitleHtml(head.name, {icon: "preset-collection", id: "preset-collection-title"})}
+        <div class="modal-header"><div class="modal-header__main modal-header__main--wrap">${modalTitleHtml(head.name, {icon: "preset-collection", id: "preset-collection-title"})}
             <p class="modal-header__subtitle">${escapeHtml(subtitle)}</p></div>
             <div class="modal-header__actions">${modalHelpHtml("preset-collection")}${modalCloseHtml({action: "preset-collection.close"})}</div></div>
         <div class="modal-body modal-body--scrollable">${bodyHtml(review, from)}</div>

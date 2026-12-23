@@ -335,10 +335,15 @@
     gap: var(--space-2) var(--space-4);
 }
 
+/* The line of text beside or under a title is a paragraph, whose own margins would make the
+   header taller. */
+.modal-header__subtitle {
+    margin: 0;
+}
+
 /* Row 2 sits under the title rather than under the icon. */
 .modal-header__main--icon .modal-header__subtitle {
     grid-column: 2;
-    margin: 0;
 }
 
 /* Every dialog's title. ModalChrome::title() and app/modal-chrome draw it. */

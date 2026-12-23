@@ -1642,6 +1642,8 @@ All modals share this anatomy. Reuse `.modal-backdrop`, `.modal-content`, `.moda
   of their own under the title and its buttons. `modal-header__main--wrap` keeps a long title
   on its own line when a line of text sits beside it, as the Run Task dialog's task name and
   its sentence do, so the text moves below the title as a whole rather than wrapping into it.
+  Save as Preset and the preset collection dialog use it too. The history dialog's title keeps
+  its width instead, because the folder path beside it can end in an ellipsis.
   `modal-header--sm` is the full-screen viewers' tighter header, padded `10px 14px`.
 - The empty part of a large dialog's header drags it: the header itself and its
   `__main`, `__actions`, and `__toolbar` boxes where their contents leave room, and an art
