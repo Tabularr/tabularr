@@ -300,10 +300,18 @@ elsewhere.
    that runs out of memory stops and leaves the app unable to open.
    [DATABASE.md "Schema and migrations"](DATABASE.md#schema-and-migrations) says how a step holds
    its memory.
-9. Run `php tools/released-schemas.php --check`, then tag the tested merge with
+9. Run `composer test:plan-gate`, and read the logs of a server with a real library for the notices
+   that `QueryPlanAuditor` logged since the last release, because the check sees only the statements
+   that integration tests run ([TESTING.md](TESTING.md#what-the-query-plan-gate-does-not-see)). Read
+   every log of the server's log folder, its archives included, which the server compresses to
+   `.log.<stamp>.gz`. The notices that count are the two blocking kinds, whose lines hold
+   `QueryPlanAuditor` and begin with `seek-incomplete:` or `automatic-index:`. Each ends with its
+   statement, which is traced to the code that runs it and corrected before the tag. A notice of a
+   statement that the release already corrected needs nothing more once no later line repeats it.
+10. Run `php tools/released-schemas.php --check`, then tag the tested merge with
    `git tag -a v0.2.0-beta -m "Release v0.2.0-beta"`. The tag closes the release's block of
    `CHANGELOG.md`. `git describe --tags` then places any working tree relative to a release.
-10. Move `master` forward to the tag. The first command refuses when `master` holds a fix that
+11. Move `master` forward to the tag. The first command refuses when `master` holds a fix that
     `develop` does not, which is merged into `develop` and landed first.
 
     ```bash
@@ -311,7 +319,7 @@ elsewhere.
     git update-ref refs/heads/master "v0.2.0-beta^{commit}" master
     ```
 
-11. Open landings again.
+12. Open landings again.
 
 The build number needs no step, because it is whatever git counts when a package is built.
 The same command recovers it for a release afterwards, which matches a `0.2.0.1892-beta` in a

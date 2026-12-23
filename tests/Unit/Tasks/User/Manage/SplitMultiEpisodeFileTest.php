@@ -7,7 +7,10 @@ namespace Tests\Unit\Tasks\User\Manage;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\FileStop;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
@@ -357,6 +360,57 @@ final class SplitMultiEpisodeFileTest extends TestCase
 
         self::assertSame('No break between the episodes was found near 2:00, so the file is not split', $outcome->report?->summary);
         self::assertSame([NameMark::fromStars('Set the cuts yourself with *Choose Where to Cut*.')], array_map(static fn($detail) => $detail->text, $outcome->report->details));
+    }
+
+    /**
+     * A time limit or a Stop that ends one of the searches for a break, or a read they need, ends the
+     * file with that as its cause, whatever Split Evenly When No Break Is Found says, because nobody
+     * finished looking. A search that fails for a cause of its own goes on with what the others find.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('searches')]
+    public function testASearchATimeLimitOrAStopEndedCutsNothing(string $ended): void
+    {
+        foreach ([RunStop::TimeLimit, RunStop::Stop, FileStop::TimeLimit, null] as $stop) {
+            foreach ([true, false] as $splitEvenly) {
+                $answer = static fn(string $search, Result $found): Result => $search === $ended
+                    ? Result::commandFailure('The read failed')->withCause(WorkStops::mark(Result::commandFailure('The tool was ended'), $stop))
+                    : $found;
+                $probe = self::createStub(\App\MediaProcessing\Pipeline\Processors\FfprobeClient::class);
+                $probe->method('videoTiming')->willReturn($answer('where the video starts', Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04])));
+                $probe->method('chapterStarts')->willReturn($answer('the chapters', Result::successWithArray([])));
+                // The first read finds the keyframe the search is sought to, and the second those near the cut.
+                $reads = 0;
+                $probe->method('keyframeTimes')->willReturnCallback(static function (string $path, float $from, float $to) use (&$reads, $answer): Result {
+                    return $answer(++$reads === 1 ? 'the keyframe before the window' : 'the keyframes at the cut', Result::successWithArray(['times' => [ceil($from)], 'frame' => 0.04]));
+                });
+                $black = self::createStub(CommandRunner::class);
+                $black->method('run')->willReturn($answer('the black screens', Result::success()));
+                $black->method('output')->willReturn('');
+                $weaker = self::createStub(CommandRunner::class);
+                $weaker->method('run')->willReturn($answer('the nearly black screens', Result::success()));
+                $weaker->method('output')->willReturn('');
+                $faint = new \App\MediaProcessing\Splitting\FaintCutDetector($weaker, self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), ToolPaths::offPath());
+
+                $result = $this->task($this->mediainfoOk(3600.0), splitEvenly: $splitEvenly, dryRun: true, ffmpeg: $black, faint: $faint, ffprobe: $probe)
+                    ->processItem(new TaskRunFile($this->twoEpisodes));
+
+                // Only a file that is split has the keyframes at its cuts read.
+                $stopped = $stop !== null && ($splitEvenly || $ended !== 'the keyframes at the cut');
+                self::assertSame($stopped, $result->isFailure(), ($stop->name ?? 'a cause of its own') . ($splitEvenly ? ', split evenly' : ''));
+                self::assertSame($stopped ? $stop : null, $stopped ? WorkStops::in($result) : null);
+                if (!$stopped) {
+                    self::assertSame($splitEvenly ? 'Would split into 2 parts' : 'No break between the episodes was found near 30:00, so the file is not split', $result->getValue()->report?->summary);
+                }
+            }
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function searches(): iterable
+    {
+        foreach (['where the video starts', 'the chapters', 'the keyframe before the window', 'the black screens', 'the nearly black screens', 'the keyframes at the cut'] as $search) {
+            yield $search => [$search];
+        }
     }
 
     /** A file left whole says first what the search could not look for, and last what the person can do. */

@@ -48,8 +48,6 @@ use App\MediaInfo\History\MediaInfoHistory;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
-use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
-use App\MediaProcessing\Subtitles\Inventory\VideoChange;
 
 /**
  * The single authority for undoing a file change the app made, putting a superseded or trashed
@@ -886,21 +884,19 @@ class FileRestoreService
     }
 
     /**
-     * Gives the restored version the rows New Subtitles holds of the version it replaced: of the
-     * subtitle file itself, and of the tracks inside a video, which their keys pair with the tracks
-     * of the restored video. Without it a subtitle that waits would leave the page unchecked, because
-     * its row would name a file that is in the trash. A listing a scan owes for the version it replaced
-     * goes to the restored one too, whose tracks all arrived with it.
+     * Gives the tracks inside a restored video the rows New Subtitles holds of the video it replaced,
+     * which their keys pair with the tracks of the restored video. Without it a track that waits
+     * would leave the page unchecked, because its row would name a file that is in the trash. A listing
+     * a scan owes for the video it replaced goes to the restored one too, whose tracks all arrived with it.
      */
-    private function takeNewSubtitlesBack(int $supersededId, int $restoredId): void
+    private function takeTrackRowsBack(int $supersededId, int $restoredId): void
     {
-        $this->subtitleChecks?->subtitleRestored($supersededId, $restoredId)->log($this->resultHandler, __METHOD__);
         $record = $this->mediaInfo?->findRecordByMediaFileId($restoredId)->log($this->resultHandler, __METHOD__);
         $restored = $record !== null && $record->isSuccess() ? $record->getValue() : null;
         $tracks = $restored->textTracks ?? [];
         $this->embeddedTrackChecks?->owedListingFollows($supersededId, [$restoredId], null)->log($this->resultHandler, __METHOD__);
         if ($tracks !== []) {
-            $this->embeddedTrackChecks?->videoRewritten($supersededId, $restoredId, VideoChange::KeptTiming, null, $tracks, new EmbeddedTrackFacts())
+            $this->embeddedTrackChecks?->videoRestored($supersededId, $restoredId, $tracks)
                 ->log($this->resultHandler, __METHOD__);
         }
         if ($restored !== null) {
@@ -912,8 +908,9 @@ class FileRestoreService
      * The post-restore bookkeeping: snapshots the retired successor's MediaInfo and drops its
      * regenerable data, refreshes mediainfo for the row that is live again, records the durable
      * history event, checks the subtitles that were checked on it again, gives it the rows New
-     * Subtitles holds of its successor, and queues the completion that tells Sonarr, Radarr, Lidarr and the media
-     * servers the file is back.
+     * Subtitles holds of its successor, each checked only where a check stands on the restored
+     * version, and queues the completion that tells Sonarr, Radarr, Lidarr and the media servers the
+     * file is back.
      *
      * Each is best-effort, because the restore has committed and none of them failing is
      * a reason to tell the user it did not happen. The completion is a queued task rather than
@@ -941,8 +938,12 @@ class FileRestoreService
         } catch (\Throwable $e) {
             $this->logger->warning('MediaInfo refresh after restore failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
         }
+        $this->subtitleChecks?->subtitleRestored($supersededId, $version->id)->log($this->resultHandler, __METHOD__);
+        foreach ($sidecarIds as $sidecarId) {
+            $this->subtitleChecks?->subtitleRestored(null, $sidecarId)->log($this->resultHandler, __METHOD__);
+        }
         if ($supersededId !== null && $supersededId > 0) {
-            $this->takeNewSubtitlesBack($supersededId, $version->id);
+            $this->takeTrackRowsBack($supersededId, $version->id);
         }
 
         // The event's direction mirrors every other lineage edge in the table, where

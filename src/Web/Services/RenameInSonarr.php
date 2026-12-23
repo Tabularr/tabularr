@@ -7,8 +7,10 @@ namespace App\Web\Services;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerFileRenamer;
@@ -47,6 +49,7 @@ final readonly class RenameInSonarr
         private TaskHandler $taskHandler,
         private TaskRegistry $taskRegistry,
         private ResultHandler $resultHandler,
+        private ?HostPlatform $platform = null,
     ) {}
 
     /**
@@ -87,7 +90,7 @@ final readonly class RenameInSonarr
         $rows = [];
         foreach ($files->getValue() as $file) {
             $rename = $planned[$file->path] ?? null;
-            $newName = $rename === null ? '' : ($rename->skipReason === null ? basename(str_replace('\\', '/', $rename->newPath)) : '');
+            $newName = $rename === null ? '' : ($rename->skipReason === null ? PathNormalizer::baseName($rename->newPath, $this->platform) : '');
             $rows[] = new RenameInSonarrRow($file->fileId, $file->fileName, $newName, $rename !== null ? $rename->skipReason ?? '' : '');
         }
 

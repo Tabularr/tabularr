@@ -904,6 +904,7 @@ paths:
                         - id: 7702
                           titleId: 5310
                           number: 1
+                          release: null
                           name: Season 1
                           summary: null
                           entryCount: 6
@@ -925,7 +926,7 @@ paths:
     get:
       operationId: listTitleVolumes
       summary: Volumes of a title
-      description: 'The title''s seasons or discs by number. The volume of unknown number comes first.'
+      description: 'The title''s seasons or discs by number. The volume of unknown number comes first. An album that holds two releases can have two discs of one number, which `release` tells apart.'
       tags: [Library]
       x-required-scope: library:read
       x-example-path: /titles/5310/volumes
@@ -960,6 +961,7 @@ paths:
                       - id: 7702
                         titleId: 5310
                         number: 1
+                        release: null
                         name: Season 1
                         summary: null
                         entryCount: 6
@@ -1445,6 +1447,7 @@ paths:
                       id: 7702
                       titleId: 5310
                       number: 1
+                      release: null
                       name: Season 1
                       summary: null
                       entryCount: 6
@@ -6080,7 +6083,7 @@ components:
       description: A season of a series or a disc of an album. Its id survives rescans.
       type: object
       additionalProperties: false
-      required: [id, titleId, number, name, summary, entryCount, createdAt, updatedAt]
+      required: [id, titleId, number, release, name, summary, entryCount, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -6089,6 +6092,12 @@ components:
         number:
           description: The season or disc number, or null for the files whose number is unknown.
           type: [integer, 'null']
+        release:
+          description: |
+            The release a disc belongs to, where the album holds another disc of the same number from
+            another release. It is the release's MusicBrainz release ID, or its album tag where its
+            files have no such ID. It is null for a disc of the album's own release and for a season.
+          type: [string, 'null']
         name:
           type: [string, 'null']
         summary:
@@ -7399,7 +7408,7 @@ components:
       description: An episode or a track a file holds, with its volume's number, when the event was written.
       type: object
       additionalProperties: false
-      required: [id, volumeNumber, number, name]
+      required: [id, volumeNumber, volumeRelease, number, name]
       properties:
         id:
           type: integer
@@ -7407,6 +7416,9 @@ components:
         volumeNumber:
           description: The season of an episode or the disc of a track, or null when the volume has no number.
           type: [integer, 'null']
+        volumeRelease:
+          description: The release of the track's disc, as `Volume.release` gives it, or null for the album's own release and for an episode.
+          type: [string, 'null']
         number:
           description: The episode or track number within its volume.
           type: integer

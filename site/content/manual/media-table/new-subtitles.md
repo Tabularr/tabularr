@@ -363,7 +363,7 @@ The row names the Bazarr connection by the name you gave it on {page:Settings.Co
 
 ## When a checked subtitle waits again
 
-A check is kept when you rename or move the subtitle or its video, because the files are the same. It is also kept through everything Tabularr itself does to them, and only a change from outside Tabularr puts a checked subtitle back:
+A check is kept when you rename or move the subtitle or its video, because the files are the same. It is also kept through everything Tabularr's tasks do to them. A change from outside Tabularr puts a checked subtitle back, and so can a restore of an earlier version:
 
 | What happens | The check |
 |---|---|
@@ -371,10 +371,11 @@ A check is kept when you rename or move the subtitle or its video, because the f
 | {task:4b48ea81}, {task:e4fe9391}, {task:b3fc5052}, or {task:dca621c0} changes the subtitle, also when you sync it with *Basic Sync* or *Sync to Audio* in *Edit Subtitles* | Is kept |
 | {task:5819ec84}, {task:0dd0c39e}, or {task:0add3a7e} changes the video's timing | Moves to the new video, and to each part of a split |
 | {task:0dd0c39e} cuts a subtitle file beside the video for each part, or {task:5819ec84} joins the subtitle files of the parts | Moves to the new subtitle. A joined subtitle waits when the subtitle of any part waited |
-| You restore an earlier version of the subtitle file or its video, from *File History* or with {task:397a792f} | Goes back to the version you restored |
+| You restore an earlier version of the subtitle file, or of the video the subtitle is inside, from *File History* or with {task:397a792f} | The subtitle is checked if you checked that version with that video, or if Tabularr kept your check on it, and waits otherwise. Your check on the later version is kept, so the subtitle is checked again if you restore that one |
+| You restore an earlier version of the video, and the subtitle file beside it stays under its name | Is kept |
 | The video is replaced from outside Tabularr, such as an upgrade by Sonarr, a remux in another program, or a script task of your own | The subtitle waits again: "The video changed since you checked this subtitle." |
 | The subtitle file is replaced from outside Tabularr, such as a better one from Bazarr | The subtitle waits again: "The subtitle file was replaced since you checked it." |
 
-A subtitle that still waits keeps waiting after any of these, and an ignored one stays ignored. The row of a subtitle that waits then shows the subtitle as it is after the change, with its alerts read again, so after a sync you can still fix whatever else it needs. When its video is replaced from outside Tabularr or cut by a Tabularr task, its alerts are read again against the new video, and an alert about the old video, such as one from a check against its audio, goes. Nothing Tabularr does to a subtitle adds one to the page that it did not list before, so syncing, splitting, or converting a subtitle that is not on the page leaves it off. Only you mark a subtitle as checked, with the *Checked* button, with the *Mark as Checked* button in the bar at the bottom of the page, or with the task [Mark New Subtitles as Checked](/manual/system-tasks/mark-new-subtitles-as-checked).
+A subtitle that still waits keeps waiting after any of these, except when you restore a version you had checked, and an ignored one stays ignored. The row of a subtitle that waits then shows the subtitle as it is after the change, with its alerts read again, so after a sync you can still fix whatever else it needs. When its video is replaced from outside Tabularr or cut by a Tabularr task, its alerts are read again against the new video, and an alert about the old video, such as one from a check against its audio, goes. Nothing Tabularr does to a subtitle adds one to the page that it did not list before, so syncing, splitting, or converting a subtitle that is not on the page leaves it off. Only you mark a subtitle as checked, with the *Checked* button, with the *Mark as Checked* button in the bar at the bottom of the page, or with the task [Mark New Subtitles as Checked](/manual/system-tasks/mark-new-subtitles-as-checked).
 
 A video from another release can have another intro or another frame rate at the same length, so a replaced video puts every checked subtitle of it back on the list. Its rows offer *Still Fits the Video* in place of *Checked*: play the subtitle with the new video, and choose *Still Fits the Video* when it still fits.

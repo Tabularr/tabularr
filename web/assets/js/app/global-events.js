@@ -34,7 +34,7 @@ import {initLibraryView} from "app/library-view";
 import {initPathNavBar, pathNavOnNavigated, pathNavRenderCrumbs} from "app/path-nav";
 import {clearTitlePlace, getTitlePlace, setTitlePlace, titlePlaceHistoryEntry} from "app/title-place";
 import {collectShareableUrlParams, followShownColumnPreset} from "app/control-registry";
-import {normalizeServerPath} from "app/client-paths";
+import {normalizeServerPath, pathBaseName} from "app/client-paths";
 import {collectFilterParams, dispatchLibraryPanelRefresh, renderColumnPresetSelect, renderFilterPresetSelect} from "app/presets";
 import {renderStylePresetSelect} from "app/style-builder";
 import {initPreviewOnDblClick} from "app/preview-modals";
@@ -1009,8 +1009,7 @@ function mediaTablePathUrl(path) {
  * @returns {string}
  */
 function lastPathName(path) {
-    const names = path.split(/[\\/]/).filter((name) => name !== "");
-    return names.length > 0 ? names[names.length - 1] : path;
+    return pathBaseName(path) || path;
 }
 
 export {

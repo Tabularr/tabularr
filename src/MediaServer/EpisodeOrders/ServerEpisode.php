@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\EpisodeOrders;
 
 use App\Core\Utils\EpisodeCode;
+use App\Core\Utils\PathNormalizer;
 use App\Library\EpisodeGuard\ShownEpisode;
 use App\Library\Scanner\AirDateName;
 use App\MetadataProvider\EpisodeMap\EpisodeName;
@@ -264,7 +265,7 @@ final readonly class ServerEpisode
      */
     public static function codeInFileName(string $path): string
     {
-        $name = basename(str_replace('\\', '/', $path));
+        $name = PathNormalizer::serviceBaseName($path);
         if (preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', $name, $match) === 1) {
             return EpisodeCode::episode((int) $match[1], (int) $match[2]);
         }
@@ -277,6 +278,6 @@ final readonly class ServerEpisode
     {
         $code = self::codeInFileName($path);
 
-        return $code !== '' && $code === AirDateName::of(basename(str_replace('\\', '/', $path)));
+        return $code !== '' && $code === AirDateName::of(PathNormalizer::serviceBaseName($path));
     }
 }

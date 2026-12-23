@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
+use App\Core\Utils\PathNormalizer;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
@@ -140,7 +141,7 @@ final readonly class ServerShowsWrongRow
                     [$shownAs, $why] = self::shownAs($episode);
                     $rows[$key] = new self(
                         $episode->now->fileCode(),
-                        $path === '' ? '' : EpisodeMatchRun::titleText(basename(str_replace('\\', '/', $path))),
+                        $path === '' ? '' : EpisodeMatchRun::titleText(PathNormalizer::serviceBaseName($path)),
                         $held?->sonarrName,
                         $episode->now->shownName(),
                         $shownAs,
@@ -181,7 +182,7 @@ final readonly class ServerShowsWrongRow
             $first = $held[0] ?? null;
             $rows[] = new self(
                 ServerEpisode::codeInFileName($path),
-                EpisodeMatchRun::titleText(basename(str_replace('\\', '/', $path))),
+                EpisodeMatchRun::titleText(PathNormalizer::serviceBaseName($path)),
                 $first?->sonarrName,
                 self::NO_EPISODE,
                 self::MISSING,

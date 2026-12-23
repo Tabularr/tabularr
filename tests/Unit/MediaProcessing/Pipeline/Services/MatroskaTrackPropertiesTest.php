@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Pipeline\Services;
 
+use App\Core\Models\FileStop;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
@@ -103,6 +106,25 @@ final class MatroskaTrackPropertiesTest extends TestCase
         self::assertCount(1, $this->logger->messagesAt(LogLevel::Warning));
         self::assertStringContainsString("the regions of its tracks' languages", $this->logger->messagesAt(LogLevel::Warning)[0]);
         self::assertStringContainsString('mkvpropedit was not found', $this->logger->messagesAt(LogLevel::Warning)[0]);
+    }
+
+    /**
+     * A time limit or a Stop that ended the edit is the answer, whether or not the tracks are still
+     * there, because the copy would otherwise be kept without what nobody finished setting again.
+     */
+    public function testAnEditATimeLimitOrAStopEndedIsAFailureWithThatAsItsCause(): void
+    {
+        $source = $this->file('source.mkv', [[self::REGION => 'en-GB'], []]);
+        foreach ([RunStop::TimeLimit, RunStop::Stop, FileStop::TimeLimit] as $stop) {
+            foreach ([[[], []], [[]]] as $left) {
+                $copy = $this->file('copy.mkv', [[], []]);
+                $result = $this->properties(Result::commandFailure('mkvpropedit was ended')->withFailureReason($stop), fn(): string => $this->file('copy.mkv', $left))->restore($source, $copy);
+
+                self::assertTrue($result->isFailure());
+                self::assertSame($stop, WorkStops::in($result));
+            }
+        }
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Warning), 'The run says what ended it, and nothing is kept that a warning could be about.');
     }
 
     /**

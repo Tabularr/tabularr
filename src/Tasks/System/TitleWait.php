@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Config\SettingsRegistry;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\EpisodeCode;
@@ -32,16 +33,18 @@ final readonly class TitleWait
      * @param list<array{path: string, folder: bool, verdict: FileUseVerdict}> $holds The paths
      *        in use, the title folder or a folder below it among them, in the order the walk
      *        found them.
+     * @param HostPlatform|null $platform The system the paths are read as, and null is this computer's.
      */
     public function __construct(
         public string $titlePath,
         public array $holds,
+        private ?HostPlatform $platform = null,
     ) {}
 
     /** The title as its folder names it, as "The Voice (2011)". */
     public function titleName(): string
     {
-        $name = basename(str_replace('\\', '/', rtrim($this->titlePath, '/\\')));
+        $name = $this->nameOf($this->titlePath);
 
         return $name === '' ? $this->titlePath : $name;
     }
@@ -125,7 +128,7 @@ final readonly class TitleWait
             $parts[] = $group['folder']
                 ? $this->folderPhrase($group['paths'][0], $count)
                 : ($count === 1
-                    ? self::fileLabel($group['paths'][0]) . ', ' . self::singularUse($group['verdict'])
+                    ? $this->fileLabel($group['paths'][0]) . ', ' . self::singularUse($group['verdict'])
                     : CountFormatter::format($count) . ' files ' . self::pluralUse($group['verdict']));
         }
 
@@ -162,7 +165,7 @@ final readonly class TitleWait
         if ($count > 1) {
             return CountFormatter::format($count) . ' of its folders, where files were added or removed ' . $when;
         }
-        $name = $this->sameAsTitle($path) ? '' : ' ' . basename(str_replace('\\', '/', $path));
+        $name = $this->sameAsTitle($path) ? '' : ' ' . $this->nameOf($path);
 
         return 'its folder' . $name . ', where files were added or removed ' . $when;
     }
@@ -199,13 +202,18 @@ final readonly class TitleWait
         return $verdict->source . ' ' . ($verdict->action === '' ? 'is processing' : $verdict->action);
     }
 
+    private function nameOf(string $path): string
+    {
+        return PathNormalizer::baseName($path, $this->platform);
+    }
+
     /**
      * The name a person knows a file by: the season and episode numbers its name holds, as
      * "S26E07" or "S26E07-E08", and its file name otherwise.
      */
-    private static function fileLabel(string $path): string
+    private function fileLabel(string $path): string
     {
-        $name = basename(str_replace('\\', '/', $path));
+        $name = $this->nameOf($path);
         $code = EpisodeCode::ofFile(self::episodesIn($name));
 
         return $code === '' ? $name : $code;

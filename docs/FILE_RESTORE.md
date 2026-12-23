@@ -119,9 +119,10 @@ moves and writes nothing.
    `RestoredSidecars::renameBack()`. Only a sidecar whose old path has a row last deleted as
    `renamed` follows, because the install that made the successor renamed it. A sidecar added
    since then belongs to the successor and stays, and so does one whose old name is taken.
-   Each keeps its release facts. The rows of the sidecars are read before any of them moves,
-   and when the database does not answer, every sidecar keeps the name the replacement gave it,
-   because a sidecar renamed with its row left at the old name would be listed where no file is.
+   Each keeps its release facts, and the row New Subtitles holds of a subtitle follows it. The rows
+   of the sidecars are read before any of them moves, and when the database does not answer, every
+   sidecar keeps the name the replacement gave it, because a sidecar renamed with its row left at the
+   old name would be listed where no file is.
    A split's original brings back the subtitle files and the other files its `split` event
    says went to the trash with it, each through the same restore, so its own row goes live again and its New Subtitles
    row lists again in the state it had before the split, because the split left that row as it
@@ -173,7 +174,10 @@ moves and writes nothing.
 8. Do the bookkeeping, each part best effort. Snapshot the successor's MediaInfo into
    `media_file_snapshots` and then purge its regenerable data, drop the restored row's own
    snapshot because its stored MediaInfo is current again, refresh mediainfo for the restored
-   row and the sidecars renamed back, record a `media_file_events` row with
+   row and the sidecars renamed back, give a restored subtitle file and the tracks of a restored
+   video the rows New Subtitles holds of the version they took the place of, each checked only where
+   a check stands on it, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) "How a check is kept" says,
+   record a `media_file_events` row with
    `kind = 'restored'`, and queue the completion through `RestoreCompletionQueue`, which
    `FinishRestoresLauncher` implements as a task that tells Sonarr, Radarr, Lidarr, and the
    media servers the file is back.

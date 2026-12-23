@@ -7,6 +7,7 @@ namespace Tests\Unit\Deployment;
 use App\Core\Http\SystemCertificateStore;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Tests\Support\AwaitsProcessOutput;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -18,6 +19,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class WindowsTrustedRootsTest extends TestCase
 {
+    use AwaitsProcessOutput;
     use CreatesTemporaryDirectories;
 
     private const string RENDERER = 'deploy/render-php-ini.ps1';
@@ -254,7 +256,7 @@ final class WindowsTrustedRootsTest extends TestCase
             PHP], null, ['PROBE_FILE' => $dir . '\out.pem', 'PROBE_DONE' => $dir . '\done']);
         $reader->setTimeout(180);
         $reader->start();
-        $reader->waitUntil(static fn(string $type, string $output): bool => str_contains($output, 'ready'));
+        $this->awaitOutput($reader, 'ready');
 
         try {
             file_put_contents($dir . '\swap.ps1', implode("

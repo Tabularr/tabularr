@@ -547,6 +547,15 @@ describe('queueAutoScanForPath()', () => {
         window.appState._pendingScanError = null;
     });
 
+    it('scans a folder whose name holds a backslash as it is, and a Windows path with forward slashes', async () => {
+        queueAutoScanForPath('/media/AC\\DC/');
+        await vi.runAllTimersAsync();
+        queueAutoScanForPath('D:\\media\\Show\\');
+        await vi.runAllTimersAsync();
+
+        expect(postedPaths()).toEqual(['/media/AC\\DC', 'D:/media/Show']);
+    });
+
     it('a path superseded before its debounce fired can be auto-scanned later', async () => {
         // Path A queued, then B arrives inside the 450ms debounce window.
         // B cancels A's pending POST (global last-wins timer, by design).

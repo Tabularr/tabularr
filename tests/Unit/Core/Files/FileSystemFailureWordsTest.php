@@ -67,6 +67,10 @@ final class FileSystemFailureWordsTest extends TestCase
             'trash: failed to copy /mnt/a/Film.mkv to /mnt/b/.trash/Film.mkv.trashed after 3 attempts: fwrite(): No space left on device.',
             'The drive that holds the folder /mnt/b/.trash is full.',
         ];
+        yield 'a folder of Linux that holds a file with a backslash in its name' => [
+            'nfo: could not rename /m/F/.tmp/x to /m/F/AC\\DC.nfo (rename(/m/F/.tmp/x,/m/F/AC\\DC.nfo): Read-only file system).',
+            'The drive that holds the folder /m/F is read-only.',
+        ];
         yield 'a delete that is not allowed' => [
             'file-cleanup: could not delete /m/F/old.srt (unlink(/m/F/old.srt): Permission denied).',
             'Tabularr is not allowed to delete the file /m/F/old.srt.',

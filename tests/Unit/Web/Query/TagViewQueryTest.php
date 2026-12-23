@@ -225,6 +225,54 @@ final class TagViewQueryTest extends TestCase
         self::assertSame(self::NOW, $archived->getValue()->rows[0]->tag->archivedAt);
     }
 
+    /**
+     * Each view, sort, direction, and search gives the tags, the counts, and the order that counting the
+     * titles of every tag gives, on each page.
+     */
+    public function testEverySortAndSearchPagesTheSameTagsAndCounts(): void
+    {
+        $now = self::NOW;
+        // Many tags share a group, a count, or no link, so the ties of a sort cross the pages.
+        for ($id = 5; $id <= 34; $id++) {
+            $label = ['Drama', 'drama', 'Élan', 'Zebra'][$id % 4] . ' ' . $id;
+            $group = $id % 3 === 0 ? '1' : 'NULL';
+            $archived = $id % 5 === 0 ? 1 : 0;
+            $this->write("INSERT INTO tags (id, tag_key, label, label_normalized, group_id, is_archived, archived_at, archive_kind, created_at, updated_at)
+                VALUES ({$id}, 'tag-{$id}', '{$label}', '" . mb_strtolower($label) . "', {$group}, {$archived}, " . ($archived === 1 ? "'2026-09-0" . ($id % 3 + 1) . "', 'user'" : 'NULL, NULL') . ", '{$now}', '{$now}')");
+            $this->write("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
+                VALUES (" . (200 + $id) . ", 'T{$id}', 't{$id}', '/t{$id}', 'movie', '{$now}', '{$now}')");
+        }
+        foreach (range(5, 34) as $tag) {
+            for ($title = 5; $title < 5 + $tag % 7; $title++) {
+                $kind = ['person', 'rule', 'tabularr'][($tag + $title) % 3];
+                $this->write("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (" . (200 + $title) . ", {$tag}, '{$kind}', '', '{$now}')");
+            }
+        }
+
+        $compared = 0;
+        foreach (['all', 'local', 'archived', 'group:1', 'ungrouped', 'panel:shown'] as $view) {
+            foreach (['tag', 'linked', 'group', 'assigned', 'when', 'why', 'titles'] as $sort) {
+                foreach (['asc', 'desc'] as $dir) {
+                    foreach (['', 'dra', 'FARAWAY'] as $q) {
+                        $expected = $this->tagsByCountingEveryTag($view, $sort, $dir, $q);
+                        $paged = [];
+                        for ($page = 1; $page <= 5; $page++) {
+                            $read = $this->query->tags($view, $sort, $dir, $q, $page, 7);
+                            self::assertTrue($read->isSuccess(), $read->getMessage());
+                            self::assertSame(count($expected), $read->getValue()->total);
+                            foreach ($read->getValue()->rows as $row) {
+                                $paged[] = [$row->tag->id, $row->titleCount, $row->manualAssignmentCount, $row->ruleAssignmentCount];
+                            }
+                        }
+                        self::assertSame($expected, $paged, "{$view}, by {$sort} {$dir}, search '{$q}'");
+                        $compared += count($expected);
+                    }
+                }
+            }
+        }
+        self::assertGreaterThan(1000, $compared, 'The views hold tags.');
+    }
+
     public function testPanelViewsExcludeArchivedTagsAndKeepSearchSortAndPagination(): void
     {
         $this->write('UPDATE tags SET show_in_media_panel = 0 WHERE id IN (2, 3, 4)');
@@ -611,6 +659,51 @@ final class TagViewQueryTest extends TestCase
         $remote = $this->query->app(1, 'all', q: ' faraway ', page: -1, per: -1);
         self::assertTrue($remote->isSuccess(), $remote->getMessage());
         self::assertSame([1, 1, 1, 'faraway'], [$remote->getValue()->page, $remote->getValue()->per, $remote->getValue()->total, $remote->getValue()->rows[0]->remoteName]);
+    }
+
+    /**
+     * The tags of a view in one order, each with its ID and its counts, from one statement that counts
+     * the titles of every tag before it sorts them.
+     *
+     * @return list<array{int, int, int, int}>
+     */
+    private function tagsByCountingEveryTag(string $view, string $sort, string $dir, string $q): array
+    {
+        $titles = '(SELECT COUNT(*) FROM media_title_tags x WHERE x.tag_id = t.id)';
+        $rules = "(SELECT COUNT(*) FROM media_title_tags x WHERE x.tag_id = t.id AND x.source_kind = 'rule')";
+        $persons = "(SELECT COUNT(*) FROM media_title_tags x WHERE x.tag_id = t.id AND x.source_kind = 'person')";
+        $where = match ($view) {
+            'archived'    => 't.is_archived = 1',
+            'local'       => 't.is_archived = 0 AND t.id NOT IN (SELECT tag_id FROM tag_mappings WHERE tag_id IS NOT NULL)',
+            'group:1'     => 't.is_archived = 0 AND t.group_id = 1',
+            'ungrouped'   => 't.is_archived = 0 AND t.group_id IS NULL',
+            'panel:shown' => 't.is_archived = 0 AND t.show_in_media_panel = 1',
+            default       => 't.is_archived = 0',
+        };
+        if ($q !== '') {
+            $where .= " AND (t.label LIKE '%{$q}%' OR t.id IN (SELECT tag_id FROM tag_mappings WHERE remote_name LIKE '%{$q}%'))";
+        }
+        $order = match (true) {
+            $sort === 'tag' => 't.label_normalized',
+            $sort === 'linked' => '(SELECT MIN(remote_name COLLATE NOCASE) FROM tag_mappings m WHERE m.tag_id = t.id) COLLATE NOCASE',
+            $sort === 'group' => in_array($view, ['all', 'local', 'panel:shown'], true) ? '(SELECT name FROM tag_groups g WHERE g.id = t.group_id) COLLATE NOCASE' : 't.label_normalized',
+            $sort === 'assigned' && $view === 'local' => $rules,
+            $sort === 'assigned', $view !== 'archived' => $titles,
+            $sort === 'why' => 't.archive_kind',
+            default => 't.archived_at',
+        };
+        $rows = $this->db->query("SELECT t.id, {$titles} AS titles, {$persons} AS persons, {$rules} AS rules FROM tags t WHERE {$where} ORDER BY {$order} {$dir}, t.label_normalized, t.id");
+        self::assertNotFalse($rows);
+        $tags = [];
+        while (is_array($row = $rows->fetchArray(SQLITE3_ASSOC))) {
+            self::assertIsInt($row['id']);
+            self::assertIsInt($row['titles']);
+            self::assertIsInt($row['persons']);
+            self::assertIsInt($row['rules']);
+            $tags[] = [$row['id'], $row['titles'], $row['persons'], $row['rules']];
+        }
+
+        return $tags;
     }
 
     private function write(string $sql): void

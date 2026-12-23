@@ -14,6 +14,7 @@
  */
 
 import {registerActions} from "app/actions";
+import {pathBaseName} from "app/client-paths";
 import {confirmAsk} from "app/confirm";
 import {escapeHtml, isolate, nameHtml} from "app/core";
 import {rulesNamingApp} from "app/default-apps";
@@ -121,7 +122,7 @@ function renderUnread(error) {
  * @returns {string}
  */
 export function suggestedAppName(program) {
-    const file = program.split(/[\\/]/).filter((part) => part !== "").pop() ?? "";
+    const file = pathBaseName(program);
     const stem = file.replace(/\.(exe|app|appimage|sh)$/i, "");
     return stem === stem.toLowerCase() ? stem.charAt(0).toUpperCase() + stem.slice(1) : stem;
 }

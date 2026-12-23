@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A script task can ask whether a time limit or a Stop ended a read.** `WorkStops` joins the
   classes a script task may use, so a task that goes on after a failed read can end the file as
   stopped rather than decide something from a read that never finished.
+- **Connections — The API says which release a disc is of.** An album that holds two releases, such as an
+  original and a deluxe edition, can have disc 1 twice, and nothing told the two apart. A volume now has
+  `release`, and each entry of a `file.changed` notification has `volumeRelease`. It is the release's
+  MusicBrainz ID or its album tag, and null for the album's own release and for every season.
 
 ### Changed
 
@@ -60,6 +64,10 @@ All notable changes to this project are documented here. The format follows
   every folder before it again, 0.4 seconds in a library of 74,000 folders and about 20 ms now.
 - **UI — A portrait video in Edit Subtitles takes at most half of the column at *Small*.** In a window
   about 800 pixels high it lay over the buttons below it, and scrolling did not bring them back.
+- **Tasks — A file whose undetermined audio stays undetermined is listed as *Blocked*.** Set Languages
+  of Undetermined Audio Tracks listed a file whose tracks it could not tell the language of, or could
+  not confirm it, with the files that needed nothing, so *Retry Blocked* left it out. A file whose
+  audio tracks all name their language still needed nothing.
 
 ### Fixed
 
@@ -198,6 +206,22 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A join or a conversion to MKV that lost the video waits for a look.** mkvmerge says nothing
   of a track it cannot read, and Tabularr named only a missing audio or subtitle track. The row now
   says "mkvmerge left out 1 video track", and the file waits in Staged Files.
+- **Processing — A restored subtitle reads as checked only where you checked it.** When you checked
+  the version of a subtitle a task had made and then restored the earlier one, the earlier one read as
+  checked too, though nobody had checked it. It now waits in New Subtitles, unless you had checked that
+  version with that video, and the later version is checked again if you restore it. The same holds for
+  the subtitle tracks inside a restored video. A subtitle a restore renames back with its video also
+  stays in New Subtitles, which it left before.
+- **Tasks — A time limit or a Stop never leaves a split or a join half done with its tracks.** When one
+  ended the edit that sets again the region of each track's language and which tracks are turned off,
+  the new file was kept without them. The split or the join now ends as stopped, and the original stays.
+- **Tasks — A time limit or a Stop that ends the search for a break splits no file.** Split
+  Multi-Episode Files took a search that *Time Limit Per File*, *Time Limit Per Run*, or a Stop had
+  ended as one that found nothing, and cut the file at an even share of its length, or said that no
+  break was found. The file now ends as stopped, and the next run searches it again.
+- **UI — The button that puts a video back from Picture-in-Picture works with the keyboard.** Tab
+  reaches it, and it is named *Put the Video Back*, which a screen reader says and the button shows as
+  you point at it.
 - **Tasks — A subtitle line that runs across an exact cut is in both parts.** The rest of a line that
   started before a cut of Split Multi-Episode Files, or before a stretch that Trim at the Joins kept,
   was missing from the subtitle tracks inside the video. It now starts at the cut, for as long as it
@@ -215,6 +239,18 @@ All notable changes to this project are documented here. The format follows
   and Adjust Cuts now name the track, and no time is spent on an encode that cannot end.
 - **Tasks — A Stop or a time limit during an exact cut writes no warning.** It made a row on the Events
   page, and the task then tried to cut the file on keyframes.
+- **Tasks — Get Recent Changes from Metadata Providers goes on where it stopped.** On days whose list
+  of changed series TMDB cannot give in full, the task asks about each of your series. A run that
+  ended while it asked began again at the first series the next time, so a very large library might
+  never reach its last one. The next run now asks the series that were not reached.
+- **Performance — The Tags page opens faster on a large library.** It counted the titles of every tag
+  to show one page. On a library of 69,658 titles and 632 tags, reading the tags by name took 147 ms
+  and now takes 5 ms. A sort by the number of titles still counts them all.
+- **UI — A file or folder name with a backslash is shown whole on Linux and a Mac.** There a backslash
+  is an ordinary character, but a few places showed only the end of such a name, so AC\DC.mkv read
+  DC.mkv. They are the card of a file's task result, *Rename in Sonarr*, the dialog of what is wrong on a
+  server, a rescan that waits, notifications, Run Task, and a few messages. A folder with a backslash in
+  its name that you type in the address bar of the Media Table is now scanned as well.
 - **Performance — Sync Title Tags no longer runs out of memory on a large library.** The first sync
   after an update from 0.2.0-beta reads every title's tags from Plex, Jellyfin, and Emby, and it kept
   every answer until the last tag of a library was read. 20,000 titles with 300 linked tags took
