@@ -45,7 +45,7 @@ A preset keeps everything inside the frame, the *Task Options* tab and the *Run 
 
 On a later run, choose the preset from the *Preset* menu and its options fill the dialog. The row says *Keeps both tabs* while the options match the preset. Once you change one, it names the tab that holds the change, and *Save* writes the change into the preset. A change you run without saving applies to that run only.
 
-*Save as Preset* keeps every option the dialog shows, the ones you left at their defaults too. When an update changes the default of an option, a preset that holds the old default keeps it, unless the task's page says that the new default takes its place, as {task:dca621c0} says of *Required Extensions*.
+*Save as Preset* keeps every option the dialog shows, the ones you left at their defaults too. When an update changes the default of an option, a preset that holds the old default keeps it, unless the task's page says that the new default takes its place, as {task:dca621c0} says of *Required Extensions*. *Finished Output* is kept only when you chose another value than the one it started at, so a preset follows {setting:tasks.default_finished_output} until you choose otherwise.
 
 The *Live* and *Dry Run* switch is saved with the options, and choosing a preset sets it in the footer. A preset saved on *Dry Run* makes every run of it a [dry run](dry-runs.md), which suits a schedule that reports what it would change.
 

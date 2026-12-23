@@ -165,6 +165,7 @@ final class SettingsSearchKeywords
             'install.data_dir' => ['appdata', 'config folder', 'config.json', 'data directory', 'tabularr_data_dir'],
             'memory' => ['ram', 'memory usage'],
             'library_read_only' => ['read only', 'safe mode', 'no writes', 'protect files'],
+            'tasks.default_finished_output' => ['task settings', 'default run options', 'run options', 'auto accept', 'install', 'approve new files', 'review before replacing', 'keep the original'],
             'web-server' => ['frankenphp', 'caddy'],
             'server.worker_count' => ['threads', 'concurrency'],
         ],

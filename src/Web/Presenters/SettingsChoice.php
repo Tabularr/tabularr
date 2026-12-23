@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 /**
- * A settings row's two-choice control and the sentence under it that states the chosen effect.
+ * A settings row's control of two or three choices and the sentence under it that states the chosen effect.
  *
  * Each choice is a radio of a `segmented-control--fill`, and its effect sentence is drawn for every
  * choice. The row carries the checked value as `data-choice`, which `settings.choice` keeps in

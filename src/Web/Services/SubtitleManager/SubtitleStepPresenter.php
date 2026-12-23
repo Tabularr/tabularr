@@ -42,7 +42,7 @@ use App\Web\ValueCatalogs\LanguageCatalog;
  * @phpstan-type LabelFlag array{field: string, on: bool, changed: bool}
  * @phpstan-type NameRow array{key: string, videoName: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<LabelFlag>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}
  * @phpstan-type NamePanel array{rows: list<NameRow>, languages: list<array{code: string, name: string, label: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>}
- * @phpstan-type StepView array{action: string, previewable: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<StepRow>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings: list<string>, stagedNoun: string, stagedReplaces: bool, applyCount: int, applyLabel: string, panel: NamePanel|null, actionPanel: array<string, mixed>|null}
+ * @phpstan-type StepView array{action: string, previewable: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<StepRow>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings: list<string>, stagedNoun: string, stagedReplaces: bool, stagedWaits: int, stagedAtOnce: int, applyCount: int, applyLabel: string, panel: NamePanel|null, actionPanel: array<string, mixed>|null}
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int, text?: string}|null}
  */
 final readonly class SubtitleStepPresenter
@@ -62,6 +62,8 @@ final readonly class SubtitleStepPresenter
      * @param string $focus the subtitle the panel previews
      * @param array<string, string> $previewRefused sources a preview found the task would refuse
      * @param string $stagedNoun what the Apply leaves in Staged Files, from `StagedOutputNote::noun()`
+     * @param array{waits: int, atOnce: int} $stagedLabels how many videos of a Label change wait and
+     *     how many are written at once, from `StagedOutputNote::labelCounts()`
      * @param bool $replacesStaged whether the Apply runs a task again for an output waiting in
      *     Staged Files, whose new output takes the old one's place there and replaces no original
      * @return StepView
@@ -80,6 +82,7 @@ final readonly class SubtitleStepPresenter
         array                $previewRefused = [],
         string               $stagedNoun = '',
         bool                 $replacesStaged = false,
+        array                $stagedLabels = ['waits' => 0, 'atOnce' => 0],
     ): array {
         $videos = [];
         foreach ($inventory->videos as $video) {
@@ -170,6 +173,8 @@ final readonly class SubtitleStepPresenter
             'footerWarnings' => $withoutCues === 0 ? $namePanel['warnings'] ?? [] : [self::withoutCuesWarning($withoutCues)],
             'stagedNoun' => $applyCount === 0 ? '' : $stagedNoun,
             'stagedReplaces' => $replacesStaged,
+            'stagedWaits' => $applyCount === 0 ? 0 : $stagedLabels['waits'],
+            'stagedAtOnce' => $applyCount === 0 ? 0 : $stagedLabels['atOnce'],
             'applyCount' => $applyCount,
             'applyLabel' => self::applyLabel($action, $action === SubtitleApplyAction::Trash ? self::routedSources($routing) : $applyCount),
             'panel' => $namePanel,

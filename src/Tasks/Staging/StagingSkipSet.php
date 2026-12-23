@@ -32,6 +32,15 @@ final readonly class StagingSkipSet
         return $this->staged === [] && $this->rejectedOn === [] && $this->stagedByOtherTask === [];
     }
 
+    /**
+     * The name of the task whose output waits for this file, an empty string when it is this task's
+     * own, or null when none waits, so the run's line says why its files were skipped.
+     */
+    public function waitingFor(int $mediaFileId): ?string
+    {
+        return isset($this->staged[$mediaFileId]) ? '' : $this->stagedByOtherTask[$mediaFileId] ?? null;
+    }
+
     /** Why the task skips this file, or null when staging gives it no reason to. */
     public function reportFor(int $mediaFileId): ?FileReport
     {

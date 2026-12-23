@@ -25,11 +25,11 @@ final class ManualFollowsTheTasksTest extends TestCase
     /** @var array<string, array<string, mixed>>|null */
     private static ?array $tasks = null;
 
-    /** The Tasks settings page names every task whose new files wait whatever Finished Output says there. */
-    public function testTheTasksPageNamesEveryTaskThatStartsAtAlwaysWait(): void
+    /** The General settings page names every task whose new files wait whatever Finished Output says there. */
+    public function testTheGeneralPageNamesEveryTaskThatStartsAtAlwaysWait(): void
     {
-        $row = self::lineWith('site/content/manual/settings/tasks.md', '| {setting:tasks.default_finished_output} |');
-        preg_match('/until you come back\. (.+?) start at \*Always Wait\*/', $row, $sentence);
+        $row = self::lineWith('site/content/manual/settings/general.md', 'The list under {setting:tasks.default_finished_output}');
+        preg_match('/a value of their own\. (.+?) start at \*Always Wait\*/', $row, $sentence);
         preg_match_all('/\{task:([0-9a-f]{8})\}/', $sentence[1] ?? '', $named);
 
         $declared = array_keys(array_filter(

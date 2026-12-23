@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Config\Cli\FinishedOutput;
+use App\Config\Cli\RunOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -26,6 +28,7 @@ final class TaskPresetEditor
         private readonly TaskRegistry $taskRegistry,
         private readonly LaunchOptionSanitizer $optionSanitizer,
         private readonly ResultHandler $resultHandler,
+        private readonly RunOptions $runOptions,
     ) {}
 
     /**
@@ -59,7 +62,7 @@ final class TaskPresetEditor
         }
 
         return $this->taskPresetRepository
-            ->createPreset($presetName, $taskKey, $description, $resolved->options, $generated)
+            ->createPreset($presetName, $taskKey, $description, $this->chosen($resolved->options, $definition), $generated)
             ->log($this->resultHandler, __METHOD__);
     }
 
@@ -97,8 +100,24 @@ final class TaskPresetEditor
             'preset_name' => $name,
             'task_key'    => $preset->taskKey,
             'description' => $description ?? $preset->description ?? '',
-            'options'     => $options,
+            'options'     => $rawOptions !== null ? $this->chosen($options, $definition) : $options,
         ])->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * The options without a Finished Output that is the task's default now, which the dialog sends
+     * with every other value it shows, so the preset follows the setting rather than keep a value
+     * nobody chose.
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    private function chosen(array $options, TaskDefinition $definition): array
+    {
+        return FinishedOutput::withoutDefault(
+            $options,
+            FinishedOutput::defaultOf($definition->getDefaultOptions(), $this->runOptions->getFinishedOutputSettingValue()),
+        );
     }
 
     /** @return Result<never> */

@@ -279,6 +279,8 @@ Until Tabularr reaches 1.0, an update that raises the middle number of its versi
 
 Set `movesFiles: true` as well when the script moves or deletes the files it is given. A run of it on a whole library then waits for the runs at work on files in that library, and they wait for it. `renamesOnly: true` says so already. Any other script that changes files runs on a whole library beside them.
 
+Set `stagesOutput: true` when the script writes a new version of a file and installs it with `FileInstaller`. The script's *Run Options* then show *Finished Output*, and with it at *Always Wait* each new version waits in {page:Staged} until you accept it.
+
 Two more add a label of their own: `lossy: true` for a script that re-encodes audio or video, and `experimental: 'Why'` for one that is new or unproven, with your text as the label's tooltip.
 
 ## Give it a key of its own

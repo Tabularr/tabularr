@@ -2497,8 +2497,13 @@ final class TaskPartialsControllerTest extends TestCase
             return $taskClass === ConvertToMp4::class ? Result::successWithArray([14 => new BlockedFileCounts(2)]) : Result::databaseFailure('locked');
         });
 
+        // Only the finished runs that skipped files are asked for what waited, in one read.
+        $this->taskFileHistoryRepository->expects($this->once())->method('waitingInStagedFilesForJobs')->with([12, 14])
+            ->willReturn(Result::successWithArray([14 => ['Convert to MKV' => 2]]));
+
         $data = $this->renderOf(fn() => $this->controller->taskDashboardPartial(new Request('GET', '/partials/task-dashboard')));
 
+        self::assertSame([14 => ['Convert to MKV' => 2]], $data['waitingCounts']);
         self::assertSame([ConvertToMp4::class => [12, 14], SplitMultiEpisodeFile::class => [13]], $asked);
         self::assertEquals([14 => new BlockedFileCounts(2)], $data['blockedCounts']);
     }

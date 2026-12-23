@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Fix;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -58,6 +59,8 @@ use DI\NotFoundException;
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
         'reason' => 'It writes track statistics it measures, not guesses, so the output holds no choice a person could correct.',
     ]),
+    // mkvpropedit writes the statistics where the file stands, and File History holds no old ones.
+    sharedOptionDescriptions: [FinishedOutput::OPTION => FinishedOutput::DESCRIPTION . ' The statistics of an MKV are written into the file right away, unless Rebuild File Container is on.'],
     description  : 'Track size statistics are rebuilt when they disagree with the file size.',
     icon         : 'fa-weight-scale',
     category     : 'fix',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Support;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -63,6 +64,7 @@ final class TaskOptionApplier
      */
     public function apply(array $attributeDefaults, array $perRunOptions): Result
     {
+        $attributeDefaults = FinishedOutput::underSetting($attributeDefaults, $this->runOptions->getFinishedOutputSettingValue());
         if ($attributeDefaults !== []) {
             $this->runOptions->setScriptDefaults($attributeDefaults);
         }
@@ -102,7 +104,7 @@ final class TaskOptionApplier
     public function resolvedOptions(TaskDefinition $definition, array $perRunOptions): array
     {
         $attributeDefaults = [];
-        foreach ($definition->getDefaultOptions() as $key => $value) {
+        foreach (FinishedOutput::underSetting($definition->getDefaultOptions(), $this->runOptions->getFinishedOutputSettingValue()) as $key => $value) {
             $attributeDefaults[(string) $key] = $value;
         }
         $baseline = MasterOptions::resolveDefaults([], $this->runOptions);
@@ -135,7 +137,8 @@ final class TaskOptionApplier
      * The default each option had before the run's own options, and which tier gave it.
      * Call it before {@see apply()}, while the run options still hold only the lower tiers.
      *
-     * A task default is the task's `#[Task]` value. A Settings default is what
+     * A task default is the task's `#[Task]` value, unless it is a Finished Output less strict
+     * than the setting, which then gives the value. A Settings default is what
      * Settings → Tasks, or the engine baseline under it, gave the run. Both can change after
      * the run, so the task monitor keeps this record rather than reading them again later.
      * It covers the keys the run set too, because the Run Task panel sends every field and
@@ -148,10 +151,11 @@ final class TaskOptionApplier
     public function defaultsInEffect(array $attributeDefaults): array
     {
         $record = [];
-        foreach ($attributeDefaults as $key => $value) {
-            $key = (string) $key;
-            if (!$this->runOptions->hasCliOverride($key)) {
-                $record[$key] = ['value' => $value, 'source' => RunSettingSource::Task];
+        foreach (FinishedOutput::underSetting($attributeDefaults, $this->runOptions->getFinishedOutputSettingValue()) as $key => $value) {
+            if (!$this->runOptions->hasCliOverride((string) $key)) {
+                // A stricter Finished Output setting took the place of the task's own value.
+                $source = $value === $attributeDefaults[$key] ? RunSettingSource::Task : RunSettingSource::Settings;
+                $record[(string) $key] = ['value' => $value, 'source' => $source];
             }
         }
         foreach (MasterOptions::resolveDefaults([], $this->runOptions) as $key => $value) {

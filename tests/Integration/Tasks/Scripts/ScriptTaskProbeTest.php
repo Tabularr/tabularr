@@ -128,6 +128,19 @@ final class ScriptTaskProbeTest extends TestCase
         self::assertSame(['max_size_mb'], array_column($definition->getOptionsSchema(), 'key'));
     }
 
+    /** A script that hands its new version to FileInstaller has it wait as a built-in task does. */
+    public function testAScriptTaskMayHaveItsOutputWait(): void
+    {
+        $this->place(self::FIXTURES . '/StagesOutput.php', 'StagesOutput.php');
+
+        $answer = $this->answer($this->probe(), 'StagesOutput.php');
+
+        self::assertNull($answer->error);
+        $definition = $answer->declaration?->definition();
+        self::assertTrue($definition?->stagesOutput());
+        self::assertContains('finished_output', array_column($definition->getMasterOptionsSchema(), 'key'));
+    }
+
     /** @return iterable<string, array{string, string}> */
     public static function refusedFixtures(): iterable
     {
@@ -150,7 +163,7 @@ final class ScriptTaskProbeTest extends TestCase
         yield 'an unknown category' => ['UnknownCategory', 'declares the category "general"'];
         yield 'a plan' => ['DeclaresAPlan', 'declares a plan'];
         yield 'built-in presets' => ['DeclaresBuiltInPresets', 'declares built-in presets'];
-        yield 'staged output' => ['StagesOutput', 'declares stagesOutput, and a script cannot stage its output'];
+        yield 'staged output of a task that changes no file' => ['StagesWithoutChanging', 'declares stagesOutput without mutatesFiles'];
         yield 'new in its attribute' => ['BuildsInItsAttribute', 'builds an object with new in an attribute'];
         yield 'no attribute' => ['NoTaskAttribute', 'carries no #[Task] attribute'];
         yield 'an attribute that cannot be built' => ['MissingWritesFiles', 'cannot be read'];

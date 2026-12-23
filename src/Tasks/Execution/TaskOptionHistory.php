@@ -31,7 +31,7 @@ final class TaskOptionHistory
      * `options_version`. A changed default takes the next number, declares it as its `version`,
      * and raises this constant to it, so every set saved before the change reads as older.
      */
-    public const int VERSION = 4;
+    public const int VERSION = 5;
 
     /** An earlier name whose value is the option's value as it is. */
     public const string SAME = 'same';

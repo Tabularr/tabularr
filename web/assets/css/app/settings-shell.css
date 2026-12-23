@@ -189,7 +189,10 @@
 }
 
 .settings-row[data-choice="0"] .settings-choice-effect[data-when="0"],
-.settings-row[data-choice="1"] .settings-choice-effect[data-when="1"] {
+.settings-row[data-choice="1"] .settings-choice-effect[data-when="1"],
+.settings-row[data-choice="install"] .settings-choice-effect[data-when="install"],
+.settings-row[data-choice="wait-when-unsure"] .settings-choice-effect[data-when="wait-when-unsure"],
+.settings-row[data-choice="always-wait"] .settings-choice-effect[data-when="always-wait"] {
     display: inline;
 }
 
@@ -344,6 +347,13 @@
 /* A link, a button or a disclosure that belongs to the row sits under its description. */
 .settings-row-extra {
     margin-top: var(--space-4);
+}
+
+/* A disclosure under the row's text and its control, over the width of both, for a list whose
+   names the text column alone would cut. It keeps the space it has under a description. */
+.settings-page .card .settings-row > .settings-row-extra--wide {
+    grid-column: 1 / -1;
+    margin-top: calc(var(--space-4) - var(--space-10));
 }
 
 /* The extra lines are a block, so a callout among them, such as Security's notes about
@@ -1097,6 +1107,10 @@
     .settings-page .card .settings-row {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--space-4);
+    }
+
+    .settings-page .card .settings-row > .settings-row-extra--wide {
+        margin-top: 0;
     }
 
     .settings-page .settings-row-value {

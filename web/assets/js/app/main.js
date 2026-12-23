@@ -538,6 +538,7 @@ registerPageInit("media-table-settings", initPathTranslation);
 registerPageInit("tools", initToolsCard);
 registerPageInit("task-config", initWorkingDirectory);
 registerPageInit("task-config", initTaskOptionValues);
+registerPageInit("general", initTaskOptionValues);
 window.addEventListener("task-progress-event", handleToolInstallProgressEvent);
 
 // The update card lives on the Status settings page, whose activeNav is "status".

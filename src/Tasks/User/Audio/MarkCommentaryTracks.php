@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Audio;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -39,6 +40,8 @@ use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -104,6 +107,11 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
         ],
     ],
     mutatesFiles : true,
+    stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It sets the commentary flag on the tracks whose titles name a commentary, so the output holds no choice a person could correct, and other words are chosen in ' . NameMark::OPEN . 'Run Again with Other Options' . NameMark::CLOSE . '.',
+    ]),
+    sharedOptionDescriptions: [FinishedOutput::OPTION => FinishedOutput::DESCRIPTION_WITH_MKV_EDITS],
     leavesDiscTreesWhole: true,
     toolsFor: [
         'An MKV' => [ExternalTool::MkvPropEdit],

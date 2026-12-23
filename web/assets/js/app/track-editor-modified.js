@@ -190,20 +190,26 @@ export function isReordered(file) {
 }
 
 /**
- * Whether the edits of the shown files write a new video. A video Edit Tracks writes with ffmpeg, as
- * the page states them, is rewritten by any edit, so is a video that is converted to MKV, and an MKV is by a removed or moved track. Every other MKV edit is made in place. It reads the marks
- * of `syncModifiedTracks()`.
+ * How many of the shown files with an edit are written as a new video, and how many are MKVs that
+ * the edit is written into where they stand. A video Edit Tracks writes with ffmpeg, as the page
+ * states them, is rewritten by any edit, so is a video that is converted to MKV, and an MKV is by a
+ * removed or moved track. Every other MKV edit is made in place. It reads the marks of
+ * `syncModifiedTracks()`.
  *
- * @returns {boolean}
+ * @returns {{newVideos: number, atOnce: number}}
  */
-export function writesNewVideo() {
-    return modelFiles().some((file) => {
+export function editedFileCounts() {
+    let newVideos = 0;
+    let atOnce = 0;
+    modelFiles().forEach((file) => {
         if (!file.supported || file.hidden || !file.tracks.some((track) => track.view.modifiedFields.length > 0)) {
-            return false;
+            return;
         }
-        if (file.converts || appState.editedByFfmpeg.includes(file.container)) {
-            return true;
+        if (file.converts || appState.editedByFfmpeg.includes(file.container) || isReordered(file) || file.tracks.some((track) => !track.keep)) {
+            newVideos++;
+        } else {
+            atOnce++;
         }
-        return isReordered(file) || file.tracks.some((track) => !track.keep);
     });
+    return {newVideos, atOnce};
 }

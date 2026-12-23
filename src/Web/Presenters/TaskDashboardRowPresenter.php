@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RunSentence;
 use App\Scheduling\ScheduledTaskLauncher;
 use App\Tasks\Execution\History\BlockedFileCounts;
@@ -402,6 +405,29 @@ final class TaskDashboardRowPresenter
         }
 
         return ['error' => $error, 'notice' => $notice];
+    }
+
+    /**
+     * Why a run skipped files whose new version waited for a person, as "Skipped 3 files, because
+     * outputs of Convert to MKV were waiting in Staged Files", or '' for a run that skipped none.
+     * It stands in the past tense because the person may have accepted those outputs since.
+     *
+     * @param array<string, int> $waiting The files by the task that made the output, '' for the run's own task.
+     */
+    public function waitingInStagedFilesLine(array $waiting): string
+    {
+        $files = array_sum($waiting);
+        if ($files === 0) {
+            return '';
+        }
+        $tasks = array_values(array_filter(array_keys($waiting), static fn(string $task): bool => $task !== ''));
+        if (isset($waiting[''])) {
+            $tasks[] = 'this task';
+        }
+
+        return 'Skipped ' . CountFormatter::withNoun($files, 'file', 'files') . ', because ' . ($files === 1 ? 'an output' : 'outputs')
+            . ' of ' . ListWords::joined($tasks) . ' ' . ($files === 1 ? 'was' : 'were')
+            . ' waiting in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE;
     }
 
     /**

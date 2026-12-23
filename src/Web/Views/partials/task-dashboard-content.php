@@ -76,6 +76,7 @@ use App\Web\Presenters\ViewEscape;
  * @param string $dateRange Rolling terminal-history range.
  * @param \App\Tasks\Jobs\TaskDashboardKind $kind Whether the history lists user tasks, system tasks or both.
  * @param array<int, BlockedFileCounts> $blockedCounts The files each listed run could not do its work on, by job id.
+ * @param array<int, array<string, int>> $waitingCounts The files each listed run skipped because an output waited for them in Staged Files, by job id and the task that made it.
  * @param array<int, int> $stagedCounts Files each listed run still has waiting in Staged Files, by job id.
  * @param \App\Web\Models\TaskRunLinks $runLinks Each listed run's retries and an error run's later clean run.
  * @param \App\Web\Models\TaskFailureReasons $failureReasons Why each error run whose message only repeats its counts failed.
@@ -148,6 +149,8 @@ $dateFormatter = $dateFormatter ?? null;
 $stagedCounts = is_array($stagedCounts ?? null) ? $stagedCounts : [];
 /** @var array<int, BlockedFileCounts> $blockedCounts */
 $blockedCounts = is_array($blockedCounts ?? null) ? $blockedCounts : [];
+/** @var array<int, array<string, int>> $waitingCounts */
+$waitingCounts = is_array($waitingCounts ?? null) ? $waitingCounts : [];
 $jobActions = ($jobActions ?? null) instanceof TaskJobActions
     ? $jobActions
     : TaskJobActions::none();
@@ -739,6 +742,10 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             <?php endif; ?>
                             <?php if ($noticeText !== ''): ?>
                                 <?= InlineStatus::html($noticeShown, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $noticeText], extra: 'td-row-notice', twoLines: true) ?>
+                            <?php endif; ?>
+                            <?php $waitingLine = $rowPresenter->waitingInStagedFilesLine($waitingCounts[$job->id] ?? []); ?>
+                            <?php if ($waitingLine !== ''): ?>
+                                <?= InlineStatus::html($waitingLine, small: true, extra: 'td-row-notice', twoLines: true) ?>
                             <?php endif; ?>
                             <?php if ($errText !== ''): ?>
                                 <div class="td-row-error">

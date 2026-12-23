@@ -36,6 +36,8 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\ScheduleOptionGuard;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -75,6 +77,10 @@ use App\Tasks\Facts\LiveFileQuery;
             'heading' => 'Other', 'folded' => true],
     ],
     mutatesFiles: true,
+    stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It adds one empty track, whose language, format, and title are chosen in ' . NameMark::OPEN . 'Run Again with Other Options' . NameMark::CLOSE . ', so the output holds nothing else a person could correct.',
+    ]),
     leavesDiscTreesWhole: true,
     toolsFor: [
         ToolFiles::MKV => [ExternalTool::MkvMerge],

@@ -94,52 +94,51 @@ final class TaskOptionValuesViewTest extends TestCase
         self::assertSame($expected, $actual);
     }
 
-    /**
-     * Finished Output has three values, so a picker sets it, and the list names each task's value:
-     * Join Video Parts and Split Multi-Episode Files keep Always Wait, and every other task that
-     * stages its output follows the setting.
-     */
-    public function testFinishedOutputListsTheValueEachTaskRunsWith(): void
+    /** @return iterable<string, array{string, array<string, string>}> */
+    public static function finishedOutputs(): iterable
     {
-        $xpath = $this->page(['tasks.default_finished_output' => 'wait-when-unsure']);
-        $list = self::nodes($xpath, '//details[@data-task-default="finished_output"]')->item(0);
+        yield 'automatic' => ['install', [
+            'Remux' => 'Automatic This setting', 'Embed Subtitles' => 'Automatic This setting',
+            'Fix Audio Sync Delay' => 'Wait When Unsure The task', 'Split Multi-Episode Files' => 'Always Wait The task',
+        ]];
+        yield 'wait when unsure' => ['wait-when-unsure', [
+            'Remux' => 'Wait When Unsure This setting', 'Embed Subtitles' => 'Wait When Unsure This setting',
+            'Fix Audio Sync Delay' => 'Wait When Unsure The task', 'Split Multi-Episode Files' => 'Always Wait The task',
+        ]];
+        yield 'always wait' => ['always-wait', [
+            'Remux' => 'Always Wait This setting', 'Embed Subtitles' => 'Always Wait This setting',
+            'Fix Audio Sync Delay' => 'Always Wait This setting', 'Split Multi-Episode Files' => 'Always Wait The task',
+        ]];
+    }
+
+    /**
+     * Finished Output stands in the Safety section of Settings → General, and its list names what
+     * each task does: its own value while that is the stricter one, and the setting otherwise.
+     *
+     * @param array<string, string> $expected
+     */
+    #[DataProvider('finishedOutputs')]
+    public function testFinishedOutputListsTheStricterValueEachTaskRunsWith(string $chosen, array $expected): void
+    {
+        $xpath = $this->page(['tasks.default_finished_output' => $chosen], 'general');
+        $list = self::nodes($xpath, '//section[@id="safety"]//details[@data-task-default="finished_output"]')->item(0);
         self::assertInstanceOf(DOMElement::class, $list);
         self::assertSame('always-wait', $list->getAttribute('data-dark-values'));
 
         $rows = [];
         foreach (self::nodes($xpath, './/tbody/tr', $list) as $entry) {
             self::assertInstanceOf(DOMElement::class, $entry);
-            $rows[trim((string) $entry->getElementsByTagName('th')->item(0)?->nodeValue)] = trim((string) preg_replace('/\s+/', ' ', $entry->textContent));
+            $cells = self::nodes($xpath, './td', $entry);
+            $rows[trim((string) $entry->getElementsByTagName('th')->item(0)?->nodeValue)] = trim((string) $cells->item(0)?->nodeValue) . ' ' . trim((string) $cells->item(1)?->nodeValue);
         }
-        self::assertSame('Split Multi-Episode Files Always Wait The task', $rows['Split Multi-Episode Files'] ?? null);
-        self::assertSame('Join Video Parts Always Wait The task', $rows['Join Video Parts'] ?? null);
-        self::assertSame('Remux Wait When Unsure This setting', $rows['Remux'] ?? null);
         $having = [];
-        $own = 0;
         foreach ((new TaskRegistry())->all() as $definition) {
-            if (!in_array('finished_output', array_column($definition->getMasterOptionsSchema(), 'key'), true)) {
-                continue;
+            if (in_array('finished_output', array_column($definition->getMasterOptionsSchema(), 'key'), true)) {
+                $having[] = $definition->getLabel();
             }
-            $having[] = $definition->getLabel();
-            $own += array_key_exists('finished_output', $definition->getDefaultOptions()) ? 1 : 0;
         }
         self::assertEqualsCanonicalizing($having, array_keys($rows), 'The list holds every task that has the option, and no other.');
-        self::assertGreaterThan(1, $own);
-        self::assertSame('Add SRT Files from Image-Based Subtitles Always Wait The task', $rows['Add SRT Files from Image-Based Subtitles'] ?? null);
-        self::assertSame('Convert Dolby Vision Profile 7 to 8.1 Wait When Unsure The task', $rows['Convert Dolby Vision Profile 7 to 8.1'] ?? null);
-
-        $row = self::nodes($xpath, 'ancestor::div[contains(concat(" ", normalize-space(@class), " "), " settings-row ")][1]', $list)->item(0);
-        self::assertInstanceOf(DOMElement::class, $row);
-        self::assertStringContainsString(
-            (count($having) - $own) . ' of the ' . count($having) . ' tasks that have this option follow this setting, which is Wait When Unsure now, and ' . $own . ' keep a value of their own.',
-            (string) preg_replace('/\s+/', ' ', $row->textContent),
-        );
-        $picker = self::nodes($xpath, './/div[@data-combo]', $row)->item(0);
-        self::assertInstanceOf(DOMElement::class, $picker);
-        $combo = json_decode($picker->getAttribute('data-combo'), true);
-        self::assertIsArray($combo);
-        self::assertSame('tasks.default_finished_output', $combo['name'] ?? null);
-        self::assertSame('wait-when-unsure', $combo['value'] ?? null);
+        self::assertSame($expected, array_intersect_key(array_replace($expected, $rows), $expected));
     }
 
     /** Edit Tracks, which declares no value, is listed as following the switch, which is On. */
@@ -162,13 +161,14 @@ final class TaskOptionValuesViewTest extends TestCase
     }
 
     /** @param array<string, string> $values */
-    private function page(array $values): DOMXPath
+    private function page(array $values, string $page = 'tasks'): DOMXPath
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
-        $html = $renderer->render('pages/settings/tasks.php', [
+        $html = $renderer->render('pages/settings/' . $page . '.php', [
             'values' => $values,
             'defaults' => SettingsRegistry::definitions(),
             'taskDefinitions' => (new TaskRegistry())->all(),
+            'updatesConfigured' => false,
         ]);
         $document = new DOMDocument();
         $previous = libxml_use_internal_errors(true);

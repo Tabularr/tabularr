@@ -3228,8 +3228,8 @@ and the task dashboard's History range.
   `.segmented-control__input` radio right before it, chosen while the radio is checked. A chosen item takes the accent fill. Items never
   wrap, and an icon sits 6px before the label.
 - `segmented-control--fill` stretches across its row, its items sharing the width, as a title
-  tag app's sync mode does across its card and the Safety section's Library Access and Tasks
-  Outside Libraries do on Settings, General.
+  tag app's sync mode does across its card and the Safety section's Library Access, Tasks
+  Outside Libraries, and Finished Output do on Settings, General.
 - A control without `--fill` ends at its last choice, because the frame sets
   `width: fit-content`. A flex column or a grid stretches a child to its own width only while
   the child's width is auto, so no parent runs the frame on as an empty bar, and a parent needs

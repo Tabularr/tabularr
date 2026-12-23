@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
-use App\Web\Presenters\ViewEscape;
+use App\Web\Services\StagedOutputNote;
 
 /**
- * The sentence beside Apply that says the run's output waits in Staged Files.
+ * The note beside Apply that says what the run leaves in Staged Files and what it writes at once.
  *
- * @var string $stagedNoun What waits, `file` or `video`, from `StagedOutputNote::noun()`.
+ * @var string $stagedNoun What waits, `file` or `video`, from `StagedOutputNote::noun()`, or an
+ *     empty string when the run only writes edits at once.
  * @var bool|null $stagedReplaces Whether the run replaces an output waiting in Staged Files, as
  *     one that Open in Edit Subtitles opened does.
+ * @var int|null $stagedWaits How many files wait, for a run that also writes some at once.
+ * @var int|null $stagedAtOnce How many MKVs are edited where they stand.
  */
-?><?php if (($stagedReplaces ?? false) === true): ?>The new <?= ViewEscape::escape($stagedNoun) ?> takes the place of the output waiting in <span class="option-name">Staged Files</span>.<?php else: ?>Each new <?= ViewEscape::escape($stagedNoun) ?> waits in <span class="option-name">Staged Files</span>, because <span class="option-name">Finished Output</span> is <span class="option-name">Always Wait</span>.<?php endif;
+?><?= StagedOutputNote::html($stagedNoun, $stagedWaits ?? 0, $stagedAtOnce ?? 0, ($stagedReplaces ?? false) === true) ?>

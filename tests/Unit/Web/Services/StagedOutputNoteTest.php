@@ -9,7 +9,10 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRoute;
+use App\Tasks\User\Audio\FixAudioDelay;
 use App\Tasks\User\Convert\EditTracks;
+use App\Tasks\User\Manage\JoinVideoParts;
+use App\Web\Presenters\OptionName;
 use App\Web\Services\StagedOutputNote;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -38,7 +41,7 @@ final class StagedOutputNoteTest extends TestCase
         yield 'convert tracks' => [SubtitleApplyAction::Convert, [$track], ['mkv'], 'video'];
         yield 'cover' => [SubtitleApplyAction::Cover, [$file], [], 'file'];
         yield 'extract' => [SubtitleApplyAction::Extract, [$track], ['mkv'], ''];
-        yield 'embed' => [SubtitleApplyAction::Embed, [$file], [], ''];
+        yield 'embed' => [SubtitleApplyAction::Embed, [$file], [], 'file'];
         yield 'label files' => [SubtitleApplyAction::Name, [$file], [], ''];
         yield 'label tracks of an MKV, changed in place' => [SubtitleApplyAction::Name, [$track], ['mkv'], ''];
         yield 'label tracks of an MP4' => [SubtitleApplyAction::Name, [$track], ['mkv', 'mp4'], 'video'];
@@ -93,6 +96,65 @@ final class StagedOutputNoteTest extends TestCase
         self::assertFalse(self::note(true)->holdsOutputOf($tracks));
         self::assertTrue(self::note(false)->holdsOutputOf($tracks));
         self::assertFalse(self::note(false)->holdsOutputOf($registry->keyFor(\App\Tasks\User\Rename\RenameToEpisodeOrder::class)));
+    }
+
+    /**
+     * A Label change writes the labels of an MKV into the file at once and any other video anew, so
+     * the note says how many files each is.
+     */
+    public function testALabelChangeCountsTheVideosThatWaitAndThoseWrittenAtOnce(): void
+    {
+        $routes = [self::labels(['mkv', 'mp4', 'mkv'])];
+
+        self::assertSame(['waits' => 1, 'atOnce' => 2], self::note(false)->labelCounts(SubtitleApplyAction::Name, $routes));
+        self::assertSame(['waits' => 0, 'atOnce' => 1], self::note(false)->labelCounts(SubtitleApplyAction::Name, [self::labels(['mkv'])]));
+        self::assertSame(['waits' => 0, 'atOnce' => 0], self::note(true)->labelCounts(SubtitleApplyAction::Name, $routes), 'Nothing waits under Automatic, so there is nothing to except.');
+        self::assertSame(['waits' => 0, 'atOnce' => 0], self::note(false)->labelCounts(SubtitleApplyAction::Name, $routes, replacesStaged: true));
+        self::assertSame(['waits' => 0, 'atOnce' => 0], self::note(false)->labelCounts(SubtitleApplyAction::Trash, $routes));
+    }
+
+    /** @param list<string> $containers */
+    private static function labels(array $containers): SubtitleApplyRoute
+    {
+        return new SubtitleApplyRoute(SubtitleOrigin::Embedded, TaskKeys::of(EditTracks::class), 'Edit Tracks', ['key'], count($containers), ['entries' => array_map(static fn(string $container): array => ['container' => $container], $containers)]);
+    }
+
+    /** @return iterable<string, array{string, int, int, string}> */
+    public static function sentences(): iterable
+    {
+        yield 'one kind that waits needs no count' => ['video', 0, 0, 'Each new video waits in Staged Files, because Finished Output is Always Wait.'];
+        yield 'one kind written at once' => ['', 0, 3, 'Edits that change only the titles, languages, or flags of an MKV are written into the file right away. File History can restore the old ones.'];
+        yield 'one of each' => ['video', 1, 1, '1 new video waits in Staged Files, because Finished Output is Always Wait. 1 MKV gets only new titles, languages, or flags, which are written into the file right away. File History can restore the old ones.'];
+        yield 'several of each' => ['video', 2, 3, '2 new videos wait in Staged Files, because Finished Output is Always Wait. 3 MKV files get only new titles, languages, or flags, which are written into the files right away. File History can restore the old ones.'];
+    }
+
+    #[DataProvider('sentences')]
+    public function testTheNoteSaysWhatWaitsAndWhatIsWrittenAtOnce(string $noun, int $waits, int $atOnce, string $expected): void
+    {
+        self::assertSame($expected, OptionName::plain(StagedOutputNote::html($noun, $waits, $atOnce)));
+    }
+
+    /** Edit Tracks draws every form at once, each number in an element its script writes. */
+    public function testEditTracksGetsEveryFormWithItsNumbersMarked(): void
+    {
+        $forms = StagedOutputNote::forms(false);
+
+        self::assertSame(['waits', 'at-once', 'waits-one-at-once-one', 'waits-one-at-once-many', 'waits-many-at-once-one', 'waits-many-at-once-many'], array_keys($forms));
+        foreach (array_slice($forms, 2) as $name => $html) {
+            self::assertStringContainsString('<span data-staged-waits>', $html, $name);
+            self::assertStringContainsString('<span data-staged-at-once>', $html, $name);
+        }
+        self::assertSame(['waits' => StagedOutputNote::html('video', replaces: true)], StagedOutputNote::forms(true), 'A dialog opened from Staged Files says no more than before.');
+    }
+
+    /** Join Video Parts keeps Always Wait, and Fix Audio Sync Delay takes it from a stricter setting. */
+    public function testATaskTakesTheStricterValue(): void
+    {
+        $registry = new TaskRegistry();
+
+        self::assertTrue(self::note(false)->holdsOutputOf($registry->keyFor(FixAudioDelay::class)));
+        self::assertFalse(self::note(true)->holdsOutputOf($registry->keyFor(FixAudioDelay::class)));
+        self::assertTrue(self::note(true)->holdsOutputOf($registry->keyFor(JoinVideoParts::class)));
     }
 
     public function testTheSentenceNamesThePageAndTheOption(): void

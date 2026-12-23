@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution;
 
+use App\Config\Cli\RunOptions;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -12,6 +13,7 @@ use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\TaskPresetEditor;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\User\Convert\Remux;
 use App\Tasks\User\Manage\AddReleaseGroupTags;
 use App\Tasks\User\Manage\MoveToTrash;
 use PHPUnit\Framework\TestCase;
@@ -74,10 +76,41 @@ final class TaskPresetEditorTest extends TestCase
         self::assertTrue($this->editor($repository)->update(5, null, null, [])->isSuccess());
     }
 
-    private function editor(TaskPresetRepository $repository): TaskPresetEditor
+    /**
+     * The dialog sends every value it shows, so a Finished Output that is the task's default now is
+     * not stored, and the preset follows the setting later. Another value is a person's choice.
+     */
+    public function testAPresetStoresAFinishedOutputOnlyWhenAPersonChoseAnother(): void
+    {
+        $key = TaskKeys::of(Remux::class);
+        $stored = [];
+        $repository = self::createStub(TaskPresetRepository::class);
+        $repository->method('createPreset')->willReturnCallback(static function (string $name, string $task, string $description, array $options) use (&$stored): Result {
+            $stored[$name] = $options['finished_output'] ?? null;
+
+            return Result::successWithInt(1);
+        });
+        $repository->method('getById')->willReturn(Result::successWithObject(new TaskPreset(1, 'Edited', $key, '', [], '', '', null, null, null, 'u')));
+        $repository->method('updatePreset')->willReturnCallback(static function (int $id, array $fields) use (&$stored): Result {
+            $stored['edited'] = is_array($fields['options'] ?? null) ? $fields['options']['finished_output'] ?? null : null;
+
+            return Result::success();
+        });
+        $always = new RunOptions([]);
+        $always->applyMasterDefaults(['tasks.default_finished_output' => 'always-wait']);
+
+        $this->editor($repository)->create($key, 'as shown', '', ['finished_output' => 'install']);
+        $this->editor($repository)->create($key, 'chosen', '', ['finished_output' => 'always-wait']);
+        $this->editor($repository, $always)->create($key, 'install under Always Wait', '', ['finished_output' => 'install']);
+        $this->editor($repository, $always)->update(1, null, null, ['finished_output' => 'always-wait']);
+
+        self::assertSame(['as shown' => null, 'chosen' => 'always-wait', 'install under Always Wait' => 'install', 'edited' => null], $stored);
+    }
+
+    private function editor(TaskPresetRepository $repository, ?RunOptions $runOptions = null): TaskPresetEditor
     {
         $logger = self::createStub(LoggerInterface::class);
 
-        return new TaskPresetEditor($repository, new TaskRegistry(), new LaunchOptionSanitizer($logger), new ResultHandler($logger));
+        return new TaskPresetEditor($repository, new TaskRegistry(), new LaunchOptionSanitizer($logger), new ResultHandler($logger), $runOptions ?? new RunOptions([]));
     }
 }

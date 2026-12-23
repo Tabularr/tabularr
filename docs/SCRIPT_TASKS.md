@@ -156,8 +156,8 @@ The probe refuses what a script cannot declare.
 | A `category` outside `ScriptTaskInspector::CATEGORIES`, the categories of built-in user tasks | The task picker has no section for it |
 | `planClass` or `requiresPlan` | Only a built-in dialog writes a plan |
 | `builtInPresets` | Built-in presets are written at every boot of the web worker |
-| `stagesOutput: true` | Staging takes classes the public set does not hold yet |
-| `stagedAdjustment` | Only a task that stages its output offers an adjustment of it, and a script stages nothing |
+| `stagesOutput: true` without `mutatesFiles` | Only a new version that takes the place of a file can wait in Staged Files |
+| `stagedAdjustment` | Only a built-in task offers an adjustment of its staged output |
 | `offersUndo: true` | Only a built-in task has an undo |
 | `fileHistoryRestores: true` | Only a built-in task records the track properties that Restore in File History writes back |
 | `TaskOptionSchemaProvider` or `TaskOptionValidator` | Each runs the class in the web worker |
@@ -246,7 +246,9 @@ A launch of a script that is not On is refused with no job: "Find Sample Files i
 that is switched off. Switch it on in Settings → Script Tasks." Every other declaration means
 what it means for a built-in task: `writesFiles` under Library Access, `requiredTools`, `toolsFor`,
 `requiredConnections`, `connectionKinds`, `mutatesFiles` and its claims, `movesFiles` for a run on
-a whole library, `removesFiles` under a safety policy, the result profile, and the parallel limits. The engine skips a protected file
+a whole library, `removesFiles` under a safety policy, the result profile, the parallel limits, and
+`stagesOutput`, with which each output the script installs through `FileInstaller` can wait in Staged
+Files under Finished Output. The engine skips a protected file
 before a script sees it, whether the script claims its files or not. The declarations
 behind a task's labels in Run Task, `renamesOnly`, `keepsNoCopy`, `changesConnectedApps`,
 `lossy`, and `experimental`, work out its labels as TASK_ENGINE.md "Task labels" describes, and

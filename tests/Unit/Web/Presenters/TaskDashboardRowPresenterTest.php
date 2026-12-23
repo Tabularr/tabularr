@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RunSentence;
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\Models\JobLifecycle;
@@ -346,6 +347,16 @@ final class TaskDashboardRowPresenterTest extends TestCase
         self::assertSame('', $presenter->canceledLine(self::job(['result_changed' => 3]), [], $result));
         self::assertSame('', $presenter->canceledLine(self::job(['status' => 'running', 'cancel_requested_at' => '2026-12-08 10:00:00']), [], $result));
         self::assertSame('', $presenter->canceledLine(self::job(['status' => 'canceled']), ['fixture' => $system], $result));
+    }
+
+    /** @param array<string, int> $waiting */
+    #[\PHPUnit\Framework\Attributes\TestWith([[], ''])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['Convert to MKV' => 1], 'Skipped 1 file, because an output of Convert to MKV was waiting in Staged Files'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['' => 2], 'Skipped 2 files, because outputs of this task were waiting in Staged Files'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['' => 1, 'Convert to MKV' => 1200, 'Fix Audio Sync Delay' => 2], 'Skipped 1,203 files, because outputs of Convert to MKV, Fix Audio Sync Delay, and this task were waiting in Staged Files'])]
+    public function testARunSaysWhoseWaitingOutputsMadeItSkipFiles(array $waiting, string $expected): void
+    {
+        self::assertSame($expected, NameMark::plain((new TaskDashboardRowPresenter())->waitingInStagedFilesLine($waiting)));
     }
 
     public function testRunLinkKeepsItsActionAndIntegerId(): void

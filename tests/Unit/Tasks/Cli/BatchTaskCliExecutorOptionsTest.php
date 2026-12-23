@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Cli;
 
+use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
@@ -91,9 +92,9 @@ final class BatchTaskCliExecutorOptionsTest extends TestCase
  * @param array<string, mixed> $defaults
  * @param array<string, mixed> $overrides
  */
-    private function runWith(array $defaults, array $overrides): TaskRunOptions
+    private function runWith(array $defaults, array $overrides, ?RunOptions $runOptions = null): TaskRunOptions
     {
-        $runOptions = (new Config([], $this->configPath))->runOptions();
+        $runOptions ??= (new Config([], $this->configPath))->runOptions();
         $taskRunOptions = new TaskRunOptions();
 
         // stdClass is not a ProcessorInterface, so execute() returns a logicFailure at
@@ -120,6 +121,7 @@ final class BatchTaskCliExecutorOptionsTest extends TestCase
                 ['key' => 'languages', 'type' => 'tag-input', 'label' => 'Languages'],
             ],
             $defaults,
+            stagesOutput: isset($defaults['finished_output']),
         ));
         $catalog = new CliTaskCatalog($registry);
 
@@ -234,6 +236,23 @@ final class BatchTaskCliExecutorOptionsTest extends TestCase
         self::assertTrue($applied->isSuccess());
 
         self::assertFalse($runOptions->isSkipProcessed());
+    }
+
+    /**
+     * A run from the command line waits as strictly as the setting asks, also for a task that
+     * declares less, and `--option finished_output=install` still wins, because a person typed it.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith(['always-wait', [], 'always-wait'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['install', [], 'wait-when-unsure'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['always-wait', ['finished_output' => 'install'], 'install'])]
+    public function testTheStricterFinishedOutputHoldsOnTheCommandLine(string $setting, array $overrides, string $expected): void
+    {
+        $runOptions = (new Config([], $this->configPath))->runOptions();
+        $runOptions->applyMasterDefaults(['tasks.default_finished_output' => $setting]);
+
+        $this->runWith(['finished_output' => 'wait-when-unsure'], $overrides, $runOptions);
+
+        self::assertSame($expected, $runOptions->getFinishedOutputValue());
     }
 
     /** A job settings store whose every record succeeds. */

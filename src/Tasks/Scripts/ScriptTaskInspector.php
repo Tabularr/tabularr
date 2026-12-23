@@ -26,9 +26,8 @@ use ReflectionClass;
  * It checks the file's tokens, requires it, reflects the class and reads `#[Task]`. It then
  * refuses what a script cannot declare: a key outside the key pattern, a scope other than user,
  * a category outside {@see CATEGORIES}, a plan, built-in presets, a schema provider and an
- * option validator, each of which makes the web side run the class's own code, staged output,
- * whose classes the public set does not hold, and a key or name {@see ScriptTaskKeyCheck} finds
- * taken. The option schema must pass
+ * option validator, each of which makes the web side run the class's own code, an adjustment of
+ * staged output, and a key or name {@see ScriptTaskKeyCheck} finds taken. The option schema must pass
  * {@see TaskOptionSchemaCheck}. A fatal error while loading ends the process,
  * which the parent reads as the file's error.
  */
@@ -151,8 +150,8 @@ final class ScriptTaskInspector
             !in_array($task->category, self::CATEGORIES, true) => 'declares the category "' . $task->category . '", which is none of ' . implode(', ', self::CATEGORIES),
             $task->planClass !== null || $task->requiresPlan => 'declares a plan, which only a built-in dialog can write',
             $task->builtInPresets !== [] => 'declares built-in presets, which are written at every boot of the web worker',
-            $task->stagesOutput => 'declares stagesOutput, and a script cannot stage its output until the public set holds the classes staging takes',
-            $task->stagedAdjustment !== null => 'declares stagedAdjustment, which only a task that stages its output offers',
+            $task->stagesOutput && !$task->mutatesFiles => 'declares stagesOutput without mutatesFiles, and only a new version that takes the place of a file can wait in Staged Files',
+            $task->stagedAdjustment !== null => 'declares stagedAdjustment, which only a built-in task offers',
             $task->offersUndo => 'declares offersUndo, and only a built-in task has an undo',
             $task->fileHistoryRestores => NameMark::fromStars('declares fileHistoryRestores, and only a built-in task records the track properties that *File History* writes back'),
             default => null,

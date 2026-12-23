@@ -155,7 +155,7 @@ Each task shows only the run options that apply to it. *Update Filename Version 
 |---|---|
 | *Skip Processed Files* | Skips a file this task already handled |
 | *Skip Files in Use* | Skips a file another program is writing, encoding, or playing |
-| *Finished Output* | What happens to a new file once it passes verification. *Install* puts it in place of the original at once. *Always Wait* keeps it in [Staged Files](staged-files.md) until you accept or reject it, and *Wait When Unsure* keeps only a new file the task is unsure of, as [Staged Files](staged-files.md#hold-a-tasks-output) explains. Only a task that writes a new file over the original shows it. |
+| *Finished Output* | What happens to a new file once it passes verification. *Install* puts it in place of the original at once. *Always Wait* keeps it in [Staged Files](staged-files.md) until you accept or reject it, and *Wait When Unsure* keeps only a new file the task is unsure of, as [Staged Files](staged-files.md#hold-a-tasks-output) explains. It starts at the choice made in {setting:tasks.default_finished_output} on {page:Settings.General}, or at the task's own value when that is stricter, and what you choose here wins for this run. Only a task that writes a new file over the original shows it. |
 | *Delay Between Files* | Pauses between files, so a long run leaves the computer responsive |
 | *Time Limit Per File* and *Time Limit Per Run* | Stop a file, or the whole run, that takes longer. 0 means no limit, which the field, the summary under the options, and the *Task Monitor* show as *No Limit*. |
 | *Ask Connections to Rescan* | Asks the connections that cover the changed files, such as Sonarr and Plex, to rescan their titles |
