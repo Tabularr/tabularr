@@ -95,6 +95,68 @@ final class MatroskaVideoMergeTest extends TestCase
         self::assertSame(['line 0', 'picture 0', 'sound 0', 'line 300', 'picture 500', 'sound 500', 'line 900'], $held);
     }
 
+    /**
+     * The merged file has no index, so the merge says where its last five seconds start, and only those are
+     * read again. A block of sound is stored later than its sound by as long as the encoder's lead-in, and
+     * a line says how long it is.
+     */
+    public function testTheEndOfTheMergedFileIsReadFromThePlaceTheMergeGives(): void
+    {
+        $block = static fn(int $track, int $after): string => pack('Cn', 0x80 | $track, $after) . "\x80data";
+        $cluster = static fn(int $time, string $blocks): string => Mkv::element(Mkv::CLUSTER, Mkv::element("\xE7", pack('N', $time)) . $blocks);
+        $simple = static fn(int $track, int $after): string => Mkv::element("\xA3", $block($track, $after));
+        $line = static fn(int $after, ?int $length): string => Mkv::element("\xA0", Mkv::element("\xA1", $block(3, $after)) . ($length === null ? '' : Mkv::element("\x9B", pack('N', $length))));
+        $tracks = Mkv::file(
+            Mkv::element(Mkv::INFO, ''),
+            Mkv::element(Mkv::TRACKS, Mkv::track(1, 2, ["\x56\xAA" => pack('N', 21_000_000)]) . Mkv::track(2, 1) . Mkv::track(3, 17)),
+            $cluster(0, $simple(1, 21)),
+            $cluster(20000, $simple(1, 21) . $line(100, 1500) . $line(200, null)),
+        );
+        $video = Mkv::file(
+            Mkv::element(Mkv::INFO, ''),
+            Mkv::element(Mkv::TRACKS, Mkv::track(1, 1) . Mkv::track(2, 1)),
+            $cluster(0, $simple(2, 0)),
+            $cluster(16000, $simple(2, 0) . $simple(2, 80) . $simple(2, 40)),
+        );
+        file_put_contents($this->dir . '/tracks.mkv', $tracks);
+        file_put_contents($this->dir . '/video.mkv', $video);
+        $merged = $this->merge()->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv');
+        self::assertTrue($merged->isSuccess(), $merged->getMessage());
+
+        $end = $this->merge()->packetsFrom($this->dir . '/out.mkv', $merged->getValue());
+
+        self::assertTrue($end->isSuccess(), $end->getMessage());
+        self::assertSame(['video' => [16.0, 16.08, 16.04], 'audio' => [[20.0]], 'lines' => [[20.1, 1.5], [20.2, null]]], $end->getValue());
+        self::assertSame([[0.0, 20.0]], $this->merge()->packetsFrom($this->dir . '/out.mkv', 0)->getValue()['audio'], 'and the whole file from its start');
+        file_put_contents($this->dir . '/out.mkv', substr((string) file_get_contents($this->dir . '/out.mkv'), 0, -6));
+        self::assertTrue($this->merge()->packetsFrom($this->dir . '/out.mkv', $merged->getValue())->isFailure());
+    }
+
+    /** The lines of one part are a file with the tracks of the file they came from and clusters of their own, and no index, tag, or length of that file. */
+    public function testAFileOfOtherClustersKeepsTheTracks(): void
+    {
+        file_put_contents($this->dir . '/tracks.mkv', $this->tracksFile(Mkv::cluster(0, 'sound')));
+        $written = $this->merge()->withClusters($this->dir . '/tracks.mkv', $this->dir . '/out.mkv', static function (\Closure $write): \App\Core\Models\Result {
+            $write(Mkv::cluster(0, 'first line'));
+            $write(Mkv::cluster(700, 'second line'));
+
+            return \App\Core\Models\Result::success();
+        });
+
+        self::assertTrue($written->isSuccess(), $written->getMessage());
+        $elements = $this->segment();
+        self::assertSame([MatroskaSegment::ID_INFO, MatroskaSegment::ID_TRACKS, 0x1F43B675, 0x1F43B675], array_column($elements, 'id'));
+        self::assertSame(1_000_000, MatroskaSegment::timestampScale($elements[0]['data']));
+        self::assertStringContainsString('second line', $elements[3]['data']);
+        self::assertSame([3], $this->merge()->subtitleTrackNumbers($this->dir . '/out.mkv')->getValue());
+
+        @unlink($this->dir . '/out.mkv');
+        $failed = $this->merge()->withClusters($this->dir . '/tracks.mkv', $this->dir . '/out.mkv', static fn(): \App\Core\Models\Result => \App\Core\Models\Result::parsingFailure('no line could be read'));
+        self::assertTrue($failed->isFailure());
+        self::assertSame('no line could be read', $failed->getMessage());
+        self::assertTrue($this->merge()->withClusters($this->dir . '/tracks.mkv', $this->dir . '/out.mkv', static fn(): \App\Core\Models\Result => \App\Core\Models\Result::success())->isFailure(), 'a file that stands there is not written over');
+    }
+
     public function testTheVideosNumberIsReadFromTheFileOfTheTracks(): void
     {
         file_put_contents($this->dir . '/tracks.mkv', $this->tracksFile());

@@ -328,4 +328,67 @@ final class SplitPartWriterTest extends TestCase
         self::assertSame([['start' => 0.0, 'title' => 'One'], ['start' => 64.521, 'title' => 'Two']], $read->getValue()->chapters);
         self::assertSame(0.521, $read->getValue()->videoStart);
     }
+
+    /**
+     * A part with a line across one of its cuts takes its subtitle tracks from their own files, each where its own
+     * stood and with its own tags and flags, and its picture and its sound from the part alone. The times are kept
+     * and moved by hand, because FFmpeg would move the first line of such a file to the start.
+     */
+    public function testAPartTakesTheTracksOfItsLinesFromTheirOwnFiles(): void
+    {
+        $streams = [
+            self::stream(0, 'video', flags: ['default']),
+            self::stream(1, 'subtitle', 'subrip', ['language' => 'eng', 'title' => 'Signs'], ['default', 'forced']),
+            self::stream(2, 'audio', 'aac'),
+            self::stream(3, 'subtitle', 'arib_caption'),
+            self::stream(4, 'subtitle', 'dvb_subtitle', ['language' => 'spa']),
+        ];
+        $writer = $this->writer($streams, [['start' => 0.0, 'title' => 'One']]);
+        $source = $this->read($writer, '/media/a.ts');
+        $lines = new \App\MediaProcessing\Splitting\SplitPartLines([1 => ['path' => '/tmp/lines.mkv', 'stream' => 0], 4 => ['path' => '/tmp/lines.mkv', 'stream' => 1]], 1.4, 0.08, $streams);
+
+        self::assertTrue($writer->writePart($source, '/tmp/part.ts', $this->dir . '/out.ts', 26.0, 40.0, lines: $lines)->isSuccess());
+
+        $argv = array_last($this->commands) ?? [];
+        self::assertSame(['-y', '-copyts', '-itsoffset', '-1.400000', '-i', '/tmp/part.ts', '-f', 'ffmetadata', '-i'], array_slice($argv, 1, 9));
+        self::assertSame(['-itsoffset', '0.080000', '-i', '/tmp/lines.mkv'], array_slice($argv, 11, 4));
+        self::assertSame(['0:0', '2:0', '0:2', '0:3', '2:1'], array_values(array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-map', true))));
+        $options = implode(' ', $argv);
+        self::assertStringContainsString('-metadata:s:1 language=eng -metadata:s:1 title=Signs -disposition:1 default+forced -metadata:s:4 language=spa -disposition:4 0', $options);
+        self::assertStringEndsWith('-map_metadata 0 -map_chapters 1 -c copy -disposition:0 default ' . $this->dir . '/out.ts', $options);
+    }
+
+    /** A Matroska part FFmpeg attached the cover to already shows it as a picture, which is attached again and no track. */
+    public function testACoverOfAPartWithLinesIsAttachedAgainAndNoTrack(): void
+    {
+        $streams = [self::stream(0, 'video'), self::stream(1, 'subtitle', 'subrip'), self::stream(2, 'video', 'mjpeg', ['filename' => 'cover.jpg', 'mimetype' => 'image/jpeg'], ['attached_pic'])];
+        $writer = $this->writer($streams);
+        $source = $this->read($writer, '/media/a.mkv');
+        $lines = new \App\MediaProcessing\Splitting\SplitPartLines([1 => ['path' => '/tmp/lines.mkv', 'stream' => 0]], 0.0, 0.0, $streams, [['path' => '/tmp/lines.mkv', 'stream' => 1, 'source' => []]]);
+
+        self::assertTrue($writer->writePart($source, '/tmp/part.mkv', $this->dir . '/out.mkv', 26.0, 40.0, lines: $lines)->isSuccess());
+
+        $argv = array_last($this->commands) ?? [];
+        self::assertSame(['0:0', '2:0', '2:1'], array_values(array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-map', true))));
+        self::assertContains('-disposition:2', $argv, 'the added track is the third');
+        self::assertContains($source->covers[0]['file'], $argv);
+    }
+
+    /** An MP4 takes its cover from the source as well, so the files of the lines come after that. */
+    public function testAnMp4PartWithACoverTakesItsLinesFromTheInputAfterTheSource(): void
+    {
+        $streams = [self::stream(0, 'video'), self::stream(1, 'subtitle', 'mov_text', ['language' => 'eng'])];
+        $writer = $this->writer([...$streams, self::stream(2, 'video', 'mjpeg', [], ['attached_pic'])]);
+        $source = $this->read($writer, '/media/a.mp4');
+        $lines = new \App\MediaProcessing\Splitting\SplitPartLines([1 => ['path' => '/tmp/text.mp4', 'stream' => 0]], 0.0, 0.0, $streams, [
+            ['path' => '/tmp/lines.mkv', 'stream' => 0, 'source' => self::stream(7, 'subtitle', 'dvd_subtitle', ['language' => 'spa'], ['forced'])],
+        ]);
+
+        self::assertTrue($writer->writePart($source, '/tmp/part.mp4', $this->dir . '/out.mp4', 26.0, 40.0, lines: $lines)->isSuccess());
+
+        $argv = array_last($this->commands) ?? [];
+        self::assertSame(['0:0', '3:0', '2:2', '4:0'], array_values(array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-map', true))));
+        self::assertStringEndsWith('-map 4:0 -metadata:s:3 language=spa -disposition:3 forced ' . $this->dir . '/out.mp4', implode(' ', $argv), 'a track the part lacks comes last');
+        self::assertSame(['/tmp/part.mp4', '/media/a.mp4', '/tmp/text.mp4', '/tmp/lines.mkv'], array_values(array_filter(array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-i', true)), static fn(string $input): bool => !str_ends_with($input, '.txt'))));
+    }
 }

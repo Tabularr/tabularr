@@ -413,9 +413,11 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             return sprintf(self::EXACT_FAILED, NameMark::of(ExactCutsOption::LABEL));
         }
         // A cut on a keyframe whose part before it needs no frame past it re-encodes nothing and goes unsaid.
-        $each = $exact->openingSeconds() >= 0.05 ? [self::reencodedWords($exact->openingSeconds()) . ' at the start of the file'] : [];
+        $opening = $exact->openingSeconds($exact->points === [] ? null : 0);
+        $each = $opening >= 0.05 ? [self::reencodedWords($opening) . ' at the start of the file'] : [];
+        $reencoded = $exact->reencodedSeconds();
         foreach ($exact->points as $position => $point) {
-            $seconds = $exact->reencodedSeconds()[$position] ?? 0.0;
+            $seconds = $reencoded[$position] ?? 0.0;
             if ($seconds >= 0.05) {
                 $each[] = sprintf('%s at %s', self::reencodedWords($seconds), DurationFormatter::cutTenths($point->frame));
             }
@@ -731,7 +733,13 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         $cutResult = $this->mediaSplitter->cut($filePath, $cutTimes, $segments, $durationSeconds, $options, $suffixes)
             ->log($this->resultHandler, __METHOD__);
         if ($cutResult->isFailure()) {
-            return Result::commandFailure('Could not split the file', $cutResult->getLogLevel())->withCause($cutResult);
+            // A file replaced by a shorter one ends before the last cut, so FFmpeg writes no last part, and
+            // that the file changed is what a person needs to know of it.
+            $now = FileStamp::of($filePath);
+
+            return $asRead !== null && $now !== null && !$asRead->matches($now) && WorkStops::in($cutResult) === null
+                ? Result::logicFailure(self::CHANGED_WHILE_SPLIT)->withCategory(LogCategory::forClass(self::class))
+                : Result::commandFailure('Could not split the file', $cutResult->getLogLevel())->withCause($cutResult);
         }
         // The parts hold what the file was, so a file that changed since then stays where it is, and
         // its parts go.

@@ -174,6 +174,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             partWriter: $this->partWriter ?? \Tests\Support\SplitPartWriterFactory::plain(),
             exactCutter: $exactCutter ?? \Tests\Support\ExactCutterFactory::unread(),
             trackProperties: \Tests\Support\TrackPropertiesFactory::none(),
+            partLines: \Tests\Support\KeyframePartLinesFactory::none(),
         );
 
         $runOptions = new TaskRunOptions();

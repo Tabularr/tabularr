@@ -47,6 +47,11 @@ final class MediaSplitterTest extends TestCase
     /** The text of the part whose tracks a failed edit takes, or null. */
     private ?string $broken = null;
 
+    private ?\App\MediaProcessing\Splitting\KeyframePartLines $partLines = null;
+
+    /** @var list<string> The text of each part that was given what FFmpeg leaves out of a MOV. */
+    private array $finished = [];
+
     /** What ended that edit, or null for a cause of its own. */
     private ?\App\Core\Models\WorkStop $stopped = null;
 
@@ -273,6 +278,7 @@ final class MediaSplitterTest extends TestCase
         $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', true)));
         $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
         $writer->method('finishPart')->willReturn(Result::commandFailure('The copy could not be finished'));
+        $writer->method('streams')->willReturn(Result::successWithArray([]));
         $source = $this->source('Show - S01E01-E02.mov');
 
         $result = $this->splitter($this->ffmpegWriting(2), null, $writer)->cut($source, [70.719], self::EPISODES, 138.0, new SplitOptions());
@@ -383,12 +389,13 @@ final class MediaSplitterTest extends TestCase
             partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
             exactCutter: $exact ?? \Tests\Support\ExactCutterFactory::unread(),
             trackProperties: $this->properties(),
+            partLines: $this->partLines ?? \Tests\Support\KeyframePartLinesFactory::none(),
         );
     }
 
-    private function splitter(CommandRunner $runner, ?\App\Core\Files\LongNamePolicy $policy = null, ?SplitPartWriter $writer = null, ?\App\MediaProcessing\Splitting\ExactCutter $exact = null): MediaSplitter
+    private function splitter(CommandRunner $runner, ?\App\Core\Files\LongNamePolicy $policy = null, ?SplitPartWriter $writer = null, ?\App\MediaProcessing\Splitting\ExactCutter $exact = null, ?SpyLogger $logger = null): MediaSplitter
     {
-        $logger = FileTransferFactory::silentLogger();
+        $logger ??= FileTransferFactory::silentLogger();
 
         return new MediaSplitter(
             new SplitSegmentNamer(),
@@ -402,6 +409,7 @@ final class MediaSplitterTest extends TestCase
             partWriter: $writer ?? \Tests\Support\SplitPartWriterFactory::plain(),
             exactCutter: $exact ?? \Tests\Support\ExactCutterFactory::unread(),
             trackProperties: $this->properties(),
+            partLines: $this->partLines ?? \Tests\Support\KeyframePartLinesFactory::none(),
         );
     }
 
@@ -652,6 +660,7 @@ final class MediaSplitterTest extends TestCase
                 static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', true, $hides)),
             );
             $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+            $writer->method('streams')->willReturn(Result::successWithArray([]));
             $ran = [];
             $runner = self::createStub(CommandRunner::class);
             $runner->method('run')->willReturnCallback(static function (CommandLine $command) use (&$ran): Result {
@@ -736,5 +745,160 @@ final class MediaSplitterTest extends TestCase
                 self::assertSame(1352.22, $segments[1]->startInFile(), $how);
             }
         }
+    }
+
+    /**
+     * A part of a split on keyframes with a line across its cut is copied once more with its lines, and one without is
+     * not. The lines come from the file the command that cuts wrote beside the parts, and where a part starts from the
+     * keyframe it was found to start on. Nothing of them is left.
+     */
+    public function testOnlyAPartWithALineAcrossItsCutIsCopiedOnceMore(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $asked = [];
+        $this->partLines = $this->linesAcross([1], $asked);
+        $copied = [];
+        $commands = [];
+
+        $result = $this->splitter($this->segmentsAndLines($commands), writer: $this->writerWithSubtitles($copied))->cut($source, [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(['segment 1 with lines'], $copied);
+        self::assertSame(['segment 0', 'segment 1 copied'], array_map(static fn(SplitSegment $segment): string => (string) file_get_contents($segment->tempPath), $result->getValue()));
+        self::assertCount(1, $commands, 'one read of the file writes the parts and the lines');
+        self::assertStringEndsWith('_lines.mkv.tabularr-part', (string) array_last($commands[0]));
+        self::assertSame([[null, 1351.7], [1351.7, null]], $asked);
+        self::assertSame(array_map(static fn(SplitSegment $segment): string => basename($segment->tempPath), $result->getValue()), $this->tmpFiles());
+    }
+
+    /** A copy with the lines that fails leaves the split as it was before, and the log says so. A time limit or a Stop still ends the split. */
+    public function testAPartWhoseLinesCannotBeWrittenIsKeptAsItWasCut(): void
+    {
+        $asked = $copied = $commands = [];
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $this->partLines = $this->linesAcross([0, 1], $asked);
+        $logger = new SpyLogger();
+
+        $result = $this->splitter($this->segmentsAndLines($commands), writer: $this->writerWithSubtitles($copied, Result::commandFailure('No space left on device')), logger: $logger)->cut($source, [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(['segment 0', 'segment 1'], array_map(static fn(SplitSegment $segment): string => (string) file_get_contents($segment->tempPath), $result->getValue()));
+        $said = implode("\n", $logger->messagesAt(\App\Core\Models\LogLevel::Warning));
+        self::assertStringContainsString('Part 1: The subtitle lines that run across a cut could not be written, so each is whole in the part before the cut and missing from the part after it.', $said);
+        self::assertStringContainsString('No space left on device', $said);
+        self::assertSame(['segment 0', 'segment 1'], $this->finished, 'each part is given what a MOV lacks once, though it was copied twice');
+        self::assertSame(array_map(static fn(SplitSegment $segment): string => basename($segment->tempPath), $result->getValue()), $this->tmpFiles());
+
+        $this->splitter($this->segmentsAndLines($commands), writer: $this->writerWithSubtitles($copied))->discard($result->getValue());
+        $stopped = $this->splitter($this->segmentsAndLines($commands), writer: $this->writerWithSubtitles($copied, Result::commandFailure('Not started')->withFailureReason(\App\Core\Models\RunStop::TimeLimit)))->cut($source, [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+        self::assertSame(\App\Core\Models\RunStop::TimeLimit, \App\Core\Models\WorkStops::in($stopped));
+        self::assertSame([], $this->tmpFiles());
+    }
+
+    /** Where the next part starts is where a part's lines end, so without it the part stays as it was cut rather than take every line to the end of the file. */
+    public function testAPartWhoseEndIsNotKnownIsKeptAsItWasCut(): void
+    {
+        $asked = $copied = $commands = [];
+        $this->partLines = $this->linesAcross([0, 1], $asked, [null, null]);
+        $logger = new SpyLogger();
+
+        $result = $this->splitter($this->segmentsAndLines($commands), writer: $this->writerWithSubtitles($copied), logger: $logger)->cut($this->source('Show - S01E01-E02.mkv'), [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([[], []], [$asked, $copied]);
+        self::assertSame(2, substr_count(implode("\n", $logger->messagesAt(\App\Core\Models\LogLevel::Warning)), 'Where the part starts or ends is not known'));
+    }
+
+    /** A command that cannot write the lines beside the parts, as on a disk with room for the parts alone, is run again without them. */
+    public function testASplitThatCannotWriteTheLinesIsMadeWithoutThem(): void
+    {
+        $asked = $copied = $commands = [];
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $this->partLines = $this->linesAcross([], $asked);
+
+        $result = $this->splitter($this->segmentsAndLines($commands, linesFail: true), writer: $this->writerWithSubtitles($copied))->cut($source, [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertCount(2, $commands);
+        self::assertStringNotContainsString('_lines.mkv', implode(' ', $commands[1]));
+        self::assertSame(array_map(static fn(SplitSegment $segment): string => basename($segment->tempPath), $result->getValue()), $this->tmpFiles());
+    }
+
+    /**
+     * Lines across a cut of the parts at `$crossed`, each written to a file beside the part.
+     *
+     * @param list<int> $crossed
+     * @param list<array{float|null, float|null}> $asked
+     * @param list<float|null> $starts Where each part was found to start.
+     */
+    private function linesAcross(array $crossed, array &$asked, array $starts = [null, 1351.7]): \App\MediaProcessing\Splitting\KeyframePartLines
+    {
+        $lines = self::createStub(\App\MediaProcessing\Splitting\KeyframePartLines::class);
+        $lines->method('mp4Text')->willReturn(Result::successWithArray([]));
+        $lines->method('starts')->willReturn(Result::successWithArray($starts));
+        $lines->method('ofPart')->willReturnCallback(static function (string $source, array $streams, ?string $path, array $text, string $part, ?float $from, ?float $to, \App\MediaProcessing\Splitting\ExactCutFiles $files) use ($crossed, &$asked): Result {
+            $asked[] = [$from, $to];
+            if (!in_array($from === null ? 0 : 1, $crossed, true)) {
+                return Result::successWithNullableObject(null, \App\MediaProcessing\Splitting\SplitPartLines::class);
+            }
+            $files->record($part . '-its-lines');
+            file_put_contents($part . '-its-lines', 'lines');
+
+            return Result::successWithObject(new \App\MediaProcessing\Splitting\SplitPartLines([1 => ['path' => $part . '-its-lines', 'stream' => 0]], 0.0, 0.0, []));
+        });
+
+        return $lines;
+    }
+
+    /**
+     * The command that cuts, which writes two segments and, last, the file of the lines.
+     *
+     * @param list<list<string>> $commands
+     */
+    private function segmentsAndLines(array &$commands, bool $linesFail = false): CommandRunner
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(static function (CommandLine $command) use (&$commands, $linesFail): Result {
+            $argv = $command->argv();
+            $commands[] = $argv;
+            foreach ($argv as $output) {
+                if (str_ends_with($output, '_%03d.mkv.tabularr-part')) {
+                    file_put_contents(str_replace('%03d', '000', $output), 'segment 0');
+                    file_put_contents(str_replace('%03d', '001', $output), 'segment 1');
+                } elseif (str_ends_with($output, '_lines.mkv.tabularr-part')) {
+                    file_put_contents($output, 'lines');
+                }
+            }
+
+            return $linesFail && str_ends_with((string) end($argv), '_lines.mkv.tabularr-part') ? Result::commandFailure('No space left on device') : Result::success();
+        });
+
+        return $runner;
+    }
+
+    /**
+     * @param list<string> $copied The text of each part copied once more.
+     * @param Result<mixed>|null $fails What each copy ends with, or null for one that is written.
+     */
+    private function writerWithSubtitles(array &$copied, ?Result $fails = null): SplitPartWriter
+    {
+        $writer = self::createStub(SplitPartWriter::class);
+        $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new \App\MediaProcessing\Splitting\SplitSource($path, $seconds, [], [], [], 0, '0', false)));
+        $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+        $writer->method('streams')->willReturn(Result::successWithArray([['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'subtitle', 'codec_name' => 'subrip']]));
+        $writer->method('finishPart')->willReturnCallback(function (\App\MediaProcessing\Splitting\SplitSource $source, string $part): Result {
+            $this->finished[] = (string) file_get_contents($part);
+
+            return Result::success();
+        });
+        $writer->method('writePart')->willReturnCallback(static function (\App\MediaProcessing\Splitting\SplitSource $source, string $part, string $output, float $start, float $end, bool $exactly, ?\App\MediaProcessing\Splitting\SplitPartLines $lines, bool $isFinished) use (&$copied, $fails): Result {
+            self::assertTrue($isFinished);
+            $copied[] = file_get_contents($part) . ($lines === null ? '' : ' with lines');
+            file_put_contents($output, file_get_contents($part) . ' copied');
+
+            return $fails ?? Result::success();
+        });
+
+        return $writer;
     }
 }

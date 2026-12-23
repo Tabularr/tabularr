@@ -583,6 +583,24 @@ describe('Trim at the Joins', () => {
         expect(linesAt()?.[1]).toBeCloseTo(place(300), 2);
     });
 
+    it('counts a stretch without a keyframe whole, at the mark that starts it and at the one that ends it', async () => {
+        // The keyframes near the marks stand at 298, 300.5, and 302 s, and the stretch between 300.6 and 301.9 s holds none.
+        await openedTrim();
+        TIMELINE.cuts = [300.6, 301.9];
+        answer.from = [[300.6, 300.6], [301.9, 301.8]];
+        click('[data-action="timeline.close"]');
+        await opened(true);
+        toggleKeep(0);
+        toggleKeep(2);
+        expect(callout()).toBe('1.3 seconds are re-encoded, the whole of Stretch 2, so it starts exactly at the mark.');
+        expect(linesAt()?.[1]).toBeCloseTo((301.9 - 285.6) / 30 * 100, 1);
+
+        const second = document.querySelector('#timeline-adjust-modal .tla-marker[data-index="1"]');
+        second?.dispatchEvent(new MouseEvent('pointerdown', {bubbles: true, clientX: 150}));
+        second?.dispatchEvent(new MouseEvent('pointerup', {bubbles: true, clientX: 150}));
+        expect(callout()).toBe('1.3 seconds are re-encoded, the whole of Stretch 2, so it ends exactly at the mark.');
+    });
+
     it('says nothing is re-encoded where a stretch kept ends on a frame no other needs', async () => {
         await openedTrim();
         answer.from = [];

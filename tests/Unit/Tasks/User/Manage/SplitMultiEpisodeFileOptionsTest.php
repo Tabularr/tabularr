@@ -112,6 +112,7 @@ final class SplitMultiEpisodeFileOptionsTest extends TestCase
                 partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
                 exactCutter: \Tests\Support\ExactCutterFactory::unread(),
                 trackProperties: \Tests\Support\TrackPropertiesFactory::none(),
+                partLines: \Tests\Support\KeyframePartLinesFactory::none(),
             ),
             \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector(
                 $execCommand,

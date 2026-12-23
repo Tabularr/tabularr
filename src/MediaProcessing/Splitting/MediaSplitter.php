@@ -41,7 +41,8 @@ use App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties;
  * the original, at once or after the user accepts them, so a split that is held for review
  * and one that is not share every step up to the install.
  *
- * What the segment muxer leaves out of a part is added by {@see SplitPartWriter}.
+ * What the segment muxer leaves out of a part is added by {@see SplitPartWriter}, and the subtitle lines
+ * that run across a cut are given to the parts on both sides of it by {@see KeyframePartLines}.
  *
  * A stream copy starts each part on the first keyframe at or after its cut, so a part's start
  * and length come from the segment list ffmpeg writes beside the segments, which names where
@@ -61,8 +62,14 @@ use App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties;
  */
 final class MediaSplitter
 {
+    /** What the log says when the subtitle lines at the cuts could not be written. */
+    private const string LINES_LOST = 'The subtitle lines that run across a cut could not be written, so each is whole in the part before the cut and missing from the part after it.';
+
     /** The segment list beside the segments, named after the same temp prefix. */
     private const string LIST_SUFFIX = '_segments.csv';
+
+    /** The file of the source's subtitle packets beside the segments, named after the same temp prefix. */
+    private const string LINES_SUFFIX = '_lines.mkv';
 
     public function __construct(
         private readonly SplitSegmentNamer      $splitSegmentNamer,
@@ -76,6 +83,7 @@ final class MediaSplitter
         private readonly SplitPartWriter $partWriter,
         private readonly ExactCutter $exactCutter,
         private readonly MatroskaTrackProperties $trackProperties,
+        private readonly KeyframePartLines $partLines,
     ) {}
 
     /**
@@ -238,11 +246,27 @@ final class MediaSplitter
             $this->logger->debug(CommandRedactor::redact($cmd->render()), LogChannel::COMMAND);
         }
 
-        // CommandRunner merges stdout and stderr, so the command needs no shell-level
-        // '2>&1'.
-        $execResult = $this->execCommand->run($cmd)->log($this->resultHandler, __METHOD__);
-        $execResult = $execResult->isFailure() ? $execResult : UnreadInput::failure($this->execCommand->output()) ?? $execResult;
+        $files = new ExactCutFiles(
+            fn(string $path) => $this->outputTemps->recordWritten($path, $file),
+            $this->discardWorkingFile(...),
+        );
+        $streams = $this->ffprobeStreams($file);
+        $linesPath = $prefix . self::LINES_SUFFIX . TempDirectoryNames::WAITING_ENDING;
+        $lineOptions = $streams->isFailure() ? [] : KeyframePartLines::options($streams->getValue(), $file, $linesPath);
+        if ($lineOptions !== []) {
+            $files->record($linesPath);
+        }
+        $execResult = $this->runCut($cmd->withAll($lineOptions));
+        if ($execResult->isFailure() && $lineOptions !== [] && WorkStops::in($execResult) === null) {
+            // The split goes on without the lines at its cuts, as for a disk that has room for the parts alone.
+            $this->logger->warning(self::LINES_LOST . "\n" . $execResult->getMessage());
+            $files->discardAll();
+            $this->deleteWritten($prefix, $ext, count($episodes));
+            $lineOptions = [];
+            $execResult = $this->runCut($cmd);
+        }
         if ($execResult->isFailure()) {
+            $files->discardAll();
             $this->discardWritten($prefix, $ext, count($episodes));
             $this->outputTemps->release($anchor);
             return Result::commandFailure('Splitting failed: ' . $execResult->getMessage())->withCause($execResult);
@@ -251,6 +275,30 @@ final class MediaSplitter
         // A cut counts from the start of the video, and the segment list from the start of the file.
         $requested = [0.0, ...array_map(static fn(float $cut): float => $cut + $source->videoStart, $cuts)];
         $listed = $this->readSegmentList($listPath);
+        $text = $streams->isFailure() ? $streams : $this->partLines->mp4Text($streams->getValue(), $file);
+        $hasLines = $lineOptions !== [] || $text->isFailure() || $text->getValue() !== [];
+        $starts = !$hasLines ? Result::successWithArray([], '', LogLevel::Debug) : $this->partLines->starts(
+            $file,
+            array_map(static fn(int $part): ?float => $listed[$part][0] ?? null, range(0, count($episodes) - 1)),
+            array_map(static fn(int $part): string => self::writtenSegment($prefix, $ext, $part), range(0, count($episodes) - 1)),
+        );
+        $linesOf = function (int $position, string $written) use ($file, $streams, $text, $starts, $hasLines, $lineOptions, $linesPath, $files, $episodes): ?SplitPartLines {
+            if (!$hasLines) {
+                return null;
+            }
+            $lines = match (true) {
+                $text->isFailure() => $text,
+                $starts->isFailure() => $starts,
+                $position > 0 && ($starts->getValue()[$position] ?? null) === null,
+                $position < count($episodes) - 1 && ($starts->getValue()[$position + 1] ?? null) === null => Result::commandFailure('Where the part starts or ends is not known'),
+                default => $this->partLines->ofPart($file, $streams->getValue(), $lineOptions === [] ? null : $linesPath, $text->getValue(), $written, $starts->getValue()[$position] ?? null, $starts->getValue()[$position + 1] ?? null, $files),
+            };
+            if ($lines->isFailure()) {
+                $this->logger->warning(sprintf('Part %d: ', $position + 1) . self::LINES_LOST . "\n" . $lines->getMessage());
+            }
+
+            return $lines->isFailure() ? null : $lines->getValue();
+        };
         $segments = [];
         $position = 0;
         foreach ($episodes as $ep) {
@@ -272,6 +320,7 @@ final class MediaSplitter
             $position++;
 
             if ($start === null || !is_file(WindowsLongPath::forPhp($written))) {
+                $files->discardAll();
                 $this->discard($segments);
                 $this->discardWritten($prefix, $ext, count($episodes));
                 $this->outputTemps->release($anchor);
@@ -281,10 +330,26 @@ final class MediaSplitter
                 ));
             }
 
-            $tempResult = $source->needsASecondPass()
-                ? $this->writtenAgain($source, $written, $final, $start, $end)
-                : $this->segmentTempFor($source, $written, $final);
+            $lines = $linesOf($position - 1, $written);
+            // Finished once, before a copy with the lines that can fail and be made again without them.
+            $finished = $lines === null ? null : $this->partWriter->finishPart($source, $written);
+            $tempResult = match (true) {
+                $finished === null => null,
+                $finished->isFailure() => Result::commandFailure('Splitting failed: ' . $finished->getMessage())->withCause($finished),
+                default => $this->writtenAgain($source, $written, $final, $start, $end, lines: $lines, isFinished: true),
+            };
+            if ($tempResult !== null && $tempResult->isFailure() && $finished?->isSuccess() === true && WorkStops::in($tempResult) === null) {
+                $this->logger->warning(sprintf('Part %d: ', $position) . self::LINES_LOST . "\n" . $tempResult->getMessage());
+                $tempResult = null;
+            }
+            $tempResult ??= $source->needsASecondPass()
+                ? $this->writtenAgain($source, $written, $final, $start, $end, isFinished: $lines !== null)
+                : $this->segmentTempFor($source, $written, $final, isFinished: $lines !== null);
+            if ($lines !== null) {
+                $files->discard(...array_values(array_unique(array_column([...$lines->tracks, ...$lines->added], 'path'))));
+            }
             if ($tempResult->isFailure()) {
+                $files->discardAll();
                 $this->discard($segments);
                 $this->discardWritten($prefix, $ext, count($episodes));
                 $this->outputTemps->release($anchor);
@@ -298,6 +363,7 @@ final class MediaSplitter
             }
             $restored = $this->restoreProperties($source, $tempResult->getValue());
             if ($restored->isFailure()) {
+                $files->discardAll();
                 $this->discard($segments);
                 $this->discardWritten($prefix, $ext, count($episodes));
                 $this->outputTemps->release($anchor);
@@ -306,6 +372,7 @@ final class MediaSplitter
             $segments[] = new SplitSegment($tempResult->getValue(), $final, $startsFile ? $start : max(0.0, $start - $source->videoStart), max(0.0, $end - $start), videoStart: $source->videoStart);
         }
 
+        $files->discardAll();
         // The list goes, and so does the extra segment ffmpeg may write past the last episode.
         $this->discardWritten($prefix, $ext, count($episodes), from: count($episodes));
         $this->outputTemps->release($anchor);
@@ -315,6 +382,20 @@ final class MediaSplitter
             'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . '.',
             LogLevel::Debug,
         );
+    }
+
+    /**
+     * Runs the command that cuts the file into its segments.
+     *
+     * @return Result<mixed>
+     */
+    private function runCut(CommandLine $command): Result
+    {
+        // CommandRunner merges stdout and stderr, so the command needs no shell-level
+        // '2>&1'.
+        $ran = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
+
+        return $ran->isFailure() ? $ran : UnreadInput::failure($this->execCommand->output()) ?? $ran;
     }
 
     /**
@@ -379,7 +460,7 @@ final class MediaSplitter
                 $this->discard($segments);
                 return $restored;
             }
-            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $endInFile - $startInFile), $from === null ? $plan->openingSeconds() : $reencoded[$from], $source->videoStart);
+            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $endInFile - $startInFile), $from === null ? $plan->openingSeconds($to) : $reencoded[$from], $source->videoStart);
         }
 
         return Result::successWithArray($segments, 'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . ' at exact cuts.', LogLevel::Debug);
@@ -452,9 +533,9 @@ final class MediaSplitter
      *
      * @return Result<string>
      */
-    private function segmentTempFor(SplitSource $source, string $written, string $final): Result
+    private function segmentTempFor(SplitSource $source, string $written, string $final, bool $isFinished): Result
     {
-        $finished = $this->partWriter->finishPart($source, $written);
+        $finished = $isFinished ? Result::success('', LogLevel::Debug) : $this->partWriter->finishPart($source, $written);
         if ($finished->isFailure()) {
             return Result::commandFailure('Splitting failed: ' . $finished->getMessage())->withCause($finished);
         }
@@ -481,14 +562,14 @@ final class MediaSplitter
      *
      * @return Result<string>
      */
-    private function writtenAgain(SplitSource $source, string $written, string $final, float $start, float $end, bool $exactly = false): Result
+    private function writtenAgain(SplitSource $source, string $written, string $final, float $start, float $end, bool $exactly = false, ?SplitPartLines $lines = null, bool $isFinished = false): Result
     {
         $tempResult = $this->outputTemps->forSource($final)->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return $tempResult;
         }
         $temp = $tempResult->getValue();
-        $result = $this->partWriter->writePart($source, $written, $temp, $start, $end, $exactly);
+        $result = $this->partWriter->writePart($source, $written, $temp, $start, $end, $exactly, $lines, $isFinished);
         if ($result->isFailure()) {
             if (is_file(WindowsLongPath::forPhp($temp)) && !@unlink(WindowsLongPath::forPhp($temp))) {
                 $this->logger->warning('Could not remove a split segment: ' . $temp);
