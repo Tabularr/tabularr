@@ -19,6 +19,7 @@ final class VolumeResource
             'id'         => $volume->id,
             'titleId'    => $volume->titleId,
             'number'     => $volume->number,
+            'release'    => $volume->release,
             'name'       => $volume->name,
             'summary'    => $volume->summary,
             'entryCount' => $volume->entryCount,

@@ -2829,9 +2829,9 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * A pass the provider's rate limits end between a series' two windows leaves the days unread, so
-     * the next refresh asks each series over both windows again and misses no change. The series the
-     * first window found is fetched already, so it is asked no more.
+     * A pass the provider's rate limits end between a series' two windows leaves the days unread, and
+     * a series counts as asked only once both were, so the next refresh asks each over both windows
+     * again and misses no change. The series the first window found is fetched already, so it is asked no more.
      */
     public function testAPassThatEndsBetweenTwoWindowsLeavesTheDaysUnreadAndTheNextAsksAgain(): void
     {
@@ -2906,11 +2906,148 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->provider->fetched = [];
         $stats = $this->refresh();
 
-        self::assertCount($count - 1, $this->provider->dayChecks);
-        self::assertNotContains('series:101:' . $yesterday . '..' . $yesterday, $this->provider->dayChecks, 'A series fetched since the day ended is asked no more.');
+        self::assertSame(
+            array_map(static fn(int $titleId): string => 'series:' . (100 + $titleId) . ':' . $yesterday . '..' . $yesterday, range($chunk + 1, $count)),
+            $this->provider->dayChecks,
+            'The next refresh goes on after the last series the first one asked.',
+        );
         self::assertSame(['series:' . (100 + $count)], $this->provider->fetched);
         self::assertSame(1, $stats->fetched);
         self::assertNotSame($covered, $this->coveredThrough());
+    }
+
+    /**
+     * A refresh that ends while it asks goes on after the last series it asked, so a library whose
+     * asking fits in no one refresh reaches its last series. The days count as read only then, and
+     * every change is fetched.
+     */
+    public function testARefreshEndedTwiceGoesOnToTheLastSeriesAndThenCountsTheDaysAsRead(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $this->seriesHeldSince(range(1, 30), $day(4) . ' 00:00:01');
+        $covered = $day(4) . ' 00:00:00';
+        $this->markCovered($covered);
+        $this->provider->changes['series:' . $day(3)] = null;
+        $this->provider->changes['series:' . $day(1)] = null;
+        $window = ':' . $day(3) . '..' . $day(1);
+        $answers = ['series:102' => true, 'series:115' => true, 'series:130' => true];
+
+        self::assertSame(range(1, 13), $this->askedUntilLimited(10, $answers), 'Three answers of 429 end it.');
+        self::assertSame($covered, $this->coveredThrough());
+        self::assertSame(range(11, 23), $this->askedUntilLimited(20, $answers), 'It goes on after the last series that answered.');
+        self::assertSame($covered, $this->coveredThrough(), 'The last series was not asked, so the days stay unread.');
+        self::assertSame(range(21, 30), $this->askedUntilLimited(null, $answers));
+
+        self::assertStringEndsWith($window, $this->provider->dayChecks[0]);
+        self::assertSame(['series:102', 'series:115', 'series:130'], $this->sorted($this->provider->fetched), 'No change is missed.');
+        self::assertGreaterThan($covered, $this->coveredThrough());
+        self::assertNull($this->keptAsks(), 'Nothing is left to go on with.');
+        $this->provider->dayChecks = [];
+        $this->refresh();
+        self::assertSame([], $this->provider->dayChecks);
+    }
+
+    /**
+     * A day that came after a refresh ended is asked of the series that refresh had asked as well,
+     * about that day alone, and the series it did not reach are asked about every day. Once those were
+     * asked, the days the first refresh asked about count as read, even when this one ends later.
+     */
+    public function testASeriesAskedBeforeTheStopIsAskedAboutTheDaysThatCameAfter(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $this->seriesHeldSince(range(1, 12), $day(5) . ' 00:00:01');
+        // Two days ago a refresh asked the first six about the day before and ended.
+        $this->markCovered($day(5) . ' 00:00:00', ['last_title' => 6, 'through' => $day(3)]);
+        foreach ([3, 2, 1] as $ago) {
+            $this->provider->changes['series:' . $day($ago)] = null;
+        }
+        $later = ':' . $day(2) . '..' . $day(1);
+        $every = ':' . $day(3) . '..' . $day(1);
+        $this->logger = $spy = new SpyLogger();
+
+        self::assertSame([7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5], $this->askedUntilLimited(2, ['series:101' . $later => true, 'series:109' => true]));
+
+        self::assertSame('series:107' . $every, $this->provider->dayChecks[0]);
+        self::assertSame('series:101' . $later, $this->provider->dayChecks[6]);
+        self::assertStringContainsString('so Tabularr asks the 12 series it has not asked yet whether each changed in those days.', implode("\n", $spy->messagesAt(LogLevel::Warning)));
+        self::assertSame($day(2) . ' 00:00:00', $this->coveredThrough(), 'Every series was asked through the third day back, so it is read.');
+        self::assertSame(['last_title' => 2, 'through' => $day(1), 'changed' => [1]], $this->keptAsks());
+
+        // The first is fetched with no other ask, and the ones past the second are asked about the two days that are left.
+        $asked = $this->askedUntilLimited(null, ['series:106' . $later => true]);
+        self::assertSame([3, 4, 5, 6, 7, 8, 10, 11, 12], $asked);
+        self::assertSame('series:103' . $later, $this->provider->dayChecks[0]);
+        self::assertSame(['series:101', 'series:106', 'series:109'], $this->sorted($this->provider->fetched));
+        self::assertNull($this->keptAsks());
+    }
+
+    /**
+     * A day whose list failed is asked about by nobody, so a series asked about a later day does not
+     * count as asked through it, and the next refresh asks every series about the day that failed.
+     */
+    public function testAsksPastADayWhoseListFailedAreNotKeptThroughIt(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $this->seriesHeldSince(range(1, 9), $day(5) . ' 00:00:01');
+        $this->markCovered($day(5) . ' 00:00:00');
+        $this->provider->changes['series:' . $day(4)] = null;
+        $this->provider->changeFailures['series:' . $day(3)] = MetadataProviderFailure::BadAnswer;
+        $this->provider->changes['series:' . $day(1)] = null;
+
+        self::assertSame(range(1, 8), $this->askedUntilLimited(5, []));
+        self::assertSame(['last_title' => 5, 'through' => $day(4), 'changed' => []], $this->keptAsks());
+
+        unset($this->provider->changeFailures['series:' . $day(3)]);
+        $this->provider->changes['series:' . $day(3)] = null;
+        self::assertSame([6, 7, 8, 9, 1, 2, 3, 4, 5], $this->askedUntilLimited(null, ['series:101:' . $day(3) . '..' . $day(1) => true]));
+        self::assertSame(['series:101'], $this->provider->fetched, 'The change of the day that failed is fetched.');
+    }
+
+    /**
+     * A refresh that ends among the asks of one chunk fetches none that the chunk found. They are kept,
+     * so the next refresh fetches them before its first ask, and a library whose every refresh ends
+     * within one chunk still reaches its last series.
+     */
+    public function testTheSeriesFoundAsTheRefreshEndsAreFetchedByTheNextWithNoOtherAsk(): void
+    {
+        $yesterday = gmdate('Y-m-d', time() - 86400);
+        $this->seriesHeldSince(range(1, 9), $yesterday . ' 00:00:01');
+        $this->markCovered($yesterday . ' 00:00:00');
+        $this->provider->changes['series:' . $yesterday] = null;
+
+        self::assertSame(range(1, 6), $this->askedUntilLimited(3, ['series:102' => true]));
+        self::assertSame([], $this->provider->fetched);
+        self::assertSame(['last_title' => 3, 'through' => $yesterday, 'changed' => [2]], $this->keptAsks());
+
+        // The next one ends at the first series it asks, which leaves the place where it was.
+        self::assertSame([4, 5, 6], $this->askedUntilLimited(3, []));
+        self::assertSame(['series:102'], $this->provider->fetched);
+        self::assertSame(3, $this->keptAsks()['last_title'] ?? null);
+
+        self::assertSame(range(4, 9), $this->askedUntilLimited(null, []));
+        self::assertSame(['series:102'], $this->provider->fetched, 'It is fetched once.');
+        self::assertNull($this->keptAsks());
+    }
+
+    /**
+     * After a gap longer than the feed's window, the titles fetched before the window are fetched
+     * before the first ask, so the days the asks count as read leave none of them behind.
+     */
+    public function testTheTitlesFetchedBeforeTheWindowAreFetchedBeforeTheFirstAsk(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $window = SettingsRegistry::METADATA_PROVIDER_CHANGE_FEED_WINDOW_DAYS;
+        $this->seriesHeldSince([1], $day($window + 5) . ' 00:00:01');
+        $this->seriesHeldSince(range(2, 9), $day(10) . ' 00:00:01');
+        $this->markCovered($day($window + 5) . ' 00:00:00');
+        $this->provider->changes['series:' . $day(3)] = null;
+
+        self::assertSame(range(2, 8), $this->askedUntilLimited(5, []));
+        self::assertSame(['series:101'], $this->provider->fetched);
+
+        $stats = $this->refresh();
+        self::assertSame(0, $stats->staleTitles, 'It is not fetched again.');
+        self::assertSame(['series:101'], $this->provider->fetched);
     }
 
     /**
@@ -4985,9 +5122,48 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->sonarr($titleId, ['tmdb_id' => (int) $providerId]);
     }
 
-    private function markCovered(string $instant): void
+    /** @param array{last_title: int, through: string}|null $asked How far an earlier refresh came while it asked the series. */
+    private function markCovered(string $instant, ?array $asked = null): void
     {
-        $this->exec("UPDATE connections SET properties_json = '{\"change_feed_through\":\"" . $instant . "\"}' WHERE id = 3");
+        $properties = ['change_feed_through' => $instant, ...($asked === null ? [] : ['change_feed_asked' => ['series' => $asked]])];
+        $this->exec("UPDATE connections SET properties_json = '" . json_encode($properties, JSON_THROW_ON_ERROR) . "' WHERE id = 3");
+    }
+
+    /** @param list<int> $titleIds */
+    private function seriesHeldSince(array $titleIds, string $fetchedAt): void
+    {
+        foreach ($titleIds as $titleId) {
+            $this->heldSeries($titleId, $fetchedAt);
+            $this->provider->titles['series:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Series, 'Show ' . $titleId);
+        }
+    }
+
+    /**
+     * One refresh, which three answers of 429 for the series after `$lastTitleId` end, or which none ends.
+     *
+     * @param array<string, true> $answers The series that changed.
+     * @return list<int> The series it asked, in order.
+     */
+    private function askedUntilLimited(?int $lastTitleId, array $answers): array
+    {
+        $this->provider->dayChanges = $answers;
+        $limited = $lastTitleId === null ? [] : range($lastTitleId + 1, $lastTitleId + SettingsRegistry::METADATA_PROVIDER_RATE_LIMITED_REQUEST_LIMIT);
+        foreach ($limited as $titleId) {
+            $this->provider->dayChanges['series:' . (100 + $titleId)] = MetadataProviderFailure::RateLimited;
+        }
+        $this->provider->dayChecks = [];
+        self::assertSame($lastTitleId === null ? null : MetadataProviderFailure::RateLimited, $this->refresh()->endedBy);
+
+        return array_map(static fn(string $check): int => (int) explode(':', $check)[1] - 100, $this->provider->dayChecks);
+    }
+
+    /** @return array<array-key, mixed>|null */
+    private function keptAsks(): ?array
+    {
+        $rows = $this->rows("SELECT json_extract(properties_json, '$.change_feed_asked.series') AS asked FROM connections WHERE id = 3");
+        $asked = json_decode(Cast::toString($rows[0]['asked'] ?? null), true);
+
+        return is_array($asked) ? $asked : null;
     }
 
     /**

@@ -20,6 +20,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
@@ -31,6 +32,7 @@ use App\Library\TitleHistory\TitleHistory;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Models\ChangeFeedAsks;
 use App\MetadataProvider\Models\MetadataProviderAnchor;
 use App\MetadataProvider\Models\MetadataProviderLocale;
 use App\MetadataProvider\Models\MetadataProviderTitleFacts;
@@ -53,6 +55,9 @@ use App\MetadataProvider\Support\UsualEpisodeLength;
  */
 class MetadataProviderTitleRepository
 {
+    /** The property of a connection that holds its {@see ChangeFeedAsks}, by media kind. */
+    public const string CHANGE_FEED_ASKED = 'change_feed_asked';
+
     /** The orders of the record a row held before its id moved to another. */
     private const string OTHER_RECORDS_ORDERS_DELETE = 'DELETE FROM metadataprovider_episode_orders
          WHERE media_title_id = :media_title_id AND connection_id = :connection_id
@@ -1036,6 +1041,43 @@ class MetadataProviderTitleRepository
         $found = $row->getValue();
 
         return Result::successWithString(RowCast::string(is_array($found) ? ($found['covered'] ?? null) : null), 'Change feed coverage read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How far a refresh that ended early came while it asked the titles of one kind about the days the
+     * connection could not list, or null when none waits to go on.
+     *
+     * @return Result<ChangeFeedAsks|null>
+     */
+    public function changeFeedAsks(int $connectionId, MediaKind $kind): Result
+    {
+        $path = '$.' . self::CHANGE_FEED_ASKED . '.' . $kind->value;
+        $row = $this->runner->fetchOne(
+            'SELECT json_extract(properties_json, :title_path) AS last_title, json_extract(properties_json, :through_path) AS through,
+                    json_extract(properties_json, :changed_path) AS changed
+               FROM connections WHERE id = :id',
+            [
+                ':id'           => [$connectionId, SQLITE3_INTEGER],
+                ':title_path'   => [$path . '.last_title', SQLITE3_TEXT],
+                ':through_path' => [$path . '.through', SQLITE3_TEXT],
+                ':changed_path' => [$path . '.changed', SQLITE3_TEXT],
+            ],
+            'change feed asks',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $found = $row->getValue();
+        $lastTitleId = RowCast::int($found['last_title'] ?? null);
+        $through = RowCast::string($found['through'] ?? null);
+
+        return Result::successWithNullableObject(
+            $lastTitleId < 1 || $through === '' ? null : new ChangeFeedAsks($lastTitleId, $through, Cast::toPositiveIntList(Json::decodeArrayOrEmpty(RowCast::string($found['changed'] ?? null)))),
+            ChangeFeedAsks::class,
+            'Change feed asks read.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

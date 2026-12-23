@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Tests\Support\AwaitsProcessOutput;
 use Tests\Support\Outbound\MadeUpServerCertificate;
 use Tests\Support\Outbound\SendsRequestsOnlyToItsOwnListeners;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -23,6 +24,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class ContinuedDownloadTest extends TestCase
 {
     use SendsRequestsOnlyToItsOwnListeners;
+    use AwaitsProcessOutput;
     use CreatesTemporaryDirectories;
 
     private const int BYTES = 60_000;
@@ -112,7 +114,7 @@ final class ContinuedDownloadTest extends TestCase
         $server->setTimeout(60);
         $server->start();
         try {
-            $server->waitUntil(static fn(string $_type, string $output): bool => str_contains($output, 'port '));
+            $this->awaitOutput($server, "\n");
             $port = (int) substr(trim($server->getOutput()), 5);
             $client = new Process([
                 PHP_BINARY, '-d', 'curl.cainfo=' . $certificate->authority, dirname(__DIR__, 3) . '/Support/Outbound/run-tool-downloader.php',
