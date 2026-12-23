@@ -20,7 +20,8 @@ use App\Core\Files\TempDirectoryNames;
  * ends in a WebM extension, so a WebM output is told so. Every output therefore holds the same bytes
  * under a waiting name as under its own name, except an `.m4v`. FFmpeg would choose its iPod muxer for
  * one, which refuses H.265 video and E-AC-3 and DTS sound and writes no track title, so the MP4 muxer
- * is named here for every one. An output whose command states its format keeps it.
+ * is named here for every one, under its own name too. An output whose command states its format keeps
+ * it.
  *
  * It is stated here, where {@see CommandLine::spawnArgv()} gives every run its arguments, rather than
  * in each command, so no writer can leave it out.
@@ -71,7 +72,7 @@ final class ToolOutputFormats
     private function __construct() {}
 
     /**
-     * The argument vector with the format of each output under a waiting name stated.
+     * The argument vector with the format of each output under a waiting name, and of each `.m4v`, stated.
      *
      * @param non-empty-list<string> $argv
      * @return non-empty-list<string>
@@ -101,7 +102,7 @@ final class ToolOutputFormats
                 $options = [];
                 continue;
             }
-            if (TempDirectoryNames::isWaitingName($argument) && self::namesAnOutput($options)) {
+            if ((TempDirectoryNames::isWaitingName($argument) || strtolower(FileExtension::of($argument)) === 'm4v') && self::namesAnOutput($options)) {
                 $stated = [...$stated, ...$options, ...self::formatOf($options, $argument), $argument];
                 $options = [];
                 continue;

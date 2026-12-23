@@ -91,6 +91,10 @@ final class ToolOutputFormatsTest extends TestCase
             ['ffmpeg', '-i', '/media/a.mkv', '/media/b.mkv'],
             ['ffmpeg', ...$in, '/media/b.mkv'],
         ];
+        yield 'an M4V under its own name' => [
+            ['ffmpeg', '-i', '/media/a.m4v', '-metadata', 'title=a.m4v', '-map', '0', '/media/b.m4v'],
+            ['ffmpeg', '-format_whitelist', self::MEDIA, '-i', '/media/a.m4v', '-metadata', 'title=a.m4v', '-map', '0', '-f', 'mp4', '/media/b.m4v'],
+        ];
         yield 'an extension FFmpeg writes no file of' => [
             ['ffmpeg', '-i', '/media/a.mkv', self::DIR . '.a.a1b2c3d4.divx.tabularr-part'],
             ['ffmpeg', ...$in, self::DIR . '.a.a1b2c3d4.divx.tabularr-part'],
