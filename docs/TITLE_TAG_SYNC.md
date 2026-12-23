@@ -78,6 +78,11 @@ the update Sync Title Tags reads every item of those servers that no read answer
 it records its reads: every linked tag at once, one library section at a time, Plex by its label
 catalog and one label query for each tag in the section, and Jellyfin and Emby by the items' IDs,
 200 a request, which answers every tag of an item (`RemoteTagGateway::readBackTags()`). Each
+answer, one tag of a section from Plex and every tag of 200 items from Jellyfin and Emby, is written
+into the satellite as it comes and not kept, and the read keeps for each item only how many of the
+tags were answered. 20,000 titles with 300 labels took 402 MB while the answers were kept until the
+last label was read, and take 23 MB. A row another writer changed while the read ran, such as a
+person's change in the title editor, stays as that change left it (`ReadBackLabels`). Each
 section's titles are recorded as soon as every link of them is read, and the read stops between
 sections at a Stop or the run's time limit, so the next run reads the rest. On a copy of a library
 with 46,754 titles in 16 Plex sections and 487 Plex links that is 7,808 requests to Plex and 45

@@ -30,6 +30,9 @@ use App\Core\Utils\StoredJsonProblem;
  */
 final class TitleTagSatelliteMirror
 {
+    /** How many rows a read-back reads at once, so a library section never has all its labels in memory. */
+    private const int READ_BACK_ROWS = 500;
+
     private readonly SqliteStatementRunner $runner;
 
     public function __construct(
@@ -125,8 +128,9 @@ final class TitleTagSatelliteMirror
 
     /**
      * Writes what a read-back of one label said each item holds into the satellite: the label is
-     * added to the items that hold it and taken off those that do not, and nothing else of an item
-     * changes, because a read-back answers that one label.
+     * added to the items that hold it, spelled as the server's catalog spells it, which for a link
+     * keyed by a label's number is the label's name. Every spelling of it goes from the items that
+     * do not, and nothing else of an item changes, because a read-back answers that one label.
      *
      * @param array<array-key, bool> $holds remote item id to whether it holds the label, the id an
      *                                       integer key when it is digits alone, as PHP keeps it
@@ -134,52 +138,109 @@ final class TitleTagSatelliteMirror
      */
     public function writeReadBackLabel(int $connectionId, string $label, array $holds): Result
     {
-        return $this->writeReadBackLabels($connectionId, [$label => $holds]);
+        $labels = $this->startReadBack($connectionId, [$label], array_map(strval(...), array_keys($holds)));
+
+        return $labels->isFailure() ? $labels : $this->writeReadBackChanges($labels->getValue(), $labels->getValue()->changes([$label => $holds]));
     }
 
     /**
-     * Writes what a read-back of several labels said each item holds into the satellite, reading
-     * each item's labels once and writing only the items whose labels change. For each label an
-     * item holds, every spelling of it the item carries stays and the label is added when it
-     * carries none, spelled as the server's catalog spells it, which for a link keyed by a label's
-     * number is the label's name. For each label an item lacks, every spelling of it goes.
+     * Reads which of the labels each item's row holds now, before a read-back asks for them, and
+     * how each label is spelled, for {@see writeReadBackChanges()} to write its answers. A row
+     * whose labels are not a JSON list is left out, rather than read as holding none, and so is a
+     * blank label.
      *
-     * @param array<array-key, array<array-key, bool>> $holdsByLabel each link key, then each remote
-     *        item id to whether it holds that label, an id an integer key when it is digits alone
-     * @return Result<int> rows changed
+     * @param list<string> $labels the link keys
+     * @param list<string> $remoteIds
+     * @return Result<ReadBackLabels>
      */
-    public function writeReadBackLabels(int $connectionId, array $holdsByLabel): Result
+    public function startReadBack(int $connectionId, array $labels, array $remoteIds): Result
     {
         $matches = TitleTagRemoteMatchesFactory::create($this->runner);
-        $labels = [];
-        $ids = [];
-        foreach ($holdsByLabel as $key => $holds) {
-            $key = (string) $key;
-            if ($holds === [] || trim($key) === '') {
+        $spelled = [];
+        foreach ($remoteIds === [] ? [] : $labels as $key) {
+            if (trim($key) === '') {
                 continue;
             }
             $values = $matches->values($connectionId, true, $key);
             if ($values->isFailure()) {
                 return $values;
             }
-            $written = $matches->serverLabel($connectionId, $key);
-            if ($written->isFailure()) {
-                return $written;
+            $label = $matches->serverLabel($connectionId, $key);
+            if ($label->isFailure()) {
+                return $label;
             }
-            $labels[$key] = ['spellings' => array_fill_keys($values->getValue(), true), 'label' => $written->getValue(), 'holds' => $holds];
-            foreach (array_keys($holds) as $id) {
-                $ids[(string) $id] = true;
+            $spelled[$key] = ['spellings' => array_fill_keys($values->getValue(), true), 'label' => $label->getValue()];
+        }
+        $started = new ReadBackLabels($connectionId, $spelled);
+        foreach ($spelled === [] ? [] : array_chunk($remoteIds, self::READ_BACK_ROWS) as $chunk) {
+            $rows = $this->labelRows($connectionId, $chunk);
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $started->add($row['remote_id'], $row['labels']);
             }
         }
-        if ($ids === []) {
-            return Result::successWithInt(0, 'Nothing read back.', LogLevel::Debug);
+
+        return Result::successWithObject($started, 'The labels held before the read-back were read.', LogLevel::Debug);
+    }
+
+    /**
+     * Writes what an answer of a read-back changes into the satellite, inside the caller's
+     * transaction, reading each changed row again, because another writer may have changed it
+     * since the read-back began. {@see ReadBackLabels::after()} says what becomes of its labels.
+     *
+     * @param array<array-key, array<array-key, bool>> $changes as {@see ReadBackLabels::changes()} gives them
+     * @return Result<int> rows changed
+     */
+    public function writeReadBackChanges(ReadBackLabels $labels, array $changes): Result
+    {
+        $now = DbClock::now();
+        $changed = 0;
+        foreach (array_chunk(array_map(strval(...), array_keys($changes)), self::READ_BACK_ROWS) as $chunk) {
+            $rows = $this->labelRows($labels->connectionId, $chunk);
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $next = $labels->after($row['remote_id'], $row['labels'], $changes[$row['remote_id']] ?? []);
+                if ($next === $row['labels']) {
+                    continue;
+                }
+                $written = $this->runner->execute(
+                    'UPDATE mediaserver_titles SET labels_json = :labels, updated_at = :now WHERE id = :id',
+                    [
+                        ':labels' => [Json::encodeValue($next) ?? '[]', SQLITE3_TEXT],
+                        ':now' => [$now, SQLITE3_TEXT],
+                        ':id' => [$row['id'], SQLITE3_INTEGER],
+                    ],
+                    'write a read-back label',
+                    LogCategory::forClass(self::class),
+                );
+                if ($written->isFailure()) {
+                    return $written;
+                }
+                $changed++;
+            }
         }
+
+        return Result::successWithInt($changed, sprintf('%s read back.', CountFormatter::withNoun($changed, 'satellite row', 'satellite rows')), LogLevel::Debug);
+    }
+
+    /**
+     * The labels each item's row holds, without a row whose labels are not a JSON list.
+     *
+     * @param list<string> $remoteIds
+     * @return Result<list<array{id: int, remote_id: string, labels: list<string>}>>
+     */
+    private function labelRows(int $connectionId, array $remoteIds): Result
+    {
         $rows = $this->runner->fetchAll(
             "SELECT id, remote_id, COALESCE(labels_json, '[]') AS labels_json FROM mediaserver_titles
               WHERE connection_id = :connection_id AND remote_id IN (SELECT value FROM json_each(:ids))",
             [
                 ':connection_id' => [$connectionId, SQLITE3_INTEGER],
-                ':ids' => [Json::encodeValue(array_map('strval', array_keys($ids))) ?? '[]', SQLITE3_TEXT],
+                ':ids' => [Json::encodeValue($remoteIds) ?? '[]', SQLITE3_TEXT],
             ],
             'labels to read back',
             LogCategory::forClass(self::class),
@@ -187,50 +248,20 @@ final class TitleTagSatelliteMirror
         if ($rows->isFailure()) {
             return $rows;
         }
-        $now = DbClock::now();
-        $changed = 0;
+        $out = [];
         foreach ($rows->getValue() as $row) {
-            $remoteId = RowCast::string($row['remote_id'] ?? null);
-            // A row whose labels are not a JSON list is left as it is, rather than read as holding none.
             $decoded = Json::decodeValue(RowCast::string($row['labels_json'] ?? null), $error);
             if ($error !== null || !is_array($decoded)) {
                 continue;
             }
-            $current = array_values(array_map(static fn(mixed $value): string => is_scalar($value) ? (string) $value : '', $decoded));
-            $next = $current;
-            foreach ($labels as $label) {
-                if (!array_key_exists($remoteId, $label['holds'])) {
-                    continue;
-                }
-                $carried = array_values(array_filter($next, static fn(string $value): bool => isset($label['spellings'][$value])));
-                if ($label['holds'][$remoteId]) {
-                    if ($carried === []) {
-                        $next[] = $label['label'];
-                    }
-                } elseif ($carried !== []) {
-                    $next = array_values(array_filter($next, static fn(string $value): bool => !isset($label['spellings'][$value])));
-                }
-            }
-            if ($next === $current) {
-                continue;
-            }
-            $written = $this->runner->execute(
-                'UPDATE mediaserver_titles SET labels_json = :labels, updated_at = :now WHERE id = :id',
-                [
-                    ':labels' => [Json::encodeValue($next) ?? '[]', SQLITE3_TEXT],
-                    ':now' => [$now, SQLITE3_TEXT],
-                    ':id' => [RowCast::int($row['id'] ?? null), SQLITE3_INTEGER],
-                ],
-                'write a read-back label',
-                LogCategory::forClass(self::class),
-            );
-            if ($written->isFailure()) {
-                return $written;
-            }
-            $changed++;
+            $out[] = [
+                'id' => RowCast::int($row['id'] ?? null),
+                'remote_id' => RowCast::string($row['remote_id'] ?? null),
+                'labels' => array_values(array_map(static fn(mixed $value): string => is_scalar($value) ? (string) $value : '', $decoded)),
+            ];
         }
 
-        return Result::successWithInt($changed, sprintf('%s read back.', CountFormatter::withNoun($changed, 'satellite row', 'satellite rows')), LogLevel::Debug);
+        return Result::successWithArray($out);
     }
 
     /**
