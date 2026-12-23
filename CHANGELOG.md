@@ -162,6 +162,10 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A time limit or a Stop never leaves a split or a join half done with its tracks.** When one
   ended the edit that sets again the region of each track's language and which tracks are turned off,
   the new file was kept without them. The split or the join now ends as stopped, and the original stays.
+- **Tasks — A time limit or a Stop that ends the search for a break splits no file.** Split
+  Multi-Episode Files took a search that *Time Limit Per File*, *Time Limit Per Run*, or a Stop had
+  ended as one that found nothing, and cut the file at an even share of its length, or said that no
+  break was found. The file now ends as stopped, and the next run searches it again.
 - **UI — The button that puts a video back from Picture-in-Picture works with the keyboard.** Tab
   reaches it, and it is named *Put the Video Back*, which a screen reader says and the button shows as
   you point at it.

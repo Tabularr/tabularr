@@ -433,6 +433,10 @@ final class PartJoinerTest extends TestCase
         $properties->method('restore')->willReturnCallback(function (string $source, string $copy): Result {
             $this->restored[] = [basename($source), (string) file_get_contents($copy)];
 
+            if ($this->stoppedReading === 'track properties') {
+                return self::stopped();
+            }
+
             return $this->tracksBreak ? Result::fileSystemFailure('mkvpropedit left a copy without its tracks') : Result::success();
         });
 
@@ -729,7 +733,7 @@ final class PartJoinerTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function stepsOfAnExactCut(): iterable
     {
-        foreach (['plan', 'stretch', 'pictures', 'length'] as $step) {
+        foreach (['plan', 'stretch', 'track properties', 'pictures', 'length'] as $step) {
             yield $step => [$step];
         }
     }

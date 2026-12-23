@@ -143,7 +143,7 @@ final class SplitCutFinderTest extends TestCase
     {
         // The cuts are expected at 630 and 1230 and stand at 600 and 1200 when nothing is found.
         $plan = $this->finder(faint: [[1250.0, 1250.4]], silences: [[1249.9, 1250.6]])
-            ->find($this->file, 1800.0, 3, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions());
+            ->find($this->file, 1800.0, 3, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions())->getValue();
 
         self::assertSame([600.0, 1250.2], $plan->cuts);
         self::assertSame([0 => 600.0], $plan->missing);
@@ -162,7 +162,7 @@ final class SplitCutFinderTest extends TestCase
         // The cuts are expected at 600 and 1200 and searched for 900 seconds either side. The
         // chapter mark at 1300 lies in both windows, and only the first is given a nearer one.
         $plan = $this->finder(chapters: [1190.0])
-            ->find($this->file, 1800.0, 3, new SplitCutSearch(0.35, 0.0, 2, [], [0.65, 0.2]), new SplitOptions());
+            ->find($this->file, 1800.0, 3, new SplitCutSearch(0.35, 0.0, 2, [], [0.65, 0.2]), new SplitOptions())->getValue();
 
         self::assertSame([360.0, 1190.0], $plan->cuts);
         self::assertSame([0 => 360.0], $plan->missing);
@@ -215,7 +215,7 @@ final class SplitCutFinderTest extends TestCase
     public function testTheSentenceAboutSeveralEpisodesSaysTheyRun(): void
     {
         $plan = $this->finder()
-            ->find($this->file, 1400.0, 4, new SplitCutSearch(0.10, 30.0, 2, [700.0, 700.0, 700.0, 700.0], seriesEpisodeSeconds: 700.0), new SplitOptions());
+            ->find($this->file, 1400.0, 4, new SplitCutSearch(0.10, 30.0, 2, [700.0, 700.0, 700.0, 700.0], seriesEpisodeSeconds: 700.0), new SplitOptions())->getValue();
 
         self::assertStringContainsString('The file may hold only 2 episodes, because it runs 23:20, while the 4 episodes in its name run ', (string) $plan->cutNote());
     }
@@ -233,15 +233,15 @@ final class SplitCutFinderTest extends TestCase
 
         self::assertNull($plan->sent, 'The keyframes are read only for a file that is split.');
         // The cut is at 700.5: the keyframe at 699.96 is nearer than the one at 709.2.
-        self::assertSame([699.959], $this->finder(keyframes: [690.0, 699.96, 709.2])->keyframeCuts($this->file, $plan)->sent);
+        self::assertSame([699.959], $this->finder(keyframes: [690.0, 699.96, 709.2])->keyframeCuts($this->file, $plan)->getValue()->sent);
         // A keyframe after the cut is taken when it is the nearer one.
-        self::assertSame([700.799], $this->finder(keyframes: [690.0, 700.8])->keyframeCuts($this->file, $plan)->sent);
+        self::assertSame([700.799], $this->finder(keyframes: [690.0, 700.8])->keyframeCuts($this->file, $plan)->getValue()->sent);
     }
 
     public function testACutWithNoKeyframeWithinReachIsSentAsTheWholeSecondBeforeIt(): void
     {
         $plan = $this->find(blacks: [[700.0, 701.0]]);
-        $sent = $this->finder(keyframes: [600.0, 760.0])->keyframeCuts($this->file, $plan);
+        $sent = $this->finder(keyframes: [600.0, 760.0])->keyframeCuts($this->file, $plan)->getValue();
 
         self::assertSame([700.0], $sent->sent);
         self::assertNull($sent->cutNote());
@@ -255,7 +255,7 @@ final class SplitCutFinderTest extends TestCase
     public function testAPartFarFromItsCutSaysHowFarAndWhy(): void
     {
         $plan = $this->find(blacks: [[700.0, 701.0]]);
-        $sent = $this->finder(keyframes: [600.0, 760.0])->keyframeCuts($this->file, $plan);
+        $sent = $this->finder(keyframes: [600.0, 760.0])->keyframeCuts($this->file, $plan)->getValue();
 
         self::assertSame(
             ['Part 2 starts on the first keyframe after its cut, because no keyframe lies within 15 seconds of the cut.'],
@@ -269,14 +269,14 @@ final class SplitCutFinderTest extends TestCase
             ['Part 2 starts 1 minute 35 seconds after its cut, on the first keyframe after it, because no keyframe lies within 15 seconds of the cut.'],
             $sent->farCutNotes([0.0, 795.6]),
         );
-        $near = $this->finder(keyframes: [690.0, 699.96, 709.2])->keyframeCuts($this->file, $plan);
+        $near = $this->finder(keyframes: [690.0, 699.96, 709.2])->keyframeCuts($this->file, $plan)->getValue();
         self::assertSame([], $near->farCutNotes([0.0, 699.96]), 'A part on a keyframe within reach says nothing.');
     }
 
     public function testKeyframesThatCannotBeReadSendTheWholeSecondAndTheRowSaysSo(): void
     {
         $plan = $this->find(blacks: [[700.0, 701.0]]);
-        $sent = $this->finder(keyframesFail: true)->keyframeCuts($this->file, $plan);
+        $sent = $this->finder(keyframesFail: true)->keyframeCuts($this->file, $plan)->getValue();
 
         self::assertSame([700.0], $sent->sent);
         self::assertSame('The keyframes near a cut could not be read, so its part starts on the first keyframe after the whole second before the cut.', $sent->cutNote());
@@ -336,7 +336,7 @@ final class SplitCutFinderTest extends TestCase
     private function find(array $blacks = [], array $faint = [], array $scenes = [], array $silences = [], array $chapters = [], array $runtimes = [], string $faintFails = '', ?float $series = null, bool $blackFails = false, bool $sound = true): SplitCutPlan
     {
         return $this->finder($blacks, $faint, $scenes, $silences, $chapters, $faintFails, blackFails: $blackFails, sound: $sound)
-            ->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2, $runtimes, seriesEpisodeSeconds: $series), new SplitOptions());
+            ->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2, $runtimes, seriesEpisodeSeconds: $series), new SplitOptions())->getValue();
     }
 
     /**
@@ -420,7 +420,7 @@ final class SplitCutFinderTest extends TestCase
      */
     public function testEachPlaceIsCountedFromTheStartOfAVideoThatStartsAfterItsSound(): void
     {
-        $find = fn(SplitCutFinder $finder): SplitCutPlan => $finder->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions());
+        $find = fn(SplitCutFinder $finder): SplitCutPlan => $finder->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions())->getValue();
 
         $black = $find($this->finder(blacks: [[731.5, 733.5]], chapters: [10800.0, 10900.5], videoStart: 10800.5, fileStart: 10800.0));
         self::assertSame([732.0], $black->cuts);
@@ -443,7 +443,7 @@ final class SplitCutFinderTest extends TestCase
     /** A video that starts with the file, or before its sound, moves nothing, wherever the file's own timestamps start. */
     public function testAVideoThatStartsTheFileMovesNothing(): void
     {
-        $plan = $this->finder(blacks: [[731.0, 733.0]], chapters: [10800.4, 10900.4], videoStart: 10800.4, fileStart: 10800.4)->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions());
+        $plan = $this->finder(blacks: [[731.0, 733.0]], chapters: [10800.4, 10900.4], videoStart: 10800.4, fileStart: 10800.4)->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions())->getValue();
 
         self::assertSame([732.0], $plan->cuts);
         self::assertSame([100.0], $plan->chapters);
@@ -458,7 +458,7 @@ final class SplitCutFinderTest extends TestCase
     {
         $find = function (float ...$keyframes): string {
             $plan = $this->finder(faint: [[735.5, 735.7]], silences: [[734.0, 741.0]], keyframes: array_values($keyframes), videoStart: 10800.5, fileStart: 10800.0)
-                ->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions());
+                ->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions())->getValue();
             self::assertSame([735.1], $plan->cuts, 'The times count from the seek, wherever it is.');
             self::assertCount(2, $this->commands);
 
@@ -478,7 +478,7 @@ final class SplitCutFinderTest extends TestCase
     /** A file whose keyframes cannot be read is searched all the same, from the window's own start. */
     public function testAFileWhoseKeyframesCannotBeReadIsSoughtToTheWindow(): void
     {
-        $plan = $this->finder(blacks: [[731.0, 733.0]], keyframesFail: true)->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions());
+        $plan = $this->finder(blacks: [[731.0, 733.0]], keyframesFail: true)->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions())->getValue();
 
         self::assertSame([732.0], $plan->cuts);
         self::assertStringContainsString('-ss 590 -i ', $this->commands[0]);
