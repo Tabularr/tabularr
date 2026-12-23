@@ -1013,23 +1013,164 @@ class SubtitleChecks
     }
 
     /**
-     * Reports a version of a file a person restored, which took the place of `$supersededId`. A
-     * restore is Tabularr's own work, so a subtitle the page held as the version before it takes its
-     * row back with its state, and one the page never held stays off it. A version that kept a row of
-     * its own, as the original of a split does, keeps it.
+     * Reports a subtitle file a person restored. It keeps the row it has, as the original of a split
+     * does, or else takes the row of `$supersededId`, the version that had taken its place, and one the
+     * page never held stays off it.
+     *
+     * Only a person marks a subtitle as checked, and a check belongs to one content on one video, so
+     * a check made on the version that leaves says nothing of the one that comes back. The restored
+     * version is checked where a check stands on its own content and its video, waits otherwise, and
+     * the restore saves no check. An ignored subtitle stays ignored. A subtitle with a row of its own
+     * and no video yet keeps its state, which {@see videoArrived()} reads once the video is there.
      *
      * @return Result<SubtitleArrival>
      */
-    public function subtitleRestored(int $supersededId, int $restoredId): Result
+    public function subtitleRestored(?int $supersededId, int $restoredId): Result
     {
         $own = $this->rowOfFile($restoredId);
         if ($own->isFailure()) {
             return $own;
         }
+        $superseded = $own->getValue() === null && $supersededId !== null ? $this->rowOfFile($supersededId) : $own;
+        if ($superseded->isFailure()) {
+            return $superseded;
+        }
+        $held = $superseded->getValue();
+        if ($held === null) {
+            return self::arrival(SubtitleArrivalKind::Earlier, null, 'The page never listed the restored file, so it stays off it.');
+        }
+        $restored = $this->rowAtFile($held, $restoredId);
+        if ($restored->isFailure()) {
+            return $restored;
+        }
+        $file = $this->subtitleFile($restoredId);
+        if ($file->isFailure()) {
+            return $file;
+        }
+        $row = $restored->getValue();
+        $subtitle = $file->getValue();
+        if ($row === null || $subtitle === null) {
+            return self::arrival(SubtitleArrivalKind::Ignored, null, 'The restored file is no live subtitle of a media item.');
+        }
+        $video = $this->videoOf($subtitle);
+        if ($video->isFailure()) {
+            return $video;
+        }
+        $onVideo = $video->getValue();
+        if ($onVideo === null && $own->getValue() !== null) {
+            return self::arrival(SubtitleArrivalKind::Followed, $held->id, 'The restored subtitle has no video yet, so its row stays as it is.');
+        }
+        $check = $onVideo === null
+            ? Result::successWithNullableObject(null, SubtitleCheck::class, 'The restored subtitle has no video.', LogLevel::Debug)
+            : $this->repository->findCheck($row->subtitleHash, false, (string) $onVideo->edgeHash, $onVideo->size);
 
-        return $own->getValue() !== null
-            ? self::arrival(SubtitleArrivalKind::Followed, $own->getValue()->id, 'The page already holds the restored subtitle.')
-            : $this->subtitleRewritten($supersededId, $restoredId, SubtitleRewrite::ByTabularr);
+        return $check->isFailure()
+            ? $check
+            : $this->saveRestored($held->id, $row, $check->getValue(), $own->getValue() === null ? NewSubtitleReason::New : NewSubtitleReason::VideoChanged);
+    }
+
+    /**
+     * Reports one subtitle track of a video a person restored, which takes the row of the track that
+     * held it in `$supersededVideoId`, by the rule of {@see subtitleRestored()}. `$trackHash` is the
+     * key the track has as one first listed in the restored video. The row keeps its own key while
+     * that names the restored video or an earlier one, because the track's content is the same since,
+     * and takes `$trackHash` when a later version gave it a key of its own.
+     *
+     * @return Result<SubtitleArrival>
+     */
+    public function trackRestored(int $supersededVideoId, int $supersededNumber, int $restoredVideoId, int $trackNumber, string $trackHash): Result
+    {
+        $own = $this->trackRow($restoredVideoId, $trackNumber);
+        if ($own->isFailure()) {
+            return $own;
+        }
+        if ($own->getValue() !== null) {
+            return self::arrival(SubtitleArrivalKind::Followed, $own->getValue()->id, 'The page already holds the restored track.');
+        }
+        $superseded = $this->trackRow($supersededVideoId, $supersededNumber);
+        if ($superseded->isFailure()) {
+            return $superseded;
+        }
+        $read = $this->repository->file($restoredVideoId);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $video = $read->getValue();
+        $held = $superseded->getValue();
+        if ($held === null || $video === null || !$video->live || $video->mediaItemId === null) {
+            return self::arrival(SubtitleArrivalKind::Ignored, null, 'The page holds no row of the track, or the restored video is no live file of a media item.');
+        }
+        $withHash = $this->withEdgeHash($video);
+        if ($withHash->isFailure()) {
+            return $withHash;
+        }
+        $check = $this->checkOfTrack($withHash->getValue(), $video->mediaItemId, $trackHash, $held->subtitleHash);
+        if ($check->isFailure()) {
+            return $check;
+        }
+        $keptKey = preg_match('/^track:(\d+):/', $held->subtitleHash, $named) === 1 && (int) $named[1] <= $restoredVideoId;
+        $key = $check->getValue()->subtitleHash ?? ($keptKey ? $held->subtitleHash : $trackHash);
+
+        return $this->saveRestored($held->id, self::onTrack($held, $video->mediaItemId, $video->id, $trackNumber, $key), $check->getValue(), NewSubtitleReason::New);
+    }
+
+    /**
+     * The check that stands on one track of this video, or null. The track was checked under the key
+     * its row had then, which is the one of this video, the one its row has kept since, or the one of
+     * an earlier video the track came from, which names the same UID. A stream order alone names
+     * another track once an edit removed one, so a key of an earlier video without a UID finds nothing.
+     *
+     * @return Result<SubtitleCheck|null>
+     */
+    private function checkOfTrack(CheckedFile $video, int $mediaItemId, string $trackHash, string $heldKey): Result
+    {
+        foreach (array_unique([$trackHash, $heldKey]) as $key) {
+            $found = $this->repository->findCheck($key, true, (string) $video->edgeHash, $video->size);
+            if ($found->isFailure() || $found->getValue() !== null) {
+                return $found;
+            }
+        }
+        $uid = strstr($trackHash, ':uid:');
+        if ($uid === false) {
+            return Result::successWithNullableObject(null, SubtitleCheck::class, 'No check stands on the track.', LogLevel::Debug);
+        }
+        $made = $this->repository->checksOfItem($mediaItemId);
+        if ($made->isFailure()) {
+            return $made;
+        }
+
+        return Result::successWithNullableObject(
+            array_find($made->getValue(), static fn(SubtitleCheck $check): bool => $check->isTrack && $check->isOn($video) && strstr($check->subtitleHash, ':uid:') === $uid),
+            SubtitleCheck::class,
+            'Looked for the check of a track.',
+            LogLevel::Debug,
+        );
+    }
+
+    /**
+     * Saves the row of a restored subtitle, checked by the check that stands on it, or waiting. A
+     * check on another media item comes along as {@see saveWithItsCheck()} says.
+     *
+     * @return Result<SubtitleArrival>
+     */
+    private function saveRestored(int $id, NewSubtitleRow $row, ?SubtitleCheck $check, NewSubtitleReason $reason): Result
+    {
+        $waiting = $row->waiting($reason, DbClock::now());
+        if ($check === null) {
+            return $this->save($id, $waiting);
+        }
+
+        return $this->repository->atomically(function () use ($id, $row, $waiting, $check): Result {
+            $moved = $this->repository->updateNewSubtitle($id, $waiting);
+            $own = $moved->isFailure() || $check->mediaItemId === $row->mediaItemId
+                ? $moved
+                : $this->repository->followCheck($check->id, $row->mediaItemId);
+            if ($own->isFailure()) {
+                return $own;
+            }
+
+            return $this->save($id, $row->checked($check->mediaItemId === $row->mediaItemId ? $check->id : $own->getValue(), $check->checkedAt));
+        });
     }
 
     /**

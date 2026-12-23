@@ -10,6 +10,9 @@ use App\Core\Utils\RowCast;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Models\MediaFile;
 use App\Library\Restore\FileRestoreService;
+use App\Library\Restore\RestoredSidecars;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleSelection;
+use App\MediaProcessing\Subtitles\Checks\SubtitleCheckKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
@@ -24,6 +27,7 @@ use App\Tasks\User\Manage\AcceptStagedOutput;
 use App\Tasks\User\Manage\ImportFiles;
 use App\Tasks\User\Manage\UploadFiles;
 use App\Tasks\User\Subtitles\UploadSubtitles;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
 
@@ -116,36 +120,175 @@ final class TabularrsOwnWorkListsNothingTest extends TestCase
 
     /**
      * A restore puts back the version a task had rewritten, which is Tabularr's own work too, so the
-     * subtitle the page holds follows to the version that is live again, with its state, and one the
-     * page never held adds no row.
+     * subtitle the page holds follows to the version that is live again, and one the page never held
+     * adds no row. Only a person marks a subtitle as checked, so a check a person made on one version
+     * says nothing of another: the restored version is checked only where a check stands on its own
+     * content and its video, and the restore saves none. An ignored subtitle stays ignored.
      */
-    public function testARestoreTakesTheRowBackToTheRestoredVersion(): void
+    #[DataProvider('versionsAPersonActedOn')]
+    public function testARestoreTakesTheRowBackToTheRestoredVersion(bool $isVideo, bool $retimed): void
     {
         $expected = [];
-        foreach ([null, 'waiting', 'checked', 'ignored'] as $state) {
-            foreach ([false, true] as $isVideo) {
+        $again = [];
+        $rows = [];
+        foreach (['first', 'second'] as $acted) {
+            foreach ([null, 'waiting', 'checked', 'ignored'] as $state) {
                 $this->file(true);
                 $version = $this->file($isVideo, sameItem: !$isVideo);
                 $made = $this->file($isVideo, sameItem: true);
                 if ($state !== null) {
-                    $this->hold($version, $isVideo, $state);
-                    $expected[$version] = $state;
+                    $this->hold($version, $isVideo, 'waiting');
                 }
-                $this->appDb()->exec("UPDATE media_files SET deleted_at = '" . self::CAME . "', deleted_reason = 'processed' WHERE id = {$version}");
-                $this->follow($isVideo ? 'Remux' : 'CleanSubtitleFiles', [MediaMutationFact::contentReplaced($version, $made)]);
-                $this->appDb()->exec("UPDATE media_files SET deleted_at = '" . self::CAME . "', deleted_reason = 'superseded' WHERE id = {$made}");
-                $this->appDb()->exec("UPDATE media_files SET deleted_at = NULL, deleted_reason = NULL WHERE id = {$version}");
-                $restored = $this->service(MediaFileRepository::class)->findFileById($version)->getValue();
-                self::assertInstanceOf(MediaFile::class, $restored);
-                // The stored MediaInfo is of the file as it is, so nothing reads the made-up video.
-                touch($restored->filePath, 1);
-                $this->appDb()->exec('UPDATE mediainfo_general_tracks SET source_mtime = 1, source_size = ' . strlen($this->bytesOf($version)) . " WHERE media_file_id = {$version}");
+                if ($acted === 'first') {
+                    $this->act($version, $state);
+                }
+                $this->replace($version, $made, 'processed');
+                $this->follow($isVideo ? 'Remux' : 'CleanSubtitleFiles', [MediaMutationFact::contentReplaced($version, $made)], $retimed);
+                if ($acted === 'second') {
+                    $this->act($made, $state);
+                }
+                $checks = $this->checks();
 
-                $this->service(FileRestoreService::class)->finishRestore($restored, $made, queueCompletion: false);
+                $this->restore($version, $made);
+
+                self::assertSame($checks, $this->checks(), 'A restore saves no check, because nobody made one.');
+                if ($state !== null) {
+                    $expected[$version] = $acted === 'second' && $state === 'checked' ? 'waiting' : $state;
+                    $again[$made] = $state;
+                }
+                $rows[] = [$version, $made];
             }
+        }
+        self::assertSame($expected, $this->rows());
+
+        foreach ($rows as [$version, $made]) {
+            $this->restore($made, $version);
+        }
+        self::assertSame($again, $this->rows(), 'The later version is checked again, because its check still stands.');
+    }
+
+    /** @return array<string, array{0: bool, 1: bool}> Whether the file is a video, and whether the task retimed its track. */
+    public static function versionsAPersonActedOn(): array
+    {
+        return ['a subtitle file' => [false, false], 'a track the task kept' => [true, false], 'a track the task retimed' => [true, true]];
+    }
+
+    /**
+     * A subtitle that went to the trash with its video, as Split Multi-Episode Files sends it there,
+     * keeps a row of its own. Put back with its video it is checked where its check stands on that
+     * video, and waits beside another one.
+     */
+    public function testASubtitlePutBackWithItsVideoIsCheckedOnlyOnTheVideoItWasCheckedOn(): void
+    {
+        $expected = [];
+        foreach ([true, false] as $sameVideo) {
+            $video = $this->file(true);
+            $subtitle = $this->file(false, sameItem: true);
+            $this->hold($subtitle, false, 'waiting');
+            $this->act($subtitle, 'checked');
+            $this->appDb()->exec("UPDATE media_files SET deleted_at = '" . self::CAME . "', deleted_reason = 'consumed' WHERE id IN ({$video}, {$subtitle})");
+            $sameVideo ? $this->live($video) : $this->file(true, sameItem: true);
+
+            $this->restore($subtitle, null);
+
+            $expected[$subtitle] = $sameVideo ? 'checked' : 'waiting';
         }
 
         self::assertSame($expected, $this->rows());
+    }
+
+    /** A subtitle a restore renames back to the name of its video keeps its row, and is held to the same rule. */
+    #[DataProvider('versionsOfAVideo')]
+    public function testASubtitleRenamedBackWithItsVideoIsCheckedOnlyWhereItsCheckStands(string $checkedOn, string $expected): void
+    {
+        $config = $this->appRoot . '/config.json';
+        file_put_contents($config, preg_replace('/"library_read_only":\s*true/', '"library_read_only": false', (string) file_get_contents($config)));
+        $this->bootTheApp(null);
+        $video = $this->file(true, name: 'Film.mkv');
+        $named = $this->file(false, sameItem: true, name: 'Film.en.srt');
+        $this->hold($named, false, 'waiting');
+        if ($checkedOn === 'first') {
+            $this->act($named, 'checked');
+        }
+        $made = $this->file(true, sameItem: true, name: 'Film [CMv1].mkv');
+        $this->replace($video, $made, 'processed');
+        $renamed = $this->file(false, sameItem: true, bytes: $this->bytesOf($named), name: 'Film [CMv1].en.srt');
+        $this->replace($named, $renamed, 'renamed');
+        unlink($this->appRoot . '/Film.en.srt');
+        $this->follow('Remux', [MediaMutationFact::contentReplaced($video, $made), MediaMutationFact::renamed($named, $renamed)]);
+        if ($checkedOn === 'second') {
+            $this->act($renamed, 'checked');
+        }
+
+        $back = $this->service(RestoredSidecars::class)->renameBack($this->appRoot . '/Film [CMv1].mkv', $this->appRoot . '/Film.mkv');
+        $this->restore($video, $made, $back);
+
+        self::assertCount(1, $back);
+        self::assertSame([$back[0] => $expected], $this->rows());
+    }
+
+    /** @return array<string, array{0: string, 1: string}> The version of the video a person checked the subtitle on, and its state after the restore of the first. */
+    public static function versionsOfAVideo(): array
+    {
+        return ['checked on the restored video' => ['first', 'checked'], 'checked on the video it replaced' => ['second', 'waiting'], 'never checked' => ['none', 'waiting']];
+    }
+
+    /** What a person does on the page to the row of this file. */
+    private function act(int $file, ?string $state): void
+    {
+        $row = RowCast::int($this->appDb()->querySingle('SELECT id FROM media_new_subtitles WHERE media_file_id = ' . $file));
+        if ($state === 'checked') {
+            self::assertSame(1, $this->service(SubtitleChecks::class)->markChecked([$row], SubtitleCheckKind::Marked)->getValue());
+        } elseif ($state === 'ignored') {
+            self::assertTrue($this->service(SubtitleChecks::class)->ignore(NewSubtitleSelection::ids([$row]))->isSuccess());
+        }
+    }
+
+    /** Sends a file to the trash for the one that took its place, which is live. */
+    private function replace(int $old, int $new, string $reason): void
+    {
+        $this->appDb()->exec("UPDATE media_files SET deleted_at = '" . self::CAME . "', deleted_reason = '{$reason}' WHERE id = {$old}");
+        $this->live($new);
+    }
+
+    private function live(int $file): void
+    {
+        $this->appDb()->exec("UPDATE media_files SET deleted_at = NULL, deleted_reason = NULL WHERE id = {$file}");
+    }
+
+    /**
+     * Finishes a restore of `$version`, which took the place of `$superseded`.
+     *
+     * @param list<int> $sidecars
+     */
+    private function restore(int $version, ?int $superseded, array $sidecars = []): void
+    {
+        $superseded === null ? $this->live($version) : $this->replace($superseded, $version, 'superseded');
+        $restored = $this->service(MediaFileRepository::class)->findFileById($version)->getValue();
+        self::assertInstanceOf(MediaFile::class, $restored);
+        // The stored MediaInfo is of the file as it is, so nothing reads the made-up video.
+        touch($restored->filePath, 1);
+        if (str_ends_with($restored->filePath, '.mkv')) {
+            $this->appDb()->exec("DELETE FROM mediainfo_general_tracks WHERE media_file_id = {$version}");
+            $this->appDb()->exec("DELETE FROM mediainfo_text_tracks WHERE media_file_id = {$version}");
+            self::storeTrack($this->appDb(), $version);
+            $this->appDb()->exec('UPDATE mediainfo_general_tracks SET source_mtime = 1, source_size = ' . strlen($this->bytesOf($version)) . " WHERE media_file_id = {$version}");
+        }
+
+        $this->service(FileRestoreService::class)->finishRestore($restored, $superseded, $sidecars, queueCompletion: false);
+    }
+
+    /** @return list<string> Every check, by its subtitle's content and its video. */
+    private function checks(): array
+    {
+        $found = $this->appDb()->query("SELECT subtitle_hash || ' on ' || hex(video_edge_hash) AS made FROM media_subtitle_checks ORDER BY id");
+        self::assertNotFalse($found);
+        $checks = [];
+        while (($row = $found->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $checks[] = RowCast::string($row['made'] ?? null);
+        }
+
+        return $checks;
     }
 
     /**
@@ -200,9 +343,9 @@ final class TabularrsOwnWorkListsNothingTest extends TestCase
     }
 
     /** @param list<MediaMutationFact> $facts */
-    private function follow(string $class, array $facts): void
+    private function follow(string $class, array $facts, bool $retimed = true): void
     {
-        $recorded = (new EmbeddedTrackFacts())->withRetimed('uid:7')->withSidecar(new EmbeddedSidecar('/nowhere.en.srt', 'en', null, SubtitleContentHash::ofBytes('nowhere')));
+        $recorded = ($retimed ? (new EmbeddedTrackFacts())->withRetimed('uid:7') : new EmbeddedTrackFacts())->withSidecar(new EmbeddedSidecar('/nowhere.en.srt', 'en', null, SubtitleContentHash::ofBytes('nowhere')));
         $trackFacts = [];
         foreach ($facts as $fact) {
             $trackFacts[$fact->sourceMediaFileId ?? 0] = $recorded;
@@ -222,14 +365,15 @@ final class TabularrsOwnWorkListsNothingTest extends TestCase
     }
 
     /** Writes a live file, a video with one English track or an English subtitle, on an episode of its own or on the last one. */
-    private function file(bool $isVideo, bool $sameItem = false, ?string $bytes = null): int
+    private function file(bool $isVideo, bool $sameItem = false, ?string $bytes = null, ?string $name = null): int
     {
         $db = $this->appDb();
         if (!$sameItem) {
             self::assertTrue($db->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES (1, 'media', '" . self::CAME . "', '" . self::CAME . "')"));
         }
         $item = RowCast::int($db->querySingle('SELECT max(id) FROM media_items'));
-        $name = 'Show ' . ++$this->files . ($isVideo ? '.mkv' : '.en.srt');
+        $this->files++;
+        $name ??= 'Show ' . $this->files . ($isVideo ? '.mkv' : '.en.srt');
         $bytes ??= "1\n00:00:01,000 --> 00:00:02,000\nLine {$this->files}\n\n";
         file_put_contents($this->appRoot . '/' . $name, $bytes);
         self::assertTrue($db->exec("INSERT INTO media_files (media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, edge_hash, created_at)
