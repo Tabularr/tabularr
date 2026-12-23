@@ -97,6 +97,34 @@ final readonly class MatroskaSegment
     public function seekPositions(string $seekHeadPayload, int $fileBytes): array
     {
         $positions = [];
+        foreach ($this->entriesOf($seekHeadPayload, $fileBytes) as [$id, $position]) {
+            $positions[$id] ??= $position;
+        }
+
+        return $positions;
+    }
+
+    /**
+     * Each element a SeekHead names, as its ID and its position in the file, in the order it names
+     * them. An entry past the end of the file is left out.
+     *
+     * @return list<array{int, int}>
+     */
+    public function seekEntries(string $seekHeadPayload, int $fileBytes): array
+    {
+        $entries = [];
+        foreach ($this->entriesOf($seekHeadPayload, $fileBytes) as [$id, $position]) {
+            if ($position !== false && $position < $fileBytes) {
+                $entries[] = [$id, $position];
+            }
+        }
+
+        return $entries;
+    }
+
+    /** @return \Generator<int, array{int, int|false}> */
+    private function entriesOf(string $seekHeadPayload, int $fileBytes): \Generator
+    {
         foreach (EbmlReader::children($seekHeadPayload) as $seek) {
             if ($seek['id'] !== self::ID_SEEK) {
                 continue;
@@ -110,14 +138,12 @@ final readonly class MatroskaSegment
                     $seekPosition = $field['data'];
                 }
             }
-            if ($seekId === null || $seekPosition === null || isset($positions[$seekId])) {
+            if ($seekId === null || $seekPosition === null) {
                 continue;
             }
             $offset = EbmlReader::boundedInt($seekPosition, $fileBytes - $this->start);
-            $positions[$seekId] = $offset === null ? false : $this->start + $offset;
+            yield [$seekId, $offset === null ? false : $this->start + $offset];
         }
-
-        return $positions;
     }
 
     /** The timestamp scale an Info payload names, null when it names none. */

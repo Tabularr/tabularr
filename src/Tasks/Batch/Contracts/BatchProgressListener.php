@@ -107,6 +107,14 @@ interface BatchProgressListener
     public function onItemStarted(int $mediaFileId, string $path): void;
 
     /**
+     * Fired as the read of the file in work starts, by a task whose read of one file can take
+     * hours, such as a checksum task. The file is written to the run's row then, whatever the
+     * progress cadence says, because a Cancel can end the worker at any moment of the read, and the
+     * file reads as the one the run was working on only when the row names it.
+     */
+    public function onFileReadStarted(): void;
+
+    /**
      * Fired while one file's bytes are being copied, for the transfers long enough that a
      * task otherwise looks hung.
      *

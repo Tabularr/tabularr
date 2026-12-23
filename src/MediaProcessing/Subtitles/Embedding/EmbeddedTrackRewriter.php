@@ -31,6 +31,7 @@ use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackKind;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 
 /**
@@ -238,6 +239,7 @@ class EmbeddedTrackRewriter
         }
 
         $video->addWrittenSubtitleTracks(WrittenSubtitleTrack::added($plan));
+        EmbeddedTrackFacts::of($video)->withAdded(array_column($plan->placements(), 'ordinal'))->recordOn($video);
 
         return Result::successWithObject(new AddedSubtitleTracks($outputPath, $plan->placements()), 'Subtitle tracks added.');
     }

@@ -222,6 +222,11 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         $this->reporter->emit('running', $this->lastJobPercent, $this->lastProgressLine !== '' ? $this->lastProgressLine : 'Processing ' . LogText::name(basename($path)) . '…');
     }
 
+    public function onFileReadStarted(): void
+    {
+        $this->reporter->writeFileInWork();
+    }
+
     public function onUpdateStarted(string $titlePath): void
     {
         $this->stages?->updateStarted($titlePath);

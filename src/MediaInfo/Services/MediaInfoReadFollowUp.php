@@ -81,16 +81,16 @@ class MediaInfoReadFollowUp
             return;
         }
         $unread = [];
-        foreach ($owed->getValue() as $mediaFileId) {
+        foreach ($owed->getValue() as $mediaFileId => $added) {
             $record = $this->mediainfoRepository->findRecordByMediaFileId($mediaFileId)->log($this->resultHandler, __METHOD__);
             if ($record->isFailure() || $record->getValue() === null) {
                 $unread[] = $mediaFileId;
                 continue;
             }
             if ($record->getValue()->textTracks !== []) {
-                $this->embeddedTrackChecks->videoFound($mediaFileId, $record->getValue()->textTracks)->log($this->resultHandler, __METHOD__);
+                $this->embeddedTrackChecks->videoFound($mediaFileId, $record->getValue()->textTracks, $added)->log($this->resultHandler, __METHOD__);
             }
         }
-        $this->embeddedTrackChecks->oweListing($unread)->log($this->resultHandler, __METHOD__);
+        $this->embeddedTrackChecks->oweListing($unread, $owed->getValue())->log($this->resultHandler, __METHOD__);
     }
 }

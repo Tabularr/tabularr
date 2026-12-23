@@ -6,10 +6,12 @@ namespace App\Tasks\User\Check;
 
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
 use App\Core\Models\WorkStop;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ResultHandler;
+use App\Library\Checksums\ChecksumReading;
 use App\Library\Checksums\ChecksumReadLimits;
 use App\Library\Checksums\FileChecksumReader;
 use App\Library\Checksums\FileChecksumRepository;
@@ -76,10 +78,23 @@ abstract class AbstractChecksumTask extends AbstractBatchProcessor
     }
 
     /**
+     * Reads the file's checksum. The run's row names the file from the moment the read starts, so a
+     * Cancel that ends the worker in its first seconds leaves the file as the one in work.
+     *
+     * @return Result<ChecksumReading>
+     */
+    protected function readChecksum(TaskRunFile $taskRunFile): Result
+    {
+        $this->batchInWork()?->getProgressListener()->onFileReadStarted();
+
+        return $this->reader->read($taskRunFile->getRealPath(), $this->readLimits($taskRunFile));
+    }
+
+    /**
      * How the read of this file may go: the run's speed limit in bytes a second, a stop when
      * the run is stopped or a time limit passes, and the bytes read so far on the run's row.
      */
-    protected function readLimits(TaskRunFile $taskRunFile): ChecksumReadLimits
+    private function readLimits(TaskRunFile $taskRunFile): ChecksumReadLimits
     {
         $megabytes = max(0, Cast::toInt($this->taskRunOptions->get(self::OPTION_SPEED_LIMIT, self::DEFAULT_SPEED_LIMIT), self::DEFAULT_SPEED_LIMIT));
         $deadline = $this->currentDeadline();

@@ -17,6 +17,9 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\MatroskaBytes;
+use Tests\Support\MatroskaHeaderKeeperFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 
 /**
@@ -32,6 +35,8 @@ use Tests\Support\ToolPaths;
 #[AllowMockObjectsWithoutExpectations]
 final class MkvPropEditProcessorTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private const string PATH = '/media/movies/Some Movie (2020).mkv';
 
     /** @var LoggerInterface&Stub */
@@ -63,6 +68,7 @@ final class MkvPropEditProcessorTest extends TestCase
             $this->resultHandler,
             ToolPaths::offPath(),
             $guard,
+            MatroskaHeaderKeeperFactory::create(),
         );
         // Skip the install/rename tail: we only care about command construction.
         $this->processor->setFinalize(false);
@@ -224,16 +230,31 @@ final class MkvPropEditProcessorTest extends TestCase
         $this->assertSame('Applying track properties failed: boom', $result->getMessage());
     }
 
-    public function testIgnoreErrorsSwallowsCommandFailure(): void
+    /**
+     * mkvpropedit takes the old list of tracks out before it writes the new one, so a full disk left a
+     * file with none. Each kind of edit gives the file back as it was.
+     */
+    public function testAnEditThatFailsPartWayLeavesThePersonsFileAsItWas(): void
     {
-        $this->processor->setIsIgnoreErrors(true);
-        $this->processor->setContainerTitle('X');
-        $this->execCommand->method('run')->willReturn(Result::commandFailure('boom'));
+        $path = $this->createTemporaryDirectory('mkvpropedit') . '/Movie.mkv';
+        $bytes = MatroskaBytes::file(MatroskaBytes::element(MatroskaBytes::TRACKS, MatroskaBytes::track(1, 1)), MatroskaBytes::cluster(0, 'picture'));
+        $this->execCommand->method('run')->willReturnCallback(static function () use ($path, $bytes): Result {
+            file_put_contents($path, str_replace(MatroskaBytes::TRACKS, "\0\0\0\0", $bytes));
 
-        $result = $this->processor->applyTrackProperties($this->taskRunFile);
+            return Result::commandFailure('exited with code 2');
+        });
 
-        // finalize disabled. Success is returned once the failure is ignored.
-        $this->assertTrue($result->isSuccess());
+        foreach (['flag', 'title', 'statistics'] as $kind) {
+            file_put_contents($path, $bytes);
+            $this->processor->setTrackDefault('1', $kind === 'flag');
+            $this->processor->setContainerTitle($kind);
+            $result = $kind === 'statistics'
+                ? $this->processor->addTrackStatistics(new TaskRunFile($path))
+                : $this->processor->applyTrackProperties(new TaskRunFile($path));
+
+            self::assertTrue($result->isFailure(), $kind);
+            self::assertSame(bin2hex($bytes), bin2hex((string) file_get_contents($path)), $kind);
+        }
     }
 
     // Helpers
@@ -267,16 +288,15 @@ final class MkvPropEditProcessorTest extends TestCase
         return $commands;
     }
 
-    /** Restore reads the three settings to put them back, so each reads what was last set. */
+    /** Restore reads the two settings to put them back, so each reads what was last set. */
     public function testTheSettingsReadBackAsSet(): void
     {
         // setUp turned finalize off, so a run of the tests never reaches the install.
-        self::assertSame([false, false, false], [$this->processor->isDryRun(), $this->processor->isIgnoreErrors(), $this->processor->isFinalize()]);
+        self::assertSame([false, false], [$this->processor->isDryRun(), $this->processor->isFinalize()]);
 
         $this->processor->setIsDryRun(true);
-        $this->processor->setIsIgnoreErrors(true);
         $this->processor->setFinalize(true);
 
-        self::assertSame([true, true, true], [$this->processor->isDryRun(), $this->processor->isIgnoreErrors(), $this->processor->isFinalize()]);
+        self::assertSame([true, true], [$this->processor->isDryRun(), $this->processor->isFinalize()]);
     }
 }

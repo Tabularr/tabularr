@@ -24,10 +24,13 @@ final readonly class EmbeddedTrackFacts
     /**
      * @param list<EmbeddedSidecar> $sidecars
      * @param list<string> $retimed
+     * @param list<int> $added the places of the tracks a mux wrote beside the video's own, among its
+     *                         subtitle tracks and counted from 0, which holds no track of `$sidecars`
      */
     public function __construct(
         public array $sidecars = [],
         public array $retimed = [],
+        public array $added = [],
     ) {}
 
     /** A track's name by its UID, or by its stream order when it has none. */
@@ -58,7 +61,7 @@ final readonly class EmbeddedTrackFacts
 
     public function withSidecar(EmbeddedSidecar $sidecar): self
     {
-        return new self([...$this->sidecars, $sidecar], $this->retimed);
+        return new self([...$this->sidecars, $sidecar], $this->retimed, $this->added);
     }
 
     /** The same facts with one more retimed track. */
@@ -66,7 +69,37 @@ final readonly class EmbeddedTrackFacts
     {
         $retimed = in_array($trackKey, $this->retimed, true) ? $this->retimed : [...$this->retimed, $trackKey];
 
-        return new self($this->sidecars, $retimed);
+        return new self($this->sidecars, $retimed, $this->added);
+    }
+
+    /**
+     * The same facts with the tracks one more mux added, at their places in the video it wrote.
+     *
+     * @param list<int> $places
+     */
+    public function withAdded(array $places): self
+    {
+        return new self($this->sidecars, $this->retimed, self::placesWith($this->added, $places));
+    }
+
+    /**
+     * The places of the tracks added so far once a later mux added others, each of which moves the
+     * tracks behind it one place on.
+     *
+     * @param list<int> $places
+     * @param list<int> $new
+     * @return list<int>
+     */
+    public static function placesWith(array $places, array $new): array
+    {
+        sort($new);
+        foreach ($new as $place) {
+            $places = array_map(static fn(int $held): int => $held >= $place ? $held + 1 : $held, $places);
+            $places[] = $place;
+        }
+        sort($places);
+
+        return $places;
     }
 
     /**

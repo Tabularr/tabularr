@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\MatroskaHeaderKeeperFactory;
 use Tests\Support\ToolPaths;
 
 /**
@@ -83,6 +84,7 @@ final class MkvPropEditProcessorFlagsTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
             ToolPaths::offPath(),
             $this->guard(),
+            MatroskaHeaderKeeperFactory::create(),
         );
 
         $this->taskRunFile = new TaskRunFile(self::PATH);
@@ -244,7 +246,7 @@ final class MkvPropEditProcessorFlagsTest extends TestCase
         self::assertTrue($this->processor->addTrackStatistics($this->taskRunFile)->isFailure());
     }
 
-    // ignoreErrors
+    // a failed command
 
     public function testAFailingTrackStatisticsPassIsACommandFailureCarryingTheRunnersMessage(): void
     {
@@ -254,16 +256,6 @@ final class MkvPropEditProcessorFlagsTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertSame('Adding track statistics failed: boom', $result->getMessage());
-    }
-
-    public function testIgnoreErrorsLetsAFailingTrackStatisticsPassProceedToFinalize(): void
-    {
-        $this->execSucceeds = false;
-        $this->processor->setIsIgnoreErrors(true);
-        $this->fileInstaller->expects($this->once())->method('renameInPlace')
-            ->willReturn(Result::successWithObject(FileReplacement::make(self::PATH, self::PATH, null)));
-
-        self::assertTrue($this->processor->addTrackStatistics($this->taskRunFile)->isSuccess());
     }
 
     // the argument map does not outlive the file it was built for
@@ -491,18 +483,16 @@ final class MkvPropEditProcessorFlagsTest extends TestCase
     }
 
     /**
-     * Covers interrupted edits with each Ignore errors and finalization setting.
-     * @return iterable<string, array{bool, bool, bool, bool}>
+     * Covers interrupted edits with each finalization setting.
+     * @return iterable<string, array{bool, bool, bool}>
      */
     public static function interruptedOperations(): iterable
     {
         foreach ([false, true] as $statistics) {
             foreach ([false, true] as $timeout) {
-                foreach ([false, true] as $ignoreErrors) {
-                    foreach ([false, true] as $finalize) {
-                        yield 'statistics=' . (int) $statistics . ' timeout=' . (int) $timeout . ' ignore=' . (int) $ignoreErrors . ' finalize=' . (int) $finalize
-                            => [$statistics, $timeout, $ignoreErrors, $finalize];
-                    }
+                foreach ([false, true] as $finalize) {
+                    yield 'statistics=' . (int) $statistics . ' timeout=' . (int) $timeout . ' finalize=' . (int) $finalize
+                        => [$statistics, $timeout, $finalize];
                 }
             }
         }
@@ -510,11 +500,10 @@ final class MkvPropEditProcessorFlagsTest extends TestCase
 
     /** An interrupted edit fails before the version rename and clears spent arguments. */
     #[DataProvider('interruptedOperations')]
-    public function testInterruptedEditFailsBeforeTheVersionRename(bool $statistics, bool $timeout, bool $ignoreErrors, bool $finalize): void
+    public function testInterruptedEditFailsBeforeTheVersionRename(bool $statistics, bool $timeout, bool $finalize): void
     {
         $this->execTimesOut = $timeout;
         $this->execStops = !$timeout;
-        $this->processor->setIsIgnoreErrors($ignoreErrors);
         $this->processor->setFinalize($finalize);
         $this->processor->setContainerTitle('Title');
         $this->processor->setTrackTitle('42', 'English');

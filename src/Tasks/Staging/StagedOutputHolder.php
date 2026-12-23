@@ -15,6 +15,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -58,7 +59,12 @@ class StagedOutputHolder
 
         $outcome ??= ProcessOutcome::evaluated();
         if ($outcome->isEvaluated() && !$outcome->isStaged()) {
-            $staged = ProcessOutcome::staged(new StagedFile($held->tempPath, $held->finalPath, StagedFileRole::Replacement))
+            $staged = ProcessOutcome::staged(new StagedFile(
+                $held->tempPath,
+                $held->finalPath,
+                StagedFileRole::Replacement,
+                addedSubtitles: EmbeddedTrackFacts::of($taskRunFile)->added,
+            ))
                 ->withReport($outcome->report);
 
             return $outcome->reviewReason === null ? $staged : $staged->needingALook($outcome->reviewReason);

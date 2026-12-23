@@ -22,13 +22,19 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Files\DeleteReason;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Scanner\EdgeHashProcessor;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\History\MediaInfoHistory;
+use App\MediaInfo\History\MediaInfoSnapshot;
+use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks;
 use App\MediaProcessing\Subtitles\Checks\ExistingSubtitlesListed;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleFilter;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSelection;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\OwedTrackListingRepository;
 use App\MediaProcessing\Subtitles\Checks\SubtitleArrival;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckKind;
@@ -39,6 +45,10 @@ use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\MediaProcessing\Subtitles\Inventory\VideoChange;
 use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
+use App\Tasks\Batch\Results\MediaMutationFact;
+use App\Tasks\SubtitleChecks\TaskTrackCheckFollower;
+use App\Tasks\User\Convert\Remux;
+use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -68,6 +78,9 @@ final class EmbeddedTrackChecksTest extends TestCase
 
     /** List Subtitles with No Language. */
     private bool $noLanguage = true;
+
+    /** @var array<int, list<MediaInfoText>> The tracks MediaInfo read in each video a task made. */
+    private array $read = [];
 
     private string $tempDir = '';
     private ?MainDatabase $mainDatabase = null;
@@ -545,6 +558,66 @@ Hello
     }
 
     /** A video moved to another library or title folder gets another media item, and its tracks follow it there. */
+    /**
+     * A scan owed the listing of a video whose MediaInfo it had not read, and a task made a new file of
+     * the video before a later scan read it. The tracks that arrived with the video are listed from the
+     * new file, and the track the task added is not.
+     */
+    public function testAListingOwedFollowsTheVideoATaskMade(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->oweListing([$video]));
+        $rewritten = $this->replaceAtPath($video, 'video one with a blank forced track');
+        $this->read[$rewritten] = [self::text(2, 'en', 'Forced', null, '9001'), self::text(3, 'en', 'English', 300, '1001'), self::text(4, 'fr', 'French', 300, '1002')];
+
+        $this->follow(MediaMutationFact::contentReplaced($video, $rewritten), (new EmbeddedTrackFacts())->withAdded([0]));
+
+        self::assertSame([[$rewritten, 3, 'embedded', 'new', null], [$rewritten, 4, 'embedded', 'new', null]], $this->liveRows());
+        self::assertSame([], self::assertSucceeded($this->tracks()->takeOwedListings()), 'The listing is owed no more.');
+    }
+
+    /** Each part of a split holds the tracks that arrived with the video, so each is listed. */
+    public function testAListingOwedFollowsEachPartOfASplit(): void
+    {
+        $video = $this->video('Show - S01E01-E02.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->oweListing([$video]));
+        $parts = [$this->video('Show - S01E01.mkv', 'part one'), $this->video('Show - S01E02.mkv', 'part two')];
+        $this->softDelete($video, DeleteReason::RENAMED);
+        foreach ($parts as $part) {
+            $this->read[$part] = [self::text(2, 'en', 'English', 300, '1001')];
+        }
+
+        $this->follow(MediaMutationFact::splitIntoIndependent($video, $parts), task: SplitMultiEpisodeFile::class);
+
+        self::assertSame([[$parts[0], 2, 'embedded', 'new', null], [$parts[1], 2, 'embedded', 'new', null]], $this->liveRows());
+    }
+
+    /** A new file whose MediaInfo read failed stays owed, and the added track stays out of the later listing. */
+    public function testANewVideoThatWasNotReadStaysOwedWithTheTracksTheTaskAdded(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->oweListing([$video]));
+        $rewritten = $this->replaceAtPath($video, 'video one with an embedded file');
+
+        $this->follow(MediaMutationFact::contentReplaced($video, $rewritten), (new EmbeddedTrackFacts())->withSidecar(new EmbeddedSidecar('/Show.en.srt', 'en', null)));
+
+        self::assertSame([], $this->liveRows());
+        self::assertSame(2, self::assertSucceeded($this->tracks()->listOwed($rewritten, self::pilot())), 'The last of the three tracks is the file the task embedded.');
+    }
+
+    /** A renamed video takes the listing owed for it along. */
+    public function testAListingOwedFollowsARename(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->oweListing([$video]));
+        $renamed = $this->video('Show - S01E01 - Pilot.mkv', 'video one');
+        $this->softDelete($video, DeleteReason::RENAMED);
+
+        self::assertSucceeded($this->tracks()->videoMoved($video, $renamed));
+
+        self::assertSame([$renamed], array_keys(self::assertSucceeded($this->tracks()->takeOwedListings())));
+    }
+
     public function testAVideoMovedToAnotherTitleKeepsTheRowsOfItsTracks(): void
     {
         $video = $this->video('Show - S01E01.mkv', 'video one');
@@ -636,6 +709,21 @@ Hello
         self::assertSucceeded($this->tracks()->videoRewritten($video, $remuxed, VideoChange::KeptTiming, null, $tracks, new EmbeddedTrackFacts()));
 
         self::assertSame([[$remuxed, 2, 'embedded', 'new', null], [$remuxed, 3, 'embedded', 'new', 'checked']], $this->liveRows());
+    }
+
+    /** @param class-string $task */
+    private function follow(MediaMutationFact $fact, EmbeddedTrackFacts $facts = new EmbeddedTrackFacts(), string $task = Remux::class): void
+    {
+        $logger = self::createStub(LoggerInterface::class);
+        $history = self::createStub(MediaInfoHistory::class);
+        $history->method('find')->willReturn(Result::successWithNullableObject(null, MediaInfoSnapshot::class));
+        $mediaInfo = self::createStub(MediaInfoRepository::class);
+        $mediaInfo->method('findRecordByMediaFileId')->willReturnCallback(fn(int $id): Result => Result::successWithNullableObject(
+            isset($this->read[$id]) ? new MediaInfoRecord(textTracks: $this->read[$id]) : null,
+            MediaInfoRecord::class,
+        ));
+        (new TaskTrackCheckFollower($this->tracks(), $history, $mediaInfo, self::createStub(NewSubtitlesNotifier::class), new ResultHandler($logger)))
+            ->follow($task, [$fact], [(int) $fact->sourceMediaFileId => $facts]);
     }
 
     /** Stores the text tracks MediaInfo read in a video, as a scan stores them. */
@@ -758,7 +846,14 @@ Hello
 
     private function tracks(): EmbeddedTrackChecks
     {
-        return new EmbeddedTrackChecks($this->checks(), self::createStub(OwedTrackListingRepository::class));
+        return new EmbeddedTrackChecks($this->checks(), $this->owedListings());
+    }
+
+    private function owedListings(): OwedTrackListingRepository
+    {
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new OwedTrackListingRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new OwedWorkLedger($this->mainDatabase(), $logger, new SqliteRunnerFactory()));
     }
 
     private function checks(): SubtitleChecks

@@ -24,6 +24,7 @@ use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayoutReader;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\MatroskaCovers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 
 /**
  * Muxes a blank forced track and verifies the complete output before installation, and records
@@ -107,6 +108,7 @@ class BlankForcedSubtitleInserter
             $verified = true;
             // The blank track is made from no text, so it has none to compare with.
             $video->addWrittenSubtitleTracks(WrittenSubtitleTrack::added($plan, madeFromSource: false));
+            EmbeddedTrackFacts::of($video)->withAdded(array_column($plan->placements(), 'ordinal'))->recordOn($video);
 
             return Result::successWithString($outputPath);
         } finally {

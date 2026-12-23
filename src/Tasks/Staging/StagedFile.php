@@ -25,10 +25,13 @@ use App\Tasks\Batch\Results\OutputKind;
  * own keeps the original's edge hash in `sourceEdges` instead, because the row's own columns hold
  * only the original's size and modified time. `fromPath` is the file a {@see StagedFileRole::PartSidecar}
  * was cut from, which the install names so the original subtitle's New Subtitles row reaches
- * each part's subtitle.
+ * each part's subtitle. `addedSubtitles` holds the places of the subtitle tracks the task added to a
+ * replacement, as {@see \App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts::$added} counts
+ * them, so Accept keeps them out of New Subtitles.
  */
 final readonly class StagedFile
 {
+    /** @param list<int> $addedSubtitles */
     public function __construct(
         public string         $tempPath,
         public string         $finalPath,
@@ -42,6 +45,7 @@ final readonly class StagedFile
         public ?int           $sourceIdentity = null,
         public ?string        $fromPath = null,
         public ?string        $sourceEdges = null,
+        public array          $addedSubtitles = [],
     ) {}
 
     /** The edge hash of `$stamp` as an entry keeps it, in hex, or null when the stamp has none. */
@@ -82,25 +86,25 @@ final readonly class StagedFile
             return $this;
         }
 
-        return new self($this->tempPath, $this->finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $this->probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $edgesHex);
+        return new self($this->tempPath, $this->finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $this->probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $edgesHex, $this->addedSubtitles);
     }
 
     public function withProbe(?StagedOutputProbe $probe): self
     {
-        return new self($this->tempPath, $this->finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $this->sourceEdges);
+        return new self($this->tempPath, $this->finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $this->sourceEdges, $this->addedSubtitles);
     }
 
     public function withFinalPath(string $finalPath): self
     {
-        return new self($this->tempPath, $finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $this->probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $this->sourceEdges);
+        return new self($this->tempPath, $finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $this->probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $this->sourceEdges, $this->addedSubtitles);
     }
 
     public function withTempPath(string $tempPath): self
     {
-        return new self($tempPath, $this->finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $this->probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $this->sourceEdges);
+        return new self($tempPath, $this->finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $this->probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $this->sourceEdges, $this->addedSubtitles);
     }
 
-    /** @return array{temp_path: string, final_path: string, role: string, kind: string|null, start_seconds: float|null, length_seconds: float|null, probe: array<string, mixed>|null, source_size: int|null, source_mtime: int|null, source_identity: int|null, from_path: string|null, source_edges: string|null} */
+    /** @return array{temp_path: string, final_path: string, role: string, kind: string|null, start_seconds: float|null, length_seconds: float|null, probe: array<string, mixed>|null, source_size: int|null, source_mtime: int|null, source_identity: int|null, from_path: string|null, source_edges: string|null, added_subtitles?: list<int>} */
     public function toArray(): array
     {
         return [
@@ -116,7 +120,7 @@ final readonly class StagedFile
             'source_identity' => $this->sourceIdentity,
             'from_path'      => $this->fromPath,
             'source_edges'   => $this->sourceEdges,
-        ];
+        ] + ($this->addedSubtitles === [] ? [] : ['added_subtitles' => $this->addedSubtitles]);
     }
 
     /**
@@ -146,6 +150,7 @@ final readonly class StagedFile
             sourceIdentity: Cast::toIntOrNull($entry['source_identity'] ?? null),
             fromPath     : is_string($entry['from_path'] ?? null) && $entry['from_path'] !== '' ? $entry['from_path'] : null,
             sourceEdges  : is_string($entry['source_edges'] ?? null) && $entry['source_edges'] !== '' ? $entry['source_edges'] : null,
+            addedSubtitles: array_values(array_filter(is_array($entry['added_subtitles'] ?? null) ? $entry['added_subtitles'] : [], is_int(...))),
         );
     }
 }

@@ -39,11 +39,11 @@ final class BatchProgressBridgeCallbacksTest extends TestCase
     protected function setUp(): void
     {
         $this->outputLevel = ob_get_level();
-        $this->observed = ['progress' => [], 'events' => [], 'statuses' => [], 'batches' => [], 'counts' => [], 'seeded' => [], 'discovered' => [], 'stopCounts' => []];
+        $this->observed = ['progress' => [], 'events' => [], 'statuses' => [], 'batches' => [], 'counts' => [], 'seeded' => [], 'discovered' => [], 'stopCounts' => [], 'fileInWork' => []];
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
         $repo = self::createStub(TaskJobLifecycleRepository::class);
-        foreach (['updateProgress' => 'progress', 'updateDiscoveryCounts' => 'counts', 'seedJobFiles' => 'seeded', 'updateRunningCounts' => 'stopCounts'] as $method => $key) {
+        foreach (['updateProgress' => 'progress', 'updateDiscoveryCounts' => 'counts', 'seedJobFiles' => 'seeded', 'updateRunningCounts' => 'stopCounts', 'writeFileInWork' => 'fileInWork'] as $method => $key) {
             $repo->method($method)->willReturnCallback(function (...$args) use ($key): Result {
                 $this->observed[$key][] = $key === 'progress' ? array_slice($args, 0, 4) : $args;
                 return Result::successWithInt(1);
@@ -260,6 +260,22 @@ final class BatchProgressBridgeCallbacksTest extends TestCase
             [42, $this->payload(19, 'Processing file 2/10: b.mkv', '/m/b.mkv', ['current' => 2, 'total' => 10, 'current_media_file_id' => 102])],
             [42, $this->payload(19, 'Processing file 2/10: b.mkv', '/m/c.mkv', ['current_media_file_id' => 103])],
         ], $this->observed['events'], 'file-in-flight');
+    }
+
+    /** A long read names its file on the row as it starts, unless a progress write has named it already. */
+    public function testALongReadNamesItsFileOnTheRowAsItStarts(): void
+    {
+        $this->bridge->register(42, 'test-task', ['/m']);
+        $this->bridge->onFileProgress('/m/a.mkv', 1, 10);
+        $this->bridge->onItemStarted(101, '/m/a.mkv');
+        $this->bridge->onFileReadStarted();
+        self::assertSame([], $this->observed['fileInWork'], 'The first file was named by its own start.');
+
+        $this->bridge->onItemStarted(102, '/m/b.mkv');
+        $this->bridge->onFileReadStarted();
+        $this->bridge->onFileReadStarted();
+
+        self::assertSame([[42, 102]], $this->observed['fileInWork']);
     }
 
     /**

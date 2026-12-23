@@ -83,6 +83,9 @@ final class BatchProgressBridge implements BatchProgressListener
     /** The file the run is processing, or null before the first one starts. */
     private ?int $currentMediaFileId = null;
 
+    /** The file the run's row names, or null when it names none. */
+    private ?int $writtenMediaFileId = null;
+
     /** The path {@see onItemStarted()} named with the file in flight. */
     private string $currentMediaFilePath = '';
 
@@ -172,6 +175,7 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->listNotWritten = '';
         $this->lastProgressEmitAt = null;
         $this->currentMediaFileId = null;
+        $this->writtenMediaFileId = null;
         $this->currentMediaFilePath = '';
         $this->currentFileEnded = false;
         $this->lastProgressLine = '';
@@ -477,6 +481,17 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->lastProgressEmitAt = $now;
     }
 
+    public function onFileReadStarted(): void
+    {
+        if ($this->taskJobId < 1 || $this->currentMediaFileId === null || $this->currentMediaFileId === $this->writtenMediaFileId) {
+            return;
+        }
+        $written = $this->taskJobLifecycleRepository->writeFileInWork($this->taskJobId, $this->currentMediaFileId)->log($this->resultHandler, __METHOD__);
+        if ($written->isSuccess()) {
+            $this->writtenMediaFileId = $this->currentMediaFileId;
+        }
+    }
+
     /** The line while the run asks the connections about the title folder at `$titlePath`, with the step list. */
     public function onUpdateStarted(string $titlePath): void
     {
@@ -549,6 +564,7 @@ final class BatchProgressBridge implements BatchProgressListener
             resultCounts: $this->resultCounts,
         )->log($this->resultHandler, __METHOD__);
         if ($written->isSuccess()) {
+            $this->writtenMediaFileId = $inFlight;
             $this->releaseCountsHold();
         }
 

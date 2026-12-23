@@ -1201,6 +1201,30 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     }
 
     /**
+     * Names the file a running batch works on in the run's row, so a Cancel that ends the worker
+     * finds it there. It waits for the database's write lock no longer than a progress write does.
+     *
+     * @return Result<int>
+     */
+    public function writeFileInWork(int $jobId, int $mediaFileId): Result
+    {
+        $written = null;
+        $this->transactionRunner->runImmediateOnUnlessBusy('main', 'jobs', function () use ($jobId, $mediaFileId, &$written): bool {
+            $written = $this->sqliteStatementRunner->execute(
+                'UPDATE "jobs" SET current_media_file_id = :file WHERE id = :id AND finished_at IS NULL',
+                [':file' => [$mediaFileId, SQLITE3_INTEGER], ':id' => [$jobId, SQLITE3_INTEGER]],
+                'writeFileInWork',
+                LogCategory::forClass(self::class),
+            );
+
+            return $written->isSuccess();
+        }, 'writeFileInWork', SettingsRegistry::TASK_PROGRESS_WRITE_WAIT_MS);
+
+        return $written ?? Result::noOp('The file in work was not written, because another connection is writing the database, so the next progress write writes it.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Writes a running batch's tally so far to its job while the run has not finished, as a stop
      * that ends the worker does with the tally its last flush did not carry, so the job holds the
      * count the run reached when the canceled write after it makes the run's sentence.

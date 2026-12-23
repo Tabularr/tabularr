@@ -1255,6 +1255,106 @@ class FileTransfer
     }
 
     /**
+     * Gives a file that another program edited where it stands the pieces it held before, its size,
+     * and its modified time, for an edit that failed part way.
+     *
+     * What the edit added to the end is cut off first, which gives a full disk back the room the
+     * pieces need. Only a piece that changed is written, over the bytes that stand there, and one that
+     * cannot be written keeps no other from its place. Then the file is opened again and each piece
+     * read back, so a success means that the file holds them all. A file that holds them already is
+     * not opened for writing.
+     *
+     * Its value is how many bytes stay after the file's earlier end. A full disk that writes each change
+     * to a new place, as btrfs does, refuses to cut a file inside a block, so up to a block stays there.
+     *
+     * @param \Closure(): iterable<int, array{int, string|null}> $pieces Each piece in file order, as its
+     *        place and its bytes, null for one that is lost.
+     * @param int<0, max> $size
+     * @return Result<int>
+     */
+    public function putBackPieces(string $path, \Closure $pieces, int $size, int $modifiedAt): Result
+    {
+        $after = self::bytesAfterPieces($path, $pieces, $size);
+        if ($after !== 0) {
+            $failure = $this->writePieces($path, $pieces, $size);
+            $after = self::bytesAfterPieces($path, $pieces, $size);
+            if ($after === null) {
+                return self::notWritten($path, $failure ?? 'it does not read back as it was');
+            }
+        }
+        $this->setModifiedTime($path, $modifiedAt);
+
+        return Result::successWithInt($after, 'The file holds what it held before.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Writes each piece the file does not hold in its place, and says why one could not be written.
+     *
+     * @param \Closure(): iterable<int, array{int, string|null}> $pieces
+     * @param int<0, max> $size
+     */
+    private function writePieces(string $path, \Closure $pieces, int $size): ?string
+    {
+        error_clear_last();
+        $handle = @fopen(WindowsLongPath::forPhp($path), 'r+b');
+        if ($handle === false) {
+            return $this->lastErrorReason();
+        }
+        $failure = null;
+        if ((fstat($handle)['size'] ?? 0) > $size) {
+            @ftruncate($handle, $size);
+        }
+        foreach ($pieces() as [$offset, $bytes]) {
+            error_clear_last();
+            if ($bytes === null) {
+                $failure ??= 'what the file held could not be read again';
+                continue;
+            }
+            if (self::holdsAt($handle, $offset, $bytes)) {
+                continue;
+            }
+            if (@fseek($handle, $offset) !== 0 || $this->writeChunk($handle, $bytes) !== strlen($bytes)) {
+                $failure ??= $this->lastErrorReason();
+            }
+        }
+        error_clear_last();
+        if (!@fflush($handle) || !@fsync($handle)) {
+            $failure ??= $this->lastErrorReason();
+        }
+        fclose($handle);
+
+        return $failure;
+    }
+
+    /**
+     * How many bytes the file holds past `$size`, or null when it is shorter, does not open, or does not
+     * hold every piece in its place.
+     *
+     * @param \Closure(): iterable<int, array{int, string|null}> $pieces
+     */
+    private static function bytesAfterPieces(string $path, \Closure $pieces, int $size): ?int
+    {
+        $handle = @fopen(WindowsLongPath::forPhp($path), 'rb');
+        if ($handle === false) {
+            return null;
+        }
+        $after = (fstat($handle)['size'] ?? -1) - $size;
+        $held = $after >= 0;
+        foreach ($pieces() as [$offset, $bytes]) {
+            $held = $held && $bytes !== null && self::holdsAt($handle, $offset, $bytes);
+        }
+        fclose($handle);
+
+        return $held ? $after : null;
+    }
+
+    /** @param resource $handle */
+    private static function holdsAt($handle, int $offset, string $bytes): bool
+    {
+        return @fseek($handle, $offset) === 0 && @stream_get_contents($handle, strlen($bytes)) === $bytes;
+    }
+
+    /**
      * Makes an open file hold `$contents`, and returns why it could not. The length is set last,
      * so a shorter text takes no new room.
      *
