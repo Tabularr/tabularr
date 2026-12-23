@@ -8,6 +8,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — Every track of an album in one file is credited with its artists after a library scan.** An
+  album ripped to one file with a cue sheet holds all of its tracks, and a library scan gave the
+  performer, the composer, and the other credits in the file's tags to its first track alone. The next
+  scan that reads the file credits each of them.
+- **UI — An episode found in the search opens on its video.** An episode whose subtitle Tabularr
+  found before its video, such as one whose video was replaced by a better one, opened on the subtitle,
+  and an episode in two parts could open on part 2. An episode that has only a subtitle in the library
+  now reads as not in the library.
+- **UI — A subtitle alone no longer counts as an episode in a title's panel.** The panel of a
+  series counted an episode whose only file is a subtitle, while the panel of one of its files did not.
+- **Performance — The Extension filter lists its values about five times as fast on a large library.**
+  On a library of 690,000 files the list took 210 ms to read and now takes 44 ms. It offers the
+  extensions of the files in your library, and no longer one that only removed files had.
+- **Performance — The Media Table shows a new sort by an episode field of a media server about half a
+  second sooner.** In the Flat view, the first rows of such a sort, such as by the episode title in
+  Plex, waited until every episode of every media server had been read. On a library of 690,000 files with
+  four servers that took up to 0.6 seconds.
+- **Performance — A library scan looks up merged and moved titles without reading every title.** Each
+  title that lost all of its files cost a scan 10 ms on a library of 70,000 titles, and now costs a
+  tenth of a millisecond.
 - **Diagnostics — Monitor for Changes no longer writes a warning for each new folder on Arch Linux.**
   `inotifywait` 4.26, which Arch Linux ships, says each folder it starts to watch, and each one
   became a warning on the Events page, the folders a task works in included. They are now in the log

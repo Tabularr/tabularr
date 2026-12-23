@@ -155,6 +155,32 @@ final class PeopleCreditRouterTest extends TestCase
     }
 
     /**
+     * An album ripped to one file is linked to every track its cue sheet lists, and the file's tags
+     * are the credits of each of them, so every track is credited, as a rebuild of the credits does.
+     */
+    public function testAFileOfAWholeAlbumCreditsEachOfItsTracks(): void
+    {
+        $this->seedMusic(albumPerformer: 'M2M', performer: 'M2M', composer: 'Marion Raven');
+        $db = $this->libraryDb->getDb();
+        foreach ([60 => 2, 70 => 3] as $entryId => $position) {
+            $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$entryId}, 5, 1, {$entryId}, '{$this->now}', '{$this->now}')");
+            $db->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$entryId}, 1, 1, {$position}, '{$this->now}')");
+        }
+
+        self::assertSame(1, $this->router()->routeForFiles([10])->getValue(), 'One file was read.');
+        $credits = "SELECT group_concat(media_entry_id || ' ' || role_kind || ' ' || name, ', ') FROM (SELECT mep.media_entry_id, mep.role_kind, p.name FROM media_entry_people mep JOIN people p ON p.id = mep.person_id ORDER BY 1, 2)";
+        $each = '50 composer Marion Raven, 50 performer M2M, 60 composer Marion Raven, 60 performer M2M, 70 composer Marion Raven, 70 performer M2M';
+        self::assertSame($each, $this->scalar($credits));
+
+        self::assertSame(0, $this->router()->sweepAll()->getValue(), 'A file whose every track is credited is read no more.');
+
+        // A track that an earlier version left without credits gets them, and the others keep theirs.
+        $db->exec('DELETE FROM media_entry_people WHERE media_entry_id = 70');
+        self::assertSame(1, $this->router()->sweepAll()->getValue());
+        self::assertSame($each, $this->scalar($credits));
+    }
+
+    /**
      * The inline path normalizes the id list it is handed before it queries.
      *
      * `array_values(array_unique(array_filter(array_map('intval', $ids), fn => $id > 0)))`

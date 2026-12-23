@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 use App\MediaInfo\Parsing\MultiValueSplitter;
@@ -352,7 +353,8 @@ class PeopleCreditRouter
     }
 
     /**
-     * Live album files carrying people tags whose linked entry has no credits yet.
+     * Live album files carrying people tags that hold a track with no credits yet, each with those
+     * tracks in `entry_ids`, because a file of a whole album holds every track of it.
      *
      * It returns at most $limit rows, ordered by media_files.id and starting strictly after
      * $afterFileId, so {@see route()} keyset-paginates the whole-library sweep without
@@ -387,8 +389,10 @@ class PeopleCreditRouter
 
         $sql
             = 'SELECT mf.id AS file_id, mi.media_title_id AS title_id,
-                    (SELECT mei.media_entry_id FROM media_entry_items mei
-                      WHERE mei.media_item_id = mf.media_item_id LIMIT 1) AS entry_id,
+                    (SELECT json_group_array(u.media_entry_id) FROM (SELECT mei.media_entry_id FROM media_entry_items mei
+                      WHERE mei.media_item_id = mf.media_item_id
+                        AND NOT EXISTS (SELECT 1 FROM media_entry_people mep WHERE mep.media_entry_id = mei.media_entry_id)
+                      ORDER BY mei.position) u) AS entry_ids,
                     mm.album_performer, mm.musicbrainz_album_artist_id,
                     mm.performer, mm.composer, mm.conductor, mm.lyricist,
                     mm.arranger, mm.producer, mm.mixer, mm.remixer
@@ -400,11 +404,10 @@ class PeopleCreditRouter
                 AND mf.id > :after_file_id
                 AND mt.kind = :title_kind
                 AND (' . $peoplePresent . ')' . $idFilter . '
-                AND EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mf.media_item_id)
-                AND NOT EXISTS (
+                AND EXISTS (
                     SELECT 1 FROM media_entry_items mei
-                      JOIN media_entry_people mep ON mep.media_entry_id = mei.media_entry_id
                      WHERE mei.media_item_id = mf.media_item_id
+                       AND NOT EXISTS (SELECT 1 FROM media_entry_people mep WHERE mep.media_entry_id = mei.media_entry_id)
                 )
               ORDER BY mf.id
               LIMIT :batch_limit';
@@ -414,12 +417,25 @@ class PeopleCreditRouter
     }
 
     /**
+     * Credits each track of the file that has no credits yet, in one transaction.
+     *
      * @param array<string, mixed> $candidate
      * @return Result<int> 1 when any credit was written, otherwise 0.
      */
     private function routeFile(array $candidate, string $now): Result
     {
-        $outcome = $this->mediaWriteTransaction->run(fn(): Result => $this->writeFileCredits($candidate, $now));
+        $entryIds = array_map(RowCast::int(...), array_values(Json::decodeArrayOrEmpty(RowCast::string($candidate['entry_ids'] ?? null))));
+        $outcome = $this->mediaWriteTransaction->run(function () use ($candidate, $entryIds, $now): Result {
+            $written = Result::successWithInt(0);
+            foreach ($entryIds as $entryId) {
+                $written = $this->writeFileCredits(['entry_id' => $entryId] + $candidate, $now);
+                if ($written->isFailure()) {
+                    return $written;
+                }
+            }
+
+            return $written;
+        });
         return $outcome instanceof Result ? $outcome : Result::databaseFailure('transaction failed.');
     }
 
