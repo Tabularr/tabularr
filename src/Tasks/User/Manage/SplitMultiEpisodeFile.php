@@ -610,7 +610,12 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $exact = $exactPlan->getValue();
         } else {
             $this->logger->verbose('Calculating multi-episode split...');
-            $plan = $this->cutFinder->find($filePath, $durationSeconds, $episodeCount, $this->cutSearch($found->runtimes, $this->seriesEpisodeSeconds($taskRunFile, $season)), $options);
+            // A time limit or a Stop that ended the search ends the file, because nobody finished looking.
+            $searched = $this->cutFinder->find($filePath, $durationSeconds, $episodeCount, $this->cutSearch($found->runtimes, $this->seriesEpisodeSeconds($taskRunFile, $season)), $options);
+            if ($searched->isFailure()) {
+                return Result::commandFailure('Could not finish the search for a break between the episodes')->withCause($searched);
+            }
+            $plan = $searched->getValue();
             // A cut the task found is sent at the keyframe nearest it, which the finder reads only
             // for a file that is split, because a file left alone needs no keyframe. An exact cut is
             // sent where it was found, because its part starts there.
@@ -622,7 +627,11 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                 }
                 $exact = $exactPlan->getValue();
                 if ($exact === null || $exact->refusal !== null) {
-                    $plan = $this->cutFinder->keyframeCuts($filePath, $plan);
+                    $sent = $this->cutFinder->keyframeCuts($filePath, $plan);
+                    if ($sent->isFailure()) {
+                        return Result::commandFailure('Could not read the keyframes at the cuts')->withCause($sent);
+                    }
+                    $plan = $sent->getValue();
                 }
             }
             $cutTimes = $plan->sent ?? $plan->cuts;

@@ -15,6 +15,7 @@ use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Audio\RemoveAudioTracks;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
+use App\Tasks\User\Audio\SetUndeterminedAudioLanguages;
 use App\Tasks\User\Check\CheckFilesAgainstChecksums;
 use App\Tasks\User\Check\CheckSubtitleLanguages;
 use App\Tasks\User\Check\RecordFileChecksums;
@@ -266,6 +267,25 @@ final class BlockedReasonsTest extends TestCase
         self::assertTrue(BlockedReasons::contain(CheckSubtitleLanguages::class, 'The check could not judge the language of any subtitle'), 'A run of an earlier version keeps the words it stored.');
         self::assertTrue(BlockedReasons::contain(CheckSubtitleLanguages::class, 'The text matches its language tag in every subtitle the check could judge'));
         self::assertFalse(BlockedReasons::contain(CheckSubtitleLanguages::class, "Every subtitle's text matches its language tag"), 'The control: every subtitle judged and matching needed nothing.');
+    }
+
+    /**
+     * A file whose undetermined audio stays undetermined is one the task could not do its work on, as a
+     * subtitle whose language could not be told is, whichever of the reasons its tracks give.
+     */
+    public function testAnAudioTrackThatStaysUndeterminedIsNotAFileThatNeededNothing(): void
+    {
+        foreach ([
+            'The language Tabularr heard is not the one the library names',
+            'Tabularr cannot tell the language of the undetermined audio',
+            "A media manager names another language than the title's original language",
+            "Nothing confirms that the undetermined audio is in the title's original language",
+            'Left 3 undetermined audio tracks, for 2 different reasons',
+        ] as $reason) {
+            self::assertTrue(BlockedReasons::contain(SetUndeterminedAudioLanguages::class, $reason), $reason);
+            self::assertTrue(self::selected(SetUndeterminedAudioLanguages::class, $reason), 'In SQL: ' . $reason);
+        }
+        self::assertFalse(BlockedReasons::contain(SetUndeterminedAudioLanguages::class, 'No audio track is undetermined'), 'The control: a file whose tracks all name their language needed nothing.');
     }
 
     /** The engine's own reasons hold for every task, and for one the registry no longer has. */
