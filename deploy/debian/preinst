@@ -1,0 +1,35 @@
+#!/bin/sh
+#
+# Says that this package is about to replace the program, before dpkg changes any file.
+#
+# dpkg writes the new files while the old server still runs, and a run that starts in those seconds
+# loads half of each version and fails. So the old server starts no run while the file below is
+# there, and postinst removes the file once the new server has started. The server ends the wait by
+# itself when postinst never comes, as App\Core\Process\ProgramReplacement describes.
+#
+# Root writes the file directly in /run, which only root can write in, so no link the tabularr
+# account made is followed. It holds the time in seconds, and 0 in place of a process ID, because
+# apt runs dpkg once to unpack this package and again to set it up.
+
+set -e
+
+case "$1" in
+upgrade | install)
+    # Without a running server nothing starts a run, so there is nothing to tell.
+    if [ -d /run/systemd/system ] && systemctl is-active --quiet tabularr.service 2>/dev/null; then
+        # An update never fails because of this file, so nothing here stops the script.
+        {
+            echo "$(date +%s) 0" >/run/tabularr-replacing.new &&
+                chmod 0644 /run/tabularr-replacing.new &&
+                mv -f /run/tabularr-replacing.new /run/tabularr-replacing
+        } || true
+        # A run that started a moment ago gets the time to load its classes.
+        sleep 2
+    fi
+    ;;
+abort-upgrade)
+    rm -f /run/tabularr-replacing
+    ;;
+esac
+
+exit 0

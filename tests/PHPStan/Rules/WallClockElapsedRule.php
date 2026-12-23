@@ -56,6 +56,9 @@ final class WallClockElapsedRule implements Rule
         'Connections/Servarr/Updates/LidarrUpdateProcessor.php' => [
             'time() - SettingsRegistry::MEDIAMANAGER_ARTIST_FOLDER_TTL_DAYS * 86400' => 'Artist folder TTL cutoffs compare with persisted database timestamps.',
         ],
+        'Core/Database/DatabaseCompaction.php' => [
+            'time() - $touched' => 'The compacting process writes when it began and ended as its lock file\'s modification time, which other processes read.',
+        ],
         'Core/Database/Migration/MigrationCoordinator.php' => [
             'time() - $snapshot->updatedAt' => 'The migration runner writes updatedAt for other processes to read.',
         ],
@@ -71,6 +74,9 @@ final class WallClockElapsedRule implements Rule
         ],
         'Core/Files/OrphanedOutputTempSweeper.php' => [
             'time() - SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS' => 'Orphaned output files expire by modification times written by other processes.',
+        ],
+        'Core/Process/ProgramReplacement.php' => [
+            'time() - (int) $parts[1]' => 'A package\'s script writes the calendar moment at which it began to replace the program.',
         ],
         'Core/Logging/LiveLogSink.php' => [
             'time() - $touched' => 'Live log files and viewer watch markers are shared between processes.',

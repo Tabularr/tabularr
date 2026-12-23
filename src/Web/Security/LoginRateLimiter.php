@@ -8,6 +8,7 @@ use App\Auth\ApiCallSubject;
 use App\Auth\AuthAttemptKind;
 use App\Auth\LoginAttemptRepository;
 use App\Config\SettingsRegistry;
+use App\Core\Database\DatabaseCompaction;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -59,6 +60,7 @@ class LoginRateLimiter
         private readonly LoginAttemptRepository $loginAttemptRepository,
         private readonly ResultHandler          $resultHandler,
         private readonly LoggerInterface        $logger,
+        private readonly DatabaseCompaction     $compaction = new DatabaseCompaction(),
     ) {}
 
     /**
@@ -367,10 +369,14 @@ class LoginRateLimiter
      * it, so a token keeps one row however often and however long it calls. The row names no
      * address and no part of the token, and a valid token's audit trail stays
      * `api_tokens.last_used_at`, which names which token it was.
+     *
+     * While Optimize Databases compacts the database, nothing is recorded, because a read of the
+     * API would otherwise wait for the database and hold a web worker. The next good call after it
+     * records the same.
      */
     public function recordApiTokenSuccess(string $tokenBucket): void
     {
-        if ($tokenBucket === '') {
+        if ($tokenBucket === '' || $this->compaction->isUnderWay()) {
             return;
         }
         $this->loginAttemptRepository

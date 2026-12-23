@@ -103,10 +103,11 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
     /**
      * @param list<RemoteTagIdentity> $tags
      * @param list<RemoteTagItem> $items
-     * @return Result<array<string, array<array-key, bool>>>
+     * @param callable(array<array-key, array<array-key, bool>>): Result<mixed> $onAnswer
+     * @return Result<null>
      */
     #[Override]
-    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items, callable $onAnswer): Result
     {
         return Result::invalidArgumentFailure('The answer to the write confirms it, so nothing is read back.', LogLevel::Debug);
     }

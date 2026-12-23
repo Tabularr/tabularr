@@ -15,6 +15,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Process\DetachedProcess;
 use App\Core\Process\PhpCliCommand;
+use App\Core\Process\ProgramReplacement;
 use App\Core\Utils\ProcessUtils;
 
 /**
@@ -57,6 +58,10 @@ class EmbeddedTextExtractionLauncher
      */
     public function launch(EmbeddedTextKey $key, bool $background = false): Result
     {
+        $replacing = (new ProgramReplacement())->refusal();
+        if ($replacing !== null) {
+            return $replacing->withCategory(LogCategory::forClass(self::class));
+        }
         $scriptPath = $this->scriptPath();
         if (!is_file($scriptPath)) {
             return Result::fileNotFoundFailure('Extraction script not found: ' . LogText::path($scriptPath))->withCategory(LogCategory::forClass(self::class));

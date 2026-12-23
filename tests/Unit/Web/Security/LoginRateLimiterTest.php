@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Security;
 
 use App\Auth\LoginAttemptRepository;
 use App\Config\SettingsRegistry;
+use App\Core\Database\DatabaseCompaction;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -13,6 +14,7 @@ use App\Web\Security\LoginRateLimiter;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * The brute-force backstop's decision logic.
@@ -24,6 +26,8 @@ use PHPUnit\Framework\TestCase;
 #[AllowMockObjectsWithoutExpectations]
 final class LoginRateLimiterTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private LoginAttemptRepository&MockObject $repository;
 
     protected function setUp(): void
@@ -222,6 +226,24 @@ final class LoginRateLimiterTest extends TestCase
 
         $this->limiter()->recordApiTokenSuccess('token:abc');
         $this->limiter()->recordApiTokenSuccess('');
+    }
+
+    /** A read of the API while a database is compacted does not wait for the database, so nothing is written. */
+    public function testAGoodTokenWritesNothingWhileADatabaseIsCompacted(): void
+    {
+        $lock = $this->createTemporaryDirectory('limiter-compaction') . '/compaction.lock';
+        $holder = fopen($lock, 'c');
+        self::assertIsResource($holder);
+        self::assertTrue(flock($holder, LOCK_EX));
+        $this->repository->expects($this->never())->method(self::anything());
+
+        new LoginRateLimiter(
+            $this->repository,
+            self::createStub(ResultHandler::class),
+            self::createStub(LoggerInterface::class),
+            new DatabaseCompaction($lock),
+        )->recordApiTokenSuccess('token:abc');
+        fclose($holder);
     }
 
     public function testRetryAfterMatchesTheConfiguredLockout(): void

@@ -414,6 +414,49 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertSame([['n' => 0]], $this->rows('SELECT COUNT(*) AS n FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL'));
     }
 
+    /** A label that got no answer leaves its section's titles unread, and the labels that were answered are kept. */
+    public function testATitleIsReadOnlyWhenEveryLabelWasAnswered(): void
+    {
+        $this->plexWithUnreadTitles([[1, [100, 101]]]);
+        $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at) VALUES (4, 'bidirectional', 2, 'Teens', 'Teens', 2, '2026-01-01', '2026-01-01')");
+        $this->gateway->readBackHolds = ['rk-100' => true, 'rk-101' => false];
+        $this->gateway->unansweredTags = ['Teens'];
+        $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
+
+        self::assertSame(0, self::readCount($sender->readUnreadServers()));
+        self::assertSame([['n' => 2]], $this->rows('SELECT COUNT(*) AS n FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL'));
+        self::assertSame([['labels_json' => '["Kids"]'], ['labels_json' => '[]']], $this->rows('SELECT labels_json FROM mediaserver_titles WHERE connection_id = 2 ORDER BY media_title_id'));
+
+        $this->gateway->unansweredTags = [];
+        self::assertSame(2, self::readCount($sender->readUnreadServers()));
+        self::assertSame([['labels_json' => '["Kids","Teens"]'], ['labels_json' => '[]']], $this->rows('SELECT labels_json FROM mediaserver_titles WHERE connection_id = 2 ORDER BY media_title_id'));
+    }
+
+    /**
+     * A label a person puts on a title, or takes off one, while the read runs stays as the person
+     * left it, because the answer that arrives afterwards was given before the change.
+     */
+    public function testAChangeAPersonMakesDuringTheReadIsNotOverwritten(): void
+    {
+        $this->plexWithUnreadTitles([[1, [100, 101, 102]]]);
+        $this->exec("UPDATE mediaserver_titles SET labels_json = '[\"Kids\",\"Mine\"]' WHERE remote_id = 'rk-101'");
+        $this->gateway->readBackHolds = ['rk-100' => false, 'rk-101' => true, 'rk-102' => true];
+        $this->gateway->whileReading = function (): void {
+            $this->exec("UPDATE mediaserver_titles SET labels_json = '[\"Kids\"]' WHERE remote_id = 'rk-100'");
+            $this->exec("UPDATE mediaserver_titles SET labels_json = '[\"Mine\"]' WHERE remote_id = 'rk-101'");
+            $this->exec("UPDATE mediaserver_titles SET labels_json = '[\"Mine\"]' WHERE remote_id = 'rk-102'");
+        };
+        $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
+
+        self::assertSame(3, self::readCount($sender->readUnreadServers()));
+
+        self::assertSame(
+            [['labels_json' => '["Kids"]'], ['labels_json' => '["Mine"]'], ['labels_json' => '["Mine","Kids"]']],
+            $this->rows('SELECT labels_json FROM mediaserver_titles WHERE connection_id = 2 ORDER BY media_title_id'),
+            'the first two keep the change, and the third gets the answer beside another label the person added',
+        );
+    }
+
     /**
      * The first read stops between library sections when Sync Title Tags is stopped or reaches its
      * time limit, keeps the sections it read, and the next run reads the rest.

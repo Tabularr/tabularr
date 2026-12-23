@@ -26,6 +26,7 @@ use App\Connections\Servarr\Services\ServarrRootFolderRecorder;
 use App\Connections\Servarr\Services\ServarrSyncService;
 use App\Connections\Servarr\Sync\LidarrSyncAdapter;
 use App\Connections\Servarr\Sync\RadarrSyncAdapter;
+use App\Connections\Servarr\Sync\ServarrFilesOnDisk;
 use App\Connections\Servarr\Sync\ServarrFileSync;
 use App\Connections\Servarr\Sync\ServarrItemMapper;
 use App\Connections\Servarr\Sync\ServarrItemReconcile;
@@ -34,9 +35,12 @@ use App\Connections\Servarr\Sync\ServarrSyncWrites;
 use App\Connections\Servarr\Sync\ServarrTitleVerdicts;
 use App\Connections\Servarr\Sync\SonarrSyncAdapter;
 use App\Connections\Servarr\Updates\ServarrOwedPathSender;
+use App\Core\Files\DiskQuestions;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\AbsoluteEpisodeLinks;
@@ -88,7 +92,9 @@ final class ServarrSyncGraph
         ?HostPlatform $hostPlatform = null,
         ?ConnectionRunWatch $runWatch = null,
         ?ServarrRunTitleReads $runReads = null,
+        ?ServarrFilesOnDisk $filesOnDisk = null,
     ): ServarrSyncService {
+        $filesOnDisk ??= new ServarrFilesOnDisk(new UnreachableRootGuard($logger, new SystemMonotonicClock(), new DiskQuestions($logger)));
         $writes = new ServarrSyncWrites($logger, $servarrTagClient, $mediaManagerSatelliteRepository, $servarrTitleRepository, $mediaWriteTransaction, $resultHandler, $fetchFailures, $customFormatClient);
         $files = new ServarrFileSync($logger, $mediaManagerSatelliteRepository, $mediaWriteTransaction, $resultHandler, $fetchFailures, $exclusionPolicyFactory, $hostPlatform);
         $verdicts = new ServarrTitleVerdicts($mediaManagerSatelliteRepository, $servarrTitleRepository, $resultHandler, $titlesElsewhere);
@@ -110,9 +116,10 @@ final class ServarrSyncGraph
             $owedPaths,
             $owedReads,
             $verdicts,
+            $filesOnDisk,
             new SonarrSyncAdapter($logger, $servarrBulkClient, $servarrItemClient, $servarrFilesClient, $sonarrEpisodeClient, $mediaManagerSatelliteRepository, $mediaWriteTransaction, $resultHandler, $absoluteLinks, $filePlacer, $mapper, $items),
             new RadarrSyncAdapter($servarrBulkClient, $servarrItemClient, $servarrFilesClient, $mapper, $items),
-            new LidarrSyncAdapter($logger, $servarrContextProcessor, $servarrBulkClient, $servarrItemClient, $servarrTagClient, $lidarrAlbumClient, $lidarrTrackClient, $lidarrTrackFileClient, $servarrFilesClient, $servarrQualityProfileClient, $mediaManagerSatelliteRepository, $servarrTitleRepository, $mediaWriteTransaction, $resultHandler, $fetchFailures, $lidarrArtistResolver, $historyLookup, $owedReads, $writes, $files),
+            new LidarrSyncAdapter($logger, $servarrContextProcessor, $servarrBulkClient, $servarrItemClient, $servarrTagClient, $lidarrAlbumClient, $lidarrTrackClient, $lidarrTrackFileClient, $servarrFilesClient, $servarrQualityProfileClient, $mediaManagerSatelliteRepository, $servarrTitleRepository, $mediaWriteTransaction, $resultHandler, $fetchFailures, $lidarrArtistResolver, $historyLookup, $owedReads, $writes, $files, $filesOnDisk),
             $runWatch,
         );
     }
