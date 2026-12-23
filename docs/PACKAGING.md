@@ -1072,7 +1072,11 @@ columns of the rules, and the commands it introduces start two spaces further in
 
 When firewalld or ufw is running and turns that port away, it says other computers
 cannot reach the app yet and prints the commands that open the configured port, which
-`App\Core\Diagnostics\HostFirewall` reads from `firewall-cmd` or `ufw status verbose`. A wrong note
+`App\Core\Diagnostics\HostFirewall` reads from `firewall-cmd` or `ufw status verbose`. It says so of
+other computers only when no rule lets one in on any interface. A server often denies its own network
+and lets a VPN's computers in, so where a rule or another interface's zone may let someone in, the
+note names the networks that are turned away, as in "Computers of the network 192.168.1.0/24 cannot
+reach it", and says that computers of other networks may reach it. A wrong note
 costs more than a missing one, so the check says nothing about a firewall, zone, service, or ufw
 profile it cannot read, a firewalld zone bound to source addresses, an interface whose zone
 allows the port beside one whose zone does not. A printed command never lets in a computer that a
@@ -1152,7 +1156,7 @@ install, because after an upgrade the old server may still run.
   unless an administrator turned the service off, which the report names instead. An upgrade under
   such a policy leaves the earlier version's server running from the replaced files, so when the
   running server started before the runtime was unpacked the report says that the earlier version
-  still runs and gives the restart command, and a removal under it says that the server still runs
+  still runs, that the tasks it starts fail, and gives the restart command, and a removal under it says that the server still runs
   from the removed files and gives the stop command.
   The package depends on `init-system-helpers`, which brings `deb-systemd-invoke`, so the scripts
   keep no `systemctl` fallback.
@@ -1198,6 +1202,24 @@ install, because after an upgrade the old server may still run.
   package's changed desktop entry then makes the panel ask for the icon again. GNOME Shell
   rereads the theme by itself.
 
+### A last script that fails
+
+The new files are in place when `postinst`, `%post`, or `post_upgrade` runs. When a step of it fails,
+such as provisioning, the old server would run on with its own program file replaced: its pages open,
+and every run ends with "exec: php: not found" or stays at starting. So each script then runs
+`deploy/restart-after-failed-setup.sh`, before it ends with its error, which restarts a running
+service and waits up to 20 seconds for its answer. It says one of three things:
+
+| What came of the restart | What the package manager's output says |
+|---|---|
+| The new version answers | That the service was restarted and runs the new version |
+| The service does not answer | The last sentence `run-app.sh` wrote into the service's log, the command that shows the log, and the command that starts the service once the cause is fixed. What the server itself printed is left out, because it can quote a setting and a package manager's log can be open to every account |
+| The restart did not happen, as under a refusing `policy-rc.d` | That the earlier version still runs, why, and the command that restarts it |
+
+Each script has printed by then what failed and the command that finishes the setup. An upgrade whose
+script passes and whose restart is refused, as `systemctl` refuses it for a masked unit, ends with a
+closing report that says the same as the third row.
+
 ### While a package replaces the program
 
 A package manager writes the new files while the old server still runs, and a process that starts in
@@ -1216,9 +1238,12 @@ it ends:
 While it stands, `App\Core\Process\ProgramReplacement` keeps the old server from starting a run or a
 script of `bin/`. A run waits in the queue with the line "Waiting for the update of Tabularr to
 finish.", the background runner runs no duty, a trigger's call is [kept](API.md#calls-that-arrive-while-tabularr-can-take-none),
-and the new server starts all of it. On Arch a trigger's call is answered 404 and lost while pacman
-has removed the old files and not written the new ones, about two seconds, because the web server
-finds no `web/index.php` then. Runs at work go on, and so do pages, with the two scripts that
+and the new server starts all of it. pacman removes the old files about two seconds before it writes
+the new ones, and every page is answered 404 then, because the web server finds no `web/index.php`.
+A trigger's call is still kept, because the Caddyfile's `match` line hands it to the web worker, which
+is in memory, without a look for the file, and because each worker loads the classes it takes at its
+start, `App\Web\Api\HeldCalls\HeldCallClasses`. With worker mode off there is no such worker, and a
+call of those seconds is lost. Runs at work go on, and so do pages, with the two scripts that
 ask the disk for a page, `disk-answer.php` and `trash-survey.php`.
 
 Nothing holds the queue for good. The file is about no server that started after it was written,
@@ -1231,8 +1256,13 @@ root's, so the service account can neither write the file nor put a link in its 
 An update from a version before this one passes as it did, because the server that runs during an
 update is the old one. The Windows installer stops the server before it copies a file, the Mac app's
 server runs from a copy of its own, which an update leaves in place, and a new container brings its
-own program, so none of the three needs the file. `brew upgrade` deletes the old version's folder
-under the running server, and `run-app.sh` stops that server once it sees the link moved.
+own program, so none of the three needs the file.
+
+`brew upgrade` writes no such file. It points its link at the new version's folder and deletes the old
+one under the running server, and `run-app.sh` stops that server once it sees the link moved, which it
+looks for twice a second. So that script hands the server the link and the folder it named, in
+`TABULARR_PROGRAM_LINK` and `TABULARR_PROGRAM_FOLDER`, and `ProgramReplacement` starts no run once the
+two differ. What waits starts on the new server.
 
 ### Going back to an older package
 

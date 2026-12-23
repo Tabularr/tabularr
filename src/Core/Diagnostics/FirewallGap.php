@@ -19,9 +19,13 @@ final readonly class FirewallGap
      *                               as "firewalld's public zone does not allow port 7676".
      * @param list<string> $commands The commands that open the port, in the order they run, or
      *                               none when only overriding a rule would open it.
+     * @param list<string> $networks The networks whose computers are turned away, such as
+     *                               `192.168.1.0/24`, where the firewall lets some other computer
+     *                               in, or none when it turns every computer away.
      */
     public function __construct(
         public string $reason,
         public array $commands,
+        public array $networks = [],
     ) {}
 }

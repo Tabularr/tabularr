@@ -908,11 +908,12 @@ compaction that ran out of room gives back all it took.
 | The check that starts a background runner | Starts none, although the lease reads as stale |
 | The queue | Claims no run. The Tasks page names Optimize Databases as what each run waits for |
 | A task worker, a notification sender, and every script of `bin/` | Waits in `SqliteBusyRetry` for as long as the compaction lasts, and its tries are not used up |
-| A launch a person makes on a page | Waits during the first `WEB_COMPACTION_WAIT_SECONDS` of the compaction, 10, and is told after them to try again in a few minutes, because a small machine has two web workers and each request that waited longer would hold one |
+| A change a person saves or a launch they make on a page | Waits during the first `WEB_COMPACTION_WAIT_SECONDS` of the compaction, 10, and is answered 503 after them with the sentence that nothing was saved or started and to try again in a few minutes, because a small machine has two web workers and each request that waited longer would hold one. The kernel asks `SaveDuringCompactionGate` before it routes the request, so nothing of it was done, and the page keeps what was typed |
 | A webhook under `/hooks/triggers/` | Is kept in `runtime/held-calls`, answered 200, and taken up by `HeldCallsDuty` afterwards, see [API.md](API.md#calls-that-arrive-while-tabularr-can-take-none) |
 | A change through `/api/v1` | Waits during the same 10 seconds and is answered 503 with `Retry-After` after them |
 | A read through `/api/v1` | Goes on, and leaves no mark of when its token was last used |
-| Any other request of a page that writes | Waits the busy timeout, as for any other writer, and then fails |
+| A request of a page that is not a read and saves nothing, such as the preview in a dialog, the test of a connection, or Restart | Goes on. `SaveDuringCompactionGate::SAVES_NOTHING` names its route, and any route it does not name counts as a save |
+| A read of a page that also writes, such as one that remembers the page size | Waits the busy timeout, as for any other writer, and then fails |
 
 ## Invariants
 

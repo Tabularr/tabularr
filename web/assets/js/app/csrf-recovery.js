@@ -12,6 +12,9 @@
  * `issueRequest` HTMX hands to `htmx:confirm`. A second refusal, a cross-site refusal and a
  * token the server will not hand back reach the caller as they arrived, and the message in
  * them is the error the user sees.
+ *
+ * The module also shows the server's sentence for an HTMX save it refused while Optimize Databases
+ * compacts a database, see {@link installCompactionRefusal}.
  */
 
 import {applyCsrfToken, csrfHeaders, sentCsrfToken, withCsrfToken} from "app/csrf";
@@ -254,5 +257,26 @@ export function installHtmxCsrfRecovery() {
                 event.stopImmediatePropagation();
             }
         }, true);
+    });
+}
+
+/** The header of a save the server refused during a compaction, `SaveDuringCompactionGate::HEADER`. */
+const NOT_SAVED_HEADER = "X-Tabularr-Not-Saved";
+
+/**
+ * Says why an HTMX save was not made while Optimize Databases compacts a database.
+ *
+ * The server answers such a save with a 503 before any of it was done. HTMX swaps no error answer
+ * in, so the page keeps what the person typed, and says nothing by itself. A `fetch()` gets the
+ * sentence as the `error` of its JSON, which its caller shows as it shows any other failure.
+ */
+export function installCompactionRefusal() {
+    document.addEventListener("htmx:responseError", (event) => {
+        const xhr = /** @type {any} */ (event).detail?.xhr;
+        if (xhr?.status !== 503 || !xhr.getResponseHeader?.(NOT_SAVED_HEADER)) {
+            return;
+        }
+        const answer = new DOMParser().parseFromString(String(xhr.responseText || ""), "text/html");
+        toast.error(String(answer.body.textContent || "").trim());
     });
 }

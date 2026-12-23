@@ -68,6 +68,21 @@ final class InstallReportLayoutTest extends TestCase
         );
     }
 
+    /** A rule that turns one network away leaves other computers in, so the sentence says which it means. */
+    public function testTheSentenceNamesTheNetworksThatAreTurnedAway(): void
+    {
+        $said = static fn(FirewallGap $gap): string => implode(' ', array_map(trim(...), array_slice(InstallReportLayout::firewallNote($gap), 1)));
+
+        self::assertSame(
+            'Computers of the network 192.168.1.0/24 cannot reach it, because the ufw rule "7676/tcp DENY IN 192.168.1.0/24" turns them away from port 7676. Change or remove that rule to let them in. Computers of other networks may reach it.',
+            $said(new FirewallGap('the ufw rule "7676/tcp DENY IN 192.168.1.0/24" turns them away from port 7676', [], ['192.168.1.0/24'])),
+        );
+        self::assertSame(
+            'Computers of the networks 192.168.1.0/24 and 10.0.0.0/8 cannot reach it yet, because ufw does not let them in on port 7676. Computers of other networks may reach it. This command opens that port:  sudo ufw allow 7676/tcp',
+            $said(new FirewallGap('ufw does not let them in on port 7676', ['sudo ufw allow 7676/tcp'], ['192.168.1.0/24', '10.0.0.0/8'])),
+        );
+    }
+
     /** The rows a sentence belongs to and the rows' own column are one column. */
     public function testARowStartsInTheColumnOfTheSentencesThatBelongToTheRows(): void
     {

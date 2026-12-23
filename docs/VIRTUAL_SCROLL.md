@@ -391,8 +391,13 @@ blocks of 74,000 folders, so from the first block that starts at row 20,000 or l
 is kept with where its rows end, and each later block seeks the index at the last of those before it
 and walks on from there. While a task run writes, each write would leave those folders unread, so
 none are kept then, and the block reads the folders of the kept Folder view that CACHING.md "Kept
-Folder views" describes, or walks to them. The order of the folders, the counts, and the paging are
-the same either way.
+Folder views" describes, or walks to them. The first such block after a scan or any other change of a
+file finds the kept places out of date. It then reads its folders from the kept Folder view too when
+that view gave its count, and `FolderStructureKeeper::fillAfterAnswer()` leaves the walk that stores the
+places in `MediaQueryState::$afterAnswer`, which runs once the answer is sent, so the next block finds
+them. Natural sorting orders the folders by another rule than the kept Folder view, so its first block
+walks them before it answers. The order of the folders, the counts, and the paging are the same either
+way.
 
 Collapse All asks `GET /ui/media/folders` for every folder of the view, one `[path, file count]`
 pair per folder in the order of the pages. `FolderInterleavedPaginator::outline()` reads them

@@ -29,8 +29,9 @@ use App\Library\Files\DeleteReason;
  * new one until that server is read again. Until then the last read of the server says nothing of
  * these files, so an Episode Matching card shows no count for it and {@see \App\Library\EpisodeGuard\EpisodeGuard}
  * marks nothing on it. The timed reads of {@see OwedWorkLedger::MEDIA_SERVER_READ} are the ones that
- * count: a row that waits on the server's own library scan, or whose last read got no answer, holds
- * nothing back, because nothing says when that server lists the file.
+ * count: a row that waits on the server's own library scan holds nothing back, because nothing says
+ * when that server lists the file. A row whose last read got no answer is told apart by
+ * {@see unanswered()}, because that server's last read still names the file as it was before.
  */
 class RenamedFileReads
 {
@@ -54,20 +55,45 @@ class RenamedFileReads
      */
     public function awaited(array $titleIds): Result
     {
+        return $this->timedReads($titleIds, false);
+    }
+
+    /**
+     * The servers that gave no answer when Tabularr last read them for a renamed file of each of these
+     * series: when Tabularr tries the first of the files again, when the last of them was renamed, and
+     * whether Tabularr made the change itself.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<array{titleId: int, connectionId: int, appChange: bool, dueAt: string, since: string}>>
+     */
+    public function unanswered(array $titleIds): Result
+    {
+        return $this->timedReads($titleIds, true);
+    }
+
+    /**
+     * The timed reads owed of renamed files of these series, of the servers that did not answer the
+     * last one with `$unanswered` true, and of every other server with it false.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<array{titleId: int, connectionId: int, appChange: bool, dueAt: string, since: string}>>
+     */
+    private function timedReads(array $titleIds, bool $unanswered): Result
+    {
         if ($titleIds === []) {
             return Result::successWithArray([], 'No series asked about.', LogLevel::Debug);
         }
         $in = SqlBoundList::in('mi.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: madeByARename() and the in-use predicate are literal SQL over literal aliases, and the series are a bound list */
+            /* sql-identifier: madeByARename(), the in-use predicate, and MIN or MAX are literal SQL over literal aliases, and the series are a bound list */
             "SELECT mi.media_title_id, CAST(p.source AS INTEGER) AS connection_id, json_extract(p.detail, '$.app_change') AS app_change,
-                    MIN(p.due_at) AS due_at, MIN(mf.created_at) AS since
+                    MIN(p.due_at) AS due_at, " . ($unanswered ? 'MAX' : 'MIN') . "(mf.created_at) AS since
                FROM media_items mi
               CROSS JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
               CROSS JOIN scan_owed_work_items p ON p.reason = :reason AND p.subject_id = mf.id
               WHERE " . $in->sql . "
                 AND json_extract(p.detail, '$.remote_library_id') IS NULL AND p.attempts < :most
-                AND COALESCE(json_extract(p.detail, '$.unanswered'), 0) = 0
+                AND COALESCE(json_extract(p.detail, '$.unanswered'), 0) = :unanswered
                 AND " . ConnectionInUseSql::predicate('CAST(p.source AS INTEGER)') . "
                 AND p.written_at <= datetime(mf.created_at, '+1 day')
                 AND NOT EXISTS (SELECT 1 FROM mediaserver_files f WHERE f.media_file_id = mf.id AND f.connection_id = CAST(p.source AS INTEGER))
@@ -75,6 +101,7 @@ class RenamedFileReads
               GROUP BY mi.media_title_id, p.source, app_change',
             $in->bindings + self::renameBindings() + [
                 ':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
+                ':unanswered' => [$unanswered ? 1 : 0, SQLITE3_INTEGER],
                 ':most'   => [count(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS), SQLITE3_INTEGER],
             ],
             'media servers to read again for renamed files',

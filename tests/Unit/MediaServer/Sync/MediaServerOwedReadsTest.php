@@ -283,21 +283,25 @@ final class MediaServerOwedReadsTest extends TestCase
         $this->makeEveryRowDue();
         $service->settle($service->due(), []);
         self::assertSame([], $this->updatingOn(), 'Plex did not answer.');
-        self::assertCount(1, $this->published, 'An open card goes back to its count.');
+        self::assertSame([1], $this->silentOn(), 'Its last read knew the old name.');
+        self::assertCount(1, $this->published, 'An open card is drawn again.');
         $this->makeEveryRowDue();
         $service->settle($service->due(), self::READ);
         self::assertSame([1], $this->updatingOn(), 'Plex answers again and does not list the file yet.');
+        self::assertSame([], $this->silentOn(), 'Plex answered.');
 
         $this->scanRequests = ScanRequests::Off;
         $this->watchStatus = FolderWatchStatus::No;
         self::assertSame([], $this->updatingOn(), 'Nothing reads a change on this server.');
+        self::assertSame([], $this->silentOn());
     }
 
     /**
      * A server that is off when the reads of 1, 5, and 15 minutes run, from the first of them or from a
      * later one, leaves no cell at Updating: the first read it does not answer ends it, the reads that
      * follow while it stays off bring it back at none of their times, and each tells the open pages to
-     * draw the card again. The files wait for the server without holding back its count.
+     * draw the card again. From the first of them on the cell says Not read yet, because the count of
+     * the server's last read knew the old file name.
      */
     #[DataProvider('readsBeforeTheServerIsOff')]
     public function testACellStopsSayingUpdatingWhenItsServerIsOff(int $answered): void
@@ -310,15 +314,21 @@ final class MediaServerOwedReadsTest extends TestCase
         $says = [];
         foreach (array_keys(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS) as $read) {
             self::assertCount($read, $this->published);
-            $says[] = $this->updatingOn() === [1] ? 'Updating' : 'its count';
+            $says[] = $this->saysNow();
             $this->makeEveryRowDue();
             $service->settle($service->due(), $read < $answered ? self::READ : []);
         }
-        $says[] = $this->updatingOn() === [1] ? 'Updating' : 'its count';
+        $says[] = $this->saysNow();
 
-        self::assertSame([...array_fill(0, $answered + 1, 'Updating'), ...array_fill(0, 3 - $answered, 'its count')], $says, 'Before each of the three reads, and after the last.');
+        self::assertSame([...array_fill(0, $answered + 1, 'Updating'), ...array_fill(0, 3 - $answered, 'Not read yet')], $says, 'Before each of the three reads, and after the last.');
         self::assertCount(3, $this->published, 'Each read tells the open pages once.');
         self::assertSame([[1, 'New.mkv']], $this->pendingRows(), 'The server is asked again once it is back.');
+
+        $file = $this->fileId('New.mkv');
+        self::assertTrue($this->connection->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES ({$file}, 1, 'plex', '7', 'f1', '2026-12-23 00:00:00', '2026-12-23 00:00:00')"), $this->connection->lastErrorMsg());
+        $this->makeEveryRowDue();
+        $service->settle($service->due(), self::READ);
+        self::assertSame('its count', $this->saysNow(), 'The first read the server answers brings the count back.');
     }
 
     /** @return iterable<string, array{int}> How many of the three timed reads the server answered before it was turned off. */
@@ -3038,6 +3048,30 @@ final class MediaServerOwedReadsTest extends TestCase
         return $this->fileId($to);
     }
 
+    /** What the cell of the first connection says of title 10 after a rename. */
+    private function saysNow(): string
+    {
+        return $this->updatingOn() === [1] ? 'Updating' : ($this->silentOn() === [1] ? 'Not read yet' : 'its count');
+    }
+
+    /**
+     * The connections that gave no answer for the renamed files of title 10, each asked again later.
+     *
+     * @return list<int>
+     */
+    private function silentOn(): array
+    {
+        $silent = $this->renamedSeriesReads()->unanswered([10])[10] ?? [];
+        foreach ($silent as $read) {
+            self::assertGreaterThan(time() - 5, $read['at'], 'Tabularr tries again.');
+            self::assertLessThanOrEqual(time(), $read['renamed']);
+        }
+        $ids = array_keys($silent);
+        sort($ids);
+
+        return $ids;
+    }
+
     /**
      * The connections that are read again for the renamed files of title 10.
      *
@@ -3045,16 +3079,21 @@ final class MediaServerOwedReadsTest extends TestCase
      */
     private function updatingOn(): array
     {
+        $ids = array_keys($this->renamedSeriesReads()->nextReads([10])[10] ?? []);
+        sort($ids);
+
+        return $ids;
+    }
+
+    private function renamedSeriesReads(): \App\MediaServer\Sync\RenamedSeriesReads
+    {
         $logger = $this->testLogger ?? self::createStub(LoggerInterface::class);
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->connection);
         $this->service();
         self::assertNotNull($this->readable);
-        $reads = new \App\MediaServer\Sync\RenamedSeriesReads($this->renamedReads($main, $logger), $this->readable, new ResultHandler($logger));
-        $ids = array_keys($reads->nextReads([10])[10] ?? []);
-        sort($ids);
 
-        return $ids;
+        return new \App\MediaServer\Sync\RenamedSeriesReads($this->renamedReads($main, $logger), $this->readable, new ResultHandler($logger));
     }
 
     /** A media-server sync whose only use here is the library marks of `$libraryMarks`. */

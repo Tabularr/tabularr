@@ -234,6 +234,45 @@ final class TabularrsOwnWorkListsNothingTest extends TestCase
         return ['checked on the restored video' => ['first', 'checked'], 'checked on the video it replaced' => ['second', 'waiting'], 'never checked' => ['none', 'waiting']];
     }
 
+    /**
+     * A subtitle file that stays beside the restored video under its own name is held to the same
+     * rule: it is checked where a check stands with that video, and waits otherwise. An ignored one
+     * stays ignored, the restore saves no check, and the later version finds its check again. A
+     * restore that only writes track properties back into the same file leaves the subtitle as it is.
+     */
+    #[DataProvider('versionsOfAVideo')]
+    public function testASubtitleThatStaysBesideARestoredVideoIsCheckedOnlyWhereItsCheckStands(string $checkedOn, string $expected): void
+    {
+        $video = $this->file(true);
+        $made = $this->file(true, sameItem: true);
+        $this->appDb()->exec("UPDATE media_files SET deleted_at = '" . self::CAME . "', deleted_reason = 'processed' WHERE id = {$made}");
+        $subtitle = $this->file(false, sameItem: true);
+        $ignored = $this->file(false, sameItem: true);
+        foreach ([$subtitle, $ignored] as $held) {
+            $this->hold($held, false, 'waiting');
+        }
+        $this->act($ignored, 'ignored');
+        if ($checkedOn === 'first') {
+            $this->act($subtitle, 'checked');
+        }
+        $this->replace($video, $made, 'processed');
+        $this->follow('Remux', [MediaMutationFact::contentReplaced($video, $made)]);
+        if ($checkedOn === 'second') {
+            $this->act($subtitle, 'checked');
+        }
+        $checks = $this->checks();
+
+        $this->restore($video, $made, sameVideo: true);
+        self::assertSame([$subtitle => $checkedOn === 'none' ? 'waiting' : 'checked', $ignored => 'ignored'], $this->rows(), 'Only track properties were written back.');
+
+        $this->restore($video, $made);
+        self::assertSame([$subtitle => $expected, $ignored => 'ignored'], $this->rows());
+        self::assertSame($checks, $this->checks(), 'A restore saves no check, because nobody made one.');
+
+        $this->restore($made, $video);
+        self::assertSame([$subtitle => $checkedOn === 'none' ? 'waiting' : 'checked', $ignored => 'ignored'], $this->rows(), 'The later version finds its check again.');
+    }
+
     /** What a person does on the page to the row of this file. */
     private function act(int $file, ?string $state): void
     {
@@ -261,8 +300,9 @@ final class TabularrsOwnWorkListsNothingTest extends TestCase
      * Finishes a restore of `$version`, which took the place of `$superseded`.
      *
      * @param list<int> $sidecars
+     * @param bool $sameVideo Whether only track properties were written back into the file.
      */
-    private function restore(int $version, ?int $superseded, array $sidecars = []): void
+    private function restore(int $version, ?int $superseded, array $sidecars = [], bool $sameVideo = false): void
     {
         $superseded === null ? $this->live($version) : $this->replace($superseded, $version, 'superseded');
         $restored = $this->service(MediaFileRepository::class)->findFileById($version)->getValue();
@@ -276,7 +316,7 @@ final class TabularrsOwnWorkListsNothingTest extends TestCase
             $this->appDb()->exec('UPDATE mediainfo_general_tracks SET source_mtime = 1, source_size = ' . strlen($this->bytesOf($version)) . " WHERE media_file_id = {$version}");
         }
 
-        $this->service(FileRestoreService::class)->finishRestore($restored, $superseded, $sidecars, queueCompletion: false);
+        $this->service(FileRestoreService::class)->finishRestore($restored, $superseded, $sidecars, queueCompletion: false, sameVideo: $sameVideo);
     }
 
     /** @return list<string> Every check, by its subtitle's content and its video. */

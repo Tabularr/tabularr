@@ -59,7 +59,10 @@ use App\Web\Models\MediaQueryState;
  * there. Writing down every folder took longer than half the walk itself. With Natural sorting no
  * bound finds a folder in the index, so that structure is kept whole, as a filtered one is. While a task run writes, each of its writes
  * would leave the structure unread, so it is not filled then, and such a block reads its folders as
- * {@see KeptFolderViews} keeps them across the run's writes, or walks them.
+ * {@see KeptFolderViews} keeps them across the run's writes, or walks them. A block that finds the
+ * structure not filled, because a scan just ended or a file changed, reads its folders from there too
+ * when that view is kept, and {@see fillAfterAnswer()} fills the structure once the block is sent, so
+ * nobody waits for the walk.
  *
  * At most {@see self::KEPT} structures are kept, and the one read longest ago makes room.
  *
@@ -110,15 +113,16 @@ class FolderStructureKeeper
      * while a task run writes, or because a write landed while it was read on, or another worker held
      * it past the lock's limit, and the caller reads it itself.
      *
-     * `$structure` builds the statement, starting after the folder it is given, or at the first.
+     * `$structure` builds the statement, starting after the folder it is given, or at the first. With
+     * `$fill` false a window the kept folders do not reach is null as well, so nothing is walked.
      *
      * @param \Closure(?string): BuiltQuery $structure
      * @return Result<list<array{pos: int, label: string, count: int, spellings: int}>>|null
      */
-    public function window(MediaQueryState $state, \Closure $structure, int $offset, int $end): ?Result
+    public function window(MediaQueryState $state, \Closure $structure, int $offset, int $end, bool $fill = true): ?Result
     {
         $unfiltered = $state->isPersistable();
-        if ($state->view !== 'folder' || ($unfiltered && $offset < self::UNFILTERED_FROM_ROW)) {
+        if (!self::keeps($state, $offset)) {
             return null;
         }
         $first = $structure(null);
@@ -127,7 +131,7 @@ class FolderStructureKeeper
         $kept = $this->held($key);
         $filled = 0;
         if ($kept === null || (!$kept['complete'] && $kept['ends'] < $end)) {
-            if ($unfiltered && $this->writers->anyRunning()) {
+            if (!$fill || ($unfiltered && $this->writers->anyRunning())) {
                 return null;
             }
             $read = $this->sharedQuerySets->alone(
@@ -150,6 +154,32 @@ class FolderStructureKeeper
         ), LogCategory::forClass(self::class));
 
         return self::isSparse($state) ? $this->walkedWindow($kept, $structure, $offset, $end) : $this->windowOf($kept['id'], $offset, $end);
+    }
+
+    /** Whether the folders of a block that starts at `$offset` are kept: every block of a filtered Folder view, and one far down a view with no filter. */
+    private static function keeps(MediaQueryState $state, int $offset): bool
+    {
+        return $state->view === 'folder' && (!$state->isPersistable() || $offset >= self::UNFILTERED_FROM_ROW);
+    }
+
+    /**
+     * The work that fills the kept structure up to `$end`, for a block that read its folders elsewhere
+     * because the structure did not reach it, or null for a block whose folders are never kept or while
+     * a task run writes. The caller leaves it in {@see MediaQueryState::$afterAnswer}. A worker that
+     * finds another one filling it waits for that one and walks nothing.
+     *
+     * @param \Closure(?string): BuiltQuery $structure
+     * @return (\Closure(): void)|null
+     */
+    public function fillAfterAnswer(MediaQueryState $state, \Closure $structure, int $offset, int $end): ?\Closure
+    {
+        if (!self::keeps($state, $offset) || ($state->isPersistable() && $this->writers->anyRunning())) {
+            return null;
+        }
+
+        return function () use ($state, $structure, $offset, $end): void {
+            $this->window($state, $structure, $offset, $end)?->log($this->resultHandler, __METHOD__);
+        };
     }
 
     /** Whether the kept structure of the view holds one folder in {@see UNFILTERED_STEP} rather than each. */

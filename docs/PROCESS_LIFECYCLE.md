@@ -535,22 +535,35 @@ the requests in flight, the one that asked for the restart included. It escalate
 #### An open browser tab and the stop budget
 
 A page open on the app holds a Mercure subscription, which never ends on its own, so Caddy's
-graceful shutdown would wait for it until the SIGKILL. The rendered Caddyfile therefore sets
-a global `grace_period` of `SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS`, 5 s.
-FrankenPHP first lets the PHP requests in flight finish, then Caddy closes its listeners,
-starts the grace period, and ends the connections still open. The browser's EventSource
-reconnects to the next server.
+graceful shutdown would wait for it. The rendered Caddyfile therefore gives the hub a
+`drain_timeout` of `SettingsRegistry::LIVE_UPDATES_DRAIN_MILLISECONDS`, 200 ms: when the server
+stops, the hub ends each subscription at a moment of its own within that time, and the browser's
+EventSource reconnects to the next server. A reload of the Caddyfile drains none.
+
+A download or a video that is being sent gets longer. FrankenPHP first lets the PHP requests in
+flight finish, then Caddy closes its listeners, waits up to the global `grace_period` of
+`SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS`, 5 s, and ends the connections still open. It then
+writes two lines at error level about the grace period, which say that a connection was cut.
+
+| `systemctl stop` on a Debian 13 guest, FrankenPHP 1.14.2 with Mercure 1.1.9 | Without the drain | With it |
+|---|---|---|
+| One page open | 5.2 s, 4 error lines | 0.4 s, none |
+| One page open and a video playing | 5.1 s, 4 error lines | 5.2 s, the 2 about the grace period |
+
+On Windows 10 with FrankenPHP 1.13.6, whose supervisor stops the server through its admin socket, a stop
+with one page open took 5.2 s and wrote 4 error lines without the drain, and 0.4 s and none with it.
 
 | State, FrankenPHP 1.12.6 with Mercure 0.24.2 on Windows | Admin `/stop` to exit |
 |---|---|
-| No grace period, one subscriber | Never, killed after 20 s |
-| `grace_period 3s`, three subscribers, and an 8 s PHP request | 10 s, and the request answered |
+| No grace period and no drain, one subscriber | Never, killed after 20 s |
+| `grace_period 3s`, no drain, three subscribers, and an 8 s PHP request | 10 s, and the request answered |
 | `grace_period 3s`, no subscriber | 0.08 s |
 
 In a container the grace period is `SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS_IN_CONTAINER`,
 1 s. Docker Desktop 4.101 kills a container that gave `docker stop` no timeout of its own, such as
-one from its Run button, about 3 s after the stop signal, and with a page open the 5 s grace made
-every such stop end with exit code 137 before `run-app.sh` had stopped the rest. Docker Engine
+one from its Run button, about 3 s after the stop signal, and a connection that lasts the whole 5 s
+grace, as an open page's did before the hub drained them, made every such stop end with exit code 137
+before `run-app.sh` had stopped the rest. Docker Engine
 waits 10 s, and `docker stop -t 30` gave the same Docker Desktop container the 30 s it names.
 
 | `docker stop` with a page open, image 18944 | Exit code | Seconds | WAL file left |

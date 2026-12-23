@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Config\Deployment;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -122,6 +123,7 @@ final class CaddyfileRenderer
             '{{APP_ROOT}}'                => rtrim($settings->appRoot, '/'),
             '{{WORKER_COUNT}}'            => (string) $settings->workerCount,
             '{{SHUTDOWN_GRACE_SECONDS}}'  => (string) $settings->shutdownGraceSeconds,
+            '{{HUB_DRAIN_MILLISECONDS}}'  => (string) SettingsRegistry::LIVE_UPDATES_DRAIN_MILLISECONDS,
             '{{LOG_LEVEL}}'               => $settings->logLevel,
             '{{MERCURE_PUBLISHER_JWT}}'   => $settings->mercurePublisherJwt,
             '{{MERCURE_SUBSCRIBER_JWT}}'  => $settings->mercureSubscriberJwt,
