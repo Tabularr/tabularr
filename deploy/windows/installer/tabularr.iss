@@ -179,7 +179,7 @@ Name: "longpaths"; Description: "Allow file paths longer than 260 characters (Wi
 ; ExamineTools() below therefore asks before the page is shown, unchecks what is already
 ; there, and says so.
 Name: "tools"; Description: "Download and install the media tools"; GroupDescription: "External tools:"
-Name: "tools\mediainfo"; Description: "MediaInfo - Reading file details (4 MB)"; GroupDescription: "External tools:"
+Name: "tools\mediainfo"; Description: "MediaInfo - Reading file details (5 MB)"; GroupDescription: "External tools:"
 Name: "tools\ffmpeg"; Description: "FFmpeg - Conversion and playback (37 MB)"; GroupDescription: "External tools:"
 Name: "tools\mkvtoolnix"; Description: "MKVToolNix - Editing and extracting (32 MB)"; GroupDescription: "External tools:"
 

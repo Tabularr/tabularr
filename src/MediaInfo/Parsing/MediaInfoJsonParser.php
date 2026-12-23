@@ -75,6 +75,7 @@ class MediaInfoJsonParser
 
             $type = $track['@type'] ?? null;
             if ($type === 'General') {
+                $track = MediaInfoReleaseMeanings::general($track);
                 // A music satellite row exists only when the file carries music tags, and
                 // the normalizer returns null otherwise. Parsed first, because whether the
                 // row exists decides whether the routed tag fields may be dropped from
@@ -87,6 +88,7 @@ class MediaInfoJsonParser
             }
 
             if ($type === 'Video') {
+                $track = MediaInfoReleaseMeanings::video($track, $version);
                 $mediainfoRecord->addVideoTrack($this->parseVideo($track, $mediaFileId, $streamKindCounters['Video']));
                 $streamKindCounters['Video']++;
                 continue;

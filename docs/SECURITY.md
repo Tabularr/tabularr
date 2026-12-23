@@ -3737,9 +3737,6 @@ known-vulnerable PHP dependency, and it says nothing about the front-end tree.
   it makes carries no token of this install.
 - A canceled Sign In with Plex leaves its device listed on plex.tv until it is removed there. The
   app keeps no token of it.
-- The desktop window links glib 0.18, which carries the advisory RUSTSEC-2024-0429 for
-  `VariantStrIter`. Nothing the window links uses that type, and the crate audit leaves out this
-  one advisory with its reason. glib 0.20 comes with GTK 4.
 - The Linux build runs the `composer.phar` the build machine holds, which nothing checks against a
   pinned hash. It stages the package's `vendor/`, so whoever can change that file on the build
   machine changes the package.

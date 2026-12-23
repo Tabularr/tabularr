@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **MediaInfo — On Windows, Media Tools installs MediaInfo 26.12.** It leaves out the bitrates and
+  sizes that FFmpeg copied from another file into an MKV, so such a track shows no size rather than a
+  wrong one, and Rebuild Track Size Metadata still finds the file and writes the right ones. MediaInfo
+  26.12 also names the container of an MP4 or MOV file differently and swaps the width and height of a
+  video recorded upright. Tabularr stores both as it did before, whichever version reads the file, so
+  your filters and file name templates find new files as they find the old ones.
+
+### Fixed
+
+- **MediaInfo — A file MediaInfo 26.12 cannot open is still read with ffprobe.** That version reports
+  such a file as an error, where earlier versions gave an empty answer, so a read outside a library
+  scan failed instead of asking ffprobe.
+
+### Security
+
+- **Desktop — The Tabularr window uses Tauri 2.13.** On Linux it leaves behind an old version of the
+  GLib library's bindings with a known memory fault in a part the window never used, and two libraries
+  that nobody maintains any more.
+
 ## [0.3.0-beta] - 2026-12-23
 
 0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside
