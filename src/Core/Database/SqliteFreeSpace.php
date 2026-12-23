@@ -76,6 +76,18 @@ final class SqliteFreeSpace
         return $pages * $pageSize;
     }
 
+    /** The size of the schema's file in bytes, its free pages included, or null when the connection could not answer. */
+    public static function fileBytes(SqliteConnection $db, string $schema = self::MAIN_SCHEMA): ?int
+    {
+        if (!in_array($schema, self::SCHEMAS, true)) {
+            return null;
+        }
+        $pages = self::pragma($db, $schema, 'page_count');
+        $pageSize = self::pragma($db, $schema, 'page_size');
+
+        return $pages === null || $pageSize === null || $pageSize <= 0 ? null : max(0, $pages) * $pageSize;
+    }
+
     /**
      * One integer PRAGMA, or null when it answered anything else.
      *

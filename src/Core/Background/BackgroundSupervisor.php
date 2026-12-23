@@ -129,6 +129,7 @@ class BackgroundSupervisor
         private readonly RunnerLaunchRecord     $launchRecord = new RunnerLaunchRecord(),
         private readonly ?\Closure              $processIsAliveBySpawning = null,
         private readonly ?OtherRootsCopy        $otherRootsCopy = null,
+        private readonly ?WorkPause             $workPause = null,
     ) {}
 
     /**
@@ -194,6 +195,13 @@ class BackgroundSupervisor
         // schedules. After the throttle, so the steady state pays nothing for the two file checks.
         if ($this->otherRootsCopy?->applies() === true) {
             return Result::noOp(self::OTHER_ROOTS_COPY_SUMMARY, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // A compaction keeps the runner from renewing its lease, which then reads as stale while the
+        // runner waits, and a runner started while a package replaces the program loads half of each
+        // version. The next check after either starts one where none runs.
+        if ($this->workPause?->reason() !== null) {
+            return Result::success('', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $leaseResult = $this->leaseRepository->read(LeaseRole::Background)->log($this->resultHandler, __METHOD__);
@@ -388,7 +396,12 @@ class BackgroundSupervisor
      */
     private function lateButRunning(ProcessLeaseStatus $lease): ?int
     {
-        if ($lease->holderPid < 1 || !self::isOnThisHost($lease) || $this->isAlive()($lease->holderPid) !== true) {
+        if ($lease->holderPid < 1 || !self::isOnThisHost($lease)) {
+            return null;
+        }
+        $alive = $this->isAlive()($lease->holderPid);
+        // Where no probe can tell, a runner that waited for a compaction gets the time to renew.
+        if ($alive === false || $alive === null && $this->workPause?->compactionEndedWithin(SettingsRegistry::BACKGROUND_STALE_SECONDS) !== true) {
             return null;
         }
         if ($lease->server !== null && $lease->server->hasEnded($this->isAlive(), $this->startMarkOf ?? ProcessUtils::startMarkBySpawning(...)) === true) {

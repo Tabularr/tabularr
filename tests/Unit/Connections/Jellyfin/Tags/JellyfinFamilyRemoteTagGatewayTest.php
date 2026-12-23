@@ -98,24 +98,46 @@ final class JellyfinFamilyRemoteTagGatewayTest extends TestCase
         self::assertTrue((new JellyfinFamilyRemoteTagGateway($failing))->readBack(self::target('emby'), new RemoteTagIdentity('Road Trip', 'Road Trip'), $items)->isFailure());
     }
 
-    /** A read-back of several tags reads each item once and answers every tag from what it holds. */
+    /**
+     * A read-back of several tags reads each item once and answers every tag from what it holds,
+     * and each request's items are handed on before the next request.
+     */
     public function testAReadBackOfSeveralTagsReadsEachItemOnce(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
         $api->method('getAdministratorUserId')->willReturn(Result::successWithString('u1'));
         $asked = [];
         $api->method('getItemsByIds')->willReturnCallback(static function (string $b, string $t, array $ids) use (&$asked): Result {
-            $asked[] = $ids;
+            $asked[] = count($ids);
 
-            return Result::successWithArray([['Id' => 'a', 'Tags' => ['Road Trip', 'Kids']], ['Id' => 'b', 'Tags' => ['kids']]]);
+            return Result::successWithArray(in_array('a', $ids, true)
+                ? [['Id' => 'a', 'Tags' => ['Road Trip', 'Kids']], ['Id' => 'b', 'Tags' => ['kids']]]
+                : [['Id' => 'last', 'Tags' => []]]);
         });
         $items = [new RemoteTagItem(1, 'a', 'lib', 'movie'), new RemoteTagItem(2, 'b', 'lib', 'movie')];
+        foreach (range(1, 198) as $n) {
+            $items[] = new RemoteTagItem(10 + $n, 'x' . $n, 'lib', 'movie');
+        }
+        $items[] = new RemoteTagItem(3, 'last', 'lib', 'movie');
 
-        $holds = (new JellyfinFamilyRemoteTagGateway($api))->readBackTags(self::target('emby'), [new RemoteTagIdentity('Road Trip', 'Road Trip'), new RemoteTagIdentity('Kids', 'Kids')], $items);
+        $answers = [];
+        $read = (new JellyfinFamilyRemoteTagGateway($api))->readBackTags(
+            self::target('emby'),
+            [new RemoteTagIdentity('Road Trip', 'Road Trip'), new RemoteTagIdentity('Kids', 'Kids')],
+            $items,
+            static function (array $answer) use (&$answers, &$asked): Result {
+                $answers[] = [count($asked), $answer];
 
-        self::assertTrue($holds->isSuccess(), $holds->getMessage());
-        self::assertSame(['Road Trip' => ['a' => true, 'b' => false], 'Kids' => ['a' => true, 'b' => true]], $holds->getValue());
-        self::assertSame([['a', 'b']], $asked);
+                return Result::success();
+            },
+        );
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        self::assertSame([
+            [1, ['Road Trip' => ['a' => true, 'b' => false], 'Kids' => ['a' => true, 'b' => true]]],
+            [2, ['Road Trip' => ['last' => false], 'Kids' => ['last' => false]]],
+        ], $answers);
+        self::assertSame([200, 1], $asked);
     }
 
     public function testATagIsNotResolvedWhenTheCatalogCannotBeRead(): void

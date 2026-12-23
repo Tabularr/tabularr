@@ -508,8 +508,13 @@ final class SqliteTransactionRunner
      * already waited the whole busy timeout is not, as {@see SqliteBusyRetry::waitedOutTheBusyTimeout()}
      * describes, and an exception from the callback, which passes no start, never counts as one.
      */
-    private function isRetryable(int $code, string $message, int $attempt, int $attempts, string $context, int|float|null $stepStarted = null): bool
+    private function isRetryable(int $code, string $message, int &$attempt, int $attempts, string $context, int|float|null $stepStarted = null): bool
     {
+        if (SqliteBusyRetry::isBusyOrLockedError($code, $message) && SqliteBusyRetry::waitsForCompaction()) {
+            $attempt--;
+
+            return true;
+        }
         if (
             !SqliteBusyRetry::isBusyOrLockedError($code, $message)
             || $attempt >= $attempts

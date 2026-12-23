@@ -113,6 +113,8 @@ Run it as a dry run first. The task monitor lists each file it would change, and
 
 A track is confirmed only when Sonarr or Radarr lists its file. A library without them gets its languages set only with *Allow Unconfirmed Languages* on, after a dry run.
 
+A file whose undetermined tracks were all left counts as blocked. The task monitor lists it under *Blocked* with the reason, and *Retry Blocked* runs the task again on those files alone, such as after you installed the speech language model. A file whose audio tracks all name their language needed nothing and is listed under *Unchanged*.
+
 ### A media server reads the language at its next scan
 
 Turn on *Ask Connections to Rescan* for the run, so Sonarr, Radarr, and the media servers read the new languages without waiting for their own scan.

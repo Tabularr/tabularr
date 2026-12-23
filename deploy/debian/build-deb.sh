@@ -227,7 +227,7 @@ sed -e "s/{{VERSION}}/$VERSION/" \
     -e "s/{{INSTALLED_SIZE}}/$INSTALLED_SIZE/" \
     "$DEBIAN_DIR/control" >"$STAGE/DEBIAN/control"
 
-for script in postinst prerm postrm; do
+for script in preinst postinst prerm postrm; do
     install -m 0755 "$DEBIAN_DIR/$script" "$STAGE/DEBIAN/$script"
 done
 

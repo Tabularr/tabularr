@@ -17,6 +17,27 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Convert to MP4 tags H.265 video as Apple's devices ask.** FFmpeg tagged H.265 from an MKV
   `hev1`, which Apple advises against. It is now tagged `hvc1`, and Dolby Vision profile 5 `dvh1`. A
   video that comes from an MP4 keeps the tag it had.
+- **Tasks — The weekly Optimize Databases compacts a database only when that is worth it.** It
+  compacts a database when a tenth of its file or more is free space, and its result says how much
+  each one gave back and which stayed as it is. The *Optimize* button and every other run you start
+  still compact both databases.
+- **Deploy — On Linux, runs wait while an update replaces the program.** A run that started in the
+  seconds in which the package's files were written could fail, because it loaded half of each
+  version. From this version on, runs, schedules, and webhooks wait for the new version to start.
+  On Arch Linux, a webhook that arrives in the two seconds between the removal of the old files and
+  the new ones is still lost. The update to this version itself goes as before.
+- **Performance — The Media page, a title page, and the Tasks page open faster.** Each of them
+  carries the list of Run Task, which Tabularr prepared again at every visit, with the texts of every
+  option, which the page does not show. The page now prepares only what it shows and keeps the list
+  until a setting, a connection, a script task, or a tool it names changes. On a busy test computer the
+  Media page took 121 ms where it took 217, a title page 131 where it took 222, and the Tasks page 82
+  where it took 181.
+- **Settings — The sentence under a settings page's title stands clear of the first section.** Where it
+  took two lines, as on System Schedules and Desktop, it ended right above the first heading, and the
+  two read as one text. Every settings page now starts 12 pixels lower, so all of them still start at
+  one height.
+- **Tasks — The Convert type says that it converts and removes Dolby Vision.** The type's line in New
+  Preset and Add Schedule left out Convert Dolby Vision Profile 7 to 8.1 and Remove Dolby Vision Layer.
 - **Connections — A series' runtime on TMDB and TVDB is the usual length of its episodes.** For many
   series Tabularr took the length of the last episode, which is often a finale of double length, so
   the right series scored 0% on *Runtime* in Title Matching, and another of the same name could stand
@@ -27,9 +48,16 @@ All notable changes to this project are documented here. The format follows
   cover could not be read, a file whose checksum could not be recorded, a leftover sample whose length
   is not known, and a subtitle track that cannot be written were listed with the files that needed
   nothing.
+- **Tasks — A file whose undetermined audio stays undetermined is listed as *Blocked*.** Set Languages
+  of Undetermined Audio Tracks listed a file whose tracks it could not tell the language of, or could
+  not confirm it, with the files that needed nothing, so *Retry Blocked* left it out. A file whose
+  audio tracks all name their language still needed nothing.
 
 ### Fixed
 
+- **Connections — Allow Changing Library Agents says only what it does.** The text under the permission
+  of a Plex connection said that Add to Plex refreshes the libraries you check. Add to Plex gives them
+  another agent and asks Plex for no metadata refresh.
 - **Connections — Tabularr on Linux finds a file that Plex names with backslashes.** Tabularr's
   metadata provider answered that it knows no such movie or series when Plex named the file with the
   backslashes of Windows. This is for a Plex that runs on Windows while Tabularr runs on Linux or in
@@ -149,6 +177,22 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A join or a conversion to MKV that lost the video waits for a look.** mkvmerge says nothing
   of a track it cannot read, and Tabularr named only a missing audio or subtitle track. The row now
   says "mkvmerge left out 1 video track", and the file waits in Staged Files.
+- **Processing — A restored subtitle reads as checked only where you checked it.** When you checked
+  the version of a subtitle a task had made and then restored the earlier one, the earlier one read as
+  checked too, though nobody had checked it. It now waits in New Subtitles, unless you had checked that
+  version with that video, and the later version is checked again if you restore it. The same holds for
+  the subtitle tracks inside a restored video. A subtitle a restore renames back with its video also
+  stays in New Subtitles, which it left before.
+- **Tasks — A time limit or a Stop never leaves a split or a join half done with its tracks.** When one
+  ended the edit that sets again the region of each track's language and which tracks are turned off,
+  the new file was kept without them. The split or the join now ends as stopped, and the original stays.
+- **Tasks — A time limit or a Stop that ends the search for a break splits no file.** Split
+  Multi-Episode Files took a search that *Time Limit Per File*, *Time Limit Per Run*, or a Stop had
+  ended as one that found nothing, and cut the file at an even share of its length, or said that no
+  break was found. The file now ends as stopped, and the next run searches it again.
+- **UI — The button that puts a video back from Picture-in-Picture works with the keyboard.** Tab
+  reaches it, and it is named *Put the Video Back*, which a screen reader says and the button shows as
+  you point at it.
 - **Tasks — A subtitle line that runs across an exact cut is in both parts.** The rest of a line that
   started before a cut of Split Multi-Episode Files, or before a stretch that Trim at the Joins kept,
   was missing from the subtitle tracks inside the video. It now starts at the cut, for as long as it
@@ -166,6 +210,20 @@ All notable changes to this project are documented here. The format follows
   and Adjust Cuts now name the track, and no time is spent on an encode that cannot end.
 - **Tasks — A Stop or a time limit during an exact cut writes no warning.** It made a row on the Events
   page, and the task then tried to cut the file on keyframes.
+- **Performance — Sync Title Tags no longer runs out of memory on a large library.** The first sync
+  after an update from 0.2.0-beta reads every title's tags from Plex, Jellyfin, and Emby, and it kept
+  every answer until the last tag of a library was read. 20,000 titles with 300 linked tags took
+  402 MB, which could end the run at its memory limit each time. They now take 23 MB.
+- **Tasks — Schedules, runs, and webhooks wait while Optimize Databases compacts a database.** On a
+  large library that takes minutes, and nothing else can write meanwhile. The background runner
+  stopped and started again, a webhook could fail, and the Events page got errors that say
+  "database is locked". They now wait, and Tabularr takes a webhook from Sonarr, Radarr, Lidarr, or
+  Bazarr up when the task ends. A script that changes something through the API is told when to come
+  back, and a task you start on a page in a long compaction says at once why it cannot start.
+- **Connections — A file no library scan has added yet is no longer blamed on the path mappings.**
+  When Get Recent Changes read a title moments after its import, a warning said that a wrong path
+  mapping is the usual cause. Tabularr now looks for the file on the disk first and warns only when
+  no file is where the path mappings point. A disk that does not answer is named as that.
 
 ## [0.3.0-beta] - 2026-12-22
 

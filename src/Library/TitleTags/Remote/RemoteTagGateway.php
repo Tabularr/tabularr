@@ -62,17 +62,22 @@ interface RemoteTagGateway extends ConnectionPort
     public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result;
 
     /**
-     * Which of the items hold each of the tags now, keyed by each tag's key and then by each
-     * item's remote id, read in as few requests as the remote allows: Plex reads its label
-     * catalog once for all the tags, and Jellyfin and Emby read each item once for all the tags.
-     * An item an answer does not list is left out of that tag's answer, because it is unread
-     * rather than untagged.
+     * Reads which of the items hold each of the tags now, in as few requests as the remote allows:
+     * Plex reads its label catalog once for all the tags, and Jellyfin and Emby read each item once
+     * for all the tags.
+     *
+     * Each answer goes to `$onAnswer` as it is read and is not kept, because the answers for every
+     * item of a large library and every tag together do not fit in memory. An answer is keyed by
+     * each tag's key and then by each item's remote id: one tag of every item from Plex, and every
+     * tag of some items from Jellyfin and Emby. An item no answer lists for a tag is unread for that
+     * tag rather than untagged. A failure `$onAnswer` returns ends the read and is its result.
      *
      * @param list<RemoteTagIdentity> $tags
      * @param list<RemoteTagItem> $items
-     * @return Result<array<string, array<array-key, bool>>>
+     * @param callable(array<array-key, array<array-key, bool>>): Result<mixed> $onAnswer
+     * @return Result<null>
      */
-    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result;
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items, callable $onAnswer): Result;
 
     /**
      * The remote's whole tag catalog, and every tag's membership when the remote answers it

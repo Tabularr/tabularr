@@ -18,13 +18,13 @@ use App\Core\Models\Result;
  * their indexes. Main step V366 gave the ledger the indexes these rows are read by.
  *
  * The pairs of items a scan's relinks moved files between, `scan_owed_handovers`, become
- * `item-handover` rows whose source is the start of the scan, whose subject is the first item, whose
- * subject path is the second item's ID, and whose detail is the count of files. The title folders a
- * media manager owes a read, `mediamanager_owed_reads`, become `media-manager-read` rows of the title
- * folder, and the files a media server owes a read, `mediaserver_owed_reads`, `media-server-read` rows
- * whose source is the connection, whose subject is the file, and whose subject path is the title
- * folder. The reads of both are the attempts, the next read the due time, and the other columns the
- * detail. The sidecars a stopped task owes a move, `media_file_owed_sidecar_moves`, become
+ * `title-handover` rows whose source is the start of the scan, whose subject is the title of the
+ * first item, which the files left, whose subject path is the second item's ID, and whose detail is
+ * the count of files. The title folders a media manager owes a read, `mediamanager_owed_reads`, become
+ * `media-manager-read` rows of the title folder, and the files a media server owes a read,
+ * `mediaserver_owed_reads`, `media-server-read` rows whose source is the connection, whose subject is
+ * the file, and whose subject path is the title folder. The reads of both are the attempts, the next
+ * read the due time, and the other columns the detail. The sidecars a stopped task owes a move, `media_file_owed_sidecar_moves`, become
  * `sidecar-move` rows whose subject is the row's ID, and the ledger's sequence moves past the highest
  * ID, because a new row takes the number of its write as its ID. The videos whose speech profile
  * something asked for, `media_file_owed_speech_profiles`, become `speech-profile` rows of the file,

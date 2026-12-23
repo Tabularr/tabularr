@@ -48,6 +48,8 @@ export function openPlayerWindow(root, host) {
     const placeholder = document.createElement("div");
     placeholder.className = "shaka-video-container pip-placeholder";
     placeholder.style.height = "400px";
+    placeholder.innerHTML = '<div class="pip-icon-wrapper"><svg class="shaka-ui-icon"><path></path></svg></div>';
+    placeholder.querySelector("svg")?.addEventListener("click", () => view.close());
     root.append(placeholder);
     view.document.body.append(host);
     host.classList.add("pip-mode");

@@ -149,11 +149,14 @@ final class TasksDefinitions
             // collaborator TaskHandler can act on is wired here. Without that the feature it
             // powers is absent in production while a test constructing TaskHandler by hand
             // passes.
+            \App\Tasks\Execution\QueuedJobGate::class         => autowire()
+                ->constructorParameter('workPause', get(\App\Core\Background\WorkPause::class)),
             TaskHandler::class                                => autowire()
                 ->constructorParameter('trackEditLaunchPlanner', get(TrackEditLaunchPlanner::class))
                 ->constructorParameter('titleTagPolicyService', get(\App\Library\TitleTags\TitleTagPolicyService::class))
                 ->constructorParameter('waitingFiles', get(\App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles::class))
-                ->constructorParameter('waitingTracks', get(\App\MediaProcessing\Subtitles\Inventory\WaitingVideoTracks::class)),
+                ->constructorParameter('waitingTracks', get(\App\MediaProcessing\Subtitles\Inventory\WaitingVideoTracks::class))
+                ->constructorParameter('workPause', get(\App\Core\Background\WorkPause::class)),
             TrackEditLaunchPlanner::class                     => autowire(),
             TrackSnapshotService::class                       => autowire(),
             // The planner is optional for the same reason as TaskHandler's: Retry Deferred and Read

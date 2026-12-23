@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\NameMark;
@@ -28,6 +30,10 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
  * the episodes' stored runtimes say the file holds fewer episodes than its name gives, because
  * there a weaker sign is most often a scene inside one episode. Each run reads one window alone,
  * which is faster on a long file.
+ *
+ * A search or a read that failed for a cause of its own goes on with what the others find, and the
+ * plan's notes say so. One that a time limit or a Stop ended is no search that found nothing, so the
+ * plan is a failure with that as its cause, and the caller cuts nothing.
  *
  * Every time of the plan counts from the start of the video, as the cut the split makes and the
  * times of the Adjust Cuts dialog do. FFmpeg's filters count from the start of the file, which is
@@ -71,8 +77,10 @@ final class SplitCutFinder
      * before or after the cut that was expected, and the exact share of the runtime are doubts,
      * which the file's row names while the parts follow Finished Output. A cut at the exact share of the
      * runtime is missing too, and Split Evenly When No Break Is Found decides whether it is made.
+     *
+     * @return Result<SplitCutPlan> A failure only when a time limit or a Stop ended one of the searches or reads.
      */
-    public function find(string $filePath, float $durationSeconds, int $episodeCount, SplitCutSearch $search, SplitOptions $options): SplitCutPlan
+    public function find(string $filePath, float $durationSeconds, int $episodeCount, SplitCutSearch $search, SplitOptions $options): Result
     {
         // The window either side of each expected cut, as a share of the runtime.
         $window = $durationSeconds * $search->windowRatio;
@@ -100,11 +108,19 @@ final class SplitCutFinder
         $missing = [];
         $unsure = [];
 
-        ['start' => $videoStart, 'fileStart' => $fileStart] = $this->starts($filePath);
+        $starts = $this->starts($filePath);
+        if ($starts->isFailure()) {
+            return $starts;
+        }
+        ['start' => $videoStart, 'fileStart' => $fileStart] = $starts->getValue();
         $late = round($videoStart - $fileStart, 6);
 
         // Read once, because the timeline the Adjust Cuts dialog opens on draws every chapter mark.
-        $chapterStarts = $this->chapterStarts($filePath, $videoStart);
+        $chapters = $this->chapterStarts($filePath, $videoStart);
+        if ($chapters->isFailure()) {
+            return $chapters;
+        }
+        $chapterStarts = $chapters->getValue();
         $windows = [];
         $blacks = [];
         $faint = [];
@@ -123,10 +139,17 @@ final class SplitCutFinder
             // the start of the file. The range starts no earlier than the video, because in an MPEG
             // transport stream FFmpeg counts from the start of the video when it is sought to less
             // than that. A failed sub-run falls back to no candidates.
-            $readFrom = $this->readFrom($filePath, $rangeStart, $late);
+            $sought = $this->readFrom($filePath, $rangeStart, $late);
+            if ($sought->isFailure()) {
+                return $sought;
+            }
+            $readFrom = $sought->getValue();
             $detected = $this->blackScreenDetector
                 ->detectBlackScreens($filePath, $options, $rangeStart + $late, $rangeEnd + $late, $search->downscaleFactor, $readFrom)
                 ->log($this->resultHandler, __METHOD__);
+            if (self::stopped($detected)) {
+                return self::unfinished($detected);
+            }
             $blackFailed = $blackFailed || $detected->isFailure();
             $candidates = array_map(
                 static fn(array $black): array => [round($black['start'] - $late, 6), round($black['end'] - $late, 6)],
@@ -183,6 +206,9 @@ final class SplitCutFinder
                 $read = $this->faintCutDetector
                     ->detect($filePath, $rangeStart + $late, $rangeEnd + $late, $search->downscaleFactor, $options->debug, $readFrom)
                     ->log($this->resultHandler, __METHOD__);
+                if (self::stopped($read)) {
+                    return self::unfinished($read);
+                }
                 if ($read->isFailure()) {
                     $faintFailure = $read;
                 } else {
@@ -226,7 +252,7 @@ final class SplitCutFinder
         asort($selected);
         $order = array_flip(array_keys($selected));
 
-        return new SplitCutPlan(
+        return Result::successWithObject(new SplitCutPlan(
             array_values(array_map(
                 static fn(float $v): float => max(0.0, min($durationSeconds, $v)),
                 $selected,
@@ -242,7 +268,26 @@ final class SplitCutFinder
             $scenes,
             self::notes($search, $durationSeconds, $episodeCount, $missing !== [], $blackFailed, $faintFailure),
             blacksOverSound: self::inOrder($blacksOverSound, $order),
-        );
+        ), 'Looked for the cuts of a file.', LogLevel::Debug);
+    }
+
+    /**
+     * Whether a time limit or a Stop ended this search or read, so nobody finished looking.
+     *
+     * @param Result<mixed> $read
+     */
+    private static function stopped(Result $read): bool
+    {
+        return $read->isFailure() && WorkStops::in($read) !== null;
+    }
+
+    /**
+     * @param Result<mixed> $read
+     * @return Result<never>
+     */
+    private static function unfinished(Result $read): Result
+    {
+        return Result::commandFailure('A search or a read the cuts need was ended before it was done')->withCause($read);
     }
 
     /**
@@ -257,24 +302,29 @@ final class SplitCutFinder
      * this way, because its container's name does not tell where a seek lands. The keyframe is looked
      * for further back each time none is found, because keyframes can stand minutes apart. A file whose
      * keyframes cannot be read, which the log says, is sought to the window.
+     *
+     * @return Result<float>
      */
-    private function readFrom(string $filePath, float $windowStart, float $late): float
+    private function readFrom(string $filePath, float $windowStart, float $late): Result
     {
         $to = $windowStart;
         for ($reach = self::KEYFRAME_REACH_SECONDS; $to > 0.0; $reach *= 4) {
             $from = max(0.0, $windowStart - $reach);
             $read = $this->ffprobe->keyframeTimes($filePath, $from, $to)->log($this->resultHandler, __METHOD__);
+            if (self::stopped($read)) {
+                return self::unfinished($read);
+            }
             if ($read->isFailure()) {
-                return $windowStart + $late;
+                return Result::successWithFloat($windowStart + $late, '', LogLevel::Debug);
             }
             $before = array_last($read->getValue()['times']);
             if ($before !== null) {
-                return max(0.0, round($before + $late - self::SEEK_BEFORE_KEYFRAME, 6));
+                return Result::successWithFloat(max(0.0, round($before + $late - self::SEEK_BEFORE_KEYFRAME, 6)), '', LogLevel::Debug);
             }
             $to = $from;
         }
 
-        return 0.0;
+        return Result::successWithFloat(0.0, '', LogLevel::Debug);
     }
 
     /**
@@ -378,8 +428,10 @@ final class SplitCutFinder
      * be read is sent as the whole second before it, and the plan's notes say so, and so is a cut
      * with no keyframe within {@see KEYFRAME_REACH_SECONDS}, whose part starts on the first
      * keyframe after it whichever time is sent.
+     *
+     * @return Result<SplitCutPlan> A failure only when a time limit or a Stop ended a read of the keyframes.
      */
-    public function keyframeCuts(string $filePath, SplitCutPlan $plan): SplitCutPlan
+    public function keyframeCuts(string $filePath, SplitCutPlan $plan): Result
     {
         $sent = [];
         $far = [];
@@ -388,6 +440,9 @@ final class SplitCutFinder
             $read = $this->ffprobe
                 ->keyframeTimes($filePath, $cut - self::KEYFRAME_REACH_SECONDS, $cut + self::KEYFRAME_REACH_SECONDS)
                 ->log($this->resultHandler, __METHOD__);
+            if (self::stopped($read)) {
+                return self::unfinished($read);
+            }
             if ($read->isFailure()) {
                 $unread = true;
                 $sent[] = floor($cut);
@@ -413,7 +468,7 @@ final class SplitCutFinder
             $notes[] = 'The keyframes near a cut could not be read, so its part starts on the first keyframe after the whole second before the cut.';
         }
 
-        return new SplitCutPlan(
+        return Result::successWithObject(new SplitCutPlan(
             $plan->cuts,
             $plan->doubts,
             $plan->missing,
@@ -428,39 +483,46 @@ final class SplitCutFinder
             $sent,
             $far,
             $plan->blacksOverSound,
-        );
+        ), 'Read the keyframes at the cuts of a file.', LogLevel::Debug);
     }
 
     /**
      * Where the video and the whole file start, in the file's own timestamps. A file whose starts cannot
      * be read, which the log says, is treated as one that starts at zero with its video.
      *
-     * @return array{start: float, fileStart: float}
+     * @return Result<array{start: float, fileStart: float}>
      */
-    private function starts(string $filePath): array
+    private function starts(string $filePath): Result
     {
         $read = $this->ffprobe->videoTiming($filePath)->log($this->resultHandler, __METHOD__);
 
-        return $read->isFailure() ? ['start' => 0.0, 'fileStart' => 0.0] : ['start' => $read->getValue()['start'], 'fileStart' => $read->getValue()['fileStart']];
+        if (self::stopped($read)) {
+            return self::unfinished($read);
+        }
+
+        return Result::successWithArray($read->isFailure() ? ['start' => 0.0, 'fileStart' => 0.0] : ['start' => $read->getValue()['start'], 'fileStart' => $read->getValue()['fileStart']], '', LogLevel::Debug);
     }
 
     /**
      * The chapter starts of the file after the start of its video, `$videoStart` in the file's own
      * timestamps, counted from there. A file whose chapters cannot be read is treated as one with none.
      *
-     * @return list<float>
+     * @return Result<list<float>>
      */
-    private function chapterStarts(string $filePath, float $videoStart): array
+    private function chapterStarts(string $filePath, float $videoStart): Result
     {
         $read = $this->ffprobe->chapterStarts($filePath)->log($this->resultHandler, __METHOD__);
+        if (self::stopped($read)) {
+            return self::unfinished($read);
+        }
         if ($read->isFailure()) {
-            return [];
+            return Result::successWithArray([], '', LogLevel::Debug);
         }
 
-        return array_values(array_filter(
+        return Result::successWithArray(array_values(array_filter(
             array_map(static fn(float $start): float => round($start - $videoStart, 6), $read->getValue()),
             static fn(float $start): bool => $start > 0.0,
-        ));
+        )), '', LogLevel::Debug);
     }
 
     /**

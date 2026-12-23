@@ -19,7 +19,7 @@
  * refuses, and have Shaka send {@link WINDOW_EVENT} to the host as soon as it stands in the window.
  *
  * {@link followPlayerWindow} then gives the window the app's stylesheets, the placeholder the size of
- * the player, and the player the focus. The video is no longer in the page while the window is open,
+ * the player and a button that puts the video back, and the player the focus. The video is no longer in the page while the window is open,
  * so code that looks for it asks {@link videoIn} and {@link placeInPage}, and code that listens to
  * every video of the page does so through {@link hearInPageAndWindow}.
  */
@@ -124,6 +124,9 @@ export const WINDOW_EVENT = "tabularr-player-window";
 /** The class Shaka gives the box it leaves in the page. */
 const PLACEHOLDER = ":scope > .pip-placeholder";
 
+/** What the button in that box does, which is its name and its tooltip. */
+const BACK_NAME = "Put the Video Back";
+
 /** The class of the player's host, whose rules size it in each place of the app a player stands. */
 const HOST_CLASS = "preview-shaka-host";
 
@@ -202,6 +205,30 @@ function dress(view, placeholder) {
 }
 
 /**
+ * Makes a button of the icon Shaka draws in the placeholder, which is a plain element that the
+ * keyboard does not reach and a screen reader says nothing of. The button keeps Shaka's class and so
+ * its look. It holds a copy of the icon, because Shaka hears a click on its own icon, and a copy
+ * brings no listener along, so one press closes the window once.
+ *
+ * @param {Window} view
+ * @param {HTMLElement} placeholder
+ */
+function nameBackButton(view, placeholder) {
+    const drawn = placeholder.querySelector(":scope > .pip-icon-wrapper");
+    if (drawn === null) {
+        return;
+    }
+    const button = placeholder.ownerDocument.createElement("button");
+    button.type = "button";
+    button.className = `${drawn.className} preview-pip-back`;
+    button.dataset.tooltip = BACK_NAME;
+    button.setAttribute("aria-label", BACK_NAME);
+    button.append(...[...drawn.childNodes].map((node) => node.cloneNode(true)));
+    button.addEventListener("click", () => view.close());
+    drawn.replaceWith(button);
+}
+
+/**
  * The control of the player that takes the focus: the one that had it, while it shows, or Play.
  *
  * @param {HTMLElement} host
@@ -251,6 +278,7 @@ export function followPlayerWindow(root, host, video, {moved, resized}) {
         if (video.videoWidth > 0) {
             placeholder.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
         }
+        nameBackButton(view, placeholder);
         open = {host, video, placeholder};
         dress(view, placeholder);
         host.tabIndex = -1;

@@ -764,6 +764,7 @@ different scan action behind a running one.
 | `active_count` | Another run of this task is active and `allowDuplicateWhileRunning` is off |
 | `parallel_limit` | The task's running count reached its `parallelLimit` |
 | `global_worker_cap` | `tasks.max_parallel_workers` workers are already running, or the memory holds no more runs, see [Background tasks on a server with little memory](#background-tasks-on-a-server-with-little-memory) |
+| `work_pause` | A Linux package replaces the program, see [PACKAGING.md](PACKAGING.md#while-a-package-replaces-the-program), or a database is compacted, see [DATABASE.md](DATABASE.md#while-a-database-is-compacted). The queue claims no run until it is over |
 | `not_before` | The launch is delayed through `launchDelayed()`, by at most `TASK_LAUNCH_DELAY_LIMIT_SECONDS`, a day. A wait farther ahead was set while the clock ran ahead, and the queue starts the job. Until its start the run shows nowhere that shows what runs now, see [A run that waits for its start time](#a-run-that-waits-for-its-start-time) |
 
 A system task's `TaskDefinition` declares its conflicts in `conflictsWith`, and the registry
@@ -2275,7 +2276,10 @@ streams shows, every nearly black screen is one. `FaintCuts::$silentBlacks` hold
 breaks, while `$blacks` holds every one for the timeline. A cut found nowhere is in
 `SplitCutPlan::$missing`, and the task cuts there only when Split Evenly When No Break Is Found is on.
 `SplitCutPlan::$blacksOverSound` keeps the nearly black screen nearest such a cut that the sound went
-on through, which the row of a file left whole names.
+on through, which the row of a file left whole names. A search or a read that fails for a cause of its
+own goes on with what the others find, and the plan's notes say so. One that a time limit or a Stop
+ended makes the plan a failure with that as its cause, so the file ends as stopped and nothing is cut,
+because nobody finished looking.
 
 `SplitCutSearch::episodesHeld()` says a file may hold fewer episodes than its name gives only when
 two things agree: the file runs less than 0.6 of the runtimes Tabularr stores for its episodes, and

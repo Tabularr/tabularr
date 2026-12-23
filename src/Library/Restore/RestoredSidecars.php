@@ -20,6 +20,7 @@ use App\Library\Models\MediaFile;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Services\ProcessedFileLineageService;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 
 /**
  * The sidecars of a video a restore puts back.
@@ -42,11 +43,13 @@ class RestoredSidecars
         private readonly ResultHandler               $resultHandler,
         private readonly MediaFileReleaseRepository  $releases,
         private readonly RegenerableFileDataCleaner  $regenerableCleaner,
+        private readonly SubtitleChecks              $subtitleChecks,
     ) {}
 
     /**
      * Renames back the sidecars that follow the video from `$replacedPath` to `$restoredPath`.
-     * A sidecar whose old name is taken stays.
+     * A sidecar whose old name is taken stays. The row New Subtitles holds of a subtitle follows it, and
+     * {@see FileRestoreService::finishRestore()} reads its check once the video is back.
      *
      * @return list<int> The `media_files` ids of the renamed sidecars.
      */
@@ -95,6 +98,7 @@ class RestoredSidecars
             if ($recorded->isSuccess()) {
                 $newId = RowCast::int($recorded->getValue()['new_media_file_id'] ?? null);
                 $ids[] = $newId;
+                $this->subtitleChecks->subtitleFollowed($newId, $oldId)->log($this->resultHandler, __METHOD__);
                 $carried = $this->releases->carryOverAndMerge($oldId, $newId, basename($move->oldPath), basename($move->newPath), DbClock::now())->log($this->resultHandler, __METHOD__);
                 $this->regenerableCleaner->purgeReplaced($oldId, $carried->isSuccess())->log($this->resultHandler, __METHOD__);
             }

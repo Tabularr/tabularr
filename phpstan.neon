@@ -1084,6 +1084,7 @@ services:
                 - App\Config\Writing\LibrariesAndConnectionsCopy
                 - App\Core\Lifecycle\PowerIntentFile
                 - App\Core\Background\RunnerLaunchRecord
+                - App\Web\Api\HeldCalls\HeldCallStore
                 - App\Core\Diagnostics\AppProcessTableCache
                 - App\Tasks\Execution\TaskDefinitionCache
                 - App\Core\Process\SharedToolIdentityCheck
@@ -1237,6 +1238,8 @@ services:
                 - App\Core\Background\BackgroundLauncher
                 - App\Core\Background\RunnerLaunchRecord
                 - App\Core\Background\RunnerStartupWait
+                - App\Core\Database\DatabaseCompaction
+                - App\Web\Api\HeldCalls\HeldCallStore
                 - App\Core\Database\Migration\MigrationLock
                 - App\Core\Database\Migration\MigrationRunnerLauncher
                 - App\Core\Database\Migration\MigrationRunnerStartClaim

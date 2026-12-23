@@ -140,19 +140,19 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
     #[SkipReason(when: 'Every audio track of the file names its language.')]
     private const string NONE_UNDETERMINED = 'No audio track is undetermined';
 
-    #[SkipReason(when: 'The file has undetermined audio tracks, none of them takes a language in this run, and the tracks give different reasons. A line for each track says which. Where every track gives the same reason, that reason is the result instead.')]
+    #[SkipReason(when: 'The file has undetermined audio tracks, none of them takes a language in this run, and the tracks give different reasons. A line for each track says which. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
     private const string EVERY_TRACK_LEFT = 'Left {count} undetermined audio tracks, for {reasons} different reasons';
 
-    #[SkipReason(when: 'Tabularr heard a language in each undetermined audio track, and a media manager or the title\'s original language names another.')]
+    #[SkipReason(when: 'Tabularr heard a language in each undetermined audio track, and a media manager or the title\'s original language names another.', blocked: true)]
     private const string HEARD_ANOTHER = 'The language Tabularr heard is not the one the library names';
 
-    #[SkipReason(when: 'Nothing names a language for any undetermined audio track, such as a commentary, a title with no original language in the library, or several undetermined tracks of which only one can be in the original language.')]
+    #[SkipReason(when: 'Nothing names a language for any undetermined audio track, such as a commentary, a title with no original language in the library, or several undetermined tracks of which only one can be in the original language.', blocked: true)]
     private const string NOT_TOLD = 'Tabularr cannot tell the language of the undetermined audio';
 
-    #[SkipReason(when: 'The title\'s original language is known, and a media manager lists the file in another language, so each undetermined audio track could be a dub.')]
+    #[SkipReason(when: 'The title\'s original language is known, and a media manager lists the file in another language, so each undetermined audio track could be a dub.', blocked: true)]
     private const string ANOTHER_NAMED = "A media manager names another language than the title's original language";
 
-    #[SkipReason(when: 'Each undetermined audio track may be in the title\'s original language, and nothing confirms it: no media manager lists the file in that language, and the speech language model is not installed or heard nothing. *Allow Unconfirmed Languages* sets it.')]
+    #[SkipReason(when: 'Each undetermined audio track may be in the title\'s original language, and nothing confirms it: no media manager lists the file in that language, and the speech language model is not installed or heard nothing. *Allow Unconfirmed Languages* sets it.', blocked: true)]
     private const string UNCONFIRMED = "Nothing confirms that the undetermined audio is in the title's original language";
 
     #[SkipReason(when: 'The file is not an MKV, an MP4, an M4V, or a MOV, which are the containers whose track languages Tabularr can write.', blocked: true)]

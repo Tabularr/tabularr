@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Core\Database\DatabaseCompaction;
 use App\Core\Database\DatabaseDamageHealthCheck;
 use App\Core\Database\DatabaseDamageMarker;
 use App\Core\Database\MainDatabase;
@@ -14,6 +15,7 @@ use App\Core\Database\SqliteIntegrityCheck;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\SearchIndexCompactor;
@@ -47,6 +49,9 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
+    /** The line that stands while the databases are compacted, which says what waits meanwhile. */
+    private const string INDEXES_DONE = 'Compacted search indexes. The databases are next, and other tasks, schedules, and calls of other apps wait until they are compacted.';
+
     /** @var \PHPUnit\Framework\MockObject\MockObject&MkvMergeMetadataCache */
     private MkvMergeMetadataCache $mkvMergeCache;
     /** @var \PHPUnit\Framework\MockObject\MockObject&TaskRunHistory */
@@ -61,6 +66,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
     private MetadataProviderLookupSweep $providerLookupSweep;
     private SqliteConnection $mainConnection;
     private string $runtimeDir;
+    private DatabaseCompaction $compaction;
 
     public function testEveryStepReportsItsProgressAndTheClosingDatabaseCount(): void
     {
@@ -79,14 +85,14 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
             ['running', 12, 'Optimized mkvmerge metadata cache.'],
             ['running', 25, 'Optimized Task run history.'],
             ['running', 38, 'Deleted unlinked provider lookup rows.'],
-            ['running', 51, 'Compacted search indexes.'],
+            ['running', 51, self::INDEXES_DONE],
             ['running', 64, 'Vacuumed Main library database.'],
             ['running', 77, 'Vacuumed Runtime database (runtime.db).'],
             ['running', 90, 'Refreshed query planner statistics.'],
         ], $events);
         $outcome = $result->getValue();
         self::assertInstanceOf(\App\Tasks\Execution\Models\SystemTaskOutcome::class, $outcome);
-        self::assertSame(NameMark::fromStars('*Optimize Databases* also deleted old cached rows, made the search indexes smaller, and refreshed the statistics that keep lists fast. 2 databases compacted.'), $outcome->terminalMessage());
+        self::assertSame('The main database had nothing to give back to the disk. The runtime database had nothing to give back to the disk. ' . NameMark::fromStars('*Optimize Databases* also deleted old cached rows, made the search indexes smaller, and refreshed the statistics that keep lists fast. 2 databases compacted.'), $outcome->terminalMessage());
     }
 
     /**
@@ -119,7 +125,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
             'write the next line at once',
             'Deleted unlinked provider lookup rows.',
             'write the next line at once',
-            'Compacted search indexes.',
+            self::INDEXES_DONE,
             'write the next line at once',
             'Vacuumed Main library database.',
             'write the next line at once',
@@ -183,6 +189,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         // Real files, because the integrity check opens each file by its path and runs
         // quick_check on it.
         $this->runtimeDir = $this->createTemporaryDirectory('optimize-task');
+        $this->compaction = new DatabaseCompaction($this->runtimeDir . '/database-compaction.lock');
         $mainPath = DatabaseFileFixtures::usable($this->runtimeDir . '/tabularr.db');
         $runtimePath = DatabaseFileFixtures::usable($this->runtimeDir . '/runtime.db');
         $this->mainConnection = new SqliteConnection($mainPath);
@@ -250,6 +257,8 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
             integrityCheck: new SqliteIntegrityCheck(new SqliteRunnerFactory(), $checkLogger ?? self::createStub(LoggerInterface::class)),
             damageMarker: DatabaseDamageMarker::in($this->runtimeDir),
             providerLookupSweep: $this->providerLookupSweep,
+            compaction: $this->compaction,
+            byteFormatter: new ByteFormatter(),
         );
     }
 
@@ -266,7 +275,94 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $this->taskDatabase->method('getDatabasePath')->willReturn($runtimePath);
     }
 
-    private function createContext(): TaskExecutionContext
+    /**
+     * The schedule's run compacts a database only where that gives back a tenth of its file, each
+     * database by itself, and says which were compacted and which had too little. Everything else
+     * runs all the same.
+     */
+    public function testTheScheduledRunLeavesADatabaseWithLittleToGiveBackAsItIs(): void
+    {
+        $this->fillAndEmpty('main.filler', 200, 180);
+        $this->fillAndEmpty('runtime.filler', 200, 2);
+        $this->vacuumWith(fn(): Result => $this->mainConnection->exec('VACUUM') ? Result::success() : Result::databaseFailure($this->mainConnection->lastErrorMsg()));
+        $this->taskDatabase->expects(self::never())->method('vacuum');
+        $refresher = $this->createMock(PlannerStatisticsRefresher::class);
+        $refresher->expects(self::once())->method('run')->willReturn(Result::successWithInt(1));
+        $this->plannerStatisticsRefresher = $refresher;
+
+        $result = $this->createTask()->execute($this->createContext('schedule'), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertMatchesRegularExpression('/^The main database gave \d+ KB back to the disk\. The runtime database stays as it is, because it would give back only \d+ KB, less than a tenth of its size\. /', $result->getMessage());
+        self::assertStringEndsWith('1 of 2 databases compacted.', $result->getMessage());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function runsAPersonStarts(): iterable
+    {
+        yield 'the button' => ['manual'];
+        yield 'Run Now on the schedule' => ['schedule-manual'];
+        yield 'the command line' => ['cli'];
+    }
+
+    /** A run a person starts compacts both databases, however little that gives back. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('runsAPersonStarts')]
+    public function testARunAPersonStartsAlwaysCompacts(string $origin): void
+    {
+        $this->mainDatabase->expects(self::once())->method('vacuum')->willReturn(Result::success());
+        $this->taskDatabase->expects(self::once())->method('vacuum')->willReturn(Result::success());
+
+        $result = $this->createTask()->execute($this->createContext($origin), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($result->isSuccess());
+        self::assertStringEndsWith('2 databases compacted.', $result->getMessage());
+    }
+
+    /** Other processes are told to wait while the indexes and the databases are compacted, and at no other step. */
+    public function testOtherProcessesAreToldToWaitOnlyWhileItCompacts(): void
+    {
+        $lock = $this->runtimeDir . '/database-compaction.lock';
+        $held = [];
+        $note = static function (string $step, Result $result) use (&$held, $lock): Result {
+            $handle = @fopen($lock, 'r');
+            $held[$step] = $handle !== false && !flock($handle, LOCK_SH | LOCK_NB);
+
+            return $result;
+        };
+        $this->mkvMergeCache = $this->createMock(MkvMergeMetadataCache::class);
+        $this->mkvMergeCache->method('optimize')->willReturnCallback(static fn(): Result => $note('prune', Result::success()));
+        $this->searchIndexCompactor = self::createStub(SearchIndexCompactor::class);
+        $this->searchIndexCompactor->method('compact')->willReturnCallback(static fn(): Result => $note('indexes', Result::successWithInt(3)));
+        $this->taskDatabase->method('vacuum')->willReturn(Result::success());
+        $this->vacuumWith(static fn(): Result => $note('vacuum', Result::success()));
+        $this->plannerStatisticsRefresher = self::createStub(PlannerStatisticsRefresher::class);
+        $this->plannerStatisticsRefresher->method('run')->willReturnCallback(static fn(): Result => $note('statistics', Result::successWithInt(1)));
+
+        self::assertTrue($this->createTask()->execute($this->createContext(), self::createStub(TaskProgressReporter::class))->isSuccess());
+
+        self::assertSame(['prune' => false, 'indexes' => true, 'vacuum' => true, 'statistics' => false], $held);
+    }
+
+    /** Fills a table with rows of 4 KB and deletes the first ones, whose pages stay in the file as free ones. */
+    private function fillAndEmpty(string $table, int $rows, int $deleted): void
+    {
+        $this->mainConnection->exec("CREATE TABLE {$table} (id INTEGER PRIMARY KEY, filler BLOB)");
+        $this->mainConnection->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {$rows}) INSERT INTO {$table} SELECT i, zeroblob(4000) FROM n");
+        $this->mainConnection->exec("DELETE FROM {$table} WHERE id <= {$deleted}");
+    }
+
+    /** The main database's double, whose vacuum is `$vacuum`. */
+    private function vacuumWith(\Closure $vacuum): void
+    {
+        $path = $this->mainDatabase->getDatabasePath();
+        $this->mainDatabase = $this->createMock(MainDatabase::class);
+        $this->mainDatabase->method('getDb')->willReturn($this->mainConnection);
+        $this->mainDatabase->method('getDatabasePath')->willReturn($path);
+        $this->mainDatabase->method('vacuum')->willReturnCallback($vacuum);
+    }
+
+    private function createContext(string $origin = 'manual'): TaskExecutionContext
     {
         return new TaskExecutionContext(
             jobId      : 1,
@@ -274,6 +370,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
             config     : [],
             targetPaths: [],
             mediaFileId: null,
+            triggerSource: $origin,
         );
     }
 

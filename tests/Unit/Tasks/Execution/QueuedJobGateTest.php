@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Execution;
 
 use App\Config\Config;
+use App\Core\Background\WorkPause;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -23,6 +24,7 @@ use App\Tasks\User\Subtitles\ExtractSubtitles;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Background\HeldWorkPause;
 use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -33,6 +35,7 @@ use Tests\Support\Tasks\TaskKeys;
 final class QueuedJobGateTest extends TestCase
 {
     use \Tests\Support\AssertsResults;
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
 
     public function testADisabledGlobalCapDoesNotReadTheWorkerTotal(): void
     {
@@ -63,6 +66,23 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->expects(self::once())->method('claimQueuedJob')->with(11, self::anything())->willReturn(Result::successWithBool(true));
 
         self::assertSame(11, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class), $beside], 99)?->id);
+    }
+
+    /** No run starts while a package replaces the program or a database is compacted, and the next sweep afterwards starts it. */
+    public function testNoRunStartsWhileTabularrStartsNoWork(): void
+    {
+        $this->registry->method('get')->willReturn($this->safeUserDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+        $this->repo->expects(self::once())->method('claimQueuedJob')->willReturn(Result::successWithBool(true));
+        $keys = [TaskKeys::of(CleanSubtitleFiles::class)];
+        $this->workPause = HeldWorkPause::replacing($this->createTemporaryDirectory('gate-pause'));
+        self::assertNull($this->gate()->claimNextEligible($keys, 99));
+        [$this->workPause, $holder] = HeldWorkPause::compacting($this->createTemporaryDirectory('gate-pause'));
+        self::assertNull($this->gate()->claimNextEligible($keys, 99));
+
+        $holder->end();
+        self::assertNotNull($this->gate()->claimNextEligible($keys, 99));
     }
 
     public function testAFirstNonduplicateRunCanClaimItsFile(): void
@@ -98,6 +118,7 @@ final class QueuedJobGateTest extends TestCase
     private int $summarizeCalls = 0;
 
     private FixedBackgroundRoom $room;
+    private ?WorkPause $workPause = null;
 
     protected function setUp(): void
     {
@@ -139,6 +160,7 @@ final class QueuedJobGateTest extends TestCase
             self::createStub(LoggerInterface::class),
             $libraries,
             $this->room,
+            workPause: $this->workPause,
         );
     }
 

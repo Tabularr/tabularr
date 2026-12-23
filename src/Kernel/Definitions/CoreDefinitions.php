@@ -411,6 +411,7 @@ final class CoreDefinitions
                     self::resolve($container, ResultHandler::class),
                     self::resolve($container, Logger::class),
                     [
+                        self::resolve($container, \App\Web\Api\HeldCalls\HeldCallsDuty::class),
                         self::resolve($container, SchedulingDuty::class),
                         self::resolve($container, NotificationDispatchDuty::class),
                         self::resolve($container, \App\Tasks\Scripts\ScriptTaskWatchDuty::class),
@@ -456,6 +457,7 @@ final class CoreDefinitions
                     self::resolve($container, EventFlusher::class),
                     self::resolve($container, EventRecorder::class),
                     startupWait: self::resolve($container, RunnerStartupWait::class),
+                    workPause: self::resolve($container, \App\Core\Background\WorkPause::class),
                 );
             },
             // A file under the runtime dir keyed to the server's launch, which the runner and every
@@ -468,7 +470,14 @@ final class CoreDefinitions
             )),
             BackgroundLauncher::class   => autowire(),
             // The supervisor launches no runner from a data root that opens another root's shared copy.
-            BackgroundSupervisor::class => autowire()->constructorParameter('otherRootsCopy', get(\App\Core\Database\Migration\OtherRootsCopy::class)),
+            BackgroundSupervisor::class => autowire()
+                ->constructorParameter('otherRootsCopy', get(\App\Core\Database\Migration\OtherRootsCopy::class))
+                ->constructorParameter('workPause', get(\App\Core\Background\WorkPause::class)),
+            \App\Core\Database\DatabaseCompaction::class => static fn(): \App\Core\Database\DatabaseCompaction => new \App\Core\Database\DatabaseCompaction(),
+            \App\Core\Process\ProgramReplacement::class => static fn(): \App\Core\Process\ProgramReplacement => new \App\Core\Process\ProgramReplacement(),
+            \App\Core\Background\WorkPause::class => autowire()
+                ->constructorParameter('compaction', get(\App\Core\Database\DatabaseCompaction::class))
+                ->constructorParameter('replacement', get(\App\Core\Process\ProgramReplacement::class)),
             SchedulingDuty::class       => autowire(),
             WatchDuty::class            => autowire(),
             // The watcher counts its scope from a `find` child where it can watch at all,

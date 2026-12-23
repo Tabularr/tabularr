@@ -671,8 +671,9 @@ class MediaTableController
         // cannot fully author, which `task_picker_eligible` decides on the server from the
         // task's own declaration rather than from its scope, and the ones that do not
         // support multi-select. The presenter summarizes the panel payload, including
-        // whether the shared master-options section needs a configure step.
-        return $this->taskDefinitionPresenter->presentSummaries($this->taskRegistry->all());
+        // whether the shared master-options section needs a configure step, and keeps the
+        // list between requests.
+        return $this->taskDefinitionPresenter->pageSummaries($this->taskRegistry);
     }
 
     /** Returns the panel catalog when the picker first opens in a tab. */

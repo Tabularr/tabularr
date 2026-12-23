@@ -77,6 +77,7 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
         private readonly MediaManagerOwedReads   $owedReads,
         private readonly ServarrSyncWrites       $writes,
         private readonly ServarrFileSync         $files,
+        private readonly ServarrFilesOnDisk      $filesOnDisk,
     ) {}
 
     public function types(): array
@@ -772,6 +773,8 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
                 $albumFolderTitles = [];
                 $pathsSeen = 0;
                 $samplePath = '';
+                /** @var list<list<string>> $unmatched the local paths of the track files that matched nothing */
+                $unmatched = [];
                 $artistTitleIds = array_map(static fn(array $title): int => (int) ($title['id'] ?? 0), $artistTitles);
                 /** @var array<string, TitleFileSpellings> $spellings */
                 $spellings = [];
@@ -808,6 +811,8 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
                     } elseif ($titleIdResult->isSuccess() && $this->files->namesRetiredFile($localCandidates)) {
                         // A track file this app saw leave says nothing about Lidarr's paths.
                         continue;
+                    } elseif (count($unmatched) < SettingsRegistry::SERVARR_DISK_CHECK_FILES) {
+                        $unmatched[] = $localCandidates;
                     }
                     $pathsSeen++;
                     $samplePath = $samplePath !== '' ? $samplePath : $path;
@@ -822,8 +827,23 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
                 //
                 // The resolver nominates artists it cannot fully verify, so one missing artist is
                 // the candidate-set design working. Only a repeat across many artists means what
-                // this warning describes.
-                if ($pathsSeen > 0 && $albumToTitleId === []) {
+                // this warning describes. Track files that are on the disk are ones no library scan
+                // has added yet, which says nothing about Lidarr's paths either.
+                $onDisk = $pathsSeen > 0 && $albumToTitleId === [] ? $this->filesOnDisk->anyIsThere($unmatched) : false;
+                if ($onDisk === true) {
+                    $this->logger->debug(sprintf(
+                        'None of %s for artist %d matches a file in the library yet, and the files are on the disk where Tabularr looks for them. The library scan that adds them reads their albums.',
+                        CountFormatter::withNoun($pathsSeen, 'track file path', 'track file paths'),
+                        $artistId,
+                    ), LogCategory::forClass(ServarrSyncService::class));
+                } elseif (is_string($onDisk)) {
+                    $this->logger->warning(sprintf(
+                        'None of %s for artist %d matches a file in the library, and the disk did not answer when Tabularr looked for %s.',
+                        CountFormatter::withNoun($pathsSeen, 'track file path', 'track file paths'),
+                        $artistId,
+                        LogText::path($onDisk),
+                    ), LogCategory::forClass(ServarrSyncService::class));
+                } elseif ($pathsSeen > 0 && $albumToTitleId === []) {
                     $this->logger->warning(sprintf(
                         'None of %s for artist %d matches an indexed file. One artist without a match is normal because a nominated candidate can fail to match. If this repeats across many artists, Lidarr\'s paths no longer match the indexed paths, such as "%s".',
                         CountFormatter::withNoun($pathsSeen, 'track file path', 'track file paths'),

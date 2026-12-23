@@ -158,9 +158,9 @@ final class ServarrFileSync
                 continue;
             }
             if ($mediaFileId === 0) {
-                // Both halves of the question, because the answer is usually a path mapping
-                // that is missing or wrong and the remote path alone does not show that: it
-                // looks reasonable, and so does the library.
+                $stats->recordUnmatchedFile($localCandidates);
+                // Both halves of the question, because the remote path alone does not show a path
+                // mapping that is missing or wrong: it looks reasonable, and so does the library.
                 $this->logger->debug(sprintf(
                     'No media_file match for %s — looked for %s.',
                     LogText::path($filePath),

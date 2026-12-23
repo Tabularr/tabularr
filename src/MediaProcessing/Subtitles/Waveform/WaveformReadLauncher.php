@@ -14,6 +14,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Process\DetachedProcess;
 use App\Core\Process\PhpCliCommand;
+use App\Core\Process\ProgramReplacement;
 use App\Core\Utils\ProcessUtils;
 
 /**
@@ -52,6 +53,10 @@ class WaveformReadLauncher
      */
     public function launch(int $mediaFileId, int $audioStream): Result
     {
+        $replacing = (new ProgramReplacement())->refusal();
+        if ($replacing !== null) {
+            return $replacing->withCategory(LogCategory::forClass(self::class));
+        }
         // Resolved from this checkout by the dirname of this file, never from the working
         // directory, so a detached child never runs another tree's code.
         $scriptPath = dirname(__DIR__, 4) . '/bin/' . self::SCRIPT_NAME . '.php';

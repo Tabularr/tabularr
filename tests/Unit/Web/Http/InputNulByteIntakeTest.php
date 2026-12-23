@@ -37,6 +37,7 @@ final class InputNulByteIntakeTest extends TestCase
         'src/Web/Http/Request.php' => [['$_GET', '$_POST', "'php://input'", 'getallheaders'], 'It takes every request in and sweeps it.'],
         'src/Web/Controllers/UploadController.php' => [["'php://input'"], 'It streams an upload chunk\'s bytes into a file whose name came through Request.'],
         'src/Web/Controllers/ReceivedSubtitleController.php' => [["'php://input'"], 'It streams a subtitle chunk\'s bytes into a file whose name came through Request.'],
+        'src/Web/Api/HeldCalls/HeldCallGate.php' => [['$_POST', "'php://input'", 'getallheaders'], 'It keeps a call as it arrived, and HeldCallsDuty takes it up through Request, which sweeps it then.'],
         'src/Web/WebKernel.php' => [['$_COOKIE'], 'It reads the session id, which names no file.'],
     ];
 
