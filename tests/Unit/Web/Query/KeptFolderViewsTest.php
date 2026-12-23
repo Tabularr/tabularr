@@ -33,6 +33,7 @@ use App\Web\Services\WorkFolderScope;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\Web\RowHydratorFactory;
 use Tests\Support\Web\SeedsMediaTableRows;
+use Tests\Support\Web\SharedQuerySetsFixture;
 
 /**
  * Mirrors: src/Web/Query/KeptFolderViews.php
@@ -156,6 +157,61 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         self::assertTrue($page->isSuccess(), $page->getMessage());
         $folders = array_column(array_filter($page->getValue()['folder_plan'], static fn(array $entry): bool => $entry['kind'] === 'folder'), 'file_count', 'group_label');
         self::assertSame(12, $folders['/media/Alpha/Season 01'] ?? null);
+    }
+
+    /**
+     * THE-FIRST-JUMP-FAR-DOWN-THE-FOLDER-VIEW-IS-QUICK-AGAIN: the first block far down a view with no
+     * filter after a change reads its folders from the view a scan kept and walks no folder, leaves the
+     * walk that stores their places for after its answer, and the next block reads those places. Each
+     * block is the one a paginator that keeps nothing gives, with Natural sorting too, whose order the
+     * kept view does not have, so that block walks the folders as before.
+     */
+    public function testTheFirstBlockFarDownAfterAChangeReadsTheKeptViewAndStoresThePlacesLater(): void
+    {
+        $this->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 11000)
+            INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT 1000 + i, 10, printf('/many/%s %d/F.mkv', CASE WHEN i % 7 = 0 THEN 'show' ELSE 'Show' END, i), 'F.mkv', 'mkv', 1, 1, '2026-12-23 00:00:00' FROM n");
+        $paginator = $this->paginator(places: true);
+        $this->pageCount($paginator, []);
+        $this->running = false;
+        $fresh = $this->paginator(kept: false);
+        $block = static function (FolderInterleavedPaginator $of, MediaQueryState $state, int $page): array {
+            $state->perPage = 200;
+            $state->page = $page;
+            $read = $of->fetch($state, []);
+            self::assertTrue($read->isSuccess(), $read->getMessage());
+
+            return ['ids' => array_map(static fn($row): int => $row->id, $read->getValue()['rows']), 'plan' => $read->getValue()['folder_plan'], 'rows' => $read->getValue()['total_rows']];
+        };
+        $stored = fn(): int => RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_query_set_folders'));
+
+        $this->exec("UPDATE media_files SET file_path = '/many/a new first folder/F.mkv' WHERE id = 5000");
+        $first = $this->state([]);
+        self::assertSame($block($fresh, $this->state([]), 105), $block($paginator, $first, 105), 'The first block after the change.');
+        self::assertSame(0, $stored(), 'The first block walked the folders before it answered.');
+        self::assertNotNull($first->afterAnswer, 'The first block left nothing for after its answer.');
+        ($first->afterAnswer)();
+        self::assertGreaterThan(0, $stored(), 'The places were not stored after the answer.');
+
+        $second = $this->state([]);
+        self::assertSame($block($fresh, $this->state([]), 105), $block($paginator, $second, 105), 'The second block.');
+        self::assertNull($second->afterAnswer, 'The second block found the places and leaves no work.');
+
+        $near = $this->state([]);
+        self::assertSame($block($fresh, $this->state([]), 2), $block($paginator, $near, 2), 'A block near the start.');
+        self::assertNull($near->afterAnswer, 'A block near the start leaves no work.');
+
+        $this->exec('UPDATE media_files SET file_size = 2 WHERE id = 5000');
+        $this->running = true;
+        $running = $this->state([]);
+        self::assertSame($block($fresh, $this->state([]), 105), $block($paginator, $running, 105), 'While a run writes.');
+        self::assertNull($running->afterAnswer, 'A run would leave the places unread again.');
+
+        $this->running = false;
+        [$natural, $naturalFresh] = [$this->state([]), $this->state([])];
+        $natural->naturalSort = $naturalFresh->naturalSort = true;
+        self::assertSame($block($fresh, $naturalFresh, 105), $block($paginator, $natural, 105), 'With Natural sorting.');
+        self::assertNull($natural->afterAnswer);
     }
 
     /** The kept totals are moved by the files that changed, so a page after a write counts nothing else. */
@@ -583,10 +639,16 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         return $state;
     }
 
-    /** A paginator of its own, as each FrankenPHP worker has one over the shared database. */
-    private function paginator(bool $kept = true): FolderInterleavedPaginator
+    /**
+     * A paginator of its own, as each FrankenPHP worker has one over the shared database, which with
+     * `$places` also keeps where the folders of a view far down it stand.
+     */
+    private function paginator(bool $kept = true, bool $places = false): FolderInterleavedPaginator
     {
         $probe = new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger));
+        $structures = $places
+            ? new FolderStructureKeeper(new SystemMonotonicClock(), $this->main, $this->factory, $this->logger, new ResultHandler($this->logger), $probe, SharedQuerySetsFixture::store($this->main, $this->logger), $this->writers())
+            : self::createStub(FolderStructureKeeper::class);
 
         return new FolderInterleavedPaginator(
             new SystemMonotonicClock(),
@@ -600,15 +662,15 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
             RowHydratorFactory::withoutDiskCheck(),
             new TransientCountMemo($probe),
             self::createStub(FolderSetMaterializer::class),
-            self::createStub(FolderStructureKeeper::class),
+            $structures,
             new FolderCountLock(sys_get_temp_dir()),
             $kept ? $this->keptViews() : self::createStub(KeptFolderViews::class),
         );
     }
 
-    private function keptViews(): KeptFolderViews
+    private function writers(): RunningWriters
     {
-        $writers = new class (fn(): bool => $this->running) implements RunningWriters {
+        return new class (fn(): bool => $this->running) implements RunningWriters {
             /** @param \Closure(): bool $running */
             public function __construct(private readonly \Closure $running) {}
 
@@ -617,8 +679,12 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
                 return ($this->running)();
             }
         };
+    }
+
+    private function keptViews(): KeptFolderViews
+    {
         $results = new ResultHandler($this->logger);
 
-        return new KeptFolderViews($this->main, $this->factory, $this->logger, $results, new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results), $writers, new SystemMonotonicClock(), new FolderCountLock(sys_get_temp_dir()));
+        return new KeptFolderViews($this->main, $this->factory, $this->logger, $results, new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results), $this->writers(), new SystemMonotonicClock(), new FolderCountLock(sys_get_temp_dir()));
     }
 }

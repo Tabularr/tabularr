@@ -133,24 +133,29 @@ class FolderInterleavedPaginator
         $pos = 0;   // interleaved position of the current group's first header
         /** @var list<array{pos: int, label: string, count: int, spellings: int}> $groups The groups the window reaches. */
         $groups = [];
-        // A view with no filter finds a block far down it by its place in the kept structure. A
-        // view kept across writes otherwise reads its folders from the folders it keeps when the
-        // count above came from them, and any other filtered view keeps its structure too, so a
-        // later block reads its folders from it. A count made the usual way, because the kept view
-        // could not be brought up to date, such as while another connection held runtime.db,
-        // never reads the kept folders, which still hold the files as they were before the
-        // writes it missed, and a move from one folder to another keeps the number of files.
-        $fromStructure = fn(): ?Result => $this->structures->window(
-            $state,
-            fn(?string $after): \App\Core\Database\BuiltQuery => $this->folderGroupQueryBuilder->buildGroupStructureQuery($state, $visibleColumnKeys, $knownFiles, $after),
-            $offset,
-            $end,
-        );
+        // A view with no filter finds a block far down it by its place in the kept structure. While
+        // that structure is not filled, as after a scan or any change of a file, filling it walks every
+        // folder, so the block reads its folders from the view kept across writes when the count above
+        // came from it, and the structure is filled once the answer is sent. Every other filtered view
+        // keeps its structure too, so a later block reads its folders from it. A count made the usual
+        // way, because the kept view could not be brought up to date, such as while another connection
+        // held runtime.db, never reads the kept folders, which still hold the files as they were before
+        // the writes it missed, and a move from one folder to another keeps the number of files.
+        $structure = fn(?string $after): BuiltQuery => $this->folderGroupQueryBuilder->buildGroupStructureQuery($state, $visibleColumnKeys, $knownFiles, $after);
         $unfiltered = $state->isPersistable();
-        $kept = $unfiltered ? $fromStructure() : null;
-        if ($kept === null) {
-            $keptWindow = $state->naturalSort || !$countedFromKeptView ? null : $this->keptFolderViews->window($state->cacheKey(), $totalFiles, $offset, $end);
-            $kept = $keptWindow !== null ? Result::successWithArray($keptWindow) : ($unfiltered ? null : $fromStructure());
+        $readsKeptView = $countedFromKeptView && !$state->naturalSort;
+        $kept = $unfiltered ? $this->structures->window($state, $structure, $offset, $end, fill: !$readsKeptView) : null;
+        if ($kept === null && $readsKeptView) {
+            $keptWindow = $this->keptFolderViews->window($state->cacheKey(), $totalFiles, $offset, $end);
+            if ($keptWindow !== null) {
+                $kept = Result::successWithArray($keptWindow);
+                if ($unfiltered) {
+                    $state->afterAnswer = $this->structures->fillAfterAnswer($state, $structure, $offset, $end);
+                }
+            }
+        }
+        if ($kept === null && (!$unfiltered || $readsKeptView)) {
+            $kept = $this->structures->window($state, $structure, $offset, $end);
         }
         if ($kept !== null && $kept->isFailure()) {
             return $kept;
