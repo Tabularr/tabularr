@@ -436,6 +436,7 @@ final class CoreDefinitions
                     'watch-history-put-back'      => \App\Tasks\System\WatchPutBackDuty::class,
                     'owed-trash-records'          => \App\Tasks\System\OwedTrashRecordDuty::class,
                     'stopped-renames'             => \App\Tasks\System\StoppedRenamesDuty::class,
+                    'stopped-mkv-edits'           => \App\MediaProcessing\Pipeline\Services\StoppedMkvEditsDuty::class,
                     'episode-order-groups'        => \App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty::class,
                     'statistics-writer-backfill'  => \App\Tasks\System\StatisticsWriterBackfillDuty::class,
                     'mediainfo-derivation'        => \App\Tasks\System\MediaInfoDerivationDuty::class,

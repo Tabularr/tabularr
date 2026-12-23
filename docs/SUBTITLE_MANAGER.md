@@ -1643,7 +1643,9 @@ so `EmbeddedTrackChecks::oweListing()` keeps it as a `subtitle-track-listing` ro
 ledger `scan_owed_work_items`. A
 later scan's gap fill reads only the live files with no MediaInfo, and the chunk that reads an
 owed video takes it with `takeOwedListings()` and lists its tracks, so no scan reads a video
-again for this. A forced MediaInfo pass takes every owed video. `owedListingFollows()` moves an owed
+again for this. A forced MediaInfo pass takes every owed video except one in the trash, whose listing stays
+owed until its copy leaves the trash or its record is purged, and a restore, which reads the MediaInfo of the
+video itself, lists its tracks. `owedListingFollows()` moves an owed
 listing to the new file when a task writes the video again, to each part of a split, to a joined or
 renamed video, and to the original a person restores, and `listOwed()` lists the new file's tracks once
 the batch has read its MediaInfo. The tracks a task added did not arrive with the video, so they stay

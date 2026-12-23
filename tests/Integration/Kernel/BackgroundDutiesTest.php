@@ -60,6 +60,7 @@ final class BackgroundDutiesTest extends TestCase
         'watch-history-put-back'      => 15,
         'owed-trash-records'          => 15,
         'stopped-renames'             => 15,
+        'stopped-mkv-edits'           => 60,
         'episode-order-groups'        => 2,
         'statistics-writer-backfill'  => 120,
         'mediainfo-derivation'        => 60,

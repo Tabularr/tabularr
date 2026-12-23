@@ -2801,6 +2801,14 @@ final class SettingsRegistry
     public const int OWED_TRASH_RECORD_LOOK_SECONDS = 15;
     /** How old an owed trash record of no run is before its move is taken as over, for a web process that lives on. */
     public const int OWED_TRASH_RECORD_UNOWNED_SECONDS = 3600;
+    /** How often the background runner looks for an MKV whose edit was stopped, and the time until it tries one again that it could not put back. */
+    public const int STOPPED_MKV_EDIT_LOOK_SECONDS = 60;
+    /** How long neither the video nor its kept header was written before it is put back, because mkvpropedit outlives a worker that was killed. */
+    public const int STOPPED_MKV_EDIT_QUIET_SECONDS = 60;
+    /** The longest time between two such tries, each of which waits twice as long as the one before. */
+    public const int STOPPED_MKV_EDIT_MOST_RETRY_SECONDS = 3600;
+    /** How long the background runner goes on looking for an MKV that is not where it was edited, before it forgets it. */
+    public const int STOPPED_MKV_EDIT_FORGET_SECONDS = 30 * 86400;
     /** How often the background runner looks for renames whose run ended before it finished them. */
     public const int STOPPED_RENAME_LOOK_SECONDS = 15;
     /** The seconds until the next attempt after the first one that could not finish a rename of a stopped run. Each wait after it is twice as long. */
@@ -3035,9 +3043,9 @@ final class SettingsRegistry
 
     /**
      * How long a stopping server waits for open connections after its PHP requests finish,
-     * rendered as the Caddyfile's `grace_period`. A Mercure subscription never ends on its
-     * own, so without it every stop with a browser tab open waits for the supervisor's
-     * SIGKILL. It stays below `deploy/run-app.ps1`'s graceful stop window of 10 s, and that
+     * rendered as the Caddyfile's `grace_period`. A download or a video that is being sent uses
+     * it. The live connections of open pages end sooner, see
+     * {@see LIVE_UPDATES_DRAIN_MILLISECONDS}. It stays below `deploy/run-app.ps1`'s graceful stop window of 10 s, and that
      * stays below `deploy/run-app.sh`'s 30 s.
      */
     public const int SERVER_SHUTDOWN_GRACE_SECONDS = 5;
@@ -3045,10 +3053,18 @@ final class SettingsRegistry
     /**
      * {@see SERVER_SHUTDOWN_GRACE_SECONDS} in a container. Docker Desktop sends SIGKILL about three
      * seconds after `docker stop` asks a container to stop, measured on Docker Desktop 4.101, and a
-     * browser tab's live updates kept the server waiting for the whole grace, so the container ended
-     * with exit code 137 before `deploy/run-app.sh` finished its stop.
+     * connection that lasts the whole grace, such as a video's, would end the container with exit
+     * code 137 before `deploy/run-app.sh` finished its stop.
      */
     public const int SERVER_SHUTDOWN_GRACE_SECONDS_IN_CONTAINER = 1;
+
+    /**
+     * Within how many milliseconds a stopping server ends the live connections of open pages,
+     * rendered as the Mercure hub's `drain_timeout`. Such a connection never ends on its own, so
+     * without it a stop with a page open waits for the whole {@see SERVER_SHUTDOWN_GRACE_SECONDS}
+     * and logs an error for each connection it then cuts. The page connects again by itself.
+     */
+    public const int LIVE_UPDATES_DRAIN_MILLISECONDS = 200;
 
     /**
      * How long {@see \App\Core\Diagnostics\AppMemoryProbe} reuses one memory reading of the

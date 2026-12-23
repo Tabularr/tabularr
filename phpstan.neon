@@ -1244,6 +1244,8 @@ services:
                 - App\Core\Background\RunnerStartupWait
                 - App\Core\Database\DatabaseCompaction
                 - App\Core\Process\InPlaceEdit
+                - App\MediaProcessing\Pipeline\Services\KeptHeaderFile
+                - App\MediaProcessing\Pipeline\Services\KeptHeaderFiles
                 - App\Web\Api\HeldCalls\HeldCallStore
                 - App\Core\Database\Migration\MigrationLock
                 - App\Core\Database\Migration\MigrationRunnerLauncher

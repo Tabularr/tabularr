@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Config\Deployment;
 
 use App\Core\Diagnostics\FirewallGap;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
 
 /**
  * Where the lines of an install's closing report, bin/install-summary.php, start and wrap.
@@ -52,20 +54,28 @@ final readonly class InstallReportLayout
     }
 
     /**
-     * The lines that say a firewall turns other computers away, after a blank line: the
-     * sentence, and the commands that open the port under it, or none when only overriding a
-     * rule would open it.
+     * The lines that say a firewall turns other computers away, or those of the networks the gap
+     * names, after a blank line: the sentence, and the commands that open the port under it, or
+     * none when only overriding a rule would open it.
      *
      * @return list<string>
      */
     public static function firewallNote(FirewallGap $gap): array
     {
+        // Another network's computers may still get in, which a VPN's do on many servers, so the
+        // sentence names the ones that do not.
+        $turnedAway = $gap->networks === []
+            ? 'Other computers'
+            : sprintf('Computers of the %s %s', CountFormatter::noun(count($gap->networks), 'network', 'networks'), ListWords::joined($gap->networks));
+        $others = $gap->networks === [] ? '' : ' Computers of other networks may reach it.';
         // A gap with no command is a rule that turns computers away, which the report leaves alone.
         $sentence = $gap->commands === []
-            ? sprintf('Other computers cannot reach it, because %s. Change or remove that rule to let them in.', $gap->reason)
+            ? sprintf('%s cannot reach it, because %s. Change or remove that rule to let them in.%s', $turnedAway, $gap->reason, $others)
             : sprintf(
-                'Other computers cannot reach it yet, because %s. %s that port:',
+                '%s cannot reach it yet, because %s.%s %s that port:',
+                $turnedAway,
                 $gap->reason,
+                $others,
                 count($gap->commands) === 1 ? 'This command opens' : 'These commands open',
             );
         $lines = ['', ...self::rowSentence($sentence)];

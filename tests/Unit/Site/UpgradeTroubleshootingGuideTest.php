@@ -32,9 +32,8 @@ final class UpgradeTroubleshootingGuideTest extends TestCase
 
             self::assertNotSame('', $section, "{$file} has no After an upgrade section.");
             self::assertStringContainsString('"msg":"server shutdown","error":"server graceful shutdown ' . SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS . 's timeout"', $section, $file);
-            self::assertStringContainsString('"msg":"Failed to remove subscriber on shutdown"', $section, $file);
-            self::assertStringContainsString('"msg":"Failed to dispatch update"', $section, $file);
-            self::assertStringContainsString('gives an open page ' . SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS . ' seconds before it stops', $section, $file);
+            self::assertStringContainsString('"msg":"waiting for previous server shutdowns","error":"server graceful shutdown ' . SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS . 's timeout"', $section, $file);
+            self::assertStringContainsString('gives the video or the download ' . SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS . ' seconds before it stops', $section, $file);
             self::assertStringContainsString('Nothing failed.', $section, $file);
         }
     }

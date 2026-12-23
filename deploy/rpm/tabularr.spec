@@ -292,9 +292,23 @@ FRANKENPHP="$APP_DIR/runtime/frankenphp/frankenphp"
 export PHPRC="$APP_DIR/deploy/php.posix.ini"
 STATE_DIR=/var/lib/rpm-state/tabularr
 
+# Runs however this scriptlet ends.
+#
+# A step that failed leaves the old server running with its own program file replaced, so every task
+# it starts fails. The service is restarted then too, and the scriptlet still ends with its error. See
+# deploy/restart-after-failed-setup.sh.
+#
 # %%pre said that the program is being replaced, and the server starts no run until this is taken
-# back, which happens however this scriptlet ends, after the restart below when there is one.
-trap 'rm -f /run/tabularr-replacing' EXIT
+# back, after the restart.
+at_the_end() {
+    STATUS=$?
+    if [ "$STATUS" != 0 ]; then
+        sh "$APP_DIR/deploy/restart-after-failed-setup.sh" rpm || true
+    fi
+    rm -f /run/tabularr-replacing
+    exit "$STATUS"
+}
+trap at_the_end EXIT
 
 log() { echo "[tabularr] $*"; }
 
@@ -306,6 +320,7 @@ rm -rf /var/lib/tabularr-removed
 # a failed %%post too, and its report has to say so rather than name an address.
 mkdir -p "$STATE_DIR"
 : >"$STATE_DIR/not-set-up"
+rm -f "$STATE_DIR/not-restarted"
 
 # Owes the first setup its enablement until the block below has given it. A first install whose
 # setup fails exits before that block, and the reinstall that finishes it counts as an upgrade.
@@ -384,8 +399,13 @@ as_account mkdir -p -m 0750 "$DATA_ROOT/logs" "$DATA_ROOT/runtime"
 # There is no minting logic in this file. bin/provision.php is the single authority for it,
 # shared with the Windows installer, the Debian postinst and the Docker entrypoint. It is
 # idempotent, so an upgrade over an existing data root leaves live keys untouched.
-if ! "$FRANKENPHP" php-cli "$APP_DIR/bin/clean-retired-task-files.php"; then
-    exit 1
+#
+# A task that this version retired still has its file here on an upgrade, because rpm removes the old
+# package's files after this scriptlet, and the server that starts below would load it. So the file is
+# emptied now, and stays until rpm removes it, which names each file it does not find. %%posttrans
+# deletes the ones that belong to no package.
+if ! "$FRANKENPHP" php-cli "$APP_DIR/bin/clean-retired-task-files.php" --empty; then
+    not_set_up
 fi
 if ! as_account "$FRANKENPHP" php-cli "$APP_DIR/bin/provision.php"; then
     not_set_up
@@ -494,7 +514,9 @@ else
             log "this is an older version than the one that was installed. If a newer version changed the data, the page offers the backup from before that update and changes nothing until you confirm."
         fi
         log "restarting the service"
-        systemctl try-restart tabularr.service || true
+        # A restart that the system refuses, as for a masked unit, leaves the old server running,
+        # which %%posttrans says.
+        systemctl try-restart tabularr.service || : >"$STATE_DIR/not-restarted"
     elif [ "$SHOULD_RUN" = 1 ]; then
         # The port pre-flight runs on the cold-start branch alone, for the reason above.
         # The app's own port is the one checked. Caddy's admin endpoint is a socket in the
@@ -681,6 +703,9 @@ TOOL_REPORT="$APP_DIR/bin/tool-report.php"
 if [ ! -x "$FRANKENPHP" ]; then
     exit 0
 fi
+# The files of retired tasks that belong to no package, which %%post emptied. rpm has removed the old
+# package's own by now.
+"$FRANKENPHP" php-cli "$APP_DIR/bin/clean-retired-task-files.php" || true
 if [ -f "$TOOL_REPORT" ]; then
     "$FRANKENPHP" php-cli "$TOOL_REPORT" || true
 fi
@@ -701,6 +726,16 @@ fi
 if [ ! -d /run/systemd/system ]; then
     TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --state=no-systemd || true
     exit 0
+fi
+
+# %%post's restart was refused, so the old server may still run, and it would answer the probe below.
+if [ -f /var/lib/rpm-state/tabularr/not-restarted ]; then
+    rm -f /var/lib/rpm-state/tabularr/not-restarted
+    rmdir /var/lib/rpm-state/tabularr 2>/dev/null || true
+    if systemctl is-active --quiet tabularr.service 2>/dev/null; then
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr --state=restart-failed || true
+        exit 0
+    fi
 fi
 
 # `activating` counts as running. Type=exec settles quickly, and a unit caught mid-start is

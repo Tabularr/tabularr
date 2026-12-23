@@ -62,9 +62,10 @@ final class Mp4Fixture
 
     /**
      * An MP4 of these video tracks, each with the frames its own table lists, those each fragment
-     * lists, and the start of each entry of its edit list, in ticks. Tracks are numbered from 1.
+     * lists, and the start of each entry of its edit list, in ticks. Tracks are numbered from 1. A track can name
+     * its codec, the numbers of its keyframes, counted from 1, and how many ticks after its place each frame is shown.
      *
-     * @param list<array{frames: int, fragments?: list<int>, edits?: list<int>, long?: bool}> $videos
+     * @param list<array{frames: int, fragments?: list<int>, edits?: list<int>, long?: bool, codec?: string, sync?: list<int>, offset?: int}> $videos
      */
     public static function videos(array $videos): string
     {
@@ -76,8 +77,11 @@ final class Mp4Fixture
             $edits = $video['edits'] ?? null;
             $list = implode('', array_map(static fn(int $start): string => $long ? pack('JJN', 1000, $start, 65536) : pack('NNN', 1000, $start & 0xFFFFFFFF, 65536), $edits ?? []));
             $edts = $edits === null ? '' : self::box('edts', self::box('elst', ($long ? "\x01\0\0\0" : pack('N', 0)) . pack('N', count($edits)) . $list));
-            $table = self::box('stbl', self::box('stsz', pack('NNN', 0, 100, $video['frames'])));
-            $tracks .= self::box('trak', $head . $edts . self::box('mdia', self::box('hdlr', pack('NN', 0, 0) . 'vide' . str_repeat("\0", 13)) . self::box('minf', $table)));
+            $table = self::box('stbl', self::box('stsd', pack('NN', 0, 1) . self::box($video['codec'] ?? 'avc1', str_repeat("\0", 78)))
+                . (isset($video['offset']) ? self::pairs('ctts', [[$video['frames'], $video['offset']]]) : '')
+                . (isset($video['sync']) ? self::box('stss', pack('NN', 0, count($video['sync'])) . implode('', array_map(static fn(int $number): string => pack('N', $number), $video['sync']))) : '')
+                . self::box('stsz', pack('NNN', 0, 100, $video['frames'])));
+            $tracks .= self::box('trak', $head . $edts . self::box('mdia', self::header('mdhd', self::TIMESCALE, $long) . self::box('hdlr', pack('NN', 0, 0) . 'vide' . str_repeat("\0", 13)) . self::box('minf', $table)));
             foreach ($video['fragments'] ?? [] as $frames) {
                 $fragments .= self::box('moof', self::box('traf', self::box('tfhd', pack('NN', 0, $index + 1)) . self::box('trun', pack('NN', 0, $frames)))) . self::box('mdat', 'media');
             }

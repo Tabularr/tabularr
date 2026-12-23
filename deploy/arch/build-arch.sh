@@ -191,7 +191,7 @@ mv "$BUILT" "$PKG_OUT"
 log "built $PKG_OUT ($(du -h "$PKG_OUT" | cut -f1))"
 
 LEAKED="$(grep '^/opt/tabularr/deploy/' "$OUT/files.txt" \
-    | grep -Ev '/deploy/?$|/deploy/run-app\.sh$|/deploy/php\.posix\.ini$|/deploy/check-runtime-extensions\.php$|/deploy/notify-status\.php$|/deploy/tabularr-update\.php$|/deploy/put-back-settings\.php$|/deploy/delete-data-root\.sh$' || true)"
+    | grep -Ev '/deploy/?$|/deploy/run-app\.sh$|/deploy/php\.posix\.ini$|/deploy/check-runtime-extensions\.php$|/deploy/notify-status\.php$|/deploy/tabularr-update\.php$|/deploy/put-back-settings\.php$|/deploy/restart-after-failed-setup\.sh$|/deploy/delete-data-root\.sh$' || true)"
 if [ -n "$LEAKED" ]; then
     echo "[build-arch] warning: unexpected deploy/ entries in the package:" >&2
     echo "$LEAKED" >&2

@@ -569,7 +569,7 @@ if row T2; then
             | grep -E '^\.?/opt/tabularr/(tests|data|docs)/|^\.?/opt/tabularr/config\.json$|^\.?/opt/tabularr/\.git' || true)"
         deploy_extra="$(echo "$listing" \
             | grep -E '/opt/tabularr/deploy/' \
-            | grep -Ev '/deploy/?$|/deploy/run-app\.sh$|/deploy/php\.posix\.ini$|/deploy/check-runtime-extensions\.php$|/deploy/notify-status\.php$|/deploy/tabularr-update\.php$|/deploy/put-back-settings\.php$|/deploy/delete-data-root\.sh$' || true)"
+            | grep -Ev '/deploy/?$|/deploy/run-app\.sh$|/deploy/php\.posix\.ini$|/deploy/check-runtime-extensions\.php$|/deploy/notify-status\.php$|/deploy/tabularr-update\.php$|/deploy/put-back-settings\.php$|/deploy/restart-after-failed-setup\.sh$|/deploy/delete-data-root\.sh$' || true)"
         owns_data="$(echo "$listing" | grep '/var/lib/tabularr' || true)"
         if [ -n "$bad" ]; then
             fail "artifact hygiene: package carries tests/, docs/, .git, config.json or data/"
@@ -2453,10 +2453,10 @@ if row T36; then
         found="$(t36_firewall_found)"
         commands="$(t36_commands "$before")"
         said_closed=no
-        printf '%s\n' "$before" | grep -q 'Other computers cannot reach it yet' && said_closed=yes
+        printf '%s\n' "$before" | grep -qE '(Other computers|Computers of the networks? .*) cannot reach it yet' && said_closed=yes
         # A rule that turns the address's network away is named with no command to run.
         said_refused=no
-        printf '%s\n' "$before" | grep -q 'Other computers cannot reach it, because' && said_refused=yes
+        printf '%s\n' "$before" | grep -qE '(Other computers|Computers of the networks? .*) cannot reach it, because' && said_refused=yes
 
         unprobeable="$(t36_unprobeable "$interface")"
         if [ -z "$address" ]; then
@@ -2493,7 +2493,7 @@ if row T36; then
                 t36_run_each "$(t36_undo "$commands")"
                 if ! t36_reached "$after"; then
                     fail "reach from another computer: closed as the report said ($found), but still nothing from $address:$port after the commands it printed (curl $after): $(printf '%s' "$commands" | tr '\n' ';')"
-                elif printf '%s\n' "$opened" | grep -q 'Other computers cannot reach it yet'; then
+                elif printf '%s\n' "$opened" | grep -qE '(Other computers|Computers of the networks? .*) cannot reach it yet'; then
                     fail "reach from another computer: the commands the report printed opened $address:$port (HTTP $after), but the report still says other computers cannot reach it"
                 else
                     pass "reach from another computer: closed as the report said ($found, curl $code); the commands it printed opened it (HTTP $after from $address:$port), the report then printed no firewall note, and the port is closed again"

@@ -26,6 +26,11 @@ final readonly class MatroskaLayout
     private const int ID_ATTACHMENTS = 0x1941A469;
     private const int ID_CHAPTERS = 0x1043A770;
 
+    /** The elements an edit takes out of the file before it writes them again. */
+    private const array IDS_AN_EDIT_REWRITES = [
+        MatroskaSegment::ID_INFO, MatroskaSegment::ID_TRACKS, MatroskaSegment::ID_TAGS, self::ID_ATTACHMENTS, self::ID_CHAPTERS,
+    ];
+
     /** The elements mkvpropedit writes at the end of a file that has no room for them before its clusters. */
     private const array IDS_AN_EDIT_ADDS = [
         MatroskaSegment::ID_SEEK_HEAD, MatroskaSegment::ID_INFO, MatroskaSegment::ID_TRACKS, MatroskaSegment::ID_TAGS,
@@ -58,6 +63,7 @@ final readonly class MatroskaLayout
      * @param int $tracks How many tracks the file lists.
      * @param bool $mayGrow Whether the file can be one that a program still writes: its Segment has no
      *                      size, and nothing is known to stand after its clusters.
+     * @param list<int> $parts The IDs of the elements the file holds of those an edit writes again.
      */
     private function __construct(
         public int $fileBytes,
@@ -65,6 +71,7 @@ final readonly class MatroskaLayout
         public bool $whole,
         public int $tracks,
         public bool $mayGrow,
+        public array $parts,
     ) {}
 
     /** The layout of the file, or null when it does not open or does not read as Matroska. */
@@ -79,6 +86,49 @@ final readonly class MatroskaLayout
         fclose($handle);
 
         return $layout;
+    }
+
+    /**
+     * What {@see fromStored()} makes the layout of again, for a process that reads it later.
+     *
+     * @return array{bytes: int, spans: list<array{start: int, end: int}>, whole: bool, tracks: int, grows: bool, parts: list<int>}
+     */
+    public function toStored(): array
+    {
+        return ['bytes' => $this->fileBytes, 'spans' => $this->spans, 'whole' => $this->whole, 'tracks' => $this->tracks, 'grows' => $this->mayGrow, 'parts' => $this->parts];
+    }
+
+    /** @param array<array-key, mixed> $stored What {@see toStored()} gave, or null for anything else. */
+    public static function fromStored(array $stored): ?self
+    {
+        $spans = [];
+        foreach (is_array($stored['spans'] ?? null) ? $stored['spans'] : [] as $span) {
+            $start = is_array($span) ? $span['start'] ?? null : null;
+            $end = is_array($span) ? $span['end'] ?? null : null;
+            if (!is_int($start) || !is_int($end) || $start < 0 || $end < $start) {
+                return null;
+            }
+            $spans[] = ['start' => $start, 'end' => $end];
+        }
+        $bytes = $stored['bytes'] ?? null;
+        $tracks = $stored['tracks'] ?? null;
+
+        return is_int($bytes) && $bytes >= 0 && is_int($tracks) && $spans !== []
+            ? new self($bytes, $spans, ($stored['whole'] ?? null) === true, $tracks, ($stored['grows'] ?? null) === true, array_values(array_filter(is_array($stored['parts'] ?? null) ? $stored['parts'] : [], is_int(...))))
+            : null;
+    }
+
+    /**
+     * Whether an edit of the file this layout was read of stopped before its end, by the layout of the
+     * file now, or null where that no longer reads: it lists fewer tracks, or a part the edit takes out and
+     * writes again is gone, or not all of it reads any more.
+     */
+    public function isTornIn(?self $now): bool
+    {
+        return $now === null
+            || $now->tracks < $this->tracks
+            || ($this->whole && !$now->whole)
+            || array_diff($this->parts, $now->parts) !== [];
     }
 
     /** @param int<0, max> $fileBytes */
@@ -195,7 +245,9 @@ final readonly class MatroskaLayout
             $spans[] = ['start' => $position, 'end' => $end];
         }
 
-        return new self($fileBytes, self::joined($spans), $whole, $tracks, $mayGrow);
+        $parts = array_values(array_intersect(self::IDS_AN_EDIT_REWRITES, array_column($elements, 'id')));
+
+        return new self($fileBytes, self::joined($spans), $whole, $tracks, $mayGrow, $parts);
     }
 
     /**

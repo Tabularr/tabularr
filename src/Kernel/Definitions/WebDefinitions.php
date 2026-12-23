@@ -304,6 +304,7 @@ final class WebDefinitions
             \App\Web\Api\HeldCalls\HeldCallGate::class => autowire(),
             \App\Web\Setup\SetupTriggerUrlDuty::class => autowire()
                 ->constructorParameter('setupTriggers', self::deferred(\App\Web\Setup\SetupTriggers::class)),
+            \App\Web\Runtime\SaveDuringCompactionGate::class => autowire(),
             // The hooks' routes are made the first time a call waits, see HeldCallsDuty.
             \App\Web\Api\HeldCalls\HeldCallsDuty::class => static fn(Container $container): \App\Web\Api\HeldCalls\HeldCallsDuty => new \App\Web\Api\HeldCalls\HeldCallsDuty(
                 self::resolve($container, \App\Web\Api\HeldCalls\HeldCallStore::class),

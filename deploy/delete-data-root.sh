@@ -72,6 +72,7 @@ kind_files() {
     'waveformreads') REPLY='(\.lock|[0-9]+\.json)' ;;
     'heldcalls') REPLY='(room|[0-9]+-[0-9a-f]{12}\.(part|[0-9]+\.json))' ;;
     'pagereads') REPLY='([0-9]+-[0-9a-f]{12}\.(path|lock|stop))' ;;
+    'mkvheaders') REPLY='([0-9a-f]{40}\.header)' ;;
     'live') REPLY='(job-[0-9]+\.(log(\.1)?|watch|children\.log|active))' ;;
     'hashes') REPLY='([0-9a-f]{40}(\.(lock|json))?(\.[A-Za-z0-9._-]+\.tmp)?)' ;;
     'php') REPLY='(php\.ini|trusted-roots\.pem(\.[0-9a-f]{8}\.tmp)?)' ;;
@@ -153,6 +154,7 @@ kind_own() {
     'runtime/waveform-reads') REPLY='waveformreads' ;;
     'runtime/page-reads') REPLY='pagereads' ;;
     'runtime/held-calls') REPLY='heldcalls' ;;
+    'runtime/mkv-edits') REPLY='mkvheaders' ;;
     'receivedfiles/.tmp') REPLY='uploads' ;;
     'updates/tray') REPLY='tray' ;;
     'homeconfig/caddy') REPLY='caddy' ;;

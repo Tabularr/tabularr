@@ -31,6 +31,12 @@ use App\Core\Utils\SystemMonotonicClock;
  * turns away the computers that address is for. The gap then names that rule and prints no
  * command, because only overriding it would let them in.
  *
+ * A server often lets a VPN's computers in on an interface the report prints no address for, or
+ * denies its own network alone. So a gap says that every computer is turned away only when no
+ * rule lets one in on any interface. Otherwise it names the networks whose computers are turned
+ * away, the source network of the rule or the network of the printed address. A bridge of
+ * containers or virtual machines on this host carries no other computer.
+ *
  * Rules outside the firewall's own accept the port only where they share its chain. firewalld's
  * nftables backend keeps its rules in its own table, and an accept elsewhere, in a direct rule or
  * in a user's own nftables chain, never overrides its reject. Its iptables backend shares the
@@ -68,6 +74,9 @@ final class HostFirewall
         'NOTRACK', 'TRACE', 'SET', 'TCPMSS', 'CLASSIFY', 'DSCP', 'TOS', 'TTL', 'HL', 'HMARK',
         'IDLETIMER', 'LED', 'CHECKSUM', 'SECMARK', 'CONNSECMARK', 'RATEEST', 'TEE',
     ];
+
+    /** How the interfaces that carry no other computer are named: loopback, and the bridges of containers and virtual machines. */
+    private const array HOST_ONLY_INTERFACES = ['docker', 'br-', 'veth', 'virbr', 'vmnet', 'podman', 'cni', 'lxcbr', 'lxdbr'];
 
     private readonly HostPlatform $platform;
 
@@ -109,7 +118,7 @@ final class HostFirewall
         $interfaces = array_values(array_unique(array_column($addresses, 'interface')));
 
         $gaps = [];
-        $firewalld = $this->firewalldGap($port, $interfaces);
+        $firewalld = $this->firewalldGap($port, $interfaces, $addresses);
         if ($firewalld !== null) {
             $gaps[] = $firewalld;
         }
@@ -135,8 +144,11 @@ final class HostFirewall
         return $addresses;
     }
 
-    /** @param list<string> $interfaces */
-    private function firewalldGap(int $port, array $interfaces): ?FirewallGap
+    /**
+     * @param list<string>           $interfaces
+     * @param array<string, Address> $addresses
+     */
+    private function firewalldGap(int $port, array $interfaces, array $addresses): ?FirewallGap
     {
         if (trim($this->firewallCmd('--state') ?? '') !== 'running') {
             return null;
@@ -190,6 +202,20 @@ final class HostFirewall
             $commands[] = 'sudo firewall-cmd --permanent ' . $zoneOption . '--add-port=' . $port . '/tcp';
         }
 
+        // Another interface, such as a VPN's, whose zone allows the port lets its computers in.
+        $networks = [];
+        foreach ($zones as $name => $zone) {
+            $carriesComputers = array_filter($zone['interfaces'], self::carriesOtherComputers(...)) !== [];
+            if ($carriesComputers && !in_array($name, $closed, true)
+                && ($this->blockAllows($zone, $port) || $this->policyAllows($policies, $name, $port))) {
+                $networks = self::networksOf($addresses);
+                if ($networks === null) {
+                    return null;
+                }
+                break;
+            }
+        }
+
         return new FirewallGap(
             sprintf(
                 "firewalld's %s %s not allow port %d",
@@ -198,7 +224,35 @@ final class HostFirewall
                 $port,
             ),
             $commands,
+            $networks,
         );
+    }
+
+    /**
+     * The network of each address, such as `192.168.1.0/24`, or null when one of them is known by
+     * itself alone, whose computers nothing names.
+     *
+     * @param array<string, Address> $addresses
+     * @return ?list<string>
+     */
+    private static function networksOf(array $addresses): ?array
+    {
+        $networks = [];
+        foreach ($addresses as $address => $info) {
+            $long = ip2long((string) $address);
+            if ($long === false || $info['prefix'] < 1 || $info['prefix'] > 31) {
+                return null;
+            }
+            $networks[] = long2ip($long & (0xFFFFFFFF << (32 - $info['prefix'])) & 0xFFFFFFFF) . '/' . $info['prefix'];
+        }
+
+        return array_values(array_unique($networks));
+    }
+
+    /** Whether other computers can arrive on an interface, a VPN's included. See {@see HOST_ONLY_INTERFACES}. */
+    private static function carriesOtherComputers(string $interface): bool
+    {
+        return $interface !== 'lo' && array_filter(self::HOST_ONLY_INTERFACES, static fn(string $prefix): bool => str_starts_with($interface, $prefix)) === [];
     }
 
     /**
@@ -505,34 +559,86 @@ final class HostFirewall
         if ($status === null) {
             return [];
         }
-        $byPolicy = false;
+        $byPolicy = [];
         $refusing = [];
         foreach ($addresses as $address => $info) {
-            [$verdict, $rule] = $this->ufwVerdict($status, $port, (string) $address, $info);
+            [$verdict, $rule, $source] = $this->ufwVerdict($status, $port, (string) $address, $info);
             if ($verdict === self::UFW_OPEN) {
                 return [];
             }
             if ($verdict === self::UFW_CLOSED_BY_POLICY) {
-                $byPolicy = true;
+                $byPolicy[$address] = $info;
             } else {
-                $refusing[$rule] = true;
+                // A rule for every computer still names only those that arrive at this address.
+                $refusing[$rule] = array_merge($refusing[$rule] ?? [], $source === 'Anywhere' ? self::networksOf([$address => $info]) ?? [] : [$source]);
             }
         }
+        $chains = $this->iptablesChains();
         $interfaces = array_values(array_unique(array_column($addresses, 'interface')));
-        if ($this->iptablesMayAccept($port, $interfaces) !== false) {
+        if ($chains === null || $this->chainMayAccept('INPUT', $chains, $port, $interfaces, [])) {
             return [];
         }
+        $othersMayGetIn = $this->ufwLetsSomeoneIn($status, $port) || $this->chainMayAccept('INPUT', $chains, $port, null, []);
 
         $gaps = [];
-        foreach (array_keys($refusing) as $rule) {
-            $gaps[] = new FirewallGap(sprintf('the ufw rule "%s" turns them away from port %d', $rule, $port), []);
+        foreach ($refusing as $rule => $networks) {
+            if ($othersMayGetIn && $networks === []) {
+                continue;
+            }
+            $gaps[] = new FirewallGap(
+                sprintf('the ufw rule "%s" turns them away from port %d', $rule, $port),
+                [],
+                $othersMayGetIn ? array_values(array_unique($networks)) : [],
+            );
         }
-        if ($byPolicy) {
+        $networks = $othersMayGetIn ? self::networksOf($byPolicy) : [];
+        if ($byPolicy !== [] && $networks !== null) {
             // An appended allow comes after every rule, so each ban ahead of it stays in force.
-            $gaps[] = new FirewallGap(sprintf('ufw does not allow port %d', $port), [sprintf('sudo ufw allow %d/tcp', $port)]);
+            $gaps[] = new FirewallGap(
+                sprintf($networks === [] ? 'ufw does not allow port %d' : 'ufw does not let them in on port %d', $port),
+                [sprintf('sudo ufw allow %d/tcp', $port)],
+                $networks,
+            );
         }
 
         return $gaps;
+    }
+
+    /**
+     * Whether a ufw rule, or its default policy, may let some other computer in on the port, on
+     * any interface and at any address of this host, one the report does not print included.
+     *
+     * A deny of every computer everywhere ends the walk, because no rule after it is asked. An
+     * allow counts unless its source lies in a network that a rule ahead of it denies everywhere.
+     * A rule this check cannot read may be the one that lets a computer in.
+     */
+    private function ufwLetsSomeoneIn(string $status, int $port): bool
+    {
+        $denied = [];
+        foreach ($this->ufwRules($status) ?? [null] as $rule) {
+            if ($rule === null) {
+                return true;
+            }
+            $covers = $this->ufwDestinationCovers($rule['to'], $port);
+            if ($covers === false || str_ends_with($rule['from'], '/udp') || ($rule['interface'] !== '' && !self::carriesOtherComputers($rule['interface']))) {
+                continue;
+            }
+            $source = self::withoutProtocol($rule['from']);
+            if ($rule['verb'] === 'ALLOW' || $rule['verb'] === 'LIMIT') {
+                $network = explode('/', self::words($source)[0] ?? '', 2);
+                $shadowed = array_filter($denied, static fn(string $outer): bool => self::ipv4Holds($outer, $network[0], (int) ($network[1] ?? 32)));
+                if ($shadowed === []) {
+                    return true;
+                }
+            } elseif ($covers === true && $rule['interface'] === '' && !self::startsWithAddress($rule['to'])) {
+                if ($source === 'Anywhere') {
+                    return false;
+                }
+                $denied[] = $source;
+            }
+        }
+
+        return preg_match('/^Default: allow \(incoming\)/m', $status) === 1;
     }
 
     /**
@@ -575,54 +681,31 @@ final class HostFirewall
      * keeps it in force.
      *
      * @param Address $info
-     * @return array{int, string}
+     * @return array{int, string, string} The answer, the rule's line, and the rule's source.
      */
     private function ufwVerdict(string $status, int $port, string $address, array $info): array
     {
         // An answer without its status or its default policy is not one this check can read.
         if (preg_match('/^Status: active\s*$/m', $status) !== 1
             || preg_match('/^Default: (allow|deny|reject) \(incoming\)/m', $status, $default) !== 1) {
-            return [self::UFW_OPEN, ''];
+            return [self::UFW_OPEN, '', ''];
         }
 
-        $rules = false;
-        foreach (preg_split('/\R/', $status) ?: [] as $line) {
-            if (!$rules) {
-                $rules = preg_match('/^--\s+------\s+----/', $line) === 1;
-                continue;
-            }
-            if (trim($line) === '') {
-                continue;
-            }
-            // `To` is padded to 26 characters and a longer one meets `Action` after one space.
-            if (preg_match('/^(.+?)\s+(ALLOW|DENY|REJECT|LIMIT)(?: (IN|OUT|FWD))?\s+(.+)$/', trim($line), $rule) !== 1) {
+        foreach ($this->ufwRules($status) ?? [null] as $rule) {
+            if ($rule === null) {
                 // A rule this check cannot read may be the one that opens the port.
-                return [self::UFW_OPEN, ''];
+                return [self::UFW_OPEN, '', ''];
             }
-            [, $to, $verb, $direction, $from] = $rule;
-            // The source ends with the rule's logging, as `(log)` or `(log-all)`, then its comment.
-            $from = trim((string) preg_replace('/\s#.*$/', '', $from));
-            $from = trim((string) preg_replace('/\s\((?:log|log-all)\)$/', '', $from));
-            if (($direction !== '' && $direction !== 'IN')
-                || str_contains($to . $from, '(v6)')
-                || self::namesIpv6($to)
-                || self::namesIpv6($from)) {
+            ['to' => $to, 'verb' => $verb, 'from' => $from, 'interface' => $interface] = $rule;
+            if ($interface !== '' && $interface !== $info['interface']) {
                 continue;
             }
-            if (preg_match('/^(.*) on (\S+)$/', $to, $bound) === 1) {
-                [, $to, $interface] = $bound;
-                if ($interface !== $info['interface']) {
-                    continue;
-                }
-            }
-            // The verbose status names a profile's ports and then the profile, as `22/tcp (OpenSSH)`.
-            $to = trim((string) preg_replace('/\s+\([^()]*\)$/', '', $to));
             $covers = $this->ufwDestinationCovers($to, $port);
             if ($covers === false || str_ends_with($from, '/udp')) {
                 continue;
             }
             if ($verb === 'ALLOW' || $verb === 'LIMIT') {
-                return [self::UFW_OPEN, ''];
+                return [self::UFW_OPEN, '', ''];
             }
             // A deny to another of this host's addresses leaves this one alone.
             if (self::startsWithAddress($to) && !self::ipv4Holds(self::withoutProtocol(self::words($to)[0]), $address, 32)) {
@@ -634,11 +717,60 @@ final class HostFirewall
             $refusesTheNetwork = $covers === true
                 && ($source === 'Anywhere' || self::ipv4Holds($source, $address, $info['prefix']));
             if ($refusesTheNetwork) {
-                return [self::UFW_CLOSED_BY_RULE, (string) preg_replace('/\s+/', ' ', trim($line))];
+                return [self::UFW_CLOSED_BY_RULE, $rule['line'], $source];
             }
         }
 
-        return [$default[1] === 'allow' ? self::UFW_OPEN : self::UFW_CLOSED_BY_POLICY, ''];
+        return [$default[1] === 'allow' ? self::UFW_OPEN : self::UFW_CLOSED_BY_POLICY, '', ''];
+    }
+
+    /**
+     * The IPv4 rules for incoming connections in `ufw status verbose`, in ufw's order, or null when
+     * a rule is written in a way this check does not know.
+     *
+     * @return ?list<array{to: string, verb: string, from: string, interface: string, line: string}>
+     */
+    private function ufwRules(string $status): ?array
+    {
+        $rules = [];
+        $begun = false;
+        foreach (preg_split('/\R/', $status) ?: [] as $line) {
+            if (!$begun) {
+                $begun = preg_match('/^--\s+------\s+----/', $line) === 1;
+                continue;
+            }
+            if (trim($line) === '') {
+                continue;
+            }
+            // `To` is padded to 26 characters and a longer one meets `Action` after one space.
+            if (preg_match('/^(.+?)\s+(ALLOW|DENY|REJECT|LIMIT)(?: (IN|OUT|FWD))?\s+(.+)$/', trim($line), $rule) !== 1) {
+                return null;
+            }
+            [, $to, $verb, $direction, $from] = $rule;
+            // The source ends with the rule's logging, as `(log)` or `(log-all)`, then its comment.
+            $from = trim((string) preg_replace('/\s#.*$/', '', $from));
+            $from = trim((string) preg_replace('/\s\((?:log|log-all)\)$/', '', $from));
+            if (($direction !== '' && $direction !== 'IN')
+                || str_contains($to . $from, '(v6)')
+                || self::namesIpv6($to)
+                || self::namesIpv6($from)) {
+                continue;
+            }
+            $interface = '';
+            if (preg_match('/^(.*) on (\S+)$/', $to, $bound) === 1) {
+                [, $to, $interface] = $bound;
+            }
+            $rules[] = [
+                // The verbose status names a profile's ports and then the profile, as `22/tcp (OpenSSH)`.
+                'to' => trim((string) preg_replace('/\s+\([^()]*\)$/', '', $to)),
+                'verb' => $verb,
+                'from' => $from,
+                'interface' => $interface,
+                'line' => (string) preg_replace('/\s+/', ' ', trim($line)),
+            ];
+        }
+
+        return $rules;
     }
 
     /**
@@ -741,17 +873,16 @@ final class HostFirewall
     }
 
     /**
-     * Whether a rule in iptables' filter table, outside ufw's own, may accept a new TCP connection
-     * to the port, or null when the table cannot be read.
+     * Each chain of iptables' filter table with its rules, or null when the table cannot be read.
      *
      * ufw's chains hang off INPUT, and a rule a user adds there, or in a chain it reaches, decides
      * beside them. The walk starts at INPUT and passes by ufw's user rules and its policy chains,
      * which the status already gave. A rule counts unless it names loopback, another interface,
      * another protocol, other ports or only established connections.
      *
-     * @param list<string> $interfaces
+     * @return ?array<string, list<string>>
      */
-    private function iptablesMayAccept(int $port, array $interfaces): ?bool
+    private function iptablesChains(): ?array
     {
         $table = $this->run(CommandLine::create('iptables')->with('-w', '2', '-S'));
         if ($table === null || preg_match('/^-P INPUT /m', $table) !== 1) {
@@ -766,17 +897,19 @@ final class HostFirewall
             }
         }
 
-        return $this->chainMayAccept('INPUT', $chains, $port, $interfaces, []);
+        return $chains;
     }
 
     /**
-     * Whether a rule in the chain, or in a chain it jumps to, may accept the connection.
+     * Whether a rule in the chain, or in a chain it jumps to, may accept a new TCP connection to
+     * the port.
      *
      * @param array<string, list<string>> $chains
-     * @param list<string>                $interfaces
+     * @param ?list<string>               $interfaces The interfaces it arrives on, or null for any
+     *                                                that carries other computers.
      * @param array<string, true>         $walked
      */
-    private function chainMayAccept(string $chain, array $chains, int $port, array $interfaces, array $walked): bool
+    private function chainMayAccept(string $chain, array $chains, int $port, ?array $interfaces, array $walked): bool
     {
         $walked[$chain] = true;
         foreach ($chains[$chain] ?? [] as $rule) {
@@ -802,17 +935,20 @@ final class HostFirewall
 
     /**
      * Whether an `iptables -S` rule may match a new IPv4 TCP connection to the port arriving on
-     * one of the interfaces. A negated match counts as matching.
+     * one of the interfaces, or on any that carries other computers. A negated match counts as
+     * matching.
      *
-     * @param list<string> $interfaces
+     * @param ?list<string> $interfaces
      */
-    private static function iptablesRuleMayMatch(string $rule, int $port, array $interfaces): bool
+    private static function iptablesRuleMayMatch(string $rule, int $port, ?array $interfaces): bool
     {
         if (preg_match('/(?<!!) -i (\S+)/', $rule, $in) === 1) {
             $name = $in[1];
-            $onOne = str_ends_with($name, '+')
-                ? array_filter($interfaces, static fn(string $interface): bool => str_starts_with($interface, substr($name, 0, -1))) !== []
-                : in_array($name, $interfaces, true);
+            $onOne = match (true) {
+                $interfaces === null => self::carriesOtherComputers($name),
+                str_ends_with($name, '+') => array_filter($interfaces, static fn(string $interface): bool => str_starts_with($interface, substr($name, 0, -1))) !== [],
+                default => in_array($name, $interfaces, true),
+            };
             if (!$onOne) {
                 return false;
             }

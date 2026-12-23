@@ -20,6 +20,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\HeaderLoss;
 use App\MediaProcessing\Pipeline\Models\KeptMatroskaHeader;
+use App\MediaProcessing\Pipeline\Models\StoppedMkvEdit;
 use App\Streaming\MatroskaLayout;
 use Closure;
 
@@ -39,9 +40,14 @@ use Closure;
  * cannot be read says nothing about that. A network share that drops for a moment ends an edit and answers
  * again soon after, so such a file is read again for some seconds before it is called damaged.
  *
+ * A computer that loses its power in the middle of an edit, or a process the system kills, puts nothing back
+ * itself. So the bytes are on the disk under the data root before the edit starts, in a {@see KeptHeaderFile}
+ * that goes once the edited file is on its disk too. {@see StoppedMkvEditsDuty} finds one that was left and has
+ * {@see settle()} put the file back, which the next edit of the same file does as well.
+ *
  * An edit is never refused here. A file whose header does not read is edited too, and when that
- * edit fails and changed the file, the failure says that nothing could be put back. A computer that
- * loses its power in the middle of an edit is not covered, because what was kept is lost with it.
+ * edit fails and changed the file, the failure says that nothing could be put back. Where the data
+ * root has no room for the bytes, the edit runs without that file, and only a loss of power or a kill is then not covered.
  */
 class MatroskaHeaderKeeper
 {
@@ -66,6 +72,7 @@ class MatroskaHeaderKeeper
         private readonly LoggerInterface $logger,
         private readonly ResultHandler $resultHandler,
         private readonly MonotonicClock $clock,
+        private readonly KeptHeaderFiles $files,
         ?Closure $pause = null,
     ) {
         $this->pause = $pause ?? usleep(...);
@@ -85,14 +92,83 @@ class MatroskaHeaderKeeper
     public function edit(string $path, Closure $edit): Result
     {
         return StopHold::during(function () use ($path, $edit): Result {
+            $file = $this->fileFor($path);
             $before = FreshFileStat::of($path);
-            $kept = $this->keep($path);
+            $kept = $this->keep($path, $file);
             // Reading a large header over a slow share takes time, and a stop that came meanwhile is followed
             // before the file is touched.
-            return StopHold::stopAsked()
+            $edited = StopHold::stopAsked()
                 ? Result::commandFailure('The run was stopped before the edit')->withCategory(LogCategory::forClass(self::class))
-                : InPlaceEdit::during(fn(): Result => $this->guarded($path, $edit, $before, $kept));
+                : InPlaceEdit::during(function () use ($path, $edit, $before, $kept): Result {
+                    $edited = $this->guarded($path, $edit, $before, $kept);
+                    if ($edited->isSuccess()) {
+                        // mkvpropedit leaves its writes to the system, which a loss of power now would still lose.
+                        $this->fileTransfer->syncToDisk($path);
+                    }
+
+                    return $edited;
+                });
+            // A file that is still damaged is put back once it can be read and written again.
+            $edited->getFailureReason() === HeaderLoss::NotPutBack && $kept !== null ? $file?->leave() : $file?->delete();
+
+            return $edited;
         });
+    }
+
+    /**
+     * Puts the video whose header `$file` holds back as it was, where the process that edited it ended in the
+     * middle of the edit. It is put back only when it is still the file the bytes were read from and
+     * {@see MatroskaLayout::isTornIn()} says that the edit did not finish, so an edit that had finished stays.
+     *
+     * `$file` is deleted unless the answer is {@see StoppedMkvEdit::Later}, after which the caller lets go of it.
+     */
+    public function settle(KeptHeaderFile $file): StoppedMkvEdit
+    {
+        $read = $file->kept();
+        if ($read === null) {
+            $file->delete();
+
+            return StoppedMkvEdit::NothingOwed;
+        }
+        [$path, $kept] = $read;
+        $isTheFile = self::holdsTheContent($path, $kept);
+        if ($isTheFile === null) {
+            return StoppedMkvEdit::Later;
+        }
+        if ($isTheFile === false || !$kept->layout->isTornIn(MatroskaLayout::read($path))) {
+            $file->delete();
+
+            return StoppedMkvEdit::NothingOwed;
+        }
+        $putBack = $this->fileTransfer->putBackPieces($path, $kept->pieces(...), $kept->layout->fileBytes, $kept->modifiedAt, !self::isStillWritten($path, $kept))
+            ->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+        if ($putBack->isFailure()) {
+            return StoppedMkvEdit::Later;
+        }
+        $file->delete();
+        // A warning is one line on the Events page.
+        $this->logger->warning('An edit of ' . LogText::path($path) . ' was stopped before it had finished, so the file was put back as it was before the edit. Run the task again to make the edit.', LogCategory::forClass(self::class));
+
+        return StoppedMkvEdit::PutBack;
+    }
+
+    /**
+     * The file that keeps the header of the video at `$path` during its edit, or null where there is none.
+     * One that an earlier edit of the video left is settled first, and stays as it is while it cannot be.
+     */
+    private function fileFor(string $path): ?KeptHeaderFile
+    {
+        $file = $this->files->of($path);
+        if ($file?->kept() === null) {
+            return $file;
+        }
+        if ($this->settle($file) === StoppedMkvEdit::Later) {
+            $file->leave();
+
+            return null;
+        }
+
+        return $this->files->of($path);
     }
 
     /**
@@ -125,7 +201,8 @@ class MatroskaHeaderKeeper
             return self::replaced($failure);
         }
         if ($putBack->isFailure()) {
-            return self::loss($failure, 'The edit failed and left this file damaged, because what it held before could not be put back: ' . LogText::path($path) . "\n" . $putBack->getMessage());
+            return self::loss($failure, 'The edit failed and left this file damaged, because what it held before could not be put back: ' . LogText::path($path) . "\n" . $putBack->getMessage()
+                . ($kept?->isOnTheDisk() === true ? "\nTabularr puts it back once the file can be read and written again." : ''));
         }
         if ($untouched) {
             return $failure;
@@ -184,8 +261,8 @@ class MatroskaHeaderKeeper
             ->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** What an edit can change in the file, or null when its header does not read. */
-    private function keep(string $path): ?KeptMatroskaHeader
+    /** What an edit can change in the file, written to `$file` as well, or null when its header does not read. */
+    private function keep(string $path, ?KeptHeaderFile $file): ?KeptMatroskaHeader
     {
         $stat = FreshFileStat::of($path);
         $layout = MatroskaLayout::read($path);
@@ -204,7 +281,8 @@ class MatroskaHeaderKeeper
 
             return null;
         }
-        $kept = new KeptMatroskaHeader($layout, $stat['mtime'], $content);
+        $file?->begin($path, $layout, $stat['mtime'], $content);
+        $kept = new KeptMatroskaHeader($layout, $stat['mtime'], $content, $file);
         $whole = true;
         foreach ($layout->spans as $span) {
             for ($at = $span['start']; $whole && !StopHold::stopAsked() && $at < $span['end']; $at += KeptMatroskaHeader::CHUNK_BYTES) {
@@ -214,6 +292,9 @@ class MatroskaHeaderKeeper
             }
         }
         fclose($handle);
+        if ($whole && ($file === null || !$file->finish())) {
+            $this->logger->debug('The header of ' . LogText::path($path) . ' could not be written under the data root before its edit.', LogCategory::forClass(self::class));
+        }
         if (!$whole) {
             $this->logger->debug('The header of ' . LogText::path($path) . ' could not be kept before its edit.', LogCategory::forClass(self::class));
         }
