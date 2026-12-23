@@ -13,6 +13,8 @@ use PHPUnit\Framework\Assert;
  * or index with no row here has none there either, and SQLite plans it from its defaults in both.
  * An index added after that copy has no row until a later copy is taken. The three indexes V301 made
  * again carry the statistics a copy of that database at schema 296 gave them, scaled to its row counts.
+ * The index of merged titles carries those of a copy at schema 375 that holds two merged titles,
+ * because an index of a few rows makes SQLite expect few rows of whatever joins it.
  */
 final class LiveLibraryStatistics
 {
@@ -126,6 +128,7 @@ final class LiveLibraryStatistics
         ['media_title_people', 'idx_media_title_people_server_credit', '818779 17 17'],
         ['media_titles', 'idx_media_titles_added_at', '69512 2'],
         ['media_titles', 'idx_media_titles_imdb_id', '69512 2'],
+        ['media_titles', 'idx_media_titles_merged_into', '2 2'],
         ['media_titles', 'idx_media_titles_musicbrainz_artist', '69512 22'],
         ['media_titles', 'idx_media_titles_musicbrainz_release', '69512 4'],
         ['media_titles', 'idx_media_titles_musicbrainz_release_group', '69512 4'],
