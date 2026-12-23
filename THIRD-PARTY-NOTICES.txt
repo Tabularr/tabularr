@@ -3272,7 +3272,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-php-di/php-di 7.1.1
+php-di/php-di 7.1.2
 --------------------------------------------------------------------------------
 Files: vendor/php-di/php-di/
 License: MIT
