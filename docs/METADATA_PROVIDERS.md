@@ -346,7 +346,7 @@ titles in the reference library on 2026-11-17.
   TMDB itself serves 20,000 pages of a list, but a page is a request, so 5,000 of them take more than
   four minutes at 20 requests a second, and settling a longer day title by title is cheaper.
 - `TmdbTitles` asks for a day's pages in portions of `TMDB_CHANGE_LIST_PORTION_PAGES`, 100, and keeps
-  only the ids of each portion, because the answers of 5,000 pages together took 304 MB, where a task
+  only the IDs of each portion, because the answers of 5,000 pages together took 304 MB, where a task
   worker has 128 MB. Read in portions, the longest day takes 74 MB.
 - A day that has not ended is left alone when it is not listed in full. A title fetched during
   that day does not hold what changes later in it, so every refresh of the day would fetch each
