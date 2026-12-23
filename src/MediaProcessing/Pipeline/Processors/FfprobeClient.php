@@ -236,6 +236,58 @@ class FfprobeClient
     }
 
     /**
+     * The packets of the first video track and of every audio track of $path from `$from` up to `$to`, in
+     * the order the file stores them, each with its track's index, its time, and whether it is a keyframe.
+     * The times are the file's own, not counted from the start of the video. The read starts on the
+     * video's keyframe at or before `$from` in a file with an index, and with `$to` null it goes on to the
+     * end of the file. `video` is the index of the video track, or null for a file without one, and
+     * `audio` those of the audio tracks, in order. A cover is no video track.
+     *
+     * @return Result<array{video: int|null, audio: list<int>, packets: list<array{int, float, bool}>}>
+     */
+    public function pictureAndSoundPackets(string $path, float $from, ?float $to = null): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
+            ->with('-v', 'error', '-show_entries', 'packet=stream_index,pts_time,dts_time,flags:stream=index,codec_type:stream_disposition=attached_pic')
+            ->with('-read_intervals', sprintf('%.3F%%', $from) . ($to === null ? '' : sprintf('%.3F', $to)), '-print_format', 'json', $path);
+        $execResult = $this->execCommand->run($command, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
+        $stdout = $this->execCommand->stdout();
+        $this->execCommand->clearOutput();
+        if ($execResult->isFailure()) {
+            $this->resultHandler->log($execResult, __METHOD__);
+            return Result::commandFailure('ffprobe could not read the pictures and the sound of: ' . LogText::path($path))->withCause($execResult);
+        }
+        $decoded = Json::decodeValue($stdout, $jsonError);
+        if (!is_array($decoded) || !is_array($decoded['streams'] ?? null)) {
+            return Result::invalidJsonFailure('ffprobe returned invalid packet data for: ' . LogText::path($path));
+        }
+        $video = null;
+        $audio = [];
+        foreach ($decoded['streams'] as $stream) {
+            $index = is_array($stream) ? Cast::toIntOrNull($stream['index'] ?? null) : null;
+            if (!is_array($stream) || $index === null) {
+                continue;
+            }
+            $isCover = is_array($stream['disposition'] ?? null) && Cast::toBool($stream['disposition']['attached_pic'] ?? false);
+            if (($stream['codec_type'] ?? null) === 'video' && !$isCover) {
+                $video ??= $index;
+            } elseif (($stream['codec_type'] ?? null) === 'audio') {
+                $audio[] = $index;
+            }
+        }
+        $packets = [];
+        foreach (is_array($decoded['packets'] ?? null) ? $decoded['packets'] : [] as $packet) {
+            $index = is_array($packet) ? Cast::toIntOrNull($packet['stream_index'] ?? null) : null;
+            $time = is_array($packet) ? $packet['pts_time'] ?? $packet['dts_time'] ?? null : null;
+            if ($index !== null && is_numeric($time) && ($index === $video || in_array($index, $audio, true))) {
+                $packets[] = [$index, (float) $time, str_contains(Cast::toString($packet['flags'] ?? ''), 'K')];
+            }
+        }
+
+        return Result::successWithArray(['video' => $video, 'audio' => $audio, 'packets' => $packets], 'pictureAndSoundPackets', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Whether $path hides the first frames of its first video stream, as an MP4 cut by a stream copy
      * at no keyframe does with an edit list: the file holds the frames from the keyframe before its
      * first picture, which a player decodes and does not show. FFprobe gives those packets times
