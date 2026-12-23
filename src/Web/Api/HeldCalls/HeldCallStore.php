@@ -6,6 +6,7 @@ namespace App\Web\Api\HeldCalls;
 
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
+use App\Core\Files\FolderListing;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -70,7 +71,7 @@ final readonly class HeldCallStore
     /** @return list<string> the names of the calls that wait, the oldest first */
     public function names(): array
     {
-        $found = @scandir($this->folder());
+        $found = @FolderListing::scan($this->folder());
 
         return array_values(array_filter($found === false ? [] : $found, static fn(string $name): bool => preg_match('/^\d{20}-[0-9a-f]{12}\.\d\.json$/', $name) === 1));
     }

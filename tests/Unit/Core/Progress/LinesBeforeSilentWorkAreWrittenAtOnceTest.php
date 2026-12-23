@@ -27,7 +27,7 @@ final class LinesBeforeSilentWorkAreWrittenAtOnceTest extends TestCase
             ['src/Tasks/System/DatabaseOptimizeSystemTask.php', "'Starting *Optimize Databases* (prune + vacuum).'"],
             ['src/Tasks/System/DatabaseOptimizeSystemTask.php', "'Optimized ' . \$cache['label'] . '.'"],
             ['src/Tasks/System/DatabaseOptimizeSystemTask.php', "'Deleted unlinked provider lookup rows.'"],
-            ['src/Tasks/System/DatabaseOptimizeSystemTask.php', "'Compacted search indexes.'"],
+            ['src/Tasks/System/DatabaseOptimizeSystemTask.php', "'Compacted search indexes. The databases are next"],
             ['src/Tasks/System/DatabaseOptimizeSystemTask.php', "'Vacuumed ' . \$vacuum['label'] . '.'"],
             ['src/Tasks/System/SyncTitleTagsSystemTask.php', "'Sending queued tag changes.'"],
             ['src/Tasks/System/SyncTitleTagsSystemTask.php', "'Reading tags from the connected applications.'"],

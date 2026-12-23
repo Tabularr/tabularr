@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Background\WorkPause;
 use App\Core\Background\WorkPauseReason;
+use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
@@ -40,7 +41,7 @@ final readonly class HeldCallGate
     private const int BODY_MAX_BYTES = 2 * 1024 * 1024;
 
     /** What {@see keep()} loads beside this class and what it was given. */
-    private const array NEEDED_TO_KEEP = [V1Responder::class, Problem::class, ErrorCode::class, Json::class, Cast::class, SettingsRegistry::class, AppDataRoot::class];
+    private const array NEEDED_TO_KEEP = [V1Responder::class, Problem::class, ErrorCode::class, Json::class, Cast::class, FolderListing::class, SettingsRegistry::class, AppDataRoot::class];
 
     /** @var \Closure(): array{server: array<string, mixed>, post: array<string, mixed>, headers: array<string, mixed>|null, body: string} */
     private \Closure $raw;

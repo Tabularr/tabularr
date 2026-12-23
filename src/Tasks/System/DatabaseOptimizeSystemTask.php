@@ -293,11 +293,11 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
 
             $free = SqliteFreeSpace::bytes($main, $vacuum['schema']);
             $size = SqliteFreeSpace::fileBytes($main, $vacuum['schema']);
-            if (self::leavesAsItIs($context, $free, $size)) {
+            $left = self::leavesAsItIs($context, $free, $size);
+            if ($left) {
                 $why = sprintf('%s stays as it is, because it would give back only %s, less than a tenth of its size.', $vacuum['name'], $this->byteFormatter->formatRounded($free ?? 0));
                 $said[] = $why;
                 $steps->leftOut($why);
-                $line = 'Left ' . $vacuum['label'] . ' as it is.';
             } else {
                 $this->logger->verbose('Vacuuming ' . $vacuum['label'] . '...', LogCategory::forClass(self::class));
                 $vacuumResult = ($vacuum['run'])();
@@ -310,12 +310,11 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
                     $said[] = $vacuum['name'] . ($gaveBack > 0 ? ' gave ' . $this->byteFormatter->formatRounded($gaveBack) . ' back to the disk.' : ' had nothing to give back to the disk.');
                 }
                 self::endStep($steps, $vacuumResult);
-                $line = 'Vacuumed ' . $vacuum['label'] . '.';
             }
 
             $completed++;
             $reporter->writeNextLine();
-            $reporter->emit('running', min(95, (int) (($completed / $total) * 90)), $line, null, 'info');
+            $reporter->emit('running', min(95, (int) (($completed / $total) * 90)), $left ? 'Left ' . $vacuum['label'] . ' as it is.' : 'Vacuumed ' . $vacuum['label'] . '.', null, 'info');
         }
 
         return null;

@@ -24,7 +24,7 @@ final class ReadBackLabels
     private array $held = [];
 
     /** @var array<array-key, list<string>> each spelling to the keys of the labels it spells */
-    private array $keysOfSpelling = [];
+    private readonly array $keysOfSpelling = [];
 
     /** @param array<array-key, array{spellings: array<array-key, true>, label: string}> $labels by label key */
     public function __construct(public readonly int $connectionId, private readonly array $labels)
