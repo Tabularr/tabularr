@@ -58,6 +58,19 @@ final class OcrMisreadings
         '/\\\\{1,2}\'?\[[eo]\}/u' => 'No.',
     ];
 
+    /**
+     * What stands before a small L that opens an English word: no letter, digit, or apostrophe, no
+     * sign of a path, an address, a tag, or an escape code such as &lt;, and no hyphen or full stop
+     * right after a letter, as in the domain of an address. A dialogue dash may stand there.
+     */
+    private const string BEFORE_AN_L_READ_FOR_I = '(?<![\p{L}\p{N}\'’&\/\\\\_@{<])(?<![\p{L}\p{N}][.\-])';
+
+    /**
+     * The words that lvl follows in French where it is short for level, as in mon lvl, and that ici
+     * never follows. The un of quelqu'un is no such word.
+     */
+    private const string BEFORE_A_LEVEL = '(?<!\ble\s|\bla\s|\bles\s|(?<!quelqu[\'’])\bun\s|\bdu\s|\bde\s|\bdes\s|\bau\s|\baux\s|\bce\s|\bcet\s|\bces\s|\bmon\s|\bton\s|\bson\s|\bmes\s|\btes\s|\bses\s|\bnotre\s|\bvotre\s|\bleur\s|\bquel\s|\bmême\s|\bhaut\s|\bbas\s|\bchaque\s)';
+
     /** The ISO 639-2 codes of the languages that have a list. */
     public const array LANGUAGES = ['eng', 'fra', 'swe', 'spa'];
 
@@ -99,6 +112,11 @@ final class OcrMisreadings
         FixRule::LetterLJoinedToAWord->value => [
             '/(?<![\p{L}\p{N}\'’\-])l(?=(?:can|won|don|didn|couldn|wouldn|shouldn|wasn|haven|hadn)[\'’]t(?![\p{L}\p{N}]))/u' => 'I ',
             '/(?<![\p{L}\p{N}\'’\-])l(?=sn[\'’]t(?![\p{L}\p{N}]))/u' => 'I',
+            '/' . self::BEFORE_AN_L_READ_FOR_I . 'l(?=(?:' . EnglishWordsReadWithL::AFTER_I . ')(?![\p{L}\p{N}]|\.\p{L}))/u' => 'I ',
+        ],
+        // The I of a word read as a small L, as in lt, lnspector, or lmpossible, where the rest is that of an English word that starts with I. The abbreviation lt before a mark, as in Yes, lt., the logarithm ln(x), and the command ls -l stay.
+        FixRule::LetterLForCapitalI->value => [
+            '/' . self::BEFORE_AN_L_READ_FOR_I . 'l(?!t(?:[!?,]|\.(?!\.))|[ns]\h?\(|s\h-\p{L})(?=(?:' . EnglishWordsReadWithL::WORDS_WITH_I . ')(?![\p{L}\p{N}]|\.\p{L}))/u' => 'I',
         ],
         // A lone small i, as in i think or i'm. The i of Hawai'i and of i.e. stays, and so does an i cut off by a dash, as in Nicole, i--, which may start any word.
         FixRule::LowercaseI->value => ['/(?<![\p{L}\p{N}<\/\-\'’.])(?<!\{\p{L}:)i(?=[\'’](?:ll|m|d|ve)\b|(?![\p{L}\p{N}\'’\-]|\.\p{L}))/u' => 'I'],
@@ -163,8 +181,13 @@ final class OcrMisreadings
         ],
         // Il y read as one word, as in Ily or s'ily.
         FixRule::FrenchIlYReadAsOne->value => ['/(?<![\p{L}\p{N}])([Ii])ly(?![\p{L}\p{N}])/u' => '$1l y'],
-        // A capital I read as a small L at the start of a word, before a consonant, as in lci, lmpossible, or ltalie. No French word starts with l and a consonant other than l.
-        FixRule::LetterLForCapitalI->value => ['/(?<![\p{L}\p{N}\'’\-])(?<!\d\h)l(?=[bcdfgkmnprstvz]\p{L})/u' => 'I'],
+        // Ici read as lvl, its c as a v, with a capital where it opens a sentence and in small letters inside one, as in assis lvl or d'lvl. Beside a number, before up or max, and after a word such as le or mon, lvl may be short for level and stays.
+        FixRule::FrenchIciMisread->value => [
+            '/(?<=[\p{L}\p{N},;:]\s|\p{L}[\'’\-])' . self::BEFORE_A_LEVEL . '(?<!\d\s)lvl(?![\p{L}\p{N}]|\.?\h?\d|\h(?:up|max)\b)/iu' => 'ici',
+            '/(?<![\p{L}\p{N}\'’\-,;:])(?<![\p{L}\p{N},;:]\s)lvl(?![\p{L}\p{N}]|\.?\h?\d|\h(?:up|max)\b)/u' => 'Ici',
+        ],
+        // A capital I read as a small L at the start of a word, before a consonant, as in lci, lmpossible, or ltalie. No French word starts with l and a consonant other than l, and what would become no word either stays: lvl and lvvan, which are misread in more than their I, and the abbreviations lbs, lcd, lsd, ltd, and lgbt.
+        FixRule::LetterLForCapitalI->value => ['/(?<![\p{L}\p{N}\'’\-])(?<!\d\h)l(?!v[lv]|(?:bs|cd|sd|td)(?![\p{L}\p{N}])|gbt)(?=[bcdfgkmnprstvz]\p{L})/u' => 'I'],
         // The l of l' read as a capital I before a vowel or an h, as in I'homme. Tesseract reads the J' of J'ai and the L' that opens a sentence right, so an I' it writes is a small l'. An English I'm or I'll inside French text stays.
         FixRule::CapitalIForLetterL->value => ['/(?<![\p{L}\p{N}])I(?=[\'’][aeiouyhéèêàâîôû])/u' => 'l'],
         // Ça written without its cedilla, as in Ca va. The abbreviation ca. before a year, and CA in capitals, stay.

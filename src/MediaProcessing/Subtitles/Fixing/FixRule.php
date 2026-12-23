@@ -106,6 +106,7 @@ enum FixRule: string
     case IanReadAsLan = 'ian_read_as_lan';
     case FrenchIlMisread = 'french_il_misread';
     case FrenchIlYReadAsOne = 'french_il_y_read_as_one';
+    case FrenchIciMisread = 'french_ici_misread';
     case LetterLForCapitalI = 'letter_l_for_capital_i';
     case CapitalIForLetterL = 'capital_i_for_letter_l';
     case LostCedilla = 'lost_cedilla';
@@ -137,7 +138,7 @@ enum FixRule: string
             self::WebVttHeader, self::StrayCueNumber, self::PipeForI, self::LetterLBeforeContraction, self::LetterLForI,
             self::LowercaseI, self::BracketReadAsLetter, self::DoubleLMisread, self::SlashForI, self::LetterLJoinedToAWord, self::ExclamationMarkReadAsLetter, self::CapitalOInsideAWord,
             self::ZeroForO, self::OneAfterI, self::OneForI, self::ContractionMisread, self::WordsReadAsOne, self::ContractionWithoutApostrophe,
-            self::ApostropheReadAsFullStop, self::IanReadAsLan, self::FrenchIlMisread, self::FrenchIlYReadAsOne, self::LetterLForCapitalI,
+            self::ApostropheReadAsFullStop, self::IanReadAsLan, self::FrenchIlMisread, self::FrenchIlYReadAsOne, self::FrenchIciMisread, self::LetterLForCapitalI,
             self::CapitalIForLetterL, self::LostCedilla, self::FtReadForEt, self::CapitalOAfterACapital,
             self::InvertedExclamationMarkReadAsI, self::NoReadAsBackslash, self::BrokenContraction, self::TagCase, self::SplitPossessive => FixReason::TextNormalized,
             self::PilcrowNote, self::SymbolLyricMarkers => FixReason::OtherLyricMarkers,
@@ -245,6 +246,7 @@ enum FixRule: string
             self::IanReadAsLan => 'wrote the name Ian that OCR read as lan as Ian',
             self::FrenchIlMisread => 'wrote the French il or ils that OCR read as ll, lls, a capital I and a one, a pipe and an exclamation mark, or two pipes, with a capital where it opens a sentence',
             self::FrenchIlYReadAsOne => 'wrote as two words the French il y that OCR read as one, as in Ily or s\'ily',
+            self::FrenchIciMisread => 'wrote the French ici that OCR read as lvl, with a capital where it opens a sentence',
             self::LetterLForCapitalI => 'wrote a capital I that OCR read as a small L at the start of a word, as in lci or lmpossible, as I',
             self::CapitalIForLetterL => 'wrote as l the small L of a French l\' that OCR read as a capital I, as in Je I\'ai vu',
             self::LostCedilla => 'wrote the French ça that was written without its cedilla, as in Ca va, as ça',

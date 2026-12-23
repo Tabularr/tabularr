@@ -151,7 +151,8 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
 
     /**
      * The MPEG program streams, a DVD's VOB files and their kin, which hold neither a track's
-     * language nor a VobSub track's colors, because a DVD keeps both in its IFO files.
+     * language nor a VobSub track's colors, because a DVD keeps both in its IFO files. A track whose
+     * IFO file is beside its VOB carries both as its DVD stream and is read.
      *
      * @var list<string>
      */
@@ -248,11 +249,12 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
         return SearchMode::QUERY;
     }
 
+    /** MediaInfo names a VobSub track RLE, the way its pictures are packed, in a DVD's VOB file. */
     #[\Override]
     public function getSearchQuery(): ?BuiltQuery
     {
         return $this->liveFileQuery->select(
-            $this->liveFileQuery->hasTrack('mediainfo_text_tracks', 'mt', SqlFragment::raw("mt.format IN ('PGS', 'VobSub', 'DVB Subtitle')")),
+            $this->liveFileQuery->hasTrack('mediainfo_text_tracks', 'mt', SqlFragment::raw("mt.format IN ('PGS', 'VobSub', 'RLE', 'DVB Subtitle')")),
             new SqlPlaceholderAllocator(),
         );
     }
@@ -454,10 +456,11 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
         $extension = strtolower(FileExtension::of($video));
         foreach ($pictures as $track) {
             $name = self::trackName($track);
-            if (in_array($extension, self::PROGRAM_STREAMS, true) && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub) {
+            if ($track->getDvdStream() === null && in_array($extension, self::PROGRAM_STREAMS, true) && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub) {
                 $notes[] = new SkipNote(
                     TaskSkip::of(self::PROGRAM_STREAM, container: strtoupper($extension)),
                     $name . ' is a VobSub track of ' . (str_starts_with($extension, 'm') ? 'an ' : 'a ') . strtoupper($extension) . ' file, which holds neither the language of the track nor its colors, so Tabularr cannot read it.',
+                    $track->getDvdGap(),
                 );
                 continue;
             }

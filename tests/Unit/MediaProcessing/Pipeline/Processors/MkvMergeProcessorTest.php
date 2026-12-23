@@ -354,6 +354,24 @@ final class MkvMergeProcessorTest extends TestCase
         );
     }
 
+    /**
+     * The files of a DVD's subtitles follow the source, each off by default, and the source is read
+     * alone, because they hold the subtitles of that VOB file and not of the ones numbered after it.
+     */
+    public function testSubtitleFilesFollowASourceReadAlone(): void
+    {
+        $this->expectSuccessfulRun();
+        $this->fileInstaller->method('installNewVersion')->willReturn($this->installed());
+        $this->processor->setSubtitleFiles(['/tmp/a.idx', '/tmp/b.idx']);
+
+        self::assertTrue($this->processor->remux($this->item())->isSuccess());
+        self::assertSame(
+            'mkvmerge -o ' . escapeshellarg($this->tempFile) . ' ' . escapeshellarg('=' . $this->sourcePath)
+            . ' --default-track-flag 0:no /tmp/a.idx --default-track-flag 0:no /tmp/b.idx',
+            $this->commands[0],
+        );
+    }
+
     /** Paths with spaces and parentheses are quoted. This is a shell command. */
     public function testBothPathsAreShellEscaped(): void
     {
