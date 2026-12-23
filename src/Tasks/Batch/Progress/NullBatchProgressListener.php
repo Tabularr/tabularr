@@ -72,6 +72,11 @@ final class NullBatchProgressListener implements BatchProgressListener
         // Intentionally empty.
     }
 
+    public function onFileReadStarted(): void
+    {
+        // Intentionally empty.
+    }
+
     public function onFileTransferProgress(string $filePath, int $bytesDone, int $bytesTotal, string $label): void
     {
         // Intentionally empty.

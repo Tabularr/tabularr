@@ -341,6 +341,13 @@
         background: var(--bg-surface);
     }
 
+    /* A picture taller than 4:3 takes at most half of the column, its Audio row included, so what
+       scrolls under it can always be reached. The whole picture shows in it at its own shape. A 16:9 and
+       a 4:3 picture keep the height their width gives them. */
+    .sm-vl[data-video-size="small"] .sm-step-player[data-tall] {
+        max-height: 50cqh;
+    }
+
     /* The video reaches both edges of the column, and the row lines up with the buttons below it. */
     .sm-vl[data-video-size="small"] .sm-audio {
         padding-inline: var(--space-5);

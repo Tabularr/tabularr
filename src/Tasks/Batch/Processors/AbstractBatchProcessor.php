@@ -50,6 +50,7 @@ use App\Tasks\Batch\Progress\NullBatchProgressListener;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileUseCheckReport;
+use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -59,7 +60,6 @@ use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Batch\Results\WrittenSubtitleTracksReport;
 use App\Tasks\Contracts\Task;
-use App\Tasks\Execution\History\JobListedFileRepository;
 use App\Tasks\Execution\Models\TimeLimit;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Results\TaskResultRecorder;
@@ -886,22 +886,34 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      * Leaves a file whose work a stop of the run ended for the next run, which does its work from the
      * start. A file the run limit stopped is skipped with that reason, and the run records that the
      * limit applied. A file a Stop ended gets no result, so the sweep at the run's end records it as
-     * canceled while the run was working on it. When an earlier step had already replaced it on
-     * disk, it gets a skipped result with that same reason, because only a file with a result has its
-     * new version recorded.
+     * canceled while the run was working on it.
+     *
+     * A file that an earlier step had already replaced on disk is a changed one, and its report says
+     * that its work is not finished. It keeps no run history, because a file with a history counts as
+     * processed, and the next run has to take it again.
      */
     private static function leaveStopped(RunStop $stop, TaskRunFile $taskRunFile, BatchContext $batch, ?TaskDeadline $deadline): void
     {
-        if ($stop === RunStop::TimeLimit) {
+        $byLimit = $stop === RunStop::TimeLimit;
+        if ($byLimit) {
             $deadline?->markRunLimitApplied();
-        } elseif ($taskRunFile->getReplacement() === null) {
+        }
+        if ($taskRunFile->getReplacement() !== null) {
+            $batch->setOutcome($taskRunFile, new ProcessOutcome(
+                ItemResolution::Evaluated,
+                changed: true,
+                writeRunHistory: false,
+                report: FileReport::summary($byLimit ? FileReport::CHANGED_BEFORE_RUN_TIME_LIMIT : FileReport::CHANGED_BEFORE_CANCEL),
+            ));
+
+            return;
+        }
+        if (!$byLimit) {
             $batch->leaveNotReached($taskRunFile);
 
             return;
         }
-        $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(FileReport::summary(
-            $stop === RunStop::TimeLimit ? FileReport::REASON_RUN_TIME_LIMIT_STOPPED : JobListedFileRepository::CANCELED_WHILE_WORKING_REASON,
-        )));
+        $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_RUN_TIME_LIMIT_STOPPED)));
     }
 
     /**

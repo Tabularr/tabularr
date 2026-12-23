@@ -140,6 +140,8 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#
                                         'optionsFrom' => 'reorder-files-episodes',
                                         // A blank list opens at the episode the file is on now, which the person still has to choose.
                                         'openAt' => $file->now,
+                                        // A series can have hundreds of files, so each list is built on its first use.
+                                        'rests' => true,
                                     ]) ?>" data-combo-sent="<?= ViewEscape::escape($sent[$file->id] ?? $file->chosen) ?>" hx-trigger="change" <?= $redraw ?>></div>
                                 <?php endif; ?>
                             </div>

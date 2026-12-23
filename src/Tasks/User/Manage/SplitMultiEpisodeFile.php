@@ -29,6 +29,7 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Splitting\ExactCutPlan;
+use App\MediaProcessing\Splitting\ExactCutSentence;
 use App\MediaProcessing\Splitting\ExactCutter;
 use App\MediaProcessing\Splitting\MediaSplitter;
 use App\MediaProcessing\Splitting\SeriesEpisodeLength;
@@ -303,9 +304,6 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
      */
     private const string CUTS_AFTER_SET = 'Cut at %s, at the first keyframes at or after %s, where you set the cuts.';
 
-    /** What the row of an exact split says of the seconds each cut re-encoded, with the option's name and the seconds at each cut. */
-    private const string EXACT_REENCODED = '%s re-encoded %s.';
-
     /** What the row of a dry run says Exact Cuts would re-encode. */
     private const string EXACT_WOULD_REENCODE = '%s would re-encode %s.';
 
@@ -426,7 +424,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             return null;
         }
 
-        return sprintf($segments === null ? self::EXACT_WOULD_REENCODE : self::EXACT_REENCODED, NameMark::of(ExactCutsOption::LABEL), ListWords::joined($each));
+        return $segments === null ? sprintf(self::EXACT_WOULD_REENCODE, NameMark::of(ExactCutsOption::LABEL), ListWords::joined($each)) : ExactCutSentence::of($each);
     }
 
     /** Seconds re-encoded at a cut in words, to the tenth, such as "2.2 seconds" or "1 second". */

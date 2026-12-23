@@ -26,6 +26,7 @@ use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper;
 use App\MediaProcessing\Pipeline\Utils\RemuxProcessorResolver;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -276,7 +277,6 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
             // With remux disabled this uses MkvPropEditProcessor, which modifies the file
             // in place.
             $this->mkvPropEditProcessor->setIsDryRun($this->runOptions->isDryRun());
-            $this->mkvPropEditProcessor->setIsIgnoreErrors($this->runOptions->isIgnoreErrors());
             $this->mkvPropEditProcessor->setFinalize(false);
 
             $statsResult = $this->mkvPropEditProcessor->addTrackStatistics($taskRunFile)->log($this->resultHandler, __METHOD__);
@@ -284,7 +284,7 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
                 return HardLinkGuard::deferral($statsResult);
             }
             if ($statsResult->isFailure()) {
-                return Result::commandFailure('Could not rebuild the track sizes with mkvpropedit')->withCause($statsResult);
+                return MatroskaHeaderKeeper::failureOf('Could not rebuild the track sizes with mkvpropedit', $statsResult);
             }
 
             // Check whether the fix succeeded.

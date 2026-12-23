@@ -77,6 +77,9 @@ class TaskProgressReporter
     /** The file the run is processing, written with the next flush, or null before the first. */
     private ?int $currentMediaFileId = null;
 
+    /** The file the run's row names, so a write that would name it again is left out. */
+    private ?int $writtenMediaFileId = null;
+
     /** The run's tally so far, written with the next flush, or null for a run that keeps none. */
     private ?TaskRunSummary $resultCounts = null;
 
@@ -180,6 +183,9 @@ class TaskProgressReporter
         // same row, so a scan's file does not wait for a media server step's write.
         $written = $this->taskJobLifecycleRepository->updateProgress($this->jobId, $status, $percent, $message, $rawOutput, $stagesJson, $this->currentMediaFileId, $this->resultCounts, unlessBusy: !$mustWrite)
             ->log($this->resultHandler, __METHOD__);
+        if ($written->isSuccess()) {
+            $this->writtenMediaFileId = $this->currentMediaFileId;
+        }
         if ($written->isSuccess() && $this->countsHold !== null) {
             $this->runStopWrites?->release($this->countsHold);
             $this->countsHold = null;
@@ -294,6 +300,21 @@ class TaskProgressReporter
         }
         $this->currentMediaFileId = $mediaFileId;
         $this->currentMediaFileSince = $now;
+    }
+
+    /**
+     * Writes the file in work to the run's row now, when the row does not name it yet, in a small
+     * write of its own that publishes nothing. A checksum task asks for it as each read starts.
+     */
+    public function writeFileInWork(): void
+    {
+        if ($this->currentMediaFileId === null || $this->currentMediaFileId === $this->writtenMediaFileId) {
+            return;
+        }
+        $written = $this->taskJobLifecycleRepository->writeFileInWork($this->jobId, $this->currentMediaFileId)->log($this->resultHandler, __METHOD__);
+        if ($written->isSuccess()) {
+            $this->writtenMediaFileId = $this->currentMediaFileId;
+        }
     }
 
     /**

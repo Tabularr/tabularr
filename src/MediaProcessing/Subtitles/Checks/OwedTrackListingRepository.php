@@ -18,6 +18,8 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Library\Owed\OwedWorkLedger;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
+use App\MediaProcessing\Subtitles\Inventory\TracksATaskAdded;
 
 /**
  * The videos whose subtitle tracks the New Subtitles page still owes a listing, the rows of the
@@ -28,7 +30,9 @@ use App\Library\Owed\OwedWorkLedger;
  * MediaInfo has read them. A read that failed, as one of a file still being copied does, would
  * leave the video noted only in the memory of a scan that ends, so the scan owes the listing
  * here, and a later scan whose gap fill reads the video's MediaInfo takes it and lists the
- * tracks. A row of a video that is gone is dropped when it is taken.
+ * tracks. A row of a video that is gone is dropped when it is taken. A task that makes a new file
+ * of an owed video, a rename, and a restore take the row to the new file with {@see follow()}, and
+ * the row then says which tracks a task added, because those did not arrive with it.
  */
 class OwedTrackListingRepository
 {
@@ -48,23 +52,25 @@ class OwedTrackListingRepository
      * Owes the listing of each live video among these. A video owed already keeps its row.
      *
      * @param list<int> $mediaFileIds
+     * @param TracksATaskAdded $added the subtitle tracks a task added to each video
      * @return Result<null>
      */
-    public function owe(array $mediaFileIds): Result
+    public function owe(array $mediaFileIds, TracksATaskAdded $added = new TracksATaskAdded()): Result
     {
         $now = DbClock::now();
+        $detail = $added->toDetail();
         $chunks = array_chunk(array_values(array_unique($mediaFileIds)), self::CHUNK);
         if ($chunks === []) {
             return Result::success('No listing of subtitle tracks to owe.', LogLevel::Debug)->withCategory(self::category());
         }
-        $written = $this->ledger->write(function (int $seq) use ($chunks, $now): Result {
+        $written = $this->ledger->write(function (int $seq) use ($chunks, $now, $detail): Result {
             foreach ($chunks as $chunk) {
                 $in = SqlFragment::inList('id', $chunk, new SqlPlaceholderAllocator());
                 $written = $this->runner->execute(
-                    'INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, written_at, written_seq)
-                     SELECT :reason, \'\', id, \'\', :now, :seq FROM media_files WHERE deleted_at IS NULL AND ' . $in->sql . '
+                    'INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
+                     SELECT :reason, \'\', id, \'\', :added, :now, :seq FROM media_files WHERE deleted_at IS NULL AND ' . $in->sql . '
                      ON CONFLICT(reason, source, subject_id, subject_path) DO NOTHING',
-                    [...$in->bindings, ':reason' => [OwedWorkLedger::TRACK_LISTING, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':seq' => [$seq, SQLITE3_INTEGER]],
+                    [...$in->bindings, ':reason' => [OwedWorkLedger::TRACK_LISTING, SQLITE3_TEXT], ':added' => [$detail, $detail === null ? SQLITE3_NULL : SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':seq' => [$seq, SQLITE3_INTEGER]],
                     'Owe the listing of subtitle tracks',
                     self::category(),
                 );
@@ -83,11 +89,41 @@ class OwedTrackListingRepository
     }
 
     /**
+     * Owes the videos made from an owed one in its place, and says whether it was owed. The old row
+     * goes whether or not one of the new videos is live.
+     *
+     * @param list<int> $newMediaFileIds
+     * @param EmbeddedTrackFacts|null $facts what the task recorded of the tracks it added, or null when
+     *                                       the new video holds none, as a restored original does not
+     * @return Result<bool>
+     */
+    public function follow(int $oldMediaFileId, array $newMediaFileIds, ?EmbeddedTrackFacts $facts): Result
+    {
+        $taken = $this->runner->executeReturning(
+            'DELETE FROM scan_owed_work_items WHERE reason = :reason AND subject_id = :old RETURNING detail',
+            [':reason' => [OwedWorkLedger::TRACK_LISTING, SQLITE3_TEXT], ':old' => [$oldMediaFileId, SQLITE3_INTEGER]],
+            'Take the owed listing of a replaced video',
+            self::category(),
+        );
+        if ($taken->isFailure()) {
+            return $taken;
+        }
+        $row = $taken->getValue()[0] ?? null;
+        if ($row === null) {
+            return Result::successWithBool(false, 'No listing of the video\'s subtitle tracks is owed.', LogLevel::Debug)->withCategory(self::category());
+        }
+        $owed = $this->owe($newMediaFileIds, $facts === null ? new TracksATaskAdded() : TracksATaskAdded::fromDetail(RowCast::string($row['detail'] ?? null))->after($facts));
+
+        return $owed->isFailure() ? $owed : Result::successWithBool(true, 'The owed listing follows the new video.', LogLevel::Debug)->withCategory(self::category());
+    }
+
+    /**
      * Takes the owed videos among these, or every owed video when none are given, and returns
-     * those that are still live. Each taken row is deleted, so a video is listed once.
+     * the subtitle tracks a task added to it, by the id of each that is still live. Each
+     * taken row is deleted, so a video is listed once.
      *
      * @param list<int>|null $mediaFileIds
-     * @return Result<list<int>>
+     * @return Result<array<int, TracksATaskAdded>>
      */
     public function take(?array $mediaFileIds = null): Result
     {
@@ -96,7 +132,7 @@ class OwedTrackListingRepository
         foreach ($chunks as $chunk) {
             $in = $chunk === null ? SqlFragment::raw('1 = 1') : SqlFragment::inList('subject_id', $chunk, new SqlPlaceholderAllocator());
             $deleted = $this->runner->executeReturning(
-                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND ' . $in->sql . ' RETURNING subject_id',
+                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND ' . $in->sql . ' RETURNING subject_id, detail',
                 [...$in->bindings, ':reason' => [OwedWorkLedger::TRACK_LISTING, SQLITE3_TEXT]],
                 'Take owed listings of subtitle tracks',
                 self::category(),
@@ -104,7 +140,11 @@ class OwedTrackListingRepository
             if ($deleted->isFailure()) {
                 return $deleted;
             }
-            $ids = array_map(static fn(array $row): int => RowCast::int($row['subject_id'] ?? null), $deleted->getValue());
+            $added = [];
+            foreach ($deleted->getValue() as $row) {
+                $added[RowCast::int($row['subject_id'] ?? null)] = TracksATaskAdded::fromDetail(RowCast::string($row['detail'] ?? null));
+            }
+            $ids = array_keys($added);
             if ($ids === []) {
                 continue;
             }
@@ -120,7 +160,8 @@ class OwedTrackListingRepository
                 return $rows;
             }
             foreach ($rows->getValue() as $row) {
-                $taken[] = RowCast::int($row['id'] ?? null);
+                $id = RowCast::int($row['id'] ?? null);
+                $taken[$id] = $added[$id] ?? new TracksATaskAdded();
             }
         }
 

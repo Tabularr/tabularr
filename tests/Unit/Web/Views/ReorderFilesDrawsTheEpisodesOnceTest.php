@@ -42,6 +42,7 @@ final class ReorderFilesDrawsTheEpisodesOnceTest extends TestCase
         }
         self::assertSame(3, substr_count($html, '"optionsFrom":"reorder-files-episodes"'));
         self::assertSame(0, substr_count($html, '"options":['), 'no file draws the episodes again');
+        self::assertSame(3, substr_count($html, '"rests":true'), 'each list is built on its first use');
     }
 
     private function dialog(int $count): string

@@ -167,7 +167,7 @@ final class CheckFilesAgainstChecksums extends AbstractChecksumTask
             );
         }
 
-        $read = $this->reader->read($taskRunFile->getRealPath(), $this->readLimits($taskRunFile));
+        $read = $this->readChecksum($taskRunFile);
         if ($read->isFailure()) {
             return Result::fileSystemFailure('Could not read the file\'s checksum')->withCause($read);
         }

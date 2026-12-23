@@ -114,6 +114,12 @@ final class WindowsConsoleStop
         }
     }
 
+    /** Whether a stop came while {@see quietly()} runs and waits for its work to end. */
+    public static function isWaiting(): bool
+    {
+        return self::$waiting !== null;
+    }
+
     /** Runs the handler for a stop, or keeps the stop for later while {@see quietly()} runs. */
     private static function take(bool $ctrlC): void
     {

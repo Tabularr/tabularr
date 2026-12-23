@@ -886,15 +886,21 @@ class FileRestoreService
     /**
      * Gives the tracks inside a restored video the rows New Subtitles holds of the video it replaced,
      * which their keys pair with the tracks of the restored video. Without it a track that waits
-     * would leave the page unchecked, because its row would name a file that is in the trash.
+     * would leave the page unchecked, because its row would name a file that is in the trash. A listing
+     * a scan owes for the video it replaced goes to the restored one too, whose tracks all arrived with it.
      */
     private function takeTrackRowsBack(int $supersededId, int $restoredId): void
     {
         $record = $this->mediaInfo?->findRecordByMediaFileId($restoredId)->log($this->resultHandler, __METHOD__);
-        $tracks = $record !== null && $record->isSuccess() ? $record->getValue()->textTracks ?? [] : [];
+        $restored = $record !== null && $record->isSuccess() ? $record->getValue() : null;
+        $tracks = $restored->textTracks ?? [];
+        $this->embeddedTrackChecks?->owedListingFollows($supersededId, [$restoredId], null)->log($this->resultHandler, __METHOD__);
         if ($tracks !== []) {
             $this->embeddedTrackChecks?->videoRestored($supersededId, $restoredId, $tracks)
                 ->log($this->resultHandler, __METHOD__);
+        }
+        if ($restored !== null) {
+            $this->embeddedTrackChecks?->listOwed($restoredId, $tracks)->log($this->resultHandler, __METHOD__);
         }
     }
 

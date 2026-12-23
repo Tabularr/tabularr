@@ -168,9 +168,13 @@ describe('The Exact Cuts switch and its callout', () => {
         await opened(true);
 
         expect(exactSwitch().disabled).toBe(true);
+        expect(exactSwitch().checked).toBe(false);
         expect(callout()).toBe('Part 2 starts on the keyframe at 5:00.50, because Exact Cuts re-encodes only H.264 and H.265 video, and the video of this file is VP9.');
         click('.tla-stretch .tla-black');
         expect(cutAt()).toBe(294);
+        click('[data-action="timeline.apply"]');
+        await vi.waitFor(() => expect(answer.posted).not.toBeNull());
+        expect(answer.posted.exact_cuts).toBe(true);
     });
 
     it('says the keyframes could not be read when they cannot', async () => {
@@ -526,6 +530,12 @@ describe('Trim at the Joins', () => {
 
     /** @param {number} stretch */
     const toggleKeep = (stretch) => click(`[data-tla-keep="${stretch}"]`);
+
+    it('shows the switch off for a joined file Exact Cuts does not cut', async () => {
+        answer.refusal = 'because Exact Cuts re-encodes only H.264 and H.265 video, and the video of this file is VP9';
+        await openedTrim();
+        expect([exactSwitch().disabled, exactSwitch().checked]).toEqual([true, false]);
+    });
 
     it('says, in its own words, where the join cuts on keyframes, for a mark a stretch kept starts or ends at alone', async () => {
         answer.places = () => [[285, 315, FAR_AFTER, null]];

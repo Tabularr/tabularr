@@ -208,6 +208,8 @@ final class SpyBatchProgressListener implements BatchProgressListener
 
     public function onItemStarted(int $mediaFileId, string $path): void {}
 
+    public function onFileReadStarted(): void {}
+
     public function onFileTransferProgress(string $filePath, int $bytesDone, int $bytesTotal, string $label): void {}
 
     public function onBytesReceived(string $filePath, int $fileBytes, int $fileSize, int $runBytes, int $runSize): void {}

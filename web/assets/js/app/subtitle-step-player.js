@@ -447,6 +447,7 @@ async function mount(host, consent = {}) {
             video.playbackRate = from.rate;
         }, {once: true});
     }
+    markTall(host, state.player.video);
     state.player.video.addEventListener("play", () => {
         // The Play key of a keyboard or a headset reaches a video that waits out of sight too. It plays
         // once it shows again.
@@ -457,6 +458,24 @@ async function mount(host, consent = {}) {
     });
     drawAudio(host, state);
     showRefusal(host, state);
+}
+
+/**
+ * Marks a host whose picture is taller than a 4:3 one, such as a phone's portrait video, once the video
+ * says its size, so subtitle-step-layout.css gives it at most half of the column in Small.
+ *
+ * @param {HTMLElement} host
+ * @param {HTMLVideoElement} video
+ */
+function markTall(host, video) {
+    const mark = () => {
+        if (video.videoWidth > 0 && video.videoHeight > 0) {
+            host.toggleAttribute("data-tall", video.videoHeight * 4 > video.videoWidth * 3);
+        }
+    };
+    video.addEventListener("loadedmetadata", mark);
+    video.addEventListener("resize", mark);
+    mark();
 }
 
 /** @param {string} sentence @returns {string} */

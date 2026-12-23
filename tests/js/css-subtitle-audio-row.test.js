@@ -43,6 +43,11 @@ describe("the Audio menu below the video of a step", () => {
         expect(declared("subtitle-step-layout.css", small, "sm-vl (width >= 900px)").background).toBe("var(--bg-surface)");
     });
 
+    it("holds a picture taller than 4:3 to half of the column in Small, its Audio row included, so the buttons under it stay in reach", () => {
+        const tall = '.sm-vl[data-video-size="small"] .sm-step-player[data-tall]';
+        expect(declared("subtitle-step-layout.css", tall, "sm-vl (width >= 900px)")).toEqual({"max-height": "50cqh"});
+    });
+
     it("is as tall as the small buttons, in their text size", () => {
         expect(declared("combobox.css", ".combobox--xs")).toMatchObject({"--ctl-height": "var(--ctl-height-xs)", "--ctl-font-size": "var(--text-caption)"});
         expect(declared("buttons.css", ".btn--xs")).toMatchObject({height: "var(--ctl-height-xs)", "font-size": "var(--text-caption)"});

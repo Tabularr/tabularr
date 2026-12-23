@@ -86,6 +86,7 @@ class StagedCopyReplacer
                     $file->sourceIdentity,
                     $file->fromPath,
                     $file->sourceEdges,
+                    $file->addedSubtitles,
                 );
                 $replaced = true;
                 continue;

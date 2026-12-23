@@ -11,6 +11,7 @@ use App\Library\Files\MediaFileRepository;
 use App\Library\Models\MediaFile;
 use App\Library\Restore\FileRestoreService;
 use App\Library\Restore\RestoredSidecars;
+use App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSelection;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
@@ -289,6 +290,32 @@ final class TabularrsOwnWorkListsNothingTest extends TestCase
         }
 
         return $checks;
+    }
+
+    /**
+     * A scan owed the listing of a video, a task made a new file of it whose MediaInfo was not read, and a
+     * person restored the video. Its track arrived with it, so the page lists it from the restored video.
+     */
+    public function testARestoreTakesAListingOwedToTheRestoredVersion(): void
+    {
+        $version = $this->file(true);
+        $made = $this->file(true, sameItem: true);
+        $checks = $this->service(EmbeddedTrackChecks::class);
+        self::assertTrue($checks->oweListing([$version])->isSuccess());
+        $this->appDb()->exec("UPDATE media_files SET deleted_at = '" . self::CAME . "', deleted_reason = 'processed' WHERE id = {$version}");
+        self::assertTrue($checks->owedListingFollows($version, [$made], (new EmbeddedTrackFacts())->withAdded([0]))->getValue());
+        self::assertSame([], $this->rows());
+        $this->appDb()->exec("UPDATE media_files SET deleted_at = '" . self::CAME . "', deleted_reason = 'superseded' WHERE id = {$made}");
+        $this->appDb()->exec("UPDATE media_files SET deleted_at = NULL, deleted_reason = NULL WHERE id = {$version}");
+        $restored = $this->service(MediaFileRepository::class)->findFileById($version)->getValue();
+        self::assertInstanceOf(MediaFile::class, $restored);
+        touch($restored->filePath, 1);
+        $this->appDb()->exec('UPDATE mediainfo_general_tracks SET source_mtime = 1, source_size = ' . strlen($this->bytesOf($version)) . " WHERE media_file_id = {$version}");
+
+        $this->service(FileRestoreService::class)->finishRestore($restored, $made, queueCompletion: false);
+
+        self::assertSame([$version => 'waiting'], $this->rows());
+        self::assertSame([], $checks->takeOwedListings()->getValue());
     }
 
     /**

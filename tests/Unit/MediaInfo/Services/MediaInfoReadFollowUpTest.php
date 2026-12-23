@@ -17,6 +17,7 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoReadFollowUp;
 use App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks;
+use App\MediaProcessing\Subtitles\Inventory\TracksATaskAdded;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
@@ -108,9 +109,10 @@ final class MediaInfoReadFollowUpTest extends TestCase
             : Result::success());
         $checks = $this->createMock(EmbeddedTrackChecks::class);
         $checks->method('listsArrivingTracks')->willReturn(true);
-        $checks->expects(self::once())->method('takeOwedListings')->with([3, 4, 5])->willReturn(Result::successWithArray([3, 4]));
-        $checks->expects(self::once())->method('videoFound')->with(3, [$track])->willReturn(Result::successWithInt(1));
-        $checks->expects(self::once())->method('oweListing')->with([4])->willReturn(Result::success());
+        $added = new TracksATaskAdded([0]);
+        $checks->expects(self::once())->method('takeOwedListings')->with([3, 4, 5])->willReturn(Result::successWithArray([3 => $added, 4 => $added]));
+        $checks->expects(self::once())->method('videoFound')->with(3, [$track], $added)->willReturn(Result::successWithInt(1));
+        $checks->expects(self::once())->method('oweListing')->with([4], [3 => $added, 4 => $added])->willReturn(Result::success());
 
         $this->followUp(checks: $checks, repository: $repository)->filesRead([3, 4, 5]);
     }

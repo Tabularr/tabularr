@@ -383,7 +383,16 @@ far reads on from the last of them with a bound on the grouping key that seeks t
 with Natural sorting, and a statement that leaves the index to the planner, group every match
 before they answer the first, so their tables are filled whole at once, and so is a table whose
 read on took longer than 40 ms. A table holds while none of the change counts of what it read has
-moved, which is checked again after each read on, and two are kept.
+moved, which is checked again after each read on, and three are kept.
+
+A Folder view with no filter walks the same index past no file, so its first blocks answer in a few
+milliseconds and keep nothing. A block far down it walks every folder before it, 400 ms for the last
+blocks of 74,000 folders, so from the first block that starts at row 20,000 or later one folder in 200
+is kept with where its rows end, and each later block seeks the index at the last of those before it
+and walks on from there. While a task run writes, each write would leave those folders unread, so
+none are kept then, and the block reads the folders of the kept Folder view that CACHING.md "Kept
+Folder views" describes, or walks to them. The order of the folders, the counts, and the paging are
+the same either way.
 
 Collapse All asks `GET /ui/media/folders` for every folder of the view, one `[path, file count]`
 pair per folder in the order of the pages. `FolderInterleavedPaginator::outline()` reads them

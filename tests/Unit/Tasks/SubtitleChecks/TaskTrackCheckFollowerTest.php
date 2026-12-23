@@ -179,6 +179,9 @@ final class TaskTrackCheckFollowerTest extends TestCase
             return Result::successWithInt(1, 'moved', LogLevel::Debug);
         });
 
+        $tracks->method('owedListingFollows')->willReturn(Result::successWithBool(false));
+        $tracks->method('listOwed')->willReturn(Result::successWithInt(0));
+
         $history = $this->createStub(MediaInfoHistory::class);
         $history->method('find')->willReturnCallback(fn(int $id): Result => Result::successWithNullableObject(
             isset($this->snapshots[$id]) ? new MediaInfoSnapshot($id, '2026-11-28 10:00:00', new MediaInfoRecord(textTracks: $this->snapshots[$id])) : null,

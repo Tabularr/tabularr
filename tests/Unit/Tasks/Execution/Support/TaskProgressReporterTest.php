@@ -764,6 +764,12 @@ final class TaskProgressReporterTest extends TestCase
                 return Result::success();
             },
         );
+        $files = [];
+        $jobRepository->method('writeFileInWork')->willReturnCallback(static function (int $jobId, int $mediaFileId) use (&$files): Result {
+            $files[] = [$jobId, $mediaFileId];
+
+            return Result::successWithInt(1);
+        });
         $events = [];
         $mercurePublisher = self::createStub(MercurePublisher::class);
         $mercurePublisher->method('publishTaskEvent')->willReturnCallback(
@@ -792,6 +798,11 @@ final class TaskProgressReporterTest extends TestCase
         self::assertSame([null, 7, 7, 8], $writes, 'a file after a fast one waits for the cadence');
         self::assertArrayNotHasKey('current_media_file_id', $events[0]);
         self::assertSame(8, $events[3]['current_media_file_id'] ?? null);
+
+        // A checksum read of the file starts, and a Cancel could end the worker before the cadence.
+        $reporter->writeFileInWork();
+        $reporter->writeFileInWork();
+        self::assertSame([[42, 9]], $files, 'the file is written once as its read starts');
 
         $reporter->emit('completed', 100, 'Done');
         self::assertSame([null, 7, 7, 8, 9], $writes);

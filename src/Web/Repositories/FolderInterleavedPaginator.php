@@ -133,19 +133,25 @@ class FolderInterleavedPaginator
         $pos = 0;   // interleaved position of the current group's first header
         /** @var list<array{pos: int, label: string, count: int, spellings: int}> $groups The groups the window reaches. */
         $groups = [];
-        // A view kept across writes reads its folders from the folders it keeps when the count
-        // above came from them, and any other filtered view keeps its structure, so a later
-        // block reads its folders from it. A count made the usual way, because the kept view
+        // A view with no filter finds a block far down it by its place in the kept structure. A
+        // view kept across writes otherwise reads its folders from the folders it keeps when the
+        // count above came from them, and any other filtered view keeps its structure too, so a
+        // later block reads its folders from it. A count made the usual way, because the kept view
         // could not be brought up to date, such as while another connection held runtime.db,
         // never reads the kept folders, which still hold the files as they were before the
         // writes it missed, and a move from one folder to another keeps the number of files.
-        $keptWindow = $state->naturalSort || !$countedFromKeptView ? null : $this->keptFolderViews->window($state->cacheKey(), $totalFiles, $offset, $end);
-        $kept = $keptWindow !== null ? Result::successWithArray($keptWindow) : $this->structures->window(
+        $fromStructure = fn(): ?Result => $this->structures->window(
             $state,
             fn(?string $after): \App\Core\Database\BuiltQuery => $this->folderGroupQueryBuilder->buildGroupStructureQuery($state, $visibleColumnKeys, $knownFiles, $after),
             $offset,
             $end,
         );
+        $unfiltered = $state->isPersistable();
+        $kept = $unfiltered ? $fromStructure() : null;
+        if ($kept === null) {
+            $keptWindow = $state->naturalSort || !$countedFromKeptView ? null : $this->keptFolderViews->window($state->cacheKey(), $totalFiles, $offset, $end);
+            $kept = $keptWindow !== null ? Result::successWithArray($keptWindow) : ($unfiltered ? null : $fromStructure());
+        }
         if ($kept !== null && $kept->isFailure()) {
             return $kept;
         }

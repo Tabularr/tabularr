@@ -575,7 +575,7 @@ final class SharedQuerySetsTest extends TestCase
             ? new FolderSetMaterializer($now, $main, $factory, $logger, $handler, $builder, $probe, $cache, new PreparedSortFiles($this->createTemporaryDirectory('shared-sets-sorts'), $logger, $cache, $now), $shared)
             : self::createStub(FolderSetMaterializer::class);
         $structures = $folders
-            ? new FolderStructureKeeper($now, $main, $factory, $logger, $handler, $probe, $shared)
+            ? new FolderStructureKeeper($now, $main, $factory, $logger, $handler, $probe, $shared, self::createStub(\App\Core\Database\Changes\RunningWriters::class))
             : self::createStub(FolderStructureKeeper::class);
 
         $repository = new MediaTableRepository(

@@ -10,6 +10,9 @@ import {beforeEach, describe, expect, it} from "vitest";
 import {initComboboxAuto} from "app/combobox";
 import {patchLiveRegion} from "app/live-morph";
 
+/** Whether the lists of the drawn dialog rest until they are used, as the server draws them. */
+let rests = false;
+
 const EPISODES = JSON.stringify([1, 2, 3, 4].map((number) => ({value: String(number), label: `Episode ${number}`})));
 
 /**
@@ -20,7 +23,7 @@ const EPISODES = JSON.stringify([1, 2, 3, 4].map((number) => ({value: String(num
  * @param {{footer?: string, notes?: Record<number, string>, extra?: string}} [parts]
  */
 function dialog(chosen, sent, {footer = "Reorder Files", notes = {}, extra = ""} = {}) {
-    const tile = (/** @type {number} */ id) => `<div role="listitem" data-morph-key="file-${id}"><div data-combo='${JSON.stringify({name: `choice[${id}]`, value: chosen[id], searchable: true, optionsFrom: "eps", openAt: "1"})}' data-combo-sent="${sent[id]}" hx-post="/x" hx-trigger="change"></div>${notes[id] ? `<p>${notes[id]}</p>` : ""}</div>`;
+    const tile = (/** @type {number} */ id) => `<div role="listitem" data-morph-key="file-${id}"><div data-combo='${JSON.stringify({name: `choice[${id}]`, value: chosen[id], searchable: true, optionsFrom: "eps", openAt: "1", ...(rests ? {rests} : {})})}' data-combo-sent="${sent[id]}" hx-post="/x" hx-trigger="change"></div>${notes[id] ? `<p>${notes[id]}</p>` : ""}</div>`;
     return `<div id="form" data-live-morph hx-select="#form" hx-select-oob="#footer"><div id="eps" hidden data-combo-options='${EPISODES}'></div><div id="list" data-holds-place>${[1, 2, 3].map(tile).join("")}</div>${extra}</div>
         <div id="footer"><button type="button" data-morph-key="reorder">${footer}</button></div>`;
 }
@@ -41,16 +44,17 @@ function answer(html) {
     initComboboxAuto();
 }
 
-describe("Reorder Files after a choice", () => {
+describe.each([false, true])("Reorder Files after a choice, its lists at rest: %s", (atRest) => {
     beforeEach(() => {
+        rests = atRest;
         document.body.innerHTML = dialog({1: "1", 2: "2", 3: "3"}, {1: "1", 2: "2", 3: "3"});
         initComboboxAuto();
     });
 
     it("keeps the list, the focus, and the field the person used, and draws only what changed", () => {
         const list = document.getElementById("list");
-        const used = field(2);
         choose(2, "4");
+        const used = field(2);
         expect(document.activeElement).toBe(used);
 
         answer(dialog({1: "1", 2: "4", 3: "3"}, {1: "1", 2: "4", 3: "3"}, {footer: "Reorder 1 File", notes: {1: "Shares its episode"}}));
@@ -112,5 +116,51 @@ describe("Reorder Files after a choice", () => {
 
         expect(list.scrollTop).toBe(524);
         expect(document.querySelector('[data-morph-key="file-2"]')?.getBoundingClientRect().top).toBe(160);
+    });
+});
+
+/**
+ * A series can have hundreds of files, and building the list under Set To of each as the dialog opened took
+ * seconds, so a list is built on its first use. Until then its field shows the same value, takes the
+ * focus, and sends its choice.
+ */
+describe("a list of Reorder Files before its first use", () => {
+    const built = () => document.querySelectorAll("#list [data-combobox]").length;
+
+    beforeEach(() => {
+        rests = true;
+        document.body.innerHTML = `<form>${dialog({1: "1", 2: "", 3: "3"}, {1: "1", 2: "", 3: "3"})}</form>`;
+        initComboboxAuto();
+    });
+
+    it("is not built, shows its value, and is sent with the form", () => {
+        expect(built()).toBe(0);
+        expect([field(1).value, field(2).value, field(3).value]).toEqual(["Episode 1", "", "Episode 3"]);
+        const sent = new FormData(/** @type {HTMLFormElement} */ (document.querySelector("form")));
+        expect(Object.fromEntries(sent)).toEqual({"choice[1]": "1", "choice[2]": "", "choice[3]": "3"});
+        field(3).focus();
+        expect([document.activeElement, built()]).toEqual([field(3), 0]);
+    });
+
+    it("is built alone by a click, which opens it", () => {
+        field(3).click();
+        expect(built()).toBe(1);
+        expect(field(3).getAttribute("aria-expanded")).toBe("true");
+        expect(document.querySelectorAll('[data-morph-key="file-3"] .combobox-option')).toHaveLength(4);
+    });
+
+    it("opens a blank list at the file's episode by an arrow key", () => {
+        field(2).focus();
+        field(2).dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true, cancelable: true}));
+        expect(built()).toBe(1);
+        expect(field(2).getAttribute("aria-expanded")).toBe("true");
+        expect(value(2)).toBe("");
+    });
+
+    it("takes the value of Auto Match by Title and stays at rest", () => {
+        answer(dialog({1: "", 2: "2", 3: "4"}, {1: "1", 2: "", 3: "3"}));
+        expect([value(1), value(2), value(3)]).toEqual(["", "2", "4"]);
+        expect([field(1).value, field(2).value, field(3).value]).toEqual(["", "Episode 2", "Episode 4"]);
+        expect(built()).toBe(0);
     });
 });

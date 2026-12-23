@@ -14,6 +14,7 @@ use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackCarry;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\MediaProcessing\Subtitles\Inventory\TrackCarry;
 use App\MediaProcessing\Subtitles\Inventory\TrackCarryDecision;
+use App\MediaProcessing\Subtitles\Inventory\TracksATaskAdded;
 use App\MediaProcessing\Subtitles\Inventory\VideoChange;
 
 /**
@@ -46,15 +47,60 @@ class EmbeddedTrackChecks
      * Nothing is owed while arriving tracks are not listed.
      *
      * @param list<int> $videoFileIds
+     * @param array<int, TracksATaskAdded> $added the tracks a task added to a video among these, by its id
      * @return Result<null>
      */
-    public function oweListing(array $videoFileIds): Result
+    public function oweListing(array $videoFileIds, array $added = []): Result
     {
         if ($videoFileIds === [] || !$this->listsArrivingTracks()) {
             return Result::success('No listing of subtitle tracks is owed.', LogLevel::Debug)->withCategory(self::category());
         }
 
-        return $this->owedListings->owe($videoFileIds);
+        foreach ($videoFileIds as $videoFileId) {
+            $owed = isset($added[$videoFileId]) ? $this->owedListings->owe([$videoFileId], $added[$videoFileId]) : null;
+            if ($owed !== null && $owed->isFailure()) {
+                return $owed;
+            }
+        }
+
+        return $this->owedListings->owe(array_values(array_filter($videoFileIds, static fn(int $id): bool => !isset($added[$id]))));
+    }
+
+    /**
+     * Owes the listing a scan owed for `$oldVideoFileId` for the videos made from it instead, which are
+     * the parts of a split or the one file any other task, a rename, or a restore gave it. The tracks
+     * `$facts` says the task added stay out of the listing, because they did not arrive with the video.
+     *
+     * @param list<int> $newVideoFileIds
+     * @param EmbeddedTrackFacts|null $facts null for a restored original, which holds no track a task added
+     * @return Result<bool> Whether a listing was owed.
+     */
+    public function owedListingFollows(int $oldVideoFileId, array $newVideoFileIds, ?EmbeddedTrackFacts $facts): Result
+    {
+        return $this->owedListings->follow($oldVideoFileId, $newVideoFileIds, $facts);
+    }
+
+    /**
+     * Lists the tracks of a video whose listing is owed and whose MediaInfo has just been read. While
+     * arriving tracks are not listed, the video stays owed.
+     *
+     * @param array<int, MediaInfoText> $tracks
+     * @return Result<int> How many tracks the page lists now.
+     */
+    public function listOwed(int $videoFileId, array $tracks): Result
+    {
+        if (!$this->listsArrivingTracks()) {
+            return Result::successWithInt(0, 'Subtitle tracks inside videos are not listed.', LogLevel::Debug)->withCategory(self::category());
+        }
+        $taken = $this->owedListings->take([$videoFileId]);
+        if ($taken->isFailure()) {
+            return $taken;
+        }
+        $added = $taken->getValue()[$videoFileId] ?? null;
+
+        return $added === null
+            ? Result::successWithInt(0, 'No listing of the video\'s subtitle tracks is owed.', LogLevel::Debug)->withCategory(self::category())
+            : $this->videoFound($videoFileId, $tracks, $added);
     }
 
     /**
@@ -63,7 +109,7 @@ class EmbeddedTrackChecks
      * is gone is dropped.
      *
      * @param list<int>|null $videoFileIds
-     * @return Result<list<int>>
+     * @return Result<array<int, TracksATaskAdded>> The tracks a task added to each, by its id, for {@see videoFound()}.
      */
     public function takeOwedListings(?array $videoFileIds = null): Result
     {
@@ -85,18 +131,19 @@ class EmbeddedTrackChecks
 
     /**
      * Lists the subtitle tracks of a video a scan found. A track the page held on the video this
-     * one replaced keeps its row, and a checked one waits again because the video changed.
+     * one replaced keeps its row, and a checked one waits again because the video changed. A track a
+     * task added since the scan found the video is left out.
      *
      * @param array<int, MediaInfoText> $tracks
      * @return Result<int> How many tracks the page lists now.
      */
-    public function videoFound(int $videoFileId, array $tracks): Result
+    public function videoFound(int $videoFileId, array $tracks, TracksATaskAdded $added = new TracksATaskAdded()): Result
     {
         if (!$this->listsArrivingTracks()) {
             return Result::successWithInt(0, 'Subtitle tracks inside videos are not listed.', LogLevel::Debug)->withCategory(self::category());
         }
         $listed = 0;
-        foreach ($tracks as $index => $track) {
+        foreach ($added->arrivedAmong($tracks) as $index => $track) {
             $found = $this->checks->trackFound($videoFileId, self::number($track, $index), self::key($videoFileId, $track), NewSubtitleSource::Embedded, $track->languageNormalized);
             if ($found->isFailure()) {
                 return $found;
@@ -108,12 +155,18 @@ class EmbeddedTrackChecks
     }
 
     /**
-     * Moves the rows of a video's tracks to the `media_files` row a rename or a move gave it.
+     * Moves the rows of a video's tracks, and a listing owed for it, to the `media_files` row a
+     * rename or a move gave it.
      *
      * @return Result<int>
      */
     public function videoMoved(int $oldVideoFileId, int $newVideoFileId): Result
     {
+        $owed = $this->owedListingFollows($oldVideoFileId, [$newVideoFileId], new EmbeddedTrackFacts());
+        if ($owed->isFailure()) {
+            return $owed;
+        }
+
         return $this->checks->tracksFollowed($oldVideoFileId, $newVideoFileId);
     }
 
@@ -125,7 +178,13 @@ class EmbeddedTrackChecks
      */
     public function videoUnchanged(int $oldVideoFileId, int $newVideoFileId): Result
     {
-        return $this->checks->tracksFollowedUnchanged($oldVideoFileId, $newVideoFileId);
+        $unchanged = $this->checks->tracksFollowedUnchanged($oldVideoFileId, $newVideoFileId);
+        if ($unchanged->isFailure() || !$unchanged->getValue()) {
+            return $unchanged;
+        }
+        $owed = $this->owedListingFollows($oldVideoFileId, [$newVideoFileId], new EmbeddedTrackFacts());
+
+        return $owed->isFailure() ? $owed : $unchanged;
     }
 
     /**

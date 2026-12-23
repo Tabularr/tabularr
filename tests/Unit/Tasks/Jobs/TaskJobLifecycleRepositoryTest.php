@@ -369,6 +369,21 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         );
     }
 
+    /** The file a long read works on is on the row before any progress write, so a Cancel then names it, and a finished run takes none. */
+    public function testTheFileOfAReadThatStartsIsTheOneACancelNames(): void
+    {
+        $id = self::assertSucceeded($this->repo->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Inspection), 'task_key' => 'test-task']));
+        $this->db->exec("UPDATE jobs SET status = 'running' WHERE id = " . $id);
+        self::assertSucceeded($this->repo->updateProgress($id, 'running', 10, 'File 1', currentMediaFileId: 41));
+
+        self::assertSame(1, self::assertSucceeded($this->repo->writeFileInWork($id, 42)));
+
+        self::assertSame(42, $this->repo->fileInFlight($id));
+        self::assertSucceeded($this->repo->forceCancelFinalize($id));
+        self::assertSame(0, self::assertSucceeded($this->repo->writeFileInWork($id, 43)));
+        self::assertSame(0, $this->repo->fileInFlight($id));
+    }
+
     public function testARunningJobTakesItsTallyAndAFinishedJobKeepsItsSummary(): void
     {
         $id = self::assertSucceeded($this->repo->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task']));

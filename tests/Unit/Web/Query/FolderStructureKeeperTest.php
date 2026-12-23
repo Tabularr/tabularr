@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Query;
 
 use App\Core\Database\Changes\ConnectionChangeProbe;
+use App\Core\Database\Changes\RunningWriters;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\NaturalCollation;
 use App\Core\Database\Schema\CurrentSchema;
@@ -32,7 +33,7 @@ use Tests\Support\Web\SeedsMediaTableRows;
  * A filtered Folder view by name keeps its folders, so each later block reads them from the kept
  * table rather than running the structure query again. Every block of every page size is the
  * block a paginator that keeps nothing gives, before and after a write, and a write to a file
- * the structure reads fills it again, while a view with no filter is never kept.
+ * the structure reads fills it again. A view with no filter is kept from its first block far down it.
  */
 final class FolderStructureKeeperTest extends TestCase
 {
@@ -41,6 +42,9 @@ final class FolderStructureKeeperTest extends TestCase
     private SqliteConnection $db;
     private MainDatabase $database;
     private SpyLogger $logger;
+
+    /** Whether a task run writes now. */
+    private bool $running = false;
 
     protected function setUp(): void
     {
@@ -124,13 +128,63 @@ final class FolderStructureKeeperTest extends TestCase
         }
     }
 
-    public function testAViewWithNoFilterIsNeverKept(): void
+    /**
+     * A view with no filter answers its first blocks from the index and keeps nothing. A block far down it
+     * walked every folder before it, so its folders are kept from there on, and a later one, on either
+     * worker, is found by its place.
+     */
+    public function testAViewWithNoFilterKeepsItsFoldersOnceABlockIsFarDownIt(): void
     {
+        $this->seedManyFolders();
         $keeping = $this->paginator(true);
-        $state = $this->state(1, 4);
-        $state->filterRules = [];
-        self::assertTrue($keeping->fetch($state, [])->isSuccess());
-        self::assertSame(0, $this->logged('Folder structure'));
+        $fresh = $this->paginator(false);
+
+        $first = $this->block($keeping, 1, 200, filtered: false);
+        self::assertSame(0, $this->logged('Folder structure kept'), 'The first block paid for the kept folders.');
+        self::assertSame($this->block($fresh, 1, 200, filtered: false), $first);
+
+        foreach ([101, 105, 102, 111, 110] as $page) {
+            self::assertSame($this->block($fresh, $page, 200, filtered: false), $this->block($keeping, $page, 200, filtered: false), "Page {$page}.");
+        }
+        $read = $this->readNow();
+        self::assertSame($this->block($fresh, 108, 200, filtered: false), $this->block($this->paginator(true), 108, 200, filtered: false), 'Another worker.');
+        self::assertSame($read, $this->readNow(), 'A block the kept folders reach walked them again.');
+    }
+
+    /** A change of any file leaves the kept folders of the unfiltered view unread, so the next block shows it. */
+    public function testAWriteLeavesTheKeptFoldersOfTheUnfilteredViewUnread(): void
+    {
+        $this->seedManyFolders();
+        $keeping = $this->paginator(true);
+        $fresh = $this->paginator(false);
+        $this->block($keeping, 105, 200, filtered: false);
+
+        foreach ([
+            'a file moved' => "UPDATE media_files SET file_path = '/a new first folder/E09.mkv', filename = 'E09.mkv' WHERE id = 1",
+            'a folder renamed' => "UPDATE media_files SET file_path = replace(file_path, '/many/0002', '/zz/0002') WHERE file_path LIKE '/many/0002%'",
+            'a file removed' => "UPDATE media_files SET deleted_at = '2026-12-23 00:00:00' WHERE id = 2",
+        ] as $what => $sql) {
+            self::assertTrue($this->db->exec($sql));
+            self::assertSame($this->block($fresh, 105, 200, filtered: false), $this->block($keeping, 105, 200, filtered: false), $what);
+        }
+    }
+
+    /** A run's writes would leave the kept folders unread one after another, so none are filled while it writes. */
+    public function testNothingIsFilledForTheUnfilteredViewWhileARunWrites(): void
+    {
+        $this->seedManyFolders();
+        $this->running = true;
+
+        self::assertSame($this->block($this->paginator(false), 105, 200, filtered: false), $this->block($this->paginator(true), 105, 200, filtered: false));
+        self::assertSame(0, $this->logged('Folder structure kept'));
+    }
+
+    /** 11,000 folders of one file each, so a block past row 20,000 is far down the view. */
+    private function seedManyFolders(): void
+    {
+        self::assertTrue($this->db->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 11000)
+            INSERT INTO media_files (id, media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT 1000 + i, (SELECT media_item_id FROM media_files WHERE id = 1), (SELECT library_id FROM media_files WHERE id = 1), printf('/many/%05d/F.mkv', i), 'F.mkv', 'mkv', 1, 1, '2026-12-23 00:00:00' FROM n"), $this->db->lastErrorMsg());
     }
 
     private function paginator(bool $keeps): FolderInterleavedPaginator
@@ -138,6 +192,9 @@ final class FolderStructureKeeperTest extends TestCase
         $factory = new SqliteRunnerFactory();
         $handler = new ResultHandler($this->logger);
         $probe = new ConnectionChangeProbe($this->database, $factory, $this->logger, $handler);
+
+        $writers = self::createStub(RunningWriters::class);
+        $writers->method('anyRunning')->willReturnCallback(fn(): bool => $this->running);
 
         return new FolderInterleavedPaginator(
             new SystemMonotonicClock(),
@@ -151,13 +208,13 @@ final class FolderStructureKeeperTest extends TestCase
             RowHydratorFactory::withoutDiskCheck(),
             new TransientCountMemo($probe),
             self::createStub(FolderSetMaterializer::class),
-            $keeps ? new FolderStructureKeeper(new SystemMonotonicClock(), $this->database, $factory, $this->logger, $handler, $probe, \Tests\Support\Web\SharedQuerySetsFixture::store($this->database, $this->logger)) : self::createStub(FolderStructureKeeper::class),
+            $keeps ? new FolderStructureKeeper(new SystemMonotonicClock(), $this->database, $factory, $this->logger, $handler, $probe, \Tests\Support\Web\SharedQuerySetsFixture::store($this->database, $this->logger), $writers) : self::createStub(FolderStructureKeeper::class),
             new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
             self::createStub(\App\Web\Query\KeptFolderViews::class),
         );
     }
 
-    private function state(int $page, int $perPage, bool $natural = false): MediaQueryState
+    private function state(int $page, int $perPage, bool $natural = false, bool $filtered = true): MediaQueryState
     {
         $state = new MediaQueryState();
         $state->q = '';
@@ -170,15 +227,15 @@ final class FolderStructureKeeperTest extends TestCase
         $state->mode = 'virtual';
         $state->path = '';
         $state->naturalSort = $natural;
-        $state->filterRules = [['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['mkv'], 'connector' => 'and', 'enabled' => true]];
+        $state->filterRules = !$filtered ? [] : [['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['mkv'], 'connector' => 'and', 'enabled' => true]];
 
         return $state;
     }
 
     /** @return array{ids: list<int>, plan: mixed, rows: int, files: int} */
-    private function block(FolderInterleavedPaginator $paginator, int $page, int $perPage, bool $natural = false): array
+    private function block(FolderInterleavedPaginator $paginator, int $page, int $perPage, bool $natural = false, bool $filtered = true): array
     {
-        $result = $paginator->fetch($this->state($page, $perPage, $natural), []);
+        $result = $paginator->fetch($this->state($page, $perPage, $natural, $filtered), []);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $value = $result->getValue();
 
