@@ -42,6 +42,22 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — An update that was interrupted goes on as soon as Tabularr starts again.** When Tabularr
   was stopped just after a database update began and started again within 15 seconds, the update page
   stood still for up to a minute.
+### Fixed
+
+- **Performance — The first jump far down the Folder view after a scan is quick again.** In a large
+  library, the first jump to the end of the *Folder* view after a scan or any other change walked
+  every folder before it showed a row. It now shows the rows from the folder counts the scan kept,
+  and the walk runs once they are on the page.
+- **Connections — A media server that is off no longer shows renamed files as missing.** After files
+  of a series were renamed, a server that did not answer said "1 missing" on the series' *Episode
+  Matching* card, though Tabularr had not read it since. Its cell now says *Not read yet*, and its
+  tooltip says why and when Tabularr tries again. The count is back once the server answers.
+- **Processing — A subtitle file beside a restored video waits for a check like the others.** A
+  subtitle file you had checked with the video a task made stayed checked when you restored the
+  earlier video. It now waits in *New Subtitles* unless you checked it with the restored video.
+- **Library — Names with a backslash work in two more places on Linux and a Mac.** A task limited by
+  title tags found no file in a folder such as `AC\DC`, and a cue sheet that names `AC\DC.flac`
+  matched no file.
 
 ## [0.3.0-beta] - 2026-12-23
 

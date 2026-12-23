@@ -176,6 +176,37 @@ class EpisodeOrderReview
         return $at;
     }
 
+    /**
+     * When Tabularr tries again to read each of these series on each media server that gave no answer
+     * after files of it were renamed, as the card says it, with the time the last of them was renamed,
+     * by title and then by the connection's row id. That server's last read knew the old file names,
+     * so its count says nothing until it answers.
+     *
+     * @param list<int> $titleIds
+     * @return array<int, array<int, array{at: string, renamed: int}>>
+     */
+    private function unansweredReads(array $titleIds): array
+    {
+        $zone = $this->dates->create()->timezone();
+
+        return array_map(
+            static fn(array $byConnection): array => array_map(static fn(array $silent): array => ['at' => EpisodeServerShows::readAgainAt($silent['at'], $zone, time()), 'renamed' => $silent['renamed']], $byConnection),
+            $this->renamedReads->unanswered($titleIds),
+        );
+    }
+
+    /**
+     * When Tabularr tries again to read one series on one server that gave no answer after files of
+     * it were renamed, '' where the server answered, or where the read made at `$readAt` is from after
+     * the last rename, whose count then holds.
+     */
+    public function unansweredReadAt(int $titleId, int $connectionId, int $readAt): string
+    {
+        $silent = $this->unansweredReads([$titleId])[$titleId][$connectionId] ?? null;
+
+        return $silent === null || $readAt > $silent['renamed'] ? '' : $silent['at'];
+    }
+
     /** {@see renamedReads()} of one series on one server, '' where its count holds. */
     public function renamedReadAt(int $titleId, int $connectionId): string
     {
@@ -470,6 +501,7 @@ class EpisodeOrderReview
             $applying = $this->applyingOrders($ids);
             $folders = array_combine($ids, array_map(static fn(array $row): string => RowCast::string($row['title_path'] ?? null), $chunk));
             $renamed = $this->renamedReads($folders);
+            $silent = $this->unansweredReads($ids);
             $runs = $this->runs->of($folders);
             $posters = $this->artworkUrls->posters($ids);
             foreach ($chunk as $row) {
@@ -482,7 +514,7 @@ class EpisodeOrderReview
                     $of['files'],
                     $of['listed'],
                     $failures[$titleId] ?? [],
-                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $applying[$titleId][$server['connectionId']] ?? '', $renamed[$titleId][$server['connectionId']] ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
+                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $applying[$titleId][$server['connectionId']] ?? '', $renamed[$titleId][$server['connectionId']] ?? '', $silent[$titleId][$server['connectionId']]['at'] ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
                     $manager === '' ? '' : ConnectionTypes::find($manager)->label ?? $manager,
                     $nextEpisodes->isSuccess() ? $nextEpisodes->getValue()[$titleId] ?? null : null,
                     array_map(static fn(array $file): string => $file['path'], $unnumbered[$titleId] ?? []),

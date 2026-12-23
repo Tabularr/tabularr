@@ -1870,7 +1870,7 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   button stands only where the task would write a file. While a Plex server is still applying the
   order Set Episode Order set, the panel of that order says Not yet with the reason
   (`EpisodeOrderReaches::updatingPlex()`), because the count Tabularr holds is the one from before the
-  change, and the same holds while it has not listed renamed files of the series. The files panel is Not possible while a
+  change, and the same holds while it has not listed renamed files of the series or gave no answer since they were renamed. The files panel is Not possible while a
   media manager manages the series, because the manager would rename the files back, and until the
   order is set in Tabularr, because a rename gives the files the numbers of the order Tabularr uses.
   A manager manages a series while its `mediamanager_titles` row holds the manager's ID of it. A row
@@ -2017,9 +2017,14 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   a rename closes a file's row and writes the next one of its line in the same second, whoever renamed
   the file, and the file counts while a timed read of it is owed, as
   [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) says of `media-server-read`, and the server lists
-  it nowhere. A row whose last read got no answer, one that waits on the server's own library scans, and
-  one on a connection no timed read can confirm hold back nothing, so the cell gives its count, and it
-  never says Updating once the last timed read has run. While a run renames the files or a scan finds
+  it nowhere. A row that waits on the server's own library scans and one on a connection no timed read
+  can confirm hold back nothing, so the cell gives its count, and it never says Updating once the last
+  timed read has run. Where the last read of a row got no answer, as from a server that is off, the cell
+  says Not read yet instead, `EpisodeServerShows::unread()`, because the count of the server's last read
+  knew the old file names. `RenamedFileReads::unanswered()` finds these rows, and the cell's tooltip and
+  the server's line in the warning say that Tabularr could not read the server and when it tries again.
+  The cell opens the same dialog, and it gives a count again from the first read the server answers, the
+  dialog's own read included, which counts because it is newer than the rename. While a run renames the files or a scan finds
   them renamed, the reads are not recorded yet, and `RenamedSeriesReads::duringRuns()` has the cell say
   that the read follows that run. The server's line in the warning and its panel say no count either,
   and `EpisodeGuard` sets no mark on the series there and takes off one set since the rename, so the
