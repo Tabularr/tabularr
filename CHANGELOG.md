@@ -8,15 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Music — Every track of an album in one file is credited with its artists after a library scan.** An
+- **Library — Every track of an album in one file is credited with its artists after a library scan.** An
   album ripped to one file with a cue sheet holds all of its tracks, and a library scan gave the
   performer, the composer, and the other credits in the file's tags to its first track alone. The next
   scan that reads the file credits each of them.
-- **Search — An episode found in the search opens on its video.** An episode whose subtitle Tabularr
+- **UI — An episode found in the search opens on its video.** An episode whose subtitle Tabularr
   found before its video, such as one whose video was replaced by a better one, opened on the subtitle,
   and an episode in two parts could open on part 2. An episode that has only a subtitle in the library
   now reads as not in the library.
-- **Media Table — A subtitle alone no longer counts as an episode in a title's panel.** The panel of a
+- **UI — A subtitle alone no longer counts as an episode in a title's panel.** The panel of a
   series counted an episode whose only file is a subtitle, while the panel of one of its files did not.
 - **Performance — The Extension filter lists its values about five times as fast on a large library.**
   On a library of 690,000 files the list took 210 ms to read and now takes 44 ms. It offers the
