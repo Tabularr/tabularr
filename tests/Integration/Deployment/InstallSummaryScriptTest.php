@@ -30,8 +30,8 @@ final class InstallSummaryScriptTest extends TestCase
     private const string WAITING = 'Tabularr Server is waiting, and starts by itself once the port is free.';
 
     /**
-     * How long the report may wait for a server that a case started, which it ends at the first
-     * answer. Without a wait it asks once, for a moment, and a busy computer made a server that was
+     * How long a server that a case started has to listen and to answer. The report ends its wait at
+     * the first answer. Without a wait it asks once, for a moment, and a busy computer made a server that was
      * about to answer read as one that has not answered yet.
      */
     private const int ANSWER_SECONDS = 120;
@@ -240,7 +240,7 @@ final class InstallSummaryScriptTest extends TestCase
             self::assertIsResource($server);
             try {
                 $this->waitForTheServer();
-                [$exit, $output] = $this->summary($root, ['--service=tabularr', '--wait-seconds=' . self::ANSWER_SECONDS]);
+                [$exit, $output] = $this->summary($root, ['--service=tabularr', '--wait-seconds=' . ($expected === 0 ? self::ANSWER_SECONDS : 0)]);
             } finally {
                 proc_terminate($server);
                 proc_close($server);
@@ -463,7 +463,7 @@ final class InstallSummaryScriptTest extends TestCase
 
     private function waitForTheServer(): void
     {
-        $until = microtime(true) + 20;
+        $until = microtime(true) + self::ANSWER_SECONDS;
         while (microtime(true) < $until) {
             $socket = @fsockopen('127.0.0.1', $this->port, $code, $message, 0.5);
             if (is_resource($socket)) {
