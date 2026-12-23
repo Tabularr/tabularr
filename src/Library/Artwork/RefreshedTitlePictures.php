@@ -11,9 +11,9 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\ValueObjects\ScanGates;
 
