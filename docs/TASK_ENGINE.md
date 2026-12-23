@@ -1135,7 +1135,10 @@ the worker as SIGTERM would. The same handler takes SIGTERM, which a stop of Tab
 sends the worker, so a service stop also keeps every file the run finished. FrankenPHP's own threads take SIGINT and SIGTERM, and the bundled runtime's pcntl patch passes them
 to the PHP thread, where the handler runs (docs/PACKAGING.md "The Linux build"). `RunStopWrites::writeNow()` first rolls back a transaction the signal came in, which
 the process never commits because it ends, so the results and the run's end are written on their
-own. A Ctrl+C on `bin/run.php` reaches `BatchProgressBridge`'s handler, which calls the same
+own. A run that writes into a person's own MKV where it stands holds the lock of `InPlaceEdit`, and
+while one is held, `TaskLifecycleService::endsInTime()` waits up to
+`TASK_TERMINATE_IN_PLACE_EDIT_GRACE_MICROS`, a minute, because a worker that is ended while it puts such
+a file back leaves the file damaged. A Ctrl+C on `bin/run.php` reaches `BatchProgressBridge`'s handler, which calls the same
 `writeNow()` before it marks the files not reached, and so does the SIGUSR1 of a Cancel of a run
 started on the command line, whose default action would end the process before it wrote what it
 holds.
@@ -1147,7 +1150,7 @@ and `RunStopSignal` sets the handler there. Cancel and a run's time limit first 
 Ctrl+Break through `bin/windows/console-stop.php`, which attaches to the worker's console, and wait
 up to `TASK_TERMINATE_STOP_WRITE_GRACE_MICROS` for it to end before they end its process tree, and
 `deploy/windows/stop-service.ps1` sends the same to every task worker of the install before a stop of
-the service ends them, waiting up to five seconds. The Ctrl+Break reaches every process of the
+the service ends them, waiting up to five seconds, or up to a minute while `InPlaceEdit` is held. The Ctrl+Break reaches every process of the
 console, the worker's tools and its `cmd.exe` included, so the helper sends it only to a console
 that holds nothing but the worker, what it started, and what started it. A run that a person
 started with `bin/run.php`, whose console holds that person's own programs, gets no Ctrl+Break:

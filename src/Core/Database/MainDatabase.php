@@ -578,8 +578,9 @@ class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMem
      */
     public function vacuum(): Result
     {
-        if ($this->db->exec('VACUUM') === false) {
-            return Result::databaseFailure('VACUUM failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        $failure = WriteAheadLog::vacuum($this->db, SqliteFreeSpace::MAIN_SCHEMA);
+        if ($failure !== null) {
+            return Result::databaseFailure('VACUUM failed: ' . $failure)->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success('Main database optimization completed.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));

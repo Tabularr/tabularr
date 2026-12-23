@@ -171,7 +171,8 @@ The supervisor and the app exchange process state through files under the data r
 | `/run/tabularr/startup-issue.txt` | `run-app.sh` under systemd | The same for the Linux window, outside the data root, where every account may read it. It holds the port report and the supervisor's own sentences alone. It is removed once the server listens, so its presence says the server is not up. |
 | `runtime/startup/served` | The Windows supervisor | Marks when the server last bound its port alone. Every reader ignores a startup report older than it, because any local account may hold the report open, and a report held open can be neither replaced nor removed. A marker held open too gets its time through a handle that changes attributes alone, which no sharing mode refuses. |
 | `runtime/database-compaction.lock` | Optimize Databases | Locked while it compacts a database, so every other process waits. See [DATABASE.md](DATABASE.md#while-a-database-is-compacted). |
-| `runtime/held-calls/` | The server and the background runner | The webhooks that arrived while Tabularr could take none, until they are taken up. See [API.md](API.md#calls-that-arrive-while-tabularr-can-take-none). |
+| `runtime/in-place-edit.lock` | A run that edits a person's own MKV where it stands | Locked while the edit runs and while a failed one is put back, so Cancel and the Windows service's stop hook give the worker up to a minute rather than end it in the middle. |
+| `runtime/held-calls/` | The server and the background runner | The webhooks that arrived while Tabularr could take none, until they are taken up, and `room`, which keeps 2 MB of the disk for those that arrive while it is full. See [API.md](API.md#calls-that-arrive-while-tabularr-can-take-none). |
 
 ## Stored processes
 

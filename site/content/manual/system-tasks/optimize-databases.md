@@ -41,7 +41,7 @@ It changes no media file, but what it deletes from the database does not come ba
 
 <!-- task:needs a5f0a296 -->
 
-It needs free disk space about the size of each database while that database is vacuumed. It waits for every task that is running, and every task started while it checks the databases waits for it, because no other task may write a database while it is vacuumed. Schedules that fall due and webhooks from Sonarr, Radarr, Lidarr, and Bazarr wait too, and Tabularr takes them up when the vacuum ends.
+It needs free disk space about the size of each database while that database is vacuumed. On a disk with less, the vacuum fails and gives back the space it took, and the database stays as it was. It waits for every task that is running, and every task started while it checks the databases waits for it, because no other task may write a database while it is vacuumed. Schedules that fall due and webhooks from Sonarr, Radarr, Lidarr, and Bazarr wait too, and Tabularr takes them up when the vacuum ends.
 
 ## Options
 

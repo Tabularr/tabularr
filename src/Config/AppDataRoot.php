@@ -147,6 +147,7 @@ final class AppDataRoot
     public const string DATABASE_OPENED = 'database-opened';
     public const string DATABASE_RECOVERY_LOCK = 'database-recovery.lock';
     public const string DATABASE_COMPACTION_LOCK = 'database-compaction.lock';
+    public const string IN_PLACE_EDIT_LOCK = 'in-place-edit.lock';
     public const string DATABASE_RECOVERY_FORM = 'database-recovery-form';
     public const string DATABASE_RECOVERY_CODE = 'database-recovery-code';
     public const string DATABASE_RECOVERY_ATTEMPTS = 'database-recovery-attempts';
@@ -222,6 +223,9 @@ final class AppDataRoot
     public const string WAVEFORM_READS_FOLDER = 'waveform-reads';
     public const string PAGE_READS_FOLDER = 'page-reads';
     public const string HELD_CALLS_FOLDER = 'held-calls';
+
+    /** The file in {@see HELD_CALLS_FOLDER} that keeps room on the disk for calls. */
+    public const string HELD_CALLS_ROOM = 'room';
     public const string REFUSED_SHARE_SCANS_FOLDER = 'refused-share-scans';
 
     public const string PHP_INI = 'php.ini';
@@ -381,7 +385,7 @@ final class AppDataRoot
                 // Written by an earlier version, and deleted at a start.
                 'admin-port.json',
                 self::ADMIN_SOCKET, self::CADDYFILE, self::POWER_INTENT, self::STOP_RECORD, self::BOOT_BANNER_PID, self::BOOT_ERROR_LOG,
-                self::DATABASE_DAMAGE, self::DATABASE_EPOCH, self::DATABASE_OPENED, self::DATABASE_RECOVERY_LOCK, self::DATABASE_COMPACTION_LOCK, self::DATABASE_RECOVERY_FORM,
+                self::DATABASE_DAMAGE, self::DATABASE_EPOCH, self::DATABASE_OPENED, self::DATABASE_RECOVERY_LOCK, self::DATABASE_COMPACTION_LOCK, self::IN_PLACE_EDIT_LOCK, self::DATABASE_RECOVERY_FORM,
                 self::DATABASE_RECOVERY_CODE, self::DATABASE_RECOVERY_ATTEMPTS, self::DATABASE_RECOVERY_ACCOUNT, self::NEW_DATABASE_CONSENT,
                 self::DIRECTORY_SIZES, self::KNOWN_BROWSER_KEY, self::LOGIN_FORM_KEY, self::API_TOKEN_FINGERPRINT_KEY, self::ADDRESS_CHECK_KEY,
                 self::DOWNLOAD_TICKET_KEY, self::PRESET_SOURCE_KEY, self::PLEX_PROVIDER_KEY, self::PLEX_PROVIDER_ACTIVITY, self::PLEX_PROVIDER_HOSTS,
@@ -421,7 +425,7 @@ final class AppDataRoot
         'scanwalks' => ['files' => ['{number}.json']],
         'sharedsets' => ['files' => [self::FOLDER_COUNT_LOCK]],
         'waveformreads' => ['files' => [self::LOCK_SUFFIX, '{number}.json']],
-        'heldcalls' => ['files' => ['{number}-{hex:12}.(part|{number}.json)']],
+        'heldcalls' => ['files' => [self::HELD_CALLS_ROOM, '{number}-{hex:12}.(part|{number}.json)']],
         'pagereads' => ['files' => ['{number}-{hex:12}.(path|lock|stop)']],
         'live' => ['files' => ['job-{number}.(log[.1]|watch|children.log|active)']],
         'hashes' => ['files' => ['{hex:40}[.(lock|json)][.{name}.tmp]']],

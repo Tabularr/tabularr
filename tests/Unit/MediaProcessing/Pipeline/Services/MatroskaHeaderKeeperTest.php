@@ -158,6 +158,102 @@ final class MatroskaHeaderKeeperTest extends TestCase
         self::assertStringStartsWith('The edit failed, and this file may be damaged, because Tabularr could not read all of its header before the edit: ', $changed->getMessage());
     }
 
+    /** @return iterable<string, array{\Closure(string, string): mixed, Result<null>}> What another program did to the file while it was edited, and how the edit ended. */
+    public static function replacedMeanwhile(): iterable
+    {
+        $renamed = static function (string $file, string $other): void {
+            file_put_contents($file . '.new', $other);
+            rename($file . '.new', $file);
+        };
+        yield 'another file under its name, and mkvpropedit failed' => [$renamed, Result::commandFailure('mkvpropedit exited with code 2')];
+        yield 'another file under its name, and mkvpropedit never started' => [$renamed, Result::commandFailure('mkvpropedit was not found')];
+        yield 'another file with fewer tracks, and mkvpropedit edited the old one' => [$renamed, Result::success()];
+        yield 'another file written over it' => [static fn(string $file, string $other): int|false => file_put_contents($file, $other), Result::commandFailure('mkvpropedit exited with code 2')];
+    }
+
+    /**
+     * Sonarr puts a better file under the name while mkvpropedit runs. The header of the old file would
+     * damage it, and nothing else holds it.
+     *
+     * @param \Closure(string, string): mixed $replace
+     * @param Result<null> $ended
+     */
+    #[DataProvider('replacedMeanwhile')]
+    public function testAFileThatReplacedTheEditedOneIsLeftAlone(\Closure $replace, Result $ended): void
+    {
+        $other = Mkv::file(Mkv::element(Mkv::TRACKS, Mkv::track(1, 1)), Mkv::cluster(0, str_repeat('another picture', 900)), Mkv::cluster(40, str_repeat('and more', 300_000)));
+
+        $result = MatroskaHeaderKeeperFactory::create()->edit($this->file, function () use ($replace, $ended, $other): Result {
+            $replace($this->file, $other);
+
+            return $ended;
+        });
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(md5($other), md5_file($this->file));
+        self::assertSame('The edit failed, and another program replaced, moved, or changed the file meanwhile, so Tabularr put nothing back into it.', $result->getMessage());
+        self::assertNull($result->getFailureReason());
+    }
+
+    /** A recording in progress has no size of its own yet, and its picture and sound go on past the end that was read. */
+    public function testAFileThatIsStillWrittenKeepsWhatWasAddedToIt(): void
+    {
+        $front = Mkv::element(Mkv::EBML, Mkv::element("\x42\x82", 'matroska')) . Mkv::SEGMENT . "\x01\xFF\xFF\xFF\xFF\xFF\xFF\xFF" . Mkv::element(Mkv::TRACKS, Mkv::track(1, 1) . Mkv::track(2, 2));
+        $written = $front . Mkv::cluster(0, str_repeat('picture', 200)) . Mkv::cluster(40, str_repeat('sound', 200));
+        $added = Mkv::cluster(80, str_repeat('later', 200));
+        file_put_contents($this->file, $written);
+
+        $result = MatroskaHeaderKeeperFactory::create()->edit($this->file, function () use ($written, $added): Result {
+            file_put_contents($this->file, substr_replace($written, "\0\0\0\0", (int) strpos($written, Mkv::TRACKS), 4) . $added);
+
+            return Result::commandFailure('mkvpropedit exited with code 2');
+        });
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(md5($written . $added), md5_file($this->file));
+        self::assertSame('The edit failed, and the file was put back as it was before it, while another program went on writing at its end.', $result->getMessage());
+    }
+
+    /** What the edit itself added to such a file is still cut off. */
+    public function testWhatAnEditAddedToAFileWithoutASizeIsCutOff(): void
+    {
+        $this->bytes = Mkv::element(Mkv::EBML, Mkv::element("\x42\x82", 'matroska')) . Mkv::SEGMENT . "\x01\xFF\xFF\xFF\xFF\xFF\xFF\xFF" . Mkv::element(Mkv::TRACKS, Mkv::track(1, 1)) . Mkv::cluster(0, str_repeat('picture', 200));
+        file_put_contents($this->file, $this->bytes);
+        touch($this->file, self::DATED);
+
+        $result = MatroskaHeaderKeeperFactory::create()->edit($this->file, function (): Result {
+            file_put_contents($this->file, $this->bytes . Mkv::element(Mkv::TRACKS, 'half'));
+
+            return Result::commandFailure('mkvpropedit exited with code 2');
+        });
+
+        self::assertTrue($result->isFailure());
+        $this->assertFileAsItWas();
+    }
+
+    /**
+     * An anime episode can carry 80 MB of fonts, and a task worker has 128 MB of memory. A process that
+     * runs out of it ends, and the run with it, at the same file each time.
+     */
+    public function testAHeaderWithLargeAttachmentsIsKeptInLittleMemory(): void
+    {
+        $file = fopen($this->file, 'wb');
+        self::assertIsResource($file);
+        $size = 80 * 1024 * 1024;
+        fwrite($file, Mkv::element(Mkv::EBML, Mkv::element("\x42\x82", 'matroska')) . Mkv::SEGMENT . "\x01\xFF\xFF\xFF\xFF\xFF\xFF\xFF" . Mkv::element(Mkv::TRACKS, Mkv::track(1, 1)) . Mkv::ATTACHMENTS . pack('N', 0x10000000 | $size));
+        fseek($file, $size, SEEK_CUR);
+        fwrite($file, Mkv::cluster(0, str_repeat('picture', 200)));
+        fclose($file);
+        $before = memory_get_usage(true);
+        memory_reset_peak_usage();
+
+        $result = MatroskaHeaderKeeperFactory::create()->edit($this->file, static fn(): Result => Result::commandFailure('refused'));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('refused', $result->getMessage());
+        self::assertLessThan(48 * 1024 * 1024, memory_get_peak_usage(true) - $before);
+    }
+
     public function testAStopIsHeldBackWhileAnEditRuns(): void
     {
         $held = false;

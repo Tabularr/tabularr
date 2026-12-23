@@ -120,6 +120,26 @@ final class HeldCallsTest extends TestCase
         self::assertCount(1, $this->logger->messagesAt(LogLevel::Error));
     }
 
+    /**
+     * A compaction can fill the disk for some seconds, and Sonarr sends a webhook once, so the calls of
+     * those seconds take the room that was kept for them.
+     */
+    public function testACallIsKeptWhileTheDiskIsFull(): void
+    {
+        $folder = $this->folder . '/held-calls';
+        $full = new HeldCallStore($folder, put: static fn(string $path, string $bytes): int|false => is_file($folder . '/' . HeldCallStore::ROOM) ? false : file_put_contents($path, $bytes));
+        $call = ['server' => ['REQUEST_METHOD' => 'POST'], 'query' => [], 'post' => [], 'headers' => null, 'body' => 'a call'];
+        $this->duty(HeldWorkPause::none($this->folder), static fn(): Response => new Response('', 200))->tick()->log(new ResultHandler($this->logger), __METHOD__);
+        self::assertSame(2 * 1024 * 1024, filesize($folder . '/' . HeldCallStore::ROOM));
+
+        self::assertTrue($full->keep($call));
+
+        self::assertSame('a call', $this->store->take($this->store->names()[0])['call']['body'] ?? null);
+        self::assertFileDoesNotExist($folder . '/' . HeldCallStore::ROOM);
+        $full->keepRoom();
+        self::assertFileExists($folder . '/' . HeldCallStore::ROOM);
+    }
+
     /** Calls are taken up in the order they arrived, and a file that is no call is dropped. */
     public function testTheOldestCallComesFirst(): void
     {

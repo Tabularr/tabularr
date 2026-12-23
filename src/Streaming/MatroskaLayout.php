@@ -23,6 +23,15 @@ final readonly class MatroskaLayout
     private const int ID_TRACK_ENTRY = 0xAE;
     private const int ID_VOID = 0xEC;
 
+    private const int ID_ATTACHMENTS = 0x1941A469;
+    private const int ID_CHAPTERS = 0x1043A770;
+
+    /** The elements mkvpropedit writes at the end of a file that has no room for them before its clusters. */
+    private const array IDS_AN_EDIT_ADDS = [
+        MatroskaSegment::ID_SEEK_HEAD, MatroskaSegment::ID_INFO, MatroskaSegment::ID_TRACKS, MatroskaSegment::ID_TAGS,
+        self::ID_ATTACHMENTS, self::ID_CHAPTERS, self::ID_VOID,
+    ];
+
     /** What a cluster can hold, by which the end of a cluster of unknown size is found. */
     private const array IDS_IN_A_CLUSTER = [0xE7, 0x5854, 0xA7, 0xAB, 0xA3, 0xA0, 0xAF, 0xBF, self::ID_VOID];
 
@@ -37,6 +46,9 @@ final readonly class MatroskaLayout
 
     private const int READ_AHEAD_BYTES = 4096;
 
+    /** How much of the clusters' content one of {@see contentPlaces()} covers. */
+    private const int CONTENT_BYTES = 4096;
+
     /**
      * @param int<0, max> $fileBytes The size of the file.
      * @param list<array{start: int, end: int}> $spans The parts an edit can change, in file order.
@@ -44,12 +56,15 @@ final readonly class MatroskaLayout
      *                    SeekHead names an element that stands before further clusters, where an element
      *                    does not read, or where much stands after the last one.
      * @param int $tracks How many tracks the file lists.
+     * @param bool $mayGrow Whether the file can be one that a program still writes: its Segment has no
+     *                      size, and nothing is known to stand after its clusters.
      */
     private function __construct(
         public int $fileBytes,
         public array $spans,
         public bool $whole,
         public int $tracks,
+        public bool $mayGrow,
     ) {}
 
     /** The layout of the file, or null when it does not open or does not read as Matroska. */
@@ -98,7 +113,54 @@ final readonly class MatroskaLayout
         self::addNamedElements($window, $segment, $fileBytes, $elements);
         ksort($elements);
 
-        return self::fromElements($window, $elements, $readTo, $fileBytes, $readable);
+        $hasNoSize = (self::headerAt($window, $segment->position)['size'] ?? null) === null;
+        $mayGrow = $hasNoSize && (array_last($elements)['id'] ?? null) === self::ID_CLUSTER;
+
+        return self::fromElements($window, $elements, $readTo, $fileBytes, $readable, $mayGrow);
+    }
+
+    /**
+     * Places in the content of the clusters, which no edit of the header changes, so that a file whose
+     * bytes there are others is not the one this layout was read of. They stand at the start and at
+     * the end of that content and twice between, and there is none in a file without clusters.
+     *
+     * @return list<array{offset: int, length: int}>
+     */
+    public function contentPlaces(): array
+    {
+        $content = [];
+        foreach ($this->spans as $index => $span) {
+            $end = $this->spans[$index + 1]['start'] ?? $this->fileBytes;
+            if ($end > $span['end']) {
+                $content[] = ['start' => $span['end'], 'end' => $end];
+            }
+        }
+        if ($content === []) {
+            return [];
+        }
+        $first = $content[0]['start'];
+        $last = $content[count($content) - 1]['end'];
+        $places = [];
+        foreach ([$first, $first + intdiv($last - $first, 3), $first + intdiv(2 * ($last - $first), 3), $last - self::CONTENT_BYTES] as $wanted) {
+            $part = array_find($content, static fn(array $part): bool => $wanted < $part['end']) ?? $content[0];
+            $offset = max($part['start'], $wanted);
+            $places[$offset] = ['offset' => $offset, 'length' => min(self::CONTENT_BYTES, $part['end'] - $offset)];
+        }
+
+        return array_values($places);
+    }
+
+    /**
+     * Whether what stands in the open file from `$at` on begins as an element an edit of the header adds
+     * at the end of a file does, rather than as the picture and sound another program adds there.
+     *
+     * @param resource $handle
+     */
+    public static function isAddedByAnEdit($handle, int $at): bool
+    {
+        $header = self::headerAt(new MediaFileWindow($handle, MatroskaSegment::HEADER_BYTES), $at);
+
+        return $header !== null && $header['size'] !== null && in_array($header['id'], self::IDS_AN_EDIT_ADDS, true);
     }
 
     /**
@@ -106,7 +168,7 @@ final readonly class MatroskaLayout
      * @param int<0, max> $fileBytes
      * @param int $readTo Where the read of one element after another ended, past which only a SeekHead named them.
      */
-    private static function fromElements(MediaFileWindow $window, array $elements, int $readTo, int $fileBytes, bool $readable): self
+    private static function fromElements(MediaFileWindow $window, array $elements, int $readTo, int $fileBytes, bool $readable, bool $mayGrow): self
     {
         $positions = array_keys($elements);
         // The EBML header and the size of the Segment stand before the first element.
@@ -133,7 +195,7 @@ final readonly class MatroskaLayout
             $spans[] = ['start' => $position, 'end' => $end];
         }
 
-        return new self($fileBytes, self::joined($spans), $whole, $tracks);
+        return new self($fileBytes, self::joined($spans), $whole, $tracks, $mayGrow);
     }
 
     /**

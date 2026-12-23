@@ -717,6 +717,43 @@ final class TaskLifecycleServiceTest extends TestCase
     }
 
     /**
+     * A run that writes into a person's own MKV holds the lock of {@see \App\Core\Process\InPlaceEdit}
+     * until the file is as it was again. Ended after the usual two seconds, it would leave the file damaged.
+     */
+    #[\PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily('Windows')]
+    public function testARunThatPutsAPersonsFileBackIsNotEndedBeforeItHas(): void
+    {
+        $directory = $this->createTemporaryDirectory('in-place-edit-stop');
+        mkdir($directory . '/data/runtime', 0777, true);
+        $code = '[, $dir] = $argv; $lock = fopen($dir . "/data/runtime/in-place-edit.lock", "c"); flock($lock, LOCK_SH); file_put_contents($dir . "/run.pid", (string) getmypid());'
+            . 'for ($i = 0; $i < 600 && !is_file($dir . "/cancel.txt"); $i++) { usleep(50_000); }'
+            . 'usleep(5_000_000); file_put_contents($dir . "/file.txt", "as it was");';
+        $child = proc_open([PHP_BINARY, '-r', $code, '--', $directory], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+        self::assertIsResource($child);
+        putenv(\App\Config\AppDataRoot::ENV_VAR . '=' . $directory . '/data');
+        \App\Config\AppDataRoot::resetForTests();
+        try {
+            $pid = 0;
+            for ($attempt = 0; $attempt < 100 && $pid === 0; $attempt++) {
+                usleep(50_000);
+                $pid = (int) @file_get_contents($directory . '/run.pid');
+            }
+            self::assertGreaterThan(0, $pid);
+            file_put_contents($directory . '/cancel.txt', 'asked');
+
+            self::assertTrue($this->service()->terminateProcess(\App\Core\Process\ProcessIdentity::of($pid), onTheCommandLine: true));
+
+            self::assertSame('as it was', @file_get_contents($directory . '/file.txt'), 'The run was ended while it put the file back.');
+        } finally {
+            putenv(\App\Config\AppDataRoot::ENV_VAR);
+            \App\Config\AppDataRoot::resetForTests();
+            proc_terminate($child);
+            array_map(fclose(...), $pipes);
+            proc_close($child);
+        }
+    }
+
+    /**
      * A stop of a run whose worker is already gone frees the worker's place as well, so it
      * starts the runs that wait. A queued run held no place, so its cancel starts nothing.
      */

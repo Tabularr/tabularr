@@ -5620,6 +5620,14 @@ final class SettingsRegistry
      */
     public const int TASK_TERMINATE_STOP_WRITE_GRACE_MICROS = 2000000;
 
+    /**
+     * How long Cancel waits instead, in microseconds, while a run writes into a person's own file
+     * where it stands ({@see \App\Core\Process\InPlaceEdit}). A worker ended while it puts such a file
+     * back leaves the file damaged. A worker that hangs on a share that no longer answers is ended after
+     * this time all the same.
+     */
+    public const int TASK_TERMINATE_IN_PLACE_EDIT_GRACE_MICROS = 60000000;
+
     /** How often, in microseconds, Cancel looks whether a worker it asked to stop has ended. */
     public const int TASK_TERMINATE_STOP_WRITE_POLL_MICROS = 10000;
 
