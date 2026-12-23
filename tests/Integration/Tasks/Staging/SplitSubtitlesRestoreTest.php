@@ -17,6 +17,8 @@ use App\Library\Restore\FileRestoreService;
 use App\Library\Restore\RestoreCompletionQueue;
 use App\Library\Services\LiveFileRegistrar;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Subtitles\Checks\SubtitleCheckKind;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\Tasks\Batch\Processors\BatchProcessorFactory;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\OutputKind;
@@ -106,7 +108,8 @@ final class SplitSubtitlesRestoreTest extends ControllerDatabaseTest
             $this->place($name, $bytes);
         }
         // The SubRip was checked, the ASS file ignored, and the VobSub index waits as new.
-        $this->listed('Show - S01E01-E02.en.srt', checkedAt: '2026-11-01 10:00:00');
+        $this->listed('Show - S01E01-E02.en.srt');
+        $this->checked('Show - S01E01-E02.en.srt', '2026-11-01 10:00:00');
         $this->listed('Show - S01E01-E02.en.ass', ignoredAt: '2026-11-02 10:00:00');
         $this->listed('Show - S01E01-E02.en.idx');
         $this->accept();
@@ -359,8 +362,17 @@ final class SplitSubtitlesRestoreTest extends ControllerDatabaseTest
         return $id;
     }
 
-    /** Lists a subtitle of the original on the New Subtitles page in the given state. */
-    private function listed(string $name, ?string $checkedAt = null, ?string $ignoredAt = null): void
+    /** Marks a listed subtitle as checked on the original, as a person does on the page, at this time. */
+    private function checked(string $name, string $at): void
+    {
+        $row = RowCast::int($this->db->querySingle('SELECT id FROM media_new_subtitles WHERE media_file_id = ' . $this->subtitleIds[$name]));
+        self::assertSame(1, $this->service(SubtitleChecks::class)->markChecked([$row], SubtitleCheckKind::Marked)->getValue());
+        self::assertTrue($this->db->exec("UPDATE media_subtitle_checks SET checked_at = '{$at}'"));
+        self::assertTrue($this->db->exec("UPDATE media_new_subtitles SET checked_at = '{$at}' WHERE id = {$row}"));
+    }
+
+    /** Lists a subtitle of the original on the New Subtitles page, waiting or ignored. */
+    private function listed(string $name, ?string $ignoredAt = null): void
     {
         $id = $this->subtitleIds[$name];
         $this->insert('media_new_subtitles', [
@@ -370,7 +382,6 @@ final class SplitSubtitlesRestoreTest extends ControllerDatabaseTest
             'source_kind'   => 'scan',
             'reason_kind'   => 'new',
             'listed_at'     => '2026-10-31 10:00:00',
-            'checked_at'    => $checkedAt,
             'ignored_at'    => $ignoredAt,
         ]);
     }

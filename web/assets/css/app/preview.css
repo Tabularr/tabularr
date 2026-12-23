@@ -181,6 +181,20 @@ body.preview-modal-open {
     max-height: none;
 }
 
+/* The button in the box Shaka leaves in the page, which app/player-runtime makes of Shaka's icon.
+   Shaka's own rules give it its size, its circle, and its colors, and these take the browser's look
+   of a button off it and give it the focus ring of every other button. */
+.preview-pip-back {
+    align-items: center;
+    padding: 0;
+    border: 0;
+}
+
+.preview-pip-back:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 1px var(--ctl-focus-border), var(--ctl-focus-shadow);
+}
+
 /* Shaka sizes the seek and volume tracks as content-box: a 4 to 5px bar plus
    transparent hit-area borders. The app's global `* { box-sizing: border-box }` lives
    in a later cascade layer than Shaka's stylesheet, so it wins and the 8px of borders

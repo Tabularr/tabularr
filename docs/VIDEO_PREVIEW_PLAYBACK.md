@@ -685,8 +685,8 @@ Shaka's `p` key, the Picture-in-Picture entry of its right-click menu, and the b
 controls open Picture-in-Picture. In Edge and Chrome that is a Document Picture-in-Picture window,
 into which Shaka moves the player's host, so all that is drawn over the video goes along: SRT, ASS,
 and PGS subtitles, the text the page draws itself, the controls, and the notes. Shaka leaves a
-placeholder in the page, whose button closes the window, and puts the host back in its place once the
-window closes.
+placeholder in the page, whose button, Put the Video Back, closes the window, and puts the host back
+in its place once the window closes.
 
 A browser offers that window to a secure page alone, which is one opened over HTTPS or at `localhost`
 or `127.0.0.1`. On a page opened over plain HTTP from another computer, and in a browser without that
@@ -710,6 +710,9 @@ can draw no subtitle.
   player moves to gets an observer of its own, which tells both.
 - The browser draws no frames for a page whose tab is hidden, which is when a person looks
   at the window. `createCueLayer()` draws by the frames of the window the video stands in.
+- Shaka draws the placeholder's icon as a plain `<div>`, which Tab does not reach and a screen reader
+  says nothing of. `nameBackButton()` puts a `<button>` with a copy of the icon in its place, so Shaka's
+  own listener on the icon never acts beside it.
 - The control that had the focus keeps it in the window and back in the page, so `p` closes
   the window too. A person who went on in the page meanwhile keeps the focus there.
 

@@ -17,6 +17,7 @@ use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
 use App\Library\Restore\RestoredSidecars;
 use App\Library\Services\ProcessedFileLineageService;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileRowLookup;
@@ -152,6 +153,7 @@ final class RestoredSidecarsReadsTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(MediaFileReleaseRepository::class),
             self::createStub(RegenerableFileDataCleaner::class),
+            self::createStub(SubtitleChecks::class),
         );
     }
 }

@@ -194,6 +194,48 @@ class EmbeddedTrackChecks
     }
 
     /**
+     * Gives the tracks of a video a person restored the rows the page holds of the video that had
+     * taken its place, each checked only where a check stands on that track in the restored video, as
+     * {@see SubtitleChecks::trackRestored()} says. A row whose key names the restored video is of the
+     * track with that key, and {@see withoutOldTracks()} pairs every other row.
+     *
+     * @param array<int, MediaInfoText> $tracks the restored video's tracks
+     * @return Result<int> How many tracks the page holds in the restored video.
+     */
+    public function videoRestored(int $supersededVideoId, int $restoredVideoId, array $tracks): Result
+    {
+        $keys = $this->checks->trackKeysOf($supersededVideoId);
+        if ($keys->isFailure()) {
+            return $keys;
+        }
+        $held = $keys->getValue();
+        $pairs = [];
+        foreach ($tracks as $index => $track) {
+            $number = array_search(self::key($restoredVideoId, $track), $held, true);
+            if ($number !== false) {
+                $pairs[$index] = $number;
+                unset($held[$number]);
+            }
+        }
+        $left = array_diff_key($tracks, $pairs);
+        $held = array_filter($held, static fn(string $key): bool => !str_starts_with($key, 'track:' . $restoredVideoId . ':'));
+        [$before, $decisions] = self::withoutOldTracks($held, $left, VideoChange::KeptTiming, new EmbeddedTrackFacts());
+        foreach ($decisions as $decision) {
+            if ($decision->before !== null) {
+                $pairs[$decision->after] = self::number($before[$decision->before], $decision->before);
+            }
+        }
+        foreach ($pairs as $index => $number) {
+            $restored = $this->checks->trackRestored($supersededVideoId, $number, $restoredVideoId, self::number($tracks[$index], $index), self::key($restoredVideoId, $tracks[$index]));
+            if ($restored->isFailure()) {
+                return $restored;
+            }
+        }
+
+        return Result::successWithInt(count($pairs), sprintf('Gave %s of a restored video its row back.', CountFormatter::withNoun(count($pairs), 'subtitle track', 'subtitle tracks')), LogLevel::Debug)->withCategory(self::category());
+    }
+
+    /**
      * Carries the rows of the tracks of a later part Join Video Parts joined into the video that
      * took the first part's place, whose own rows {@see videoRewritten()} carried before.
      *

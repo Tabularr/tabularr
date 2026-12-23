@@ -39,6 +39,7 @@ use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\MediaProcessing\Subtitles\Inventory\VideoChange;
 use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -636,6 +637,39 @@ Hello
         self::assertSucceeded($this->tracks()->videoRewritten($video, $remuxed, VideoChange::KeptTiming, null, $tracks, new EmbeddedTrackFacts()));
 
         self::assertSame([[$remuxed, 2, 'embedded', 'new', null], [$remuxed, 3, 'embedded', 'new', 'checked']], $this->liveRows());
+    }
+
+    /**
+     * A track with no UID that kept its content while an edit removed the track before it goes back to
+     * its own number in the restored video, and never to the track that has its later number there. It
+     * is checked there only where a person checked it there.
+     */
+    #[DataProvider('versionsOfAVideo')]
+    public function testARestoreGivesATrackWithNoUidItsOwnNumberAndOnlyItsOwnCheck(bool $checkedBefore, ?string $expected): void
+    {
+        $video = $this->video('Show - S01E01.mp4', 'video one');
+        $english = self::text(2, 'en', 'English', null, '');
+        self::assertSucceeded($this->tracks()->videoFound($video, [$english, self::text(3, 'fr', 'Francais', null, '')]));
+        if ($checkedBefore) {
+            $this->markTrack($video, 3);
+        }
+        $edited = $this->replaceAtPath($video, 'video one without English');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $edited, VideoChange::KeptTiming, [$english, self::text(3, 'fr', 'Francais', null, '')], [self::text(2, 'fr', 'Francais', null, '')], new EmbeddedTrackFacts()));
+        if (!$checkedBefore) {
+            $this->markTrack($edited, 2);
+        }
+        $this->softDelete($edited, DeleteReason::ROLLED_BACK);
+        $this->db()->exec("UPDATE media_files SET deleted_at = NULL, deleted_reason = NULL WHERE id = {$video}");
+
+        self::assertSucceeded($this->tracks()->videoRestored($edited, $video, [$english, self::text(3, 'fr', 'Francais', null, '')]));
+
+        self::assertSame([$video, 3, 'embedded', 'new', $expected], array_last($this->liveRows()));
+    }
+
+    /** @return array<string, array{0: bool, 1: string|null}> */
+    public static function versionsOfAVideo(): array
+    {
+        return ['checked in the restored video' => [true, 'checked'], 'checked in the video it replaced' => [false, null]];
     }
 
     /** Stores the text tracks MediaInfo read in a video, as a scan stores them. */

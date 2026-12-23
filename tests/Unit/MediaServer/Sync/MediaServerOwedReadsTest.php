@@ -293,6 +293,42 @@ final class MediaServerOwedReadsTest extends TestCase
         self::assertSame([], $this->updatingOn(), 'Nothing reads a change on this server.');
     }
 
+    /**
+     * A server that is off when the reads of 1, 5, and 15 minutes run, from the first of them or from a
+     * later one, leaves no cell at Updating: the first read it does not answer ends it, the reads that
+     * follow while it stays off bring it back at none of their times, and each tells the open pages to
+     * draw the card again. The files wait for the server without holding back its count.
+     */
+    #[DataProvider('readsBeforeTheServerIsOff')]
+    public function testACellStopsSayingUpdatingWhenItsServerIsOff(int $answered): void
+    {
+        $this->libraryMarks = ['plex_main' => 'scan-1', 'jf_main' => 'scan-1'];
+        $this->seedTitleChain(10, '/m/Shows/Ten', '/m/Shows/Ten/Old.mkv');
+        $service = $this->service();
+        $service->recordMisses([$this->rename('Old.mkv', 'New.mkv')], [MediaServerService::from('plex')], true);
+
+        $says = [];
+        foreach (array_keys(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS) as $read) {
+            self::assertCount($read, $this->published);
+            $says[] = $this->updatingOn() === [1] ? 'Updating' : 'its count';
+            $this->makeEveryRowDue();
+            $service->settle($service->due(), $read < $answered ? self::READ : []);
+        }
+        $says[] = $this->updatingOn() === [1] ? 'Updating' : 'its count';
+
+        self::assertSame([...array_fill(0, $answered + 1, 'Updating'), ...array_fill(0, 3 - $answered, 'its count')], $says, 'Before each of the three reads, and after the last.');
+        self::assertCount(3, $this->published, 'Each read tells the open pages once.');
+        self::assertSame([[1, 'New.mkv']], $this->pendingRows(), 'The server is asked again once it is back.');
+    }
+
+    /** @return iterable<string, array{int}> How many of the three timed reads the server answered before it was turned off. */
+    public static function readsBeforeTheServerIsOff(): iterable
+    {
+        yield 'off from the first read on' => [0];
+        yield 'off after the first read' => [1];
+        yield 'off after the second read' => [2];
+    }
+
     /** App boundaries record the changed file without waiting for a library scan or including its neighbors. */
     #[DataProvider('appBoundaries')]
     public function testAppBoundariesRecordOnlyTheirChangedFiles(string $operation): void

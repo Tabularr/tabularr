@@ -149,6 +149,44 @@ describe("the focus", () => {
     });
 });
 
+describe("the button that puts the video back", () => {
+    const backButton = (/** @type {HTMLElement} */ placeholder) => /** @type {HTMLButtonElement} */ (placeholder.querySelector("button"));
+
+    it("is a button Tab reaches, with its name as its tooltip and Shaka's icon and look", () => {
+        const {placeholder} = openWindow(playerInPage());
+
+        const back = backButton(placeholder);
+        expect([back.type, back.tabIndex, back.getAttribute("aria-label"), back.dataset.tooltip]).toEqual(["button", 0, "Put the Video Back", "Put the Video Back"]);
+        expect(back.classList.contains("pip-icon-wrapper")).toBe(true);
+        expect(back.querySelectorAll("svg.shaka-ui-icon path")).toHaveLength(1);
+        expect(placeholder.children).toHaveLength(1);
+        expect(document.activeElement).not.toBe(back);
+    });
+
+    it("closes the window once for a press on it and for a press on its icon", () => {
+        for (const target of ["button", "svg"]) {
+            const {view, placeholder} = openWindow(playerInPage());
+            const close = vi.spyOn(view, "close");
+
+            placeholder.querySelector(target)?.dispatchEvent(new MouseEvent("click", {bubbles: true}));
+
+            expect(close).toHaveBeenCalledTimes(1);
+        }
+    });
+
+    it("gives the focus back to the control of the player that had it", () => {
+        const player = playerInPage();
+        const settings = /** @type {HTMLElement} */ (player.host.querySelector(".settings"));
+        settings.focus();
+        const {placeholder} = openWindow(player);
+        backButton(placeholder).focus();
+
+        backButton(placeholder).click();
+
+        expect(document.activeElement).toBe(settings);
+    });
+});
+
 describe("the video while its player stands in the window", () => {
     it("is found where its placeholder stands, and nowhere else", () => {
         const place = document.createElement("section");

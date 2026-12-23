@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
@@ -30,7 +31,8 @@ use App\Streaming\MatroskaTracks;
  * mkvpropedit writes into the copy itself, and it takes the old list of tracks out before it writes the
  * new one. On a full disk that left a file with no track, as a lab guest measured (the private
  * verify/review-exact-cuts-2026-12-22), so after an edit that failed the copy's tracks are read again,
- * and a copy that lost them is a failure.
+ * and a copy that lost them is a failure. An edit that a time limit or a Stop ended is a failure
+ * whatever the copy holds, because the run ends there and the original stays where it was.
  */
 class MatroskaTrackProperties
 {
@@ -58,7 +60,8 @@ class MatroskaTrackProperties
 
     /**
      * Gives each track of `$copy` what the track in the same place of `$source` has. A failure is a
-     * copy an edit broke, which the caller does not keep.
+     * copy the caller does not keep: one an edit broke, or one whose edit a time limit or a Stop ended,
+     * which is the failure's reason.
      *
      * @return Result<null>
      */
@@ -67,6 +70,10 @@ class MatroskaTrackProperties
         $before = MatroskaTracks::read($copy)->log($this->resultHandler, __METHOD__);
         $restored = $this->setDifferences($source, $copy);
         if ($restored->isFailure()) {
+            $stop = WorkStops::in($restored);
+            if ($stop !== null) {
+                return WorkStops::mark($restored, $stop);
+            }
             $after = MatroskaTracks::read($copy)->log($this->resultHandler, __METHOD__);
             if ($before->isSuccess() && ($after->isFailure() || count($after->getValue()) !== count($before->getValue()))) {
                 return Result::fileSystemFailure('mkvpropedit left a copy without its tracks')->withCause($restored);
