@@ -17,6 +17,7 @@
  * or while the cursor is in a text box of a row.
  */
 
+import {hearInPageAndWindow, placeInPage, videoIn} from "app/player-window";
 import {AUTO_SCROLL_EVENT, autoScroll} from "app/subtitle-step-layout";
 
 /**
@@ -106,8 +107,8 @@ export function glide(distance, dt) {
  * @returns {HTMLVideoElement | null}
  */
 function videoOf(root) {
-    const video = root.querySelector("[data-edit-table]") ? root.querySelector("[data-step-player] video") : null;
-    return video instanceof HTMLVideoElement ? video : null;
+    const host = root.querySelector("[data-edit-table]") ? root.querySelector("[data-step-player]") : null;
+    return host === null ? null : videoIn(host);
 }
 
 /**
@@ -220,7 +221,7 @@ function run(video, state) {
  * @returns {HTMLElement | null}
  */
 function rootOf(video) {
-    const root = video.closest("#subtitle-manager");
+    const root = placeInPage(video).closest("#subtitle-manager");
     return root instanceof HTMLElement && video.isConnected && videoOf(root) === video ? root : null;
 }
 
@@ -268,10 +269,7 @@ function heard(event) {
     }
 }
 
-// Media events do not bubble, so the document hears them on their way down.
-for (const name of ["play", "pause", "ended", "seeking", "seeked", "timeupdate", "emptied", "loadeddata"]) {
-    document.addEventListener(name, heard, true);
-}
+hearInPageAndWindow(document, ["play", "pause", "ended", "seeking", "seeked", "timeupdate", "emptied", "loadeddata"], heard);
 
 // Auto Scroll turned on follows a playing video at once.
 document.addEventListener(AUTO_SCROLL_EVENT, (event) => {

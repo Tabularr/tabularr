@@ -41,6 +41,7 @@ import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
 import {addsToSelection, ariaCommandKey, commandHeld, commandKey, opensTheMenu} from "app/key-caps";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
+import {videoIn} from "app/player-window";
 import {payloadOf, readProgressText} from "app/subtitle-diff";
 import {glide, isFollowing, movedByPerson} from "app/subtitle-step-follow";
 
@@ -968,7 +969,8 @@ function paintPlayhead(host) {
     const levels = levelsOf(host);
     const head = host.querySelector("[data-wave-playhead]");
     const view = host.querySelector("[data-wave-view]");
-    const video = strip?.root.querySelector("[data-step-player] video");
+    const player = strip?.root.querySelector("[data-step-player]") ?? null;
+    const video = player === null ? null : videoIn(player);
     if (!strip || !levels || !(head instanceof HTMLElement) || !(view instanceof HTMLElement)) {
         return;
     }

@@ -984,9 +984,13 @@ database. The new tasks are:
   the video that much later, so the first part could hold the first pictures of the next episode. It
   now counts each from the start of the video, so the cut and the times on the file's row stand at
   the break.
-- **UI — Picture-in-Picture of the video player no longer opens unstyled.** The `p` key and the
-  browser's media controls opened the player in a window without its styles. Picture-in-Picture now
-  uses the video's own window. It shows the video alone, without the subtitles.
+- **UI — Picture-in-Picture of the video player no longer opens unstyled.** In Edge and Chrome, the
+  `p` key, the player's right-click menu, and the browser's media controls opened the player in a
+  window without its styles. The window now looks like the player in the page, its subtitles keep
+  their place at every size of the window, and it stays open when you choose another audio track.
+  Edge and Chrome have this window only on a page opened over HTTPS or on the computer Tabularr runs
+  on. Everywhere else the video's own window opens, as before, and shows the video without the
+  subtitles.
 - **Tasks — A Dolby Vision MP4 or M4V keeps its Dolby Vision record in every copy.** A player reads
   the record to show Dolby Vision, and FFmpeg writes it into an MP4 only when told to. A track edit,
   an added audio track, embedded or changed subtitles, a split, and Convert to MP4 all wrote the

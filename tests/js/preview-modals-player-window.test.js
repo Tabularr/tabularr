@@ -8,6 +8,7 @@
 
 import {afterEach, describe, expect, it} from 'vitest';
 import {fitViewerToPicture, pictureSize} from 'app/preview-modals';
+import {moveVideoToWindow} from './support/player-window.js';
 
 /** The header and the track bar above the picture, and the window's borders, in pixels. */
 const CHROME = {chromeWidth: 2, chromeHeight: 90};
@@ -93,6 +94,21 @@ describe('fitViewerToPicture', () => {
         resizeWindow(1280, 800);
         expect(dialog.style.getPropertyValue('--viewer-width')).toBe('862px');
         expect(dialog.style.getPropertyValue('--viewer-picture-height')).toBe('645px');
+    });
+
+    it('keeps the picture\'s own shape while the video plays in the Picture-in-Picture window', () => {
+        resizeWindow(3840, 2160);
+        const {dialog, body, video} = viewer();
+        Object.defineProperty(video, 'videoWidth', {configurable: true, value: 1920});
+        Object.defineProperty(video, 'videoHeight', {configurable: true, value: 1440});
+        const {view} = moveVideoToWindow(video);
+        stop = fitViewerToPicture(dialog, body);
+
+        resizeWindow(1280, 800);
+
+        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('862px');
+        expect(dialog.style.getPropertyValue('--viewer-picture-height')).toBe('645px');
+        view.close();
     });
 
     /**

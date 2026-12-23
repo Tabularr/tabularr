@@ -123,7 +123,13 @@
         }
         video.addEventListener("seeked", redrawAfterSeek);
 
-        return {renderer, destroy: dispose};
+        return {
+            renderer,
+            destroy: dispose,
+            // libbitsub fits its canvas to the video by an observer of its own, which hears nothing
+            // once the player has moved to the Picture-in-Picture window.
+            resize: () => renderer.updateCanvasSize?.(),
+        };
     }
 
     window.libbitsub = window.libbitsub || {};

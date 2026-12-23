@@ -3,6 +3,7 @@ import {registerActions} from "app/actions";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {decideVideoPlayback} from "app/playback-consent";
 import {mountVideoPlayer} from "app/player-mount";
+import {hearInPageAndWindow, placeInPage} from "app/player-window";
 import {audioBar, drawAudioMenu, startingAudio, subtitleLanguage} from "app/subtitle-audio";
 import {activeCueRow, cueEntries, markPlayingRow, paintCueRows, revealRow, searchCueRows, sortCueRows} from "app/subtitle-cue-table";
 
@@ -536,7 +537,7 @@ function onCueDoubleClick(event) {
  */
 function onMediaState(event) {
     const video = event.target;
-    if (!(video instanceof HTMLVideoElement) || (video.isConnected && !video.closest(".sp-player"))) {
+    if (!(video instanceof HTMLVideoElement) || (video.isConnected && !placeInPage(video).closest(".sp-player"))) {
         return;
     }
     if (event.type === "playing") {
@@ -550,8 +551,7 @@ document.addEventListener("dblclick", onCueDoubleClick);
 ["wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup", "pointercancel", "keydown"].forEach((name) => {
     document.addEventListener(name, onPersonInput, {capture: true, passive: true});
 });
-document.addEventListener("playing", onMediaState, true);
-document.addEventListener("pause", onMediaState, true);
+hearInPageAndWindow(document, ["playing", "pause"], onMediaState);
 
 registerActions({
     "subtitle-preview.mount": (element) => mountColumn(element),

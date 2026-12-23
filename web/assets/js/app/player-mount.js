@@ -4,6 +4,7 @@ import {emptyLineClass, emptyLineHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
 import {ensurePlayerRuntime} from "app/player-runtime";
 import {readStoredVolume, storeVolume} from "app/player-volume";
+import {followPlayerWindow} from "app/player-window";
 import {spinnerHtml} from "app/spinner";
 import {facesFor} from "app/subtitle-fonts";
 
@@ -400,12 +401,6 @@ export function mountShakaControls(shakaLib, player, shakaHost, videoEl) {
             addSeekBar: true,
             controlPanelElements: ["play_pause", "time_and_duration", "spacer", "mute", "volume", "overflow_menu"],
             overflowMenuButtons: ["statistics"],
-            // Picture-in-Picture, which shaka's `p` key and the browser's own media controls
-            // open, uses the video element's own window. Shaka's Document Picture-in-Picture
-            // window copies the page's styles in as two `<style>` elements with no nonce, and
-            // that window keeps the page's policy, which refuses both, so its player was drawn
-            // unstyled and the console logged two style-src-elem errors.
-            documentPictureInPicture: {enabled: false},
         });
 
         return overlay;
@@ -804,6 +799,13 @@ export function mountVideoPlayer(host, options) {
     /** @type {Set<(time: number) => void>} */
     const timeListeners = new Set();
     const cueLayer = createCueLayer(shakaHost, videoEl);
+    const playerWindow = followPlayerWindow(root, shakaHost, videoEl, {
+        moved: () => cueLayer.follow(),
+        resized: () => {
+            void jassub?.resize(videoEl.paused);
+            videoEl._bitmapSubRenderer?.resize?.();
+        },
+    });
     /** @type {ReturnType<typeof import("app/player-seek-note").createSeekNote> | null} made with shaka, whose seeks it watches */
     let seekNote = null;
 
@@ -925,8 +927,7 @@ export function mountVideoPlayer(host, options) {
 
     /** Takes the stream on screen away for a load, and says whether that load is still wanted. @param {number} load */
     const unloadFor = async (load) => {
-        await player.unload().catch(() => {
-        });
+        await unloadForAnother(player);
 
         return !isReplaced(load);
     };
@@ -1401,6 +1402,8 @@ export function mountVideoPlayer(host, options) {
             stopHls();
             liveHlsStops.delete(stopHls);
             timeListeners.clear();
+            // Shaka's own end no longer takes the player out of the window.
+            playerWindow.close();
             cueLayer.destroy();
             seekNote?.destroy();
             try {
@@ -1844,6 +1847,18 @@ async function probeStream(shakaHost, signal, probe) {
 }
 
 /**
+ * Takes the stream away from shaka because another one follows, which the third argument says. Told
+ * nothing, shaka takes the end of a stream for the end of the video, so it leaves full screen and
+ * closes the Picture-in-Picture window.
+ *
+ * @param {*} player
+ */
+async function unloadForAnother(player) {
+    await player.unload(true, false, true).catch(() => {
+    });
+}
+
+/**
  * Hands an HLS playlist to shaka, retrying a transient failure twice.
  *
  * The app's HLS manifest omits #EXT-X-ENDLIST until the encode finishes, so it can keep
@@ -1874,8 +1889,7 @@ export async function loadWithRetries(player, srcUrl, startTime, signal, isWante
                 return false;
             }
             lastErr = e;
-            await player.unload().catch(() => {
-            });
+            await unloadForAnother(player);
             if (signal.aborted) {
                 return false;
             }
@@ -1968,6 +1982,8 @@ function createCueLayer(shakaHost, videoEl) {
         top: {cues: [], element: null, shown: ""},
     };
     let frame = 0;
+    /** The window the video stands in, whose frames the browser draws also while the page's tab is hidden. */
+    let view = window;
 
     const render = () => {
         for (const position of /** @type {Array<"bottom"|"top">} */ (["bottom", "top"])) {
@@ -1986,11 +2002,11 @@ function createCueLayer(shakaHost, videoEl) {
     };
     const loop = () => {
         render();
-        frame = videoEl.paused || videoEl.ended ? 0 : window.requestAnimationFrame(loop);
+        frame = videoEl.paused || videoEl.ended ? 0 : view.requestAnimationFrame(loop);
     };
     const start = () => {
         if (frame === 0) {
-            frame = window.requestAnimationFrame(loop);
+            frame = view.requestAnimationFrame(loop);
         }
     };
     const events = /** @type {Array<[string, () => void]>} */ ([["play", start], ["playing", start], ["seeked", render], ["timeupdate", render]]);
@@ -2024,9 +2040,16 @@ function createCueLayer(shakaHost, videoEl) {
                 }
             }
         },
+        /** Goes on with the frames of the window the video stands in now. */
+        follow() {
+            view.cancelAnimationFrame(frame);
+            frame = 0;
+            view = videoEl.ownerDocument.defaultView ?? window;
+            start();
+        },
         destroy() {
             if (frame !== 0) {
-                window.cancelAnimationFrame(frame);
+                view.cancelAnimationFrame(frame);
                 frame = 0;
             }
             events.forEach(([name, handler]) => videoEl.removeEventListener(name, handler));

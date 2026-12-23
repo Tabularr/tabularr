@@ -32,6 +32,7 @@ covers:
   - web/assets/js/app/playback-consent.js
   - web/assets/js/app/graphics-acceleration.js
   - web/assets/js/app/player-mount.js
+  - web/assets/js/app/player-window.js
   - web/assets/js/app/player-seek-note.js
   - web/assets/js/app/preview-modals.js
   - setting:ui.player_video_transcode
@@ -680,12 +681,46 @@ subtitles and image-based ones are drawn by renderers of their own, which size t
 
 ## Picture-in-Picture
 
-Picture-in-Picture, which Shaka's `p` key and the browser's own media controls open, uses the video
-element's own window, because `mountShakaControls()` turns Shaka's `documentPictureInPicture` off.
-Shaka's Document Picture-in-Picture window copies the page's styles in as two `<style>` elements with
-no nonce, and that window keeps the page's Content Security Policy, which refuses both, so in Edge
-and Chrome its player was drawn without the app's styles and the console logged two `style-src-elem`
-errors.
+Shaka's `p` key, the Picture-in-Picture entry of its right-click menu, and the browser's own media
+controls open Picture-in-Picture. In Edge and Chrome that is a Document Picture-in-Picture window,
+into which Shaka moves the player's host, so all that is drawn over the video goes along: SRT, ASS,
+and PGS subtitles, the text the page draws itself, the controls, and the notes. Shaka leaves a
+placeholder in the page, whose button closes the window, and puts the host back in its place once the
+window closes.
+
+A browser offers that window to a secure page alone, which is one opened over HTTPS or at `localhost`
+or `127.0.0.1`. On a page opened over plain HTTP from another computer, and in a browser without that
+window, Shaka opens the video element's own window, in which the browser draws the picture and Tabularr
+can draw no subtitle.
+
+`app/player-window` makes the window fit the player, because Shaka alone does not:
+
+- Shaka copies the page's styles in as `<style>` elements with no nonce. The window keeps
+  the page's Content Security Policy, which refuses them, with an error in the console. The corrections
+  in `tools/shaka.json` take the copies out and have Shaka send the host the event
+  `tabularr-player-window` once it stands in the window. `dress()` then adds Shaka's stylesheet and each
+  stylesheet the layout preloads as `<link>` elements, which the policy allows, and copies the
+  attributes of the page's root element, among them the theme. A `<link>` has no cascade layer, so a
+  rule in the window wins by its specificity and its order alone.
+- Shaka puts `.pip-mode` on the host while it stands in the window, and `preview.css` has it
+  fill the window. The placeholder takes the class of the host and the shape of the picture, so
+  nothing in the page moves while the window is open.
+- JASSUB and libbitsub fit their canvases to the video by a `ResizeObserver`, and one
+  that began to watch the video before it moved is told of no size it has afterwards. So each window the
+  player moves to gets an observer of its own, which tells both.
+- The browser draws no frames for a page whose tab is hidden, which is when a person looks
+  at the window. `createCueLayer()` draws by the frames of the window the video stands in.
+- The control that had the focus keeps it in the window and back in the page, so `p` closes
+  the window too. A person who went on in the page meanwhile keeps the focus there.
+
+The video is in another document while the window is open, so code that looks for it in the page asks
+`videoIn()` and `placeInPage()`, and code that listens to the events of every video listens through
+`hearInPageAndWindow()`. A load that takes the place of the stream on screen, as a change of the sound
+track does, says so to Shaka's `unload()`, because Shaka otherwise closes the window and leaves full
+screen.
+
+`tests/js/shaka-picture-in-picture.test.js` runs the bundled Shaka and fails where a newer version no
+longer does its part. `tests/js/player-window.test.js` holds the rest.
 
 ## Audio files
 

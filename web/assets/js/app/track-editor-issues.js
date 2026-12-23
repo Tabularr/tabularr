@@ -10,6 +10,7 @@ import {clearIssueFilter, filterTrackFiles, shownFileIds, syncAnalysisAction} fr
 import {fileById, fileOfElement, modelFiles} from "app/track-editor-model";
 import {drawnFileElement, onFileDrawn, repaintDrawn, revealTrack} from "app/track-editor-view";
 import {countText, formatCount} from "app/count-formatter";
+import {videoIn} from "app/player-window";
 import {iconClasses} from "app/icons";
 import {postForm} from "app/csrf";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
@@ -529,7 +530,7 @@ document.addEventListener("click", (event) => {
         const host = preview.closest("[data-issue-id]")?.querySelector("[data-issue-preview-host]");
         if (host && host.dataset.loaded === preview.dataset.issuePreview) {
             host.hidden = !host.hidden;
-            if (host.hidden) { host.querySelector("video")?.pause(); }
+            if (host.hidden) { videoIn(host)?.pause(); }
             preview.setAttribute("aria-expanded", String(!host.hidden));
             return;
         }
