@@ -278,6 +278,7 @@ final class MediaSplitterTest extends TestCase
         $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', true)));
         $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
         $writer->method('finishPart')->willReturn(Result::commandFailure('The copy could not be finished'));
+        $writer->method('streams')->willReturn(Result::successWithArray([]));
         $source = $this->source('Show - S01E01-E02.mov');
 
         $result = $this->splitter($this->ffmpegWriting(2), null, $writer)->cut($source, [70.719], self::EPISODES, 138.0, new SplitOptions());
