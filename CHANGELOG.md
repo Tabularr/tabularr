@@ -467,6 +467,9 @@ database. The new tasks are:
   every folder before it again, 0.4 seconds in a library of 74,000 folders and about 20 ms now.
 - **UI — A portrait video in Edit Subtitles takes at most half of the column at Small.** In a window
   about 800 pixels high it lay over the buttons below it, and scrolling did not bring them back.
+- **UI — History and Title History of a folder are under View.** The right-click menu of a title's
+  folder, and of a folder inside it, such as a season, has them in a View submenu, as a file's menu
+  does. So does the title commands button of the media panel.
 - **UI — Staged Files opens one row at a time, and its panel is drawn as part of the row.** Outputs
   or Changes on a row closes the panel open on another, and the row you pressed stays where it is on
   the screen. A line down the left side joins the open row to its panel, and a gap below the panel
@@ -996,6 +999,10 @@ database. The new tasks are:
   itself. When a full disk, a time limit, or a Cancel ended such an edit partway, the file could be
   left with no track. Tabularr now keeps the bytes the edit can change and puts them back. Where it
   cannot, the file's row names the file and says so.
+- **UI — The title of File History, Folder History, and Title History stays on one line.** Beside a
+  long folder path it broke into two lines. The path now ends in an ellipsis sooner instead. In Save
+  as Preset and in the dialog of a preset collection, a long name beside the title broke both of
+  them, and now stands on a line of its own below the title.
 - **Tasks — A subtitle track that arrived with a video reaches New Subtitles after a task made a new
   file of the video.** With List Embedded Subtitles on, the tracks of a video that waited for its
   MediaInfo were never listed when a task, a rename, or a restore came first.

@@ -1576,6 +1576,28 @@ function ctxFolderEditRows(writeDisabled, writeTitle, readDisabled = "", readTit
 }
 
 /**
+ * The History row of a folder, which opens Folder History.
+ *
+ * @returns {string}
+ */
+function ctxFolderHistoryRow() {
+    return ctxItem("folder-history", `${iconHtml("history")} History`);
+}
+
+/**
+ * The View submenu of a title folder or a folder inside a title, with the two histories in the
+ * order a file's View submenu has them.
+ *
+ * @returns {string}
+ */
+function ctxFolderViewSubmenu() {
+    return ctxSubmenu(
+        `${iconHtml("preview")} View`,
+        ctxFolderHistoryRow() + ctxItem("folder-title-history", `${iconHtml("history")} Title History`),
+    );
+}
+
+/**
  * The rows of a folder's Copy submenu. A folder at or below a title folder gains the title and
  * MusicBrainz groups once its title is read.
  *
@@ -2668,12 +2690,10 @@ function showFolderContextMenu(x, y, folderPath, folderName, scanPaths) {
     if (isMulti && targetScanPaths.every((path) => (/** @type {HTMLElement | null} */ (getFolderRowByPath(path)))?.dataset.titleScope === "1")) {
         html += ctxSubmenu(`<i class="${iconClasses("edit-item")}"></i> Edit`, TITLE_SLOT_EDIT);
     }
+    // A title folder or below also has the Title History of its title. A folder above the
+    // titles has one history, which stays a plain row.
     if (!isMulti) {
-        html += ctxItem("folder-history", `<i class="${iconClasses("history")}"></i> History`);
-    }
-    // A title folder also has the Title History of the title it holds.
-    if (!isMulti && folderTrEl?.dataset.titleScope === "1") {
-        html += ctxItem("folder-title-history", `<i class="${iconClasses("history")}"></i> Title History`);
+        html += folderTrEl?.dataset.titleScope === "1" ? ctxFolderViewSubmenu() : ctxFolderHistoryRow();
     }
     html += '<div class="menu-sep"></div>';
 
@@ -4285,6 +4305,7 @@ export {
     ctxFolderEditRows,
     ctxFolderRenameRows,
     ctxFolderTransferRows,
+    ctxFolderViewSubmenu,
     ctxItem,
     ctxScanSubmenu,
     ctxRunTaskSubmenu,
