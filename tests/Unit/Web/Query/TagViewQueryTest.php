@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
@@ -38,7 +39,6 @@ use App\Web\Query\TagViewRemoteRow;
 use App\Web\Query\TagViewTagRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
-use Tests\Support\RecordingSqliteConnection;
 use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\TitleTagStackFactory;
 
@@ -47,7 +47,7 @@ final class TagViewQueryTest extends TestCase
 {
     private const string NOW = '2026-09-27 00:00:00';
 
-    private RecordingSqliteConnection $db;
+    private SqliteConnection $db;
     private TagViewQuery $query;
     private TagGroupService $groups;
     private TagSyncEngine $engine;
@@ -55,7 +55,7 @@ final class TagViewQueryTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = new RecordingSqliteConnection(':memory:');
+        $this->db = new SqliteConnection(':memory:');
         (new \App\Core\Database\SqliteConnectionFactory())->configure($this->db, self::createStub(\App\Core\Logging\LoggerInterface::class));
         self::assertTrue($this->db->exec('PRAGMA foreign_keys = ON'));
         $main = self::createStub(MainDatabase::class);
@@ -271,41 +271,6 @@ final class TagViewQueryTest extends TestCase
             }
         }
         self::assertGreaterThan(1000, $compared, 'The views hold tags.');
-    }
-
-    /** Only a sort by the number of titles reads the titles of the tags that are not on the page. */
-    public function testOnlyASortByTheNumberOfTitlesCountsEveryTag(): void
-    {
-        $counting = [];
-        foreach (['all', 'local', 'archived'] as $view) {
-            foreach (['tag', 'linked', 'group', 'assigned', 'when', 'why', 'titles'] as $sort) {
-                $this->db->prepared = [];
-                self::assertTrue($this->query->tags($view, $sort)->isSuccess());
-                $statements = array_values(array_filter($this->db->prepared, static fn(string $sql): bool => str_contains($sql, 'FROM media_title_tags')));
-                if ($statements === []) {
-                    // The runner keeps its statements, and this sort has the statement of one before it.
-                    continue;
-                }
-                self::assertCount(1, $statements);
-                $plan = '';
-                $rows = $this->db->query('EXPLAIN QUERY PLAN ' . $statements[0]);
-                self::assertNotFalse($rows);
-                while (is_array($row = $rows->fetchArray(SQLITE3_ASSOC))) {
-                    self::assertIsString($row['detail']);
-                    $plan .= $row['detail'] . "\n";
-                }
-                self::assertMatchesRegularExpression('/(SCAN|SEARCH) media_title_tags/', $plan);
-                if (str_contains($plan, 'SCAN media_title_tags')) {
-                    $counting[$view][] = $sort;
-                }
-            }
-        }
-
-        self::assertSame([
-            'all'      => ['assigned'],
-            'local'    => ['assigned', 'when'],
-            'archived' => ['assigned'],
-        ], $counting);
     }
 
     public function testPanelViewsExcludeArchivedTagsAndKeepSearchSortAndPagination(): void

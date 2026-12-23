@@ -156,6 +156,12 @@ final class MetadataProviderPass
         $this->stopWhen = $condition;
     }
 
+    /**
+     * Whether the pass asks for no more. The answer changes as requests are answered and as the
+     * scan that runs it is stopped.
+     *
+     * @phpstan-impure
+     */
     public function isOver(): bool
     {
         if (!$this->stopped && $this->stopWhen !== null && ($this->stopWhen)()) {
