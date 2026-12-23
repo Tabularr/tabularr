@@ -254,6 +254,16 @@ final class IdleMemoryReleaserTest extends TestCase
         }
     }
 
+    /**
+     * The first pass of a runner whose server does not answer, which reports nothing because the
+     * server may still be starting, and the stand-down after it.
+     */
+    private function passTheStart(IdleMemoryReleaser $releaser): void
+    {
+        self::assertSame(IdleReleaseOutcome::REASON_UNREACHABLE, $this->outcomeOf($releaser)->reason);
+        $this->clock->advance((float) SettingsRegistry::IDLE_RELEASE_UNREACHABLE_BACKOFF_SECONDS);
+    }
+
     /** @phpstan-impure */
     private function outcomeOf(IdleMemoryReleaser $releaser): IdleReleaseOutcome
     {
@@ -326,7 +336,7 @@ final class IdleMemoryReleaserTest extends TestCase
         self::assertSame(2, $outcome->workersReleased);
     }
 
-    /** A claimed install whose web tier is down reports it on the first pass after the claim. */
+    /** A claimed install whose web tier is down reports it once the pass that may meet a starting server is over. */
     public function testAWebTierThatIsDownIsStillReportedOnceTheInstallIsClaimed(): void
     {
         $claimCode = new ClaimCodeFile($this->claimCodePath);
@@ -335,6 +345,7 @@ final class IdleMemoryReleaserTest extends TestCase
         $releaser = $this->releaser(presenceAnswer: false);
         self::assertSame(IdleReleaseOutcome::REASON_UNCLAIMED, $this->outcomeOf($releaser)->reason);
         self::assertTrue($claimCode->complete()->isSuccess());
+        $this->passTheStart($releaser);
 
         $failure = $releaser->releaseIfIdle();
 
@@ -755,6 +766,34 @@ final class IdleMemoryReleaserTest extends TestCase
         self::assertGreaterThan(2, count($this->calls));
     }
 
+    /**
+     * The background runner starts beside the web server, so its first pass meets a server that
+     * does not listen yet. A warning then put rows on the Events page at an ordinary start.
+     */
+    public function testAServerThatIsStillStartingIsNoWarning(): void
+    {
+        $this->webTierIsDown = true;
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('warning');
+        $this->logger = $logger;
+        $releaser = $this->releaser(presenceAnswer: false);
+
+        self::assertSame(IdleReleaseOutcome::REASON_UNREACHABLE, $this->outcomeOf($releaser)->reason);
+        self::assertNotSame([], $this->calls, 'The pass asked the server.');
+    }
+
+    /** A server that is still silent once the stand-down is over is down, and says so. */
+    public function testAServerThatStaysSilentAfterTheFirstPassIsReported(): void
+    {
+        $this->webTierIsDown = true;
+        $releaser = $this->releaser(presenceAnswer: false);
+        self::assertSame(IdleReleaseOutcome::REASON_UNREACHABLE, $this->outcomeOf($releaser)->reason);
+
+        $this->clock->advance((float) SettingsRegistry::IDLE_RELEASE_UNREACHABLE_BACKOFF_SECONDS);
+
+        self::assertSame('Could not reach the web tier to release idle memory.', $releaser->releaseIfIdle()->getMessage());
+    }
+
     public function testAWebTierThatAnsweredNothingStandsTheFanoutDownInsteadOfRetryingEveryTick(): void
     {
         // Live 2026-08-21: the web tier was unreachable from 18:15 to 18:27 and every
@@ -763,8 +802,9 @@ final class IdleMemoryReleaserTest extends TestCase
         $this->webTierIsDown = true;
         $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
 
+        $this->passTheStart($releaser);
         $failure = $releaser->releaseIfIdle();
-        self::assertTrue($failure->isFailure(), 'The first failing pass still reports.');
+        self::assertTrue($failure->isFailure(), 'A failing pass of a server that was up still reports.');
         $callsAfterFailure = count($this->calls);
         self::assertGreaterThan(0, $callsAfterFailure);
 
@@ -780,6 +820,7 @@ final class IdleMemoryReleaserTest extends TestCase
         $this->webTierIsDown = true;
         $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
 
+        $this->passTheStart($releaser);
         $failure = $releaser->releaseIfIdle();
         self::assertTrue($failure->isFailure());
         $callsAfterFailure = count($this->calls);
@@ -801,6 +842,7 @@ final class IdleMemoryReleaserTest extends TestCase
         $this->webTierIsDown = true;
         $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
 
+        $this->passTheStart($releaser);
         $failure = $releaser->releaseIfIdle();
         self::assertTrue($failure->isFailure());
         $callsAfterFailure = count($this->calls);
@@ -821,6 +863,7 @@ final class IdleMemoryReleaserTest extends TestCase
         $this->webTierIsDown = true;
         $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
 
+        $this->passTheStart($releaser);
         $failure = $releaser->releaseIfIdle();
         self::assertTrue($failure->isFailure());
         $callsAfterFailure = count($this->calls);
@@ -870,6 +913,7 @@ final class IdleMemoryReleaserTest extends TestCase
         self::assertSame(IdleReleaseOutcome::REASON_DRAINED, $this->outcomeOf($releaser)->reason);
         $this->webTierIsDown = true;
         $releaser = $this->releaser(false);
+        $this->passTheStart($releaser);
         self::assertTrue($releaser->releaseIfIdle()->isFailure());
         $this->clock->advance(30.0);
         self::assertSame(IdleReleaseOutcome::REASON_UNREACHABLE, $this->outcomeOf($releaser)->reason);
