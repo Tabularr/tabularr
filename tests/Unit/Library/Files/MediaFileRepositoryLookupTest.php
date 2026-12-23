@@ -244,9 +244,9 @@ final class MediaFileRepositoryLookupTest extends TestCase
         $this->insertFile($db, $itemId, $show . '/ep.mkv', size: 1, mtime: 1);
 
         self::assertCount(1, $this->streamFolderPaths([$show . '/ep.mkv']));
-        // Trailing slash / backslashes go through PathNormalizer, as the old rtrim did.
+        // A trailing slash and the system's own separator go through PathNormalizer, as the old rtrim did.
         self::assertCount(1, $this->streamFolderPaths([$show . '/']));
-        self::assertCount(1, $this->streamFolderPaths([str_replace('/', '\\', $show)]));
+        self::assertCount(1, $this->streamFolderPaths([str_replace('/', DIRECTORY_SEPARATOR, $show)]));
         self::assertSame([], $this->streamFolderPaths([]));
         self::assertSame([], $this->streamFolderPaths(['   ']));
     }
@@ -374,10 +374,10 @@ final class MediaFileRepositoryLookupTest extends TestCase
         $itemId = $this->seedChain($db, $show);
         $this->insertFile($db, $itemId, $show . '/ep.mkv', size: 1, mtime: 1);
 
-        // Trailing slash, backslashes and a repeat all name one folder, and the
+        // Trailing slash, the system's own separator and a repeat all name one folder, and the
         // key is its normalized spelling, which is what the caller looks up by.
         $summary = self::assertSucceeded($this->scopeRepo()->summarizeLiveFilesByFolderPaths(
-            [$show . '/', str_replace('/', '\\', $show), $show],
+            [$show . '/', str_replace('/', DIRECTORY_SEPARATOR, $show), $show],
             200,
         ));
         self::assertSame([$show], array_keys($summary));

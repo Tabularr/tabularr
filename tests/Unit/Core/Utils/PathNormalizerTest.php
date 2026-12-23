@@ -95,8 +95,8 @@ final class PathNormalizerTest extends TestCase
 
     public function testNormalizeIsIdempotent(): void
     {
-        $once = PathNormalizer::normalize('\\media\\tv\\');
-        $this->assertSame('/media/tv', $once);
+        $once = PathNormalizer::normalize('D:\\media\\tv\\');
+        $this->assertSame('D:/media/tv', $once);
         $this->assertSame($once, PathNormalizer::normalize($once));
     }
 
@@ -110,8 +110,8 @@ final class PathNormalizerTest extends TestCase
         $path = '/media/Show (2020)/' . $name;
 
         self::assertSame(
-            [$path, '/media/Show (2020)/' . $name],
-            [PathNormalizer::normalize($path), PathNormalizer::normalize('\\media\\Show (2020)\\' . $name)],
+            [$path, 'D:/media/Show (2020)/' . $name],
+            [PathNormalizer::normalize($path), PathNormalizer::normalize('D:\\media\\Show (2020)\\' . $name)],
         );
     }
 
@@ -197,7 +197,7 @@ final class PathNormalizerTest extends TestCase
     {
         $this->assertTrue(PathNormalizer::isDescendantOrSelf('/media/tv', '/media/tv'));
         $this->assertTrue(PathNormalizer::isDescendantOrSelf('/media/tv/Show/ep.mkv', '/media/tv'));
-        $this->assertTrue(PathNormalizer::isDescendantOrSelf('\\media\\tv\\Show', '/media/tv/'));
+        $this->assertTrue(PathNormalizer::isDescendantOrSelf('D:\\media\\tv\\Show', 'D:/media/tv/'));
         $this->assertFalse(PathNormalizer::isDescendantOrSelf('/media/tvshows', '/media/tv'));
         $this->assertFalse(PathNormalizer::isDescendantOrSelf('/media', '/media/tv'));
         $this->assertFalse(PathNormalizer::isDescendantOrSelf('/media/tv', ''));
@@ -224,8 +224,8 @@ final class PathNormalizerTest extends TestCase
     public function testOnDiskKeyCanonicalisesSeparatorsAndTrailingSlash(): void
     {
         $this->assertSame(
-            PathNormalizer::onDiskKey('/media/tv/Show'),
-            PathNormalizer::onDiskKey('\\media\\tv\\Show\\'),
+            PathNormalizer::onDiskKey('D:/media/tv/Show'),
+            PathNormalizer::onDiskKey('D:\\media\\tv\\Show\\'),
         );
     }
 
@@ -280,7 +280,7 @@ final class PathNormalizerTest extends TestCase
 
     public function testEqualsOnDiskIgnoresSeparatorAndTrailingSlash(): void
     {
-        $this->assertTrue(PathNormalizer::equalsOnDisk('/media/tv/Show', '\\media\\tv\\Show\\'));
+        $this->assertTrue(PathNormalizer::equalsOnDisk('D:/media/tv/Show', 'D:\\media\\tv\\Show\\'));
         $this->assertFalse(PathNormalizer::equalsOnDisk('/media/tv/Show', '/media/tv/Other'));
     }
 
@@ -346,7 +346,7 @@ final class PathNormalizerTest extends TestCase
     {
         $this->assertTrue(PathNormalizer::isAncestorOrEqualOnDisk('/media/tv', '/media/tv'));
         $this->assertTrue(PathNormalizer::isAncestorOrEqualOnDisk('/media/tv', '/media/tv/Show/ep.mkv'));
-        $this->assertTrue(PathNormalizer::isAncestorOrEqualOnDisk('/media/tv', '\\media\\tv\\Show'));
+        $this->assertTrue(PathNormalizer::isAncestorOrEqualOnDisk('D:/media/tv', 'D:\\media\\tv\\Show'));
         $this->assertFalse(PathNormalizer::isAncestorOrEqualOnDisk('/media/tv', '/media/tvshows'));
         $this->assertFalse(PathNormalizer::isAncestorOrEqualOnDisk('/media/tv/Show', '/media/tv'));
     }
@@ -715,8 +715,8 @@ final class PathNormalizerTest extends TestCase
     public function testRemoteMatchKeyFoldsCaseOnEveryHost(): void
     {
         self::assertSame(
-            PathNormalizer::remoteMatchKey('/media/Médias/Film.mkv'),
-            PathNormalizer::remoteMatchKey('\\MEDIA\\MÉDIAS\\film.MKV'),
+            PathNormalizer::remoteMatchKey('D:/media/Médias/Film.mkv'),
+            PathNormalizer::remoteMatchKey('d:\\MEDIA\\MÉDIAS\\film.MKV'),
         );
         self::assertSame('/media/médias/film.mkv', PathNormalizer::remoteMatchKey('/media/Médias/Film.mkv/'));
     }

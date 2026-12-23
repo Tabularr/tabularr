@@ -241,6 +241,10 @@ final class MacosRuntimeTest extends TestCase
             esac
 
             SH);
+        // Linux and macOS run a script by its name only when it is marked as a program.
+        foreach (['php', 'xcode-select', 'xcrun'] as $program) {
+            chmod($bin . '/' . $program, 0o755);
+        }
         $read = function (string $mode) use ($bash, $function, $bin, $tools, $sdk): string {
             $process = new Process(
                 [$bash, '-c', 'PATH="$FAKE_BIN:$PATH"; ' . $function[0] . 'echo "SDK $(sdk_version)"'],

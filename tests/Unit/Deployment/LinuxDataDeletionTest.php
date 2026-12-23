@@ -188,6 +188,10 @@ final class LinuxDataDeletionTest extends TestCase
         $root = $this->filledRoot('socket');
         $sockets = [];
         foreach (['runtime/' . AppDataRoot::ADMIN_SOCKET, 'runtime/my-own.sock'] as $name) {
+            // The filled root holds a plain file of the name, and a socket is not made over one.
+            if (is_file($root . '/' . $name)) {
+                unlink($root . '/' . $name);
+            }
             $socket = stream_socket_server('unix://' . $root . '/' . $name, $errorCode, $error);
             self::assertNotFalse($socket, $error ?? 'PHP gave no reason.');
             $sockets[] = $socket;

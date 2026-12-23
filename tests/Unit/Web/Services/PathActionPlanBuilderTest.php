@@ -447,10 +447,13 @@ final class PathActionPlanBuilderTest extends TestCase
     /** @return array<string, array{string}> */
     public static function folderSpellings(): array
     {
+        // On Linux and macOS a backslash is part of a name.
         return [
             'forward' => ['/library/Amélie 作品/'],
-            'backward' => ['\\library\\Amélie 作品\\'],
-            'mixed' => ['\\library/Amélie 作品\\'],
+            ...(DIRECTORY_SEPARATOR === '\\' ? [
+                'backward' => ['\\library\\Amélie 作品\\'],
+                'mixed' => ['\\library/Amélie 作品\\'],
+            ] : []),
         ];
     }
 

@@ -22,7 +22,7 @@ final class ExtractionRunLedgerTest extends TestCase
     public function testSeparatorSpellingsOfOnePathAreOneName(): void
     {
         $ledger = new ExtractionRunLedger();
-        self::assertTrue($ledger->claim('/out/Movie.video.mkv', '/tv/A/Movie.mkv'));
-        self::assertFalse($ledger->claim('\\out\\Movie.video.mkv', '/tv/B/Movie.mkv'));
+        self::assertTrue($ledger->claim('D:/out/Movie.video.mkv', '/tv/A/Movie.mkv'));
+        self::assertFalse($ledger->claim('D:\\out\\Movie.video.mkv', '/tv/B/Movie.mkv'));
     }
 }

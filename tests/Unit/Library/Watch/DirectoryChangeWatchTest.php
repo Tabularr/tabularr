@@ -10,6 +10,7 @@ use App\Library\Watch\DirectoryChangeBinding;
 use App\Library\Watch\DirectoryChangeWatch;
 use App\Library\Watch\DirectoryHandleOpener;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Watch\FakeDirectoryChangeBinding;
 use Tests\Support\Watch\FakeDirectoryHandleOpener;
@@ -100,6 +101,7 @@ final class DirectoryChangeWatchTest extends TestCase
      * information gives each entry its kind.
      */
     #[DataProvider('localRows')]
+    #[RequiresOperatingSystemFamily('Windows')]
     public function testALocalRootMapsEachActionToItsInotifyLine(int $action, int $attributes, ?string $expected): void
     {
         $watch = $this->watching([self::LOCAL]);
@@ -123,6 +125,7 @@ final class DirectoryChangeWatchTest extends TestCase
      * plainly.
      */
     #[DataProvider('shareRows')]
+    #[RequiresOperatingSystemFamily('Windows')]
     public function testAShareRootFallsBackToPlainReadsAndMarksEveryKindUnknown(int $action, string $events): void
     {
         $this->binding->armResults[101] = [DirectoryChangeBinding::ERROR_INVALID_FUNCTION];
@@ -133,6 +136,7 @@ final class DirectoryChangeWatchTest extends TestCase
         self::assertSame([[101, true], [101, false], [101, false]], $this->binding->arms, 'The plain read is armed again after it completes.');
     }
 
+    #[RequiresOperatingSystemFamily('Windows')]
     public function testOneBufferWithSeveralEntriesAndAUnicodeNameDecodesInOrder(): void
     {
         $watch = $this->watching([self::LOCAL]);
@@ -162,6 +166,7 @@ final class DirectoryChangeWatchTest extends TestCase
     }
 
     /** A drive root's recycle bin and a NAS snapshot raise no event, as the walk never reads them. */
+    #[RequiresOperatingSystemFamily('Windows')]
     public function testASystemFolderBelowTheRootIsDropped(): void
     {
         $watch = $this->watching([self::LOCAL]);
@@ -176,6 +181,7 @@ final class DirectoryChangeWatchTest extends TestCase
     }
 
     /** The app's own temporary output, its trash, a write probe and Samba's temporary names. */
+    #[RequiresOperatingSystemFamily('Windows')]
     public function testTheAppsOwnPathsAndSambasTemporaryNamesAreDropped(): void
     {
         $watch = $this->watching([self::LOCAL]);

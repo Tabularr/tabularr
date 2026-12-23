@@ -7,7 +7,7 @@ namespace App\Tasks\TrackEdit\TitleFormat;
 /**
  * The pure title-template renderer. It substitutes tokens and then cleans the result. It is
  * kept byte-for-byte in step with `web/assets/js/app/title-template.js`, and the shared
- * parity fixture tests/fixtures/title-format-parity.json runs the same cases through both.
+ * parity fixture tests/Fixtures/title-format-parity.json runs the same cases through both.
  * {@see \App\Tasks\TrackEdit\Compiler\TrackTitleTransformer} reuses {@see clean()}, so the
  * recipe path and the modal share one cleanup.
  *

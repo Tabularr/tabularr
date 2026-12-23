@@ -135,11 +135,11 @@ final class AwayStorageTest extends TestCase
     {
         mkdir($this->base . '/locked/inside', 0777, true);
         file_put_contents($this->base . '/locked/Other.mkv', 'x');
-        $denied = \Tests\Support\Files\WindowsReadDeny::deny($this->base . '/locked', 'RD');
+        $denied = DIRECTORY_SEPARATOR === '\\' ? \Tests\Support\Files\WindowsReadDeny::deny($this->base . '/locked', 'RD') : null;
         if (is_string($denied)) {
-            if (DIRECTORY_SEPARATOR === '\\') {
-                self::markTestSkipped($denied);
-            }
+            self::markTestSkipped($denied);
+        }
+        if ($denied === null) {
             chmod($this->base . '/locked', 0o000);
         }
         try {

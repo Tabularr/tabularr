@@ -223,11 +223,12 @@ final class ServarrFileRenameProcessorTest extends TestCase
      * @param list<TaskRunFile> $files
      * @return \App\Core\Models\Result<array<string, MediaManagerFileRename>>
      */
-    private function plan(array $files, ?MediaManagerRenameAdjustments $adjustments = null, bool $verifyCurrent = false): \App\Core\Models\Result
+    private function plan(array $files, ?MediaManagerRenameAdjustments $adjustments = null, bool $verifyCurrent = false, bool $managerOnWindows = false): \App\Core\Models\Result
     {
         $meta = ServarrTypeMeta::forType('sonarr');
         self::assertNotNull($meta);
-        $context = new ServarrContext($meta, $this->titlePath, 'http://host', 'key', 1, 'Sonarr');
+        $mappings = $managerOnWindows ? [['remote' => 'D:\\TV', 'local' => dirname($this->titlePath)]] : [];
+        $context = new ServarrContext($meta, $this->titlePath, 'http://host', 'key', 1, 'Sonarr', $mappings);
 
         $previews = self::createStub(ServarrRenamePreviewClient::class);
         $previews->method('getPreview')->willReturn($this->preview);
@@ -322,7 +323,7 @@ final class ServarrFileRenameProcessorTest extends TestCase
         ];
 
         foreach ([new MediaManagerRenameAdjustments(), new MediaManagerRenameAdjustments(removeRepeatedYear: true)] as $adjustments) {
-            $plan = $this->plan([$climb, $backslashes, $absolute], $adjustments)->getValue();
+            $plan = $this->plan([$climb, $backslashes, $absolute], $adjustments, managerOnWindows: true)->getValue();
             foreach ([$climb, $backslashes, $absolute] as $file) {
                 $rename = $plan[$file->getRealPath()] ?? null;
                 self::assertNotNull($rename);
@@ -339,7 +340,7 @@ final class ServarrFileRenameProcessorTest extends TestCase
         $file = $this->episode('E01.mkv');
         $this->preview = [self::suggestion(1, 'Season 01\\E01.mkv', 'Season 01\\Show - E01.mkv')];
 
-        $plan = $this->plan([$file])->getValue();
+        $plan = $this->plan([$file], managerOnWindows: true)->getValue();
 
         self::assertSame($this->titlePath . '/Season 01/Show - E01.mkv', ($plan[$file->getRealPath()] ?? null)?->newPath);
     }

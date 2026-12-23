@@ -42,9 +42,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The image installs the version it is handed and has none of its own. The tests name it too, so
+      # rustup does not download the targets that desktop/rust-toolchain.toml lists for other systems.
+      - name: Read the Rust version desktop/rust-toolchain.toml pins
+        run: >-
+          sed -n 's/^channel *= *"\([0-9][0-9.]*\)"$/RUST_TOOLCHAIN=\1/p' desktop/rust-toolchain.toml >>"$GITHUB_ENV"
       - name: Build the image
-        run: docker build --tag window-build - <deploy/linux/desktop-build.Containerfile
+        run: >-
+          docker build --build-arg RUST_TOOLCHAIN="$RUST_TOOLCHAIN" --tag window-build
+          - <deploy/linux/desktop-build.Containerfile
       - name: Cargo tests
         run: >-
-          docker run --rm --volume "$PWD:/src:ro" window-build
+          docker run --rm --env RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN" --volume "$PWD:/src:ro" window-build
           bash -euc 'cp -r /src /build && cd /build/desktop && cargo test --locked'

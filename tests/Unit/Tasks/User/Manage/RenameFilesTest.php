@@ -14,6 +14,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
@@ -2438,8 +2439,10 @@ final class RenameFilesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertTrue($withSidecar->isSuccess(), $withSidecar->getMessage());
 
-        $why = 'The name ' . $long . ' is 256 characters, past the 255 a file name can hold.';
-        foreach ([[$result, $why], [$withSidecar, 'The name ' . str_repeat('b', 252) . '.en.srt is 259 characters, past the 255 a file name can hold.']] as [$skipped, $reason]) {
+        // Linux counts a name in bytes, and these names hold one byte for each character.
+        $unit = HostPlatform::current() === HostPlatform::Linux ? 'bytes' : 'characters';
+        $why = 'The name ' . $long . ' is 256 ' . $unit . ', past the 255 a file name can hold.';
+        foreach ([[$result, $why], [$withSidecar, 'The name ' . str_repeat('b', 252) . '.en.srt is 259 ' . $unit . ', past the 255 a file name can hold.']] as [$skipped, $reason]) {
             self::assertTrue($skipped->isSuccess(), $skipped->getMessage());
             $outcome = $skipped->getValue();
             self::assertInstanceOf(\App\Tasks\Batch\Results\ProcessOutcome::class, $outcome);

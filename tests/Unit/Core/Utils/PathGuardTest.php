@@ -165,10 +165,11 @@ final class PathGuardTest extends TestCase
 
     public function testAPathThatNamesNoFolderIsToldInAnySpelling(): void
     {
-        foreach (['', ' ', '/', '//', ' /', ' //', ' /.', './ ', '.', '/.', '/media/..', "\t/", '\\'] as $path) {
+        // A lone backslash is the root of a drive on Windows and a name on Linux and macOS.
+        foreach (['', ' ', '/', '//', ' /', ' //', ' /.', './ ', '.', '/.', '/media/..', "\t/", ...(DIRECTORY_SEPARATOR === '\\' ? ['\\'] : [])] as $path) {
             self::assertTrue(\App\Core\Utils\PathNormalizer::namesNoFolder($path), $path);
         }
-        foreach (['/media', '/media/ ', 'C:/', 'C:', '//nas/share', '/ /a', '..'] as $path) {
+        foreach (['/media', '/media/ ', 'C:/', 'C:', '//nas/share', '/ /a', '..', ...(DIRECTORY_SEPARATOR === '\\' ? [] : ['\\'])] as $path) {
             self::assertFalse(\App\Core\Utils\PathNormalizer::namesNoFolder($path), $path);
         }
     }

@@ -390,7 +390,8 @@ final class MediaFileRepositoriesCoverageTest extends TestCase
     /** @return array<string, array{string}> */
     public static function pathSeparators(): array
     {
-        return ['forward' => ['/'], 'backward' => ['\\']];
+        // On Linux and macOS a backslash is part of a name, so it separates none there.
+        return ['forward' => ['/'], ...(DIRECTORY_SEPARATOR === '\\' ? ['backward' => ['\\']] : [])];
     }
 
     /** Library collection follows active path ownership even for stale deleted rows. */

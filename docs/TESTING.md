@@ -74,6 +74,16 @@ landing does, and it also runs the tests that need Windows, which are skipped on
   gives the app's runtime. A move of that pin moves the Dockerfile with it.
 - The container runs as the account that owns the checkout, because a test of a refused read passes
   nothing as root.
+- The PHP tests run in four jobs, because a runner has four processors and the whole suite takes one
+  longer than a pull request should wait. `.github/ci/php-tests.php` runs one part, and
+  `Tests\Support\Ci\PhpTestParts` divides the files by the seconds each one took, which
+  `.github/ci/php-test-seconds.json` keeps. A file it does not name counts as a fast one, so a new
+  test needs no entry, and `PhpTestPartsTest` holds that every test file is in exactly one part. When
+  the parts end far apart, run the whole suite in the container with ParaTest's `--log-junit`, and give the log to
+  `php .github/ci/php-tests.php --seconds <log>`, which writes the file again.
+- ParaTest names a failed test only once every test has ended. `FailuresAsTheyHappenExtension` writes
+  each failure to a file when it happens, and `php-tests.php` prints it, so a job that GitHub ends at
+  its limit has named the tests that had failed by then.
 - `.github/ci/check-signoff.sh` wants a `Signed-off-by` line with the address of the commit's author.
 
 ## What a test must prove

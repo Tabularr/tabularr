@@ -7,6 +7,8 @@ namespace Tests\Unit\MediaProcessing\Pipeline\Services;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;
@@ -91,7 +93,8 @@ final class FileInstallerHoldTest extends TestCase
         $result = $installer->installNewVersion($item, $second, 'mkv');
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('A second output for S:\\Windows\\', $result->getMessage());
+        self::assertStringContainsString('A second output for ' . PathNormalizer::forDisplay($this->original) . ' cannot be held', $result->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('*Finished Output* set to *Install*'), $result->getMessage());
         self::assertFileDoesNotExist($firstHeld, 'the refused output is deleted');
         self::assertSame('converted', file_get_contents($this->dir . '/.tmp/first.mkv'));
         self::assertSame('original', file_get_contents($this->original));

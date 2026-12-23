@@ -392,8 +392,8 @@ final class LibraryRepositoryTest extends TestCase
         $repo = $this->createRepository($db);
 
         $result = $repo->syncFromConfig([
-            new Library('lib-a', 'Alpha', '', [new LibraryPath('/media/shared', 'movie', 1, null, false)]),
-            new Library('lib-b', 'Bravo', '', [new LibraryPath('\media\shared\\', 'movie', 1, null, false)]),
+            new Library('lib-a', 'Alpha', '', [new LibraryPath('D:/media/shared', 'movie', 1, null, false)]),
+            new Library('lib-b', 'Bravo', '', [new LibraryPath('D:\media\shared\\', 'movie', 1, null, false)]),
         ]);
 
         self::assertFalse($result->isSuccess());

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Meta;
 
 use App\Core\Process\ProcessEnvironment;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -65,6 +66,32 @@ final class CodeStyleTest extends TestCase
             count(self::lines($stdout)),
             'php-cs-fixer lists too few files, so the source Finder in .php-cs-fixer.dist.php stopped matching the source tree.',
         );
+    }
+
+    /**
+     * PHP's default limit of 128 MB ended `composer cs` on GitHub before it checked one file, so the
+     * config file, which every run and every parallel worker loads, raises the limit itself.
+     */
+    #[DataProvider('memoryLimits')]
+    public function testTheConfigGivesTheFixerItsMemoryWhereverItRuns(string $before, string $after): void
+    {
+        $root = dirname(__DIR__, 3);
+        $code = 'require "vendor/autoload.php"; require "' . self::CONFIG . '"; echo ini_get("memory_limit");';
+        $process = proc_open([PHP_BINARY, '-d', 'memory_limit=' . $before, '-r', $code], [1 => ['pipe', 'w']], $pipes, $root);
+        self::assertIsResource($process);
+        $limit = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+
+        self::assertSame(0, proc_close($process));
+        self::assertSame($after, $limit);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function memoryLimits(): iterable
+    {
+        yield 'the default of PHP' => ['128M', '2G'];
+        yield 'a higher limit stays' => ['4G', '4G'];
+        yield 'no limit stays' => ['-1', '-1'];
     }
 
     public function testEveryFileFollowsPerCodingStyle(): void
