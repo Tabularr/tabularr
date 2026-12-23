@@ -7,6 +7,9 @@ namespace Tests\Integration\Tasks\SubtitleChecks;
 use App\Config\Config;
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\RowCast;
+use App\Library\Files\MediaFileRepository;
+use App\Library\Models\MediaFile;
+use App\Library\Restore\FileRestoreService;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
@@ -109,6 +112,40 @@ final class TabularrsOwnWorkListsNothingTest extends TestCase
         }
 
         self::assertSame([], $this->rows());
+    }
+
+    /**
+     * A restore puts back the version a task had rewritten, which is Tabularr's own work too, so the
+     * subtitle the page holds follows to the version that is live again, with its state, and one the
+     * page never held adds no row.
+     */
+    public function testARestoreTakesTheRowBackToTheRestoredVersion(): void
+    {
+        $expected = [];
+        foreach ([null, 'waiting', 'checked', 'ignored'] as $state) {
+            foreach ([false, true] as $isVideo) {
+                $this->file(true);
+                $version = $this->file($isVideo, sameItem: !$isVideo);
+                $made = $this->file($isVideo, sameItem: true);
+                if ($state !== null) {
+                    $this->hold($version, $isVideo, $state);
+                    $expected[$version] = $state;
+                }
+                $this->appDb()->exec("UPDATE media_files SET deleted_at = '" . self::CAME . "', deleted_reason = 'processed' WHERE id = {$version}");
+                $this->follow($isVideo ? 'Remux' : 'CleanSubtitleFiles', [MediaMutationFact::contentReplaced($version, $made)]);
+                $this->appDb()->exec("UPDATE media_files SET deleted_at = '" . self::CAME . "', deleted_reason = 'superseded' WHERE id = {$made}");
+                $this->appDb()->exec("UPDATE media_files SET deleted_at = NULL, deleted_reason = NULL WHERE id = {$version}");
+                $restored = $this->service(MediaFileRepository::class)->findFileById($version)->getValue();
+                self::assertInstanceOf(MediaFile::class, $restored);
+                // The stored MediaInfo is of the file as it is, so nothing reads the made-up video.
+                touch($restored->filePath, 1);
+                $this->appDb()->exec('UPDATE mediainfo_general_tracks SET source_mtime = 1, source_size = ' . strlen($this->bytesOf($version)) . " WHERE media_file_id = {$version}");
+
+                $this->service(FileRestoreService::class)->finishRestore($restored, $made, queueCompletion: false);
+            }
+        }
+
+        self::assertSame($expected, $this->rows());
     }
 
     /**

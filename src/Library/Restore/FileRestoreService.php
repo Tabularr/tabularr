@@ -43,9 +43,13 @@ use App\Library\Rename\SidecarFiles;
 use App\Library\Scanner\EdgeHashFiller;
 use App\Library\Scanner\EdgeHashReader;
 use App\Library\TitleTags\TitleTagPolicyService;
+use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\History\MediaInfoHistory;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
+use App\MediaProcessing\Subtitles\Inventory\VideoChange;
 
 /**
  * The single authority for undoing a file change the app made, putting a superseded or trashed
@@ -106,6 +110,8 @@ class FileRestoreService
         private readonly WaitingOutputs             $waitingOutputs,
         private readonly LiveFileFinder             $liveFiles,
         private readonly ?SubtitleChecks            $subtitleChecks = null,
+        private readonly ?EmbeddedTrackChecks       $embeddedTrackChecks = null,
+        private readonly ?MediaInfoRepository       $mediaInfo = null,
     ) {}
 
     /**
@@ -880,9 +886,27 @@ class FileRestoreService
     }
 
     /**
+     * Gives the restored version the rows New Subtitles holds of the version it replaced: of the
+     * subtitle file itself, and of the tracks inside a video, which their keys pair with the tracks
+     * of the restored video. Without it a subtitle that waits would leave the page unchecked, because
+     * its row would name a file that is in the trash.
+     */
+    private function takeNewSubtitlesBack(int $supersededId, int $restoredId): void
+    {
+        $this->subtitleChecks?->subtitleRestored($supersededId, $restoredId)->log($this->resultHandler, __METHOD__);
+        $record = $this->mediaInfo?->findRecordByMediaFileId($restoredId)->log($this->resultHandler, __METHOD__);
+        $tracks = $record !== null && $record->isSuccess() ? $record->getValue()->textTracks ?? [] : [];
+        if ($tracks !== []) {
+            $this->embeddedTrackChecks?->videoRewritten($supersededId, $restoredId, VideoChange::KeptTiming, null, $tracks, new EmbeddedTrackFacts())
+                ->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /**
      * The post-restore bookkeeping: snapshots the retired successor's MediaInfo and drops its
      * regenerable data, refreshes mediainfo for the row that is live again, records the durable
-     * history event, checks the subtitles that were checked on it again, and queues the completion that tells Sonarr, Radarr, Lidarr and the media
+     * history event, checks the subtitles that were checked on it again, gives it the rows New
+     * Subtitles holds of its successor, and queues the completion that tells Sonarr, Radarr, Lidarr and the media
      * servers the file is back.
      *
      * Each is best-effort, because the restore has committed and none of them failing is
@@ -910,6 +934,9 @@ class FileRestoreService
             $this->mediainfoService->populateForMediaFileIds([$version->id, ...$sidecarIds]);
         } catch (\Throwable $e) {
             $this->logger->warning('MediaInfo refresh after restore failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+        }
+        if ($supersededId !== null && $supersededId > 0) {
+            $this->takeNewSubtitlesBack($supersededId, $version->id);
         }
 
         // The event's direction mirrors every other lineage edge in the table, where

@@ -16,6 +16,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleSelection;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSettings;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckRepository;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
 
@@ -108,6 +109,34 @@ final class RowsTabularrMadeLeaveThePageTest extends TestCase
         $this->row('a part of another title', 'task', 'video_cut', track: 2);
 
         self::assertSame([$arrived, $first, $second], $this->shown());
+    }
+
+    /** The reason such a track stays by is one 0.2.0-beta stored, and a move of its video keeps it, so the track does not leave the page unchecked. */
+    public function testATrackKeptOnThePageStaysWhenItsVideoIsRenamed(): void
+    {
+        $first = $this->row('the first part', 'embedded', 'video_cut', track: 2, madeByATask: true);
+        $second = $this->row('the second part', 'task', 'video_cut', track: 2);
+        $retimed = $this->row('a task retimed the track after a person checked it', 'task', 'timing_changed', track: 2);
+        $db = $this->appDb();
+        foreach ([$second, $retimed] as $row) {
+            $old = RowCast::int($db->querySingle('SELECT media_file_id FROM media_new_subtitles WHERE id = ' . $row));
+            self::assertTrue($db->exec("UPDATE media_files SET deleted_at = '2026-12-10 10:00:00', deleted_reason = 'renamed' WHERE id = {$old}"));
+            self::assertTrue($db->exec("INSERT INTO media_files (media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+                SELECT media_item_id, library_id, '/tv/renamed {$row}.mkv', 'renamed {$row}.mkv', 'mkv', 10, 1, '2026-12-10 10:00:00' FROM media_files WHERE id = {$old}"));
+            self::assertSame(1, $this->service(SubtitleChecks::class)->tracksFollowed($old, $db->lastInsertRowID())->getValue());
+        }
+
+        self::assertSame([$first, $second, $retimed], $this->shown());
+        self::assertSame(3, $this->waiting());
+    }
+
+    /** A person's script that rewrote an extracted subtitle a person had checked put it back on the list, as a video from outside does. */
+    public function testAnExtractedSubtitleReplacedFromOutsideAfterACheckWaits(): void
+    {
+        $row = $this->row('an extracted subtitle a script rewrote', 'extraction', 'subtitle_replaced');
+
+        self::assertSame([$row], $this->shown());
+        self::assertSame(1, $this->waiting());
     }
 
     /** A script task is a person's own, so the track of a video it made stays. */

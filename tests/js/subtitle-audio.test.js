@@ -98,4 +98,14 @@ describe('the audio track menu of Edit Subtitles', () => {
         expect(subtitleLanguage('embedded:12:order:3')).toBe('');
         expect(subtitleLanguage('embedded:12:order:9')).toBe('');
     });
+
+    it('reads a received file\'s language from its row in the Upload step, which holds the one a person chose there', () => {
+        document.body.innerHTML = `<div id="subtitle-manager">
+            <div class="sm-row sm-row-received" data-received-id="a1"></div>
+            <table><tbody><tr data-step-row="received:a1" data-language="en"></tr><tr data-step-row="received:b2" data-language=""></tr></tbody></table></div>`;
+
+        expect(subtitleLanguage('received:a1')).toBe('en');
+        expect(startingAudio(12, TRACKS, subtitleLanguage('received:a1'), 0)).toBe(1, 'The preview of an English file starts on the English audio.');
+        expect(subtitleLanguage('received:b2')).toBe('');
+    });
 });

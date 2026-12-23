@@ -185,7 +185,7 @@ class MetadataProviderMatchDecisions
             }
         }
         if ($providerId !== null) {
-            $answer = $titles->titles($connection, [['kind' => $sources->kind, 'id' => $providerId, 'locale' => $locale]], $pass)[0] ?? null;
+            $answer = $titles->titles($connection, [['kind' => $sources->kind, 'id' => $providerId, 'locale' => $locale, 'episodeLengths' => true]], $pass)[0] ?? null;
             if ($answer === null || $answer->isFailure()) {
                 $answer?->log($this->resultHandler, __METHOD__);
                 $reason = $answer?->getFailureReason();

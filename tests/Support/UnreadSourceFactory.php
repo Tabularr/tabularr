@@ -18,13 +18,14 @@ final class UnreadSourceFactory extends TestCase
     /**
      * @param array<string, array<array-key, mixed>> $identified mkvmerge's identification by path
      * @param Result<array{streams: list<array<string, mixed>>, title: string}>|null $probed what ffprobe reads
+     * @param Result<never>|null $unread what mkvmerge answers for a path `$identified` does not hold
      */
-    public static function reading(array $identified = [], ?Result $probed = null): UnreadSource
+    public static function reading(array $identified = [], ?Result $probed = null, ?Result $unread = null): UnreadSource
     {
         $mkvMerge = self::createStub(MkvMergeProvider::class);
         $mkvMerge->method('readFresh')->willReturnCallback(static fn(string $path): Result => isset($identified[$path])
             ? Result::successWithArray($identified[$path])
-            : Result::commandFailure('Not read in this test'));
+            : $unread ?? Result::commandFailure('Not read in this test'));
         $ffprobe = self::createStub(FfprobeClient::class);
         $ffprobe->method('container')->willReturn($probed ?? Result::commandFailure('Not probed in this test'));
 

@@ -1013,6 +1013,26 @@ class SubtitleChecks
     }
 
     /**
+     * Reports a version of a file a person restored, which took the place of `$supersededId`. A
+     * restore is Tabularr's own work, so a subtitle the page held as the version before it takes its
+     * row back with its state, and one the page never held stays off it. A version that kept a row of
+     * its own, as the original of a split does, keeps it.
+     *
+     * @return Result<SubtitleArrival>
+     */
+    public function subtitleRestored(int $supersededId, int $restoredId): Result
+    {
+        $own = $this->rowOfFile($restoredId);
+        if ($own->isFailure()) {
+            return $own;
+        }
+
+        return $own->getValue() !== null
+            ? self::arrival(SubtitleArrivalKind::Followed, $own->getValue()->id, 'The page already holds the restored subtitle.')
+            : $this->subtitleRewritten($supersededId, $restoredId, SubtitleRewrite::ByTabularr);
+    }
+
+    /**
      * Reports a subtitle file Tabularr made from others that left with it: a part's subtitle Split
      * Multi-Episode Files cut, the subtitle Join Video Parts joined, or a subtitle written in
      * another format whose original went to the trash. It takes the row of the subtitle it was made

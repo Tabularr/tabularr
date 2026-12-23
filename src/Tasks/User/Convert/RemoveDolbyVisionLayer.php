@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
@@ -191,6 +192,9 @@ class RemoveDolbyVisionLayer extends AbstractBatchProcessor
         $output = $written->getValue();
 
         $checked = $this->checkOutput($output->path, $stream, $videoTracks);
+        if ($checked instanceof Result) {
+            return Result::commandFailure('Could not check the new file')->withCause($checked);
+        }
         if ($checked !== null) {
             return Result::commandFailure("The new file is not what was expected\n" . $checked);
         }
@@ -220,14 +224,16 @@ class RemoveDolbyVisionLayer extends AbstractBatchProcessor
     /**
      * What is wrong with the new file as MediaInfo reads it, or null when no video track has
      * Dolby Vision, and the picture's track has the original's format, transfer, and frame count.
+     * A read a time limit ended says nothing of the file, so its failure is the answer.
      *
      * @param list<MediaInfoVideo> $originalTracks
+     * @return string|Result<never>|null
      */
-    private function checkOutput(string $path, DolbyVisionStream $original, array $originalTracks): ?string
+    private function checkOutput(string $path, DolbyVisionStream $original, array $originalTracks): string|Result|null
     {
         $read = $this->mediainfoService->getMediaInfoForPathInMemory($path)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
-            return 'MediaInfo could not read it';
+            return WorkStops::in($read) === null ? 'MediaInfo could not read it' : $read;
         }
         /** @var list<MediaInfoVideo> $videoTracks */
         $videoTracks = array_values($read->getValue()->videoTracks);

@@ -28,6 +28,7 @@ use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Subtitles\BuildsSubtitleTree;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TitleTagPolicyFixture;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class SubtitleUploadStepPresenterTest extends TestCase
 {
@@ -75,6 +76,18 @@ final class SubtitleUploadStepPresenterTest extends TestCase
         self::assertSame($step['panel']['rows'][0]['targetName'], $step['uploadPlan']['entries'][0]['target_name']);
         self::assertTrue($step['uploadPlan']['entries'][0]['convert_to_srt']);
         self::assertSame('keep_both', $step['uploadPlan']['entries'][0]['on_conflict']);
+    }
+
+    /** The row says the language it is saved with, a person's choice included, which the file's preview starts its audio on. */
+    public function testTheRowSaysTheLanguageThePreviewStartsItsAudioOn(): void
+    {
+        $raw = $this->received('Incoming.1x01.en.srt');
+        $view = $this->presenter()->present(['received' => [[...$raw, 'values' => ['language' => 'fr', 'type' => 'full', 'on_conflict' => 'skip']]]], self::SESSION);
+        self::assertTrue($view->isSuccess(), $view->getMessage());
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/_subtitle-step-upload.php', ['panel' => $view->getValue()['step']['panel'], 'hasRefused' => false]);
+
+        self::assertStringContainsString('data-step-row="received:' . $raw['id'] . '" data-language="fr"', $html);
     }
 
     public function testUnknownLanguageStaysEditableButCannotLaunchUntilChosen(): void

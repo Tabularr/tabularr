@@ -224,6 +224,32 @@ final class MediaServerOwedReadsTest extends TestCase
         yield 'Sonarr, found by a scan' => [false];
     }
 
+    /**
+     * A second rename while the reads of the first are owed starts the wait over for the file's name
+     * now, and the reads of the name it no longer has hold nothing back. Another process, as after a
+     * restart, reads the same wait, and it ends with the last timed read of the second name.
+     */
+    public function testASecondRenameWaitsForTheNewNameAloneAlsoAfterARestart(): void
+    {
+        $this->libraryMarks = ['plex_main' => 'scan-1', 'jf_main' => 'scan-1'];
+        $this->seedTitleChain(10, '/m/Shows/Ten', '/m/Shows/Ten/Old.mkv');
+        $service = $this->service();
+        $service->recordMisses([$this->rename('Old.mkv', 'New.mkv')], [MediaServerService::from('plex')], true);
+        $this->makeEveryRowDue();
+        $service->settle($service->due(), self::READ);
+        $second = $this->rename('New.mkv', 'Newer.mkv');
+        self::assertSame([], $this->updatingOn(), 'No read of the name it has now is owed yet.');
+
+        $service->recordMisses([$second], [MediaServerService::from('plex')], true);
+        foreach (SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS as $read => $seconds) {
+            $service = $this->service();
+            self::assertSame([1], $this->updatingOn(), 'Before read ' . ($read + 1) . ' of the second name.');
+            $this->makeEveryRowDue();
+            $service->settle($service->due(), self::READ);
+        }
+        self::assertSame([], $this->updatingOn());
+    }
+
     /** A file renamed long before a server was added is one the server never listed, so its series is not judged again and no page is told. */
     public function testARenameFromLongAgoTellsNoPage(): void
     {

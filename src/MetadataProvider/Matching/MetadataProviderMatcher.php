@@ -37,6 +37,13 @@ final class MetadataProviderMatcher
     public const int VERSION = 3;
 
     /**
+     * The version for a series, which counts its own changes, so films are not searched again for
+     * one that is about series alone. Version 4 compares a series' files with the usual length of
+     * the candidate's episodes, where version 3 took the length of its last episode.
+     */
+    public const int SERIES_VERSION = 4;
+
+    /**
      * The verdict of each query, keyed as the queries are.
      *
      * @param array<int, MatchQuery> $queries

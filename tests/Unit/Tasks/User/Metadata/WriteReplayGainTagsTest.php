@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Metadata;
 
 use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
+use App\Core\Models\FileStop;
 use App\Core\Models\Result;
 use App\Core\Models\RunStop;
 use App\Core\Models\WorkStops;
@@ -201,6 +202,29 @@ final class WriteReplayGainTagsTest extends TestCase
 
         self::assertSame([RunStop::TimeLimit, []], [WorkStops::in($result), $this->installed]);
         self::assertSame($before, file_get_contents($this->album . '/01.flac'));
+    }
+
+    /**
+     * The time limit per file ends the read of one file for the file in work, whose album holds it, so
+     * the next file of the batch, which has its own time, measures it again rather than read as stopped too.
+     */
+    public function testAReadTheTimeLimitPerFileStoppedIsMeasuredAgainForTheNextFile(): void
+    {
+        $second = $this->readings['02.flac'];
+        unset($this->readings['02.flac']);
+        $this->unmeasured = Result::commandFailure('Not started')->withFailureReason(FileStop::TimeLimit);
+        $task = $this->task();
+
+        $first = $this->process($task, '01.flac', true);
+        self::assertInstanceOf(Result::class, $first);
+        self::assertSame(FileStop::TimeLimit, WorkStops::in($first));
+        $this->readings['02.flac'] = $second;
+        $next = $this->process($task, '02.flac', true);
+
+        self::assertInstanceOf(Result::class, $next);
+        self::assertTrue($next->isSuccess(), $next->getMessage());
+        self::assertSame(['01.flac', '02.flac', '02.flac'], $this->measured, 'only the read that was stopped is measured again');
+        self::assertSame(['02.flac'], $this->installed);
     }
 
     public function testUnderInstallNothingIsHeld(): void
