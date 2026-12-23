@@ -11,7 +11,7 @@ use App\Core\Utils\Cast;
  * new files, and the connections whose other titles wave 1 read in a full sync. Wave 2 reads the
  * held-back albums, so for such a connection the two waves together are one full sync, and wave 2
  * counts for these albums what a full sync counts, such as an album whose artist a person deleted
- * in Lidarr. See docs/MEDIA_MANAGERS.md "Titles a media manager no longer lists".
+ * in Lidarr. See docs/MEDIA_MANAGERS.md "The role and the adapter".
  */
 final readonly class HeldBackAlbums
 {
