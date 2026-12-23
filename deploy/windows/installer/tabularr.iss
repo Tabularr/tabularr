@@ -451,6 +451,9 @@ ConfirmUninstall=Remove %1 and all of its components?%n%nYou can choose what hap
 ; Inno shows this one text whether the data was kept or not, so it says only that the program was
 ; removed. CurUninstallStepChanged says what happened to the data in a message right after it.
 UninstalledAll=%1 was removed.
+; Inno gives a script's message in the uninstaller this title, which is "Uninstall" by default, while its
+; own messages there name the app, so this makes both read the same.
+UninstallAppTitle={#AppName} Uninstall
 
 [Code]
 // The version-ordering helpers the maintenance page below judges a re-run with:

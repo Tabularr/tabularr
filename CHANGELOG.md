@@ -14,6 +14,12 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Convert to MKV says when an MP4 hides its start.** An MP4 can hold seconds at its start
   that a player leaves out, which an MKV would show, so the conversion is refused and the original
   stays. The row said only that the durations differ. It now says how many seconds the file hides.
+- **MediaInfo — On Windows, Media Tools installs MediaInfo 26.12.** It leaves out the bitrates and
+  sizes that FFmpeg copied from another file into an MKV, so such a track shows no size rather than a
+  wrong one, and Rebuild Track Size Metadata still finds the file and writes the right ones. MediaInfo
+  26.12 also names the container of an MP4 or MOV file differently and swaps the width and height of a
+  video recorded upright. Tabularr stores both as it did before, whichever version reads the file, so
+  your filters and file name templates find new files as they find the old ones.
 
 ### Fixed
 
@@ -48,15 +54,6 @@ All notable changes to this project are documented here. The format follows
   saved or started, and to try again in a few minutes, and what you typed stays on the page. The API
   answers the same with status 503 and `Retry-After`. A save still waits, and is then made, when the
   compaction ends within its first 10 seconds.
-- **MediaInfo — On Windows, Media Tools installs MediaInfo 26.12.** It leaves out the bitrates and
-  sizes that FFmpeg copied from another file into an MKV, so such a track shows no size rather than a
-  wrong one, and Rebuild Track Size Metadata still finds the file and writes the right ones. MediaInfo
-  26.12 also names the container of an MP4 or MOV file differently and swaps the width and height of a
-  video recorded upright. Tabularr stores both as it did before, whichever version reads the file, so
-  your filters and file name templates find new files as they find the old ones.
-
-### Fixed
-
 - **Desktop — On Windows, Tabularr's window opens again after an update.** Install Update closed the
   window and never opened it again, so you had to start Tabularr yourself. Each window that was open
   now opens again once the update is done, in front of your other windows and on the page it showed,
@@ -103,6 +100,9 @@ All notable changes to this project are documented here. The format follows
 - **MediaInfo — A file MediaInfo 26.12 cannot open is still read with ffprobe.** That version reports
   such a file as an error, where earlier versions gave an empty answer, so a read outside a library
   scan failed instead of asking ffprobe.
+- **Deploy — Every message of the Windows uninstaller has Tabularr's name.** The last one, which says
+  what happened to your data, had the title Uninstall. Its title is now Tabularr Uninstall, as on the
+  messages before it.
 
 ### Security
 
