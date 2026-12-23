@@ -5,9 +5,16 @@ declare(strict_types=1);
 /**
  * Removes retired task source files after an installation receives their replacements.
  * Runs before application boot and needs neither the autoloader nor the database.
+ *
+ *     php bin/clean-retired-task-files.php [--empty] [<program folder>]
+ *
+ * With `--empty` it leaves each file in its place with nothing in it, so the server finds no task
+ * there and rpm still finds the file it is about to remove.
  */
 
-$appRoot = realpath($argv[1] ?? dirname(__DIR__));
+$arguments = array_slice($argv ?? [], 1);
+$onlyEmpty = in_array('--empty', $arguments, true);
+$appRoot = realpath(array_values(array_diff($arguments, ['--empty']))[0] ?? dirname(__DIR__));
 if ($appRoot === false) {
     fwrite(STDERR, "Task cleanup: Tabularr's program folder does not exist.\n");
     exit(1);
@@ -137,6 +144,13 @@ foreach ($pairs as [$name, $path, $replacementPath]) {
 }
 
 foreach ($retiredFiles as $path) {
+    if ($onlyEmpty) {
+        if (@file_put_contents($path, '') === false) {
+            fwrite(STDERR, "Task cleanup: cannot empty {$path}.\n");
+            exit(1);
+        }
+        continue;
+    }
     if (!@unlink($path)) {
         fwrite(STDERR, "Task cleanup: cannot remove {$path}.\n");
         exit(1);

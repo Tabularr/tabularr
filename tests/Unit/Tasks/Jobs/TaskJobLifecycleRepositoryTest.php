@@ -9,6 +9,7 @@ use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Progress\Stage;
 use App\Core\Progress\StageSnapshot;
@@ -28,6 +29,7 @@ use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -1127,6 +1129,27 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         $this->assertIsArray($row);
         $this->assertSame('canceled', $row['status']);
         $this->assertSame('Canceled by user.', $row['error_message']);
+    }
+
+    /**
+     * A stop and the run itself both record a cancel, and a warning would be a row of the Events page
+     * about nothing. A run that ended otherwise, or that is gone, keeps the warning.
+     */
+    public function testAnEndThatFindsItsOwnAnswerWritesNoWarning(): void
+    {
+        $logger = new SpyLogger();
+        $libraryDb = self::createStub(MainDatabase::class);
+        $libraryDb->method('getDb')->willReturn($this->db);
+        $repo = $this->lifecycleRepositoryOn($libraryDb, $logger);
+        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status) VALUES (73, '" . TaskKeys::of(CleanSubtitleFiles::class) . "', 'canceled')");
+
+        self::assertSucceeded($repo->markFinished(73, 'canceled', null));
+        self::assertSame([], $logger->messagesAt(LogLevel::Warning));
+        self::assertCount(1, array_filter($logger->messagesAt(LogLevel::Debug), static fn(string $line): bool => str_starts_with($line, 'markFinished(job=73')));
+
+        self::assertSucceeded($repo->markFinished(73, 'completed', null));
+        self::assertSucceeded($repo->markFinished(9973, 'canceled', null));
+        self::assertCount(2, $logger->messagesAt(LogLevel::Warning));
     }
 
     public function testMarkFinishedRefusesToOverwriteFailedWithCompleted(): void

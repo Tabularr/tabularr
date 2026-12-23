@@ -4,21 +4,19 @@ declare(strict_types=1);
 
 namespace App\Web\Api\HeldCalls;
 
-use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Background\WorkPause;
 use App\Core\Background\WorkPauseReason;
-use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
-use App\Core\Utils\Json;
 use App\Web\Api\V1\Http\ErrorCode;
 use App\Web\Api\V1\Http\Problem;
 use App\Web\Api\V1\Http\V1Responder;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Routing\HookRoutes;
+use App\Web\Runtime\SaveDuringCompactionGate;
 use App\Web\Security\PublicRouteRegistry;
 
 /**
@@ -32,6 +30,9 @@ use App\Web\Security\PublicRouteRegistry;
  *   {@see WorkPause::waitForCompaction()} says, and is otherwise answered 503 with `Retry-After`,
  *   which its caller, a script that needs the real answer, acts on.
  *
+ * A call can arrive when the package has removed the program's files, so each worker loads what
+ * keeping one takes at its start, see {@see HeldCallClasses}.
+ *
  * Every other request goes on, and so does a read, a search sent as a POST included, because a
  * compaction keeps nobody from reading.
  */
@@ -39,9 +40,6 @@ final readonly class HeldCallGate
 {
     /** The largest body of a call that is kept. A larger one goes on as any call does. */
     private const int BODY_MAX_BYTES = 2 * 1024 * 1024;
-
-    /** What {@see keep()} loads beside this class and what it was given. */
-    private const array NEEDED_TO_KEEP = [V1Responder::class, Problem::class, ErrorCode::class, Json::class, Cast::class, FolderListing::class, SettingsRegistry::class, AppDataRoot::class];
 
     /** @var \Closure(): array{server: array<string, mixed>, post: array<string, mixed>, headers: array<string, mixed>|null, body: string} */
     private \Closure $raw;
@@ -54,9 +52,6 @@ final readonly class HeldCallGate
         ?\Closure $raw = null,
     ) {
         $this->raw = $raw ?? self::ofThisRequest(...);
-        // Loaded with the first request rather than with the first call that is kept, which comes
-        // when a package has replaced some of the files already.
-        array_map(class_exists(...), self::NEEDED_TO_KEEP);
     }
 
     /** The answer to a call that cannot be taken now, or null for a request that goes on. */
@@ -69,7 +64,7 @@ final readonly class HeldCallGate
             && !in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true) && !str_ends_with($request->getPath(), '/search')
             && $this->pause->reason() === WorkPauseReason::DatabaseCompaction
             && !$this->pause->waitForCompaction()) {
-            return self::comeBack($request);
+            return self::comeBack($request, SaveDuringCompactionGate::SENTENCE);
         }
 
         return null;
@@ -81,18 +76,18 @@ final readonly class HeldCallGate
         if (!$this->calls->keep([...$raw, 'query' => $request->getQueryParams()])) {
             $this->logger->warning('A call of another app could not be kept until Tabularr can take it, so it was told to come back.', LogCategory::forClass(self::class));
 
-            return self::comeBack($request);
+            return self::comeBack($request, 'Tabularr can change nothing for the moment.');
         }
         $this->logger->debug('A call of another app waits until Tabularr can take it.', LogCategory::forClass(self::class));
 
         return V1Responder::data($request, ['held' => true, 'message' => 'Tabularr takes this call up in a moment.']);
     }
 
-    private static function comeBack(Request $request): Response
+    private static function comeBack(Request $request, string $why): Response
     {
         return V1Responder::problem($request, new Problem(
             ErrorCode::Unavailable,
-            'Tabularr can change nothing for the moment. Send the request again after the time in Retry-After.',
+            $why . ' Send the request again after the time in Retry-After.',
             retryAfterSeconds: SettingsRegistry::API_COMPACTION_RETRY_AFTER_SECONDS,
         ));
     }

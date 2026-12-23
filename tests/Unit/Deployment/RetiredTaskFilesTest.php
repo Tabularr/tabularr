@@ -234,6 +234,37 @@ final class RetiredTaskFilesTest extends TestCase
         self::assertDirectoryExists($root . '/src/Tasks/User/Subtitles/FixVideoSubtitles.php');
     }
 
+    /**
+     * rpm removes the old package's files after the new package's script has started the server, and
+     * names each file it does not find. An emptied file stays for rpm, and the server finds no task in
+     * it, where a retired task with its class would be loaded or share its key with the one that
+     * replaced it, which stops the start.
+     */
+    public function testAnEmptiedFileStaysAndHoldsNoTask(): void
+    {
+        $root = $this->createTemporaryDirectory('retired-task-emptied');
+        $this->writeTask($root, 'Rename/RenameTba.php', '<?php // the retired task');
+        $this->writeTask($root, 'Rename/RenameTemporaryEpisodeNames.php', 'replacement');
+
+        self::assertSame(0, $this->clean($root, '--empty'));
+        self::assertSame('', file_get_contents($root . '/src/Tasks/User/Rename/RenameTba.php'));
+        self::assertSame('replacement', file_get_contents($root . '/src/Tasks/User/Rename/RenameTemporaryEpisodeNames.php'));
+
+        self::assertSame(0, $this->clean($root));
+        self::assertFileDoesNotExist($root . '/src/Tasks/User/Rename/RenameTba.php');
+    }
+
+    /** The .rpm empties the files before it starts the server and deletes them once rpm has removed its own. */
+    public function testTheRpmDeletesRetiredTaskFilesOnlyAfterRpmRemovedItsOwn(): void
+    {
+        $spec = (string) preg_replace('/^\s*#.*\n/m', '', (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/rpm/tabularr.spec'));
+        $scriptlet = static fn(string $name): string => preg_match('/^%' . $name . '\n(.*?)(?=^%\w)/ms', $spec, $found) === 1 ? $found[1] : '';
+
+        self::assertStringContainsString('clean-retired-task-files.php" --empty;', $scriptlet('post'));
+        self::assertSame(1, substr_count($scriptlet('post'), 'clean-retired-task-files.php'));
+        self::assertStringContainsString('clean-retired-task-files.php" || true', $scriptlet('posttrans'));
+    }
+
     public function testInstallersCleanTaskSourcesBeforeProvisioning(): void
     {
         foreach (['deploy/debian/postinst', 'deploy/rpm/tabularr.spec', 'deploy/arch/tabularr.install', 'deploy/windows/installer/post-install.ps1'] as $path) {
@@ -263,10 +294,10 @@ final class RetiredTaskFilesTest extends TestCase
     }
 
     /** Runs cleanup without loading the application or opening a database. */
-    private function clean(string $root): int
+    private function clean(string $root, string ...$options): int
     {
         $process = proc_open(
-            [PHP_BINARY, dirname(__DIR__, 3) . '/bin/clean-retired-task-files.php', $root],
+            [PHP_BINARY, dirname(__DIR__, 3) . '/bin/clean-retired-task-files.php', ...array_values($options), $root],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
         );

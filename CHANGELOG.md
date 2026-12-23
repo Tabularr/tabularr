@@ -6,8 +6,43 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Deploy — A stop or an update with a page open keeps Tabularr closed about 5 seconds less.** The
+  live connection of an open page never ends by itself, so each stop waited 5 seconds for it and then
+  wrote errors with long stack traces into the service's log, although nothing was wrong. The server
+  now ends those connections itself, and the page connects again on its own. On a test computer a stop
+  with a page open went from 5.2 to 0.4 seconds. A video or a download that is being sent still gets
+  its 5 seconds.
+- **Settings — A change you save while Tabularr compacts its database is answered at once.** While
+  Optimize Databases compacted a large database, a save waited 30 seconds and then failed without
+  naming the reason. Now Tabularr says that it is compacting its database, that nothing was
+  saved or started, and to try again in a few minutes, and what you typed stays on the page. The API
+  answers the same with status 503 and `Retry-After`. A save still waits, and is then made, when the
+  compaction ends within its first 10 seconds.
+
 ### Fixed
 
+- **Deploy — An update of a Linux package whose last step fails starts the new version all the same.**
+  The old server ran on with its program replaced, so its pages opened and every task failed or stayed
+  at starting. The `.deb`, the `.rpm`, and the Arch package now restart the service then too. When the
+  service cannot start, or the system allows no restart, the package manager's output says why and
+  gives the command that puts it right.
+- **Deploy — A webhook that arrives while pacman replaces Tabularr's files is no longer lost.** For
+  about two seconds of an update on Arch Linux the web server answered 404 to every request, and
+  Sonarr, Radarr, Lidarr, and Bazarr send a webhook once. Tabularr now keeps such a webhook and takes
+  it up when the new version has started. It helps updates from this version on.
+- **Deploy — No task starts while `brew upgrade` replaces Tabularr.** A task that started in the moment
+  between the new version's install and the restart was stopped or failed, because Homebrew deletes
+  the old version's files. It now waits and starts on the new version.
+- **Deploy — The install report says which computers a firewall rule turns away.** A ufw rule that
+  denies one network made the report say that other computers cannot reach Tabularr, even while a
+  computer on a VPN had it open. The report now names the network, says that computers of other
+  networks may reach Tabularr, and does the same for firewalld.
+- **Deploy — `dnf` no longer says "remove failed" for files of retired tasks.** An update of the `.rpm`
+  deleted them before `dnf` came to do so. Nothing was wrong, and the lines are gone.
+- **Tasks — Stopping Tabularr while a task runs no longer writes a warning about a canceled task.** The
+  stop and the task both recorded the cancel, and the second one was a row on the Events page.
 - **Performance — The first jump far down the Folder view after a scan is quick again.** In a large
   library, the first jump to the end of the *Folder* view after a scan or any other change walked
   every folder before it showed a row. It now shows the rows from the folder counts the scan kept,

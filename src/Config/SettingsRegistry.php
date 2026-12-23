@@ -3035,9 +3035,9 @@ final class SettingsRegistry
 
     /**
      * How long a stopping server waits for open connections after its PHP requests finish,
-     * rendered as the Caddyfile's `grace_period`. A Mercure subscription never ends on its
-     * own, so without it every stop with a browser tab open waits for the supervisor's
-     * SIGKILL. It stays below `deploy/run-app.ps1`'s graceful stop window of 10 s, and that
+     * rendered as the Caddyfile's `grace_period`. A download or a video that is being sent uses
+     * it. The live connections of open pages end sooner, see
+     * {@see LIVE_UPDATES_DRAIN_MILLISECONDS}. It stays below `deploy/run-app.ps1`'s graceful stop window of 10 s, and that
      * stays below `deploy/run-app.sh`'s 30 s.
      */
     public const int SERVER_SHUTDOWN_GRACE_SECONDS = 5;
@@ -3045,10 +3045,18 @@ final class SettingsRegistry
     /**
      * {@see SERVER_SHUTDOWN_GRACE_SECONDS} in a container. Docker Desktop sends SIGKILL about three
      * seconds after `docker stop` asks a container to stop, measured on Docker Desktop 4.101, and a
-     * browser tab's live updates kept the server waiting for the whole grace, so the container ended
-     * with exit code 137 before `deploy/run-app.sh` finished its stop.
+     * connection that lasts the whole grace, such as a video's, would end the container with exit
+     * code 137 before `deploy/run-app.sh` finished its stop.
      */
     public const int SERVER_SHUTDOWN_GRACE_SECONDS_IN_CONTAINER = 1;
+
+    /**
+     * Within how many milliseconds a stopping server ends the live connections of open pages,
+     * rendered as the Mercure hub's `drain_timeout`. Such a connection never ends on its own, so
+     * without it a stop with a page open waits for the whole {@see SERVER_SHUTDOWN_GRACE_SECONDS}
+     * and logs an error for each connection it then cuts. The page connects again by itself.
+     */
+    public const int LIVE_UPDATES_DRAIN_MILLISECONDS = 200;
 
     /**
      * How long {@see \App\Core\Diagnostics\AppMemoryProbe} reuses one memory reading of the
