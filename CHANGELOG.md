@@ -20,14 +20,6 @@ All notable changes to this project are documented here. The format follows
 - **MediaInfo — A file MediaInfo 26.12 cannot open is still read with ffprobe.** That version reports
   such a file as an error, where earlier versions gave an empty answer, so a read outside a library
   scan failed instead of asking ffprobe.
-
-### Security
-
-- **Desktop — The Tabularr window uses Tauri 2.13.** On Linux it leaves behind an old version of the
-  GLib library's bindings with a known memory fault in a part the window never used, and two libraries
-  that nobody maintains any more.
-### Fixed
-
 - **Performance — The first jump far down the Folder view after a scan is quick again.** In a large
   library, the first jump to the end of the *Folder* view after a scan or any other change walked
   every folder before it showed a row. It now shows the rows from the folder counts the scan kept,
@@ -42,6 +34,12 @@ All notable changes to this project are documented here. The format follows
 - **Library — Names with a backslash work in two more places on Linux and a Mac.** A task limited by
   title tags found no file in a folder such as `AC\DC`, and a cue sheet that names `AC\DC.flac`
   matched no file.
+
+### Security
+
+- **Desktop — The Tabularr window uses Tauri 2.13.** On Linux it leaves behind an old version of the
+  GLib library's bindings with a known memory fault in a part the window never used, and two libraries
+  that nobody maintains any more.
 
 ## [0.3.0-beta] - 2026-12-23
 
