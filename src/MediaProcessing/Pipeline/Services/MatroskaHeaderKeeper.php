@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Process\InPlaceEdit;
 use App\Core\Process\StopHold;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
@@ -29,6 +30,10 @@ use Closure;
  * change are read before it starts, which {@see MatroskaLayout} finds, and they are put back when it
  * fails. The clusters, which hold the picture and sound and are nearly the whole file, are never
  * written by it.
+ *
+ * They are put back only into the file they were read from. Sonarr or a person can replace a file, or go on
+ * writing it, while mkvpropedit runs, and the header of the old file would then damage the new one. So
+ * the file is known by some of its picture and sound, which no edit of the header changes.
  *
  * An edit is never refused here. A file whose header does not read is edited too, and when that
  * edit fails and changed the file, the failure says that nothing could be put back. A computer that
@@ -63,37 +68,60 @@ class MatroskaHeaderKeeper
         return StopHold::during(function () use ($path, $edit): Result {
             $before = FreshFileStat::of($path);
             $kept = $this->keep($path);
-            $edited = $edit();
-            if ($edited->isSuccess() && !self::lostTracks($path, $kept)) {
-                return $edited;
-            }
-            $failure = $edited->isSuccess()
-                ? Result::commandFailure('mkvpropedit left the file without some of its tracks')->withCategory(LogCategory::forClass(self::class))
-                : $edited;
-            // A file that never opened was not edited, and one with its old size and date was not changed.
-            $untouched = $before === null || FreshFileStat::matches($path, $before['size'], $before['mtime']);
-            $putBack = $kept === null ? null : $this->putBack($path, $kept);
-            if ($putBack !== null && $putBack->isFailure()) {
-                return self::loss($failure, 'The edit failed and left this file damaged, because what it held before could not be put back: ' . LogText::path($path) . "\n" . $putBack->getMessage());
-            }
-            if ($untouched) {
-                return $failure;
-            }
-            if ($kept === null || !$kept->layout->whole) {
-                return self::loss($failure, 'The edit failed, and this file may be damaged, because Tabularr could not read all of its header before the edit: ' . LogText::path($path));
-            }
+            // Reading a large header over a slow share takes time, and a stop that came meanwhile is followed
+            // before the file is touched.
+            return StopHold::stopAsked()
+                ? Result::commandFailure('The run was stopped before the edit')->withCategory(LogCategory::forClass(self::class))
+                : InPlaceEdit::during(fn(): Result => $this->guarded($path, $edit, $before, $kept));
+        });
+    }
 
-            $this->logger->info('The edit of ' . LogText::path($path) . ' failed, and the file was put back as it was before it.', LogCategory::forClass(self::class));
-
-            $after = $putBack?->getValue() ?? 0;
-
-            // It comes before what the tool said, whose last words are that the file has been modified.
-            return Result::commandFailure('The edit failed, and the file was put back as it was before it' . ($after === 0
-                ? '.'
-                : ', except for ' . CountFormatter::withNoun($after, 'byte', 'bytes') . ' that the edit added at its end and that could not be cut off.'), $failure->getLogLevel())
+    /**
+     * @param Closure(): Result<null> $edit
+     * @param array{size: int, mtime: int}|null $before
+     * @return Result<null>
+     */
+    private function guarded(string $path, Closure $edit, ?array $before, ?KeptMatroskaHeader $kept): Result
+    {
+        $edited = $edit();
+        if ($edited->isSuccess() && !self::lostTracks($path, $kept)) {
+            return $edited;
+        }
+        $failure = $edited->isSuccess()
+            ? Result::commandFailure('mkvpropedit left the file without some of its tracks')->withCategory(LogCategory::forClass(self::class))
+            : $edited;
+        if ($kept !== null && !self::isStillTheFile($path, $kept)) {
+            // Written into another file, the header of this one would damage it.
+            return Result::commandFailure('The edit failed, and another program replaced, moved, or changed the file meanwhile, so Tabularr put nothing back into it.', $failure->getLogLevel())
                 ->withCause($failure)
                 ->withCategory(LogCategory::forClass(self::class));
-        });
+        }
+        // A file that never opened was not edited, and one with its old size and date was not changed.
+        $untouched = $before === null || FreshFileStat::matches($path, $before['size'], $before['mtime']);
+        $isWritten = $kept !== null && self::isStillWritten($path, $kept);
+        $putBack = $kept === null ? null : $this->putBack($path, $kept, !$isWritten);
+        if ($putBack !== null && $putBack->isFailure()) {
+            return self::loss($failure, 'The edit failed and left this file damaged, because what it held before could not be put back: ' . LogText::path($path) . "\n" . $putBack->getMessage());
+        }
+        if ($untouched) {
+            return $failure;
+        }
+        if ($kept === null || !$kept->layout->whole) {
+            return self::loss($failure, 'The edit failed, and this file may be damaged, because Tabularr could not read all of its header before the edit: ' . LogText::path($path));
+        }
+
+        $this->logger->info('The edit of ' . LogText::path($path) . ' failed, and the file was put back as it was before it.', LogCategory::forClass(self::class));
+
+        $after = $putBack?->getValue() ?? 0;
+
+        // It comes before what the tool said, whose last words are that the file has been modified.
+        return Result::commandFailure('The edit failed, and the file was put back as it was before it' . match (true) {
+            $after === 0 => '.',
+            $isWritten   => ', while another program went on writing at its end.',
+            default      => ', except for ' . CountFormatter::withNoun($after, 'byte', 'bytes') . ' that the edit added at its end and that could not be cut off.',
+        }, $failure->getLogLevel())
+            ->withCause($failure)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -133,10 +161,18 @@ class MatroskaHeaderKeeper
         if ($handle === false) {
             return null;
         }
-        $kept = new KeptMatroskaHeader($layout, $stat['mtime']);
+        $content = self::contentAt($handle, $layout);
+        // Without a cluster there is nothing to know the file by, and one that changed since its layout
+        // was read is written by another program now.
+        if ($content === null || $content === [] || (fstat($handle)['size'] ?? -1) !== $layout->fileBytes) {
+            fclose($handle);
+
+            return null;
+        }
+        $kept = new KeptMatroskaHeader($layout, $stat['mtime'], $content);
         $whole = true;
         foreach ($layout->spans as $span) {
-            for ($at = $span['start']; $whole && $at < $span['end']; $at += KeptMatroskaHeader::CHUNK_BYTES) {
+            for ($at = $span['start']; $whole && !StopHold::stopAsked() && $at < $span['end']; $at += KeptMatroskaHeader::CHUNK_BYTES) {
                 $length = min(KeptMatroskaHeader::CHUNK_BYTES, $span['end'] - $at);
                 $bytes = fseek($handle, $at) === 0 ? @stream_get_contents($handle, $length) : false;
                 $whole = $bytes !== false && strlen($bytes) === $length && $kept->add($at, $bytes);
@@ -150,12 +186,66 @@ class MatroskaHeaderKeeper
         return $whole ? $kept : null;
     }
 
-    /** @return Result<int> How many bytes the edit added at the end stay there. */
-    private function putBack(string $path, KeptMatroskaHeader $kept): Result
+    /**
+     * What the open file holds at the places by which it is known, or null when they do not read.
+     *
+     * @param resource $handle
+     * @return array<int, string>|null
+     */
+    private static function contentAt($handle, MatroskaLayout $layout): ?array
+    {
+        $content = [];
+        foreach ($layout->contentPlaces() as ['offset' => $offset, 'length' => $length]) {
+            $bytes = fseek($handle, $offset) === 0 ? @stream_get_contents($handle, $length) : false;
+            if ($bytes === false || strlen($bytes) !== $length) {
+                return null;
+            }
+            $content[$offset] = $bytes;
+        }
+
+        return $content;
+    }
+
+    /**
+     * Whether the file at `$path` is still the one that was read before the edit. mkvpropedit never
+     * changes the picture and sound, so other bytes there are those of a file another program put in its
+     * place or wrote over it.
+     */
+    private static function isStillTheFile(string $path, KeptMatroskaHeader $kept): bool
+    {
+        $handle = @fopen(WindowsLongPath::forPhp($path), 'rb');
+        if ($handle === false) {
+            return false;
+        }
+        $content = self::contentAt($handle, $kept->layout);
+        fclose($handle);
+
+        return $content === $kept->content;
+    }
+
+    /** Whether another program added picture and sound at the end of the file since it was read. */
+    private static function isStillWritten(string $path, KeptMatroskaHeader $kept): bool
+    {
+        $handle = $kept->layout->mayGrow ? @fopen(WindowsLongPath::forPhp($path), 'rb') : false;
+        if ($handle === false) {
+            return false;
+        }
+        $grew = (fstat($handle)['size'] ?? 0) > $kept->layout->fileBytes;
+        $isWritten = $grew && !MatroskaLayout::isAddedByAnEdit($handle, $kept->layout->fileBytes);
+        fclose($handle);
+
+        return $isWritten;
+    }
+
+    /**
+     * @param bool $cut Whether what stands after the file's earlier end is the edit's, which is cut off.
+     * @return Result<int> How many bytes stay there.
+     */
+    private function putBack(string $path, KeptMatroskaHeader $kept, bool $cut): Result
     {
         $attempt = 1;
         do {
-            $result = $this->fileTransfer->putBackPieces($path, $kept->pieces(...), $kept->layout->fileBytes, $kept->modifiedAt);
+            $result = $this->fileTransfer->putBackPieces($path, $kept->pieces(...), $kept->layout->fileBytes, $kept->modifiedAt, $cut);
             if ($result->isSuccess()) {
                 return $result;
             }

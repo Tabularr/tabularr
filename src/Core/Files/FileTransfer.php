@@ -1270,13 +1270,15 @@ class FileTransfer
      * @param \Closure(): iterable<int, array{int, string|null}> $pieces Each piece in file order, as its
      *        place and its bytes, null for one that is lost.
      * @param int<0, max> $size
+     * @param bool $cut Whether what stands after `$size` is cut off. It is not where another program
+     *        still writes the file, whose bytes would be lost.
      * @return Result<int>
      */
-    public function putBackPieces(string $path, \Closure $pieces, int $size, int $modifiedAt): Result
+    public function putBackPieces(string $path, \Closure $pieces, int $size, int $modifiedAt, bool $cut = true): Result
     {
         $after = self::bytesAfterPieces($path, $pieces, $size);
-        if ($after !== 0) {
-            $failure = $this->writePieces($path, $pieces, $size);
+        if ($after === null || ($cut && $after !== 0)) {
+            $failure = $this->writePieces($path, $pieces, $cut ? $size : null);
             $after = self::bytesAfterPieces($path, $pieces, $size);
             if ($after === null) {
                 return self::notWritten($path, $failure ?? 'it does not read back as it was');
@@ -1291,9 +1293,9 @@ class FileTransfer
      * Writes each piece the file does not hold in its place, and says why one could not be written.
      *
      * @param \Closure(): iterable<int, array{int, string|null}> $pieces
-     * @param int<0, max> $size
+     * @param int<0, max>|null $size The size a longer file is cut to first, or null to cut nothing off.
      */
-    private function writePieces(string $path, \Closure $pieces, int $size): ?string
+    private function writePieces(string $path, \Closure $pieces, ?int $size): ?string
     {
         error_clear_last();
         $handle = @fopen(WindowsLongPath::forPhp($path), 'r+b');
@@ -1301,7 +1303,7 @@ class FileTransfer
             return $this->lastErrorReason();
         }
         $failure = null;
-        if ((fstat($handle)['size'] ?? 0) > $size) {
+        if ($size !== null && (fstat($handle)['size'] ?? 0) > $size) {
             @ftruncate($handle, $size);
         }
         foreach ($pieces() as [$offset, $bytes]) {

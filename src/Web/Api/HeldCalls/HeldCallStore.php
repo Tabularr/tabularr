@@ -27,11 +27,26 @@ final readonly class HeldCallStore
     /** How often a call is tried before it is given up. */
     public const int TRIES = 3;
 
-    /** @param ?string $folder The folder, `runtime/held-calls` by default. */
+    /** The file that holds a little of the disk for calls that arrive while the disk is full. */
+    public const string ROOM = AppDataRoot::HELD_CALLS_ROOM;
+
+    /** Room for about 500 calls, which take a block of the disk each. */
+    private const int ROOM_BYTES = 2 * 1024 * 1024;
+
+    /** @var \Closure(string, string): (int|false) */
+    private \Closure $put;
+
+    /**
+     * @param ?string $folder The folder, `runtime/held-calls` by default.
+     * @param null|\Closure(string, string): (int|false) $put writes a file, and a test replaces it
+     */
     public function __construct(
         private ?string $folder = null,
         private PrivateDataFile $private = new PrivateDataFile(),
-    ) {}
+        ?\Closure $put = null,
+    ) {
+        $this->put = $put ?? static fn(string $path, string $bytes): int|false => @file_put_contents($path, $bytes);
+    }
 
     /**
      * Keeps a call and says whether it did. It keeps none past
@@ -56,11 +71,35 @@ final readonly class HeldCallStore
         if (count($waiting) >= SettingsRegistry::HELD_CALLS_MAX || $bytes + strlen($text) > SettingsRegistry::HELD_CALLS_MAX_BYTES) {
             return false;
         }
+        // A compaction that fills the disk is over within seconds, and the calls of those seconds are not
+        // sent again, so they take the room that was kept for them.
+        return $this->write($folder, $text) || (@unlink($folder . '/' . self::ROOM) && $this->write($folder, $text));
+    }
+
+    /**
+     * Keeps {@see ROOM_BYTES} of the disk for calls that arrive while it is full, which is best effort.
+     * {@see HeldCallsDuty} asks for it at every pass, so room that was taken is kept again once there is some.
+     */
+    public function keepRoom(): void
+    {
+        $room = $this->folder() . '/' . self::ROOM;
+        if (is_file($room) || (!is_dir($this->folder()) && !@mkdir($this->folder(), 0700, true) && !is_dir($this->folder()))) {
+            return;
+        }
+        // Random bytes, because a file system that compresses keeps no room for zeros.
+        if (($this->put)($room, random_bytes(self::ROOM_BYTES)) !== self::ROOM_BYTES) {
+            @unlink($room);
+        }
+    }
+
+    /** @phpstan-impure */
+    private function write(string $folder, string $text): bool
+    {
         // Written under a name the reader passes by and then renamed, so a half-written call is never read.
         $name = sprintf('%020d-%s', (int) (microtime(true) * 1_000_000), bin2hex(random_bytes(6)));
         $partial = $folder . '/' . $name . '.part';
         $this->private->createEmpty($partial);
-        if (@file_put_contents($partial, $text) === strlen($text) && @rename($partial, $folder . '/' . $name . '.0.json')) {
+        if (($this->put)($partial, $text) === strlen($text) && @rename($partial, $folder . '/' . $name . '.0.json')) {
             return true;
         }
         @unlink($partial);

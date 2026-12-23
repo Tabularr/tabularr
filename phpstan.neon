@@ -1239,6 +1239,7 @@ services:
                 - App\Core\Background\RunnerLaunchRecord
                 - App\Core\Background\RunnerStartupWait
                 - App\Core\Database\DatabaseCompaction
+                - App\Core\Process\InPlaceEdit
                 - App\Web\Api\HeldCalls\HeldCallStore
                 - App\Core\Database\Migration\MigrationLock
                 - App\Core\Database\Migration\MigrationRunnerLauncher

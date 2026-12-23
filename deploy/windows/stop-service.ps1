@@ -119,6 +119,29 @@ function Read-RefusedStart([string] $dataRoot) {
 # How long the stop waits for the task workers it asked to end.
 $workerStopSeconds = 5
 
+# How long it waits instead while a run writes into a person's own file where it stands, because a
+# worker ended while it puts such a file back leaves the file damaged.
+$inPlaceEditSeconds = 60
+
+# Whether a run edits a file where it stands now, which it says with a lock on this file. See
+# App\Core\Process\InPlaceEdit.
+function Test-InPlaceEdit([string] $dataRoot) {
+    try {
+        $stream = [System.IO.File]::Open((Join-Path $dataRoot 'runtime\in-place-edit.lock'), [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]'ReadWrite, Delete')
+    } catch {
+        return $false
+    }
+    try {
+        $stream.Lock(0, 1)
+        $stream.Unlock(0, 1)
+        return $false
+    } catch {
+        return $true
+    } finally {
+        $stream.Dispose()
+    }
+}
+
 # Asks each task worker of this install to write the results its run holds and end, and waits up
 # to $workerStopSeconds for them. A worker ended at once loses the results of the files it
 # finished in the last second or so, which it writes in groups. The Ctrl+Break goes through
@@ -166,7 +189,9 @@ function Request-TaskWorkerStops([string] $dataRoot) {
     $waited = [System.Diagnostics.Stopwatch]::StartNew()
     foreach ($process in $asked) {
         $left = [Math]::Max(0, [int] ($workerStopSeconds * 1000 - $waited.ElapsedMilliseconds))
-        $null = $process.WaitForExit($left)
+        while (-not $process.WaitForExit($left) -and $waited.Elapsed.TotalSeconds -lt $inPlaceEditSeconds -and (Test-InPlaceEdit $dataRoot)) {
+            $left = 1000
+        }
         $process.Dispose()
     }
 }

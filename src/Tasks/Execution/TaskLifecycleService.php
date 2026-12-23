@@ -12,6 +12,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
+use App\Core\Process\InPlaceEdit;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
 use App\Core\Process\SessionMembers;
@@ -1232,9 +1233,8 @@ class TaskLifecycleService
     }
 
     /**
-     * Sends the worker `$pid` {@see RunStopSignal} and waits up to
-     * {@see SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS} for it to end, and says
-     * whether it ended. A worker that is busy in a system call takes the signal at once, and one
+     * Sends the worker `$pid` {@see RunStopSignal}, waits for it to end as {@see endsInTime()} does, and
+     * says whether it ended. A worker that is busy in a system call takes the signal at once, and one
      * that has nothing to write ends at once too.
      */
     private function askedToStop(int $pid): bool
@@ -1243,22 +1243,40 @@ class TaskLifecycleService
         if ($signal === null || !@posix_kill($pid, $signal)) {
             return false;
         }
-        $waited = 0;
-        while ($waited < SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS) {
-            usleep(SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS);
-            $waited += SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS;
-            if (!ProcessUtils::isAlive($pid)) {
-                return true;
-            }
-        }
 
-        return false;
+        return self::endsInTime(static fn(): bool => !ProcessUtils::isAlive($pid));
     }
 
     /**
-     * Sends the worker a Ctrl+Break through {@see WindowsConsoleStop::ask()}, waits up to
-     * {@see SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS} for it to end, as
-     * {@see askedToStop()} does on Linux, and says whether it ended. The worker's processes are
+     * Waits up to {@see SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS} for a worker to end, and
+     * says whether it ended. While a run writes into a person's own file where it stands, the worker may
+     * be putting that file back, so it gets up to
+     * {@see SettingsRegistry::TASK_TERMINATE_IN_PLACE_EDIT_GRACE_MICROS} for that, and the usual time
+     * again afterwards to write its results.
+     *
+     * @param \Closure(): bool $hasEnded
+     */
+    private static function endsInTime(\Closure $hasEnded): bool
+    {
+        $until = SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS;
+        $started = hrtime(true);
+        while (!$hasEnded()) {
+            $waited = intdiv(hrtime(true) - $started, 1000);
+            if ($waited >= $until) {
+                if ($waited >= SettingsRegistry::TASK_TERMINATE_IN_PLACE_EDIT_GRACE_MICROS || !InPlaceEdit::isUnderWay()) {
+                    return false;
+                }
+                $until = $waited + SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS;
+            }
+            usleep(SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS);
+        }
+
+        return true;
+    }
+
+    /**
+     * Sends the worker a Ctrl+Break through {@see WindowsConsoleStop::ask()}, waits for it
+     * to end as {@see endsInTime()} does, and says whether it ended. The worker's processes are
      * listed before it is asked, and those still running once it ended are ended after it, because
      * a tool that took the Ctrl+Break and went on would run on with no worker to read it.
      */
@@ -1268,13 +1286,8 @@ class TaskLifecycleService
         if ($tree === null || !WindowsConsoleStop::ask($worker->pid)) {
             return false;
         }
-        $waited = 0;
-        while ($worker->presence() !== ProcessPresence::Gone) {
-            if ($waited >= SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS) {
-                return false;
-            }
-            usleep(SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS);
-            $waited += SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS;
+        if (!self::endsInTime(static fn(): bool => $worker->presence() === ProcessPresence::Gone)) {
+            return false;
         }
         WindowsProcessTree::terminateListed($tree);
 
@@ -1282,9 +1295,8 @@ class TaskLifecycleService
     }
 
     /**
-     * Waits up to {@see SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS}, as
-     * {@see askedToStopOnWindows()} does, for a run a person started in a console to end itself
-     * after it reads the cancel, and says whether it ended. The run's processes are listed before
+     * Waits, as {@see endsInTime()} does, for a run a person started in a console to end itself after
+     * it reads the cancel, and says whether it ended. The run's processes are listed before
      * the wait, and those still running once it ended are ended after it.
      */
     private function endedItselfOnWindows(ProcessIdentity $worker): bool
@@ -1293,13 +1305,8 @@ class TaskLifecycleService
         if ($tree === null) {
             return false;
         }
-        $waited = 0;
-        while ($worker->presence() !== ProcessPresence::Gone) {
-            if ($waited >= SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS) {
-                return false;
-            }
-            usleep(SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS);
-            $waited += SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS;
+        if (!self::endsInTime(static fn(): bool => $worker->presence() === ProcessPresence::Gone)) {
+            return false;
         }
         WindowsProcessTree::terminateListed($tree);
 

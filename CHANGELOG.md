@@ -82,7 +82,8 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — An edit of an MKV that fails leaves the file as it was.** Edit Tracks and the other tasks
   that change the titles, languages, flags, or track statistics of an MKV write into the file itself.
   When a full disk, a time limit, or a Cancel ended such an edit partway, the file could be left with
-  no track. Tabularr now keeps the bytes the edit can change and puts them back. Where it cannot, the
+  no track. Tabularr now keeps the bytes the edit can change and puts them back, but never into a file
+  that Sonarr or another program put in its place meanwhile. Where it cannot, the
   file's row says so and names the file.
 - **Tasks — A subtitle track that arrived with a video reaches New Subtitles after a task made a new
   file of the video.** With *List Embedded Subtitles* on, the tracks of a video that waited for its
@@ -295,6 +296,10 @@ All notable changes to this project are documented here. The format follows
   "database is locked". They now wait, and Tabularr takes a webhook from Sonarr, Radarr, Lidarr, or
   Bazarr up when the task ends. A script that changes something through the API is told when to come
   back, and a task you start on a page in a long compaction says at once why it cannot start.
+- **Tasks — An Optimize Databases that runs out of disk space gives back all it took.** On a disk with
+  less free space than the database needs, the task failed and left the disk full, so Tabularr could
+  record no webhook and write no log line until you made room. It still fails there, and
+  Tabularr goes on working. Webhooks that arrive while the disk is full are kept as well.
 - **Connections — A file no library scan has added yet is no longer blamed on the path mappings.**
   When Get Recent Changes read a title moments after its import, a warning said that a wrong path
   mapping is the usual cause. Tabularr now looks for the file on the disk first and warns only when

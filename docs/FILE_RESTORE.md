@@ -373,9 +373,21 @@ between the two leaves an MKV with no track. `MkvPropEditProcessor` therefore ru
 inside `MatroskaHeaderKeeper::edit()`. It asks `MatroskaLayout` which bytes the edit can change,
 which is everything outside the clusters that hold the picture and the sound, reads them into a
 `KeptMatroskaHeader`, and puts them back when a command fails or the file afterwards holds fewer
-tracks. The date goes back too when every byte did. `StopHold` holds a stop that arrives during the
-edit until the file is whole, and the stop then takes effect. The bytes are kept in memory, and in
-the temp folder past 64 MB, so a power cut or a killed process during the edit is not covered. A
+tracks. The date goes back too when every byte did.
+
+They go back only into the file they were read from, because Sonarr or a person can replace a file, or
+another program can go on writing it, while mkvpropedit runs, and the old header would damage the new
+file. The keeper knows the file by a little of its picture and sound, which
+`MatroskaLayout::contentPlaces()` names and no edit of the header changes. A file that holds other bytes
+there is left alone, and the row says so. What another program added at the end of a file that is still
+being written stays there.
+
+`StopHold` holds a stop that arrives during the edit until the file is whole, and the stop then takes
+effect. Whoever stops a worker ends it two seconds after asking, so the edit runs inside
+`InPlaceEdit::during()`, whose lock on `runtime/in-place-edit.lock` gives the worker up to a minute, as
+TASK_ENGINE.md describes. The bytes are kept in memory up to 16 MB, and in the temp folder past that,
+because a task worker has 128 MB and the fonts of one anime episode can take more. A power cut or a
+killed process during the edit is not covered. A
 btrfs disk that is full refuses to cut off what the edit wrote at the end of the file, so the file
 keeps those bytes after its last element, where a player ignores them, and the row says how many.
 

@@ -13,6 +13,7 @@ use App\Core\Database\PlannerStatisticsRefresher;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqliteFreeSpace;
 use App\Core\Database\SqliteIntegrityCheck;
+use App\Core\Database\WriteAheadLog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -256,6 +257,8 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         $compactResult = $this->searchIndexCompactor->compact();
         $this->resultHandler->log($compactResult, __METHOD__);
         if ($compactResult->isFailure()) {
+            // A disk that ran out of room gets back what the rebuild wrote.
+            WriteAheadLog::empty($this->mainDatabase->getDb(), SqliteFreeSpace::MAIN_SCHEMA);
             $failures[] = 'Search indexes';
         }
         self::endStep($steps, $compactResult);
