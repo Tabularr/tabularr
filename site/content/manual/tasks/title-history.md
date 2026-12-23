@@ -16,7 +16,7 @@ covers:
 
 ## Open it
 
-Right-click a title's folder in the *Media Table* and choose *Title History*, or right-click one of its files, choose *View*, and then *Title History*. The dialog lists what happened to the title, newest first, each line with what changed, who changed it, and when. The line at the top says when Tabularr first found the title and in which folder.
+Right-click a title's folder, a folder inside it, or one of its files in the *Media Table*, choose *View*, and then *Title History*. The dialog lists what happened to the title, newest first, each line with what changed, who changed it, and when. The line at the top says when Tabularr first found the title and in which folder.
 
 A title that nothing has happened to since Tabularr found it says so.
 

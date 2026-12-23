@@ -3,7 +3,14 @@
     max-height: 88vh;
 }
 
+/* The title keeps its words on one line, and the line beside it, which can be a folder's whole
+   path, gives way and ends in an ellipsis. */
+.history-modal-header .modal-title {
+    flex-shrink: 0;
+}
+
 .history-modal-subtitle {
+    min-width: 0;
     color: var(--text);
     font-size: var(--text-label);
     overflow: hidden;

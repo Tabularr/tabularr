@@ -150,13 +150,14 @@ describe("media detail title tags", () => {
         expect(menu.querySelector(".menu-heading")?.textContent).toBe("Severance19 files · 2 seasons");
         expect(rowLabels(menu)).toEqual([
             "Open", "Open in New Tab", "Select All 19 Files",
-            "Run Task", "Scan", "Edit", "History", "Title History",
+            "Run Task", "Scan", "Edit", "View",
             "Copy", "File", "Delete Title…",
         ]);
         expect(submenuLabels(menu, "Edit")).toEqual([
             "Tracks", "Subtitles", "Release Info", "Title Metadata Choices…",
             "Title Tags…", "Title in Sonarr Main…", "Title in Sonarr 4K…",
         ]);
+        expect(submenuLabels(menu, "View")).toEqual(["History", "Title History"]);
         expect(submenuLabels(menu, "File")).toEqual([
             "Upload Files…", "Move Title…", "Copy to Folder…", "Rename Folder…", "Rename Files Inside…",
         ]);
@@ -213,7 +214,7 @@ describe("media detail title tags", () => {
             "Tracks", "Subtitles", "Release Info", "Title Metadata Choices…", "Title Tags…", "Open in Episode Matching",
         ]);
         const shape = menuShape(menu);
-        expect(shape.slice(shape.indexOf("Edit") + 1, shape.indexOf("History"))).toEqual([
+        expect(shape.slice(shape.indexOf("Edit") + 1, shape.indexOf("View"))).toEqual([
             "    Tracks", "    Subtitles", "    Release Info", "    ---",
             "    Title Metadata Choices…", "    Title Tags…", "    Open in Episode Matching",
         ]);
