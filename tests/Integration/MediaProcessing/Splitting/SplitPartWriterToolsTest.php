@@ -59,7 +59,7 @@ final class SplitPartWriterToolsTest extends TestCase
             new Mp4ChapterStreams($probe, $media->handler),
             new Mp4TrackTitles($media->runner, ToolPaths::offPath(), $probe, $media->handler),
             new Mp4TrackLanguages(new LanguageUtils(), $probe),
-            new \App\MediaProcessing\Pipeline\Services\Mp4DolbyVision($probe, $media->handler),
+            new \App\MediaProcessing\Pipeline\Services\Mp4DolbyVision($probe, $media->handler, new \App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords()),
         );
         $writer = new SplitPartWriter($probe, $media->runner, ToolPaths::offPath(), TempPathProviderFactory::under($media->root . '/scratch'), $copy, $media->handler, $media->logger);
         $splitter = new MediaSplitter(new SplitSegmentNamer(), $media->runner, $media->handler, $media->logger, ToolPaths::offPath(), FileTransferFactory::sameDevice(), OutputTempPaths::under($media->root . '/parts'), FixedLongNameConfig::policy(), $writer, \Tests\Support\ExactCutterFactory::unread(), \Tests\Support\TrackPropertiesFactory::none());

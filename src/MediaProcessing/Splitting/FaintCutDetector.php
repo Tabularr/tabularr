@@ -61,23 +61,28 @@ final class FaintCutDetector
      * The nearly black screens and the scene changes during a silence between two times.
      *
      * @param int $downscaleFactor how many times smaller each frame is read, where 1 reads it whole
+     * @param float|null $readFrom where FFmpeg is sought to, at or before `$start`, as {@see SplitCutFinder} finds it,
+     *                             because a seek can land past its time, or null to seek to `$start` itself
      * @return Result<FaintCuts>
      */
-    public function detect(string $file, float $start, float $end, int $downscaleFactor, bool $debug = false): Result
+    public function detect(string $file, float $start, float $end, int $downscaleFactor, bool $debug = false, ?float $readFrom = null): Result
     {
-        $length = max(0.0, $end - $start);
+        $sought = max(0.0, min($readFrom ?? $start, $start));
+        $length = max(0.0, round($end - $sought, 6));
 
-        $video = [];
+        $video = SearchWindow::filters($start, $end, $sought);
         if ($downscaleFactor > 1) {
             $video[] = 'scale=iw/' . $downscaleFactor . ':-1';
         }
         $video[] = self::BLACK_FILTER;
         $video[] = self::SCENE_FILTER;
 
-        // Input seek is fast, and every time FFmpeg reports is from the seek, so the window's
-        // start is added back. A file with no sound has no silence, so it gets no scene change.
+        // Input seek is fast, and every time FFmpeg reports counts from the seek, which is added
+        // back to each. The sound before the window is heard too, because a silence there that runs
+        // into the window is during its first pictures all the same. A file with no sound has no
+        // silence, so it gets no scene change.
         $cmd = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-ss', (string) $start)
+            ->withWhen($sought > 0.0, '-ss', (string) $sought)
             ->with('-i', $file)
             ->with('-t', (string) $length)
             ->with('-sn', '-dn')
@@ -101,7 +106,7 @@ final class FaintCutDetector
         $blacks = [];
         preg_match_all(self::RE_BLACK, $output, $matches, PREG_SET_ORDER);
         foreach ($matches as $match) {
-            $blacks[] = [$start + (float) $match[1], $start + (float) $match[2]];
+            $blacks[] = [$sought + (float) $match[1], $sought + (float) $match[2]];
         }
 
         // A silence still running when the window ends lasts to the window's end.
@@ -125,16 +130,16 @@ final class FaintCutDetector
         foreach ($matches as $match) {
             $time = (float) $match[2];
             if (self::inASilence($time, $time, $silences)) {
-                $scenes[] = $start + $time;
+                $scenes[] = $sought + $time;
             }
         }
 
         // The window's times are from the seek, as the silences' are, so each stretch is compared
-        // with them before the window's start is added back.
+        // with them as they are.
         $sound = preg_match(self::RE_SOUND, $output) === 1;
         $silentBlacks = array_values(array_filter(
             $blacks,
-            static fn(array $black): bool => !$sound || self::inASilence($black[0] - $start, $black[1] - $start, $silences),
+            static fn(array $black): bool => !$sound || self::inASilence($black[0] - $sought, $black[1] - $sought, $silences),
         ));
 
         return Result::successWithObject(

@@ -65,4 +65,16 @@ final class FfmpegStreamMapTest extends TestCase
 
         self::assertSame($expected, FfmpegStreamMap::outputs($command->with('-c', 'copy', '/tmp/out.mp4'), self::STREAMS));
     }
+
+    /** The options of the tracks after the one left out name the numbers those tracks have now, and its own go with it. */
+    public function testATrackLeftOutRenumbersTheOptionsOfTheTracksAfterIt(): void
+    {
+        $streams = array_map(static fn(int $index): array => ['index' => $index, 'codec_type' => 'audio'], [0, 1, 2]);
+        $command = \App\Core\Process\CommandLine::create('ffmpeg')->with('-i', 'in', '-map', '0:0', '-map', '0:2', '-map', '0:1', '-metadata:s:0', 'title=-c:2', '-metadata:s:1', 'title=Two', '-disposition:2', '0', '-c:a:1', 'aac', 'out');
+
+        self::assertSame(
+            ['ffmpeg', '-i', 'in', '-map', '0:0', '-map', '0:2', '-map', '0:1', '-metadata:s:0', 'title=-c:2', '-disposition:1', '0', '-c:a:1', 'aac', '-map', '-0:2', 'out'],
+            \App\MediaProcessing\Pipeline\Services\FfmpegStreamMap::without($command, $streams, 2)->argv(),
+        );
+    }
 }

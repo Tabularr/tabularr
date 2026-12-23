@@ -83,6 +83,9 @@ final class BatchItemProcessorLifecycleTest extends TestCase
     private array $events = [];
     private ProcessState $state;
 
+    /** @var list<string> What each file's row was told happened to the file. */
+    private array $reasons = [];
+
     private ?TaskLogCapture $capture = null;
 
     /**
@@ -357,6 +360,24 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         return [$config, self::createStub(LoggerInterface::class), new ResultHandler(self::createStub(LoggerInterface::class))];
     }
 
+    /** Whichever task copied the file, its row says that the copy lost its Dolby Vision record, once. */
+    public function testTheRowOfAFileWhoseCopyLostItsDolbyVisionRecordSaysSo(): void
+    {
+        $lost = new \App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords();
+        $processor = $this->processor('changed', lost: $lost, afterItem: static fn() => $lost->note(__FILE__));
+        $processor->processBatchPaths([__FILE__], BatchMode::SINGLE, 'one file');
+
+        self::assertCount(1, $this->reasons);
+        self::assertStringEndsWith(\App\Tasks\Batch\Results\LostDolbyVisionReport::SENTENCE, $this->reasons[0]);
+        self::assertFalse($lost->take(__FILE__));
+
+        // A note no batch took, such as one of a run that was stopped, does not wait for a later one.
+        $lost->note(__FILE__ . '.mov');
+        $this->processor('changed', lost: $lost)->processBatchPaths([__FILE__], BatchMode::SINGLE, 'one file');
+        self::assertStringNotContainsString('Dolby Vision', $this->reasons[1]);
+        self::assertFalse($lost->take(__FILE__ . '.mov'));
+    }
+
     /** Builds a real item orchestrator with controlled persistence boundaries. */
     private function processor(
         string $kind,
@@ -367,6 +388,7 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         bool $recordsTrashedWith = false,
         ?TaskDeadline $deadline = null,
         ?\Closure $afterItem = null,
+        ?\App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords $lost = null,
     ): BatchItemProcessor {
         $this->events = [];
         $this->state = new ProcessState();
@@ -427,7 +449,8 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         );
         $history->method('addResolvedBatch')->willReturnCallback($this->recordBufferedEntries(...));
         $listener = self::createStub(BatchProgressListener::class);
-        $listener->method('onFileStatusChanged')->willReturnCallback(function (string $status, int $id): void {
+        $listener->method('onFileStatusChanged')->willReturnCallback(function (string $status, int $id, string $lane = '', string $reason = ''): void {
+            $this->reasons[] = $reason;
             $this->events[] = ['emit', $status, $id];
         });
         $listener->method('onFileStatusBatch')->willReturnCallback(function (string $status, array $ids): void {
@@ -495,6 +518,7 @@ final class BatchItemProcessorLifecycleTest extends TestCase
             $recorder,
             holdingShare: $holdingShare,
             trashedWithMoves: $recordsTrashedWith ? $this->trashedWithMoves() : null,
+            lostDolbyVisionRecords: $lost,
         );
     }
 

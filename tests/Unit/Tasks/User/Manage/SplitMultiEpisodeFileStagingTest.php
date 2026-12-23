@@ -1047,11 +1047,33 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame([], glob($this->season . '/.tmp/*.mkv'));
     }
 
+    /**
+     * What a search found, whose times a test counts from the start of the window, at the times FFmpeg
+     * gives them, which count from its seek. The `trim` filter names how far in the window starts.
+     */
+    private static function inTheWindow(string $output, CommandLine $command): string
+    {
+        $start = preg_match('/trim=start=([0-9.]+)/', $command->render(), $trim) === 1 ? (float) $trim[1] : 0.0;
+
+        return (string) preg_replace_callback(
+            '/((?:black|silence)_(?:start|end):\s*)([0-9.]+)/',
+            static fn(array $time): string => $time[1] . ((float) $time[2] + $start),
+            $output,
+        );
+    }
+
     private function faintDetector(string $output): \App\MediaProcessing\Splitting\FaintCutDetector
     {
+        $found = $output;
         $runner = self::createStub(\App\Core\Process\CommandRunner::class);
-        $runner->method('run')->willReturn(Result::success());
-        $runner->method('output')->willReturn($output);
+        $runner->method('run')->willReturnCallback(static function (CommandLine $command) use ($output, &$found): Result {
+            $found = self::inTheWindow($output, $command);
+
+            return Result::success();
+        });
+        $runner->method('output')->willReturnCallback(static function () use (&$found): string {
+            return $found;
+        });
 
         return new \App\MediaProcessing\Splitting\FaintCutDetector($runner, self::createStub(ResultHandler::class), self::createStub(\App\Core\Logging\LoggerInterface::class), ToolPaths::offPath());
     }
@@ -1144,10 +1166,14 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
      */
     private function scriptedFfmpeg(string $black): CommandRunner
     {
+        $found = $black;
         $runner = self::createStub(CommandRunner::class);
-        $runner->method('output')->willReturn($black);
-        $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+        $runner->method('output')->willReturnCallback(static function () use (&$found): string {
+            return $found;
+        });
+        $runner->method('run')->willReturnCallback(function (CommandLine $command) use ($black, &$found): Result {
             $argv = $command->argv();
+            $found = self::inTheWindow($black, $command);
             if (!in_array('segment', $argv, true)) {
                 return Result::success();
             }

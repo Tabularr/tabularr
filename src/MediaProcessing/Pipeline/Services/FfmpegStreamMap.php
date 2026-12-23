@@ -122,6 +122,34 @@ final class FfmpegStreamMap
     }
 
     /**
+     * The command with stream `$index` of its first input left out. An option that names an output
+     * stream by its number names the number the stream has now, and one for the stream left out goes
+     * with it.
+     *
+     * @param list<array<string, mixed>> $streams the first input's streams, as ffprobe reports them
+     */
+    public static function without(CommandLine $command, array $streams, int $index): CommandLine
+    {
+        $argv = $command->argv();
+        $places = array_keys(self::outputs($command, $streams), $index, true);
+        $arguments = [];
+        for ($at = 1, $count = count($argv); $at < $count; $at++) {
+            if (preg_match('/^(-[a-z_]+(?::s)?:)(\d+)$/', $argv[$at], $match) !== 1) {
+                $arguments[] = $argv[$at];
+                continue;
+            }
+            $value = $argv[++$at] ?? '';
+            if (!in_array((int) $match[2], $places, true)) {
+                $earlier = count(array_filter($places, static fn(int $place): bool => $place < (int) $match[2]));
+                array_push($arguments, $match[1] . ((int) $match[2] - $earlier), $value);
+            }
+        }
+        $output = array_pop($arguments);
+
+        return $command->withoutArguments()->withAll([...$arguments, '-map', '-0:' . $index, (string) $output]);
+    }
+
+    /**
      * @param array<int, string> $match
      * @param list<array<string, mixed>> $streams
      * @return list<int>

@@ -425,9 +425,10 @@ class FfprobeClient
     }
 
     /**
-     * What {@see streamData()} returns, with the title of the file, or an empty one.
+     * What {@see streamData()} returns, with the title of the file, or an empty one, and every tag of
+     * the file itself.
      *
-     * @return Result<array{streams: list<array<string, mixed>>, title: string}>
+     * @return Result<array{streams: list<array<string, mixed>>, title: string, tags: array<array-key, mixed>}>
      */
     public function container(string $path, bool $requireSuccessfulExit = false): Result
     {
@@ -454,7 +455,7 @@ class FfprobeClient
         $tags = is_array($decoded['format']['tags'] ?? null) ? $decoded['format']['tags'] : [];
 
         return Result::successWithArray(
-            ['streams' => array_values($decoded['streams']), 'title' => Cast::toString($tags['title'] ?? null)],
+            ['streams' => array_values($decoded['streams']), 'title' => Cast::toString($tags['title'] ?? null), 'tags' => $tags],
             'container',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
