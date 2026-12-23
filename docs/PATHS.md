@@ -41,6 +41,20 @@ folder. `segments()`, `baseName()`, and `holdsASeparator()` follow the same host
 trims, because a name may begin or end with a space, and a trimmed path names a file that does
 not exist.
 
+The host rule is about paths of this machine's disk. Text from elsewhere is read by where it comes
+from:
+
+- A whole path of another program on Windows starts with a drive or a share, so `toUnix()` turns its
+  backslashes on every host, before `PathMapper` maps it.
+- A path another program gives relative to a folder has no drive. `ServarrFilesClient` turns the
+  backslashes of a file's `relativePath` when `ServarrContext::usesWindowsPaths()` says that Sonarr
+  or Radarr runs on Windows, and `SeriesTextRepository::seriesOfFile()` turns those of the file a
+  Plex server names when the path holds no slash, which a path from Linux or macOS always does.
+- A URL Base is part of a web address, so `ConfigNormalizer::normalizeBaseUrlPath()` reads a
+  backslash in it as a slash on every host.
+- The browser asks `holdsASeparator()` of `app/rename-edits` about a typed name, which reads the
+  host from `data-server-windows` and so answers as the server does.
+
 - `MediaFileLifecycleRepository::insertMediaFile()` and `replaceProcessedFile()` are the only
   statements that put a path into `media_files.file_path`, and both normalize it. A rename
   inserts a new row, so no statement sets `file_path` on an existing row except the location

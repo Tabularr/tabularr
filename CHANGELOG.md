@@ -24,6 +24,9 @@ All notable changes to this project are documented here. The format follows
   library's own folder included.** On an SMB share or an NTFS disk, a task started for
   /mnt/nas/media/tv while the library is /mnt/nas/Media/TV took every file for one that the library
   does not know. It now works on the library's files.
+- **Tasks — Tasks that ask Sonarr or Radarr about a file find it when the app runs on Windows and
+  Tabularr on Linux.** Set Audio Languages in Media Manager and the tasks that read a file's release
+  group found no record of a file in a season folder. They find each file again.
 
 ## [0.3.0-beta] - 2026-12-22
 
