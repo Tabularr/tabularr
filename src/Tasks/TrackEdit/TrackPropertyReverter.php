@@ -254,7 +254,7 @@ class TrackPropertyReverter
         if ($restored === null) {
             return Result::databaseFailure('The library lost the row it just wrote for ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
-        $this->fileRestoreService->finishRestore($restored, $outputId, factsCarried: $carried->isSuccess());
+        $this->fileRestoreService->finishRestore($restored, $outputId, factsCarried: $carried->isSuccess(), sameVideo: true);
 
         $this->logger->info('Wrote the earlier track properties back into ' . LogText::path($path) . '.', LogCategory::forClass(self::class));
 

@@ -913,7 +913,8 @@ class FileRestoreService
      * regenerable data, refreshes mediainfo for the row that is live again, records the durable
      * history event, checks the subtitles that were checked on it again, gives it the rows New
      * Subtitles holds of its successor, each checked only where a check stands on the restored
-     * version, and queues the completion that tells Sonarr, Radarr, Lidarr and the media servers the
+     * version, has the checked subtitle files that stay beside a restored video wait where no check
+     * stands with it, and queues the completion that tells Sonarr, Radarr, Lidarr and the media servers the
      * file is back.
      *
      * Each is best-effort, because the restore has committed and none of them failing is
@@ -925,8 +926,10 @@ class FileRestoreService
      * @param bool $factsCarried Whether the version's row holds the successor's release facts.
      * @param bool $queueCompletion Whether to queue the completion, which a subtitle put back
      *                              with its video leaves to the video's.
+     * @param bool $sameVideo Whether only track properties were written back into the file, so its
+     *                        picture and sound are the ones each check beside it was made with.
      */
-    public function finishRestore(MediaFile $version, ?int $supersededId, array $sidecarIds = [], bool $factsCarried = true, bool $queueCompletion = true): void
+    public function finishRestore(MediaFile $version, ?int $supersededId, array $sidecarIds = [], bool $factsCarried = true, bool $queueCompletion = true, bool $sameVideo = false): void
     {
         // The retired successor keeps its MediaInfo for a compare, and the restored version,
         // live again, reads its own stored MediaInfo rather than its old snapshot.
@@ -945,6 +948,9 @@ class FileRestoreService
         $this->subtitleChecks?->subtitleRestored($supersededId, $version->id)->log($this->resultHandler, __METHOD__);
         foreach ($sidecarIds as $sidecarId) {
             $this->subtitleChecks?->subtitleRestored(null, $sidecarId)->log($this->resultHandler, __METHOD__);
+        }
+        if (!$sameVideo) {
+            $this->subtitleChecks?->videoArrived($version->id)->log($this->resultHandler, __METHOD__);
         }
         $this->takeTrackRowsBack($supersededId !== null && $supersededId > 0 ? $supersededId : null, $version->id);
 

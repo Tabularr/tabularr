@@ -10,6 +10,7 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Platform\HostPlatform;
 use App\Library\TitleTags\TitleTagTaskScope;
 use PHPUnit\Framework\TestCase;
 
@@ -57,6 +58,34 @@ final class TitleTagTaskScopeTest extends TestCase
     protected function tearDown(): void
     {
         $this->db->close();
+    }
+
+    /**
+     * On Linux and a Mac a backslash is a character a folder's name may hold, so a task started for
+     * the folder `AC\DC` finds its files and not those of a folder `AC`. On Windows it separates folders.
+     */
+    public function testAFolderNamedWithABackslashFindsItsFilesOnLinuxAndAMac(): void
+    {
+        $this->seedTitle(5, 50, 500, '/music/AC\\DC/Back in Black/one.flac');
+        $this->seedTitle(6, 60, 600, '/music/AC/DC/two.flac');
+        $this->assign(5, 1);
+        $this->assign(6, 1);
+        $mainDatabase = self::createStub(MainDatabase::class);
+        $mainDatabase->method('getDb')->willReturn($this->db);
+        $files = static function (HostPlatform $host, string $target) use ($mainDatabase): array {
+            $found = (new TitleTagTaskScope($mainDatabase, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), $host))->resolve([$target], ['anime'], [], 'any');
+            self::assertTrue($found->isSuccess(), $found->getMessage());
+
+            return $found->getValue()['paths'];
+        };
+
+        foreach ([HostPlatform::Linux, HostPlatform::MacOs] as $host) {
+            self::assertSame(['/music/AC\\DC/Back in Black/one.flac'], $files($host, '/music/AC\\DC'), $host->name);
+            self::assertSame(['/music/AC\\DC/Back in Black/one.flac'], $files($host, '/music/AC\\DC/'), $host->name);
+            self::assertSame(['/music/AC\\DC/Back in Black/one.flac'], $files($host, '/music/AC\\DC/Back in Black/one.flac'), $host->name);
+        }
+        self::assertSame(['/music/AC/DC/two.flac'], $files(HostPlatform::Windows, '\\music\\AC\\DC'));
+        self::assertSame(['/music/AC/DC/two.flac'], $files(HostPlatform::Windows, '\\music\\AC\\DC\\two.flac'), 'A file.');
     }
 
     /** No tags on either side is not a scope. The target list is handed straight back. */

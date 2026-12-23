@@ -272,8 +272,8 @@ final class EpisodeOrderReaches
             return $warn !== '' ? $reach->withWarn($warn) : $reach;
         };
         if ($server->line === $card && $server->state === '') {
-            // A server whose cell says Updating has no count yet, so it says Set until a read finds every file right.
-            if ($shows !== null && $shows->allCorrect() && !$shows->updating()) {
+            // A server whose cell says Updating or Not read yet has no count yet, so its panel is not Done until a read finds every file right.
+            if ($shows !== null && $shows->allCorrect() && !$shows->countsNothing()) {
                 // One of TVDB's orders gets nothing new in Plex, so the panel of the order Plex shows says so too.
                 return $panel(EpisodeOrderReach::DONE, $tvdb ? EpisodeOrderLine::tvdbShownNote($dates) : '');
             }
@@ -307,7 +307,8 @@ final class EpisodeOrderReaches
     /**
      * The panel of the order a server shows the series in where it does not show every file right,
      * from the same count as the season table's cell, so the two never disagree: Not read yet where
-     * Tabularr holds no read of the series there, and otherwise no chip and no count, because the
+     * Tabularr holds no read of the series there, or none since files of it were renamed because the
+     * server gave no answer, and otherwise no chip and no count, because the
      * panel repeats no count the table shows, only a sentence that names the server, as the panel's
      * other sentences do. It offers no button, because the order is already set there, and the
      * table's cell opens the dialog of the files the server shows wrong. The panel of a TVDB order
@@ -323,6 +324,10 @@ final class EpisodeOrderReaches
         if ($shows === null) {
             return $panel(EpisodeOrderReach::NOT_READ, $uses . ' Tabularr has not read which episode it shows for each file yet.' . $fromTvdb);
         }
+        if ($shows->unread()) {
+            return $panel(EpisodeOrderReach::NOT_READ, $uses . ' Tabularr has not read which episode it shows for each file since files were renamed.' . $fromTvdb);
+        }
+
         return $panel(EpisodeOrderReach::IN_USE, $uses . $fromTvdb);
     }
 
@@ -359,7 +364,7 @@ final class EpisodeOrderReaches
         $type = $server->typeLabel !== '' ? $server->typeLabel : $server->name;
         $panel = static fn(string $state, string $why = '', ?EpisodeOrderPanelAction $action = null, string $wish = ''): EpisodeOrderReach => new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish, connection: $server->connectionKey, typeLabel: $type);
         if ($server->line === $card && $server->state === '') {
-            return $shows !== null && $shows->allCorrect() && !$shows->updating() ? $panel(EpisodeOrderReach::DONE) : self::inUse($server, $shows, $panel, null);
+            return $shows !== null && $shows->allCorrect() && !$shows->countsNothing() ? $panel(EpisodeOrderReach::DONE) : self::inUse($server, $shows, $panel, null);
         }
         if ($server->state === EpisodeOrderUser::WAITING) {
             return $panel(EpisodeOrderReach::WORKING, $server->line === $card ? 'Tabularr sets this order in ' . $type . '.' : $server->name . ' is being set to another order.');
@@ -478,14 +483,16 @@ final class EpisodeOrderReaches
      * that order after Set Episode Order set it, '' once none is. The files are then moving and the
      * count Tabularr holds is the one from before the change, which the cell no longer shows, so
      * neither says which files need a hint. A Plex server that has not listed renamed files of the
-     * series yet makes the panel wait too, because its count is the one from before the rename.
+     * series yet, or that gave no answer since, makes the panel wait too, because its count is the one
+     * from before the rename.
      */
     private static function updatingPlex(EpisodeOrderReviewRow $row): string
     {
-        $updating = array_find($row->servers, static fn(EpisodeServerShows $server): bool => $server->readsHints && $server->updating());
+        $updating = array_find($row->servers, static fn(EpisodeServerShows $server): bool => $server->readsHints && $server->countsNothing());
 
         return match (true) {
             $updating === null    => '',
+            $updating->unread()   => 'Files of this series were renamed, and Tabularr could not read ' . $updating->name . ' after that, so it cannot tell which files ' . $updating->name . ' shows wrong.',
             $updating->applying() => $updating->name . ' is still applying this order, so Tabularr cannot tell yet which files it shows wrong.',
             default               => 'Files of this series were renamed, and Tabularr has not found them in ' . $updating->name . ' yet, so it cannot tell which files ' . $updating->name . ' shows wrong.',
         };
