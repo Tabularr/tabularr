@@ -35,7 +35,7 @@ All notable changes to this project are documented here. The format follows
   wrong colors. The copy now keeps the record, and with it the tags a phone or a camera wrote, such as
   its model. A MOV with something FFmpeg cannot write beside the record, such as PCM sound or the
   sensor tracks of a phone, still loses it, and the file's row now says so.
-- **Tasks — An M4V with H.265 video can be copied.** Remux, Edit Tracks, Fix Incompatible AAC Audio,
+- **Tasks — An M4V with H.265 video can be copied.** Remux, Edit Tracks, Fix AAC 5.1 Channel Layout,
   Repair Duration Mismatch, and Remove Dolby Vision Layer failed on one whose tracks have no titles.
 - **Tasks — Split Multi-Episode Files finds a break in a TS or M2TS file it used to miss.** It did not
   see the pictures between the start of its search and the next keyframe, so a file with few keyframes
