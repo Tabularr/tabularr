@@ -2072,6 +2072,9 @@ rules. They are the law of the card, and none is reopened.
   files the server shows wrong right, which names only those files, worked out from the server's
   own list of the order. It reads that one series on that one server when a person opens it, changes
   nothing, and has no button but Close. `SetEpisodeOrderController::serverShowsWrong()` draws it.
+  Where renamed files are missing in that read, its sentence says to scan the library in the server,
+  or, while a timed read of them waits and the cell says Updating, when Tabularr reads the series
+  again, because Tabularr asked for that scan, or the server watches the folder itself.
 - A click on an order's name changes only that order's row in the season table and the panels
   below the table. Nothing above the table changes: the line over the title, the title and the
   line under it, the info callout and the warnings, and Compare Episodes and Choose Episodes, which

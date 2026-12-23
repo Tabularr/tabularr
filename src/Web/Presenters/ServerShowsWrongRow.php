@@ -321,12 +321,15 @@ final readonly class ServerShowsWrongRow
      * The sentence under the list that says what to do where the server's own list of the series is
      * out of date: it lists files at paths that are no longer on disk, such as their old file names
      * after Rename in Sonarr, holds no episode of files on disk, or both, and a scan of its library
-     * in the server finds them. '' where the list holds neither.
+     * in the server finds them. While Tabularr is about to read renamed files of the series there
+     * again, it says so in place of the scan, because Tabularr asked for that scan or the server
+     * watches the folder itself, as the card's cell says Updating. '' where the list holds neither.
      *
      * @param list<self> $rows The files with a problem, {@see listOf()}.
      * @param string $server The name of the server's connection, such as Lab Jellyfin.
+     * @param string $readAgain When Tabularr reads the renamed files again, {@see EpisodeServerShows::renamedReadSentence()}.
      */
-    public static function scanText(array $rows, string $server): string
+    public static function scanText(array $rows, string $server, string $readAgain = ''): string
     {
         $gone = count(array_filter($rows, static fn(self $row): bool => $row->shownAs === self::NOT_ON_DISK));
         $absent = count(array_filter($rows, static fn(self $row): bool => !$row->onServer));
@@ -335,7 +338,7 @@ final readonly class ServerShowsWrongRow
             $absent === 0 ? '' : 'holds no episode of ' . CountFormatter::withNoun($absent, 'file', 'files') . ' on disk',
         ], static fn(string $part): bool => $part !== ''));
 
-        return $parts === [] ? '' : $server . ' ' . implode(', and ', $parts) . '. Scan the library in ' . $server . '.';
+        return $parts === [] ? '' : $server . ' ' . implode(', and ', $parts) . '. ' . ($readAgain !== '' ? $readAgain : 'Scan the library in ' . $server . '.');
     }
 
     /**
