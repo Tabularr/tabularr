@@ -30,10 +30,7 @@ final class ReleaseTagTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const array CORRECTED = [
-        // What Picture-in-Picture shows was corrected before 0.3.0-beta was published again.
-        'v0.3.0-beta CHANGELOG.md' => '3537571afe3e22c0',
-    ];
+    private const array CORRECTED = [];
 
     private const string HEAD = "# Changelog\n\n## [Unreleased]\n";
     private const string FIRST = "\n## [0.1.0-beta] - 2026-12-01\n\n### Added\n\n- **UI — First.** The first release.\n";
