@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Metadata — Plex on Windows gets text and artwork from a Tabularr on Linux again.** When Plex
+  runs on Windows and Tabularr on Linux or in Docker, Tabularr's metadata provider answered that it
+  knows none of your movies and series. It finds them again. Refresh Metadata in Plex brings the
+  text and artwork of titles that Plex added in the meantime.
+
 ## [0.3.0-beta] - 2026-12-22
 
 0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside
