@@ -140,6 +140,7 @@ foreach ($files as $file) {
         'supported'    => (bool) ($file['supported'] ?? false),
         'converts'     => (bool) ($file['converts'] ?? false),
         'reason'       => Cast::toString($file['reason'] ?? ''),
+        'fastRead'     => (bool) ($file['fastRead'] ?? false),
         'analysis'     => $analysis,
         'analysisHtml' => $analysisHtml,
         // A title token with no value is left out, because the browser reads a missing token
@@ -402,6 +403,17 @@ foreach ($files as $file) {
                             <?= Badge::html('', small: true) ?>
                             <span class="et-file-note"></span>
                         </span>
+                    </div>
+                    <?php // Shown while the file's MediaInfo comes from a fast read that can hold a wrong value
+                    // for one of its tracks. app/track-editor-fast-read reads it when the button is pressed.?>
+                    <div data-fast-read hidden>
+                        <?= Callout::html(
+                            'The codec, channels, or HDR format shown here can be wrong until the ' . OptionName::html('Detailed MediaInfo') . ' of this file is read.',
+                            CalloutTone::Info,
+                            Icon::StatusInfo,
+                            small: true,
+                            trailing: '<button type="button" class="btn btn--sm" data-action="track-editor.read-detailed" data-tooltip="Reads it for every file listed here that waits for it, and keeps your edits.">Read Detailed MediaInfo</button>',
+                        ) ?>
                     </div>
                     <div class="et-file-callouts" data-file-issues></div>
                     <div data-held-edits hidden></div>

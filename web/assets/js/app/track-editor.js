@@ -52,7 +52,8 @@ import {
     streamIdentity,
     withUntouchedFiles,
 } from "app/track-editor-state";
-import {CONVERT_LABEL, FIELD_CHANGED, FLAG_FIELDS, fileById, fileOfElement, flagChecked, flagUnknown, formatCounts, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
+import {CONVERT_LABEL, FACTS_READ, FIELD_CHANGED, FLAG_FIELDS, fileById, fileOfElement, flagChecked, flagUnknown, formatCounts, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
+import "app/track-editor-fast-read";
 import {drawnFileElement, mountList, reorderDrawnRows, repaintDrawn} from "app/track-editor-view";
 import {installTrackOrdering} from "app/track-editor-ordering";
 import {syncModifiedTracks, writesNewVideo} from "app/track-editor-modified";
@@ -910,6 +911,20 @@ function installPresetPreview() {
     document.addEventListener("htmx:afterSettle", (event) => {
         if (settleReachesTrackList(event)) {
             setTimeout(initialize, 0);
+        }
+    });
+    // A preset picks its tracks by the values a read just changed, so it is applied again. The checks
+    // read them too, and the plan alone does not say that they changed.
+    document.addEventListener(FACTS_READ, () => {
+        const root = document.getElementById("edit-tracks-root");
+        if (!(root instanceof HTMLElement)) {
+            return;
+        }
+        if (appliedPresets().length > 0) {
+            schedulePresetApply();
+        } else {
+            invalidateIssueRefresh(root);
+            syncApplyState();
         }
     });
     document.addEventListener("edit-tracks:issues-changed", syncApplyState);

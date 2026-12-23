@@ -13,7 +13,9 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Models\MediaFile;
 use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\MediaInfoParseSpeed;
 use App\MediaInfo\Models\MediaInfoAudio;
+use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
@@ -25,6 +27,7 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
 use App\Web\Services\FileIconService;
 use App\Web\Services\TrackEditor\TrackEditorPresenter;
 use App\Web\ValueCatalogs\LanguageCatalog;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 
@@ -149,6 +152,46 @@ final class TrackEditorPresenterTest extends TestCase
         $flags = $view['tracks'][0]['flag_states'] ?? null;
         self::assertIsArray($flags);
         self::assertSame(['on', 'off'], [$flags['default'], $flags['forced']]);
+    }
+
+    /** @return iterable<string, array{?MediaInfoParseSpeed, array<string, string>, bool}> The speed of the stored read, its audio track, and whether the list says that a value can be wrong. */
+    public static function storedReads(): iterable
+    {
+        yield 'a fast read of a DTS track, which can be DTS-HD Master Audio' => [MediaInfoParseSpeed::Fast, ['format' => 'DTS'], true];
+        yield 'a fast read of an AAC track, which a detailed read never changes' => [MediaInfoParseSpeed::Fast, ['format' => 'AAC'], false];
+        yield 'a detailed read' => [MediaInfoParseSpeed::Standard, ['format' => 'DTS'], false];
+        yield 'a read whose speed is not known' => [null, ['format' => 'DTS'], false];
+    }
+
+    /** @param array<string, string> $audio */
+    #[DataProvider('storedReads')]
+    public function testAFileSaysWhereAFastReadCanShowAWrongValue(?MediaInfoParseSpeed $speed, array $audio, bool $says): void
+    {
+        $logger = self::createStub(LoggerInterface::class);
+        $mediaFiles = self::createStub(MediaFileRepository::class);
+        $mediaFiles->method('findFileById')->willReturn(FileLookup::found(new MediaFile(1, 10, 1, 'C:/library/movie.mkv', 'movie.mkv', 'mkv', 1, null, 1, null, null, '2026-01-01 00:00:00', 'en')));
+        $mediainfo = self::createStub(MediaInfoRepository::class);
+        $mediainfo->method('findRecordByMediaFileId')->willReturn(Result::successWithObject(new MediaInfoRecord(
+            general: new MediaInfoGeneral(mediaFileId: 1, format: 'Matroska', parseSpeed: $speed),
+            audioTracks: [new MediaInfoAudio(streamOrder: 1, uniqueId: 'audio-1', format: $audio['format'])],
+        )));
+        $mediainfo->method('fastReadTracks')->willReturn(Result::successWithArray(['audio' => [$audio], 'video' => [], 'unreadable' => false]));
+        $presenter = new TrackEditorPresenter(
+            $mediaFiles,
+            $mediainfo,
+            self::createStub(TaskPresetRepository::class),
+            new TrackSnapshotService(new TrackLanguageNormalizer(new LanguageUtils())),
+            new LanguageUtils(),
+            new ResultHandler($logger),
+            self::createStub(UiPresetRepository::class),
+            $this->configStub(),
+            new FileIconService(),
+            new LanguageCatalog(new LanguageUtils()),
+            \Tests\Support\TrackIssueTestFactory::checks(),
+            new TaskRegistry(),
+        );
+
+        self::assertSame($says, $presenter->fileViews([1])->getValue()[0]['fastRead']);
     }
 
     public function testSnapshotProjectionKeepsMediaInfoSpecs(): void
