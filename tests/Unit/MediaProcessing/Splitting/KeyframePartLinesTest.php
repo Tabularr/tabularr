@@ -75,6 +75,7 @@ final class KeyframePartLinesTest extends TestCase
     {
         $parts = ['/tmp/Show_000.mkv', '/tmp/Show_001.mkv', '/tmp/Show_001.mkv'];
         $starts = $this->lines()->starts('/media/Show.mkv', [0.0, 26.101, null], $parts);
+        self::assertTrue($starts->isSuccess(), $starts->getMessage());
         self::assertSame([null, 26.021, null], array_map(static fn(?float $start): ?float => $start === null ? null : round($start, 3), $starts->getValue()));
 
         $this->files['Show_001.mkv']['places'] = [];
@@ -92,12 +93,13 @@ final class KeyframePartLinesTest extends TestCase
         self::assertSame([0.0, 0.08], [$lines->partStart, $lines->pictureAt]);
         self::assertSame([[[['number' => 1, 'codec' => 'subrip', 'from' => 26.021], ['number' => 2, 'codec' => 'dvb_subtitle', 'from' => 26.021]], 26.021, 40.0]], $this->read);
         self::assertSame(['/tmp/Show_001.mkv-lines.mkv.tabularr-part'], $this->recorded, 'a stopped run cleans it up');
+    }
 
-        // The first part holds no line from before it, and its picture stands 0.021 seconds after the start of the source.
-        $this->read = [];
-        $first = $this->ofPart('/tmp/Show_000.mkv', null, 26.021);
-        self::assertSame(0.021, $first?->pictureAt);
-        self::assertSame([null, 0.021, 26.021], [$this->read[0][0][0]['from'], round($this->read[0][1], 3), $this->read[0][2]]);
+    /** The first part holds no line from before it, and its picture stands 0.021 seconds after the start of the source. */
+    public function testTheFirstPartIsReadFromItsFirstPicture(): void
+    {
+        self::assertSame(0.021, $this->ofPart('/tmp/Show_000.mkv', null, 26.021)?->pictureAt);
+        self::assertSame([[[['number' => 1, 'codec' => 'subrip', 'from' => null], ['number' => 2, 'codec' => 'dvb_subtitle', 'from' => null]], 0.021, 26.021]], $this->read);
     }
 
     /** A part no line crosses is not copied again. */
@@ -117,6 +119,7 @@ final class KeyframePartLinesTest extends TestCase
         $this->files['Show_001.mp4'] = $this->files['Show_001.mkv'];
         $this->packets = '{"packets":[{"stream_index":1,"pts_time":"20.0","duration_time":"4.0","size":"2"},{"stream_index":1,"pts_time":"24.0","duration_time":"3.5","size":"9"},{"stream_index":2,"pts_time":"1.0","duration_time":"99.0","size":"9"}]}';
         $text = $this->lines()->mp4Text($streams, '/media/Show.mp4');
+        self::assertTrue($text->isSuccess(), $text->getMessage());
         self::assertEqualsWithDelta([1 => [[24.021, 27.521]]], $text->getValue(), 0.0001, 'an empty sample between two lines is none, and the times count from the start of the file');
 
         $lines = $this->ofPart('/tmp/Show_001.mp4', 26.021, 40.0, $streams, $text->getValue(), '/media/Show.mp4', null);
@@ -136,6 +139,7 @@ final class KeyframePartLinesTest extends TestCase
         $this->files['Show_001.mkv']['packets'] = [[0.04, false]];
         self::assertTrue($this->lines()->ofPart('/media/Show.mkv', self::STREAMS, '/tmp/lines.mkv', [], '/tmp/Show_001.mkv', 26.021, null, $files)->isFailure(), 'no keyframe at its start');
         $fewer = $this->lines(array_slice(self::STREAMS, 0, 4))->ofPart('/media/Show.mkv', self::STREAMS, '/tmp/lines.mkv', [], '/tmp/Show_000.mkv', 26.021, null, $files);
+        self::assertTrue($fewer->isFailure());
         self::assertSame('A part does not hold the subtitle tracks of the file', $fewer->getMessage());
     }
 
@@ -169,7 +173,11 @@ final class KeyframePartLinesTest extends TestCase
         });
         $atCuts->method('eachCluster')->willReturn(Result::success());
         $matroska = self::createStub(MatroskaVideoMerge::class);
-        $matroska->method('withClusters')->willReturnCallback(static fn(string $path, string $output, \Closure $fill): Result => $fill(static function (): void {}));
+        $matroska->method('withClusters')->willReturnCallback(static function (string $path, string $output, \Closure $fill): Result {
+            $fill(static function (): void {});
+
+            return Result::success();
+        });
         $runner = self::createStub(CommandRunner::class);
         $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
             $this->commands[] = $command->argv();

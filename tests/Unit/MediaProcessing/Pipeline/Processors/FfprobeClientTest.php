@@ -594,6 +594,7 @@ final class FfprobeClientTest extends TestCase
 
         $read = $this->client->pictureAndSoundPackets(self::PATH, 58.0);
 
+        self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertSame(['video' => 2, 'audio' => [1, 4], 'packets' => [[2, 58.04, true], [1, 58.01, true], [2, 58.0, false], [4, 58.02, true]]], $read->getValue());
         self::assertStringContainsString('-read_intervals 58.000%10000058.000', $this->commands[0]);
         self::assertSame([], $this->client->pictureAndSoundPackets(self::PATH, 1.5, 4.25)->getValue()['packets']);

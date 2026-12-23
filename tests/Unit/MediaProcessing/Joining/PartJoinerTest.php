@@ -983,7 +983,7 @@ final class PartJoinerTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([[0.0, 4.0], [8.0, 12.0], [16.0, 18.55]], $result->getValue()->kept);
-        [$split, $append] = array_values(array_filter($this->commands, static fn(array $arguments): bool => $arguments[0] === '-o'));
+        [$split, $append] = $this->muxed();
         self::assertSame(['--split', 'parts:0ms-4500ms,8500ms-12500ms,16500ms-18550ms', '--no-chapters', $joined->tempPath], array_slice($split, 2));
         $stretch = static fn(int $number): string => substr((string) $split[1], 0, -strlen('.tabularr-part')) . sprintf('-%03d', $number) . '.tabularr-part';
         self::assertSame(['-o', $result->getValue()->tempPath, $stretch(1), '+', '--no-attachments', '--no-global-tags', $stretch(2), '+', '--no-attachments', '--no-global-tags', $stretch(3)], $append);
@@ -993,6 +993,12 @@ final class PartJoinerTest extends TestCase
         // The chapter at 9 seconds of the file stands half a second into the second stretch, which starts on the picture at 8.5.
         self::assertStringContainsString('00:00:04.530000000', $this->writtenChapters);
         self::assertSame([basename($result->getValue()->tempPath)], self::namesIn($this->folder . '/.tmp'), 'the files of the stretches are gone');
+    }
+
+    /** @return list<list<string>> The commands that had mkvmerge write a file. */
+    private function muxed(): array
+    {
+        return array_values(array_filter($this->commands, static fn(array $arguments): bool => $arguments[0] === '-o'));
     }
 
     /** One stretch, or stretches with nothing cut out between them, are one file, which mkvmerge writes at once. */
@@ -1007,7 +1013,7 @@ final class PartJoinerTest extends TestCase
             $result = $this->joiner()->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], $trims);
 
             self::assertTrue($result->isSuccess(), $result->getMessage());
-            $written = array_values(array_filter($this->commands, static fn(array $arguments): bool => $arguments[0] === '-o'));
+            $written = $this->muxed();
             self::assertCount(1, $written);
             self::assertSame([$result->getValue()->tempPath, '--split', $ranges], array_slice($written[0], 1, 3));
             self::assertSame([], $this->lineEnds);
@@ -1061,7 +1067,8 @@ final class PartJoinerTest extends TestCase
 
         $result = $this->joiner(\Tests\Support\ExactCutterFactory::writesParts($cutter))->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[5000, 7000]], true);
 
-        self::assertStringStartsWith('Exact Cuts wrote a file that did not pass its check', \App\Core\Utils\NameMark::plain($result->getValue()->trimNote ?? ''));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertStringStartsWith('Exact Cuts wrote a file that did not pass its check', \App\Core\Utils\NameMark::plain($result->getValue()->trimNote));
         self::assertSame(['Exact Cuts wrote a file whose picture steps back by 0.46 s at the mark at 0:05.0, so the stretches are cut on keyframes.'], array_map(\App\Core\Utils\NameMark::plain(...), $this->warnings));
     }
 

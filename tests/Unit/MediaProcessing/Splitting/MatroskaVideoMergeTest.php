@@ -121,9 +121,11 @@ final class MatroskaVideoMergeTest extends TestCase
         file_put_contents($this->dir . '/tracks.mkv', $tracks);
         file_put_contents($this->dir . '/video.mkv', $video);
         $merged = $this->merge()->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv');
+        self::assertTrue($merged->isSuccess(), $merged->getMessage());
 
         $end = $this->merge()->packetsFrom($this->dir . '/out.mkv', $merged->getValue());
 
+        self::assertTrue($end->isSuccess(), $end->getMessage());
         self::assertSame(['video' => [16.0, 16.08, 16.04], 'audio' => [[20.0]], 'lines' => [[20.1, 1.5], [20.2, null]]], $end->getValue());
         self::assertSame([[0.0, 20.0]], $this->merge()->packetsFrom($this->dir . '/out.mkv', 0)->getValue()['audio'], 'and the whole file from its start');
         file_put_contents($this->dir . '/out.mkv', substr((string) file_get_contents($this->dir . '/out.mkv'), 0, -6));
@@ -150,6 +152,7 @@ final class MatroskaVideoMergeTest extends TestCase
 
         @unlink($this->dir . '/out.mkv');
         $failed = $this->merge()->withClusters($this->dir . '/tracks.mkv', $this->dir . '/out.mkv', static fn(): \App\Core\Models\Result => \App\Core\Models\Result::parsingFailure('no line could be read'));
+        self::assertTrue($failed->isFailure());
         self::assertSame('no line could be read', $failed->getMessage());
         self::assertTrue($this->merge()->withClusters($this->dir . '/tracks.mkv', $this->dir . '/out.mkv', static fn(): \App\Core\Models\Result => \App\Core\Models\Result::success())->isFailure(), 'a file that stands there is not written over');
     }

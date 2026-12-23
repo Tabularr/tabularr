@@ -809,7 +809,10 @@ final class MediaSplitterTest extends TestCase
         return $runner;
     }
 
-    /** @param list<string> $copied The text of each part copied once more. */
+    /**
+     * @param list<string> $copied The text of each part copied once more.
+     * @param Result<mixed>|null $fails What each copy ends with, or null for one that is written.
+     */
     private function writerWithSubtitles(array &$copied, ?Result $fails = null): SplitPartWriter
     {
         $writer = self::createStub(SplitPartWriter::class);

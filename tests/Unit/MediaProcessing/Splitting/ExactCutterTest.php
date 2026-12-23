@@ -524,12 +524,18 @@ final class ExactCutterTest extends TestCase
 
                 self::assertSame($expected === null, $result->isSuccess(), $extension . ' ' . $case . ': ' . $result->getMessage());
                 self::assertStringContainsString($expected ?? '', $result->getMessage());
-                self::assertSame($extension === 'mkv' ? null : [basename($part), 55.8, null], $extension === 'mkv' ? null : $this->endsAsked[0], 'an MP4 is read by its index, from four seconds before its end');
+                self::assertSame($extension === 'mkv' ? null : [basename($part), 55.8, null], $extension === 'mkv' ? null : $this->firstEndAsked(), 'an MP4 is read by its index, from four seconds before its end');
                 if ($expected === null) {
                     self::assertSame(['Show.' . $extension, 118.5, 123.5], array_last($this->endsAsked), 'the source is read near the cut alone');
                 }
             }
         }
+    }
+
+    /** @return array{string, float, float|null}|null */
+    private function firstEndAsked(): ?array
+    {
+        return $this->endsAsked[0] ?? null;
     }
 
     /** The last part shows as late a picture as the file does, and its sound reaches as far. */
