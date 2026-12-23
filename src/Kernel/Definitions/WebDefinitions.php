@@ -299,6 +299,21 @@ final class WebDefinitions
             \App\Web\Api\ApiAuthGuard::class                  => autowire(),
             \App\Web\Api\CallerPathTranslator::class           => autowire(),
             \App\Web\Controllers\TriggerHookController::class => autowire(),
+            \App\Web\Api\HeldCalls\HeldCallStore::class => static fn(): \App\Web\Api\HeldCalls\HeldCallStore => new \App\Web\Api\HeldCalls\HeldCallStore(),
+            \App\Web\Api\HeldCalls\HeldCallGate::class => autowire(),
+            // The hooks' routes are made the first time a call waits, see HeldCallsDuty.
+            \App\Web\Api\HeldCalls\HeldCallsDuty::class => static fn(Container $container): \App\Web\Api\HeldCalls\HeldCallsDuty => new \App\Web\Api\HeldCalls\HeldCallsDuty(
+                self::resolve($container, \App\Web\Api\HeldCalls\HeldCallStore::class),
+                self::resolve($container, \App\Core\Background\WorkPause::class),
+                static function () use ($container): \App\Web\Routing\Router {
+                    $router = new \App\Web\Routing\Router();
+                    \App\Web\Routing\HookRoutes::register($router, self::resolve($container, \App\Web\Controllers\TriggerHookController::class));
+
+                    return $router;
+                },
+                self::resolve($container, \App\Core\Utils\MonotonicClock::class),
+                self::resolve($container, \App\Core\Logging\LoggerInterface::class),
+            ),
             \App\Web\Api\V1\V1Auth::class => autowire(),
             \App\Web\Api\V1\Controllers\SpecController::class => autowire(),
             \App\Web\Api\V1\Controllers\SystemController::class => autowire(),

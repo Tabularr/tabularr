@@ -515,6 +515,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /titles:
     get:
       operationId: listTitles
@@ -1113,6 +1115,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /titles/{id}/files:
     get:
       operationId: listTitleFiles
@@ -1408,6 +1412,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /volumes/{id}:
     get:
       operationId: getVolume
@@ -2309,6 +2315,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /files/{id}/restore:
     post:
       operationId: restoreFile
@@ -2402,6 +2410,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /tags:
     get:
       operationId: listTags
@@ -2559,6 +2569,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /tags/{key}:
     get:
       operationId: getTag
@@ -2689,6 +2701,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     delete:
       operationId: deleteTag
       summary: Delete a tag
@@ -2718,6 +2732,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /filter-presets:
     get:
       operationId: listFilterPresets
@@ -3679,6 +3695,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /jobs/{id}:
     get:
       operationId: getJob
@@ -3965,6 +3983,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /jobs/{id}/retry:
     post:
       operationId: retryJob
@@ -4051,6 +4071,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /task-presets:
     get:
       operationId: listTaskPresets
@@ -4189,6 +4211,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /task-presets/{uid}:
     get:
       operationId: getTaskPreset
@@ -4322,6 +4346,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     delete:
       operationId: deleteTaskPreset
       summary: Delete a task preset
@@ -4350,6 +4376,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /triggers:
     get:
       operationId: listTriggers
@@ -4484,6 +4512,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /triggers/{uid}:
     get:
       operationId: getTrigger
@@ -4618,6 +4648,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     delete:
       operationId: deleteTrigger
       summary: Delete a trigger
@@ -4643,6 +4675,8 @@ paths:
           $ref: '#/components/responses/Throttled'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 webhooks:
   task.finished:
     post:

@@ -71,6 +71,9 @@ use Throwable;
  * environment. Each pass first checks that server, and a runner whose server has ended
  * releases the lease and exits before its next duty, so it never outlives the server that
  * started it on a host where nothing else stops it.
+ *
+ * No duty runs while a package replaces the program or a database is compacted, which
+ * {@see WorkPause} answers before each pass.
  */
 class BackgroundRunner
 {
@@ -130,7 +133,10 @@ class BackgroundRunner
     /** Whether the wait for the migration of a restored database has been logged. */
     private bool $migrationWaitNoted = false;
 
-    /** Whether the last pass ran no duty, because it waited for a migration or could not prove the lease. */
+    /** Why the last pass waited, so the wait is logged once. */
+    private ?WorkPauseReason $pauseNoted = null;
+
+    /** Whether the last pass ran no duty, because it waited or could not prove the lease. */
     private bool $heldBack = false;
 
     /** When the server was last probed by starting a program, by {@see now()}. */
@@ -166,6 +172,7 @@ class BackgroundRunner
      *        or null when it has none, read from `memory_limit` by default.
      * @param ?RunnerStartupWait $startupWait Records the runner's first start in this launch, which
      *        the startup wait counts from, once the lease is held. Null records nothing.
+     * @param ?WorkPause $workPause Whether Tabularr starts no work now, which a pass waits for.
      */
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
@@ -188,6 +195,7 @@ class BackgroundRunner
         ?\Closure                              $wallClock = null,
         ?\Closure                              $memoryLimitBytes = null,
         private readonly ?RunnerStartupWait    $startupWait = null,
+        private readonly ?WorkPause            $workPause = null,
     ) {
         $this->duties = $duties;
         $this->memoryBytes = $memoryBytes ?? static fn(): int => memory_get_usage(true);
@@ -371,6 +379,20 @@ class BackgroundRunner
         if ($this->waitsForMigration()) {
             return null;
         }
+        $pause = $this->pauseReason();
+        if ($pause !== null) {
+            // The renewal writes to the main database, which a compaction lets nobody do. The
+            // supervisor starts no second runner while it lasts, so the lease may go stale.
+            if ($pause !== WorkPauseReason::DatabaseCompaction && $this->confirmLease($token, $pid, $host) === false) {
+                $this->logger->debug('Lease lost to another runner — exiting.', LogCategory::forClass(self::class));
+                $this->shutdownDuties();
+
+                return 0;
+            }
+            $this->heldBack = true;
+
+            return null;
+        }
 
         foreach ($this->duties as $duty) {
             $lease = $this->confirmLease($token, $pid, $host);
@@ -406,6 +428,23 @@ class BackgroundRunner
         }
 
         return null;
+    }
+
+    /**
+     * Why this runner does no work now, or null when it may work. While a package replaces the
+     * program, a duty could load half of each version, and while a database is compacted, its
+     * writes would wait and then fail. The due schedules and everything else a duty would do wait
+     * with it, and the first pass afterwards does them.
+     */
+    private function pauseReason(): ?WorkPauseReason
+    {
+        $reason = $this->workPause?->reason();
+        if ($reason !== null && $reason !== $this->pauseNoted) {
+            $this->logger->info($reason->runnerLine(), LogCategory::forClass(self::class));
+        }
+        $this->pauseNoted = $reason;
+
+        return $reason;
     }
 
     /**

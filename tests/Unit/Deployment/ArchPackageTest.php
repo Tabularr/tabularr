@@ -170,7 +170,7 @@ final class ArchPackageTest extends TestCase
         self::assertMatchesRegularExpression('/^\s+systemd-sysusers [^\n]+ \|\| \{\n[^\n]+\n\s+return 1\n/m', $configure);
         self::assertMatchesRegularExpression('/^\s+systemd-tmpfiles --create [^\n]+ \|\| \{\n[^\n]+\n\s+return 1\n/m', $configure);
 
-        foreach (['post_install' => 'FIRST_SETUP=1', 'post_upgrade' => 'tabularr_first_setup_is_owed && FIRST_SETUP=1'] as $function => $first) {
+        foreach (['post_install' => 'FIRST_SETUP=1', 'post_upgrade' => 'trap \'rm -f \/run\/tabularr-replacing\' EXIT\n    tabularr_first_setup_is_owed && FIRST_SETUP=1'] as $function => $first) {
             self::assertMatchesRegularExpression(
                 '/^    ' . $first . '\n    tabularr_configure \|\| \{\n\s+tabularr_configure_failed\n\s+return 1\n\s+\}\n/',
                 $this->installFunction($function),
@@ -198,7 +198,7 @@ final class ArchPackageTest extends TestCase
 
         $remove = $this->installFunction('post_remove');
         // Only what the root updater made goes, which is never in the data root.
-        self::assertDoesNotMatchRegularExpression('/^\s*(sudo )?rm (?!-rf \/var\/lib\/tabularr-update \/var\/cache\/tabularr-update \/run\/tabularr-update$)/m', $remove);
+        self::assertDoesNotMatchRegularExpression('/^\s*(sudo )?rm (?!-rf \/var\/lib\/tabularr-update \/var\/cache\/tabularr-update \/run\/tabularr-update$|-f \/run\/tabularr-replacing$)/m', $remove);
         self::assertStringNotContainsString('userdel', $remove);
         self::assertStringContainsString('are still in $DATA_ROOT, so a later install', $remove);
         self::assertStringContainsString('echo "    sudo bash $DELETE_SCRIPT"', $remove);

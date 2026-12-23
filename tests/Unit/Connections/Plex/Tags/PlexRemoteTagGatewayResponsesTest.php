@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\Tags\PlexRemoteTagGateway;
 use App\Core\Http\HttpClient;
+use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
@@ -162,9 +163,10 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
 
     /**
      * A read-back of several labels reads the catalog once and asks each label once for each
-     * section, and a label named by its number in the catalog is read as that label.
+     * section, and a label named by its number in the catalog is read as that label. Each label's
+     * answer is handed on before the next label is asked for, so no two are in memory together.
      */
-    public function testAReadBackOfSeveralLabelsReadsTheCatalogOnceAndFindsALabelByItsNumber(): void
+    public function testAReadBackOfSeveralLabelsReadsTheCatalogOnceAndHandsEachAnswerOn(): void
     {
         $fixture = new Fixture(self::createStub(HttpClient::class), [
             Fixture::response('{"MediaContainer":{"Directory":[{"id":77,"tag":"Kids"},{"id":79,"tag":"Netflix"}]}}'),
@@ -173,16 +175,49 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         ]);
         $items = [new RemoteTagItem(1, '10', '3', 'movie'), new RemoteTagItem(2, '11', '3', 'movie')];
 
-        $result = self::gateway($fixture)->readBackTags(self::target(), [new RemoteTagIdentity('kids', 'kids'), new RemoteTagIdentity('79', '79')], $items);
+        $answers = [];
+        $result = self::gateway($fixture)->readBackTags(
+            self::target(),
+            [new RemoteTagIdentity('kids', 'kids'), new RemoteTagIdentity('79', '79')],
+            $items,
+            static function (array $answer) use (&$answers, $fixture): Result {
+                $answers[] = [count($fixture->requests), $answer];
+
+                return Result::success();
+            },
+        );
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame(['kids' => ['10' => true, '11' => false], '79' => ['10' => false, '11' => true]], $result->getValue());
+        self::assertSame([
+            [2, ['kids' => ['10' => true, '11' => false]]],
+            [3, ['79' => ['10' => false, '11' => true]]],
+        ], $answers);
         self::assertSame(
             ['https://fixture.invalid/library/tags?type=11',
                 'https://fixture.invalid/library/sections/3/all?type=1&label=77',
                 'https://fixture.invalid/library/sections/3/all?type=1&label=79'],
             array_map(static fn(array $request): string => Cast::toString($request[1]), $fixture->requests),
         );
+    }
+
+    /** An answer that could not be taken ends the read, and no further label is asked for. */
+    public function testAReadBackEndsWhenAnAnswerIsNotTaken(): void
+    {
+        $fixture = new Fixture(self::createStub(HttpClient::class), [
+            Fixture::response('{"MediaContainer":{"Directory":[{"id":77,"tag":"Kids"},{"id":79,"tag":"Netflix"}]}}'),
+            Fixture::response('{"MediaContainer":{"Metadata":[{"ratingKey":"10"}]}}'),
+        ]);
+
+        $result = self::gateway($fixture)->readBackTags(
+            self::target(),
+            [new RemoteTagIdentity('kids', 'kids'), new RemoteTagIdentity('Netflix', 'Netflix')],
+            [new RemoteTagItem(1, '10', '3', 'movie')],
+            static fn(array $answer): Result => Result::databaseFailure('The answer could not be written.'),
+        );
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('The answer could not be written.', $result->getMessage());
+        self::assertCount(2, $fixture->requests);
     }
 
     public function testAnEmptyBatchSucceedsWithoutARequest(): void

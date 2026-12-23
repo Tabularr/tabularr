@@ -15,6 +15,7 @@ use App\Core\Process\CommandLine;
 use App\Core\Process\DetachedProcess;
 use App\Core\Process\PhpCliCommand;
 use App\Core\Process\ProcessSwitch;
+use App\Core\Process\ProgramReplacement;
 use App\Core\Utils\ProcessUtils;
 
 /**
@@ -51,6 +52,10 @@ class SetupWebhookJobLauncher
      */
     public function start(SetupWebhookJobKind $kind, string $runId, int $step): Result
     {
+        $replacing = (new ProgramReplacement())->refusal();
+        if ($replacing !== null) {
+            return $replacing->withCategory(LogCategory::forClass(self::class));
+        }
         if (ProcessSwitch::Jobs->isOff()) {
             return Result::invalidArgumentFailure(ProcessSwitch::Jobs->refusal(), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }

@@ -27,6 +27,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\UnicodeLower;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Remote\HeldTagLink;
+use App\Library\TitleTags\Remote\ReadBackLabels;
 use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
 use App\Library\TitleTags\Remote\RemoteTagConnection;
 use App\Library\TitleTags\Remote\RemoteTagConnectionResolver;
@@ -109,7 +110,7 @@ final class TitleTagSender
         $sent = 0;
         $failed = 0;
         $held = 0;
-        $claimed = [];
+        $claims = new DrainClaims();
         while (true) {
             $ready = $this->sends->claimReady($batchSize);
             if ($ready->isFailure()) {
@@ -119,19 +120,19 @@ final class TitleTagSender
             if ($rows === []) {
                 break;
             }
-            $again = array_values(array_filter($rows, static fn(array $row): bool => ($claimed[$row['id']] ?? 0) >= self::SENDS_PER_DRAIN));
+            $again = array_values(array_filter($rows, static fn(array $row): bool => $claims->of($row['id']) >= self::SENDS_PER_DRAIN));
             if ($again !== []) {
                 $waited = $this->sends->postpone(array_column($again, 'id'), 'The send was made twice in this sync, so it waits for the next one.');
                 if ($waited->isFailure()) {
                     return $waited;
                 }
-                $rows = array_values(array_filter($rows, static fn(array $row): bool => ($claimed[$row['id']] ?? 0) < self::SENDS_PER_DRAIN));
+                $rows = array_values(array_filter($rows, static fn(array $row): bool => $claims->of($row['id']) < self::SENDS_PER_DRAIN));
                 if ($rows === []) {
                     continue;
                 }
             }
             foreach ($rows as $row) {
-                $claimed[$row['id']] = ($claimed[$row['id']] ?? 0) + 1;
+                $claims->add($row['id']);
             }
             $batch = $this->send($rows, $unanswered);
             if ($batch->isFailure()) {
@@ -186,25 +187,23 @@ final class TitleTagSender
         if ($mappings->isFailure()) {
             return $mappings;
         }
-        $rows = $this->runner->fetchAll(
-            "SELECT r.id, r.mapping_id, r.media_title_id, r.send_operation FROM tag_mapping_titles r
+        $links = $this->runner->fetchColumnList(
+            "SELECT DISTINCT r.mapping_id FROM tag_mapping_titles r
                JOIN tag_mappings m ON m.id = r.mapping_id
               WHERE r.send_state = 'sent'
                 AND (:connections IS NULL OR m.connection_id IN (SELECT value FROM json_each(:connections)))
               ORDER BY r.mapping_id",
             [':connections' => $connectionIds === null ? [null, SQLITE3_NULL] : [Json::encodeValue(array_values($connectionIds)) ?? '[]', SQLITE3_TEXT]],
-            'sends left sent',
+            'links with sends left sent',
             LogCategory::forClass(self::class),
         );
-        if ($rows->isFailure()) {
-            return $rows;
-        }
-        $grouped = [];
-        foreach ($rows->getValue() as $row) {
-            $grouped[RowCast::int($row['mapping_id'] ?? null)][RowCast::int($row['media_title_id'] ?? null)] = RowCast::int($row['id'] ?? null);
+        if ($links->isFailure()) {
+            return $links;
         }
         $settled = 0;
-        foreach ($grouped as $mappingId => $titles) {
+        // One link's sends are read at a time, because the sends of every link together are as many
+        // as the library's titles times its links.
+        foreach (array_map(RowCast::int(...), $links->getValue()) as $mappingId) {
             $mapping = $mappings->getValue()[$mappingId] ?? null;
             if ($mapping === null || HeldTagLink::isHeldRow($mapping)) {
                 continue;
@@ -213,6 +212,19 @@ final class TitleTagSender
             $target = $this->connections->forMapping(RowCast::int($mapping['connection_id'] ?? null));
             if ($gateway === null || $target === null) {
                 continue;
+            }
+            $sent = $this->runner->fetchAll(
+                "SELECT id, media_title_id FROM tag_mapping_titles WHERE mapping_id = :mapping_id AND send_state = 'sent'",
+                [':mapping_id' => [$mappingId, SQLITE3_INTEGER]],
+                'sends left sent',
+                LogCategory::forClass(self::class),
+            );
+            if ($sent->isFailure()) {
+                return $sent;
+            }
+            $titles = [];
+            foreach ($sent->getValue() as $row) {
+                $titles[RowCast::int($row['media_title_id'] ?? null)] = RowCast::int($row['id'] ?? null);
             }
             if ($gateway->confirmsWrites()) {
                 $again = $this->sends->sendAgain(array_values($titles));
@@ -311,8 +323,9 @@ final class TitleTagSender
 
     /**
      * Reads every linked tag of one media server on the titles named, one library section at a
-     * time: one read of all the links for each section, written into the satellite, and a fresh
-     * read recorded for the titles each of whose items every link's answer covered. A section
+     * time: one read of all the links for each section, each answer written into the satellite as
+     * it comes, and a fresh read recorded for the titles each of whose items every link's answer
+     * covered. A section
      * whose read fails ends the connection's read for this run, and what earlier sections read
      * stays recorded.
      *
@@ -383,23 +396,15 @@ final class TitleTagSender
             if ($keepGoing !== null && !$keepGoing()) {
                 break;
             }
-            $holds = $gateway->readBackTags($target, array_values($tags), $items);
-            if ($holds->isFailure()) {
-                return $holds;
+            $answered = $this->readSection($gateway, $target, array_values($tags), $items);
+            if ($answered->isFailure()) {
+                return $answered;
             }
-            /** @var array<array-key, array<array-key, bool>> $byLabel */
-            $byLabel = $holds->getValue();
-            $written = $this->mediaWriteTransaction->run(fn(): Result => $this->mirror->writeReadBackLabels($connectionId, $byLabel))
-                ?? Result::databaseFailure('The read could not be written into the satellite.');
-            if ($written->isFailure()) {
-                return $written;
-            }
+            $labelsAnswered = $answered->getValue();
             $complete = [];
             foreach ($items as $item) {
-                foreach (array_keys($tags) as $label) {
-                    if (!array_key_exists($item->remoteId, $byLabel[$label] ?? [])) {
-                        continue 2;
-                    }
+                if (($labelsAnswered[$item->remoteId] ?? 0) !== count($tags)) {
+                    continue;
                 }
                 $answeredItems[$item->mediaTitleId] = ($answeredItems[$item->mediaTitleId] ?? 0) + 1;
                 if ($answeredItems[$item->mediaTitleId] === $itemsOfTitle[$item->mediaTitleId]) {
@@ -416,6 +421,46 @@ final class TitleTagSender
         }
 
         return Result::successWithInt($read);
+    }
+
+    /**
+     * Reads the tags on the items of one library section, writes each answer into the satellite as
+     * it comes, and keeps for each item only how many of the tags were answered. An answer changes
+     * nothing that another writer changed since the read began, as
+     * {@see \App\Library\TitleTags\Remote\ReadBackLabels} says.
+     *
+     * @param list<RemoteTagIdentity> $tags
+     * @param non-empty-list<RemoteTagItem> $items
+     * @return Result<array<array-key, int>> each item's remote id to how many tags were answered for it
+     */
+    private function readSection(RemoteTagGateway $gateway, RemoteTagConnection $target, array $tags, array $items): Result
+    {
+        $started = $this->mirror->startReadBack(
+            $target->connectionId,
+            array_map(static fn(RemoteTagIdentity $tag): string => $tag->key, $tags),
+            array_map(static fn(RemoteTagItem $item): string => $item->remoteId, $items),
+        );
+        if ($started->isFailure()) {
+            return $started;
+        }
+        /** @var ReadBackLabels $labels */
+        $labels = $started->getValue();
+        $answered = [];
+        $read = $gateway->readBackTags($target, $tags, $items, function (array $holdsByLabel) use ($labels, &$answered): Result {
+            foreach ($holdsByLabel as $holds) {
+                foreach (array_keys($holds) as $remoteId) {
+                    $answered[$remoteId] = ($answered[$remoteId] ?? 0) + 1;
+                }
+            }
+            $changes = $labels->changes($holdsByLabel);
+
+            return $changes === []
+                ? Result::successWithInt(0, 'The satellite holds what was read.', LogLevel::Debug)
+                : $this->mediaWriteTransaction->run(fn(): Result => $this->mirror->writeReadBackChanges($labels, $changes))
+                    ?? Result::databaseFailure('The read could not be written into the satellite.');
+        });
+
+        return $read->isFailure() ? $read : Result::successWithArray($answered);
     }
 
     /**

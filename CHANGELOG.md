@@ -21,6 +21,15 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Convert to MP4 tags H.265 video as Apple's devices ask.** FFmpeg tagged H.265 from an MKV
   `hev1`, which Apple advises against. It is now tagged `hvc1`, and Dolby Vision profile 5 `dvh1`. A
   video that comes from an MP4 keeps the tag it had.
+- **Tasks — The weekly Optimize Databases compacts a database only when that is worth it.** It
+  compacts a database when a tenth of its file or more is free space, and its result says how much
+  each one gave back and which stayed as it is. The *Optimize* button and every other run you start
+  still compact both databases.
+- **Deploy — On Linux, runs wait while an update replaces the program.** A run that started in the
+  seconds in which the package's files were written could fail, because it loaded half of each
+  version. From this version on, runs, schedules, and webhooks wait for the new version to start.
+  On Arch Linux, a webhook that arrives in the two seconds between the removal of the old files and
+  the new ones is still lost. The update to this version itself goes as before.
 - **Connections — A series' runtime on TMDB and TVDB is the usual length of its episodes.** For many
   series Tabularr took the length of the last episode, which is often a finale of double length, so
   the right series scored 0% on *Runtime* in Title Matching, and another of the same name could stand
@@ -182,6 +191,20 @@ All notable changes to this project are documented here. The format follows
   DC.mkv. They are the card of a file's task result, *Rename in Sonarr*, the dialog of what is wrong on a
   server, a rescan that waits, notifications, Run Task, and a few messages. A folder with a backslash in
   its name that you type in the address bar of the Media Table is now scanned as well.
+- **Performance — Sync Title Tags no longer runs out of memory on a large library.** The first sync
+  after an update from 0.2.0-beta reads every title's tags from Plex, Jellyfin, and Emby, and it kept
+  every answer until the last tag of a library was read. 20,000 titles with 300 linked tags took
+  402 MB, which could end the run at its memory limit each time. They now take 23 MB.
+- **Tasks — Schedules, runs, and webhooks wait while Optimize Databases compacts a database.** On a
+  large library that takes minutes, and nothing else can write meanwhile. The background runner
+  stopped and started again, a webhook could fail, and the Events page got errors that say
+  "database is locked". They now wait, and Tabularr takes a webhook from Sonarr, Radarr, Lidarr, or
+  Bazarr up when the task ends. A script that changes something through the API is told when to come
+  back, and a task you start on a page in a long compaction says at once why it cannot start.
+- **Connections — A file no library scan has added yet is no longer blamed on the path mappings.**
+  When Get Recent Changes read a title moments after its import, a warning said that a wrong path
+  mapping is the usual cause. Tabularr now looks for the file on the disk first and warns only when
+  no file is where the path mappings point. A disk that does not answer is named as that.
 
 ## [0.3.0-beta] - 2026-12-22
 

@@ -79,6 +79,21 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
      */
     public ?array $readBackHolds = [];
 
+    /**
+     * The tags a read-back of several gets no answer for, as when Plex fails one label query.
+     *
+     * @var list<string>
+     */
+    public array $unansweredTags = [];
+
+    /**
+     * Runs after a tag of {@see readBackTags()} was read and before its answer is handed on, for a
+     * change a person makes at that moment.
+     *
+     * @var (\Closure(string): void)|null
+     */
+    public ?\Closure $whileReading = null;
+
     /** @var list<list<string>> the item ids of every read-back */
     public array $readBacks = [];
 
@@ -300,25 +315,31 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
     }
 
     /**
-     * Each tag read back by {@see readBack()}, so every tag's read is recorded and a read-back
-     * that fails fails them all.
+     * Each tag read back by {@see readBack()} and handed on as one answer, as Plex's gateway does,
+     * so every tag's read is recorded and a read-back that fails fails them all.
      *
      * @param list<RemoteTagIdentity> $tags
      * @param list<\App\Library\TitleTags\Remote\RemoteTagItem> $items
-     * @return Result<array<string, array<array-key, bool>>>
+     * @param callable(array<array-key, array<array-key, bool>>): Result<mixed> $onAnswer
+     * @return Result<null>
      */
     #[Override]
-    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items, callable $onAnswer): Result
     {
-        $out = [];
         foreach ($tags as $tag) {
             $read = $this->readBack($target, $tag, $items);
             if ($read->isFailure()) {
                 return $read;
             }
-            $out[$tag->key] = $read->getValue();
+            if ($this->whileReading !== null) {
+                ($this->whileReading)($tag->key);
+            }
+            $taken = $onAnswer(in_array($tag->key, $this->unansweredTags, true) ? [] : [$tag->key => $read->getValue()]);
+            if ($taken->isFailure()) {
+                return $taken;
+            }
         }
 
-        return Result::successWithArray($out);
+        return Result::success();
     }
 }
