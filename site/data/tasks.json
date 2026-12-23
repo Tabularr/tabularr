@@ -15682,7 +15682,7 @@
         },
         "a5f0a296": {
             "label": "Optimize Databases",
-            "description": "Stale rows are pruned, search indexes are compacted, and every SQLite database is vacuumed. This covers metadata caches, task history, and the main library.",
+            "description": "Stale rows are pruned, search indexes are compacted, and the SQLite databases are vacuumed. A scheduled run vacuums only a database whose file is a tenth free or more. This covers metadata caches, task history, and the main library.",
             "notice": "",
             "category": "system",
             "labels": [],

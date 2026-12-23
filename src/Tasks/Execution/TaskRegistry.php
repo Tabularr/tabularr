@@ -1217,7 +1217,7 @@ class TaskRegistry implements TaskLabels
             'a5f0a296',
             \App\Tasks\System\DatabaseOptimizeSystemTask::class,
             'Optimize Databases',
-            'Stale rows are pruned, search indexes are compacted, and every SQLite database is vacuumed. This covers metadata caches, task history, and the main library.',
+            'Stale rows are pruned, search indexes are compacted, and the SQLite databases are vacuumed. A scheduled run vacuums only a database whose file is a tenth free or more. This covers metadata caches, task history, and the main library.',
             false,
             false,
             1,

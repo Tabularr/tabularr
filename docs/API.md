@@ -216,7 +216,7 @@ which `RequestLogContext` holds for the logger, and only these answers send it b
 | `429` | `throttled` | Too many refusals of one token, or of any token from one address, with `Retry-After` |
 | `500` | `internal_error` | The database or the disk failed a read or a write, and the log names the request ID |
 | `503` | `auth_misconfigured` | Sign-in is on with no account to sign in with |
-| `503` | `unavailable` | The install lacks what the request needs, such as the API description, or the drive that holds a file's bytes does not answer |
+| `503` | `unavailable` | The install lacks what the request needs, such as the API description, the drive that holds a file's bytes does not answer, or Optimize Databases compacts a database |
 
 A create answers `201` with the resource and its `Location`, and a delete answers `204` with
 no body. An edit is a `PATCH` with a JSON Merge Patch, RFC 7396, sent as
