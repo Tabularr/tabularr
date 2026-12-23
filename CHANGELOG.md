@@ -21,10 +21,10 @@ All notable changes to this project are documented here. The format follows
 - **Performance — The Extension filter lists its values about five times as fast on a large library.**
   On a library of 690,000 files the list took 210 ms to read and now takes 44 ms. It offers the
   extensions of the files in your library, and no longer one that only removed files had.
-- **Performance — The Media Table sorts by an episode field of a media server half a second faster.**
-  In the Flat view, each block of rows sorted by such a field, such as the episode title in Plex,
-  first read every episode of every media server. On a library of 690,000 files with four servers
-  that took 0.6 seconds for each block, and 1.1 seconds for a sort by the number of people credited.
+- **Performance — The Media Table shows a new sort by an episode field of a media server about half a
+  second sooner.** In the Flat view, the first rows of such a sort, such as by the episode title in
+  Plex, waited until every episode of that server's kind had been read. On a library of 690,000 files
+  that took up to 0.6 seconds.
 - **Performance — A library scan looks up merged and moved titles without reading every title.** Each
   title that lost all of its files cost a scan 10 ms on a library of 70,000 titles, and now costs a
   tenth of a millisecond.

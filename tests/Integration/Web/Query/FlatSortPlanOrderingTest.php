@@ -240,8 +240,8 @@ final class FlatSortPlanOrderingTest extends TestCase
     }
 
     /**
-     * The key a file with no source row sorts by is asked for each page, and it reads no row of any
-     * table, whatever the sort. The plan does not show it, because SQLite names a table it never
+     * The first rows of a sort ask for the key a file with no source row sorts by, and that reads no
+     * row of any table, whatever the sort. The plan does not show it, because SQLite names a table it never
      * opens, so every row read passes through a view that counts it.
      */
     public function testTheKeyOfAFileWithNoSourceRowReadsNoRow(): void
