@@ -12,6 +12,7 @@ use App\Core\Process\RuntimeProcessContext;
 use App\Library\Owed\OwedWorkLedger;
 use App\Library\Rename\OwedRenameRows;
 use App\Library\Rename\OwedRenameRunRepository;
+use App\Library\Rename\OwedTitleFolderMoveRepository;
 use PHPUnit\Framework\Assert;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\RuntimeOwedWorkViews;
@@ -21,6 +22,9 @@ final class OwedRenameRunsFactory
 {
     public readonly SqliteConnection $db;
     public readonly OwedRenameRunRepository $repository;
+
+    /** The moves of title folders in the same ledger. */
+    public readonly OwedTitleFolderMoveRepository $titleFolderMoves;
 
     /** The run a row written here is of. */
     public readonly RuntimeProcessContext $process;
@@ -42,12 +46,19 @@ final class OwedRenameRunsFactory
             }
         };
         $this->repository = self::over($database, $this->process);
+        $this->titleFolderMoves = self::titleFolderMovesOver($database, $this->process);
     }
 
     /** A repository over `$database`, whose rows name the run of `$process` and the volumes `$volumes` reads. */
     public static function over(MainDatabase $database, RuntimeProcessContext $process = new RuntimeProcessContext(), VolumeIdentity $volumes = new VolumeIdentity()): OwedRenameRunRepository
     {
         return new OwedRenameRunRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()), new OwedRenameRows($database, new SpyLogger(), new SqliteRunnerFactory(), $process, $volumes));
+    }
+
+    /** The moves of title folders over `$database`, whose rows name the run of `$process` and the volumes `$volumes` reads. */
+    public static function titleFolderMovesOver(MainDatabase $database, RuntimeProcessContext $process = new RuntimeProcessContext(), VolumeIdentity $volumes = new VolumeIdentity()): OwedTitleFolderMoveRepository
+    {
+        return new OwedTitleFolderMoveRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()), new OwedRenameRows($database, new SpyLogger(), new SqliteRunnerFactory(), $process, $volumes));
     }
 
     /** A repository of its own, for a test that does not read what was written down. */

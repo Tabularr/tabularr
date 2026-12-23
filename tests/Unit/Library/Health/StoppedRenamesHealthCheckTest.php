@@ -123,6 +123,23 @@ final class StoppedRenamesHealthCheckTest extends TestCase
         );
     }
 
+    /** A title folder Sonarr or Radarr moved for a stopped run waits while the library folder is away, and the row names both folder names. */
+    public function testATitleFolderWhoseLibraryFolderIsAwaySaysWhatToConnect(): void
+    {
+        $id = $this->runs->titleFolderMoves->write('/m/TV/Show', '/m/TV/Show (2020)', new ProcessIdentity(0, ''), 1)->getValue();
+        self::assertSame([], $this->issues(), 'the first attempt comes within a minute, so nothing is wrong yet');
+        $this->waits($this->runs->titleFolderMoves->rows, $id, 'the folder /m/TV is not there now');
+
+        $issues = $this->issues();
+
+        self::assertCount(1, $issues);
+        self::assertSame([HealthSeverity::Warning, 'The library still lists a title by its old folder name'], [$issues[0]->severity, $issues[0]->title]);
+        self::assertSame(
+            'A task was stopped while the title folder Show was renamed to Show (2020), and the library still lists it by its old folder name, because the folder /m/TV is not there now. Connect the disk or the network share that holds the library folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.',
+            $issues[0]->message,
+        );
+    }
+
     public function testThePageNamesSomeAndCountsTheRest(): void
     {
         $limit = SettingsRegistry::STOPPED_RENAME_HEALTH_LIMIT;
@@ -147,7 +164,7 @@ final class StoppedRenamesHealthCheckTest extends TestCase
     /** @return list<HealthIssue> */
     private function issues(): array
     {
-        return (new StoppedRenamesHealthCheck($this->trades->repository, $this->sidecars->repository, $this->runs->repository, new ResultHandler(new SpyLogger())))->issues();
+        return (new StoppedRenamesHealthCheck($this->trades->repository, $this->sidecars->repository, $this->runs->repository, $this->runs->titleFolderMoves, new ResultHandler(new SpyLogger())))->issues();
     }
 
     private function trade(int $number): int

@@ -512,6 +512,30 @@ final class ServarrFolderRenameProcessorTest extends TestCase
         self::assertSame('/media/Series/New Folder', $put['body']['path']);
     }
 
+    /** The caller hears of the new path right before the request goes, and never where none does, so it can write the move down first. */
+    public function testTheCallerHearsOfTheNewPathBeforeTheRequestGoes(): void
+    {
+        $heard = [];
+        $beforeRequest = function (string $newPath) use (&$heard): void {
+            $heard[] = [$newPath, isset($this->put['url'])];
+        };
+        $item = ['id' => 5, 'tvdbId' => 1, 'tmdbId' => 1, ...$this->resolvedItem];
+        $asks = $this->makeProcessor(MediaKind::Series, ['folder' => 'New Folder'], 'Old Folder', item: ['path' => '/media/Series/Old Folder']);
+        self::assertTrue($asks->renameTitleDirectory($this->context(), $item, beforeRequest: $beforeRequest)->isSuccess());
+        self::assertSame([['/media/Series/New Folder', false]], $heard);
+
+        $heard = [];
+        self::assertTrue($asks->moveTitleDirectory($this->context(), $item, 'Chosen', $beforeRequest)->isSuccess());
+        self::assertSame('/media/Series/Chosen', $heard[0][0]);
+
+        $heard = [];
+        $matches = $this->makeProcessor(MediaKind::Series, ['folder' => 'Old Folder'], 'Old Folder');
+        self::assertTrue($matches->renameTitleDirectory($this->context(), $item, beforeRequest: $beforeRequest)->isSuccess());
+        $dry = $this->makeProcessor(MediaKind::Series, ['folder' => 'New Folder'], 'Old Folder', dryRun: true);
+        self::assertTrue($dry->renameTitleDirectory($this->context(), $item, beforeRequest: $beforeRequest)->isSuccess());
+        self::assertSame([], $heard, 'no request goes');
+    }
+
     public function testRenameMapsLocalDestinationBeforePuttingIt(): void
     {
         $base = $this->context();

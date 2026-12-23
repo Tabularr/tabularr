@@ -606,6 +606,15 @@ so Undo looks for the files where they are. Both the pass and Undo read a folder
 made, through `RenameMoveList::foldersMadeFromGroupValues()`, so an Undo launched before the pass took such
 a move back looks for the files where they are too.
 
+Rename Title Folders to Match Media Manager writes no Undo list, and Sonarr or Radarr moves its folders, so
+it writes each move down as a `title-folder-move` row right before it asks for the move, through
+`StoppedTitleFolderMoves::begin()`, and deletes the row once the library has the new folder. A run that is
+stopped in between leaves the row, and a move the run did not see through, because Sonarr or Radarr had not
+finished it in time, is handed on with no process. The pass has the library follow the folder when
+`RenameMoveList::folderMoveOnDisk()` shows it moved, and deletes the row when it does not. The first attempt
+is due half a minute after the row was written, because the media manager can still be moving the folder when
+the run is stopped, so a stopped move is finished within a minute. No other app is asked anything for it.
+
 The row waits while a library folder of the files does not answer or is not there, as
 `StoppedRenameFolders::whyLibraryAway()` reads it. The row keeps the volume of each library and work folder
 that answers when the run begins, through `StoppedRenameFolders::libraryFolders()`, because a library on a

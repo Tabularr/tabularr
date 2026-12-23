@@ -51,8 +51,10 @@ class KeptTitleFolderMove
      * {@see MediaTitleFolderChoice} reasons, or in a dry run asks `$manager`, the media manager's
      * name for a person, only whether it holds the title. A `$run` that keeps watch history writes
      * the folder down, as {@see MovedTitleFolder::settle()} says.
+     *
+     * @param (\Closure(string): void)|null $beforeRequest Called with the folder's new path right before the media manager is asked to move it.
      */
-    public function move(string $titlePath, string $newName, string $reason, string $manager, bool $dryRun, bool $askMediaServers, ?EpisodeRenameRun $run = null): KeptTitleFolderMoveResult
+    public function move(string $titlePath, string $newName, string $reason, string $manager, bool $dryRun, bool $askMediaServers, ?EpisodeRenameRun $run = null, ?\Closure $beforeRequest = null): KeptTitleFolderMoveResult
     {
         $titlePath = PathNormalizer::normalize($titlePath);
         $renamer = $this->renamerFor($titlePath);
@@ -72,7 +74,7 @@ class KeptTitleFolderMove
             $before = $found->getValue();
         }
 
-        $requested = $renamer->moveTitleFolder($titlePath, $newName)->log($this->resultHandler, __METHOD__);
+        $requested = $renamer->moveTitleFolder($titlePath, $newName, $beforeRequest)->log($this->resultHandler, __METHOD__);
         if ($requested->isFailure()) {
             $this->giveBackChoice($titlePath, $newName, $reason, $dryRun, $before);
 

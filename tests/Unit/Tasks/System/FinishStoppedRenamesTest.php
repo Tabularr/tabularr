@@ -70,7 +70,7 @@ final class FinishStoppedRenamesTest extends TestCase
             return Result::successWithInt($active);
         });
         $runs = new OwedRenameRunsFactory();
-        $duty = new StoppedRenamesDuty($trades->repository, $sidecars->repository, $records->repository, $runs->repository, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(new SpyLogger()), static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running);
+        $duty = new StoppedRenamesDuty($trades->repository, $sidecars->repository, $records->repository, $runs->repository, $runs->titleFolderMoves, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(new SpyLogger()), static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running);
         $look = static function () use ($duty, $clock, &$launches): int {
             $launches = [];
             $duty->tick()->log(new ResultHandler(new SpyLogger()), __METHOD__);
@@ -107,6 +107,13 @@ final class FinishStoppedRenamesTest extends TestCase
         self::assertSame(0, $look(), 'a run that renames files and still works');
         self::assertTrue($runs->repository->rows->takeOver($run, new ProcessIdentity(1, 'live'), new ProcessIdentity(self::GONE, ''))->getValue());
         self::assertSame(1, $look(), 'and a run that renamed files and was stopped, whose library rows may not follow them yet');
+
+        self::assertTrue($runs->db->exec("DELETE FROM scan_owed_work_items"));
+        self::assertTrue($runs->titleFolderMoves->write('/m/Show', '/m/Show (2020)', new ProcessIdentity(self::GONE, ''), time())->isSuccess());
+        self::assertSame(0, $look(), 'Sonarr may still be moving the folder in the first half minute');
+        self::assertTrue($runs->db->exec("DELETE FROM scan_owed_work_items"));
+        self::assertTrue($runs->titleFolderMoves->write('/m/Show', '/m/Show (2020)', new ProcessIdentity(self::GONE, ''), time() - SettingsRegistry::STOPPED_RENAME_FIRST_RETRY_SECONDS)->isSuccess());
+        self::assertSame(1, $look(), 'and then the title folder a stopped run had moved is followed');
     }
 
     /**
