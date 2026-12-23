@@ -8,7 +8,6 @@ use App\Config\Config;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
-use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;

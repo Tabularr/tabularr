@@ -47,6 +47,7 @@ import {
     presentContextMenu,
     runRowTitleAction,
 } from "app/context-menus";
+import {pathBaseName} from "app/client-paths";
 import {countText} from "app/count-formatter";
 import {openMetadataChoices} from "app/metadata-choices";
 import {openMetadataMatches} from "app/metadata-matches";
@@ -168,7 +169,7 @@ export function openTitleCommands(button) {
         }
         dismissContextMenu();
         if (action.startsWith("folder-") || action.startsWith("copy-folder") || action === "run-pinned-task") {
-            const folderName = subject.path.split(/[\\/]/).filter(Boolean).pop() || subject.name;
+            const folderName = pathBaseName(subject.path) || subject.name;
             handleFolderContextMenuAction(action, subject.path, folderName, [subject.path], item.getAttribute("data-task-key"));
         } else if (action === "edit-title") {
             runTitleCommand(`edit-title:${Number(item.getAttribute("data-connection-id")) || 0}`, subject);
@@ -506,7 +507,7 @@ export function initTitleTagPanel() {
         if (jobId < 1 || destination === "") {
             return;
         }
-        const folderName = sourcePath.split(/[\\/]/).filter(Boolean).pop() || "";
+        const folderName = pathBaseName(sourcePath);
         const separator = destination.lastIndexOf("\\") > destination.lastIndexOf("/") ? "\\" : "/";
         const targetPath = destination.replace(/[\\/]+$/, "") + separator + folderName;
         pendingTitleMove = {jobId, sourcePath, targetPath, titleId: Number(subject.id || 0), titleName: subject.name};

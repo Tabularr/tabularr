@@ -6,6 +6,7 @@ import {registerActions} from "app/actions";
 import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, markedHtml, nameHtml, optionNameHtml, pathHtml, plainText, settingsLinkHtml, settingsPath} from "app/core";
 import {badgeHtml} from "app/badge";
 import {calloutHtml} from "app/callout";
+import {pathBaseName} from "app/client-paths";
 import {confirmDialog} from "app/confirm";
 import {emptyLineHtml} from "app/empty-state";
 import {focusedOpener, pushLayer} from "app/escape-layers";
@@ -2602,7 +2603,7 @@ function configureTaskForSelection(taskKey) {
             return;
         }
         const path = gridFileRowElement(focused)?.getAttribute("data-file-path") || "";
-        appState.pickerContextOverride = [{type: "file", id: focused, path, name: path.split(/[\\/]/).filter(Boolean).pop() || "File"}];
+        appState.pickerContextOverride = [{type: "file", id: focused, path, name: pathBaseName(path) || "File"}];
     }
     setInlineStatus(status, "");
     return openTaskPickerAtFolderStep(false, taskKey);

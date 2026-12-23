@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A script task can ask whether a time limit or a Stop ended a read.** `WorkStops` joins the
   classes a script task may use, so a task that goes on after a failed read can end the file as
   stopped rather than decide something from a read that never finished.
+- **Connections — The API says which release a disc is of.** An album that holds two releases, such as an
+  original and a deluxe edition, can have disc 1 twice, and nothing told the two apart. A volume now has
+  `release`, and each entry of a `file.changed` notification has `volumeRelease`. It is the release's
+  MusicBrainz ID or its album tag, and null for the album's own release and for every season.
 
 ### Changed
 
@@ -153,6 +157,18 @@ All notable changes to this project are documented here. The format follows
   and Adjust Cuts now name the track, and no time is spent on an encode that cannot end.
 - **Tasks — A Stop or a time limit during an exact cut writes no warning.** It made a row on the Events
   page, and the task then tried to cut the file on keyframes.
+- **Tasks — Get Recent Changes from Metadata Providers goes on where it stopped.** On days whose list
+  of changed series TMDB cannot give in full, the task asks about each of your series. A run that
+  ended while it asked began again at the first series the next time, so a very large library might
+  never reach its last one. The next run now asks the series that were not reached.
+- **Performance — The Tags page opens faster on a large library.** It counted the titles of every tag
+  to show one page. On a library of 69,658 titles and 632 tags, a sort by name took 147 ms and now
+  takes 5 ms. A sort by the number of titles still counts them all.
+- **UI — A file or folder name with a backslash is shown whole on Linux and a Mac.** There a backslash
+  is an ordinary character, but a few places showed only the end of such a name, so AC\DC.mkv read
+  DC.mkv. They are the card of a file's task result, *Rename in Sonarr*, the dialog of what is wrong on a
+  server, a rescan that waits, notifications, Run Task, and a few messages. A folder with a backslash in
+  its name that you type in the address bar of the Media Table is now scanned as well.
 
 ## [0.3.0-beta] - 2026-12-22
 

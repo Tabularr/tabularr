@@ -15,16 +15,16 @@ export function normalizeServerPath(value) {
 
 /**
  * Turns the backslashes that separate names into forward slashes, as PathNormalizer::toUnix()
- * does. A path in the Windows form, rooted at a drive letter or a backslash-spelled share, has
- * every backslash turned. Any other path keeps its backslashes, because a Linux or macOS name may
- * hold one, and the server stores a Windows path with forward slashes already.
+ * does. Where the server runs on Windows every backslash separates names, and so it does on any
+ * server in a path in the Windows form, rooted at a drive letter or a backslash-spelled share. Any
+ * other path keeps its backslashes, because a Linux or macOS name may hold one.
  *
  * @param {string} path
  * @returns {string}
  */
 function toForwardSlashes(path) {
     const text = String(path ?? "");
-    return isWindowsForm(text) ? text.replace(/\\/g, "/") : text;
+    return serverRunsOnWindows() || isWindowsForm(text) ? text.replace(/\\/g, "/") : text;
 }
 
 /**
