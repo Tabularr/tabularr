@@ -99,6 +99,23 @@ final class R125OwedWorkFromRuntimeIntoTheLedgerTest extends TestCase
         $this->db->close();
     }
 
+    /** The step's comment is what a reader of the ledger's rows goes by, so it names each reason the step writes. */
+    public function testTheCommentNamesTheReasonsTheStepWrites(): void
+    {
+        $step = new \ReflectionClass(R125OwedWorkFromRuntimeIntoTheLedger::class);
+        $moves = $step->getConstant('MOVES');
+        self::assertIsArray($moves);
+        $written = [];
+        foreach ($moves as $sql) {
+            self::assertIsString($sql);
+            self::assertSame(1, preg_match("/SELECT '([a-z-]+)'/", $sql, $reason));
+            $written[] = $reason[1];
+        }
+        preg_match_all('/`([a-z]+(?:-[a-z]+)+)`/', (string) $step->getDocComment(), $named);
+
+        self::assertEqualsCanonicalizing($written, array_values(array_unique($named[1])));
+    }
+
     public function testEveryOwedRowMovesIntoTheLedgerAndTheTablesGo(): void
     {
         $this->apply();

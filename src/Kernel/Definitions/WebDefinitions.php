@@ -208,7 +208,8 @@ final class WebDefinitions
                 ->constructorParameter('resultHandler', get(ResultHandler::class))
                 ->constructorParameter('connectionPreflight', get(\App\Tasks\Execution\TaskConnectionPreflight::class))
                 ->constructorParameter('config', get(\App\Config\Config::class))
-                ->constructorParameter('taskNeeds', get(\App\Tasks\Execution\TaskNeeds::class)),
+                ->constructorParameter('taskNeeds', get(\App\Tasks\Execution\TaskNeeds::class))
+                ->constructorParameter('cache', get(\App\Core\Cache\VersionedCache::class)),
             \App\Web\Presenters\LogViewerToolbar::class        => autowire(),
             TrackEditPreviewService::class                    => autowire(),
             \App\Web\Services\TrackEditor\TrackPresetResultPresenter::class => autowire(),

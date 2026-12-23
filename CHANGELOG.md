@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance — The Media page, a title page, and the Tasks page open faster.** Each of them
+  carries the list of Run Task, which Tabularr prepared again at every visit, with the texts of every
+  option, which the page does not show. The page now prepares only what it shows and keeps the list
+  until a setting, a connection, a script task, or a tool it names changes. On a busy test computer the
+  Media page took 121 ms where it took 217, a title page 131 where it took 222, and the Tasks page 82
+  where it took 181.
+- **Settings — The sentence under a settings page's title stands clear of the first section.** Where it
+  took two lines, as on System Schedules and Desktop, it ended right above the first heading, and the
+  two read as one text. Every settings page now starts 12 pixels lower, so all of them still start at
+  one height.
+- **Tasks — The Convert type says that it converts and removes Dolby Vision.** The type's line in New
+  Preset and Add Schedule left out Convert Dolby Vision Profile 7 to 8.1 and Remove Dolby Vision Layer.
+
+### Fixed
+
+- **Connections — Allow Changing Library Agents says only what it does.** The text under the permission
+  of a Plex connection said that Add to Plex refreshes the libraries you check. Add to Plex gives them
+  another agent and asks Plex for no metadata refresh.
+
 ## [0.3.0-beta] - 2026-12-22
 
 0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside
