@@ -1387,7 +1387,15 @@ reader, which hold it for the end of a run.
   once and sends the library scan only while the old path is still there. While Plex has not listed
   every file at the new folder, the title is read again after 2, 4, 8, 16, and 32 minutes more, and
   after the sixth read (`MEDIASERVER_LEFT_FOLDER_ASKS`) the folder waits for the next read of Plex as any
-  other does. A title without a copy costs Plex no request.
+  other does. A title without a copy costs Plex no request. A run past 25 folders ends with one library
+  scan of the whole library, which drops every old path by itself. Measured on Plex 1.43.6.11212 with
+  12 movies renamed in one run, 10 of them with a copy: the 10 were read once each, one old path was
+  still there, and it was gone 93 s after the run with every rating key and added date kept (lab guest
+  1773, 2026-12-23).
+- A title that Plex matched to nothing gets a new item of its own at the new folder instead, and the
+  item at the old folder stays beside it with the old rating key and marks. The old folder is then not
+  asked for, because the library scan would take that item away, so the old path stays until a library
+  scan of the whole library. All 10 such movies of a run did so (the same guest).
 - A rename with Keep Watch History learns it in the put-back, which looks at the series anyway and asks
   for the same library scan once two looks in a row find every file at its new path and one at the old folder still.
 - A scan that reads a folder as gone removes each movie or episode Plex listed a file of there, with
