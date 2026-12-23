@@ -42,8 +42,8 @@ It changes no media file, so there is nothing to undo. It only updates Tabularr'
 The same as {task:bb3ab062}. A connection that is turned off is passed over, and with none turned on the task does no more than a plain walk of the folders.
 
 ## Options
-<!-- earlier name: Include All Libraries and Libraries to Cover -->
-<!-- earlier name: Worker Memory Limit -->
+<!-- earlier name: include-all-libraries-and-libraries-to-cover -->
+<!-- earlier name: worker-memory-limit -->
 
 <!-- task:options df67aee3 -->
 

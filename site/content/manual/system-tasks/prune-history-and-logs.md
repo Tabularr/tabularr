@@ -75,7 +75,7 @@ Running tasks, and the records that tie your files to their titles, stay as they
 ## Pitfalls and quirks
 
 ### It deletes no media file
-<!-- earlier name: It deletes no file you can see -->
+<!-- earlier name: it-deletes-no-file-you-can-see -->
 
 It deletes no file in your libraries. The only files it deletes are Tabularr's own: rotated logs older than {setting:logging.retention_days}, and the file each deleted {task:09d9afa7} run saved. Every other file Tabularr leaves on disk is the work of {task:aa11a5b7}, and keeping the two apart lets you turn off one without the other.
 

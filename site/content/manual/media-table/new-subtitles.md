@@ -197,7 +197,7 @@ The *Alerts* filter groups the subtitles by the kind of alert they show, so you 
 The menu always lists every kind with the number of subtitles under it, and a kind with no subtitle shows 0 in a muted color, so a check such as *Reads as Another Language* is still there while no subtitle reads as another language. A subtitle with several alerts is under each of their kinds. The counts beside *Status*, the pages under the list, and *Select All Shown* follow the kind you chose, as they follow *Language*, and so does the list when a subtitle arrives or the background task reads one.
 
 ## Comparing the timing with a track inside the video
-<!-- earlier name: Comparing the timing with another subtitle -->
+<!-- earlier name: comparing-the-timing-with-another-subtitle -->
 
 Tabularr compares the timing of each subtitle on the page with a subtitle track inside its video, because a track that comes inside the video was usually made for that exact video. It never compares a subtitle with another subtitle file beside the video, because nothing says that the other file is any good.
 

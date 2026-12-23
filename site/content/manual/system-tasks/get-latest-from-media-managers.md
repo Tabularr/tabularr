@@ -37,8 +37,8 @@ It changes no media file, so there is nothing to undo. It only updates Tabularr'
 It needs at least one Sonarr, Radarr, or Lidarr connection that is turned on, on {page:Settings.Connections}. A file has to be in the library already, so scan first for new files.
 
 ## Options
-<!-- earlier name: Include All Libraries and Libraries to Cover -->
-<!-- earlier name: Worker Memory Limit -->
+<!-- earlier name: include-all-libraries-and-libraries-to-cover -->
+<!-- earlier name: worker-memory-limit -->
 
 <!-- task:options 0a44d5f0 -->
 
@@ -59,8 +59,8 @@ It has no schedule of its own, and you can add one on {page:Settings.Schedules}.
 ## Pitfalls and quirks
 
 ### It needs its connection, and posters follow later
-<!-- earlier name: It cannot start without a connection -->
-<!-- earlier name: Posters follow at your next look -->
+<!-- earlier name: it-cannot-start-without-a-connection -->
+<!-- earlier name: posters-follow-at-your-next-look -->
 
 It cannot start while no Sonarr, Radarr, or Lidarr connection is turned on. After a run, a new poster shows the second time a page shows it. [What the Get Latest tasks share](scan-tasks.md#what-the-get-latest-tasks-share) explains both.
 

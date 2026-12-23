@@ -129,7 +129,7 @@ Embedding means writing the whole video: the task needs room for a second copy w
 ## Examples
 
 ### A video with three subtitle files
-<!-- earlier name: A video with two subtitle files -->
+<!-- earlier name: a-video-with-two-subtitle-files -->
 
 `Show - S01E01.mkv` has these files beside it:
 

@@ -159,7 +159,7 @@ Plex offers only some of TMDB's orders, and lists them once it has refreshed the
 When several orders hold as many of your files, *Closest* marks first the one that Tabularr or the media manager, such as Sonarr, already uses, then one that every media server holding the series can show. A Plex server counts only when it holds the series, and Jellyfin and Emby can show an aired, DVD, or absolute order of the provider they read the series' episodes from.
 
 ### What an order would do
-<!-- earlier name: Ways Out, in the Order to Try Them -->
+<!-- earlier name: ways-out-in-the-order-to-try-them -->
 
 A card opens with no order chosen. Above the first card, a tip says to click an order's name to see what it would do, and names the places the panels of the cards on the page stand for: Tabularr, each kind of media server that holds one of the series, your files, and the providers of the orders, such as "Click an order's name on a card to see what it would do in Tabularr, Jellyfin, your files, and TMDB." for a page of series that only Jellyfin holds. The X at its end hides the tip for good. A blue note under the series' title says only what the table can't show: that no order has every episode at its number, with the closest order and how many of its episodes are at another number, are to review, or are not in that order, or how many episodes are to review in an order that has every other episode at its number, why an order could not be fetched, and how many files a media server shows as the wrong episode when the order that server uses has no row in the table, such as "Living Room shows 8 files as the wrong episode." That last line opens the dialog of the files the server shows wrong, as the server's cell does. A card with none of these has no note.
 
@@ -230,7 +230,7 @@ When you set two files to one episode, both tiles say so, and the dialog never r
 - *Choose Again* puts both files back on the episodes they are on now, so you can choose again.
 
 ### Files a media server shows wrong
-<!-- earlier name: What each media server shows -->
+<!-- earlier name: what-each-media-server-shows -->
 
 A media server's count in a card's season table, such as "21 wrong", "7 not matched", "1 missing", or "13 not known", and the server's line in the blue note under the series' title open a dialog named for the server, such as "Files Jellyfin Shows Wrong", or "Files Tabularr Cannot Check in Jellyfin" when every file it lists is *Not known*. When the server shows every file right by the time the dialog reads it, the dialog is titled "Jellyfin Shows Every File Right", when every file it lists is one the server holds no episode of or lists at a path that is no longer on disk, "Files Missing in Jellyfin", or "Jellyfin Lists Files That Are Not on Disk" when every file it lists is at such a path, and when the server could not be read, "What Jellyfin Shows". It lists the files in the order the server shows the series in now, and the file's name is what everything else is compared with: While the server is still applying an order you just set, the dialog reads nothing and says so, with the time Tabularr reads the series again, as the card's cell does.
 
@@ -329,7 +329,7 @@ When the series is matched to a different TMDB or TVDB series, its choices are c
 TVDB marks a few series whose episode order it does not trust as randomized. On such a series, TVDB's episode numbers prove nothing, so a file that matches an episode of TVDB's aired order only by its episode number needs a review. A file whose episode title or air date matches the episode is still matched for sure, and so is a file Sonarr manages, because it is on the episode Sonarr has it on. While a file waits for a review because of the mark, the series' card under *Episode Matching* in {page:ReviewMatches} says that TVDB lists the series in a random order, so you know why Tabularr is not sure of that file.
 
 ## Media Server Matching
-<!-- earlier name: Media Server Episodes -->
+<!-- earlier name: media-server-episodes -->
 
 After each sync, every episode a media server shows is checked against the episode in the file. A file counts when the server shows it as a different episode, or hasn't matched it to any episode while Tabularr knows which one it is.
 

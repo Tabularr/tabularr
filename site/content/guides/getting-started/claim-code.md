@@ -32,7 +32,7 @@ On Linux it is an account that may use `sudo`, which runs one command with the r
 On a home network, the person who installs Tabularr is nearly always the first to open it, and a new server that nobody can get into without first reading a file on it is hard to set up from another computer. That is often the case, because a server may have no screen, and you reach it over the network. So Tabularr opens the way other apps of its kind do, and the claim code is there for anyone who wants it, such as on a network you share with people you do not know.
 
 ## Turn it on before the first start
-<!-- earlier name: An install that still waits for its code -->
+<!-- earlier name: an-install-that-still-waits-for-its-code -->
 
 Tabularr makes the code when it creates its settings file, which is the first time it starts, so turn the claim code on before that. An install that has started once never asks for a code, even when you turn it on later.
 

@@ -44,8 +44,8 @@ It changes no media file, so there is nothing to undo.
 It needs a TVDB or TMDB connection that is turned on, on {page:Settings.Connections}, and titles that {task:92a9f0b3}, {task:2522e26c}, or a scan has already fetched.
 
 ## Options
-<!-- earlier name: Include All Libraries and Libraries to Cover -->
-<!-- earlier name: Worker Memory Limit -->
+<!-- earlier name: include-all-libraries-and-libraries-to-cover -->
+<!-- earlier name: worker-memory-limit -->
 
 <!-- task:options dd26fdf5 -->
 

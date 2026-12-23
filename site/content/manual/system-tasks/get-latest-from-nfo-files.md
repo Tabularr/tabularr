@@ -40,8 +40,8 @@ It changes no file, so there is nothing to undo. It only updates Tabularr's own 
 It needs a library path with *Read NFO Files* checked under *Metadata* in its dialog on {page:Settings.Libraries}. The videos and albums have to be in the library already, so scan first for new ones.
 
 ## Options
-<!-- earlier name: Include All Libraries and Libraries to Cover -->
-<!-- earlier name: Worker Memory Limit -->
+<!-- earlier name: include-all-libraries-and-libraries-to-cover -->
+<!-- earlier name: worker-memory-limit -->
 
 <!-- task:options 7c1de84a -->
 

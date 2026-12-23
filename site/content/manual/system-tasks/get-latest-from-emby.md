@@ -38,8 +38,8 @@ It changes no media file, so there is nothing to undo. It only updates Tabularr'
 It needs a Emby connection that is turned on, on {page:Settings.Connections}, and a library path on {page:Settings.Libraries} that names it. Its menu items appear only where a library path names the server.
 
 ## Options
-<!-- earlier name: Include All Libraries and Libraries to Cover -->
-<!-- earlier name: Worker Memory Limit -->
+<!-- earlier name: include-all-libraries-and-libraries-to-cover -->
+<!-- earlier name: worker-memory-limit -->
 
 <!-- task:options b299c95a -->
 
@@ -60,8 +60,8 @@ It has no schedule of its own, and you can add one on {page:Settings.Schedules}.
 ## Pitfalls and quirks
 
 ### It needs its connection, and posters follow later
-<!-- earlier name: It cannot start without a connection -->
-<!-- earlier name: Posters follow at your next look -->
+<!-- earlier name: it-cannot-start-without-a-connection -->
+<!-- earlier name: posters-follow-at-your-next-look -->
 
 It cannot start while no Emby connection is turned on. After a run, a new poster shows the second time a page shows it. [What the Get Latest tasks share](scan-tasks.md#what-the-get-latest-tasks-share) explains both.
 

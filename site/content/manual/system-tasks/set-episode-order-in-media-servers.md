@@ -177,7 +177,7 @@ The dialog and the run name the connection, with the address and why, such as "L
 When the order is set, the task names each account whose marks can be neither saved nor restored, such as a friend who has not accepted the invitation yet. An order change moves their marks all the same.
 
 ### Plex no longer gets new data from TVDB
-<!-- earlier name: After December 3, 2026 -->
+<!-- earlier name: after-december-3-2026 -->
 
 Since December 3, 2026, Plex gets no new data from TVDB. Plex still offers TVDB's orders, and you can still set a series to one of them, in Plex or here. What Plex already holds for a series stays, and the change is about what comes after: episodes added and changes made at TVDB after that day do not reach Plex in TVDB's orders. That matters for a series that has not ended, so the dialog warns before you choose one of them for such a series, and the dialog of *Pin to TVDB* says the same of a pinned series. [Plex after TVDB](../../guides/connections/plex-after-thetvdb.md) explains which of your series that touches and what each way forward costs.
 

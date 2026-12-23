@@ -16,7 +16,7 @@ use League\CommonMark\Parser\MarkdownParser;
  * The ids of one page's headings, which their addresses end in, as in `/manual/settings/scanning#safety`.
  *
  * An id comes from the heading's text, and a second heading of the same text takes the next number.
- * A heading that was renamed carries the names it had in `<!-- earlier name: Metadata Enrichment -->`
+ * A heading that was renamed carries the names it had in `<!-- earlier name: metadata-enrichment -->`
  * on a line of its own under it, one line for each, so an address with one of them still goes there.
  */
 final class HeadingIds

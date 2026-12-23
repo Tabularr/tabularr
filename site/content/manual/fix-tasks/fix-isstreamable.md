@@ -64,7 +64,7 @@ The default run takes only the files the library database lists as not streamabl
 mkvmerge writes an MKV's index after the film, and MediaInfo reports *IsStreamable* for an MKV by its track list alone. So an MKV whose index is at the end is already streamable and is left as it was, and an MKV the task remuxes still has its index at the end. Few MKV files have their track list anywhere but at the start.
 
 ### A TS, MPEG, AVI, FLV, or WMV is skipped
-<!-- earlier name: A TS, MPEG, or WMV is skipped -->
+<!-- earlier name: a-ts-mpeg-or-wmv-is-skipped -->
 
 MediaInfo reports no *IsStreamable* for an MPEG-TS, an MPEG program stream, an AVI, an FLV, or a WMV. A remux keeps the container, so the check after it could never pass. The default run leaves such files out. A run that names one skips it with "MediaInfo reports no IsStreamable for MPEG-TS", and the file is untouched. Use {task:e40c0c9c} to move such a file to a container a player can stream.
 

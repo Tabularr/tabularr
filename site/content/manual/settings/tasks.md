@@ -80,7 +80,7 @@ These decide how {setting:tasks.default_check_file_use} tells that a file is in 
 | {setting:tasks.file_use.playback_enabled} | A file playing in Plex, Jellyfin, or Emby, even paused, is skipped until playback ends. A server that doesn't answer counts as playing nothing. On unless you turn it off. |
 
 ## Working Folder
-<!-- earlier name: Working Directory -->
+<!-- earlier name: working-directory -->
 
 | Setting | What it does |
 |---|---|

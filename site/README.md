@@ -145,7 +145,7 @@ pages name. Keep every old address, because a link to it can be anywhere.
 | A GitHub table | A table. A first header cell of Field, Option, Run option, or Choice takes the options icon, Works from the start a check mark, and Waits for Read and Write a gold lock, as `SiteIcons::TABLE_HEADERS` lists them |
 | `<!-- task:options dca621c0 -->` on a line of its own | The facts that task declares, as [Writing a task page](#writing-a-task-page) lists them |
 | `<!-- conditions:keys -->` on a line of its own | Every condition key in `x-condition-keys` of the API description, a table for each source. The app's help build has no API description, so there the block says where the list is |
-| `<!-- earlier name: Metadata Enrichment -->` on a line of its own right under a heading | Nothing a reader sees. An address that ends in the heading's earlier name, such as `#metadata-enrichment`, goes to the heading, as [The headings' addresses](#the-headings-addresses) describes |
+| `<!-- earlier name: metadata-enrichment -->` on a line of its own right under a heading | Nothing a reader sees. An address that ends in the heading's earlier name, such as `#metadata-enrichment`, goes to the heading, as [The headings' addresses](#the-headings-addresses) describes |
 | `<!-- pages:children -->` on a line of its own | The list of the pages under this one, as [The menu](#the-menu) describes. A page with children that leaves it out gets the list at its end |
 | `<!-- tabs -->`, then `<!-- tab Linux -->` before each version, then `<!-- /tabs -->` | One step's versions for each system, as tabs. Without script each version shows under its label |
 | `<!-- fold What is a service? -->`, the text, then `<!-- /fold -->` | An explanation that stays closed until the reader clicks its label, as [Explain for a newcomer](#explain-for-a-newcomer) describes. It needs no script |
@@ -171,10 +171,11 @@ beside it:
 
 ```markdown
 ## MediaInfo and Matching
-<!-- earlier name: Metadata Enrichment -->
+<!-- earlier name: metadata-enrichment -->
 ```
 
-- Write the old text, or the end of the old address. A heading takes one line for each name.
+- Write the end of the old address. A heading takes one line for each name. The old text works too, but
+  a test that holds the pages to a word, such as image-based subtitle, reads it as text of the page.
 - When a heading goes and another section has its subject now, put its name under that section's
   heading. When none has, put it under the nearest heading above the place it stood.
 - A link inside the site goes by the name a heading has, and `SitePagesTest` refuses an earlier one there.

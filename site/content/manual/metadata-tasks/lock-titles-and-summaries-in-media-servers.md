@@ -104,7 +104,7 @@ Jellyfin and Emby answer the task only through an administrator of the server, w
 The lock applies to the seasons and to the series itself as well as their episodes, for the fields *Lock Titles* and *Lock Summaries* choose. It locks only the seasons that hold the chosen episodes. A movie has no seasons, so the option changes nothing of a movie.
 
 ### Skip Wrong Episodes
-<!-- earlier name: Skip Media Server: Wrong Episodes -->
+<!-- earlier name: skip-media-server-wrong-episodes -->
 
 A lock keeps what the server shows, so a wrong title would stay wrong. [Episode orders](/manual/media-table/episode-orders) says how Tabularr knows that a file shows as another episode. The result lists the episodes it skipped. Jellyfin and Emby count an episode, a series, or a movie as matched when it holds an ID of a provider such as TVDB's.
 
@@ -141,12 +141,12 @@ A series that {task:79e7bc1a}, {task:3b3ffe32}, or a .plexmatch task is working 
 A lock is set on the server, not on one account, so Home users, friends, and every other user of the server see the same titles and have nothing to set.
 
 ### A server stops answering
-<!-- earlier name: Plex stops answering -->
+<!-- earlier name: plex-stops-answering -->
 
 A series whose server does not answer fails, the run asks that server nothing more, and its message names the server once, by the name you gave it, with the address and why, as in "Lab Jellyfin did not answer, so the run locked nothing more on it." Each series after that on the same server is left as it was with the reason "Lab Jellyfin was not asked", and the closing line counts it among the series and movies not locked rather than among those that failed, as in "1 of 4 series and movies failed and 3 were not locked." A server the connection monitor already found unavailable is not asked at all, so the message says "the run locked nothing on it" and since when, and its series are counted as not locked in the same way. *Unlock Titles and Summaries in Media Servers* says "unlocked" and "not unlocked" in the same places. After three failed series in a row the run ends. What the server took before that is still recorded as Tabularr's, so *Undo Lock* reaches it. A request that was not answered is recorded too, because a busy server may carry it out later. *Retry Failed* takes the same files of each failed series again.
 
 ### The server refreshes the series at the same time
-<!-- earlier name: Plex refreshes the series at the same time -->
+<!-- earlier name: plex-refreshes-the-series-at-the-same-time -->
 
 A metadata refresh may change a text at the moment it is locked. The server then keeps the new one, and the result says how many. *Undo Lock* unlocks them too. Wait for the metadata refresh to end and run the dry run again if the new text is not the one you want.
 
