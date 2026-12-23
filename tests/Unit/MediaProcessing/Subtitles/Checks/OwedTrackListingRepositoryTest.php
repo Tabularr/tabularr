@@ -30,6 +30,7 @@ final class OwedTrackListingRepositoryTest extends TestCase
             $this->db->exec($sql);
         }
         $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, deleted_at TEXT)');
+        $this->db->exec(\App\Core\Database\Schema\CurrentSchema::mediaFileTrashEntriesDdl());
         $this->db->exec("INSERT INTO media_files (id, deleted_at) VALUES (1, NULL), (2, NULL), (3, '2026-11-29 10:00:00'), (4, NULL)");
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);

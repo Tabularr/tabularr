@@ -619,6 +619,39 @@ Hello
         self::assertSame([$renamed], array_keys(self::assertSucceeded($this->tracks()->takeOwedListings())));
     }
 
+    /**
+     * A video in the trash can come back, so a read of every file's MediaInfo leaves its listing owed. Its row
+     * goes once nothing can bring the video back, which is when its copy left the trash or its record was purged.
+     */
+    #[DataProvider('endsOfAVideoInTheTrash')]
+    public function testAListingOwedWaitsForAVideoInTheTrash(string $then, bool $staysOwed): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->oweListing([$video]));
+        $this->softDelete($video, DeleteReason::TRASHED);
+        self::assertTrue($this->db()->exec("INSERT INTO media_file_trash_entries (media_file_id, trashed_path) VALUES ({$video}, '/trash/Show - S01E01.mkv')"));
+        self::assertSame([], self::assertSucceeded($this->tracks()->takeOwedListings()), 'A video in the trash is not listed.');
+        self::assertSame([], self::assertSucceeded($this->tracks()->takeOwedListings([$video])));
+
+        self::assertTrue($this->db()->exec(str_replace('{id}', (string) $video, $then)));
+        self::assertSame([], self::assertSucceeded($this->tracks()->takeOwedListings()));
+        self::assertTrue($this->db()->exec('UPDATE media_files SET deleted_at = NULL, deleted_reason = NULL'));
+        self::assertTrue($this->db()->exec("UPDATE media_file_trash_entries SET deleted_at = '" . self::NOW . "', deleted_reason = 'restored'"));
+
+        self::assertSame($staysOwed ? [$video] : [], array_keys(self::assertSucceeded($this->tracks()->takeOwedListings())));
+        self::assertSame(0, RowCast::int($this->db()->querySingle("SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = '" . OwedWorkLedger::TRACK_LISTING . "'")));
+    }
+
+    /** @return array<string, array{0: string, 1: bool}> What happens to the video in the trash, and whether its listing is still owed then. */
+    public static function endsOfAVideoInTheTrash(): array
+    {
+        return [
+            'it stays there until its restore' => ['SELECT 1', true],
+            'its copy leaves the trash' => ["UPDATE media_file_trash_entries SET deleted_at = '" . self::NOW . "', deleted_reason = 'expired' WHERE media_file_id = {id}", false],
+            'its record is purged' => ['DELETE FROM media_files WHERE id = {id}', false],
+        ];
+    }
+
     public function testAVideoMovedToAnotherTitleKeepsTheRowsOfItsTracks(): void
     {
         $video = $this->video('Show - S01E01.mkv', 'video one');

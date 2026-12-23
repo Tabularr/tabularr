@@ -65,6 +65,9 @@ final class JoinVideoPartsTest extends TestCase
     /** @var array<string, mixed> Overrides of part 2's audio track. */
     private array $secondAudio = [];
 
+    /** mkvmerge's name for the audio of the parts. */
+    private string $audioCodec = 'AAC';
+
     /** @var list<string> */
     private array $warnings = [];
 
@@ -441,6 +444,31 @@ final class JoinVideoPartsTest extends TestCase
         yield 'count' => [['drop' => true], 'Part 2 has 1 track and part 1 has 2, so the parts are not joined'];
     }
 
+    /** mkvmerge would fail such a join only once it runs, so the parts are asked about before it, in a dry run too. */
+    #[DataProvider('audioThatIsNotJoined')]
+    public function testAudioThatMkvmergeCannotAppendIsNamedBeforeTheJoin(string $codec, string $summary, string $step, string $extension = 'avi'): void
+    {
+        $this->audioCodec = $codec;
+        $this->stack = JoinableStack::of(1, [1 => $this->path('Movie (1999) - cd1.' . $extension), 2 => $this->path('Movie (1999) - cd2.' . $extension)], 'Movie (1999)');
+        foreach ([false, true] as $dryRun) {
+            $outcome = $this->outcome(autoAccept: true, name: 'Movie (1999) - cd1.' . $extension, dryRun: $dryRun);
+
+            self::assertTrue($outcome->isSkipped());
+            self::assertSame($summary, $outcome->report?->summary);
+            self::assertStringContainsString($step, $outcome->report->details[0]->text);
+        }
+        self::assertSame(0, $this->joins);
+    }
+
+    /** @return iterable<string, array{0: string, 1: string, 2: string, 3?: string}> */
+    public static function audioThatIsNotJoined(): iterable
+    {
+        yield 'FLAC in an MKV' => ['FLAC', 'These parts have FLAC audio, which cannot be joined', 'take out the FLAC track with ', 'mkv'];
+        yield 'FLAC in an AVI' => ['unsupported (0xf1ac)', 'These parts have FLAC audio, which cannot be joined', 'with another program'];
+        yield 'WMA in an AVI' => ['unsupported (0x0161)', 'These parts have WMA audio, which cannot be joined', 'with another program'];
+        yield 'a format with no name' => ['unsupported (0x1234)', 'These parts have audio that mkvmerge cannot read, so they cannot be joined', 'with another program'];
+    }
+
     #[DataProvider('stackProblems')]
     public function testAStackThatCannotBeJoinedSaysWhy(JoinableStackProblem $problem, string $detail, string $summary): void
     {
@@ -617,9 +645,9 @@ final class JoinVideoPartsTest extends TestCase
         self::assertSame(SearchMode::QUERY, $this->task(dryRun: false)->getDefaultSearchMode());
     }
 
-    private function outcome(bool $autoAccept, string $name = 'Movie (1999) - cd1.avi'): ProcessOutcome
+    private function outcome(bool $autoAccept, string $name = 'Movie (1999) - cd1.avi', bool $dryRun = false): ProcessOutcome
     {
-        return self::outcomeOf($this->task(dryRun: false)->processItem($this->item($name, $autoAccept)));
+        return self::outcomeOf($this->task(dryRun: $dryRun)->processItem($this->item($name, $autoAccept)));
     }
 
     /** @param Result<mixed> $result */
@@ -726,7 +754,7 @@ final class JoinVideoPartsTest extends TestCase
     private function partJoiner(): PartJoiner
     {
         $video = ['type' => 'video', 'codec' => 'MPEG-4p2', 'properties' => ['pixel_dimensions' => '640x480']];
-        $audio = ['type' => 'audio', 'codec' => 'AAC', 'properties' => ['audio_channels' => 2, 'audio_sampling_frequency' => 48000]];
+        $audio = ['type' => 'audio', 'codec' => $this->audioCodec, 'properties' => ['audio_channels' => 2, 'audio_sampling_frequency' => 48000]];
         $second = isset($this->secondAudio['drop']) ? [$video] : [$video, $this->secondAudio + $audio];
 
         $joiner = self::createStub(PartJoiner::class);

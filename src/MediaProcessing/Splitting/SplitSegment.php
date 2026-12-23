@@ -14,6 +14,11 @@ namespace App\MediaProcessing\Splitting;
  * cut does, and `videoStart` is how far after the start of the file the video starts, in seconds, because
  * the times of a subtitle count from the start of the file.
  *
+ * A segment a stream copy cut starts on a keyframe that can stand a little before the time FFmpeg names as its
+ * start, and shows it a little after its own start. `keyframeInFile` is where that keyframe stands in the original,
+ * in seconds from the start of the file, and null where it is not known, and `pictureAt` is when the segment
+ * shows it. A subtitle file beside the segment is counted by both, as the lines inside it are.
+ *
  * `reencodedSeconds` is how much of the video around the cut that starts the segment an exact cut
  * re-encoded, 0 for the first segment of an exact split, and null for a segment a stream copy cut.
  */
@@ -26,11 +31,13 @@ final readonly class SplitSegment
         public float  $lengthSeconds,
         public ?float $reencodedSeconds = null,
         public float  $videoStart = 0.0,
+        public ?float $keyframeInFile = null,
+        public float  $pictureAt = 0.0,
     ) {}
 
-    /** Where the segment starts in the original, in seconds from the start of the file. */
+    /** Where the first picture of the segment stands in the original, in seconds from the start of the file. */
     public function startInFile(): float
     {
-        return $this->startSeconds + $this->videoStart;
+        return $this->keyframeInFile ?? $this->startSeconds + $this->videoStart;
     }
 }

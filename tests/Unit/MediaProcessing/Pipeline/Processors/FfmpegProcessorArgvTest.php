@@ -235,6 +235,23 @@ final class FfmpegProcessorArgvTest extends TestCase
         self::assertContains('-movflags', $this->lastArgv());
     }
 
+    /** A MOV has the same one index as an MP4, and Fix IsStreamable remuxes it to have the index at its start. */
+    public function testEveryCopyThatWritesAMovPutsItsIndexAtTheStart(): void
+    {
+        $this->tempFile = '/tmp/proc/movie.mov';
+        $file = $this->taskRunFile('/media/movie.mov', 'mov');
+        $copies = [
+            'remux' => fn(): Result => $this->processor->remux($file),
+            'AAC layout' => fn(): Result => $this->processor->fixAac6ChannelLayout($file, []),
+            'trim' => fn(): Result => $this->processor->trimToVideoDuration($file, 60.0, null),
+        ];
+        foreach ($copies as $name => $copy) {
+            self::assertTrue($copy()->isFailure());
+            $argv = $this->lastArgv();
+            self::assertSame('+faststart', $argv[(int) array_search('-movflags', $argv, true) + 1], $name);
+        }
+    }
+
     // remux: the MP4 planning path
 
     public function testAnMp4RemuxMapsEachStreamKindSeparatelyAndCopiesVideoAndAudio(): void
