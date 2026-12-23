@@ -14,7 +14,7 @@ use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
 /**
  * The comparison of a Lidarr link finds the other albums of one artist through
  * `idx_mediamanager_titles_artist` on the statistics of a large library, whose
- * `mediamanager_titles` holds about 22,000 rows for each connection, so removing the index fails
+ * `mediamanager_titles` holds tens of thousands of rows for each connection, so removing the index fails
  * here, see {@see EveryIndexIsNamedByAPlanTestTest}. The test plans the question the comparison
  * asks for one album with EXPLAIN QUERY PLAN, over one Lidarr link and one Plex link to the same
  * tag.

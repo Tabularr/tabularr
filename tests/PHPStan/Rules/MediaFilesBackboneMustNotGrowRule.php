@@ -17,7 +17,7 @@ use PHPStan\Rules\RuleErrorBuilder;
  *
  * `media_files` is the append-only backbone: no row is ever hard deleted, and
  * renames insert new rows rather than updating one. Every column is paid for on every
- * row of a table that only grows (~137k live rows on the reference library and
+ * row of a table that only grows (~137k live rows on a large library and
  * climbing). Twelve columns is the shape.
  *
  * A fact true of a subset of rows goes in a side table keyed by `media_file_id`.

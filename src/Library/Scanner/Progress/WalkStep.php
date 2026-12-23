@@ -12,7 +12,7 @@ use Override;
 /**
  * The walk of the scan's folders and its comparison of each file with the database, priced by
  * the files it finds: a new audio file, a new file of any other kind, and a file the database
- * already holds, each at its own cost, measured on production's first scans.
+ * already holds, each at its own cost, measured on a large library's first scans.
  *
  * It earns its time file by file, at the cost of each file's class in the slice being walked, so
  * a slice of music moves the bar at music's pace. While it runs the bar stays within its share of
@@ -34,7 +34,7 @@ final class WalkStep extends ScanStep
 
     /**
      * Time in microseconds the file walk takes per new audio file. Production reconciled its
-     * 296,000 audio files in 92 min on 2026-11-17, 18.5 ms each.
+     * audio files on 2026-11-17 at 18.5 ms each.
      */
     public const int AUDIO_FILE_COST_MICROSECONDS = 17_300;
 
@@ -45,14 +45,14 @@ final class WalkStep extends ScanStep
     public const int OTHER_FILE_COST_MICROSECONDS = 35_600;
 
     /**
-     * Time in microseconds the file walk takes per file the database already holds. Production's
+     * Time in microseconds the file walk takes per file the database already holds. A large library's
      * plain scan after its first walked 138,000 known files in about 14.8 s.
      */
     public const int KNOWN_FILE_COST_MICROSECONDS = 107;
 
     /**
      * How many times slower than its estimate the walk must run before the steps that read from
-     * its shares are priced by it. Production's first walk ran 1.02 to 1.19 times its estimate on
+     * its shares are priced by it. A large library's first walk ran 1.02 to 1.19 times its estimate on
      * its own disks, which are the disks its costs were measured on, and the lab guest's slow
      * share 4.5 times.
      */
@@ -180,7 +180,7 @@ final class WalkStep extends ScanStep
      * the walk ends, so the walk's whole time sets the last one, and it stops at
      * {@see SLOWDOWN_CAP}. A walk less than
      * {@see SLOW_FACTOR} times slower than its estimate tells them
-     * nothing, because production's own walks vary that much.
+     * nothing, because a large library's own walks vary that much.
      */
     #[Override]
     public function beforeTick(): void

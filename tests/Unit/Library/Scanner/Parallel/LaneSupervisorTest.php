@@ -148,7 +148,7 @@ final class LaneSupervisorTest extends TestCase
      * A lane child is a fresh process, so it starts on the php.ini default, while the
      * ceiling the task worker runs under was applied with `ini_set()` and cannot be
      * inherited. Measured 2026-08-17: the Servarr lane died with
-     * `Allowed memory size of 134217728 bytes exhausted` streaming a 38,000-item Radarr
+     * `Allowed memory size of 134217728 bytes exhausted` streaming a large Radarr
      * catalog, on a worker holding 2048M; the parent then finished the same work inline
      * at a 309.9 MB peak. Every scan lost its parallel Servarr pass to a limit no
      * configuration had asked for.

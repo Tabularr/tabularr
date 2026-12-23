@@ -80,7 +80,7 @@ final class PathScopeCondition
      * The deleted rows have an index of their own, `idx_media_files_deleted_at`, and the planner
      * takes it for `deleted_at IS NOT NULL` once it has statistics, though it then reads every
      * deleted row of the library and tests each one against every branch of the scope. On a copy of
-     * 1,037,453 rows, 346,046 of them deleted, a chunk of 200 folders read 4,271 rows in 4,767 ms
+     * a library with a third of its rows deleted, a chunk of 200 folders took 4,767 ms
      * that way and in 6.5 ms through the paths, and a library scan that found 2,000 folders gone
      * held every other writer for about 42 s of its purges on a data root of 72,000 rows. The paths
      * index holds the deleted rows too, so it is the same index the live reads name.
@@ -108,8 +108,8 @@ final class PathScopeCondition
      *
      * A caller loops. There is no entry point that builds the whole predicate, because a
      * scope is one OR-branch per entry, SQLite caps expression depth at 1000, and a full
-     * library scan scopes itself by one directory per distinct folder, which is 15,400 on the
-     * reference library. A single-statement API would make `prepare()` return false there,
+     * library scan scopes itself by one directory per distinct folder, which is 15,400 on a large
+     * library. A single-statement API would make `prepare()` return false there,
      * and the regenerable-data cleanup and the mediainfo gap-fill would skip themselves on
      * every full scan. See {@see SettingsRegistry::PATH_SCOPE_CHUNK_MAX_ENTRIES}.
      *

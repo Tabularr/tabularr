@@ -21,7 +21,7 @@ use PHPUnit\Framework\TestCase;
  *
  * They were plain arrays keyed by item id, and every caller that walks the library. The
  * Servarr sync visits each title exactly once. Turned them into a growing copy of the remote
- * API: on the production server a full refresh accumulated ~384k episode records and ~384k file
+ * API: on a production server a full refresh accumulated every episode record and file
  * records and exhausted the worker's 1 GB limit mid-walk. Each cache now keeps
  * {@see SettingsRegistry::SERVARR_ITEM_RESPONSE_CACHE_ENTRIES} entries, which is what the
  * repeat asks of one title's processing actually need.

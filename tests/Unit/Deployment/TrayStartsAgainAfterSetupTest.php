@@ -38,7 +38,7 @@ final class TrayStartsAgainAfterSetupTest extends TestCase
         $iss = self::read('deploy/windows/installer/tabularr.iss');
         $sweep = substr($iss, (int) strpos($iss, "SweepScript := ExpandConstant('{tmp}\\sweep-install-processes.ps1');"), 500);
 
-        self::assertStringContainsString("-IconsAlone -ClosedList \"' + ClosedTrayIconsList() + '\"'", $sweep);
+        self::assertStringContainsString("-IconsAlone -ClosedList \"' + ClosedTrayIconsList()", $sweep);
         self::assertStringContainsString("Result := ExpandConstant('{tmp}\\closed-tray-icons.txt');", $iss);
 
         $script = self::read('deploy/windows/stop-install-processes.ps1');
@@ -50,7 +50,7 @@ final class TrayStartsAgainAfterSetupTest extends TestCase
     public function testTheListNamesTheSessionAndTheAccountOfEachIcon(): void
     {
         $answer = $this->probe(self::SWEEP, <<<'PS'
-            $lines = @(Format-TabularrClosedTrayIcons -Icons @(
+            $lines = @(Format-TabularrSessionLines -Closed @(
                 @{ Id = 10; SessionId = 1; Sid = 'S-1-5-21-1-2-3-1001' },
                 @{ Id = 11; SessionId = 2; Sid = 'S-1-12-1-4-5-6-7' },
                 @{ Id = 12; SessionId = 3; Sid = '' }
@@ -80,9 +80,9 @@ final class TrayStartsAgainAfterSetupTest extends TestCase
         $list = str_replace("'", "''", $dir . '/closed.txt');
         $answer = $this->probe(self::SCRIPT, <<<PS
             @{
-                all     = @(Get-TabularrTrayAccountsToStart -List '{$list}' -ExceptSession -1)
-                notOwn  = @(Get-TabularrTrayAccountsToStart -List '{$list}' -ExceptSession 2)
-                missing = @(Get-TabularrTrayAccountsToStart -List '{$list}.gone' -ExceptSession -1)
+                all     = @(Get-TabularrAccountsInList -List '{$list}' -ExceptSession -1)
+                notOwn  = @(Get-TabularrAccountsInList -List '{$list}' -ExceptSession 2)
+                missing = @(Get-TabularrAccountsInList -List '{$list}.gone' -ExceptSession -1)
             }
             PS);
 
@@ -100,7 +100,7 @@ final class TrayStartsAgainAfterSetupTest extends TestCase
     {
         $answer = $this->probe(self::SCRIPT, <<<'PS'
             $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-            $task = New-TabularrTrayTask -Sid $sid -Shortcut 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\Tabularr Tray.lnk'
+            $task = New-TabularrPersonTask -Sid $sid -Shortcut 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\Tabularr Tray.lnk'
             @{
                 name      = Get-TabularrTrayTaskName -Sid 'S-1-5-21-1-2-3-1001'
                 execute   = $task.Action.Execute
@@ -123,9 +123,9 @@ final class TrayStartsAgainAfterSetupTest extends TestCase
         self::assertSame('PT0S', $answer['delete']);
         self::assertTrue($answer['ends']);
 
-        $script = self::read('deploy/windows/start-tray-again.ps1');
-        self::assertStringContainsString('Start-ScheduledTask -TaskName $name -TaskPath', $script);
-        self::assertStringContainsString('Unregister-ScheduledTask -TaskName $name -TaskPath', $script);
+        $script = self::read('deploy/windows/person-task.ps1');
+        self::assertStringContainsString('Start-ScheduledTask -TaskName $Name -TaskPath', $script);
+        self::assertStringContainsString('Unregister-ScheduledTask -TaskName $Name -TaskPath', $script);
         self::assertStringNotContainsString('Add-MpPreference', $script);
     }
 

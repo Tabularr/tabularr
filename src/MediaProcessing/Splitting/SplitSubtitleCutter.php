@@ -29,9 +29,9 @@ use App\MediaProcessing\Subtitles\Timing\VobSubCutter;
  * Cuts the subtitle of a multi-episode video at the cuts of its parts, so each part gets the
  * cues of its own stretch, moved to start where the part starts.
  *
- * A part runs from where ffmpeg started it to where the next part starts, which the segment
- * list beside the parts names, so the subtitle follows the keyframe each cut moved to rather
- * than the time the cut was asked for. A cue across a cut is kept in both parts and ends or
+ * A part runs from the picture ffmpeg started it on to the one the next part starts on, so the
+ * subtitle follows the keyframe each cut moved to rather than the time the cut was asked for, and it
+ * is moved by as long as the part takes to show that picture. A cue across a cut is kept in both parts and ends or
  * starts at the cut, so no line goes missing at either side. Every byte but the cue times is
  * kept, as {@see SubtitleRetimer} keeps it. A PGS file and a VobSub pair hold pictures, which
  * {@see PgsCutter} and {@see VobSubCutter} cut the same way, with every byte of a kept picture.
@@ -228,6 +228,14 @@ class SplitSubtitleCutter
         return $stretches;
     }
 
+    /** What moves the cut subtitle of a part to where the part shows its first picture, or null when that is its start. */
+    private static function toThePicture(?SplitSegment $segment): ?SubtitleSyncChange
+    {
+        $late = (int) round(($segment->pictureAt ?? 0.0) * 1000);
+
+        return $late > 0 ? SubtitleSyncChange::window(-$late, null) : null;
+    }
+
     /**
      * The text of each part's subtitle, in part order, with null for a part whose stretch holds
      * no cue, or a failure for a format whose cue times cannot be moved and for a text with none.
@@ -238,8 +246,12 @@ class SplitSubtitleCutter
     public function cut(string $text, string $extension, array $segments): Result
     {
         $parts = [];
-        foreach (self::stretches($segments) as [$from, $until]) {
+        foreach (self::stretches($segments) as $index => [$from, $until]) {
             $retimed = $this->retimer->retime($text, $extension, SubtitleSyncChange::window($from, $until));
+            $late = self::toThePicture($segments[$index] ?? null);
+            if ($late !== null && $retimed->isSuccess() && $retimed->getValue()->kept() > 0) {
+                $retimed = $this->retimer->retime($retimed->getValue()->text, $extension, $late);
+            }
             if ($retimed->isFailure()) {
                 return Result::parsingFailure('The subtitle cannot be cut at the parts.', LogLevel::Notice)
                     ->withCause($retimed)
@@ -316,8 +328,15 @@ class SplitSubtitleCutter
             ), '', LogLevel::Debug);
         }
         $parts = [];
-        foreach (self::stretches($segments) as [$from, $until]) {
+        foreach (self::stretches($segments) as $index => [$from, $until]) {
             $piece = $extension === 'sup' ? $this->pgsCutter->cut($bytes, $from, $until) : $this->vobSubCutter->cut($bytes, $partnerBytes, $from, $until);
+            $late = self::toThePicture($segments[$index] ?? null);
+            $cut = $piece->isSuccess() ? $piece->getValue() : null;
+            if ($late !== null && is_string($cut) && $cut !== '') {
+                $piece = $this->pgsCutter->retime($cut, $late);
+            } elseif ($late !== null && is_array($cut) && count($cut) === 2) {
+                $piece = $this->vobSubCutter->retime($cut[0], $cut[1], $late);
+            }
             if ($piece->isFailure()) {
                 return Result::parsingFailure('The subtitle cannot be cut at the parts.', LogLevel::Notice)
                     ->withCause($piece)->withCategory(LogCategory::forClass(self::class));

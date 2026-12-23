@@ -67,7 +67,7 @@ final class MediaTableWhereBuilder
             // the search finds, so it always starts from them. A page stops at its last row, so it
             // starts from them only when the search finds few files: walking the table's order
             // finds a page of a word most names hold, such as x265, in 65 ms, where reading its
-            // 710,000 files and ordering them took 1.1 s. A folder slice reads one folder's files
+            // more than 500,000 files and ordering them took 1.1 s. A folder slice reads one folder's files
             // through the folder's index, which the set would only slow, because each slice builds
             // the set again.
             if ($sliceFolderParam === null && !$knownFiles && ($everyFile || $state->searchFindsFewFiles)) {
@@ -77,7 +77,7 @@ final class MediaTableWhereBuilder
 
         if ($state->path !== '') {
             // >= range on an indexed TEXT column lets SQLite use a binary-tree
-            // SEEK (~0.1ms) instead of a full index SCAN (~80ms for 387K rows).
+            // SEEK (~0.1ms) instead of a full index SCAN (~80ms on a large library).
             // LIKE and GLOB cannot be converted to a seek by the planner.
             $rawPath = $state->path;
 
@@ -384,7 +384,7 @@ final class MediaTableWhereBuilder
      *
      * SQLite converts `>= 'prefix'` on an indexed TEXT column to a binary-tree
      * SEEK (sub-millisecond), whereas `LIKE 'prefix%'` and `GLOB 'prefix*'`
-     * always SCAN every row in the chosen index (~80ms for 387K rows).
+     * always SCAN every row in the chosen index (~80ms on a large library).
      *
      * The bounds are {@see PathNormalizer::prefixRange()}'s, so a name that starts with the
      * byte 0xFF is inside, as a Linux file name can.

@@ -146,8 +146,8 @@ final class TaskDashboardRowPresenter
         // tally and a completed run shows a full accent bar rather than the neutral
         // "empty" track item-accounting tasks get or the all-neutral bar the general
         // path would build from their incidental discovery counts. This holds whether
-        // or not the run discovered files: a completed system scan that walked 600k
-        // files is still a success, not 600k neutral items. A run that completed with
+        // or not the run discovered files: a completed system scan that walked 120k
+        // files is still a success, not 120k neutral items. A run that completed with
         // errors has no count that says how much of its work it did, and a run whose
         // only connection did not answer did none, so its full bar takes the color of
         // its status rather than the color of success. Failed and canceled system runs

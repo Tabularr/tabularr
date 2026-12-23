@@ -53,7 +53,7 @@ use App\Web\Models\MediaQueryState;
  *
  * A view with no filter walks the grouping index past no file, so its first folders answer in a few
  * milliseconds and are read without this store. A block far down it walks every folder before it, which
- * took 400 ms for the last blocks of 74,000 folders, so from the first block that starts at
+ * took 400 ms for the last blocks of a large library, so from the first block that starts at
  * {@see self::UNFILTERED_FROM_ROW} or later, one folder in {@see self::UNFILTERED_STEP} is kept with
  * where its rows end. A later block seeks the index at the last of those before it and walks on from
  * there. Writing down every folder took longer than half the walk itself. With Natural sorting no

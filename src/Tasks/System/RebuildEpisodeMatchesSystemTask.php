@@ -159,7 +159,7 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
     }
 
     /**
-     * What the series matched so far did, such as "10,888 series were matched again, and 2,980
+     * What the series matched so far did, such as "2,178 series were matched again, and 596
      * matches of 82 series changed."
      */
     public static function counts(int $series, int $matches, int $changedSeries): string

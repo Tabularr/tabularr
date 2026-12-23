@@ -605,7 +605,7 @@ describe('active-card note', () => {
     });
 
     it('says the run is still working while its worker pulses that it works', () => {
-        // On the live server on 2026-11-28 a card said "no update for 3m" while Sync Recent
+        // On a live server on 2026-11-28 a card said "no update for 3m" while Sync Recent
         // Changes read thousands of titles, and a person took the run for hung.
         const now = Date.now();
         card({lastEventAt: now - 185000});

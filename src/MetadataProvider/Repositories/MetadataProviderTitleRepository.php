@@ -791,7 +791,7 @@ class MetadataProviderTitleRepository
     public function titleIdsFetchedBefore(int $connectionId, string $instant): Result
     {
         $ids = $this->runner->fetchColumnList(
-            /* bulk-read-allow: one int per title the provider holds, 47,000 on the reference library */
+            /* bulk-read-allow: one int per title the provider holds, tens of thousands on a large library */
             'SELECT media_title_id FROM metadataprovider_titles
               WHERE connection_id = :connection_id
                 AND fetched_at IS NOT NULL AND (fetched_at < :instant OR episodes_fetched_at < :instant)',
@@ -818,7 +818,7 @@ class MetadataProviderTitleRepository
     public function providerIdsFetchedBefore(int $connectionId, MediaKind $kind, string $instant): Result
     {
         $rows = $this->runner->fetchAll(
-            /* bulk-read-allow: one id pair per title of one kind the provider holds, 47,000 titles on the reference library */
+            /* bulk-read-allow: one id pair per title of one kind the provider holds, tens of thousands titles on a large library */
             'SELECT p.media_title_id, p.provider_id, MIN(p.fetched_at, COALESCE(p.episodes_fetched_at, p.fetched_at)) AS fetched_at
                FROM metadataprovider_titles p
                JOIN media_titles mt ON mt.id = p.media_title_id AND mt.kind = :kind

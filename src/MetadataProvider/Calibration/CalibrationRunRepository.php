@@ -221,7 +221,7 @@ class CalibrationRunRepository
     public function titleIds(int $runId): Result
     {
         $ids = $this->runner->fetchColumnList(
-            /* bulk-read-allow: one int per graded title, at most every movie and series title, 47,000 on the reference library */
+            /* bulk-read-allow: one int per graded title, at most every movie and series title, tens of thousands on a large library */
             'SELECT DISTINCT media_title_id FROM "runtime"."metadataprovider_calibration_results" WHERE run_id = :run ORDER BY media_title_id',
             [':run' => [$runId, SQLITE3_INTEGER]],
             'calibration run titles',

@@ -47,7 +47,7 @@ final class MediaInfoStep extends ScanStep
 
     /**
      * How many times its cost media info takes per file while the media servers' lanes run their
-     * first pass beside it. Production's repeat scan of 2026-11-20 read 211 video files in 41.9 s
+     * first pass beside it. A large library's repeat scan of 2026-11-20 read 211 video files in 41.9 s
      * where their cost is 10.0 s, and its first scan read 27 audio files a second beside six
      * lanes against 120 once the media servers' lanes had ended.
      */
@@ -341,7 +341,7 @@ final class MediaInfoStep extends ScanStep
      * Wave 1's work in seconds, as [done, left]: what the reads have done at their files' costs,
      * and what is left. The part of what is left that the media servers' lanes are expected to
      * run beside takes {@see BESIDE_SERVER_LANES_SLOWDOWN} times as long. A file read beside them
-     * earns only its cost, because production's first scan read its music there at about twice
+     * earns only its cost, because a large library's first scan read its music there at about twice
      * its cost, not four times, and earning four put the bar 4 points ahead.
      *
      * @return array{float, float}

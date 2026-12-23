@@ -907,7 +907,7 @@ class HttpClient
      * as a string. The returned `body` is therefore always `''`, and the caller reads `$sink`.
      *
      * It is for a response large enough that holding it is the problem. A library-sized
-     * Servarr catalog is 165.9 MB on the production server, and {@see get()} would put every
+     * Servarr catalog is 165.9 MB on a production server, and {@see get()} would put every
      * one of those bytes in the PHP heap next to whatever the caller decodes them into. cURL
      * writes to the stream as the bytes arrive, so with a `php://temp` sink the body never
      * counts against `memory_limit`. The timeout, TLS and redirect policy is the same as

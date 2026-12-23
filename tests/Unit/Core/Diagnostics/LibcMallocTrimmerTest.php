@@ -18,7 +18,7 @@ use Tests\Support\Temp\TemporaryDirectory;
 /**
  * The trimmer's contract on a platform where glibc's malloc_trim cannot exist:
  * report unavailable (null), quietly, every time. Never throw, never pretend a
- * trim ran. The Linux happy path is exercised for real on the production box
+ * trim ran. The Linux happy path is exercised for real on a production server
  * (see docs/PROCESS_LIFECYCLE.md "Memory in a long-lived process"); what a unit test on
  * a Windows development host can and must pin is the graceful degradation.
  */

@@ -1581,7 +1581,7 @@ final class MediaServerSatelliteWriterTest extends TestCase
     /**
      * A page grown for a run of tied items is bounded by its bytes as well as its items, so a run
      * of large items fails its page with a warning before the page outgrows a worker's memory. A
-     * Jellyfin stand-in that gave 17,202 episodes one sort name grew its page to 8,000 items, about
+     * Jellyfin stand-in that gave thousands of episodes one sort name grew its page to 8,000 items, about
      * 18 MB, and asked for 16,000, and Finish Media Server Reads died at its memory limit.
      */
     public function testAGrownPageIsBoundedByItsBytesAsWellAsItsItems(): void

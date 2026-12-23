@@ -85,7 +85,7 @@ final class PeopleCreditRouterTest extends TestCase
 
     /**
      * End-to-end proof that the pipe and backslash delimiters reach the people graph, not just
-     * the splitter. Both values are verbatim rows from the reference library.
+     * the splitter. Both values are verbatim rows from a large library.
      */
     public function testSpacedPipeSplitsIntoSeparatePeople(): void
     {

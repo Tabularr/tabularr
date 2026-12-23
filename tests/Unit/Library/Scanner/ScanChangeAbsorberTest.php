@@ -286,7 +286,7 @@ final class ScanChangeAbsorberTest extends TestCase
     /**
      * While the walk runs, the scan's own task monitor has a Changed Folders row whose count moves
      * with the files the walk compares and then with the NFO files it reads, and which ends with
-     * its totals. The log names how many folders the walk takes before it starts. Production's
+     * its totals. The log names how many folders the walk takes before it starts. A large library's
      * first scan showed one note on a full MediaInfo row for that whole stretch.
      */
     public function testTheWalkReportsOnTheScansChangedFoldersRowAndInTheLog(): void

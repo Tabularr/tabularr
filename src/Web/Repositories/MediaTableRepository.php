@@ -657,7 +657,7 @@ class MediaTableRepository
      * The first block of a view builds no order: when none is kept, or a change reached it, the
      * block is read as before and the order is built once its answer is sent, through
      * {@see MediaQueryState::$afterAnswer}. Building the order costs more than reading the first
-     * block, 0.71 s against 0.55 s for the series of a library of a million files, and every later
+     * block, 0.71 s against 0.55 s for the series of a library of more than 500,000 files, and every later
      * block then reads the order in about 15 ms. A later block that finds no order builds it before
      * it answers, because reading a block deep in the view sorts every file before it and costs
      * more than the build.
@@ -1510,7 +1510,7 @@ class MediaTableRepository
 
     /**
      * Whether a filter rule reads a season or title field that groups the whole library. One
-     * file's check compiles that rollup, 0.8 s for `calc_volume.avg_duration` on the reference library,
+     * file's check compiles that rollup, 0.8 s for `calc_volume.avg_duration` on a large library,
      * and a task run refreshes one row per file.
      */
     private static function filterReadsGroupedRollup(MediaQueryState $state): bool

@@ -22,7 +22,7 @@ use App\Core\Utils\Json;
  * Fetches album records from Lidarr by album id.
  *
  * Neither wider fetch is usable. `GET /api/v1/album` with no parameters returns the entire
- * known discography, about 120 MB across about 14,000 albums on the production server, and
+ * known discography, about 120 MB on a large library, and
  * `GET /album?artistId=` returns one artist's whole known discography, 33 MB across 4,497
  * albums for J. S. Bach, who has 199 files on disk. Both decode into PHP arrays hundreds of
  * megabytes wide for data that is then thrown away. See docs/MEDIA_MANAGERS.md "API versions".

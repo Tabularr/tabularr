@@ -924,7 +924,7 @@ class LibraryRepository
      * whose stored library_id disagrees with the resolved one, so the UPDATE is driven
      * by an empty relation in the steady state instead of rewriting-checking every row.
      *
-     * Measured on the reference library, a large one with 27 library paths:
+     * Measured on a large library with 27 library paths:
      *
      *   nothing to change   5.8 s becomes 0.85 s
      *   every row moves     14.3 s becomes 5.1 s
@@ -950,8 +950,8 @@ class LibraryRepository
      * those that did not change resolve as before. Each path is read as the byte range
      * {@see PathNormalizer::prefixRange()} gives, which the `file_path` index answers, so the
      * cost follows the files under the paths rather than every file in the table. A path moved
-     * with 317,117 files cost 2.8 s of resolving the whole table before its own files were
-     * written, on a copy of a library with 1,076,730 files on 2026-12-04, and the scoped read
+     * of a large music path cost 2.8 s of resolving the whole table before its own files were
+     * written, on a copy of a library with more than 500,000 files on 2026-12-04, and the scoped read
      * costs 0.9 s. The range is case-sensitive, which holds because a scan stores each file
      * under the path as it was spelled, and a path spelled anew is a removed path and an added
      * one, so both spellings are passed.
@@ -985,7 +985,7 @@ class LibraryRepository
      * resolves to, with the number of files each holds, and then writes them in chunks of about
      * {@see SettingsRegistry::LIBRARY_AFFINITY_CHUNK_FILES} files, one statement and so one short
      * write transaction each, because one statement over every file kept the write lock for as long as it ran: 2.6 s for
-     * the 317,117 files of a moved path on a copy of a library with 1,076,730 files, and 10.1 s on
+     * the files of a moved music path on a copy of a library with more than 500,000 files, and 10.1 s on
      * a loaded computer, while a person's own write waited. A directory with more files than a
      * chunk is written alone. A recompute stopped between two chunks leaves the rest of its files
      * in their old library, which the next recompute over them writes, because it reads what

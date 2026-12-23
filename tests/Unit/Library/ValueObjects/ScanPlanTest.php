@@ -334,8 +334,8 @@ final class ScanPlanTest extends TestCase
     }
 
     /**
-     * The managers' share of a Scan & Update splits by their measured durations on the
-     * production library: Sonarr 18, Radarr 38 and Lidarr 56 minutes.
+     * The managers' share of a Scan & Update splits by their measured durations on a
+     * large library: Sonarr 18, Radarr 38 and Lidarr 56 minutes.
      */
     public function testTheManagersShareSplitsByTheirMeasuredDurations(): void
     {
@@ -358,7 +358,7 @@ final class ScanPlanTest extends TestCase
     }
 
     /**
-     * A plain scan is calibrated on the time production's first scan took: reconcile 5 h 20 min,
+     * A plain scan is calibrated on the time a large library's first scan took: reconcile 5 h 20 min,
      * media info 7 h 45 min and wave 2 about 1 h 40 min. Reconcile ends near a third of the bar,
      * and media info with the satellite lanes, which share one band by time, holds the rest
      * before the tail.

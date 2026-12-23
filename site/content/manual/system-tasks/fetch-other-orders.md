@@ -76,7 +76,7 @@ Nothing overrides it. Tabularr deletes an order it fetched more than six months 
 
 ### A large library takes a while
 
-A library of about 10,900 series sends TMDB and TVDB about 49,000 requests the first time, about two or three for each series on each provider, which took about 45 minutes in all and added about 22 MB to the database. The requests run side by side, but each provider limits how fast it answers, so let the run Tabularr starts after an update go on in the background, and keep using Tabularr meanwhile. A second run asks only for the series whose orders Tabularr still does not hold, so it sends almost nothing.
+A library of about 2,200 series sends TMDB and TVDB about 9,800 requests the first time, about two or three for each series on each provider, which takes about 9 minutes in all and adds about 4 MB to the database. The requests run side by side, but each provider limits how fast it answers, so let the run Tabularr starts after an update go on in the background, and keep using Tabularr meanwhile. A second run asks only for the series whose orders Tabularr still does not hold, so it sends almost nothing.
 
 ### A provider can end the run
 
@@ -88,7 +88,7 @@ A provider that did not answer is named at the start of the closing line, with w
 
 | Moment | Results | The closing line |
 |---|---|---|
-| The run Tabularr starts after an update from an older version | 10,888 series fetched | "Tabularr asked TMDB and TVDB for the episode orders in 48,740 requests." |
+| The run Tabularr starts after an update from an older version | 2,178 series fetched | "Tabularr asked TMDB and TVDB for the episode orders in 9,748 requests." |
 | The run after an update, when TMDB did not answer in time for one series | 84 series fetched | "Tabularr asked TMDB and TVDB for the episode orders in 402 requests. TMDB still owes 1 more, so Tabularr asks for its episode orders again by itself after a wait." |
 | The run after an update, while TMDB was down | 85 series fetched | "TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait. Nothing is accepting connections at api.themoviedb.org. Tabularr asked TVDB for the episode orders in 268 requests. TMDB still owes 85 more." |
 | A second run | No changes needed | "Every series holds the episode orders its metadata providers offer, so nothing was fetched." |

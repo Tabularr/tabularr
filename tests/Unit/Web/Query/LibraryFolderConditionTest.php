@@ -25,7 +25,7 @@ use PHPUnit\Framework\TestCase;
  * regard to case.
  *
  * The plain answer, a subquery that names each file's folder, read every file of the library on
- * every request, about a minute for the empty Media Table of a library of a million files, so
+ * every request, about a minute for the empty Media Table of a library of more than 500,000 files, so
  * the plan is held here as well as the answers. The folders hold `_` and `%`, which a `LIKE`
  * pattern reads as wildcards, beside folders that differ only there, a folder inside another,
  * a removed folder, a folder of a removed library, and spellings that differ in case.

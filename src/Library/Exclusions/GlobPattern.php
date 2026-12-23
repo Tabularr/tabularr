@@ -23,7 +23,7 @@ namespace App\Library\Exclusions;
  *
  * It is a glob rather than a regex for three reasons specific to where the pattern runs:
  *
- * 1. It runs per file, on every scan, over about 700k paths. A user-supplied regex can
+ * 1. It runs per file, on every scan, over every path of the library. A user-supplied regex can
  *    backtrack catastrophically, where `(a+)+$` against a long path is seconds per file and
  *    the only symptom is a scan that never finishes. A glob has no user-controlled
  *    quantifiers, so its compiled form is linear.

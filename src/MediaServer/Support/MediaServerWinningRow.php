@@ -177,7 +177,7 @@ final class MediaServerWinningRow
      * planner from reading the rows by an index that leads with the service, as the indexes of
      * the date added do, which it chose for an index that had no statistics and which made one
      * episode's lookup read every row of its service: a series episode's detail took 62 s on a
-     * library of a million files.
+     * library of more than 500,000 files.
      */
     public static function servicePredicate(string $alias, MediaServerService $service): string
     {

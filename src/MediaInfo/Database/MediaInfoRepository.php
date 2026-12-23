@@ -58,7 +58,7 @@ class MediaInfoRepository
      *
      * Two things keep it from over-matching. `image_count` is in the counter test, so
      * artwork, which legitimately has no duration and no audio or video streams, is never a
-     * candidate; 20,000 JPEGs on the reference library would otherwise be re-probed on every
+     * candidate; 20,000 JPEGs on a large library would otherwise be re-probed on every
      * scan. And the stored counters are General-track values, so a row can carry real tracks
      * while its counters read zero, which is why the NOT EXISTS pass asks the track tables
      * directly: any `mediainfo_*` row for the file means the probe produced something and
@@ -278,7 +278,7 @@ class MediaInfoRepository
      * probe failed, leaving a row that records a mediainfo version and nothing else, look
      * like a file read successfully. It is never re-queued, and because the row's
      * `source_size` and `source_mtime` match the file on disk, the refresh check skips it
-     * too. On the reference library a mediainfo bug left 365 such rows, 319 of them MP3s
+     * too. On a large library a mediainfo bug left 365 such rows, 319 of them MP3s
      * with no duration, no bitrate, no tags and no MusicBrainz ids, and re-scanning could
      * not recover them once the underlying bug was fixed.
      *

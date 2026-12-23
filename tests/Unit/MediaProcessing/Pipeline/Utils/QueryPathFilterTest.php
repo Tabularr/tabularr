@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  * byte range from {@see PathScopeCondition}, not LIKE. The LIKE spelling this
  * replaced bound the root's wildcards unescaped (`--dir /media/tv_shows` also
  * matched `/media/tvXshows`) and was planner-invisible against the BINARY
- * `file_path` b-trees (142 ms per task start on the reference library).
+ * `file_path` b-trees (142 ms per task start on a large library).
  *
  * These tests assert on the shape. Placeholders in the SQL, values in the
  * bindings, and on the two properties that must not regress: no LIKE anywhere,

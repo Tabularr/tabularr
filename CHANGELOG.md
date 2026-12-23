@@ -8,6 +8,34 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
+  audio, and AVI parts with WMA audio, failed with "mkvmerge could not join the parts" after the task
+  had started its work. They are left alone now, in a dry run too, and the row says what to do first.
+- **Tasks — Convert to MKV says when an MP4 hides its start.** An MP4 can hold seconds at its start
+  that a player leaves out, which an MKV would show, so the conversion is refused and the original
+  stays. The row said only that the durations differ. It now says how many seconds the file hides.
+
+### Fixed
+
+- **Processing — A power cut in the middle of an edit of an MKV is undone.** Edit Tracks and the
+  other tasks that change an MKV where it stands could leave it with no tracks when the power went,
+  or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file
+  an edit changes to its own disk first. When it starts again, it puts a file whose edit had not
+  finished back as it was, and Settings → Events names the file.
+- **Library — A video restored from the trash has its subtitle tracks listed.** With List Embedded
+  Subtitles on, a new video that went to the trash before a scan had read its tracks never had them
+  on the New Subtitles page after its restore.
+- **Tasks — A subtitle file beside a split part stands on its picture with Exact Cuts off.** The lines
+  of the file beside each later part came about a tenth of a second before the same lines inside the
+  part. Both now stand on the same picture.
+- **Tasks — Every part of a split MOV has a timecode.** Only the first part kept the timecode of the
+  file. Each later part now has its own, the file's plus the frames before the part.
+- **Tasks — Fix IsStreamable works on a MOV file.** It failed with "The output is still not
+  streamable", because Remux wrote the index of a MOV at its end. Fix AAC 5.1 Channel Layout and
+  Repair Duration Mismatch put the index of a MOV at its start now too.
+- **Tasks — Convert to MKV takes an H.265 MP4 that starts on no keyframe.** It counted the frames
+  before the first keyframe as missing, though no player can show them and mkvmerge leaves them out.
+  A file that lacks a frame after its first keyframe is still refused.
 - **Deploy — A stop or an update with a page open keeps Tabularr closed about 5 seconds less.** The
   live connection of an open page never ends by itself, so each stop waited 5 seconds for it and then
   wrote errors with long stack traces into the service's log, although nothing was wrong. The server
@@ -29,6 +57,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Desktop — On Windows, Tabularr's window opens again after an update.** Install Update closed the
+  window and never opened it again, so you had to start Tabularr yourself. Each window that was open
+  now opens again once the update is done, in front of your other windows and on the page it showed,
+  for everyone who is signed in to the computer. The update to this version opens it on the first
+  page, because 0.3.0-beta does not remember the page.
+- **Settings — Before You Update on the Updates card has the size of the text around it.** Its title
+  and its list were larger than everything else on the card, and a long list has more space between
+  its entries now. A few values on the About and Developer pages, which were larger than their rows
+  too, have the size of the rest.
 - **Deploy — An update of a Linux package whose last step fails starts the new version all the same.**
   The old server ran on with its program replaced, so its pages opened and every task failed or stayed
   at starting. The `.deb`, the `.rpm`, and the Arch package now restart the service then too. When the
@@ -106,7 +143,7 @@ database. The new tasks are:
   Windows, 0.2 can already download this version from Settings → Status, and a Windows service that
   runs with administrator rights installs it too.
 - **Performance — The update keeps Tabularr closed for about two and a half minutes on a library of
-  700,000 files.** On such a library and a computer with 4 cores and 6 GB of memory, the first page
+  more than 500,000 files.** On such a library and a computer with 4 cores and 6 GB of memory, the first page
   opened 142 seconds after the update started. 112 of them went to the backup that the update makes
   first, so a slow disk makes it longer. A library of 20,000 files on a computer with 2 cores and 2
   GB took 12 seconds. Leave the computer on until the pages open again.
@@ -517,8 +554,8 @@ database. The new tasks are:
   seconds between the removal of the old files and the new ones is still lost.
 - **Performance — The Media page and a title page open faster.** Each of them carries the list of
   Run Task, which Tabularr prepared again at every visit. Tabularr now keeps the list until a
-  setting, a connection, a script task, or a tool it names changes. On a test server with about
-  700,000 files, the Media page took 18 ms where 0.2.0-beta took 45, and a title page 24 where it
+  setting, a connection, a script task, or a tool it names changes. On a test server with more
+  than 500,000 files, the Media page took 18 ms where 0.2.0-beta took 45, and a title page 24 where it
   took 50.
 - **Connections — A series' runtime on TMDB and TVDB is the usual length of its episodes.** For many
   series Tabularr took the length of the last episode, which is often a finale of double length, so
@@ -527,7 +564,7 @@ database. The new tasks are:
   knows counts neither for nor against a match. The update works it out again for the series you
   have, and the next pass that searches looks again for each series that has no match yet.
 - **UI — The last pages of the Folder view of every library load fast.** A block far down it read
-  every folder before it again, 0.4 seconds in a library of 74,000 folders and about 20 ms now.
+  every folder before it again, 0.4 seconds in a large library and about 20 ms now.
 - **UI — A portrait video in Edit Subtitles takes at most half of the column at Small.** In a window
   about 800 pixels high it lay over the buttons below it, and scrolling did not bring them back.
 - **UI — History and Title History of a folder are under View.** The right-click menu of a title's
@@ -623,7 +660,7 @@ database. The new tasks are:
   task logs, and the Events messages, and a count of a thousand or more is written with commas.
 - **Performance — Moves and renames of many files are faster.** Move Files, Import Files, Rename
   Subtitle Files, and Rename Files in Media Manager write down where their files go many files at a
-  time, rather than waiting for the disk for each file. On a test machine, a move of 51,791 files
+  time, rather than waiting for the disk for each file. On a test machine, a move of many files
   took about 1,390 seconds rather than 2,240 or more. A run that stops still leaves the records
   knowing every file it moved.
 - **Deploy — Removing the Linux package names a command that deletes only what Tabularr made.** The
@@ -898,7 +935,7 @@ database. The new tasks are:
 - **Tasks — Tasks use less memory on a large library.** A task that only reads files, such as the
   Find tasks, no longer loads the library's records of its whole scope first, which saves about 100
   MB on a run over 100,000 files. A task that reports by season or title needs about 110 MB less on
-  about 340,000 files.
+  a large library.
 - **Library — The Delete, Move, and Copy dialogs list 1,000 files and warn of the rest.** The list
   of the files a dialog acts on named only the first 50 to 200 and counted the rest at its end,
   where it was easy to miss. It now names the first 1,000, and a warning below the list says how
@@ -1158,8 +1195,7 @@ database. The new tasks are:
   the screen past the end of its part. Split Multi-Episode Files now ends the line at the cut and
   shows the rest of it from the start of the next part, in text, VobSub, PGS, and DVB tracks.
 - **Performance — The Tags page opens faster on a large library.** It counted the titles of every
-  tag to show one page. On a library of 70,000 titles, reading the tags by name took 147 ms and now
-  takes 5 ms. A sort by the number of titles still counts them all.
+  tag to show one page. On a large library, reading the tags by name took 147 ms and now takes 5 ms. A sort by the number of titles still counts them all.
 - **UI — A file or folder name with a backslash is shown whole on Linux and a Mac.** There a
   backslash is an ordinary character, but a few places showed only the end of such a name, so
   AC\DC.mkv read DC.mkv. They include the card of a file's task result, notifications, and Run Task.
@@ -1862,8 +1898,8 @@ database. The new tasks are:
   year in the top search. Each such row now names its library, or its folder when one library holds
   both.
 - **Performance — The path bar of a title no longer reads every title's name.** Each fetch of the
-  Media Table opened on a title read the names of all titles, which took about 23 ms on a library of
-  70,000 titles, and now takes well under 1 ms.
+  Media Table opened on a title read the names of all titles, which took about 23 ms on a large library, and
+  now takes well under 1 ms.
 - **Tasks — Look for New Orders counts the shows a media server does not hold.** The run's line said
   once "Plex does not hold this series." however many it missed. It now says how many.
 - **Tasks — Read Detailed MediaInfo with nothing to read says so.** It said "no files were found in
@@ -2206,7 +2242,7 @@ database. The new tasks are:
   still counted the date of a media server that was turned off or deleted. It now counts only the
   ones that are turned on, and the update dates again the files of a server that is already off.
 - **Settings — Turning a connection on or off no longer makes the save wait on a large library.**
-  The save took up to 9 seconds on a library of 700,000 files. It now records only the connection,
+  The save took up to 9 seconds on a library of more than 500,000 files. It now records only the connection,
   and Rebuild Title Metadata does the rest in the background.
 - **Library — A title that no Sonarr, Radarr, Lidarr, or media server dates gets an added date.** It
   takes the oldest modified date of its files, so a library with only TMDB and TheTVDB now fills the
@@ -2353,7 +2389,7 @@ changed offers to restore the backup the update made before it changed anything.
   alerts on it. Paste the Homarr block again from its guide, and add a `not_checked` line to the
   remap of a Homepage or Dashy widget.
 - **Performance — The update keeps Tabularr closed for about two and a half minutes on a library of
-  a million files.** On 1,072,115 files and 4 cores, the Media Table answered 144 seconds after the
+  more than 500,000 files.** On such a library and 4 cores, the Media Table answered 144 seconds after the
   start, 128 of them for the backup the update makes first.
 
 ### Added
@@ -2857,8 +2893,8 @@ changed offers to restore the backup the update made before it changed anything.
 - **Performance — After an update, a browser fetches only the files of the Media page that
   changed.** Each stylesheet and script is named by its contents, so an update makes your browser
   fetch only the files that changed.
-- **Performance — The Posters view after a file changes takes a tenth of a second on a library of a
-  million files.** Tabularr brings the Posters view up to date from the files that changed since the
+- **Performance — The Posters view after a file changes takes a tenth of a second on a library of more
+  than 500,000 files.** Tabularr brings the Posters view up to date from the files that changed since the
   last scan, so the view opens at once after a change.
 - **Performance — The Preview of a style on duplicates, genres, or another field of a title takes a
   fraction of a second.** The Preview of styles such as Duplicate Marks and Genre Mood Dots reads

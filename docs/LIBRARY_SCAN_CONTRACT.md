@@ -213,8 +213,8 @@ A plain scan still walks a library whose stamps moved, and that walk lists every
 It writes a media server row, a credit, or a person only when a value differs from the stored
 one, so a repeat walk of an unchanged library writes nothing to the database file. A media
 manager read writes an episode, track, season, or disc row the same way, so a title read again
-for one new file writes only the rows that changed. A repeat plain scan of production's copy on
-2026-11-20 rewrote 6,083 such rows with no value changed, and the guard writes none of them in
+for one new file writes only the rows that changed. A repeat plain scan of a copy of
+a large library on 2026-11-20 rewrote thousands of such rows with no value changed, and the guard writes none of them in
 the same 25 ms.
 
 The rest of a forced pass compares the same way. A Sonarr or Radarr title row is written again
@@ -232,7 +232,7 @@ unchanged library takes no `cache_versions` write either.
 
 A first fill's Lidarr walk writes the file rows of the albums it was handed, and not those of the
 artist's other albums, whose own scans filled them. The walk reads every track file of an artist
-in one request to find the albums, and one production artist holds 17,000. Scan & Update writes
+in one request to find the albums, and one artist can hold thousands. Scan & Update writes
 them all.
 
 A row that was not written is not announced to the open table either.
@@ -380,8 +380,8 @@ every metadata provider's `Every` pass, and the `recheck` gate.
   due, [SCHEDULING.md "Scan skips"](SCHEDULING.md#scan-skips) says how, and the Automatic interval
   of 7 to 30 days holds for the longer run, because the run costs one provider request per title
   rather than one per changed title, which spreads well under each provider's limit.
-- The provider lanes are most of the run. On a lab guest with a library of 1,072,115 files,
-  35,792 movies, and 10,761 series, whose provider answers had not changed, a Deep Scan & Update
+- The provider lanes are most of the run. On a lab guest with a library of more than 500,000 files
+  whose provider answers had not changed, a Deep Scan & Update
   run in three parts took about 71 minutes: 2.6 minutes walking the files, under a minute reading
   the NFO files, about 66 minutes in the TMDB and TheTVDB lanes, which ran side by side at 20
   requests a second each and sent about 72,500 and 73,400 requests, and under 2 minutes merging.
@@ -621,8 +621,8 @@ those kinds in `ConnectionTypeDescriptor::$changedFileCategories`, by `FileTypeS
 - The walk owes a media manager read only for a file kind some media manager reads, so a
   sidecar alone leaves no owed read for the next scan to send. The unlisted-file check and the
   media servers' owed reads already count only video and audio files.
-- Production's scans 193 and 194 of 2026-11-26 found 51,175 files another program wrote beside
-  the videos of 704 series of one library: 23,977 NFO files, 26,561 `-thumb.jpg` images, and 635
+- Two scans of 2026-11-26 found tens of thousands of files another program wrote beside
+  the videos of one library: NFO files, `-thumb.jpg` images, and
   PNG images. All 704 series entered the ledger, so Sonarr was asked about 704 of 704, which took
   2 min 11 s, and Plex read the full metadata of each. Now only Jellyfin and Emby read them. On
   this PC a scan that found 200 such files beside 40 series sent a Sonarr stand-in 123 requests
@@ -714,7 +714,7 @@ connection, a quick pass included, so a new title's tags count from the scan tha
 pass that wrote no title recounts nothing. A media server pass that read or swept a title
 recounts `mediaserver_labels.title_count` for its connection after its sweep, a targeted plain
 pass included, so a new title's labels count from the scan that found it. That is one grouped
-read of the connection's `labels_json`, 16 to 107 ms on the 710,000-file copy, and a connection
+read of the connection's `labels_json`, 16 to 107 ms on a copy of a large library, and a connection
 with no label in its catalog, Jellyfin and Emby today, reads nothing more. The section
 walk writes a listing row with no labels, and the stored `labels_json` is kept
 until the item's metadata answers, so a failed enrichment batch cannot empty a title's labels.
@@ -783,7 +783,7 @@ Three cases keep every manager and send no request.
 
 A left-out manager's owed reads stay owed.
 [Get Recent Changes from Managers and Servers](../site/content/manual/system-tasks/get-recent-changes-from-managers-and-servers.md) works the
-due rows every 15 minutes, and the next scan that asks the manager and covers them reads them too. Production's
+due rows every 15 minutes, and the next scan that asks the manager and covers them reads them too. A large library's
 job 15 on 2026-11-21, a search-bar scan of one movie folder, spent 48 s on Lidarr's owed reads
 of 14 music titles behind `waiting for Lidarr`, 28 s of it listing 3,177 artists. The line names each
 media manager and media server the scan waits for once MediaInfo is read, one fewer as each ends.
@@ -861,14 +861,14 @@ Measured on a production server from 2026-10-13 to 2026-10-17. A fetch is timed 
 | Fetch by ID, mean per item | 175 ms over 1,492 items in 388 passes | 218 ms over 253 items in 155 passes | 382 ms over 282 items in 156 passes |
 | Fetch by ID, median pass per item | 52 ms | 236 ms | 233 ms |
 | Fetch by ID, slowest item | 6.7 s | 0.58 s | 2.2 s |
-| Walk, cheapest per file | 1.13 ms, 105,000 files in 118.2 s | 1.35 ms, 20,900 files in 28.2 s | 3.79 ms, 20,900 files in 79.0 s |
+| Walk, cheapest per file | 1.13 ms | 1.35 ms | 3.79 ms |
 | Walk, mean per file | 1.39 ms over 8 walks | 2.89 ms over 12 walks | 6.56 ms over 13 walks |
 
-The longest whole-connection walk took 654 s for 384,000 files in 16 Plex libraries. At the
+The longest whole-connection walk took 654 s, for the Plex libraries of a large library. At the
 slowest fetch, Jellyfin's, the ceiling of 2,000 items takes about 760 s.
 
 Job 35979 on 2026-10-17 scanned one folder, one changed title, and walked 8 Plex libraries
-of 202,000 files in 284 s. Fifty-two due titles of `plex_music` had joined `plex_main`'s
+in 284 s. Fifty-two due titles of `plex_music` had joined `plex_main`'s
 scope and passed the count cap of 50 that this rule replaced. The 53 items estimate 9.3 s
 fetched against about 220 s walked.
 
@@ -1138,9 +1138,9 @@ sequence.
 > a scoped scan never counts a library or proves a library complete, and it moves no bookmark
 > that stands for more than its own titles.
 
-Production's job 130 on 2026-11-30 was a Scan & Update of one season folder,
-`009-1 (2006) {tvdb-80814}/Season 01` in an anime library, and its Jellyfin pass read 54,927 of the
-92,800 episodes of TV Shows, a library the folder is not in. Three passes reached past the folder.
+A Scan & Update of one season folder on 2026-11-30,
+`009-1 (2006) {tvdb-80814}/Season 01` in an anime library, had a Jellyfin pass that read more than
+half of the episodes of TV Shows, a library the folder is not in. Three passes reached past the folder.
 The owed reads of titles in other libraries joined the scan's scope, the change feed handed every
 title it named anywhere on the server to the scan's passes, and the count check of a library that
 scope reached sent it to a full walk.
@@ -1539,8 +1539,8 @@ took a file the server found after the walk as one it left out: on the third pur
 leaves `scannedAt` alone, so Plex lists files newer than it, and a file older than it is one the
 full scan passed. `updatedAt` also moves on a metadata edit and `contentChangedAt` is a counter,
 so neither is used. Jellyfin and Emby give the newest entry's `DateCreated`. They take it from the
-file's own mtime: of the 5,349 files of the last 30 days Jellyfin lists on the copy, 5,334 carry a
-`DateCreated` within two seconds of their mtime, and Emby matches 5,221 of 5,335. A file older than
+file's own mtime: of the files of the last 30 days Jellyfin lists on a copy of a large library,
+99.7% carry a `DateCreated` within two seconds of their mtime, and Emby matches 97.9%. A file older than
 the newest one the server holds was in the folder when the server added that one.
 `DateLastSaved` moves on any metadata save, so it is not used.
 
@@ -1553,7 +1553,7 @@ read. The mtime is when the file was written, not when it reached the folder, so
 with an old mtime after the server's last scan is taken as answered, unless the server holds its
 title. The change time would catch every such file, but `chown` or `chmod` rewrites it across a
 library, as when an install hands the media to a new service account. That would make every file
-look new and bring back the 24,000 rows below.
+look new and bring back the rows below.
 
 A server that holds a file's title and lists none of the title's live files holds the title at
 another folder, as after a folder rename that keeps the files' mtimes. Such a file waits for the
@@ -1633,7 +1633,7 @@ writes nothing opens nothing, and a dry run's settle closes nothing. A run that 
 servers with no unlisted phase, as Get Latest from Plex does, still settles the timed and library
 rows it took, and records no miss.
 
-Production's plain scan of 2026-11-17, job 18, was canceled about 4 s in, after its walk had
+A large library's plain scan of 2026-11-17, job 18, was canceled about 4 s in, after its walk had
 added 20 episode files under 9 titles of one library. With the library's root in scope, the next
 plain scan's dispatch found about 1,080 titles there and walked it on Plex, Jellyfin, and Emby,
 699 of its 824 s. By the title folders, the same dispatch fetches the 9 titles by ID.
@@ -1648,28 +1648,28 @@ A relinked or restored file keeps its row and its `created_at`, so a scan killed
 relinking or restoring it does not owe it the media servers. Its path did not change, so a server
 that listed the file before still lists it. Owing one would take a record per file, since
 `media_files` holds no column that moves on a relink or a restore: 25 µs per file written before
-its write, about 1.6 s for a title depth fix that relinks a 63,400-file library, and one check of
+its write, about 1.6 s for a title depth fix that relinks the largest library of the copy, and one check of
 0.006 ms on a scan with nothing owed. The next scan that changes the title, or Scan & Update,
 reads it.
 
-On the copy of production's database, 138,000 files, waiting on every miss of a first scan
+On the copy of a large library's database, 138,000 files, waiting on every miss of a first scan
 recorded 4,800 rows, nearly all old files Jellyfin and Emby never list. The first fill records
 257 rows in 237 titles instead: Plex 34, Jellyfin 111, and Emby 112, the files newer than each
 library's last scan. It lists each server's libraries once and probes 32 Jellyfin and Emby
 libraries. Reading which files each server lists, and their libraries, costs that first scan about
 7 s of database time.
 
-Measured on a copy of production's database on 2026-11-15, 138,000 live files in ten
+Measured on a copy of a large library's database on 2026-11-15, 138,000 live files in ten
 libraries, from PHP. Finding the libraries a scan owes reads 0.01 ms when every library is
 settled, and the R48 seed takes 0.5 ms. The walk's first write into a library opens its record
 in 0.13 ms, resolving the library from the file's path, measured on the copy of 2026-11-17, and
 the settle closes ten libraries in 0.13 ms. A walk that writes nothing opens nothing, so a plain
 scan with nothing owed still costs that one 0.01 ms read. On the same copy, reading the title
 folders a library left open owes takes 0.15 ms for job 18's 9 titles, and about 0.08 s for the worst
-case of every title of the 63,400-file library, 4,600 titles.
-Finding the libraries of 500 changed files takes 1.8 ms. A first scan of the largest library,
-63,400 files, streams every one of them once to see that it changed them all, about 11 ms. Recovering
-after that scan died reads its 63,400 file IDs, about 9 ms and 12 MB, and recovering a plain scan
+case of every title of that library.
+Finding the libraries of 500 changed files takes 1.8 ms. A first scan of that library streams
+every file once to see that it changed them all, about 11 ms. Recovering
+after that scan died reads its file IDs, about 9 ms and 12 MB, and recovering a plain scan
 that added 500 files reads 0.1 ms. Forgetting the answers of listed titles reads 0.04 ms for 50
 records, and about 0.09 s for the worst case of every title of that library on four servers. The
 Jellyfin and Emby scan stamp is one `/ScheduledTasks` request per server per listing, 2 ms
@@ -1847,7 +1847,7 @@ Three read paths bound this work on a plain pass:
 - A plain pass over a Plex music section reads the albums in scope by their Plex IDs rather than
   paging the section, through `PlexSyncService::readAlbumsById()`. Paging the section for one
   changed album reads every artist, album, and track, about 1,900 tracks in ten pages on the lab's
-  library and 296,286 tracks in about 29 s on the large copy. An album's ID is the one Plex's
+  library and a large music library in about 29 s. An album's ID is the one Plex's
   change feed gave for a changed track of it, its `parentRatingKey`, or else the one stored with
   its Plex row. The pass asks for the tracks of up to `SettingsRegistry::PLEX_ALBUMS_PER_REQUEST`
   albums at a time, `type=10&album.id=a,b,...`, and checks that the answer holds tracks of every
@@ -1878,7 +1878,7 @@ Plex's `guid=tvdb://465690` returns zero, so neither adapter uses those filters.
 Measured on the lab's Jellyfin 10.11.11 and Plex 1.43.3 on 2026-10-16, a search matches a
 substring of the server's name. `24` and `Sanctuary` find their series, and `24 (2001)` and
 `Sanctuary (2008)` find nothing, because neither server keeps a series year in its name.
-`Star Trek - Picard` misses the server's `Star Trek: Picard`. The reference library names 512
+`Star Trek - Picard` misses the server's `Star Trek: Picard`. A large library names 512
 series with a year, as Sonarr does for `Scrubs (2026)`. Emby 4.9.5 matches words and finds
 all of these, and it reports a `TotalRecordCount` of 0 beside an item it returns, so a full
 page is told by its item count.
@@ -1912,8 +1912,8 @@ request for the new folder. Jellyfin refreshed that folder 60 seconds later, and
 read, 3 minutes 18 seconds after the move, listed all 38 episodes on every server and ended
 every owed read. No pass walked a library.
 
-Measured on job 34454 on 2026-10-14, twelve moved files trigger walks of 105,000 Plex files,
-90,000 Jellyfin files, and 90,000 Emby files. Those walks take 2 min, 10.5 min, and 4.75 min.
+Measured on job 34454 on 2026-10-14, twelve moved files trigger walks of whole libraries on
+Plex, Jellyfin, and Emby. Those walks take 2 min, 10.5 min, and 4.75 min.
 Neither server listing the old HQ folder nor the 2001 series satisfies the moved title's path.
 With remote monitoring off, that absence can persist for hours and each owed read remains a
 bounded search.
@@ -1936,9 +1936,9 @@ started holds no file a scan indexed, so it holds no fill back. The progress bar
 libraries out of its price for these reads, because `MediaServerLibraryFills::unsettledScopePaths()`
 takes the folders the walk reads.
 
-On production's sixth purge, a restart cut off the first scan after its walk had indexed 130,600
-of 215,000 files and before any music track existed. The next scan, a Sonarr trigger of 3
-folders, took up the first fill of 16 libraries on four servers, about 340,000 owed file reads, and
+After a purge, a restart cut off a first scan after its walk had indexed about three
+fifths of the files and before any music track existed. The next scan, a Sonarr trigger of 3
+folders, took up the first fill of every library on four servers, with all their owed file reads, and
 spent about 16 minutes reading Plex, Plex Music, Jellyfin, and Emby, and the full scan after it read Plex
 and Plex Music again from the start, because the files and tracks those reads had missed were
 there by then.
@@ -2291,13 +2291,13 @@ place. The state names the order
 as `order`, and a place kept without it, which the unsorted listing gave, starts from the first
 item of the same moment, because its index means nothing in the new order. While it reads, the row says
 which connection it reads and how far it got, as "Reading the recent changes of Jellyfin,
-connection 2 of 7: 12,500 of 98,000 changed items read.".
+connection 2 of 7: 2,500 of 19,600 changed items read.".
 
 ### A run walks a library at most once
 
 A media server's part names up to about 1,500 titles, and the scope dispatch walks a library
 when its cost model prices the walk lower than reading the part's titles by ID, as for 1,000
-changed titles of a library of 21,560 movies. A flood of changes larger than one part, as after
+changed titles of a large movie library. A flood of changes larger than one part, as after
 a person switches a Plex library to another metadata agent and Plex saves every movie again,
 would otherwise walk the same library once for each part. On a production server on 2026-12-07
 each run walked "Movies on Plex" for about 65 seconds 8 or 9 times, until its 10 minutes ran out,
@@ -2352,7 +2352,7 @@ On the lab on 2026-12-08, Jellyfin listed 60 movies of a library of 935 as saved
 and the run read the library with a filtered walk that proved itself and read all 60 and no other
 title, so the filtered walk answers every change up to its start.
 
-On a fake Plex that listed 21,560 changed movies at once, at 65 seconds a walk,
+On a fake Plex that listed every movie of a large library as changed at once, at 65 seconds a walk,
 0.175 seconds a title read by ID, and 1.5 seconds a page of 500 changes, the run before this rule
 walked the library 9 times in 612 seconds and kept the cursor at the flood's start for two runs,
 and the run after it walked once in 132 seconds and moved the cursor past the flood. While Plex
@@ -2539,7 +2539,7 @@ before it reached the fill, or before the fill's commit, leaves both to the next
 
 The fill reads the titles of each Movie or Series folder of the scan through one range of the title
 path index, which visits every title of the folder, and passes a folder of an Other path by without a
-read. On a copy of a library of 69,556 titles the read took 10 ms for a Movie path of 35,732 titles
+read. On a copy of a large library the read took 10 ms for its largest Movie path
 and at most 0.2 ms for each Series path. A watcher's scan of one title
 folder reads that folder's one title. Once every title of a path has a kind, the read writes nothing
 and enters nothing in the ledger, so a plain scan sends no request for it.
@@ -2639,7 +2639,7 @@ states the conditions.
 It passes [Am I allowed to add this?](#am-i-allowed-to-add-this). It needs no ID the final merge
 writes, because the files are the link, and it scales with what left: the partial index of removed
 files finds the titles that emptied in the window, and each of their last files costs one seek of
-`idx_media_files_edge_live`, 0.012 ms a file on a copy of the live library. A scan that removed
+`idx_media_files_edge_live`, 0.012 ms a file on a copy of a large library. A scan that removed
 nothing in the window reads nothing else. Only a title the files did not settle asks its media
 manager, outside every write transaction, and a service that does not answer merges nothing, so a
 later scan in the window asks again. The merges go in write transactions of at most a quarter of a
@@ -3743,7 +3743,7 @@ the share of the scan's predicted time that has passed. As each slice of the wal
 `ScanWorkloadCounter` counts what it found: the files the database already holds, the new files
 by class, which is audio, video, or other by extension, and the new titles they name, music,
 series, or other. Each step of the plan turns that count into its own seconds, from the costs
-production's first scans, the plain scan after them, and its Scan & Update measured, which the
+a large library's first scans, the plain scan after them, and its Scan & Update measured, which the
 step's class in `Library\Scanner\Progress` and each connection type's `ConnectionScanWeights`
 hold. Re-read MediaInfo and the force passes that do not walk keep the calibrated weights.
 
@@ -3775,7 +3775,7 @@ changed, so a new scan step is a class of its own and a line in `ScanStepCatalog
 
 - A sliced walk sizes the slices it has yet to reach before it reaches them. The planner counts
   only the files the database holds, so after a purge or on a new library a slice it sized near
-  0 can hold about 63,000 files. Before the first slice the scan asks the media servers what
+  0 can hold tens of thousands of files. Before the first slice the scan asks the media servers what
   the scope's unscanned library folders hold, through `UnscannedFileCounter`, which gives
   Setup's First Scan step its count, less the files the database holds there. The files the
   walk finds replace their part of that count. With no count, as with no media server, the
@@ -3783,7 +3783,7 @@ changed, so a new scan step is a class of its own and a line in `ScanStepCatalog
   an average walked slice. The larger of the two stands, and every step after the walk is sized
   for the whole walk, in the mix of files and titles the walk has found so far.
 - While the walk runs the bar stays within the walk's share of the predicted time. A slice
-  larger than its size grows the scan's time behind a bar that keeps what it spent. Production's
+  larger than its size grows the scan's time behind a bar that keeps what it spent. A large library's
   first scan after a purge met 12 slices, sized each only as it reached it, and read 85% when
   its walk ended at a third of the scan.
 - A step that counts its own work is resized by that count. Media info takes its queued files'
@@ -3796,7 +3796,7 @@ changed, so a new scan step is a class of its own and a line in `ScanStepCatalog
   and read its music first, and an audio file cost it a third of a video file, so one cost for
   every file put the bar 12 points ahead. The walk queues each new file with its class. The
   gap fill keeps that class and classes a file an earlier scan left unread by its stored
-  extension. Production's first scan of 2026-11-17 lost every class to the gap fill, and its
+  extension. A large library's first scan of 2026-11-17 lost every class to the gap fill, and its
   bar ran 9 points ahead through the music.
 - A scan stopped after its first write into a library leaves that library's media-server settle
   open, and the next plain scan reads the title folders of the files it added there on each
@@ -3828,7 +3828,7 @@ changed, so a new scan step is a class of its own and a line in `ScanStepCatalog
   the shares, and media info scales its estimate and the time each read earns alike. On a lab guest's
   Samba share with 20 ms added each way, 300 new files walked 4.5 times slower than their estimate,
   and the bar read 64 to 66% when the walk ended at a fifth of the scan's time, where it read 89%
-  before. Production's own walks ran 1.02 to 1.19 times their estimate, under the factor.
+  before. A large library's own walks ran 1.02 to 1.19 times their estimate, under the factor.
 - That factor scales the Standard price of a read even while the scan reads at Fast, because a
   read over a slow share is network round trips, which Fast does not save: the same guest read a
   file over that share in 437 ms at Standard and 544 ms at Fast. A scan of 303 new files there,
@@ -3837,14 +3837,14 @@ changed, so a new scan step is a class of its own and a line in `ScanStepCatalog
   Standard cost. `MediaInfoReadCosts::fileSeconds()` drops the Fast speedup while the slowdown
   is above 1, and a walk under the factor leaves a fast disk's reads at Fast's price.
 - Media info reads slower while the media servers' lanes run their first pass beside it.
-  Production's repeat scan of 2026-11-20 read 211 video files in 41.9 s where they cost 10.0 s,
+  A large library's repeat scan of 2026-11-20 read 211 video files in 41.9 s where they cost 10.0 s,
   and its first scan read 27 audio files a second beside six lanes against 120 once the media
   servers' lanes had ended. The part of media info left inside the lanes' expected first pass
   takes 4 times as long. A file read there earns only its cost, because the first scan read its
   music there at about twice its cost, and earning four times put the bar 4 points ahead.
 - A media manager's owed reads are priced as the walk first returns, with the media servers'
   unsettled libraries, from `MediaManagerScanSync::countOwedTitles()`. Lidarr's are the dearest:
-  14 owed albums took 22.3 s of wave 2 on production's repeat scan, which held no album, so the
+  14 owed albums took 22.3 s of wave 2 on a large library's repeat scan, which held no album, so the
   bar priced none of it.
 - The unlisted check and each provider open with reads that take seconds whatever they count,
   3.7 s and 7.0 s on that scan, and a step with nothing to count adds none. The unlisted check
@@ -3863,9 +3863,9 @@ changed, so a new scan step is a class of its own and a line in `ScanStepCatalog
 - A metadata provider's pass is sized by the fetches the scan counts before it,
   `MetadataProviderDueTitles`: each title of its scope with no row, a failed fetch, or a row asked
   in another language or country than the install's, and each title the connection owes. An
-  `Every` pass owes its whole scope. The count takes about 0.2 s a provider over 46,605 titles.
+  `Every` pass owes its whole scope. The count takes about 0.2 s a provider on a large library.
   It cannot see a moved ID or a series due for its episodes in another order, so once the pass
-  has run 10 s and worked a tenth of its titles its own pace sizes it. Production's Scan & Update
+  has run 10 s and worked a tenth of its titles its own pace sizes it. A large library's Scan & Update
   of 2026-11-24 fetched every series of the library it scanned for 11 of its 15 minutes, because
   every row was due that day. Sized by the walk's new titles its replay ran 64.6 points ahead,
   and sized by the count within 3.
@@ -3874,16 +3874,16 @@ changed, so a new scan step is a class of its own and a line in `ScanStepCatalog
   it still take. A scan that runs its enrichment in lanes expects its providers as lanes from its
   start, and the scan clears that when it runs them as phases after all. A first scan's lanes
   finish beside media info, so each provider's stage counts its opening reads alone. Counted as
-  stages still to come, the lanes held production's first scan 12.1 points behind its elapsed time.
+  stages still to come, the lanes held a large library's first scan 12.1 points behind its elapsed time.
 - While its lane fetches beside the group a provider's row is active with the lane's count and the
   note `fetching beside the other lanes`. Its stage then starts from that count, and its row times
   the lane from the group's start. The bar spends only the stage's own time, because the group's
   time holds the rest.
 
-Replayed through the real reporter, production's first scan of 2026-11-17 reads within 3 points
+Replayed through the real reporter, a large library's first scan of 2026-11-17 reads within 3 points
 of its elapsed time throughout, with the providers and without them
 (`ScanProgressReporterFirstScanReplayTest`). That scan takes 14.3 hours without them and 16.2
-with them, because a first scan owes each provider every movie and series, 47,000 titles
+with them, because a first scan owes each provider every movie and series
 there. The plain scan after it reads within 3 points of its 14 minutes
 (`ScanProgressReporterRepeatScanReplayTest`). An earlier scan stopped 4 s in had left one
 library unsettled, and the three media servers' walks of it were 11 of those minutes. Unpriced,
@@ -3893,14 +3893,14 @@ points, at the walk's end (`ScanProgressReporterNewFilesReplayTest`), because th
 its known files at 131 µs each where their cost is 107 µs. A wrong estimate is what moves the
 bar off the clock.
 
-Production's first scan after a purge, walked in 12 slices, reads 33% when its walk ends at 35%
+A large library's first scan after a purge, walked in 12 slices, reads 33% when its walk ends at 35%
 of the scan and keeps within 5 points of its elapsed time, with the media servers' count
 (`ScanProgressReporterSlicedFirstScanReplayTest`). With no count the walk still ends at 33%,
 and the bar waits there for the walk's last stretch, because nothing sizes its largest slice
 before the walk reaches it. `ScanProgressReporterSlicedWalkShapesTest` walks the same slices in
 Scan & Update, Deep Scan & Update, a scan with no media server, and a music scan.
 
-`ScanProgressReporterScanAndUpdateReplayTest` replays production's Scan & Update of its series
+`ScanProgressReporterScanAndUpdateReplayTest` replays a large library's Scan & Update of its series
 library from `production-scan-and-update.csv`, every count and time read at a fifth, and Scan &
 Update and Deep Scan & Update after a purge, which production has not run: the purge's sliced
 first scan with forced lanes at that Scan & Update's rates. The Scan & Update keeps within 5
@@ -4048,11 +4048,11 @@ says. Its figures are
 spends time](#the-progress-bar-spends-time) says. The figures hold no time, because
 the steps' costs hold another install's disks and its 8 media info workers, and a computer that
 has scanned nothing has no cost of its own. It lists no folder, and its step names each media
-server it asked. On a copy of production's tree, 138,000 files in 18,400 folders served over
+server it asked. On a tree of 138,000 files in 18,400 folders served over
 NFS and SMB, a full walk took about 35 s and 31 s with cold caches and 5 s and 9 s warm, and a
 walk of random title folders within a budget of 1, 2, or 4 s missed the total by -43% to +420%,
 because a few title folders hold most of the files. The media servers held 96.8% of
-production's files, every video and audio file but 201, and the rest were images and subtitles.
+a large library's files, every video and audio file but 201, and the rest were images and subtitles.
 
 ### A first scan that did not finish
 
@@ -4206,7 +4206,7 @@ Each sync hands the titles it wrote to the scan rather than merging them, and
 finished, on the parallel and the sequential path alike. A merge reads the satellites in one
 transaction and writes in a later one, so a merge running beside another source's write would
 commit canonical values from a stale read. The final merge costs 1.13 ms a title, about 16 s on
-production's 13,800 titles. A scan whose lanes finish while media info still reads also merges
+a large library's 13,800 titles. A scan whose lanes finish while media info still reads also merges
 their titles then, as [A merge when the connection lanes finish](#a-merge-when-the-connection-lanes-finish)
 says.
 
@@ -4237,7 +4237,7 @@ the titles the lanes wrote, between two of media info's batches. The final merge
 the end and covers every title again, so a value media info, wave 2, or a provider adds later
 lands there.
 
-Production's third first scan, job 1 of 2026-11-19, shows what it is for:
+A large library's third first scan, job 1 of 2026-11-19, shows what it is for:
 
 | Moment | Into the scan |
 |---|---|
@@ -4368,7 +4368,7 @@ three rules apply to either:
 3. A narrowed pass claims nothing about the library. It may not join the sweep scope, may not
    stamp `last_walked_at`, and may not seed an incremental baseline, because it saw a slice.
    Sweeping on a filtered pass would delete every satellite row the filter legitimately
-   skipped, about 296,000 rows on a music library.
+   skipped, every row of a music library.
 
 Rule 1's proof has to be about what the pass wrote rather than what it saw. The artist-scoped
 music pass proved its coverage from the tracks it fetched, because a track names the album it
@@ -4420,7 +4420,7 @@ These rules fall out of that, and they are structural rather than advisory:
   so a lane that ends it early takes no share at once. Each held lane's wave-2 passes follow,
   sized by the held albums at that lane's measured cost per album, and the lanes wave 2 reads side
   by side take as long as the slowest run of them, as
-  [Wave 2 reads its sources side by side](#wave-2-reads-its-sources-side-by-side) says. On production's first scan
+  [Wave 2 reads its sources side by side](#wave-2-reads-its-sources-side-by-side) says. On a large library's first scan
   that is 6 h 28 min of wave 1 to about 1 h 40 min of wave 2, and on the lab's 4,946 files and
   141 albums it is 83 to 17. A wave-2 lane that has run for 10 seconds is sized by its own
   pace instead, and the lanes still to come by their estimates scaled by how far the lanes so
@@ -4440,7 +4440,7 @@ These rules fall out of that, and they are structural rather than advisory:
   passes that did work, so Lidarr, whose first pass holds every album and whose third finds no
   never matched title, ends reading `held albums and new titles`. A pass that notes its work
   and counts nothing leaves the row the count it took over. A finished lane whose passes counted
-  in more than one names each with its own count, as in `35,733 titles found by the file scan,
+  in more than one names each with its own count, as in `7,100 titles found by the file scan,
   then 8 titles not yet answered`, and shows no single counter. The counts are not added up,
   because an owed read pass can read titles an earlier pass counted, and the fourth purge's Radarr
   row read `8 / 8` after a 50-minute first pass when only the last pass's count stood. A first pass held for
@@ -4462,7 +4462,7 @@ These rules fall out of that, and they are structural rather than advisory:
   stages, which show what is left of their lanes, and the final merge then run as stages of their
   own, `Checking unlisted files` and
   `Merging metadata`, rather than under the name of the last lane. Inside the group the check
-  ran about 40 min on production's first scan as `Emby`.
+  ran about 40 min on a large library's first scan as `Emby`.
 
 ### Two waves is not two walks
 
@@ -4512,7 +4512,7 @@ is called twice per phase and its own summaries are identical in shape.
 ## What this cost the last time it was broken
 
 Adding Lidarr and Plex-music support pushed [Library Scan](../site/content/manual/system-tasks/library-scan.md) from about 1 minute to about
-50 minutes on the reference library. The scan itself was correct throughout, at `new=0` with
+50 minutes on a large library. The scan itself was correct throughout, at `new=0` with
 nothing to do, and the diff that caused it contained no obviously expensive line. Measured on
 job 23540, over 136,000 files with zero changes:
 

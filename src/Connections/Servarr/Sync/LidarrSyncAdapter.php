@@ -462,7 +462,7 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
     /**
      * An artist's track files whose album reaches one of the given titles.
      *
-     * A first fill writes the rows of the titles it was handed. One artist can hold 17,000 track
+     * A first fill writes the rows of the titles it was handed. One artist can hold thousands of track
      * files, and the rows of its other albums were filled by the scans that found them.
      *
      * @param array<int, array<string, mixed>> $trackFiles Lidarr track files keyed by their id.
@@ -568,7 +568,7 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
      * nominated artist matches nothing rather than writing something wrong. A bare
      * `$artistMap[dirname($titlePath)]` lookup instead skips every artist whose Lidarr
      * `path`, which is a naming intent rather than a location, disagrees with the on-disk
-     * layout, covering 11.4% of the reference library's album titles. It must not collapse
+     * layout, covering 11.4% of a large library's album titles. It must not collapse
      * back to one artist per folder: one artist owns many folders, and one folder holds
      * several artists.
      *
@@ -967,7 +967,7 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
 
                 // This artist's client caches are evicted. Each artist is visited once, so the
                 // caches never get a second hit, and left in place they accumulate every album,
-                // track and trackfile payload of a walk over more than 3,000 artists, about 300k
+                // track and trackfile payload of a walk over thousands of artists, hundreds of thousands of
                 // files, in memory for the whole run.
                 $this->lidarrTrackClient->clear();
                 $this->lidarrAlbumClient->invalidate($context, array_keys($albums));

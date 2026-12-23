@@ -249,12 +249,8 @@ class KeyframePartLines
                 $added[] = $taken[$index] + ['source' => $stream];
             }
         }
-        // The lead-in an encoder writes before its sound gives a Matroska part a start below zero, which FFmpeg
-        // writes again as it is, so only a part that starts later, as in a transport stream, is moved.
-        ['fileStart' => $fileStart, 'after' => $after] = $picture->getValue();
-        $partStart = max(0.0, $fileStart);
 
-        return Result::successWithNullableObject(new SplitPartLines($tracks, $partStart, $fileStart + $after - $partStart, $written->getValue(), $added), SplitPartLines::class, '', LogLevel::Debug);
+        return Result::successWithNullableObject(new SplitPartLines($tracks, max(0.0, $picture->getValue()['fileStart']), self::shownAt($picture->getValue()), $written->getValue(), $added), SplitPartLines::class, '', LogLevel::Debug);
     }
 
     /**
@@ -281,6 +277,33 @@ class KeyframePartLines
         $ran = $this->runner->run($command)->log($this->resultHandler, __METHOD__);
 
         return $ran->isFailure() ? Result::commandFailure('Could not copy the subtitle lines of a part')->withCause($ran) : Result::success('', LogLevel::Debug);
+    }
+
+    /**
+     * When the part at `$part` shows the picture it starts on, in seconds from its own start, which is where the
+     * lines of a subtitle file beside it count from.
+     *
+     * @return Result<float>
+     */
+    public function pictureAt(string $part): Result
+    {
+        $picture = $this->firstPicture($part);
+
+        return $picture->isFailure()
+            ? Result::commandFailure('Could not read the first picture of a part')->withCause($picture)
+            : Result::successWithFloat(self::shownAt($picture->getValue()), '', LogLevel::Debug);
+    }
+
+    /**
+     * The time a part shows its first picture once it is moved to start at zero. The lead-in an encoder writes
+     * before its sound gives a Matroska part a start below zero, which FFmpeg writes again as it is, so only a
+     * part that starts later, as in a transport stream, is moved.
+     *
+     * @param array{fileStart: float, after: float} $picture As {@see firstPicture()} gives it.
+     */
+    private static function shownAt(array $picture): float
+    {
+        return $picture['fileStart'] + $picture['after'] - max(0.0, $picture['fileStart']);
     }
 
     /**

@@ -1895,7 +1895,7 @@ class MediaInfoService
      * A failed probe writes a row too. mediainfo answers, the row records its version and
      * no usable field, with no format, no duration and no streams, and its `source_size`
      * and `source_mtime` match the file, because the file is fine and mediainfo could not
-     * read it. The stat test then says fresh forever. On the reference library that leaves
+     * read it. The stat test then says fresh forever. On a large library that leaves
      * 365 files permanently undescribed, 319 of them MP3s carrying ID3v2 tags up to
      * 17.8 MB, which mediainfo will not parse past, reproduced on MediaInfoLib v23.11,
      * v25.04 and v26.01, so it is neither a version gap nor a timeout.
@@ -3205,7 +3205,7 @@ class MediaInfoService
      * The condition is narrow: a fresh mediainfo probe that produced a record describing no
      * content. A healthy library therefore never invokes ffprobe, which matters because
      * ffprobe costs about 43 ms per file against mediainfo's 13 ms and cannot be batched.
-     * On the reference library it fires for 365 files, once.
+     * On a large library it fires for 365 files, once.
      *
      * When ffprobe cannot help either, the record still describes nothing, and
      * {@see persistFromJson()} stores the unreadable verdict through {@see recordUnreadable()},

@@ -182,7 +182,7 @@ final class MusicTagNormalizerTest extends TestCase
     }
 
     /**
-     * The joined and stray values the reference library held before the vocabulary closed,
+     * The joined and stray values a large library held before the vocabulary closed,
      * each of which reached `media_titles` as its own sub-type bucket.
      */
     public function testReleaseTypeKeepsItsPrimaryTypeOrBecomesOther(): void

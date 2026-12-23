@@ -25,6 +25,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
 use App\MediaInfo\Worker\MediaFileReferences;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Metadata\Analyzers\SubtitleContainerAnalyzer;
 use App\MediaProcessing\Pipeline\Contracts\RemuxProcessorInterface;
 use App\MediaProcessing\Pipeline\Models\AddedAudioTrack;
@@ -544,7 +545,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $command = $command
             // The attachments too, so an MKV keeps the fonts its ASS subtitles draw with.
             ->with('-map', '0:s?', '-map', '0:d?', '-map', '0:t?', '-max_muxing_queue_size', '9999')
-            ->withWhen($this->isMp4FamilyContainer($this->tempExtension()), '-movflags', '+faststart')
+            ->withWhen(self::hasMovableIndex($this->tempExtension()), '-movflags', '+faststart')
             ->with($this->tempFile);
 
         $this->logger->verbose(['FFmpeg Command' => CommandRedactor::redact($command->render())]);
@@ -604,7 +605,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-y', '-i', $taskRunFile->getRealPath())
             ->withAll(self::addedAudioArguments($audioCount, $added))
-            ->withWhen($this->isMp4FamilyContainer($this->tempExtension()) || $this->tempExtension() === 'mov', '-movflags', '+faststart')
+            ->withWhen(self::hasMovableIndex($this->tempExtension()), '-movflags', '+faststart')
             ->with($this->tempFile);
         // An MP4 keeps each copied track's title through Mp4StreamCopy, which reads the maps and
         // would give a new track its source's title, so the new tracks' titles are said again after it.
@@ -851,7 +852,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-i', $inputPath)
             ->with('-c', 'copy', '-map', '0', '-t', (string) $trimDuration)
-            ->withWhen($this->isMp4FamilyContainer($this->tempExtension()), '-movflags', '+faststart')
+            ->withWhen(self::hasMovableIndex($this->tempExtension()), '-movflags', '+faststart')
             ->with($this->tempFile);
 
         $this->logger->verbose(['FFmpeg Trim Command' => CommandRedactor::redact($command->render())]);
@@ -1020,7 +1021,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             ->with('-i', $taskRunFile->getRealPath())
             ->with('-map', '0', '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy')
             ->withWhen($targetContainer !== null, '-f', $this->resolveFfmpegMuxer((string) $targetContainer))
-            ->withWhen($this->isMp4FamilyContainer($outputContainer), '-movflags', '+faststart')
+            ->withWhen(self::hasMovableIndex($outputContainer), '-movflags', '+faststart')
             ->with($this->tempFile);
 
         return Result::successWithObject($command);
@@ -1117,8 +1118,9 @@ class FfmpegProcessor implements RemuxProcessorInterface
         return strtolower((string) FileExtension::of($this->tempFile));
     }
 
-    private function isMp4FamilyContainer(string $container): bool
+    /** Whether a file of this kind has one index that FFmpeg can put at its start, which a player needs to stream it. */
+    private static function hasMovableIndex(string $container): bool
     {
-        return in_array(strtolower($container), ['mp4', 'm4v'], true);
+        return in_array(strtolower($container), VideoContainers::MP4_FAMILY, true);
     }
 }
