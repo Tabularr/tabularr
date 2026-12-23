@@ -24,16 +24,18 @@ final class ReadBackLabels
     private array $held = [];
 
     /** @var array<array-key, list<string>> each spelling to the keys of the labels it spells */
-    private readonly array $keysOfSpelling = [];
+    private readonly array $keysOfSpelling;
 
     /** @param array<array-key, array{spellings: array<array-key, true>, label: string}> $labels by label key */
     public function __construct(public readonly int $connectionId, private readonly array $labels)
     {
+        $keys = [];
         foreach ($labels as $key => $label) {
             foreach (array_keys($label['spellings']) as $spelling) {
-                $this->keysOfSpelling[$spelling][] = (string) $key;
+                $keys[$spelling][] = (string) $key;
             }
         }
+        $this->keysOfSpelling = $keys;
     }
 
     /** @param list<string> $current the labels the item's row holds */

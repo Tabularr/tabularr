@@ -14,6 +14,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — The weekly Optimize Databases compacts a database only when that is worth it.** It
+  compacts a database when a tenth of its file or more is free space, and its result says how much
+  each one gave back and which stayed as it is. The *Optimize* button and every other run you start
+  still compact both databases.
+- **Deploy — On Linux, runs wait while an update replaces the program.** A run that started in the
+  seconds in which the package's files were written could fail, because it loaded half of each
+  version. From this version on, runs, schedules, and webhooks wait for the new version to start.
+  On Arch Linux, a webhook that arrives in the two seconds between the removal of the old files and
+  the new ones is still lost. The update to this version itself goes as before.
 - **Connections — A series' runtime on TMDB and TVDB is the usual length of its episodes.** For many
   series Tabularr took the length of the last episode, which is often a finale of double length, so
   the right series scored 0% on *Runtime* in Title Matching, and another of the same name could stand
@@ -131,18 +140,6 @@ All notable changes to this project are documented here. The format follows
   When Get Recent Changes read a title moments after its import, a warning said that a wrong path
   mapping is the usual cause. Tabularr now looks for the file on the disk first and warns only when
   no file is where the path mappings point. A disk that does not answer is named as that.
-
-### Changed
-
-- **Tasks — The weekly Optimize Databases compacts a database only when that is worth it.** It
-  compacts a database when a tenth of its file or more is free space, and its result says how much
-  each one gave back and which stayed as it is. The *Optimize* button and every other run you start
-  still compact both databases.
-- **Deploy — On Linux, runs wait while an update replaces the program.** A run that started in the
-  seconds in which the package's files were written could fail, because it loaded half of each
-  version. From this version on, runs, schedules, and webhooks wait for the new version to start.
-  On Arch Linux, a webhook that arrives in the two seconds between the removal of the old files and
-  the new ones is still lost. The update to this version itself goes as before.
 
 ## [0.3.0-beta] - 2026-12-22
 
