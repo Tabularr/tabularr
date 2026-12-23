@@ -56,7 +56,7 @@ help:
 
 Right-click a file in the *Media Table*, choose *View*, and then *History*. The dialog opens as *File History*, with *Versions and task history* beside its title.
 
-![File History of a file with several versions](shot:file-history "Each version of one file, newest first, with the task that made it between two versions.")
+![File History of an episode that a task renamed](shot:file-history "An episode after and before a rename, newest first, with the task that renamed it in between. Both rows show v1, because a rename makes no new version.")
 
 A folder's right-click menu has *History* too, which opens *Folder History*. *Title History*, beside *History* in both menus, lists what happened to the show, film, or album itself, as [Title History](title-history.md) describes.
 
