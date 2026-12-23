@@ -254,10 +254,16 @@ A report arrives as [SECURITY.md](../SECURITY.md) says, and stays private until 
 
 ## A published version is final
 
-A published number is never used again, and a file under a published tag is never replaced. The
-update check compares three segments, so a replaced file reaches nobody who has the first one.
+A published number is never used again, and a file under a published tag is never replaced, because
+a person who has the first file would hold another one than its tag and its checksums name.
 
 - A release tag never moves and is never deleted.
+- One release may be published again under its number: one that was taken back within hours, before
+  the website or the update feed ever named it. Its GitHub release and its tag are deleted, its block
+  of `CHANGELOG.md` is open again, and the new build has a higher build number.
+  [When the build number decides](#when-the-build-number-decides) says how an install of the first
+  build is offered the new one. The first tag's object ID, commit, and message are kept, and a line
+  under Before You Update says what a person who installed the first build has to do.
 - A withdrawn release keeps its page, and the first line of the page says that it is withdrawn and
   why. The feed goes back first, so no more installs are offered it.
 - The feed never offers an older version, so an install that has the withdrawn one stays on it.
@@ -461,7 +467,8 @@ and pressing its button reads the feed again and installs nothing.
 3. Point the image's `latest` at the release before it, and take the version out of the apt and rpm
    repositories. For the first release, delete `latest`.
 4. Say so in the first line of the GitHub release, and move its "latest" mark back. The release,
-   its files, and its tag stay, and its version number is never used again.
+   its files, and its tag stay, and its version number is never used again, except as
+   [A published version is final](#a-published-version-is-final) says.
 
 The feed and the download page come from one commit, and `SiteUpdateFeedTest` fails when they name
 different files.

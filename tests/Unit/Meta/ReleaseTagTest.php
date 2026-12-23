@@ -30,10 +30,7 @@ final class ReleaseTagTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const array CORRECTED = [
-        // What Picture-in-Picture shows was corrected before 0.3.0-beta was published again.
-        'v0.3.0-beta CHANGELOG.md' => '3537571afe3e22c0',
-    ];
+    private const array CORRECTED = [];
 
     private const string HEAD = "# Changelog\n\n## [Unreleased]\n";
     private const string FIRST = "\n## [0.1.0-beta] - 2026-12-01\n\n### Added\n\n- **UI — First.** The first release.\n";
@@ -133,6 +130,25 @@ final class ReleaseTagTest extends TestCase
         );
 
         self::assertSame([], self::changedIn($this->repo));
+    }
+
+    /** A release taken back within hours is written again, and its second tag closes the block it holds. */
+    public function testAReleaseTakenBackIsOpenUntilItsSecondTag(): void
+    {
+        $this->repository();
+        $this->release('0.2.0-beta');
+        $this->git(['tag', '-a', 'v0.2.0-beta', '-m', 'Release']);
+        $again = self::HEAD . "\n## [0.2.0-beta] - 2026-12-21\n" . self::WORK . self::LATE . self::FIRST;
+        $this->commit($again, ['0.1.0-beta', '0.2.0-beta']);
+        self::assertChanged('0.2.0-beta', self::changedIn($this->repo));
+
+        $this->git(['tag', '-d', 'v0.2.0-beta']);
+        self::assertSame([], self::changedIn($this->repo));
+
+        $this->git(['tag', '-a', 'v0.2.0-beta', '-m', 'Release again']);
+        self::assertSame([], self::changedIn($this->repo));
+        $this->commit(str_replace(self::LATE, '', $again), ['0.1.0-beta', '0.2.0-beta']);
+        self::assertChanged('0.2.0-beta', self::changedIn($this->repo));
     }
 
     /** An urgent fix is released by itself, and the trunk does not hold it until the merge back. */
