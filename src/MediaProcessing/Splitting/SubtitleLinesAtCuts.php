@@ -70,29 +70,20 @@ class SubtitleLinesAtCuts
      */
     public function clusters(string $path, array $tracks, float $start, ?float $end): Result
     {
-        $read = $this->packets($path);
-        if ($read->isFailure()) {
-            return $read;
+        $shown = $this->shownAtCuts($path, $tracks, $end);
+        if ($shown->isFailure()) {
+            return $shown;
         }
         $atStart = '';
         $atEnd = '';
         $length = $end === null ? null : $end - $start;
         foreach ($tracks as $position => $track) {
-            $packets = $read->getValue()[$position + 1] ?? [];
-            $from = $track['from'] ?? 0.0;
-            $before = array_values(array_filter($packets, static fn(array $packet): bool => self::isBefore($packet, $from)));
-            foreach (match ($track['codec']) {
-                self::PGS => self::picturesAt($before, $packets[count($before)] ?? null),
-                self::VOBSUB => self::vobSubAt($before, $from),
-                default => self::linesAt($before, $from),
-            } as $line) {
+            ['lines' => $lines, 'empty' => $empty] = $shown->getValue()[$position];
+            foreach ($lines as $line) {
                 $left = $line['left'] !== null && $length !== null ? min($line['left'], $length) : $line['left'];
                 $atStart .= self::block($track['number'], $line['data'], $left, $line['besides']);
             }
-            if ($track['codec'] === self::PGS && $end !== null) {
-                $empty = self::emptyPicture(array_values(array_filter($packets, static fn(array $packet): bool => self::isBefore($packet, $end))));
-                $atEnd .= $empty === null ? '' : self::block($track['number'], $empty, null);
-            }
+            $atEnd .= $empty === null ? '' : self::block($track['number'], $empty, null);
         }
         $clusters = $atStart === '' ? [] : [self::cluster(0, $atStart)];
         if ($atEnd !== '' && $length !== null) {
@@ -113,18 +104,14 @@ class SubtitleLinesAtCuts
      */
     public function vobSubPictures(string $path, array $tracks): Result
     {
-        $read = $this->packets($path);
-        if ($read->isFailure()) {
-            return $read;
+        $shown = $this->shownAtCuts($path, $tracks, null);
+        if ($shown->isFailure()) {
+            return $shown;
         }
         $pictures = [];
-        foreach ($tracks as $position => $track) {
-            $from = $track['from'] ?? 0.0;
-            $before = array_values(array_filter($read->getValue()[$position + 1] ?? [], static fn(array $packet): bool => self::isBefore($packet, $from)));
-            $shown = array_first(self::vobSubAt($before, $from));
-            $was = array_last($before);
-            if ($shown !== null && $was !== null) {
-                $pictures[$position] = ['was' => $was['data'], 'becomes' => $shown['data']];
+        foreach ($shown->getValue() as $position => ['lines' => $lines]) {
+            foreach ($lines as $line) {
+                $pictures[$position] = ['was' => $line['was'], 'becomes' => $line['data']];
             }
         }
 
@@ -158,87 +145,96 @@ class SubtitleLinesAtCuts
     }
 
     /**
-     * The lines of text, which carry their own length, that are still shown at `$from`, each with what is
-     * left of it in seconds. Several can be shown at once.
+     * What each track shows at the cuts: the lines on the screen at the cut that starts the part, each with
+     * what is left of it in seconds and what it was in the source, and the display set that clears a PGS
+     * picture at the cut that ends it, or null where none is on the screen. Each packet is read and let go,
+     * because the PGS tracks of a disc can hold hundreds of megabytes together.
      *
-     * @param list<array{at: float, length: float|null, data: string, besides: string}> $before
-     * @return list<array{data: string, left: float|null, besides: string}>
+     * @param list<array{number: int, codec: string, from: float|null}> $tracks
+     * @return Result<list<array{lines: list<array{data: string, left: float|null, besides: string, was: string}>, empty: string|null}>>
      */
-    private static function linesAt(array $before, float $from): array
+    private function shownAtCuts(string $path, array $tracks, ?float $end): Result
     {
-        $lines = [];
-        foreach ($before as $packet) {
-            $left = $packet['at'] + ($packet['length'] ?? 0.0) - $from;
-            if ($left >= 0.001) {
-                $lines[] = ['data' => $packet['data'], 'left' => $left, 'besides' => $packet['besides']];
+        $lines = array_fill(0, count($tracks), []);
+        $leansBack = $shows = $followed = $composition = $windows = [];
+        $read = $this->eachPacket($path, function (int $number, array $packet) use ($tracks, $end, &$lines, &$leansBack, &$shows, &$followed, &$composition, &$windows): void {
+            $position = $number - 1;
+            $track = $tracks[$position] ?? null;
+            if ($track === null) {
+                return;
             }
+            $isBeforeThePart = $track['from'] !== null && self::isBefore($packet, $track['from']);
+            if ($track['codec'] === self::PGS) {
+                $composed = self::segment($packet['data'], self::PGS_COMPOSITION);
+                if ($isBeforeThePart) {
+                    // The sets since the last one that carries every palette and picture it shows draw the screen.
+                    $lines[$position] = $composed !== null && self::refreshes($composed) ? [] : $lines[$position];
+                    $lines[$position][] = ['data' => $packet['data'], 'left' => null, 'besides' => '', 'was' => $packet['data']];
+                    $shows[$position] = $composed === null ? $shows[$position] ?? false : self::pictures($composed) > 0;
+                } elseif (!isset($followed[$position])) {
+                    $followed[$position] = true;
+                    $leansBack[$position] = $composed !== null && !self::refreshes($composed);
+                }
+                if ($end !== null && self::isBefore($packet, $end)) {
+                    $composition[$position] = $composed ?? $composition[$position] ?? null;
+                    $windows[$position] = self::segment($packet['data'], self::PGS_WINDOWS) ?? $windows[$position] ?? null;
+                }
+            } elseif ($isBeforeThePart) {
+                $line = $track['codec'] === self::VOBSUB ? self::vobSubAt($packet, (float) $track['from']) : self::lineAt($packet, (float) $track['from']);
+                // Several lines of text can be shown at once, and a VobSub picture replaces the one before it.
+                $kept = $track['codec'] === self::VOBSUB ? [] : $lines[$position];
+                $lines[$position] = $line === null ? $kept : [...$kept, $line];
+            }
+        });
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $shown = [];
+        foreach ($tracks as $position => $track) {
+            $isDrawn = $track['codec'] !== self::PGS || ($shows[$position] ?? false) || ($leansBack[$position] ?? false);
+            $shown[] = ['lines' => $isDrawn ? $lines[$position] : [], 'empty' => self::emptyPicture($composition[$position] ?? null, $windows[$position] ?? null)];
         }
 
-        return $lines;
+        return Result::successWithArray($shown, '', LogLevel::Debug);
     }
 
     /**
-     * The VobSub picture that is still shown at `$from`, which is the last one before it, because the
-     * next picture replaces it. A picture holds the time it is cleared at itself, counted from the time it
-     * is shown, so that is brought forward by as long as it had been shown.
+     * A line of text, which carries its own length, as it is shown from `$from` on, or null when it has ended by then.
      *
-     * @param list<array{at: float, length: float|null, data: string, besides: string}> $before
-     * @return list<array{data: string, left: float|null, besides: string}>
+     * @param array{at: float, length: float|null, data: string, besides: string} $packet
+     * @return array{data: string, left: float, besides: string, was: string}|null
      */
-    private static function vobSubAt(array $before, float $from): array
+    private static function lineAt(array $packet, float $from): ?array
     {
-        $packet = array_last($before);
-        if ($packet === null) {
-            return [];
-        }
+        $left = $packet['at'] + ($packet['length'] ?? 0.0) - $from;
+
+        return $left < 0.001 ? null : ['data' => $packet['data'], 'left' => $left, 'besides' => $packet['besides'], 'was' => $packet['data']];
+    }
+
+    /**
+     * A VobSub picture as it is shown from `$from` on, or null when it was cleared by then. A picture holds the
+     * time it is cleared at itself, counted from the time it is shown, so that is brought forward by as long
+     * as it had been shown.
+     *
+     * @param array{at: float, length: float|null, data: string, besides: string} $packet
+     * @return array{data: string, left: float, besides: string, was: string}|null
+     */
+    private static function vobSubAt(array $packet, float $from): ?array
+    {
         $own = VobSubCutter::shownFor($packet['data']);
         $lengths = array_filter([$own === null ? null : $own / 1000, $packet['length']], static fn(?float $length): bool => $length !== null);
         $shown = $from - $packet['at'];
         $left = $lengths === [] ? 0.0 : min($lengths) - $shown;
 
-        return $left < 0.001 ? [] : [['data' => VobSubCutter::shownAlready($packet['data'], (int) round($shown * 1000)), 'left' => $left, 'besides' => $packet['besides']]];
+        return $left < 0.001 ? null : ['data' => VobSubCutter::shownAlready($packet['data'], (int) round($shown * 1000)), 'left' => $left, 'besides' => $packet['besides'], 'was' => $packet['data']];
     }
 
     /**
-     * The display sets that draw the PGS picture on the screen after `$before`, which are those since the
-     * last one that carries every palette and picture it shows, or none when the screen is empty and the
-     * set after the cut, `$next`, does not lean on them.
-     *
-     * @param list<array{data: string, ...}> $before
-     * @param array{data: string, ...}|null $next
-     * @return list<array{data: string, left: null, besides: string}>
+     * The display set that clears the screen after the PGS composition `$composition`, or null when it shows
+     * no picture: the composition without its pictures, and the windows they were drawn in.
      */
-    private static function picturesAt(array $before, ?array $next): array
+    private static function emptyPicture(?string $composition, ?string $windows): ?string
     {
-        $sets = [];
-        $shows = false;
-        foreach ($before as $packet) {
-            $composition = self::segment($packet['data'], self::PGS_COMPOSITION);
-            if ($composition !== null) {
-                $sets = self::refreshes($composition) ? [] : $sets;
-                $shows = self::pictures($composition) > 0;
-            }
-            $sets[] = ['data' => $packet['data'], 'left' => null, 'besides' => ''];
-        }
-        $following = $next === null ? null : self::segment($next['data'], self::PGS_COMPOSITION);
-
-        return $shows || ($following !== null && !self::refreshes($following)) ? $sets : [];
-    }
-
-    /**
-     * The display set that clears the screen after `$before`, or null when no picture is on it: the last
-     * composition without its pictures, and the windows they were drawn in.
-     *
-     * @param list<array{data: string, ...}> $before
-     */
-    private static function emptyPicture(array $before): ?string
-    {
-        $composition = null;
-        $windows = null;
-        foreach ($before as $packet) {
-            $composition = self::segment($packet['data'], self::PGS_COMPOSITION) ?? $composition;
-            $windows = self::segment($packet['data'], self::PGS_WINDOWS) ?? $windows;
-        }
         if ($composition === null || self::pictures($composition) === 0) {
             return null;
         }
@@ -281,12 +277,14 @@ class SubtitleLinesAtCuts
     }
 
     /**
-     * Every packet of the file of the lines by its track, in the order they are stored, with its time and
-     * its length in seconds, and what its block group holds besides, such as the settings of a WebVTT line.
+     * Gives `$take` every packet of the file of the lines, in the order they are stored, by the number of its
+     * track, with its time and its length in seconds, and what its block group holds besides, such as the
+     * settings of a WebVTT line.
      *
-     * @return Result<array<int, list<array{at: float, length: float|null, data: string, besides: string}>>>
+     * @param \Closure(int, array{at: float, length: float|null, data: string, besides: string}): void $take
+     * @return Result<null>
      */
-    private function packets(string $path): Result
+    private function eachPacket(string $path, \Closure $take): Result
     {
         error_clear_last();
         $handle = @fopen(WindowsLongPath::forPhp($path), 'rb');
@@ -297,7 +295,6 @@ class SubtitleLinesAtCuts
         $window = new MediaFileWindow($handle, MatroskaSegment::HEADER_BYTES);
         $opened = MatroskaSegment::open($window, $size);
         $segment = $opened->isSuccess() ? $opened->getValue() : null;
-        $packets = [];
         $problem = $segment === null ? ($opened->isFailure() ? $opened->getMessage() : 'it does not read as a Matroska file') : null;
         for ($at = $segment->start ?? 0; $segment !== null && $problem === null && $at < $segment->end;) {
             $bytes = $window->read($at, MatroskaSegment::HEADER_BYTES);
@@ -308,22 +305,21 @@ class SubtitleLinesAtCuts
             }
             if ($header['id'] === MatroskaBlock::ID_CLUSTER) {
                 $cluster = $window->read($at + $header['length'], $header['size']);
-                $problem = $cluster === null || strlen($cluster) !== $header['size'] || !self::addPackets($cluster, $packets) ? self::UNREAD : null;
+                $problem = $cluster === null || strlen($cluster) !== $header['size'] || !self::packetsOf($cluster, $take) ? self::UNREAD : null;
             }
             $at += $header['length'] + $header['size'];
         }
         fclose($handle);
 
-        return $problem === null ? Result::successWithArray($packets, '', LogLevel::Debug) : self::unread($path, $problem);
+        return $problem === null ? Result::success('', LogLevel::Debug) : self::unread($path, $problem);
     }
 
     /**
-     * Adds the packets of one cluster, and answers whether each of its blocks could be read.
+     * Gives `$take` the packets of one cluster, and answers whether each of its blocks could be read.
      *
-     * @param array<int, list<array{at: float, length: float|null, data: string, besides: string}>> $packets
-     * @param-out array<int, list<array{at: float, length: float|null, data: string, besides: string}>> $packets
+     * @param \Closure(int, array{at: float, length: float|null, data: string, besides: string}): void $take
      */
-    private static function addPackets(string $cluster, array &$packets): bool
+    private static function packetsOf(string $cluster, \Closure $take): bool
     {
         $time = null;
         $read = 0;
@@ -353,12 +349,12 @@ class SubtitleLinesAtCuts
             if ($header === null || $time === null || ($header['flags'] & MatroskaBlock::LACING) !== 0) {
                 return false;
             }
-            $packets[$header['track']][] = [
+            $take($header['track'], [
                 'at' => (float) ($time + $header['offset']) / (1000 * self::FINER),
                 'length' => $length,
                 'data' => substr($block, $header['headerBytes']),
                 'besides' => $besides,
-            ];
+            ]);
         }
 
         return $read === strlen($cluster);
