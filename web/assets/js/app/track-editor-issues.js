@@ -10,7 +10,7 @@ import {clearIssueFilter, filterTrackFiles, shownFileIds, syncAnalysisAction} fr
 import {fileById, fileOfElement, modelFiles} from "app/track-editor-model";
 import {drawnFileElement, onFileDrawn, repaintDrawn, revealTrack} from "app/track-editor-view";
 import {countText, formatCount} from "app/count-formatter";
-import {videoIn} from "app/player-window";
+import {videoIn} from "app/player-runtime";
 import {iconClasses} from "app/icons";
 import {postForm} from "app/csrf";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";

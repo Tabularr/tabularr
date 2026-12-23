@@ -19,7 +19,7 @@
             "to": "var t=n.fullData;m&&t.length>4&&(t=Pk(new Ek(t)),"
         },
         {
-            "why": "Picture-in-Picture: the window gets no copy of the page's styles, because Shaka writes the copy as a <style> element with no nonce, which the page's policy refuses with an error in the console. app/player-window gives the window the app's stylesheets.",
+            "why": "Picture-in-Picture: the window gets no copy of the page's styles, because Shaka writes the copy as a <style> element with no nonce, which the page's policy refuses with an error in the console. app/player-runtime gives the window the app's stylesheets.",
             "from": "d=v.i;HK(d);e=b.parentNode||",
             "to": "d=v.i;e=b.parentNode||"
         },

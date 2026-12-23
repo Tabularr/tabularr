@@ -3,7 +3,7 @@ import {registerActions} from "app/actions";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {decideVideoPlayback} from "app/playback-consent";
 import {mountVideoPlayer} from "app/player-mount";
-import {hearInPageAndWindow, placeInPage} from "app/player-window";
+import {hearInPageAndWindow, placeInPage} from "app/player-runtime";
 import {audioBar, drawAudioMenu, startingAudio, subtitleLanguage} from "app/subtitle-audio";
 import {activeCueRow, cueEntries, markPlayingRow, paintCueRows, revealRow, searchCueRows, sortCueRows} from "app/subtitle-cue-table";
 

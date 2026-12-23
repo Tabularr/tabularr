@@ -3,10 +3,10 @@ import {resolve} from "node:path";
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
 
 import {mountShakaControls} from "app/player-mount";
-import {WINDOW_EVENT} from "app/player-window";
+import {WINDOW_EVENT} from "app/player-runtime";
 
 /**
- * The bundled Shaka Player opens the Picture-in-Picture window as app/player-window needs it.
+ * The bundled Shaka Player opens the Picture-in-Picture window as app/player-runtime needs it.
  *
  * Shaka copies the page's styles into that window as `<style>` elements with no nonce, which the
  * page's policy refuses, and it sends the page no word once the player stands there. The corrections

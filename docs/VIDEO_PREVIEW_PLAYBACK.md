@@ -32,7 +32,7 @@ covers:
   - web/assets/js/app/playback-consent.js
   - web/assets/js/app/graphics-acceleration.js
   - web/assets/js/app/player-mount.js
-  - web/assets/js/app/player-window.js
+  - web/assets/js/app/player-runtime.js
   - web/assets/js/app/player-seek-note.js
   - web/assets/js/app/preview-modals.js
   - setting:ui.player_video_transcode
@@ -693,7 +693,7 @@ or `127.0.0.1`. On a page opened over plain HTTP from another computer, and in a
 window, Shaka opens the video element's own window, in which the browser draws the picture and Tabularr
 can draw no subtitle.
 
-`app/player-window` makes the window fit the player, because Shaka alone does not:
+`app/player-runtime` makes the window fit the player, because Shaka alone does not:
 
 - Shaka copies the page's styles in as `<style>` elements with no nonce. The window keeps
   the page's Content Security Policy, which refuses them, with an error in the console. The corrections
@@ -720,7 +720,7 @@ track does, says so to Shaka's `unload()`, because Shaka otherwise closes the wi
 screen.
 
 `tests/js/shaka-picture-in-picture.test.js` runs the bundled Shaka and fails where a newer version no
-longer does its part. `tests/js/player-window.test.js` holds the rest.
+longer does its part. `tests/js/player-runtime-window.test.js` holds the rest.
 
 ## Audio files
 

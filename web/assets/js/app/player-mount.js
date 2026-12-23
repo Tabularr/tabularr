@@ -2,9 +2,8 @@ import {extractErrorMessage, playedUrl} from "app/core";
 import {csrfToken, postForm, postFormBeacon} from "app/csrf";
 import {emptyLineClass, emptyLineHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
-import {ensurePlayerRuntime} from "app/player-runtime";
+import {ensurePlayerRuntime, followPlayerWindow} from "app/player-runtime";
 import {readStoredVolume, storeVolume} from "app/player-volume";
-import {followPlayerWindow} from "app/player-window";
 import {spinnerHtml} from "app/spinner";
 import {facesFor} from "app/subtitle-fonts";
 

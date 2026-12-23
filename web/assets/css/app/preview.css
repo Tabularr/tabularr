@@ -163,7 +163,7 @@ body.preview-modal-open {
     max-height: none;
 }
 
-/* The window a player moves to for Picture-in-Picture, which app/player-window gives the app's
+/* The window a player moves to for Picture-in-Picture, which app/player-runtime gives the app's
    stylesheets. Shaka puts .pip-mode on the player while it stands there, and it fills the window. */
 .preview-pip-window {
     margin: 0;

@@ -3,7 +3,7 @@
  * moves the player there and back. An iframe gives the window a document and a window of its own.
  */
 
-import {followPlayerWindow, WINDOW_EVENT} from "app/player-window";
+import {followPlayerWindow, WINDOW_EVENT} from "app/player-runtime";
 
 /** The watches of a size started so far, with the window each was started in. @type {Array<{view: *, watched: Element[], told: () => void, ended: boolean}>} */
 export const sizeWatches = [];

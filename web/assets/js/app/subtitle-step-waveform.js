@@ -41,7 +41,7 @@ import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
 import {addsToSelection, ariaCommandKey, commandHeld, commandKey, opensTheMenu} from "app/key-caps";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
-import {videoIn} from "app/player-window";
+import {videoIn} from "app/player-runtime";
 import {payloadOf, readProgressText} from "app/subtitle-diff";
 import {glide, isFollowing, movedByPerson} from "app/subtitle-step-follow";
 

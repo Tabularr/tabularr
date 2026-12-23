@@ -17,7 +17,7 @@
  * or while the cursor is in a text box of a row.
  */
 
-import {hearInPageAndWindow, placeInPage, videoIn} from "app/player-window";
+import {hearInPageAndWindow, placeInPage, videoIn} from "app/player-runtime";
 import {AUTO_SCROLL_EVENT, autoScroll} from "app/subtitle-step-layout";
 
 /**

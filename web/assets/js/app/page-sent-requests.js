@@ -37,7 +37,7 @@
  * site makes the browser ask that site first whether it accepts it.
  */
 
-import {hearInPageAndWindow} from "app/player-window";
+import {hearInPageAndWindow} from "app/player-runtime";
 
 /** The request header that says a page sent the request by itself. The server reads the same name. */
 export const PAGE_SENT_HEADER = "X-Tabularr-Sent-By-Page";

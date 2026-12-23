@@ -16,7 +16,7 @@ vi.mock("app/csrf", () => ({
 }));
 
 // The runtime is shaka, JASSUB and the bitmap shims, which the tests stand in for.
-vi.mock("app/player-runtime", () => ({ensurePlayerRuntime: vi.fn(() => Promise.resolve())}));
+vi.mock("app/player-runtime", async (original) => ({...await original(), ensurePlayerRuntime: vi.fn(() => Promise.resolve())}));
 
 import {csrfToken, postForm, postFormBeacon} from "app/csrf";
 import {

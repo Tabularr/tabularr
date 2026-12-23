@@ -1,12 +1,12 @@
 /**
- * Tests for player-window.js: what the Picture-in-Picture window gets, where the video is while it
+ * Tests for player-runtime.js: what the Picture-in-Picture window gets, where the video is while it
  * stands there, and where the focus goes.
  *
- * Mirrors: web/assets/js/app/player-window.js
+ * Mirrors: web/assets/js/app/player-runtime.js
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
-import {followPlayerWindow, hearInPageAndWindow, placeInPage, videoIn} from "app/player-window";
+import {followPlayerWindow, hearInPageAndWindow, placeInPage, videoIn} from "app/player-runtime";
 import {openPlayerWindow, sizeWatches, watchSizes} from "./support/player-window.js";
 
 /** A player in the page as app/player-mount makes it, with Shaka's Play and settings buttons. */
