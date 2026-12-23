@@ -8,10 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Connections — Plex on Windows gets text and artwork from a Tabularr on Linux again.** When Plex
-  runs on Windows and Tabularr on Linux or in Docker, Tabularr's metadata provider answered that it
-  knows none of your movies and series. It finds them again. Refresh Metadata in Plex brings the
-  text and artwork of titles that Plex added in the meantime.
+- **Connections — Tabularr on Linux finds a file that Plex names with backslashes.** Tabularr's
+  metadata provider answered that it knows no such movie or series when Plex named the file with the
+  backslashes of Windows. This is for a Plex that runs on Windows while Tabularr runs on Linux or in
+  Docker. Refresh Metadata in Plex brings the text and artwork of titles added in the meantime.
 - **Connections — A backslash typed in URL Base counts as a slash on every system.** On Linux, in
   Docker, and on a Mac, a URL Base typed as \sonarr was saved in a form that no app answers. It is
   now read as /sonarr, and a connection saved that way before works after the update without a
