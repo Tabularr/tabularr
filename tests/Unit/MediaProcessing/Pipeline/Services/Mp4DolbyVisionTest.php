@@ -151,28 +151,37 @@ final class Mp4DolbyVisionTest extends TestCase
     }
 
     /**
+     * The arguments of a copy of the video and a picture beside it, which no tag of a video fits.
+     *
+     * @param array<string, mixed> $video
+     * @return list<string>
+     */
+    private static function besideAPicture(array $video, string $container): array
+    {
+        return self::copied([$video, self::stream(1, 'video', 'mjpeg', '[0][0][0][0]')], ['-map', '0:v?'], $container)[0];
+    }
+
+    /**
      * FFmpeg tags H.265 from an MKV `hev1`, which Apple advises against. A video that has a tag of an
      * MP4 keeps it, except `dvh1` in a MOV, which FFmpeg's MOV writer refuses.
      */
     public function testH265IsTaggedAsAppleAsks(): void
     {
         $plain = self::stream(0, 'video', 'hevc', '[0][0][0][0]');
-        $picture = self::stream(1, 'video', 'mjpeg', '[0][0][0][0]');
-        $tag = static fn(array $stream, string $container): array => self::copied([$stream, $picture], ['-map', '0:v?'], $container)[0];
 
         foreach (['mp4', 'M4V', 'mov'] as $container) {
-            self::assertSame(['-tag:0', 'hvc1', '-map', '0:v?'], $tag($plain, $container));
-            self::assertSame(['-map', '0:v?'], $tag(self::stream(0, 'video', 'hevc', 'hev1'), $container));
-            self::assertSame(['-map', '0:v?'], $tag(self::stream(0, 'video', 'h264', '[0][0][0][0]'), $container));
+            self::assertSame(['-tag:0', 'hvc1', '-map', '0:v?'], self::besideAPicture($plain, $container));
+            self::assertSame(['-map', '0:v?'], self::besideAPicture(self::stream(0, 'video', 'hevc', 'hev1'), $container));
+            self::assertSame(['-map', '0:v?'], self::besideAPicture(self::stream(0, 'video', 'h264', '[0][0][0][0]'), $container));
         }
-        self::assertSame(['-map', '0:v?'], $tag($plain, 'mkv'));
-        self::assertSame(['-strict', 'unofficial', '-tag:0', 'dvh1', '-map', '0:v?'], $tag(self::video(5, '[0][0][0][0]'), 'mp4'));
-        self::assertSame(['-strict', 'unofficial', '-tag:0', 'hvc1', '-map', '0:v?'], $tag(self::video(8, '[0][0][0][0]'), 'mp4'));
-        self::assertSame(['-strict', 'unofficial', '-map', '0:v?'], $tag(self::video(5, 'dvh1'), 'mp4'));
-        self::assertSame(['-tag:0', 'hvc1', '-map', '0:v?'], $tag(self::video(5, 'dvh1'), 'mov'), 'The picture beside it keeps the MOV writer here.');
+        self::assertSame(['-map', '0:v?'], self::besideAPicture($plain, 'mkv'));
+        self::assertSame(['-strict', 'unofficial', '-tag:0', 'dvh1', '-map', '0:v?'], self::besideAPicture(self::video(5, '[0][0][0][0]'), 'mp4'));
+        self::assertSame(['-strict', 'unofficial', '-tag:0', 'hvc1', '-map', '0:v?'], self::besideAPicture(self::video(8, '[0][0][0][0]'), 'mp4'));
+        self::assertSame(['-strict', 'unofficial', '-map', '0:v?'], self::besideAPicture(self::video(5, 'dvh1'), 'mp4'));
+        self::assertSame(['-tag:0', 'hvc1', '-map', '0:v?'], self::besideAPicture(self::video(5, 'dvh1'), 'mov'), 'The picture beside it keeps the MOV writer here.');
         // A header with no parameter set leaves them among the frames, which hvc1 says they are not.
-        self::assertSame(['-map', '0:v?'], $tag(['extradata_size' => 23] + $plain, 'mp4'));
-        self::assertSame(['-tag:0', 'hvc1', '-map', '0:v?'], $tag(['extradata_size' => 120] + $plain, 'mp4'));
+        self::assertSame(['-map', '0:v?'], self::besideAPicture(['extradata_size' => 23] + $plain, 'mp4'));
+        self::assertSame(['-tag:0', 'hvc1', '-map', '0:v?'], self::besideAPicture(['extradata_size' => 120] + $plain, 'mp4'));
         self::assertSame(['-map', '0', '-tag:v:0', 'hev1'], self::copied([$plain], ['-map', '0', '-tag:v:0', 'hev1'], 'mp4')[0]);
     }
 }
