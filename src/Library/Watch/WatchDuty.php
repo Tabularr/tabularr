@@ -2103,7 +2103,7 @@ class WatchDuty implements BackgroundDuty
                 $this->logger->debug($line, $category);
                 continue;
             }
-            if (str_starts_with($line, 'Watching new directory ')) {
+            if (str_starts_with($line, 'Watching new ')) {
                 $this->logger->debug($line, $category);
                 continue;
             }
