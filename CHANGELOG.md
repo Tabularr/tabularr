@@ -83,9 +83,15 @@ All notable changes to this project are documented here. The format follows
   group found no record of a file in a season folder. They find each file again.
 - **Tasks — A Dolby Vision MOV keeps its Dolby Vision record.** Every task that copied one, such as Edit
   Tracks, wrote it without the record, so it played without Dolby Vision, and a profile 5 video in the
-  wrong colors. The copy now keeps the record, and with it the tags a phone or a camera wrote, such as
-  its model. A MOV with something FFmpeg cannot write beside the record, such as PCM sound or the
-  sensor tracks of a phone, still loses it, and the file's row now says so.
+  wrong colors. The copy now keeps the record, also beside PCM sound or the sensor tracks of a phone.
+  If the record cannot be written, the file's row now says so.
+- **Tasks — A MOV from a phone or a camera keeps its tags and its sensor tracks.** Every task that wrote
+  such a MOV again dropped the camera's model, the date, and the place. It also left the sensor tracks
+  without the description that says what they hold, and Edit Tracks left them out. The copy now keeps
+  both.
+- **Tasks — Convert Dolby Vision Profile 7 to 8.1 no longer marks an MP4 as Dolby Vision only.** It
+  tagged the video `dvh1`, so a player without Dolby Vision could refuse a video whose HDR10 picture it
+  could play, and the conversion of some MOVs failed. The video is now tagged `hvc1`.
 - **Tasks — An M4V with H.265 video can be copied.** Remux, Edit Tracks, Fix AAC 5.1 Channel Layout,
   Repair Duration Mismatch, and Remove Dolby Vision Layer failed on one whose tracks have no titles.
 - **Tasks — Split Multi-Episode Files finds a break in a TS or M2TS file it used to miss.** It did not

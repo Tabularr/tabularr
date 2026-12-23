@@ -95,6 +95,10 @@ class BlankForcedSubtitleInserter
             if ($unread !== null) {
                 return $unread;
             }
+            $finished = $this->streamCopy->finish($kept->getValue(), $video->getRealPath(), $outputPath, $video->getExtension())->log($this->resultHandler, __METHOD__);
+            if ($finished->isFailure()) {
+                return $finished;
+            }
             $written = ($layout->readWithFfprobe ? $this->layouts->readWithFfprobe($outputPath) : $this->layouts->read($outputPath, $container))
                 ->log($this->resultHandler, __METHOD__);
             if ($written->isFailure()) {

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Tasks\Batch\Results;
 
 /**
- * Says on the row of a changed file that its new version lost its Dolby Vision record, which
- * FFmpeg's MOV writer cannot write, so every task that copies a MOV says so without naming it itself.
+ * Says on the row of a changed file that its new version lost its Dolby Vision record, which neither
+ * FFmpeg nor Tabularr could write into it, so every task that copies a MOV says so without naming it itself.
  */
 final class LostDolbyVisionReport
 {
-    public const string SENTENCE = 'The copy lost its Dolby Vision record and plays without Dolby Vision, because FFmpeg cannot write the record into this MOV.';
+    public const string SENTENCE = 'The copy lost its Dolby Vision record and plays without Dolby Vision, because the record could not be written into this MOV.';
 
     private function __construct() {}
 

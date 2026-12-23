@@ -18,6 +18,8 @@ use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Pipeline\Services\Mp4DolbyVision;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 
 /**
@@ -72,6 +74,7 @@ class DolbyVisionRewriter
         private readonly CommandRunner $runner,
         private readonly OutputTempPathProvider $tempPaths,
         private readonly Mp4StreamCopy $mp4StreamCopy,
+        private readonly FfprobeClient $ffprobe,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
     ) {}
@@ -221,7 +224,7 @@ class DolbyVisionRewriter
 
         $written = $container === DolbyVisionContainer::Matroska
             ? $this->mergeIntoMkv($source, $stream, $tracks ?? [], $converted->getValue(), $times)
-            : $this->mergeIntoMp4($source, $stream, $converted->getValue(), $times, keepsDolbyVision: true);
+            : $this->mergeIntoMp4($source, $stream, $converted->getValue(), $times);
         $this->discard($converted->getValue());
         $this->discard($times);
 
@@ -565,9 +568,13 @@ class DolbyVisionRewriter
      * subtitle track has no line for a while, 8 seconds in a file of two minutes on a lab guest, so the MP4 is copied once
      * more from itself, which FFmpeg reads by its index, in the order of time.
      *
+     * The video is tagged `hvc1`, as every H.265 video with an HDR10 picture is, so a player with no Dolby
+     * Vision plays that picture. Its record is the one mkvmerge writes for the converted video, which a MOV
+     * gets from {@see Mp4StreamCopy::finish()}.
+     *
      * @return Result<string>
      */
-    private function mergeIntoMp4(string $source, DolbyVisionStream $stream, string $video, string $times, bool $keepsDolbyVision): Result
+    private function mergeIntoMp4(string $source, DolbyVisionStream $stream, string $video, string $times): Result
     {
         $timed = $this->tempFile($source, 'mkv');
         $output = $this->tempFile($source, null);
@@ -582,6 +589,12 @@ class DolbyVisionRewriter
         if ($ran->isFailure()) {
             return $ran;
         }
+        $converted = $this->ffprobe->streamData($timed->getValue(), true)->log($this->resultHandler, __METHOD__);
+        if ($converted->isFailure()) {
+            return Result::commandFailure('Could not read the converted video')->withCause($converted);
+        }
+        $record = Mp4DolbyVision::recordOf($converted->getValue()[0] ?? []);
+        $records = $record === null ? [] : [$record];
         $command = $this->tools->commandLine(ExternalTool::Ffmpeg)->with(
             '-hide_banner',
             '-loglevel',
@@ -605,16 +618,16 @@ class DolbyVisionRewriter
         if ($apart->isFailure()) {
             return $apart;
         }
-        $kept = $keepsDolbyVision ? ['-strict', 'unofficial', '-tag:v:0', 'dvh1'] : [];
+        $kept = ['-strict', 'unofficial', '-tag:v:0', 'hvc1'];
         $extension = FileExtension::of($source);
         $command = $command->with('-map_metadata', '0', '-map_chapters', '0', '-c', 'copy')->withAll($kept)->with($apart->getValue());
-        $written = $this->copyIntoMp4($command, $source, $extension);
+        $written = $this->copyIntoMp4($command, $source, $apart->getValue(), $extension, $records);
         $this->discard($timed->getValue());
         if ($written->isSuccess()) {
             $command = $this->tools->commandLine(ExternalTool::Ffmpeg)
                 ->with('-hide_banner', '-loglevel', 'error', '-y', '-i', $apart->getValue(), '-map', '0', '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy')
                 ->withAll($kept)->with($output->getValue());
-            $written = $this->copyIntoMp4($command, $apart->getValue(), $extension);
+            $written = $this->copyIntoMp4($command, $apart->getValue(), $output->getValue(), $extension, $records, $source);
         }
         $this->discard($apart->getValue());
 
@@ -624,16 +637,20 @@ class DolbyVisionRewriter
     /**
      * Runs a stream copy into an MP4 with what every one of them needs beyond its maps.
      *
+     * @param array<int, array<array-key, mixed>> $records the Dolby Vision record of the converted video, by its output stream
+     * @param ?string $original the file whose row says what was lost, when it is not the source
      * @return Result<null>
      */
-    private function copyIntoMp4(CommandLine $command, string $source, string $extension): Result
+    private function copyIntoMp4(CommandLine $command, string $source, string $output, string $extension, array $records, ?string $original = null): Result
     {
         $prepared = $this->mp4StreamCopy->prepare($command, $source, $extension)->log($this->resultHandler, __METHOD__);
         if ($prepared->isFailure()) {
             return Result::commandFailure('Could not read the chapter tracks of the MP4')->withCause($prepared);
         }
 
-        return $this->run($prepared->getValue(), 'FFmpeg could not write the new MP4');
+        $written = $this->run($prepared->getValue(), 'FFmpeg could not write the new MP4');
+
+        return $written->isFailure() ? $written : $this->mp4StreamCopy->finish($prepared->getValue(), $source, $output, $extension, $records, $original)->log($this->resultHandler, __METHOD__);
     }
 
     /**
@@ -685,6 +702,9 @@ class DolbyVisionRewriter
         $ran = $this->run($command, 'FFmpeg could not write the new file');
         if ($ran->isFailure() && str_contains($this->runner->output(), 'dovi_rpu')) {
             return Result::dependencyFailure(self::NO_DOVI_RPU_FILTER)->withCause($ran);
+        }
+        if ($ran->isSuccess() && $container === DolbyVisionContainer::Mpeg4) {
+            $ran = $this->mp4StreamCopy->finish($command, $source, $output->getValue(), FileExtension::of($source))->log($this->resultHandler, __METHOD__);
         }
 
         return $ran->isFailure() ? $ran : $output;

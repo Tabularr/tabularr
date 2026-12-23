@@ -166,6 +166,11 @@ class SubtitleEmbedderUsingFfmpeg
             $this->subtitleHelper->deleteTempFiles($taskRunFile, null);
             return Result::commandFailure('FFmpeg embedding failed: ' . $execResult->getMessage())->withCause($execResult);
         }
+        $finished = $this->streamCopy->finish($prepared->getValue(), $taskRunFile->getRealPath(), $tempFile, $ext)->log($this->resultHandler, __METHOD__);
+        if ($finished->isFailure()) {
+            $this->subtitleHelper->deleteTempFiles($taskRunFile, null);
+            return Result::commandFailure('FFmpeg embedding failed: ' . $finished->getMessage())->withCause($finished);
+        }
 
         return Result::successWithString($tempFile, 'Subtitles embedded.');
     }

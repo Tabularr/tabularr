@@ -97,7 +97,12 @@ final class FfmpegProcessorFinalizeTest extends TestCase
 
         $this->trackVerifier = self::createMock(\App\MediaProcessing\Pipeline\Services\TrackEditOutputVerifier::class);
         $this->trackVerifier->method('attachedPictures')->willReturnCallback(fn(): Result => Result::successWithArray($this->pictures));
-        $this->processor = new FfmpegProcessor(
+        $this->processor = $this->processor(\Tests\Support\Mp4StreamCopyFactory::unchanged());
+    }
+
+    private function processor(\App\MediaProcessing\Pipeline\Services\Mp4StreamCopy $streamCopy): FfmpegProcessor
+    {
+        return new FfmpegProcessor(
             self::createStub(LoggerInterface::class),
             new ResultHandler(self::createStub(LoggerInterface::class)),
             $this->installer,
@@ -107,8 +112,24 @@ final class FfmpegProcessorFinalizeTest extends TestCase
             $this->analyzer,
             ToolPaths::offPath(),
             $this->trackVerifier,
-            streamCopy: \Tests\Support\Mp4StreamCopyFactory::unchanged(),
+            streamCopy: $streamCopy,
         );
+    }
+
+    /**
+     * A MOV that was left half written while Tabularr put into it what FFmpeg left out, as when a time
+     * limit ends the work, is not installed, so the original stays.
+     */
+    public function testACopyThatCouldNotBeFinishedIsNotInstalled(): void
+    {
+        $this->theOutputLanded();
+        $this->installer->expects(self::never())->method('installNewVersion');
+        $processor = $this->processor(\Tests\Support\Mp4StreamCopyFactory::unchanged(Result::commandFailure('The copy could not be finished')));
+
+        $result = $processor->applyTrackEdits($this->taskRunFile('/media/movie.mov', 'mov'), ['-map', '0:v']);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('The copy could not be finished', $result->getMessage());
     }
 
     /** ffmpeg produced a non-empty output file. The guard that gates finalize. */

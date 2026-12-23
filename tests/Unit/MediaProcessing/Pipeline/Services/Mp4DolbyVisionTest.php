@@ -68,8 +68,8 @@ final class Mp4DolbyVisionTest extends TestCase
         );
         // Convert Dolby Vision Profile 7 to 8.1 asks for the record and names the tag itself.
         self::assertSame(
-            [['-f', 'mp4', '-map', '1:v:0', '-map', '0:a', '-strict', 'unofficial', '-tag:v:0', 'dvh1'], false],
-            self::copied($streams, ['-map', '1:v:0', '-map', '0:a', '-strict', 'unofficial', '-tag:v:0', 'dvh1']),
+            [['-f', 'mp4', '-map', '1:v:0', '-map', '0:a', '-strict', 'unofficial', '-tag:v:0', 'hvc1'], false],
+            self::copied($streams, ['-map', '1:v:0', '-map', '0:a', '-strict', 'unofficial', '-tag:v:0', 'hvc1']),
         );
     }
 
@@ -102,6 +102,44 @@ final class Mp4DolbyVisionTest extends TestCase
     }
 
     /**
+     * The MOV writer drops a camera's tags too, whether the MOV is Dolby Vision or not, and in each part
+     * of a split. The option stands beside the flags a command names itself, and a MOV without such tags
+     * and a copy into another container do not get it.
+     */
+    public function testTheMovWriterKeepsACamerasTagsToo(): void
+    {
+        $brands = ['-metadata', 'major_brand=', '-metadata', 'minor_version=', '-metadata', 'compatible_brands='];
+        $h264 = self::stream(0, 'video', 'h264', 'avc1');
+
+        foreach (['com.apple.quicktime.model', 'com.apple.proapps.cameraName', 'com.android.version'] as $name) {
+            self::assertSame(
+                ['-movflags', '+use_metadata_tags', ...$brands, '-map', '0', '-movflags', '+faststart'],
+                self::copied([$h264], ['-map', '0', '-movflags', '+faststart'], tags: [$name => 'x'])[0],
+            );
+        }
+        self::assertSame(
+            ['-segment_format_options', 'movflags=+use_metadata_tags', ...$brands, '-map', '0', '-f', 'segment'],
+            self::copied([$h264], ['-map', '0', '-f', 'segment'], tags: ['com.apple.quicktime.model' => 'x'], part: true)[0],
+        );
+        self::assertSame(['-map', '0'], self::copied([$h264], ['-map', '0'], tags: ['title' => 'Film', 'encoder' => 'x'])[0]);
+        self::assertSame(['-map', '0'], self::copied([$h264], ['-map', '0'], 'mp4', ['com.apple.quicktime.model' => 'x'])[0]);
+    }
+
+    /** A new title replaces the camera's own names of it, which a player shows first, and an empty one takes them away. */
+    public function testANewTitleReplacesTheTitleACameraWrote(): void
+    {
+        $tags = ['com.apple.quicktime.displayname' => 'Old', 'title' => 'Old', 'com.apple.quicktime.make' => 'x'];
+        $h264 = self::stream(0, 'video', 'h264', 'avc1');
+
+        foreach (['New = better', ''] as $title) {
+            $arguments = self::copied([$h264], ['-map', '0', '-metadata', 'title=' . $title], tags: $tags)[0];
+            self::assertContains('com.apple.quicktime.displayname=' . $title, $arguments);
+            self::assertNotContains('com.apple.quicktime.title=' . $title, $arguments, 'The camera wrote no such tag.');
+        }
+        self::assertNotContains('com.apple.quicktime.displayname=', self::copied([$h264], ['-map', '0'], tags: $tags)[0]);
+    }
+
+    /**
      * The MP4 writer refuses to copy a timecode track and makes one from the timecode the video
      * carries, so the track is left out and the options of the tracks after it follow their tracks.
      */
@@ -113,6 +151,16 @@ final class Mp4DolbyVisionTest extends TestCase
             [['-strict', 'unofficial', '-f', 'mp4', '-metadata:s:0', 'title=Picture', '-metadata:s:1', 'title=English', '-map', '0', '-c', 'copy', '-map', '-0:1'], false],
             self::copied($streams, ['-metadata:s:0', 'title=Picture', '-metadata:s:1', 'handler_name=', '-metadata:s:2', 'title=English', '-map', '0', '-c', 'copy']),
         );
+    }
+
+    /** FFmpeg reads a timecode track as a tag of the file too, from which a later part of a split would get a track of its own. */
+    public function testTheTimecodeOfATrackIsNotWrittenAsATagOfTheFile(): void
+    {
+        $tags = ['com.apple.quicktime.make' => 'x', 'timecode' => '01:00:00:00'];
+        $h264 = self::stream(0, 'video', 'h264', 'avc1', '01:00:00:00');
+
+        self::assertContains('timecode=', self::copied([$h264, self::stream(1, 'data', null, 'tmcd', '01:00:00:00')], ['-map', '0'], tags: $tags, part: true)[0]);
+        self::assertNotContains('timecode=', self::copied([$h264], ['-map', '0'], tags: $tags)[0], 'A MOV with the tag alone keeps it.');
     }
 
     /** @return iterable<string, array{list<array<string, mixed>>, 1?: bool}> */
@@ -128,7 +176,7 @@ final class Mp4DolbyVisionTest extends TestCase
 
     /** @param list<array<string, mixed>> $streams */
     #[DataProvider('whatTheMp4WriterWouldLose')]
-    public function testAMovWhoseOtherTracksWouldBeLostKeepsTheMovWriterAndSaysItsRecordWasLost(array $streams, bool $part = false): void
+    public function testAMovWhoseOtherTracksWouldBeLostKeepsTheMovWriterAndOwesItsRecord(array $streams, bool $part = false): void
     {
         self::assertSame([['-map', '0', '-c', 'copy'], true], self::copied($streams, ['-map', '0', '-c', 'copy'], part: $part));
     }
