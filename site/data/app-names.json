@@ -93,7 +93,7 @@
         "database.optimize": {
             "label": "Optimize Databases",
             "page": "Settings.Database",
-            "description": "Checks the databases for damage, then rebuilds each file so reclaimable space returns to the disk. It also runs from its schedule on the Settings → System Schedules page once a week by default, sooner after an upgrade that leaves much free space, and is never started automatically after adding or removing a library."
+            "description": "Checks the databases for damage, then rebuilds each file so reclaimable space returns to the disk. It also runs from its schedule on the Settings → System Schedules page once a week by default, where it rebuilds only a file that has a tenth of its size or more to give back, sooner after an upgrade that leaves much free space, and is never started automatically after adding or removing a library."
         },
         "database.purge_orphans": {
             "label": "Purge Orphaned Files",

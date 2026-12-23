@@ -30,7 +30,7 @@ After the check, each step runs even when an earlier one fails, and the task the
 1. It deletes the cached track readings and the task history of files that no longer exist.
 2. It deletes the keywords, companies, ratings, and official lists from TMDB and TVDB that no title has any more, because a title fetched again can name other ones and the old ones stay behind. They come from a connection whose *Details to Keep* is *Detailed*, which [Keep more details](../../guides/connections/thetvdb-and-tmdb.md#keep-more-details) describes.
 3. It compacts the search indexes.
-4. It vacuums the main database, then the runtime database.
+4. It vacuums the main database, then the runtime database. The weekly run vacuums a database only when a tenth of its file or more is free space, because a vacuum writes the whole file again. A run you start always vacuums both.
 5. It refreshes the statistics the database uses to plan its lookups.
 
 ### Undo
@@ -41,7 +41,7 @@ It changes no media file, but what it deletes from the database does not come ba
 
 <!-- task:needs a5f0a296 -->
 
-It needs free disk space about the size of each database while that database is vacuumed. It waits for every task that is running, and every task started while it runs waits for it, because no other task may write a database while it is vacuumed.
+It needs free disk space about the size of each database while that database is vacuumed. It waits for every task that is running, and every task started while it checks the databases waits for it, because no other task may write a database while it is vacuumed. Schedules that fall due and webhooks from Sonarr, Radarr, Lidarr, and Bazarr wait too, and Tabularr takes them up when the vacuum ends.
 
 ## Options
 
@@ -53,6 +53,8 @@ Its one option is the time limit, which is checked between steps. A vacuum that 
 
 <!-- task:skips a5f0a296 -->
 
+The weekly run leaves a database with little free space as it is, and its result says how much a vacuum would have given back.
+
 A scan, a purge, or a new library never starts it, because a vacuum locks the whole database. Only its schedule, its button, and the command line start it.
 
 ## What overrides it
@@ -63,14 +65,14 @@ A scan, a purge, or a new library never starts it, because a vacuum locks the wh
 
 ## Pitfalls and quirks
 
-### Tabularr is slow while it runs
+### A change you save or a task you start while it runs can fail
 
-A vacuum locks the whole database, so pages that read it have to wait. On a large library that can take minutes.
+A vacuum lets nothing else write to the database. On a large library that can take minutes, and a change you save on a page during that time can fail. A task you start then says that Tabularr is compacting its database. Save the change or start the task again when the run has ended. Pages still open meanwhile.
 
 ## Examples
 
 A run ends with this line.
 
 ```text title="Closing line"
-Optimize Databases also deleted old cached rows, made the search indexes smaller, and refreshed the statistics that keep lists fast. 2 databases compacted.
+The main database gave 1.4 GB back to the disk. The runtime database stays as it is, because it would give back only 12 MB, less than a tenth of its size. Optimize Databases also deleted old cached rows, made the search indexes smaller, and refreshed the statistics that keep lists fast. 1 of 2 databases compacted.
 ```

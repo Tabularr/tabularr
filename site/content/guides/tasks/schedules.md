@@ -94,7 +94,7 @@ The menu at the end of each row holds *Edit*, *Disable* or *Enable*, *Run Now*, 
 | *Clean Up Tabularr Data* | Runs {task:aa11a5b7}, which clears expired sessions, cached artwork, and leftover temp folders, and applies {setting:tasks.trash.retention_days} | Day at 03:30 |
 | *Prune History and Logs* | Runs {task:748b6b6d}, which prunes old task history and *MediaInfo History* and compresses and expires logs | Day at 04:00 |
 | *Sync Title Tags* | Applies the *Auto Tagging* rules to every title again | Day at 04:00 |
-| *Optimize Databases* | Runs {task:a5f0a296}, which checks every database for damage, then compacts it | Monday at 00:30 |
+| *Optimize Databases* | Runs {task:a5f0a296}, which checks every database for damage, then compacts each one that has a tenth of its file or more to give back | Monday at 00:30 |
 | *Back Up Database* | Runs {task:8edff3d9} | 3 days at 01:00, counted from January 1, 2026 |
 | *Check for Updates* | Runs {task:67c2f357}, which downloads and installs nothing | Day at 06:00 |
 | *Get Recent Changes from Metadata Providers* | Runs {task:dd26fdf5}, which fetches again the titles TMDB and TVDB changed, and does nothing while neither connection is enabled | Day at 06:30 |

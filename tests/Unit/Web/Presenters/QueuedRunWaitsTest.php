@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Config\SettingsRegistry;
+use App\Core\Background\WorkPauseReason;
 use App\Core\Utils\DbClock;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
@@ -143,6 +144,19 @@ final class QueuedRunWaitsTest extends TestCase
         self::assertSame('Waiting for Convert to MP4 #52 to finish.', self::lineFor($active, $repeat));
         self::assertSame(self::STORED, self::lineFor($active, $elsewhere));
         self::assertSame(self::STORED, self::lineFor($active, $cleans));
+    }
+
+    /** While a package replaces the program every run in the queue waits for that, whatever else holds it, and a run with a later start keeps its line. */
+    public function testEveryQueuedRunNamesTheUpdateWhileThePackageReplacesTheProgram(): void
+    {
+        $running = self::job(60, TaskKeys::of(ConvertToMkv::class), 'running', null, ['/tv/Show/a.mp4']);
+        $behind = self::job(61, TaskKeys::of(ConvertToMkv::class), 'queued', null, ['/tv/Show/a.mp4']);
+        $later = self::job(62, TaskKeys::of(ConvertToMkv::class), 'queued', DbClock::fromTimestamp(time() + 3600), ['/tv/b.mp4']);
+        $waits = QueuedRunWaits::of([$running, $behind, $later], new TaskRegistry(), WholeLibraryFolders::of(['/tv']), WorkPauseReason::ProgramReplacement);
+
+        self::assertSame('Waiting for the update of Tabularr to finish.', $waits->lineFor($behind, self::STORED));
+        self::assertSame(self::STORED, $waits->lineFor($later, self::STORED));
+        self::assertSame(self::STORED, $waits->lineFor($running, self::STORED));
     }
 
     /** @param list<TaskJob> $active */

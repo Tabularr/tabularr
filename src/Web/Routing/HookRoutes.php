@@ -18,6 +18,9 @@ final class HookRoutes
     /** Every hook path starts here, and each one authenticates with a token of its own. */
     public const string PREFIX = '/hooks/';
 
+    /** The path of a trigger's URL, before its uid. */
+    public const string TRIGGER_PREFIX = '/hooks/triggers/';
+
     /**
      * Bazarr's Test button requests the part of a webhook URL before `/triggers/` with
      * `/stats` appended, so every trigger's URL is tested here.
@@ -33,7 +36,7 @@ final class HookRoutes
         // refuses the method the trigger does not take. The wizard ends the URL with the
         // trigger's name so a reader knows what it is for. Only the uid finds the trigger, so
         // a renamed trigger's old URL still fires it.
-        foreach (['/hooks/triggers/{uid}', '/hooks/triggers/{uid}/{name}'] as $trigger) {
+        foreach ([self::TRIGGER_PREFIX . '{uid}', self::TRIGGER_PREFIX . '{uid}/{name}'] as $trigger) {
             $router->post($trigger, fn(Request $r): Response => $triggerHookController->fire($r));
             $router->get($trigger, fn(Request $r): Response => $triggerHookController->fire($r));
         }

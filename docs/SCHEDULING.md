@@ -322,14 +322,20 @@ chained off adding or removing a library, a scan, a purge, or a large ingest, wh
 moments an exclusive lock on the whole file hurts most. `DatabaseOptimizeLaunchSitesTest`
 keeps the launch sites to those two.
 
+A run the schedule started vacuums a file only where that gives back
+`OPTIMIZE_COMPACT_MIN_FREE_SHARE` of it, a tenth, or more, because a vacuum writes the whole file
+again, and its result names each file it left. A run a person started vacuums every file.
+
 It conflicts with every other task, built-in or script, through
 `TaskRegistry::conflictingTaskKeys()`, because no other process may write a database while the
 vacuum holds it. A task that started during a vacuum on 2026-11-27 never moved again, and the
 scans behind it waited. A conflicting job that is starting or running holds the other in the
 queue, and its card names the job it waits for, and the worker that finishes it drains
 the waiting job. A conflicting job that is only queued does not block, so two queued jobs
-never wait on each other. An optimize can therefore start late, after a long scan, and every
-task launched while it vacuums starts after it.
+never wait on each other. An optimize can therefore start late, after a long scan. While it
+vacuums, no run can even be queued, so
+[DATABASE.md "While a database is compacted"](DATABASE.md#while-a-database-is-compacted) says what
+the runner, the schedules, a launch, and the calls of other apps do meanwhile.
 
 Back Up Database declares Optimize Databases in `conflictsWith`, so neither starts while the
 other runs, and a backup due at 01:00 while the 00:30 Optimize Databases still rewrites a large
@@ -436,8 +442,9 @@ the server its holder belongs to has ended, or the runner it started last ended 
 describes. A stale heartbeat whose holder still runs on this
 host, for a server that has not ended, is waited out for up to
 `BACKGROUND_UNRESPONSIVE_SECONDS`, 1,800, because a runner cannot renew its lease while
-Optimize Databases vacuums the database, which took six minutes on a library of about a
-million files. The supervisor logs that wait once per holder, and past that limit it starts a
+another process holds the database. While Optimize Databases vacuums it, which took six minutes on
+a library of about a million files, and while a Linux package replaces the program, the supervisor
+starts no runner at all. The supervisor logs that wait once per holder, and past that limit it starts a
 new runner, which the old one finds at its next renewal and exits for. A runner exits when the server that launched it
 has ended, as
 [PROCESS_LIFECYCLE.md "A runner belongs to one server"](PROCESS_LIFECYCLE.md#a-runner-belongs-to-one-server)

@@ -10,7 +10,8 @@ final class SqliteBusyRetry
      * Executes a prepared statement with bounded retry on SQLITE_BUSY and SQLITE_LOCKED.
      *
      * A try that already waited the connection's whole busy timeout is not run again, as
-     * {@see self::waitedOutTheBusyTimeout()} describes.
+     * {@see self::waitedOutTheBusyTimeout()} describes, unless Optimize Databases compacts the
+     * database, which {@see self::waitsForCompaction()} waits out.
      *
      * @param callable(int, int, int, int, string):void|null $onRetry
      */
@@ -38,7 +39,14 @@ final class SqliteBusyRetry
                 return false;
             }
 
-            if (!self::isBusyOrLockedError($errorCode, $errorMessage) || $attempt >= $maxAttempts) {
+            if (!self::isBusyOrLockedError($errorCode, $errorMessage)) {
+                return false;
+            }
+            if (self::waitsForCompaction()) {
+                $attempt--;
+                continue;
+            }
+            if ($attempt >= $maxAttempts) {
                 return false;
             }
             if (self::waitedOutTheBusyTimeout($db, $tryStarted, new SqliteRetryPolicy($maxAttempts, $baseDelayUs))) {
@@ -71,6 +79,26 @@ final class SqliteBusyRetry
             $policy->baseDelayUs(),
             $onRetry,
         );
+    }
+
+    /**
+     * Waits until Optimize Databases has compacted the database, when that is what keeps it busy,
+     * and says whether it waited. The try is then made again and counts as none.
+     *
+     * Only a process on the command line waits, such as a task worker or the background runner,
+     * because a web request that waited for minutes would hold one of the server's few threads.
+     *
+     * @param ?DatabaseCompaction $compaction The compaction of this data root by default.
+     * @param string $sapi How PHP runs here, `PHP_SAPI` outside a test.
+     */
+    public static function waitsForCompaction(?DatabaseCompaction $compaction = null, string $sapi = PHP_SAPI): bool
+    {
+        $compaction ??= new DatabaseCompaction();
+        if ($sapi !== 'cli' || !$compaction->isUnderWay()) {
+            return false;
+        }
+
+        return $compaction->waitUntilOver();
     }
 
     /**

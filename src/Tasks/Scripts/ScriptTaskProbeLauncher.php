@@ -15,6 +15,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\DetachedProcess;
 use App\Core\Process\PhpCliCommand;
 use App\Core\Process\ProcessSwitch;
+use App\Core\Process\ProgramReplacement;
 use App\Core\Utils\ProcessUtils;
 
 /**
@@ -70,6 +71,10 @@ class ScriptTaskProbeLauncher
      */
     public function start(bool $again = false): Result
     {
+        $replacing = (new ProgramReplacement())->refusal();
+        if ($replacing !== null) {
+            return $replacing->withCategory(LogCategory::forClass(self::class));
+        }
         if (ProcessSwitch::Jobs->isOff()) {
             return Result::invalidArgumentFailure(ProcessSwitch::Jobs->refusal(), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }

@@ -71,28 +71,33 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
     #[Override]
     public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result
     {
-        $read = $this->readBackTags($target, [$tag], $items);
+        $holds = [];
+        $read = $this->readBackTags($target, [$tag], $items, static function (array $answer) use (&$holds, $tag): Result {
+            $holds = $answer[$tag->key] ?? [];
+
+            return Result::success();
+        });
         if ($read->isFailure()) {
             return $read;
         }
-        $holds = $read->getValue()[$tag->key] ?? [];
 
         return Result::successWithArray($holds, sprintf('%s read back.', CountFormatter::withNoun(count($holds), 'item', 'items')), LogLevel::Debug);
     }
 
     /**
      * Reads the label catalog once, then for each tag one label query for each library section and
-     * type the items are in. A tag of digits that numbers a label in the catalog is that label,
+     * type the items are in, and each tag of all the items is one answer. A tag of digits that numbers a label in the catalog is that label,
      * which is how a link made before the catalog listed its label can be keyed, and any other tag
      * is found by its name. A section whose query fails is left out of that tag's answer, and only
      * when no query of any tag answered is the read a failure.
      *
      * @param list<RemoteTagIdentity> $tags
      * @param list<RemoteTagItem> $items
-     * @return Result<array<string, array<array-key, bool>>>
+     * @param callable(array<array-key, array<array-key, bool>>): Result<mixed> $onAnswer
+     * @return Result<null>
      */
     #[Override]
-    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items, callable $onAnswer): Result
     {
         if ($target->baseUrl === '' || $target->credential === '') {
             return Result::commandFailure('No usable address or token for ' . LogText::name($target->name) . '.')
@@ -109,32 +114,41 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
             $byNumber[$label['key']] = $label['key'];
         }
 
-        $out = [];
+        $groups = self::sectionKeys($items);
         $answered = false;
         $errors = [];
         foreach ($tags as $tag) {
             $labelKey = ctype_digit($tag->key) && isset($byNumber[$tag->key])
                 ? $byNumber[$tag->key]
                 : $byName[UnicodeLower::lower($tag->key)] ?? $byNumber[$tag->key] ?? null;
-            $read = $this->readOneLabel($target, $labelKey, $items);
-            $out[$tag->key] = $read['holds'];
+            $read = $this->readOneLabel($target, $labelKey, $groups);
             $answered = $answered || $read['answered'];
-            array_push($errors, ...$read['errors']);
+            foreach ($read['errors'] as $error) {
+                $errors[$error] = true;
+            }
+            if ($read['holds'] === []) {
+                continue;
+            }
+            $taken = $onAnswer([$tag->key => $read['holds']]);
+            if ($taken->isFailure()) {
+                return $taken;
+            }
         }
         if (!$answered && $errors !== []) {
-            return Result::runtimeFailure(implode(' ', array_unique($errors)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure(implode(' ', array_keys($errors)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithArray($out, sprintf('%s read back.', CountFormatter::withNoun(count($out), 'label', 'labels')), LogLevel::Debug);
+        return Result::success(sprintf('%s read back.', CountFormatter::withNoun(count($tags), 'label', 'labels')), LogLevel::Debug);
     }
 
     /**
-     * Which items hold one label, by one label query for each section and type the items are in.
+     * The rating keys of the items in each library section and of each type, without an item that
+     * names no section, type, or rating key.
      *
      * @param list<RemoteTagItem> $items
-     * @return array{holds: array<array-key, bool>, answered: bool, errors: list<string>}
+     * @return list<array{section: string, type: int, keys: list<string>}>
      */
-    private function readOneLabel(RemoteTagConnection $target, ?string $labelKey, array $items): array
+    private static function sectionKeys(array $items): array
     {
         $groups = [];
         foreach ($items as $item) {
@@ -144,11 +158,21 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
             if ($type === null || $section === '' || $ratingKey === '') {
                 continue;
             }
-            $groups[$section . '|' . $type]['section'] = $section;
-            $groups[$section . '|' . $type]['type'] = $type;
+            $groups[$section . '|' . $type] ??= ['section' => $section, 'type' => $type, 'keys' => []];
             $groups[$section . '|' . $type]['keys'][] = $ratingKey;
         }
 
+        return array_values($groups);
+    }
+
+    /**
+     * Which items hold one label, by one label query for each section and type the items are in.
+     *
+     * @param list<array{section: string, type: int, keys: list<string>}> $groups
+     * @return array{holds: array<array-key, bool>, answered: bool, errors: list<string>}
+     */
+    private function readOneLabel(RemoteTagConnection $target, ?string $labelKey, array $groups): array
+    {
         $holds = [];
         $errors = [];
         $answered = false;
@@ -161,7 +185,7 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
                 $answered = true;
                 continue;
             }
-            $listed = $this->plexApiClient->getSectionKeysWithLabel($target->baseUrl, $target->credential, Cast::toString($group['section']), Cast::toInt($group['type']), $labelKey);
+            $listed = $this->plexApiClient->getSectionKeysWithLabel($target->baseUrl, $target->credential, $group['section'], $group['type'], $labelKey);
             if ($listed->isFailure()) {
                 $errors[] = $listed->getMessage();
                 continue;
