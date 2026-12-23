@@ -556,6 +556,8 @@ different files, and a task's name and its processed-file record say which one i
   fails, and nothing changes. `SubtitleEmbedderUsingMkvMerge::addedTrackCount()` counts
   what the run adds: one track for each language it takes from a VobSub index, and what mkvmerge lists
   for any other file. A count that cannot be read fails the conversion too.
+  A conversion whose MKV would lack frames of the video fails the same way, as TASK_ENGINE.md
+  "Unreadable sources" describes.
 - Embed Subtitles takes each language of a VobSub index as a subtitle of its own, with the track IDs
   mkvmerge lists. An index with one language goes by the language of its name, as every file does, and
   by its own when the name has none. An index with several goes by its own languages, because a name
