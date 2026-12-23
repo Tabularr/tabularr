@@ -1180,11 +1180,12 @@ database. The new tasks are:
   task that adds a file while the folder watcher scans the same folder could make the library list
   the file twice. Whichever comes second now finds it listed and adds nothing.
 - **Connections — Get Recent Changes from Metadata Providers no longer fetches the whole library
-  again after a day TMDB listed too many changes.** On a day TMDB lists more changes than it serves,
-  as it did on December 20, 2026, every movie and series fetched before that day was fetched again.
-  Now only your movies are fetched again, once, and each series is asked whether it changed, so only
-  the ones that did are fetched. A run that ends early keeps the series it fetched, and the next one
-  goes on where it stopped. A day TheTVDB cannot list in full fetches again only the titles of its
+  again after a day TMDB listed too many changes.** After a day with a very long list of changes,
+  such as December 20, 2026, every movie and series fetched before that day was fetched again. Now
+  Tabularr reads up to 5,000 pages of a day's list from TMDB, and that day had 1,704. After a day
+  with more, only your movies are fetched again, once, and each series is asked whether it changed,
+  so only the ones that did are fetched. A run that ends early keeps the series it fetched, and the
+  next one goes on where it stopped. A day TheTVDB cannot list in full fetches again only the titles of its
   own kind.
 - **Tasks — The task log viewer no longer reads "Last line 3 h ago" while a run works.** It now says
   how long ago the run was last active, so a run at work on a long file no longer looks stuck.

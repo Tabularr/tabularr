@@ -4354,15 +4354,22 @@ final class SettingsRegistry
      */
     public const int METADATA_PROVIDER_CHANGE_FEED_WINDOW_DAYS = 60;
     /**
-     * TMDB's limit on the pages of one change list, the last page of a day's `/movie/changes` or
-     * `/tv/changes` it serves. A refresh reads every page of a day up to it, and a day that lists
-     * more pages, or whose page TMDB refuses, is a day TMDB cannot list in full. TMDB has raised
-     * this limit before, from 500 to 1,000 in December 2026, and said it may raise it again, so
-     * this one value is all that changes when it does. To check it, ask page 1 of a long day's
-     * list, which names the day's `total_pages`, then the page past this limit, which TMDB answers
-     * with `status_code` 22, "Invalid page", while it is TMDB's limit.
+     * The most pages of one day's `/movie/changes` or `/tv/changes` a refresh reads. It reads every
+     * page of a day up to it, and a day that lists more pages, or whose page TMDB refuses, is a day
+     * that is not listed in full, whose titles are settled one by one.
+     *
+     * TMDB itself serves 20,000 pages of a list since 2026-12-23, and answers page 20,001 with
+     * `status_code` 22, "Invalid page". This limit is lower on purpose. A page is a request, so 5,000
+     * of them take more than four minutes at 20 requests a second, and settling a longer day title
+     * by title is cheaper. A higher limit also needs more memory, because the ids of 5,000 pages
+     * together take about half of a task worker's 128 MB.
      */
-    public const int TMDB_CHANGE_LIST_PAGE_LIMIT = 1_000;
+    public const int TMDB_CHANGE_LIST_PAGE_LIMIT = 5_000;
+    /**
+     * Pages of a day's change list whose answers are held at once, about 5 MB of them. Only the ids are
+     * kept of a portion once it is read.
+     */
+    public const int TMDB_CHANGE_LIST_PORTION_PAGES = 100;
 
     /**
      * The most days TMDB takes in one ask of a title's own change list, `/tv/{id}/changes`, with

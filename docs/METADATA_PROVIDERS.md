@@ -321,7 +321,7 @@ titles in the reference library on 2026-11-17.
 | Set | Why |
 |---|---|
 | The held titles the change feed names since every held title was covered | The provider changed them |
-| The held titles of one kind that changed on a day the provider cannot list in full for that kind | The day's list cannot name them |
+| The held titles of one kind that changed on a day that is not listed in full for that kind | The day's list cannot name them |
 | Every title fetched before the feed's window, when coverage is older than the window | The feed cannot prove them unchanged |
 | Every title past `METADATA_PROVIDER_REFETCH_AGE_DAYS`, 150 | TMDB's six-month limit on keeping its data |
 | The day's slice of the oldest titles within 60 days of that limit | No day refetches the whole library |
@@ -340,17 +340,20 @@ titles in the reference library on 2026-11-17.
   `start_date` and its `end_date`, and each day is read once and costs only its own pages. A
   window that ended on the next day read two days in every read and read each day twice: on
   2026-12-19 it listed 1,780 pages of movie changes where the day alone listed 238.
-- TMDB serves `SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT`, 1,000, pages of one list, and a
-  refresh reads every page of a day up to it. A day whose page 1 names more pages, or whose page
-  TMDB refuses with `status_code` 22, is a day TMDB cannot list in full, which TMDB's movie list
-  for 2026-12-20 was, with 1,704 pages. TMDB has raised its limit before, so the setting's
-  docblock says how to check it, and it is the one value to change when TMDB raises it again.
-- A day that has not ended is left alone when the provider cannot list it. A title fetched during
+- A refresh reads every page of a day of up to `SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT`,
+  5,000, pages, such as the 1,704 pages of movie changes of 2026-12-20. A day whose page 1 names
+  more pages, or whose page TMDB refuses with `status_code` 22, is a day that is not listed in full.
+  TMDB itself serves 20,000 pages of a list, but a page is a request, so 5,000 of them take more than
+  four minutes at 20 requests a second, and settling a longer day title by title is cheaper.
+- `TmdbTitles` asks for a day's pages in portions of `TMDB_CHANGE_LIST_PORTION_PAGES`, 100, and keeps
+  only the ids of each portion, because the answers of 5,000 pages together took 304 MB, where a task
+  worker has 128 MB. Read in portions, the longest day takes 74 MB.
+- A day that has not ended is left alone when it is not listed in full. A title fetched during
   that day does not hold what changes later in it, so every refresh of the day would fetch each
   movie and ask each series again, 24 times over at one refresh an hour. The refresh says at Info that the
   day has not ended, and the feed's mark stays at the day's start, so the first refresh after
   midnight UTC reads the day again and asks about it once.
-- The days a provider cannot list in full for one kind cost only the titles of that kind fetched
+- The days that are not listed in full for one kind cost only the titles of that kind fetched
   before the last of those days ended and not fetched already by the refresh, and each such title
   costs one request a window however many such days the gap holds.
   `MetadataProviderTitles::titleChangeWindowDays()` says whether the provider asks a title of that
