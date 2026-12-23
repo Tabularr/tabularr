@@ -18,7 +18,7 @@ use App\Core\Models\Result;
  *
  * A search such as `tmdb-1399` or `tt0944947` keeps the titles whose provider records name the ID,
  * through `TitleSearch`'s subquery of the table by its ID columns. No index held those columns, so
- * the subquery read every record of the table, about 90,000 on a large library, and an ID search
+ * the subquery read every record of the table, and an ID search
  * took about 90 ms where a search by name took 34 ms. Each index holds one ID column with the
  * record's title, so the subquery finds the titles in the indexes alone, and a word of digits,
  * which may be a TMDB or a TheTVDB ID, reads both indexes. Each index is partial, because most

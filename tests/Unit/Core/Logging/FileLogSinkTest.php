@@ -284,7 +284,7 @@ final class FileLogSinkTest extends TestCase
     /**
      * Another process appending to the same log keeps its handle on the renamed file until
      * its own recheck. Session 136 found 40 lines of an Emby lane missing at one rotation,
-     * and production's second purge lost 165,000 lines this way in one scan log.
+     * and a large library's second purge lost 165,000 lines this way in one scan log.
      */
     public function testALineAnotherWriterAddsAfterTheRotationIsKept(): void
     {
@@ -448,7 +448,7 @@ final class FileLogSinkTest extends TestCase
         // a fresh one, but the handle follows the inode, not the name. Under FrankenPHP
         // worker mode the process lives for days, so every later line went into the
         // renamed file and the live app.log stayed empty. On 2026-08-01 that took
-        // production's logging out for a week. The sink must notice and reattach.
+        // a large library's logging out for a week. The sink must notice and reattach.
         $path = $this->tempDir . '/app.log';
         $sink = new FileLogSink(new \App\Core\Utils\SystemMonotonicClock(), $this->makeConfig(), $this->makeRunOptions(), $path, true);
         $sink->write($this->record(LogLevel::Info, 'before the rotation'));

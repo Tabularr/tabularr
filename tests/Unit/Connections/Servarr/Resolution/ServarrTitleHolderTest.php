@@ -22,7 +22,7 @@ use Tests\Support\Logging\SpyLogger;
 /**
  * Covers {@see ServarrTitleHolder}, the question every write from a title asks first.
  *
- * The reference library held 45 Sonarr ids on two titles on 2026-11-11, one series kept in
+ * A large library held 45 Sonarr ids on two titles on 2026-11-11, one series kept in
  * two root folders. Only the folder Sonarr holds may act on the series.
  */
 final class ServarrTitleHolderTest extends TestCase

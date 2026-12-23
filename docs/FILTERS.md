@@ -403,7 +403,7 @@ the files first. For each word it names the files the search may find: the files
 the word in `fts5_search_file_names`, a trigram index of every file's name that triggers on
 `media_files` keep, and the files of each title whose name, other name, or ID holds it. The page
 and the count read `mf.id IN` that set beside the condition, so the rows are the ones the condition
-alone finds. On a library of 1,072,115 files a page of `batman` took 0.10 s that way against 0.73 s.
+alone finds. On a library of more than 500,000 files a page of `batman` took 0.10 s that way against 0.73 s.
 A word of fewer than three letters holds no trigram, so a search whose every word is that short
 reads every file as before. A word most names hold makes the set larger than the page, and a page
 read from it then sorted a million files, so `SearchFileEstimate` counts the names that hold each
@@ -880,7 +880,7 @@ whether a page walks the sort index.
 A dialog that asks which selected files the table shows, such as Delete, Move, or Copy, runs the
 inline form, and `MediaTableQueryBuilder::buildSelectionQuery()` gives it the selection's files as
 a scope, so the subquery asks only about the folders and titles that hold them rather than reading
-every file the filter matches, which took about 2 seconds a question on a library of 700,000 files.
+every file the filter matches, which took about 2 seconds a question on a library of more than 500,000 files.
 Each of those dialogs asks once for everything it lists. `SelectionAlsoShowPlanTest` holds the
 statement to seeks.
 

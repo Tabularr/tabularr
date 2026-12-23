@@ -1192,8 +1192,8 @@ final class SettingsRegistry
      * run at once.
      *
      * Against production-sized catalogs the largest lane measured 360 MB PSS and 303 MB
-     * anonymous memory, the Plex lane walking 47,000 titles. Radarr measured 356 MB with a
-     * 39,000-movie catalog and Sonarr 318 MB with 12,000 series. A lane holds its peak until
+     * anonymous memory, the Plex lane walking every title. Radarr measured 356 MB and Sonarr
+     * 318 MB with the catalogs of a large library. A lane holds its peak until
      * it exits, because the PHP heap never shrinks.
      *
      * A metadata provider's lane is planned at the same share, because it starts beside the
@@ -1490,8 +1490,8 @@ final class SettingsRegistry
      * itself, so its counts and lists are exact. While more are owed, as after a connection was
      * turned on or off, a read shows the groups stored last for the series it does not work out,
      * until {@see \App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty} has stored them.
-     * Working out 50 series right after another connection committed took about 5 ms on the
-     * reference library, and storing 250 took about 20 ms.
+     * Working out 50 series right after another connection committed took about 5 ms on a large
+     * library, and storing 250 took about 20 ms.
      */
     public const int EPISODE_ORDER_GROUPS_READ_SERIES = 50;
 
@@ -1654,7 +1654,7 @@ final class SettingsRegistry
 
     /**
      * The cue rate below which the subtitle manager marks a subtitle Few cues, a hint that
-     * it is forced. On the reference library on 2026-09-27, 2.2% of regular text tracks and
+     * it is forced. On a large library on 2026-09-27, 2.2% of regular text tracks and
      * 64% of forced ones fell under 3 cues per minute of runtime.
      */
     public const float SUBTITLE_FEW_CUES_PER_MINUTE = 3.0;
@@ -1736,8 +1736,7 @@ final class SettingsRegistry
     /**
      * The most rows an Also Show mode page seeks before it walks the sort index instead, see
      * {@see \App\Web\Query\FilterMembership::seeksItsRows()}. On a large copy of
-     * 2026-10-20, sorted by filename, a first page of 37,000 rows cost 8 ms seeked and 213 ms
-     * walked, and one of 317,000 rows cost 57 ms seeked and 11 ms walked.
+     * 2026-10-20, sorted by filename, a first page of tens of thousands of rows cost 8 ms seeked and 213 ms walked, and one of nearly ten times as many 57 ms seeked and 11 ms walked.
      */
     public const int ADDITIONAL_FILES_SEEK_MAX_ROWS = 100000;
 
@@ -1747,7 +1746,7 @@ final class SettingsRegistry
      * {@see \App\Web\Query\MediaTableIndexHints::filterSeekIndex()}. On a library of about
      * 138,000 files in FrankenPHP worker mode, a page of its few MP4 files sorted by size took
      * about 120 ms walked and 32 ms sought, and one of its 4,000 JPG files about 130 ms walked
-     * and 42 ms sought. A seek of its 59,000 MP3 files in the extension's index alone took about
+     * and 42 ms sought. A seek of its MP3 files in the extension's index alone took about
      * 15 ms, so a page of up to this many matches costs a few tens of ms sought, where a walk
      * can read the whole library when its matches sort to the far end.
      */
@@ -1772,14 +1771,14 @@ final class SettingsRegistry
 
     /**
      * How many sets of titles runtime.db keeps for every web worker, see
-     * {@see \App\Web\Query\SharedTitleSets}. A set of 70,000 titles takes about 1.5 MB.
+     * {@see \App\Web\Query\SharedTitleSets}. The titles of a large library take about 1.5 MB.
      */
     public const int TITLE_SETS_SHARED = 8;
 
     /**
      * How many columns' sort values of the Posters view runtime.db keeps for every web worker, see
      * {@see \App\Web\Query\TitleSetMaterializer}. Each is one row for every title of the library,
-     * about 1 MB for 70,000 titles.
+     * about 1 MB for the titles of a large library.
      */
     public const int TITLE_VALUES_SHARED = 4;
 
@@ -1826,7 +1825,7 @@ final class SettingsRegistry
     /**
      * The most files a run holds for its folder rows to report a task total, see
      * {@see \App\Tasks\Jobs\JobFolderProgressRepository}. The browser asks again as files
-     * finish, and totaling a run of 30,000 files on the reference library of 2026-10-20 cost 34 ms in
+     * finish, and totaling a run of 30,000 files on a large library cost 34 ms in
      * Python's `sqlite3`, so a larger run reports none.
      */
     public const int FOLDER_TASK_TOTAL_MAX_JOB_FILES = 20000;
@@ -2027,7 +2026,7 @@ final class SettingsRegistry
      * a whole subtree is not.
      *
      * `title_path` names one title, as `media_title_id` does: it is unique in `media_titles`, whose
-     * 69,545 rows on a 1,077,000-file library are each their own group, and a read that joins
+     * the rows of a large library are each their own group, and a read that joins
      * from it reaches the files of that one title.
      *
      * `library_id` and `connection_id` are left out on purpose, although they end in `_id`.
@@ -2352,7 +2351,7 @@ final class SettingsRegistry
 
     /**
      * The largest PGS stream the cache keeps for the player beside its timing. A larger one
-     * keeps its timing alone. 99% of the reference library's PGS tracks are under 65 MB.
+     * keeps its timing alone. 99% of a large library's PGS tracks are under 65 MB.
      */
     public const int EMBEDDED_TEXT_CACHE_MAX_IMAGE_TRACK_BYTES = 67108864;
 
@@ -2774,7 +2773,7 @@ final class SettingsRegistry
      *
      * Each commit writes the pages its batch changed and passes the WAL's checkpoint threshold,
      * so a commit costs about as much as the deletes before it when batches are small. On a copy
-     * of a library of 317,117 files, batches of 2,000 took 132 seconds for the files, and
+     * of a large music library, batches of 2,000 took 132 seconds for the files, and
      * batches of 10,000 took 65 seconds, holding the write lock about 2 seconds each, far under
      * the 30 seconds {@see self::SQLITE_BUSY_TIMEOUT_MS} lets another writer wait. A batch keeps
      * about 10,000 ids in memory, whatever the size of the library.
@@ -2785,7 +2784,7 @@ final class SettingsRegistry
      * How many titles one transaction of a purge deletes, with their items, entries, volumes and
      * every row that hangs off them, so a purge that stops between two leaves each title whole.
      *
-     * The same copy's 22,852 titles took 72 seconds in batches of 200 and 47 seconds in batches
+     * Its titles took 72 seconds in batches of 200 and 47 seconds in batches
      * of 1,000, each holding the write lock about 2 seconds.
      */
     public const int PURGE_TITLE_BATCH = 1_000;
@@ -2844,7 +2843,7 @@ final class SettingsRegistry
     /** Rebuild Title Metadata merges every title unless a run asks for only the titles waiting for a merge. */
     public const bool SYSTEM_REBUILD_TITLE_METADATA_OWED_ONLY = false;
     /**
-     * Rebuild File Added Dates took 9 to 16 seconds for a media server of 366,651 files on a library
+     * Rebuild File Added Dates took 9 to 16 seconds for a media server that holds half of a library
      * of 700,000, so the limit only ends a run that something holds up, and the next run goes on.
      */
     public const int SYSTEM_REBUILD_FILE_ADDED_DATES_RUN_TIME_LIMIT_SECONDS = 1800;
@@ -3225,7 +3224,7 @@ final class SettingsRegistry
     /**
      * How many Folder views Tabularr keeps the counts of across a scan's writes, see
      * {@see \App\Web\Query\KeptFolderViews}. A view of every library keeps a row for each of its
-     * files in runtime.db, about 20 bytes, so twelve views of a library of a million files take
+     * files in runtime.db, about 20 bytes, so twelve views of a library of more than 500,000 files take
      * about 240 MB at most, and the view read longest ago makes room for a new one.
      */
     public const int KEPT_FOLDER_VIEWS_MAX = 12;
@@ -3263,7 +3262,7 @@ final class SettingsRegistry
     /**
      * How many Flat view orders Tabularr keeps across a scan's writes, see
      * {@see \App\Web\Query\KeptFlatOrders}. An order keeps a row for each file the view shows in
-     * runtime.db, about 25 bytes with its index, so six orders of a library of a million files
+     * runtime.db, about 25 bytes with its index, so six orders of a library of more than 500,000 files
      * take about 150 MB at most, and the order read longest ago makes room for a new one.
      */
     public const int KEPT_FLAT_ORDERS_MAX = 6;
@@ -3655,12 +3654,12 @@ final class SettingsRegistry
 
     /**
      * Audio files per new music title, which prices the titles of audio files the walk has not
-     * reached when it has found none yet. Production's first scan found 13.
+     * reached when it has found none yet. A large library's first scan found 13.
      */
     public const int SCAN_AUDIO_FILES_PER_TITLE = 13;
 
     /**
-     * Files that are not audio per new title of any other kind, priced the same way. Production's
+     * Files that are not audio per new title of any other kind, priced the same way. A large library's
      * first scan found 8.
      */
     public const int SCAN_OTHER_FILES_PER_TITLE = 8;
@@ -3801,7 +3800,7 @@ final class SettingsRegistry
     /**
      * How many file IDs one batch of {@see \App\Library\Statistics\FileAddedDatesOwed} covers,
      * so a batch holds the write lock for at most about a quarter of a second on a library of
-     * 700,000 files.
+     * more than 500,000 files.
      */
     public const int FILE_ADDED_DATES_IDS_PER_BATCH = 5000;
 
@@ -3885,7 +3884,7 @@ final class SettingsRegistry
     /**
      * Series that Rebuild Episode Matches matches and merges again between two looks at Stop, its time
      * limit, and the library scans. A step of 10 series took about 0.17 seconds on a copy of a
-     * library of 10,888 series, measured 2026-12-12, so a scan that starts waits no longer than
+     * large library, measured 2026-12-12, so a scan that starts waits no longer than
      * that for the run to end, and each step's writes are as short.
      */
     public const int REBUILD_EPISODE_MATCHES_SERIES_PER_STEP = 10;
@@ -3899,8 +3898,8 @@ final class SettingsRegistry
     /**
      * Episode ids one daily refresh asks a provider to convert for the series whose links were never
      * asked, half an hour at TMDB's 20 requests a second, so an install that had its series before
-     * the links were asked gets them over its first days of refreshes. A copy of a library of 10,848
-     * TMDB series needed 312,460 such requests (2026-12-12), about nine refreshes.
+     * the links were asked gets them over its first days of refreshes. A copy of a large library needed
+     * about nine refreshes of such requests (2026-12-12).
      */
     public const int EPISODE_ID_CONVERSIONS_PER_REFRESH = 36000;
 
@@ -4092,8 +4091,8 @@ final class SettingsRegistry
     public const int LIBRARY_AFFINITY_CHUNK_FILES = 20_000;
 
     /**
-     * The most directories one affinity write names. Moving the 317,117 files of a music path in
-     * 22,952 folders on a copy of a library with 1,076,730 files, 500 folders a write made 46
+     * The most directories one affinity write names. Moving the files of a music path on a
+     * copy of a library with more than 500,000 files, 500 folders a write made 46
      * writes, took 2.7 s, and kept a write made every 20 ms meanwhile waiting at most 0.29 s, where
      * one statement kept it waiting 2.4 s. 2,000 folders a write made 16 writes, took 3.2 to 4.8 s,
      * and let a write wait 1.2 s once, because a statement that names more folders reads more of
@@ -4175,7 +4174,7 @@ final class SettingsRegistry
     /**
      * How long a runner that still runs on this host may go without checking in before a new
      * runner replaces it. A runner cannot renew its lease while Optimize Databases vacuums the
-     * database, which took six minutes on a library of about a million files, so a late
+     * database, which took six minutes on a library of more than 500,000 files, so a late
      * heartbeat of a live runner is waited out this long. A runner that is replaced ends at its
      * next renewal. See {@see \App\Core\Background\BackgroundSupervisor}.
      */
@@ -4515,7 +4514,7 @@ final class SettingsRegistry
      * again before it reads the web server's memory a second time. Every request sent while the
      * workers restarted was answered within 0.3 s on a Debian 13 guest and 0.61 s on a Windows 11
      * guest, and within 1.3 s while FrankenPHP started two workers' threads again on a Debian 13
-     * guest with 167,267 files, so the limit is reached only by a worker that does not start, and
+     * guest, so the limit is reached only by a worker that does not start, and
      * the reading is then left unknown. It runs once for each idle window, on the background runner.
      */
     public const int IDLE_RELEASE_RESTART_WAIT_SECONDS = 60;
@@ -4850,7 +4849,7 @@ final class SettingsRegistry
      * record of the import that wrote its files, before it downloads the connection's whole
      * catalog. A title imported longer ago than this is looked up in the catalog, as before.
      * A day of history is a tenth of a second to a second at a busy library's import rate,
-     * against 15 to 55 seconds for the catalog of a library of 11,700 series or 37,400 movies,
+     * against 15 to 55 seconds for the series or the movie catalog of a large library,
      * while a week of a busy Lidarr's history costs more than its artist list, measured in the
      * lab on 2026-11-29. A watch scan or Get Recent Changes from Managers and Servers scans a
      * new folder within minutes of its import.
@@ -4870,7 +4869,7 @@ final class SettingsRegistry
      * The most records of a Sonarr, Radarr or Lidarr history a scan reads to find its new
      * titles, five pages of {@see SERVARR_HISTORY_LOOKUP_PAGE_SIZE}, past which it looks each
      * title the pages do not name up in the connection's catalog. Five pages arrive in about
-     * 25 seconds, while the catalog of 11,700 series reads in 15 to 55 seconds, measured in the
+     * 25 seconds, while the series catalog of a large library reads in 15 to 55 seconds, measured in the
      * lab on 2026-11-29.
      */
     public const int SERVARR_HISTORY_LOOKUP_MAX_RECORDS = 25000;
@@ -4987,7 +4986,7 @@ final class SettingsRegistry
     /**
      * The most bytes the answer of a page a media server walk grows for a run of items that share
      * one sort key may take, as the walk judges it from the page before. A page of episodes takes
-     * about five times its bytes once read, and a Jellyfin stand-in whose 17,202 episodes shared
+     * about five times its bytes once read, and a Jellyfin stand-in whose thousands of episodes shared
      * one sort name grew its page to 8,000 items, about 18 MB, and ran Finish Media Server Reads
      * out of its memory. See {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::eachPage()}.
      */
@@ -5030,14 +5029,14 @@ final class SettingsRegistry
      * Cost in microseconds of walking one file of a Plex library.
      *
      * The cheapest whole-library walk measured over the same days, so the estimate never
-     * overstates a walk: 105,000 files of `plex_main` in 118.2 s on 2026-10-14, 1.13 ms per
-     * file. Eight walks of 1.8 million files averaged 1.39 ms.
+     * overstates a walk: `plex_main` on 2026-10-14 took 1.13 ms per file. Eight walks averaged 1.39
+     * ms.
      */
     public const int PLEX_WALK_FILE_COST_MICROSECONDS = 1_100;
 
     /**
      * Cost in microseconds a scan's progress bar gives one walked file of a Plex library.
-     * Production's plain scan of 2026-11-17 walked 90,000 files of three `plex_main` libraries in 174.5 s.
+     * A large library's plain scan of 2026-11-17 walked three `plex_main` libraries in 174.5 s.
      */
     public const int PLEX_SCAN_WALK_FILE_COST_MICROSECONDS = 1_940;
 
@@ -5052,14 +5051,14 @@ final class SettingsRegistry
     /**
      * Cost in microseconds of walking one file of an Emby library.
      *
-     * The cheapest whole-library walk measured: 20,900 files in 28.2 s on 2026-10-14, 1.35 ms
-     * per file. Twelve walks of 740,000 files averaged 2.89 ms.
+     * The cheapest whole-library walk measured on 2026-10-14: 1.35 ms per file. Twelve walks averaged
+     * 2.89 ms.
      */
     public const int EMBY_WALK_FILE_COST_MICROSECONDS = 1_350;
 
     /**
      * Cost in microseconds a scan's progress bar gives one walked file of an Emby library.
-     * Production's plain scan of 2026-11-17 walked 65,000 files of one `emby_main` library in 176.6 s.
+     * A large library's plain scan of 2026-11-17 walked one `emby_main` library in 176.6 s.
      */
     public const int EMBY_SCAN_WALK_FILE_COST_MICROSECONDS = 2_710;
 
@@ -5074,22 +5073,22 @@ final class SettingsRegistry
     /**
      * Cost in microseconds of walking one file of a Jellyfin library.
      *
-     * The cheapest whole-library walk measured: 20,900 files in 79.0 s on 2026-10-14, 3.79 ms
-     * per file. Thirteen walks of 830,000 files averaged 6.56 ms.
+     * The cheapest whole-library walk measured on 2026-10-14: 3.79 ms per file. Thirteen walks averaged
+     * 6.56 ms.
      */
     public const int JELLYFIN_WALK_FILE_COST_MICROSECONDS = 3_800;
 
     /**
      * Cost in microseconds a scan's progress bar gives one walked file of a Jellyfin library.
-     * Production's plain scan of 2026-11-17 walked 65,000 files of one `jellyfin_main` library in 348.2 s.
+     * A large library's plain scan of 2026-11-17 walked one `jellyfin_main` library in 348.2 s.
      */
     public const int JELLYFIN_SCAN_WALK_FILE_COST_MICROSECONDS = 5_340;
 
     /**
      * Most remote items a scoped pass fetches by id, whatever a walk would cost. At the
      * slowest measured fetch, {@see JELLYFIN_TARGETED_ITEM_COST_MICROSECONDS}, 2,000 items take
-     * 760 s, near the longest live walk measured, 654 s for 384,000 files in 16 Plex
-     * libraries. 0 makes every scoped pass walk.
+     * 760 s, near the longest live walk measured, 654 s for the
+     * Plex libraries of a large library. 0 makes every scoped pass walk.
      */
     public const int MEDIASERVER_MAX_TARGETED_ITEMS = 2_000;
 
@@ -5576,7 +5575,7 @@ final class SettingsRegistry
     /**
      * The fewest paths for which
      * {@see \App\Tasks\Jobs\TaskJobRepository::getMediaFileRowsByPaths()} reads their
-     * shared folder once rather than looking each path up. 34,000 separate lookups took
+     * shared folder once rather than looking each path up. Tens of thousands of separate lookups took
      * 5.8 s.
      */
     public const int TASK_PATH_RESOLVE_RANGE_MIN_PATHS = 500;
@@ -5698,7 +5697,7 @@ final class SettingsRegistry
     /**
      * How long, in seconds, a run's worker may write nothing at all, neither a log line nor its
      * row, before its card says the run may be stuck. It is 15 minutes, because the longest
-     * quiet stretch of a working run measured on the live server is the six minutes one vacuum
+     * quiet stretch of a working run measured on a live server is the six minutes one vacuum
      * of Optimize Databases took on 2026-11-27, and one request to a service that answers
      * slowly waits at most the two minutes of {@see self::HTTP_TIMEOUT_SECONDS}, so a limit of
      * more than twice the vacuum calls no working run stuck.

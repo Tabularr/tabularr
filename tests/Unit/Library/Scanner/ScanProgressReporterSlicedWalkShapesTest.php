@@ -19,11 +19,11 @@ use Tests\Support\RecordingScanProgressListener;
 
 /**
  * A walk the planner split into slices it could not size, in every scan shape that walks:
- * production's first scan after a purge met 12 slices of about 1,400 to 63,000 files in turn.
+ * a large library's first scan after a purge met 12 slices of about 1,400 to 63,000 files in turn.
  */
 final class ScanProgressReporterSlicedWalkShapesTest extends TestCase
 {
-    /** Each slice's new audio and video files, in the order production's walk met them. */
+    /** Each slice's new audio and video files, in the order a large library's walk met them. */
     private const array SLICES = [
         [0, 31_004], [0, 35_411], [0, 53_096], [0, 14_762], [101, 7_177], [13_138, 10_602],
         [3_233, 40_482], [6_632, 40_112], [1_804, 20_962], [287_773, 29_344], [15_100, 57_671], [201, 22_821],

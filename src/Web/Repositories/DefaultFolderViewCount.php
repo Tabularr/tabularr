@@ -20,7 +20,7 @@ use App\Web\Services\WorkFolderScope;
  * default view is every library with no filter and no search, see
  * {@see MediaQueryState::folderViewDefault()}, and its count is kept in `cache_folder_counts`
  * under a stamp that every new file raises, so after a scan that added files the first page of the
- * view counted it again, which takes about 300 ms on a library of a million files. The run that
+ * view counted it again, which takes about 300 ms on a library of more than 500,000 files. The run that
  * wrote the files counts it instead and keeps it for every web worker.
  *
  * Only a view that a page counted before is counted, so a library whose owner never opens the

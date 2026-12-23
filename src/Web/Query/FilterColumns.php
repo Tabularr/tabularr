@@ -112,7 +112,7 @@ final class FilterColumns
      *
      * A field in `media_title_details` reads that table alone. Joined from `media_titles`,
      * SQLite drives from the wider table and seeks every title's side row: 66 ms against
-     * 9.5 ms for `rating_metacritic IS NOT NULL` on the reference library. The release date
+     * 9.5 ms for `rating_metacritic IS NOT NULL` on a large library. The release date
      * reads {@see shownDateSemiJoinSelect()} instead.
      */
     public static function titleSemiJoinSource(string $field): string

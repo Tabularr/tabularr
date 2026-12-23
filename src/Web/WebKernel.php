@@ -687,7 +687,7 @@ class WebKernel
      * That work is request-independent, because nothing in
      * {@see WebRuntimeBootstrapper::bootstrap()} reads the request, the session or the
      * user. Leaving it on the first request charges a person for it, under the session
-     * lock, and the bill is not small. On the reference library,
+     * lock, and the bill is not small. On a large library,
      * {@see \App\Library\Libraries\LibraryRepository::recomputeMediaFileLibraryAffinity()}
      * inside the config sync took 5.8 seconds. Two workers collided in that one window,
      * with the second sitting the whole 5.8 seconds inside `session_start()` waiting for
@@ -1158,7 +1158,7 @@ class WebKernel
         $bootstrapper->beginRequest($config, $cspNonce, $request);
 
         // The background-runner backstop does not sit here, and that position is what took
-        // the live server down. It spawns a process that never exits, and a spawn made
+        // a live server down. It spawns a process that never exits, and a spawn made
         // while this request still holds the session lock leaks the session descriptor into
         // it forever. It runs below, past releaseSessionLockForSafeMethod(). See
         // ensureBackgroundRunner().
@@ -2112,7 +2112,7 @@ class WebKernel
      * inside it goes dormant and scheduling carries on.
      *
      * It is called from here, after the session lock is released. This is the one thing on
-     * the request path that spawns a process which never exits, and that took the live
+     * the request path that spawns a process which never exits, and that took a live
      * server down completely. The child inherits the descriptors this process holds, one of
      * which is the session file PHP has an exclusive `flock()` on, and because the lock
      * belongs to the open file description rather than the process, the runner holding an

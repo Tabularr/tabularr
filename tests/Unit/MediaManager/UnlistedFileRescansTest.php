@@ -96,7 +96,7 @@ final class UnlistedFileRescansTest extends TestCase
 
     /**
      * The lookup counts the changed files it checked, because a first scan changes every file
-     * and production's lookup ran 3 h 17 min under another step's row.
+     * and a large library's lookup ran 3 h 17 min under another step's row.
      */
     public function testTheLookupCountsTheChangedFilesItChecked(): void
     {

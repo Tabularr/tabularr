@@ -1005,7 +1005,7 @@ final class MediaTableServiceTest extends TestCase
      * This is the third time the rule has had to be re-established. The page payload used
      * to embed a `groupPresence()` probe. 26 `EXISTS` subselects, "microseconds" when it
      * was written. The V52 media-server unification then turned twelve of them into full
-     * scans of a 700k-row shared table without touching this file, and `/media` went to
+     * scans of a large shared table without touching this file, and `/media` went to
      * 533 ms. The probe has been deleted; this test is what stops the next one.
      *
      * `never()->method(anything())` rather than a named method on purpose: the failure

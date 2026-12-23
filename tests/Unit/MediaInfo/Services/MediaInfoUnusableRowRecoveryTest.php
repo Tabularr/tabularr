@@ -35,7 +35,7 @@ use Tests\Support\ToolPaths;
  *
  * That combination defeats both guards at once. `getLiveMediaFileIdsWithoutMediaInfo()`
  * re-queues the file, and then the freshness check skips it as up to date, so the queueing
- * has no effect at all. On the reference library 365 files sat in exactly that state: 319
+ * has no effect at all. On a large library 365 files sat in exactly that state: 319
  * MP3s with ID3v2 tags up to 17.8 MB, permanently undescribed.
  *
  * So the fix is: an unusable row counts as STALE (this file's first half), which gives the

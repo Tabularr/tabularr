@@ -575,7 +575,7 @@ final class MediaTableServiceFolderFetchTest extends TestCase
 
     /**
      * Typed text that no name of a layered format holds reads no profile, because the read takes
-     * 81 ms over 302,754 MPEG Audio tracks and the box asks on each key typed.
+     * 81 ms over every MPEG Audio track of a large library and the box asks on each key typed.
      */
     public function testTypedTextNoLayerNameHoldsReadsNoProfile(): void
     {

@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
  * A flat load scoped to a library or a path seeks its scope, and the forced index returns
  * the rows the planner's own choice returns.
  *
- * The statistics are production's. The rule and its measurements are on
+ * The statistics are a large library's. The rule and its measurements are on
  * {@see \App\Web\Query\MediaTableIndexHints::scopeSeekIndex()}.
  */
 final class FlatScopeIndexSelectionTest extends TestCase
@@ -152,7 +152,7 @@ final class FlatScopeIndexSelectionTest extends TestCase
         return new BuiltQuery(str_replace(' INDEXED BY ' . $index, '', $query->sql), $query->bindings);
     }
 
-    /** The forced index is the one the planner seeks by itself under production's statistics. */
+    /** The forced index is the one the planner seeks by itself under a large library's statistics. */
     public function testTheUnhintedScopeSeeksTheSameIndex(): void
     {
         $count = (new MediaTableQueryBuilder())->buildCountQuery($this->makeState([2]));

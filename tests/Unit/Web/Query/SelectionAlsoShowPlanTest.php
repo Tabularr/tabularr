@@ -26,7 +26,7 @@ use Tests\Support\Web\SeedsMediaTableRows;
  *
  * The Delete dialog asked which selected files the filters show with the membership compiled
  * inline, which read every file the filter matches in the library: 1.8 to 2 seconds for one
- * selected file on a library of 700,000 files, three times for each open. The library here holds
+ * selected file on a library of more than 500,000 files, three times for each open. The library here holds
  * Alpha, whose episode E1 matches in its own folder and whose E2 lies in another folder, Beta,
  * which holds no match, and an untitled clip beside an untitled match.
  */

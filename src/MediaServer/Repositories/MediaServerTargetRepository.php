@@ -476,7 +476,7 @@ class MediaServerTargetRepository
     /**
      * The files a walk of each library reads, keyed by remote library id. A show or album
      * counts its `leaf_count`, and a movie counts one. A library with no title row is absent.
-     * Reading `leaf_count` costs 0.12 to 0.19 s per connection on the reference library, against
+     * Reading `leaf_count` costs 0.12 to 0.19 s per connection on a large library, against
      * 0.24 to 2.0 s for counting `mediaserver_files`, and differs from that count by under 1%.
      *
      * @param list<string> $libraryIds

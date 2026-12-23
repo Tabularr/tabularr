@@ -14,7 +14,7 @@ namespace App\Core\Diagnostics;
  * interleave with long-lived allocations. `malloc_trim(0)` walks every arena and gives the
  * free ranges inside them back to the kernel, fragmented or not.
  *
- * Measured on a Debian 13 lab guest with the reference library, 2026-11-12: after 40 distinct
+ * Measured on a Debian 13 lab guest with a large library, 2026-11-12: after 40 distinct
  * table filters the web process held 143.7 MB anonymous, and one release with the trim
  * dropped it to 77.8 MB. Without the trim the same release freed 0 B.
  */

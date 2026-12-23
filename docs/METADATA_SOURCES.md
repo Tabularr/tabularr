@@ -245,8 +245,8 @@ describes.
   titles that store its manager, through `MetadataSourceCounts::keysNaming()`. Nothing about the
   upstream is stored, so the stored counts stay the merge's own.
 - The count rides on the picks the merge makes anyway, and the value is written by the statement
-  that writes the title's other details, so it adds no read and no statement. A merge of a library
-  of 69,529 titles with every kind of source ran 188,524 statements before and after it. The first
+  that writes the title's other details, so it adds no read and no statement. A merge of a large
+  library with every kind of source ran as many statements before it as after it. The first
   merge after V300 writes every title once, because each title's stored value changes then.
 
 V300 adds the column and owes a merge of the library, which the next scan or Rebuild Title Metadata

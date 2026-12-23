@@ -20,9 +20,9 @@ use App\Web\Query\SearchQueryParser;
  * is read, see {@see MediaQueryState::$searchFindsFewFiles}.
  *
  * A page of a word few names hold starts from the files the search may find: on a library of
- * 1,072,115 files `batman`, held by 833 names, took 0.10 s that way against 0.73 s walking the
+ * more than 500,000 files `batman`, held by 833 names, took 0.10 s that way against 0.73 s walking the
  * table's order, because the walk read every file to fill a page. A page of a word most names
- * hold walks the table's order: `x265`, held by 710,662 names, took 0.065 s that way against 1.1 s
+ * hold walks the table's order: `x265`, held by most names, took 0.065 s that way against 1.1 s
  * reading and ordering every file it finds. So the index of the file names is asked how many names
  * hold each word, stopping at {@see FEW_FILES}, and the search finds few files when one of its
  * words, its year, or an id it names is held by fewer. The question costs 5 ms at most, because
@@ -34,7 +34,7 @@ readonly class SearchFileEstimate
 {
     /**
      * The fewest names that make a word too common for a page to start from the files the search
-     * may find. Measured on the library of 1,072,115 files, a page of a word held by up to 67,000
+     * may find. Measured on the library of more than 500,000 files, a page of a word held by up to a tenth of the
      * names took 0.10 to 0.17 s from them against 0.55 to 0.95 s walking the order, a word held by
      * 406,000 took 0.67 s either way, and words held by 314,000 and 710,000 took 1.1 s from them
      * against 0.08 and 0.12 s walking the order.

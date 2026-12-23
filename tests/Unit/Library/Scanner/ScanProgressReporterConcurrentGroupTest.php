@@ -488,7 +488,7 @@ final class ScanProgressReporterConcurrentGroupTest extends TestCase
         $reporter->advanceLane(ScanPhases::of('jellyfin'), 0, 4, 'Music');
         $atStart = $this->lastEmitted()["percent"];
 
-        $reporter->noteLane(ScanPhases::of('jellyfin'), 'Music — 148,000 of 296,260 tracks', 0.5);
+        $reporter->noteLane(ScanPhases::of('jellyfin'), 'Music — 29,600 of 59,230 tracks', 0.5);
 
         self::assertGreaterThan($atStart, $this->lastEmitted()["percent"]);
     }
@@ -502,7 +502,7 @@ final class ScanProgressReporterConcurrentGroupTest extends TestCase
         $reporter = $this->makeReporter(ScanGates::scan());
         $reporter->beginConcurrentGroup([ScanPhases::of('jellyfin'), ScanPhases::of('emby')], ScanPhases::of('jellyfin'));
         $reporter->advanceLane(ScanPhases::of('jellyfin'), 0, 4, 'Music');
-        $reporter->noteLane(ScanPhases::of('jellyfin'), 'tracks — 296,260 of 296,260', 1.0);
+        $reporter->noteLane(ScanPhases::of('jellyfin'), 'tracks — 59,230 of 59,230', 1.0);
         $afterTracks = $this->lastEmitted()["percent"];
 
         $reporter->noteLane(ScanPhases::of('jellyfin'), 'albums — 500 of 22,848', 0.02);

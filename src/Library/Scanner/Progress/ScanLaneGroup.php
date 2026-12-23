@@ -751,7 +751,7 @@ final class ScanLaneGroup
     }
 
     /**
-     * What a finished lane counted, pass by pass, as in `35,733 titles found by the file scan,
+     * What a finished lane counted, pass by pass, as in `7,100 titles found by the file scan,
      * then 8 titles not yet answered`, or '' when fewer than two passes counted. The counts are
      * not summed, because an owed read pass can read titles an earlier pass already counted.
      *
@@ -806,7 +806,7 @@ final class ScanLaneGroup
 
     /**
      * A lane's note, led by its pass `$pass` when it has several, as in
-     * `pass 2 of 3: music, Music: 152,500 of 296,000 tracks`.
+     * `pass 2 of 3: music, Music: 30,500 of 59,200 tracks`.
      */
     private static function laneNote(string $pass, string $note): string
     {
@@ -876,7 +876,7 @@ final class ScanLaneGroup
      * The group's time is wave 1, which lasts as long as its slowest member, then each held lane's
      * wave-2 passes in turn. Wave 1 is sized by the own lane's step when it opens wave 1, and a
      * held lane by its held albums. A lane's wave-1 pass runs beside the own lane and adds no time
-     * of its own. On production's first scan wave 1 is 6 h 28 min and wave 2 about 1 h 40 min, and
+     * of its own. On a large library's first scan wave 1 is 6 h 28 min and wave 2 about 1 h 40 min, and
      * the bar spends the group's band in that proportion.
      *
      * On a scan spent by time wave 1 is the time it has run plus its estimate for what is left,

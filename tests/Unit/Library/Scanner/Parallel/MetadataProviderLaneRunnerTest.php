@@ -108,7 +108,7 @@ final class MetadataProviderLaneRunnerTest extends TestCase
     /**
      * A lane that has worked a round and waits for the next one gives back the memory the round
      * used, once per wait and not on each poll of its inbox, because a round of real answers
-     * left the TMDB lane holding 700 MB through hours of waiting on the live server. The last
+     * left the TMDB lane holding 700 MB through hours of waiting on a live server. The last
      * round goes straight to the close, so it has no release of its own.
      */
     public function testALaneGivesBackItsRoundsMemoryOnceEachTimeItWaits(): void

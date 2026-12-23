@@ -57,15 +57,15 @@ merge took from the provider itself.
 - TMDB converts a TVDB ID for a series alone, and an IMDb ID for both kinds.
 - TheTVDB converts an IMDb ID and a TMDB ID for both kinds. Its `/search/remoteid` matches a
   bare number from any source, so a conversion stands only when the answer names one title of
-  the kind and the fetched record links the ID it was converted from. Of 2,748 movies TheTVDB
-  could not anchor on a library of 47,000 titles, 149 TMDB IDs named one movie, and every record
+  the kind and the fetched record links the ID it was converted from. Of the movies TheTVDB
+  could not anchor on a large library, about one in eighteen TMDB IDs named one movie, and every record
   linked its ID.
 - A conversion the provider answers with no title, and one of the provider's own IDs a source
   names that it no longer holds, are kept in `runtime.metadataprovider_conversion_absences`. A pass
   asks such an ID again only after `METADATA_PROVIDER_REFETCH_AGE_DAYS`, 150, or once the ID
   changes, and goes on to the title's next anchor meanwhile, so a TMDB ID TMDB deleted falls
-  back to the IMDb ID. On a library of 47,000 titles TheTVDB held no title for the IDs of 2,800
-  of 36,000 movies, so each Get Latest from TheTVDB would ask those again.
+  back to the IMDb ID. On a large library TheTVDB held no title for the IDs of about 8% of
+  the movies, so each Get Latest from TheTVDB would ask those again.
 - A `user` match whose fetch the provider answers with "not found" is kept there too, under the same
   key, and `MetadataProviderGoneMatches` reads it for the pages, as
   [Matching by name](#matching-by-name) describes. A request that got no answer, such as an outage,
@@ -116,9 +116,9 @@ path reads its NFO files, and only for a title that no source's ID and no folder
 - A pass that searches deletes the row of a title whose file names the ID no longer, once the matcher
   has answered for it.
 
-On a copy of a library of 46,556 movies and series, with the IDs Sonarr and Radarr, Emby, Jellyfin, or Plex
+On a copy of a large library, with the IDs Sonarr and Radarr, Emby, Jellyfin, or Plex
 hold simulated as NFO files, no title changed while the managers and servers stood. With no source
-and no folder token, the managers' IDs led 46,444 titles to TMDB's right record and none to a wrong one.
+and no folder token, the managers' IDs led all but about 100 titles to TMDB's right record and none to a wrong one.
 Five series lost a right record, because TMDB links them to another TheTVDB or IMDb ID. Emby's files hold
 the wrong TheTVDB ID beside the right TMDB ID for some movies, which is what the file's other IDs are for.
 With the servers' files, no source, and the folder tokens, a file asked before the token moved 177 titles
@@ -316,7 +316,7 @@ hold it.
 Get Recent Changes from Metadata Providers, the `Refresh` pass, fetches six sets of titles. It never searches by
 name, and a title whose every fetch failed holds no data to refresh, so it leaves that title to
 the owed list and to Scan & Update. TheTVDB and TMDB answered "not found" for 24 and 132 such
-titles in the reference library on 2026-11-17.
+titles in a large library on 2026-11-17.
 
 | Set | Why |
 |---|---|
@@ -335,7 +335,7 @@ titles in the reference library on 2026-11-17.
 - The window is `METADATA_PROVIDER_CHANGE_FEED_WINDOW_DAYS`, 60. TheTVDB answers `/updates` 89
   days back, and TMDB's day reads of `/changes` reach back at least to 2020, so both read the window whole.
   A refresh 60 days late reads 61 days, fewer than 13,400 TMDB pages and about 1,900 TheTVDB pages,
-  where a refetch of the reference library takes about 57,000 and 55,000 requests.
+  where a refetch of a large library takes several times as many requests.
 - TMDB counts a list's end date in, so `TmdbTitles` asks for a day with that day as both its
   `start_date` and its `end_date`, and each day is read once and costs only its own pages. A
   window that ended on the next day read two days in every read and read each day twice: on
@@ -429,16 +429,16 @@ titles in the reference library on 2026-11-17.
   is the largest of those, taken oldest first. One refresh a day then fetches each title before
   it passes, and a refresh that did not run raises the next slice.
 - A library fetched in one day therefore takes nothing for 89 days and then 1/60 of its titles a
-  day for 60 days, when the feed names none of them. The reference library's 8,800 TheTVDB and
-  9,200 TMDB titles take about 146 and 154 a day, about 210 and 580 requests with the feed's pages.
+  day for 60 days, when the feed names none of them. A library of 8,800 TheTVDB and
+  9,200 TMDB titles takes about 146 and 154 a day, about 210 and 580 requests with the feed's pages.
   The titles refetched in those 60 days come due again spread out, at up to about 98 a day.
-- A replay of the reference library's rows, with the feed naming about 2% of the held titles a
+- A replay of a large library's rows, with the feed naming about 2% of the held titles a
   day, took about 14 titles a day into the slice and never let a title pass 137 days.
 - The titles an upgrade marked are sized by `MetadataProviderRefetchSpread` too, with the day of
   each mark as the day the title must be fetched by. Every title the upgrade to the version that
   keeps the facts in "Facts kept for the media table" marked is due 14 days later, so a refresh a
-  day takes about a fifteenth of them. The reference library's 8,800 TheTVDB and 9,300 TMDB titles
-  take about 590 and 620 a day for 15 days, about 1,040 and 770 requests with their episodes, under
+  day takes about a fifteenth of them. A library of 8,800 TheTVDB and 9,300 TMDB titles
+  takes about 590 and 620 a day for 15 days, about 1,040 and 770 requests with their episodes, under
   a minute a day at 20 a second. A title the feed or the age refetched first leaves the marked set.
 - The set asked otherwise is not spread. A refresh that stops partway leaves the rest of it for the
   next one, because each fetched row then names the language it was asked in. A title or an episode
@@ -512,8 +512,8 @@ in scope. A title stays without an ID only while a source that covers it has not
   other ID in a scheme the manager holds is accepted when its name and year are the manager's:
   the same comparison key of `TitleSimilarity::key()`, on its title or its original title, and
   the same year. Any other title is recorded as not found, never kept for Metadata Matches, and a
-  candidate whose links name another ID is never accepted. On the library of 47,000 titles
-  TheTVDB's search had accepted 30 such movies it could not convert. The records of 16 linked
+  candidate whose links name another ID is never accepted. On a large library TheTVDB's
+  search had accepted 30 such movies it could not convert. The records of 16 linked
   other IDs and have no match now. Of the 14 whose records linked no ID Radarr holds, 11 carry
   Radarr's name and year and are accepted, and 3 differ in name or year and have no match.
   A movie an earlier search matched is decided again the same way when its hash changes, and
@@ -561,7 +561,7 @@ in scope. A title stays without an ID only while a source that covers it has not
   signal is exact, through `MatchQueryForm::acceptsTitle()`, because the tag can be what tells two
   titles of the same name apart, so any other such candidate waits for a person.
 - The search stops at the first form that finds candidates. The matcher calibration's sample of
-  200 titles of the reference library, named as their folders, measured 1.01 searches and 1.42 detail reads
+  200 titles of a large library, named as their folders, measured 1.01 searches and 1.42 detail reads
   per title on TMDB, and 1.23 searches and 1.50 detail reads on TheTVDB. One search per title would
   save TheTVDB's 46 retries and lose 11 of its 171 right answers: 5 found without the year and 6
   by the first words, the ` & ` form, or the ` - ` cut.
@@ -570,9 +570,8 @@ in scope. A title stays without an ID only while a source that covers it has not
   names, wrong when they name only other IDs in the schemes the sources name, and counted apart
   as cannot be checked when they name none. So is a pick of another record of the same title: one whose details link an ID a source names,
   or a bare record with the key's name, no other link and no year on one of the two. TheTVDB
-  holds some films twice, and links some records to another film's IDs. Over every movie of the
-  reference library it picked 30,000 right, 159 it holds no record to check by, 15 duplicate records, and
-  15 wrong, where TMDB picked 35,000 right and 37 wrong. A rescore replays the searches an earlier
+  holds some films twice, and links some records to another film's IDs. Over every movie of a
+  large library it picked one wrong in about 2,000, where TMDB picked one wrong in about 950. A rescore replays the searches an earlier
   run recorded through `CachedProviderTitles` and sends none, but asks for the details of a
   candidate the record lacks, because the live matcher reads the details of a candidate that leads
   unread, and a rescore that skipped them would grade a verdict the live matcher never reaches.
@@ -623,7 +622,7 @@ provider, over every provider, and Unhide clears the column. It lives on the cho
 attempt, so the 180-day expiry and a fresh search leave it, and Clear Decision keeps it. Hidden
 reads the hidden choices first and looks each title up by ID, because checking every title for
 a hidden choice would scan all of `media_titles`. A Missing view has to scan them, about 20 ms
-over 47,000 movies and series. The counts of Missing, Matched, Fetch Failed, and the titles that lack
+on a large library. The counts of Missing, Matched, Fetch Failed, and the titles that lack
 a needed match read the titles a provider holds a fetched row for once, as a list from the index
 of fetched rows that V293 makes, and never look each title up in `metadataprovider_titles`, which
 read a row of the table for each title, 36 to 65 ms a count on a large library and 13 to 22 ms
@@ -730,7 +729,7 @@ although the average stayed at 20. A batch therefore also waits until the second
 all of its requests, and a batch of more than 20 waits for an empty second. A pass sends its requests in
 batches of `SettingsRegistry::METADATA_PROVIDER_CONCURRENCY`, 10, which divides the 20, because two batches
 of 12 never fit one second together, so each batch of 12 waited a whole second and every pass sent 12
-requests a second. On a lab guest a Deep Scan & Update of 35,792 movies sent 12.6 requests a second to
+requests a second. On a lab guest a Deep Scan & Update of a large movie library sent 12.6 requests a second to
 each provider with batches of 12 and 20 with batches of 10.
 The clock is read once the lock is held, because a time read before a wait for the lock is late by that
 wait, and read again once the file is closed, so the time a slow share took is not slept again. A turn tries
@@ -1037,11 +1036,11 @@ the stored `episode_order_source`. TMDB's row counts for Sonarr's source too, be
 fetched before its source was recorded says `default` until a pass of TheTVDB covers the series
 again, which can be months away, and the kinds must match, so TheTVDB's row holds the order Sonarr numbers the files in.
 
-On a copy of one library of 11,000 series, measured 2026-12-07, the rule moves 10,696 series whose
-order came from Sonarr to TheTVDB's aired order and 18 whose TMDB match holds no episodes, and it
-leaves 168 on TMDB's order. Of the 10,696, both aired orders have every file at its number for
-9,814, TheTVDB's alone for 847, TMDB's alone for 4, and neither for 31. Without the clause that reads
-Sonarr's source from TMDB's row, 5,383 would move, because 5,315 TheTVDB rows were fetched before
+On a copy of a large library, measured 2026-12-07, the rule moves 97% of the series, whose
+order came from Sonarr, to TheTVDB's aired order and 18 whose TMDB match holds no episodes, and it
+leaves 168 on TMDB's order. Of the moved ones, both aired orders have every file at its number
+for 92%, TheTVDB's alone for 8%, and TMDB's alone or neither for the few that are left. Without the clause that reads
+Sonarr's source from TMDB's row, only half of them would move, because the other TheTVDB rows were fetched before
 their source was stored.
 
 ## Plots, collections, and episode crew
@@ -1310,7 +1309,7 @@ the title decides.
   specials as TheTVDB does and TMDB numbers them in its own way, so the special at a file's number is
   often another one. The rule holds only in a series where three files or more found their episode by
   a name, because that shows both sides name it in one language, and it never reaches a numbered
-  season, whose numbers agree far more often than its names. On a library of 11,000 series, measured
+  season, whose numbers agree far more often than its names. On a large library, measured
   2026-11-29, it took the text of another special from 185 files, and about one in ten of those was
   the right special under another wording, which a person now answers.
 - Names of one language that are unlike never match by a date alone. Where most episodes that a
@@ -1340,9 +1339,9 @@ the title decides.
   so the map of every other series keeps its key, and its words in the key name the rule, so a
   series built by an earlier rule is matched again at its next merge.
 
-On a library of 11,000 series, measured 2026-11-23 on titles whose answer is known, with the
-provider's numbers scrambled first, 64 of 214,000 sure matches on TMDB were not the episode at the
-file's number, and most of those are joined episodes whose names say so. On TheTVDB none of 334,000
+On a large library, measured 2026-11-23 on titles whose answer is known, with the
+provider's numbers scrambled first, three in 10,000 sure matches on TMDB were not the episode at the
+file's number, and most of those are joined episodes whose names say so. On TheTVDB none
 was.
 
 The run never reads every episode of a series for each file, because a daily series such as a game
@@ -1376,7 +1375,7 @@ is not in the list, and it ends before its next step when a library scan runs or
 stops it, or at its time limit. The duty starts no run while a scan runs or waits, while a run is
 unfinished, or for ten minutes after one ended, and the next run goes on with the series left, because
 the list is read from the keys. Once no series is left, the duty looks again only once an hour, which
-finds the maps an older backup copy brings back. On a copy of a library of 10,888 series whose maps
+finds the maps an older backup copy brings back. On a copy of a large library whose maps
 were older than version 9, measured 2026-12-12, the pass matched every series again in about three
 minutes and changed 3,035 matches of 85 series, the same matches a whole Rebuild Title Metadata makes.
 
@@ -1399,8 +1398,8 @@ refresh then asks, through `EpisodeIdConversions::askMissing()`, the IDs of the 
 pass ever asked and of which Sonarr manages a file (`EpisodeMapRepository::titlesNeverConverted()`),
 the lowest series ID first, up to `EPISODE_ID_CONVERSIONS_PER_REFRESH`, 36,000 requests, half an hour
 at TMDB's 20 a second. A library whose series were filled before the links were asked would
-otherwise get them with each series' refetch, months later, and a copy of a library of 10,848 TMDB
-series needed 312,460 of them, about nine refreshes. The scan merges each series a link was kept for,
+otherwise get them with each series' refetch, months later, and a copy of a large library needed about
+nine refreshes for them. The scan merges each series a link was kept for,
 because the map matches the files by the link only once it is built again. A new series gets its links
 at its first fill.
 
@@ -1493,8 +1492,8 @@ because the copies are part of the map's key, a length MediaInfo reads later bui
   `EpisodeMapBuilder::rebuild()` builds it once more after the build that wrote the matches.
 - Two exceptions name no other episode. A copy whose title agrees with the title in the entry's
   file's name names what that file names, so two copies named alike are no doubt, even where the name
-  is out of date and Sonarr gives the episode another title since, as on Ted Lasso S04E10 of a library
-  of 11,000 series, and the two file titles are compared both ways, so either may be cut short. A
+  is out of date and Sonarr gives the episode another title since, as on Ted Lasso S04E10 of a large
+  library, and the two file titles are compared both ways, so either may be cut short. A
   copy whose name gives no title, or a placeholder such as "Episode 7", is no doubt either.
 - A person's answer stands, so a person who chose the episode in Choose Episodes is not asked
   again. A file Sonarr manages takes no answer, so such an episode stays a review until the copy is
@@ -2184,7 +2183,7 @@ reads them through an index.
 - While more than 50 series are owed, as after a connection was turned on or off or during the
   first scan of new series, a read shows the groups stored last for the series it does not work
   out. A count then trails the database until the background runner has stored the owed series,
-  which took 2 to 3.5 seconds for all 10,873 series of a large library on a Linux server, and a
+  which took 2 to 3.5 seconds for every series of a large library on a Linux server, and a
   page lists the series its count counts, each card drawn from what the series holds now, so a
   group never counts series its page leaves out.
 - The top bar reads only what can wait, which is the few counts of Title Matching, the stored groups, and
@@ -2852,8 +2851,8 @@ rows deletes its links with them, and a connection's purge deletes them a range 
 then every lookup row no link names, through `MetadataProviderDetailPurge`. A connection that keeps
 Detailed runs neither, so Optimize Databases deletes every lookup row no link names each week as well,
 through `MetadataProviderLookupSweep`, before it vacuums. Each lookup table is one delete in a
-transaction of its own, so a stop between two leaves the rest to the next week. On the reference
-library's copy, with about 13,400 synthetic lookup rows of which about 9,500 no link named, it
+transaction of its own, so a stop between two leaves the rest to the next week. On a copy
+of a large library, with about 13,400 synthetic lookup rows of which about 9,500 no link named, it
 deleted them in about 30 ms, and a second run found nothing to delete.
 
 `MetadataProviderDetailFields` lists these four with the group's other fields, and hands each of
@@ -2865,10 +2864,10 @@ A cell lists a title's names joined with `|`, in the order the provider sent the
 `MediaRowPresenter::LIST_CELL_VALUES`, 50, and then says how many more the title holds, such as
 "and 362 more", because a series repeats its title's lists on every row. A style still reads every
 name. A filter reads the set of
-titles linked to a matching name from the name's side, so a rare name costs a few index seeks. On the
-reference library's copy, with synthetic links at the volume real answers carry, a keyword filter that
-matched 209,000 files took 389 ms where a genres filter that matched 203,000 took 341 ms, and one that
-matched 11,000 files took 47 ms where the smallest genre filter took 140 ms.
+titles linked to a matching name from the name's side, so a rare name costs a few index seeks. On a
+copy of a large library, with synthetic links at the volume real answers carry, a keyword filter that
+matched about a third of the files took 389 ms where a genres filter that matched as many took
+341 ms, and one that matched few files took 47 ms where the smallest genre filter took 140 ms.
 
 ### Changing Details to Keep
 
@@ -3130,9 +3129,8 @@ the official site, the YouTube, Reddit, and TikTok pages, and the three roles TM
 
 A filter on a Details column reads the items of every title row of the type once and keeps the set
 of titles, as a genres filter does. A sample of 300 real TMDB titles and 260 real TheTVDB titles,
-fetched on 2026-11-29, held about 15 releases a TMDB movie and 2 a TheTVDB movie, so a library of
-about 70,000 provider movies holds about 580,000 releases in 22 MB, and every Detailed row of this
-section together takes about 34 MB. On a copy of a large library filled with the sample's rows, a
+fetched on 2026-11-29, held about 15 releases a TMDB movie and 2 a TheTVDB movie, so the releases of
+a large library take about 22 MB, and every Detailed row of this section together takes about 34 MB. On a copy of a large library filled with the sample's rows, a
 filter on a common word answered its first page as fast as a genres filter, one on a value few
 titles hold took about a second on its first page, and a sort by TMDB's releases took about a
 second on each load of its first page.

@@ -23,7 +23,7 @@ use App\MediaInfo\Models\MediaInfoVideo;
  * Turns `ffprobe -print_format json` output into the same {@see MediaInfoRecord} the
  * mediainfo parser produces.
  *
- * It exists for the files mediainfo answers about but cannot read. On the reference library
+ * It exists for the files mediainfo answers about but cannot read. On a large library
  * that is 365 rows: 319 MP3s whose ID3v2 tags run to 17.8 MB, which mediainfo will not
  * parse past, reproduced on MediaInfoLib v23.11, v25.04 and v26.01, plus one MKV. ffprobe
  * reads all of them correctly. docs/APP_COMPONENTS.md "The ffprobe fallback" is the design.

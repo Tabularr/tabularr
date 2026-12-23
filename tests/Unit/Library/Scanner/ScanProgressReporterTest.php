@@ -85,7 +85,7 @@ final class ScanProgressReporterTest extends TestCase
 
     /**
      * A media server's line counts the items of the walk it is in, which its note carries,
-     * and never the libraries. Production's line read `0 of 1 libraries` for a whole 35
+     * and never the libraries. A large library's line read `0 of 1 libraries` for a whole 35
      * minute music walk, and 24 libraries for the 8 that Jellyfin and Emby hold.
      */
     public function testAMediaServerLineCountsItemsAndNeverLibraries(): void
@@ -96,10 +96,10 @@ final class ScanProgressReporterTest extends TestCase
 
         self::assertSame('Updating Jellyfin data: Music, step 8 of 11', $this->listener->lastMessage());
 
-        $reporter->note('Music: 149,000 of 296,260 tracks');
+        $reporter->note('Music: 30,500 of 59,230 tracks');
 
         self::assertSame(
-            'Updating Jellyfin data: Music: 149,000 of 296,260 tracks, step 8 of 11',
+            'Updating Jellyfin data: Music: 30,500 of 59,230 tracks, step 8 of 11',
             $this->listener->lastMessage(),
         );
     }
@@ -116,7 +116,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->advance(0, 1, 'Music');
 
         $this->clock->advance(600.0);
-        $reporter->note('Music — 149,000 of 296,260 tracks');
+        $reporter->note('Music — 30,500 of 59,230 tracks');
 
         self::assertStringNotContainsString('still working', $this->listener->lastMessage());
     }
@@ -292,10 +292,10 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->advance(0, 4, 'Music');
         $atStart = $this->listener->last()[1];
 
-        $reporter->note('Music — 148,000 of 296,260 tracks', 0.5);
+        $reporter->note('Music — 29,600 of 59,230 tracks', 0.5);
         $halfWay = $this->listener->last()[1];
 
-        $reporter->note('Music — 296,260 of 296,260 tracks', 1.0);
+        $reporter->note('Music — 59,230 of 59,230 tracks', 1.0);
         $atEnd = $this->listener->last()[1];
 
         self::assertGreaterThan($atStart, $halfWay, 'half way through one library must move the bar');
@@ -332,7 +332,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter = $this->reporter(ScanGates::scan());
         $reporter->beginPhase(ScanPhases::of('jellyfin'), 4);
         $reporter->advance(0, 4, 'Music');
-        $reporter->note('tracks — 296,260 of 296,260', 1.0);
+        $reporter->note('tracks — 59,230 of 59,230', 1.0);
         $afterFirstPass = $this->listener->last()[1];
 
         $reporter->note('albums — 500 of 22,848', 0.02);
@@ -346,7 +346,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter = $this->reporter(ScanGates::scan());
         $reporter->beginPhase(ScanPhases::of('jellyfin'), 4);
         $reporter->advance(0, 4, 'Music');
-        $reporter->note('Music — 296,260 of 296,260 tracks', 1.0);
+        $reporter->note('Music — 59,230 of 59,230 tracks', 1.0);
         $afterFirstLibrary = $this->listener->last()[1];
 
         $reporter->advance(1, 4, 'Movies');
@@ -361,7 +361,7 @@ final class ScanProgressReporterTest extends TestCase
 
     /**
      * A wave-2 pass with no titles leaves its lane's count alone. On production the recovery
-     * sweep reported 0 of 0 after the Sonarr lane's 10,829 of 10,829, and the row ended the scan
+     * sweep reported 0 of 0 after the Sonarr lane had read all of its series, and the row ended the scan
      * reading 0 / 10,829.
      */
     public function testAWaveTwoPassWithNoTitlesLeavesTheLanesCount(): void
@@ -384,7 +384,7 @@ final class ScanProgressReporterTest extends TestCase
 
     /**
      * Each wave-2 pass counts its own titles under its own name and never adds them to an
-     * earlier pass's. Production's Jellyfin and Emby rows read 24 libraries for the 8 they
+     * earlier pass's. A large library's Jellyfin and Emby rows read 24 libraries for the 8 they
      * hold, three passes' totals added up.
      */
     public function testEachWaveTwoPassCountsItsOwnTitlesUnderItsName(): void
@@ -527,14 +527,14 @@ final class ScanProgressReporterTest extends TestCase
         $reporter = $this->reporter(ScanGates::scan());
         $reporter->beginPhase(ScanPhases::of('jellyfin'));
         $reporter->advance(0, 1, 'Music');
-        $reporter->note('Music: 149,000 of 296,260 tracks');
+        $reporter->note('Music: 30,500 of 59,230 tracks');
         $jellyfin = $this->stage($reporter, 'jellyfin');
 
-        self::assertSame([null, null, 'Music: 149,000 of 296,260 tracks'], [$jellyfin->done, $jellyfin->total, $jellyfin->note]);
+        self::assertSame([null, null, 'Music: 30,500 of 59,230 tracks'], [$jellyfin->done, $jellyfin->total, $jellyfin->note]);
     }
 
     /**
-     * A wave-2 pass that ends its lane takes the parent's progress with it. Production's
+     * A wave-2 pass that ends its lane takes the parent's progress with it. A large library's
      * unlisted-file check reported into the Emby lane for 3 hours after Emby's pass ended.
      */
     public function testProgressAfterAPassEndsItsLaneNeverReachesThatLane(): void
@@ -575,7 +575,7 @@ final class ScanProgressReporterTest extends TestCase
     /**
      * A finished lane that counted in more than one pass counts its first pass, and its note names
      * each pass with its own count in a sentence. The fourth purge's Radarr row read `8 / 8` after
-     * a 50-minute first pass over 35,733 titles, because the owed read pass counted its own 8
+     * a 50-minute first pass over every movie, because the owed read pass counted its own 8
      * titles over the first pass's. The passes are not summed, because an owed pass can read
      * titles the first pass already counted.
      */
@@ -765,7 +765,7 @@ final class ScanProgressReporterTest extends TestCase
         self::assertGreaterThan($waveOneDone, $this->listener->last()[1], 'the held pass moves the bar');
     }
 
-    /** Production's first scan: 133,989 media info files and 4,589 held albums. */
+    /** A large library's first scan: 133,989 media info files and 4,589 held albums. */
     public function testWaveTwoTakesTheShareItsHeldAlbumsTake(): void
     {
         $emby = ScanPhases::of('emby');
@@ -1001,11 +1001,11 @@ final class ScanProgressReporterTest extends TestCase
         $plex = ScanPhases::of('plex');
         $reporter = $this->reporter(ScanGates::scan());
         $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), $plex], ScanPhase::mediaInfo());
-        $reporter->noteLane($plex, 'Music on Plex Music: 149,000 of 296,000 tracks', 0.5, new ProgressCount('Music on Plex Music', 149000, 296000, 'tracks'));
+        $reporter->noteLane($plex, 'Music on Plex Music: 30,500 of 59,200 tracks', 0.5, new ProgressCount('Music on Plex Music', 30500, 59200, 'tracks'));
 
         $row = $this->stage($reporter, 'plex');
-        self::assertSame([null, null, 'Music on Plex Music', '149,000 of 296,000 tracks'], [$row->done, $row->total, $row->note, $row->figure]);
-        self::assertStringContainsString('149,000 of 296,000 tracks', $this->listener->last()[2], 'the line of the run still names the count');
+        self::assertSame([null, null, 'Music on Plex Music', '30,500 of 59,200 tracks'], [$row->done, $row->total, $row->note, $row->figure]);
+        self::assertStringContainsString('30,500 of 59,200 tracks', $this->listener->last()[2], 'the line of the run still names the count');
 
         $reporter->advanceLane($plex, 1, 3, 'Movies on Plex Music');
         $row = $this->stage($reporter, 'plex');

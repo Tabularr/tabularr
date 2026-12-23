@@ -30,7 +30,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * until an ANALYZE reads it, and a database a new user starts has none at all, so the planner
  * then guesses that the service narrows the rows as well as the episode does, and chose the index
  * of the date added: each episode's lookup read every row of its service, and a series episode's
- * detail took 62 s on a library of a million files. {@see MediaServerWinningRow::servicePredicate()}
+ * detail took 62 s on a library of more than 500,000 files. {@see MediaServerWinningRow::servicePredicate()}
  * writes the service as `+p.service`, which no index can serve.
  *
  * A just-migrated schema has no statistics, as a new user's database has, and the planner's choice

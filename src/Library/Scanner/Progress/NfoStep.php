@@ -15,7 +15,7 @@ use Override;
 final class NfoStep extends ScanStep
 {
     /**
-     * Time in microseconds one NFO file takes to read and write. The lab's first read of 382,090
+     * Time in microseconds one NFO file takes to read and write. The lab's first read of a large library's
      * files took 2.7 ms a file over SMB and 0.5 ms on a local disk.
      */
     public const int FILE_COST_MICROSECONDS = 3_000;

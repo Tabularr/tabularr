@@ -489,7 +489,7 @@ final class StyleEvaluatorTest extends TestCase
 
     /**
      * The whole point of a match set. A General-grain `extra` cell is a 512-char preview, and
-     * on the production library 518 of the 607 `"IsTruncated"` keys sit past it. So the text
+     * on a large library 518 of the 607 `"IsTruncated"` keys sit past it. So the text
      * the renderer holds says "no match" for a file that genuinely carries the key. Once the
      * database has decided the rule, membership answers it and the truncated text is never
      * consulted.

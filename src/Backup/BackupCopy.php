@@ -14,7 +14,7 @@ use App\Core\Process\PhpCliCommand;
  * Copies the database for a backup in a child process, so the run can say how far the copy is.
  *
  * `VACUUM INTO` is one statement that returns only when the copy is whole, three to five minutes
- * on a library of a million files, and PHP's SQLite has no progress callback. The child runs the
+ * on a library of more than 500,000 files, and PHP's SQLite has no progress callback. The child runs the
  * statement, and the parent reads the size of the copy in the working folder against the
  * database's size twice a second and hands both to the caller. The child reads the database
  * through its own connection, which sees what the parent's connection committed, the backup's

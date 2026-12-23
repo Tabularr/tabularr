@@ -235,7 +235,7 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
 
     /**
      * SPEED-HUNT 2: a Flat view with a filter sorted every file it shows for each block, 1.2 to 2.4 s
-     * a block for the series of a library of a million files, so the second block of the page reads
+     * a block for the series of a library of more than 500,000 files, so the second block of the page reads
      * the files of the kept order by position and reads `media_files` only for the files it shows.
      */
     public function testASecondBlockOfTheMediaTableReadsTheKeptOrderAndOnlyTheFilesItShows(): void
@@ -276,7 +276,7 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
 
     /**
      * TABLE-SPEED-4 2: building the order costs more than reading the first block, 0.71 s against
-     * 0.55 s for the series of a library of a million files, so the first block is read as before
+     * 0.55 s for the series of a library of more than 500,000 files, so the first block is read as before
      * and builds no order, and the order is built once its answer is sent, which the request leaves
      * in the state's after-answer work. The next block then reads the order the work built.
      */

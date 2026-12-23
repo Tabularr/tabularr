@@ -18,7 +18,7 @@ use App\Core\Models\Result;
  *
  * Each JSON id becomes a row naming the `servarr_custom_formats` row of the file's connection,
  * with its list position, so a one-format filter seeks an index instead of reading all
- * 630,000 file rows of the reference library. An id with no `servarr_custom_formats` row
+ * file rows of a large library. An id with no `servarr_custom_formats` row
  * cannot be named, so it is dropped and counted in the log. The next media manager sync
  * writes the format before the file, so it returns then. A row whose file or connection is
  * gone is dropped too, as V92 does.

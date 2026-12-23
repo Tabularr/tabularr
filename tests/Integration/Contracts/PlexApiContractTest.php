@@ -369,7 +369,7 @@ final class PlexApiContractTest extends TestCase
      *
      * The Rotten Tomatoes branch is not exercised by this recording, deliberately.
      * The recorded items carry `imdb` and `themoviedb` entries and no `rottentomatoes`
-     * one, because the production server does not return them for these titles, and a
+     * one, because a production server does not return them for these titles, and a
      * mutation round confirms the ×10 conversion survives untested as a result. Writing a
      * synthetic RT rating to close that would replace the one thing this file is for (a
      * payload a real server sent) with an assumption about a payload shape nobody has

@@ -194,7 +194,7 @@ final class MediaRowPresenterTest extends TestCase
     }
 
     /**
-     * The bug this locks: the cell holds a 512-char PREVIEW, and on the production library
+     * The bug this locks: the cell holds a 512-char PREVIEW, and on a large library
      * 518 of the 607 `"IsTruncated"` keys sit past it. The decoration must come from the
      * match set the enricher recorded. Keyed on the row's id. Not from the visible text,
      * which here deliberately contains no trace of the needle.
@@ -341,8 +341,8 @@ final class MediaRowPresenterTest extends TestCase
     }
 
     /**
-     * A General row is one document per file, so a ' | ' inside the JSON (397 rows on the
-     * production library carry one) must not be drawn as a multi-track divider.
+     * A General row is one document per file, so a ' | ' inside the JSON (397 rows on a
+     * large library carry one) must not be drawn as a multi-track divider.
      */
     public function testAJsonCellContainingThePipeGlueIsNotSplitIntoTrackParts(): void
     {

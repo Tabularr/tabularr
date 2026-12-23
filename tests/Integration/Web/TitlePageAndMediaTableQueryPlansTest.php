@@ -35,7 +35,7 @@ use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
 /**
  * The statements the title page and the Media table run read only the rows they need, with the
  * planner statistics of a large library, so a reader that starts walking a table of hundreds of
- * thousands of rows fails here rather than in the live server's slow request lines.
+ * thousands of rows fails here rather than in a live server's slow request lines.
  *
  * Each case runs the reader the page runs, on the schema a fresh install builds with one series of
  * three files matched on TMDB, plans every statement it ran with {@see LiveLibraryStatistics}, and
@@ -153,7 +153,7 @@ final class TitlePageAndMediaTableQueryPlansTest extends TestCase
     /**
      * SPEED-HUNT 4: a search of the Media table finds its files through the index of the file names
      * and the titles' own indexes, where the count and the page tested every file's name: the count
-     * of `batman` took 8 ms that way against 450 ms on a library of 1,072,115 files.
+     * of `batman` took 8 ms that way against 450 ms on a library of more than 500,000 files.
      */
     public function testASearchFindsItsFilesThroughTheIndexOfTheFileNames(): void
     {
@@ -162,7 +162,7 @@ final class TitlePageAndMediaTableQueryPlansTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->mediaTable()->countRows($state)->isSuccess());
 
         self::assertStringContainsString('fts5_search_file_names VIRTUAL TABLE INDEX', implode("\n", $plans));
-        // A part of a title's name is found by reading each title's name, 69,512 rows on the large
+        // A part of a title's name is found by reading each title's name, every one on the large
         // library, because no index finds a part of a word, and the files are never read whole.
         self::assertSame([], $this->readingWholeLargeTables($plans, true, ['media_titles']));
     }

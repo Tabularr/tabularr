@@ -1038,7 +1038,7 @@ such as a development data root, is skipped too, because its `server.port` holds
 
 #### What an idle release gives back
 
-Measured on a Debian 13 guest with 167,267 files and 8 cores, with the packaged build, as the web
+Measured on a Debian 13 guest with 8 cores, with the packaged build, as the web
 server's PSS in MB: after a start, after six tabs had loaded the Media Table, the detail panel, and
 the path bar's subfolder check for 60 seconds, and once the idle release had run and the workers
 were back. The last column is a second like load followed by FrankenPHP's own reboot of every
@@ -1135,7 +1135,7 @@ of work the runner dispatched itself, a Library Scan of every library every four
 burst of 300 new files under a watched folder with each scan, and Get Recent Changes from
 Managers and Servers against servers that answered, grew its anonymous memory from 99.5 MB to
 105.3 MB, most of it the cache its first passes filled, and on Windows 30 minutes of tasks grew
-its private memory by nothing. The live server's runner read 105.8 and 106.4 MB of PSS an hour
+its private memory by nothing. A live server's runner read 105.8 and 106.4 MB of PSS an hour
 apart. The margin of 24 MB is therefore far more than the runner's own work leaves, so a restart
 comes only when something grew the runner well beyond its work, such as a leak, and gives that
 back. A production runner once read about 60 MB of anonymous memory above a fresh one, but that

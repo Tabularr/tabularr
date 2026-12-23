@@ -39,7 +39,7 @@ class LibraryFileCount implements SharedCountSource
     /**
      * Every live file, work folders included, which the Scanning settings page shows on every load.
      * Counting read the whole index of the live files, 11 ms warm and about a second once its pages
-     * had left memory on a library of a million files.
+     * had left memory on a library of more than 500,000 files.
      *
      * @return Result<int>
      */

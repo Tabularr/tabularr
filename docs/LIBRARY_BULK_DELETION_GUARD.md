@@ -33,7 +33,7 @@ soft-deletes library rows.
 
 ## The failure it prevents
 
-Measured on a Debian 13 guest, with a `.deb` from master and a byte copy of the production
+Measured on a Debian 13 guest, with a `.deb` from master and a byte copy of a large
 library holding about 138,000 `media_files` rows, 136,000 of them live. The counts here are rounded. A fresh install ships a
 `config.json` whose `libraries` array is `[]`. Starting the service over that database with no
 guard:
@@ -97,8 +97,8 @@ before writing, records what it would have done, and says so. Exceeding is stric
 so the setting reads as up to this much being fine.
 
 The default is 50 because removing one whole library is a routine, legitimate edit that must
-not need confirming, and on the reference library the largest single library is 63,400 of
-136,000 live files, which is about 46%. The failure this guards against does not sit near that
+not need confirming, and the largest single library can hold almost half of the live
+files. The failure this guards against does not sit near that
 line, because it takes 99.85%. The distance between 46 and 99.85 is what makes a fixed
 fraction work, and it is deliberately not tuned finer than that.
 
@@ -264,7 +264,7 @@ share of their own library. What the threshold decides is whether they are told 
 the dialog leads with "N of M indexed files (X%) will be removed", in the danger color with
 the threshold named when the share exceeds it. The count and the live total are fired by the
 click rather than by the page load. The count reads only the byte ranges between library
-paths, at 20 ms on a 710,000-row library, where the walk it replaced took 6.5 s.
+paths, at 20 ms on a large library, where the walk it replaced took 6.5 s.
 
 `orphaned` counts soft-deleted rows too, because that is what the purge removes, while
 `live_total` is the live library. The share therefore errs high, which is the direction a

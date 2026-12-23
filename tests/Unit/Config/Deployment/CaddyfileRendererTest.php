@@ -355,7 +355,7 @@ final class CaddyfileRendererTest extends TestCase
     /**
  * The worker block declares the mode marker itself rather than relying on FrankenPHP to
  * set one. FrankenPHP's own `FRANKENPHP_WORKER` is present on 1.12.6 and absent on the
- * build this repo is deployed against, and a detector that trusted it took the production
+ * build this repo is deployed against, and a detector that trusted it took a production
  * server offline. This is only the *hint*. {@see \App\Core\Diagnostics\FrankenPhpRuntime}
  * discovers the mode by entering the loop. But it is what lets the scheduler and watcher
  * start at boot rather than on first traffic.

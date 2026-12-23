@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS moved_title_pairs (
 CREATE INDEX IF NOT EXISTS idx_moved_title_pairs_new_title ON moved_title_pairs(new_media_title_id);
 SQL;
 
-    /** The old and new title of every pair the library holds, before the name check. About 1 s on production's copy of 2026-11-22. */
+    /** The old and new title of every pair the library holds, before the name check. About 1 s on a large library's copy of 2026-11-22. */
     private const string CANDIDATES_SQL = "WITH emptied AS MATERIALIZED (
             SELECT t.id FROM media_titles t
              WHERE NOT EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id

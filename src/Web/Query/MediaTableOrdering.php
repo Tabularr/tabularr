@@ -34,7 +34,7 @@ final class MediaTableOrdering
         // column, and idx_media_files_sort_group_* key it BINARY. A NOCASE term no longer
         // matches the leading key of those indexes, so SQLite falls back to a full temp
         // B-tree sort over the whole table rather than streaming off the index, which
-        // measured about 200 ms against about 0.05 ms on a 386K-row library. buildWhere()'s
+        // measured about 200 ms against about 0.05 ms on a large library. buildWhere()'s
         // directChildrenOnly condition and buildFolderSliceQuery()'s group filter
         // carry the same note.
         //
@@ -207,7 +207,7 @@ final class MediaTableOrdering
      * The partial sort indexes are defined as (col ASC, id DESC). A forward scan satisfies
      * ORDER BY col ASC, id DESC, and a backward scan yields col DESC with id ASC, so the id
      * tiebreak runs against the direction to allow early LIMIT termination. Without it,
-     * SQLite loads every row in the dominant extension group, such as all 80K .mkv files,
+     * SQLite loads every row in the dominant extension group, such as all .mkv files,
      * into a temp B-tree to re-sort by id DESC, which caused 3 to 5 second DESC loads.
      *
      * A multi-track sort has no index to match, and many files in a folder share one track

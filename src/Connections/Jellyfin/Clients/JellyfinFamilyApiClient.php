@@ -434,7 +434,7 @@ class JellyfinFamilyApiClient
      * GET /Items?ParentId=…&Recursive=true&IncludeItemTypes=…&StartIndex=…&Limit=…, which is
      * one page of a library walk plus the library's total for that grain.
      *
-     * `$itemTypes` is required. Measured: the same probe against the 296k-item music library
+     * `$itemTypes` is required. Measured: the same probe against a large music library
      * answers in 1.0 s with `IncludeItemTypes=Audio` and does not return within 40 s without
      * it, because an unfiltered `Recursive=true` walks folder and artist nodes too. An empty
      * `$itemTypes` is therefore rejected as an invalid argument rather than sent as a slow,
@@ -463,7 +463,7 @@ class JellyfinFamilyApiClient
      *
      * `$albumArtistIds` prunes a music listing server-side to the albums those artists are
      * credited on, and is the other lever with a real effect here. Measured exact on
-     * 2026-08-12 against the completed full walk's own output: the reference library's seven
+     * 2026-08-12 against the completed full walk's own output: a large library's seven
      * scoped artist folders returned 3,308 files across 261 album folders, 0 missing and 0
      * extra on both servers, in 3.9 s on Jellyfin and 4.4 s on Emby against walks of 31 and
      * 56 minutes.
@@ -473,7 +473,7 @@ class JellyfinFamilyApiClient
      * scope, adding 169 files on Jellyfin and 316 on Emby in the same measurement, where
      * album-artist credit is what a folder-per-artist library means. And the list is
      * comma-separated rather than pipe-separated, because Jellyfin ignores a pipe-separated
-     * list and answers with the entire library: 296,000 items, `TotalRecordCount` unchanged,
+     * list and answers with the entire library, `TotalRecordCount` unchanged,
      * HTTP 200. That failure is invisible at the call site, which is why the joining lives
      * here and callers pass a list.
      *
@@ -664,7 +664,7 @@ class JellyfinFamilyApiClient
      *
      * `Limit=0` returns `{"Items":[],"TotalRecordCount":N}`, which is the count without
      * paying for a single item. Measured warm at 0.48 to 0.80 s for Jellyfin Audio across
-     * 296,000 items, 0.33 s for Jellyfin MusicAlbum and 0.73 s for Emby Audio. That makes
+     * a large music library, 0.33 s for Jellyfin MusicAlbum and 0.73 s for Emby Audio. That makes
      * deletion detection affordable without a walk: the caller compares this total against
      * the stored total plus the additions the filtered walk returned, and any shortfall
      * means something disappeared, which forces a full walk and sweep.
@@ -959,10 +959,10 @@ class JellyfinFamilyApiClient
      * filters on.
      *
      * It returns all of them rather than the first. Emby mints an artist entity per credited
-     * string and had two named "Sharon Cuneta" on the production server, and the album
+     * string and had two named "Sharon Cuneta" on a production server, and the album
      * folder under that name was linked to the second, so taking the first exact hit dropped
      * 20 tracks from an otherwise perfect scoped fetch. Duplicate name entities are normal
-     * there, at 56,000 artists against Jellyfin's 3,700, so a list is the shape that matches
+     * there, with fifteen times the artists of Jellyfin's, so a list is the shape that matches
      * the data.
      *
      * There are two lookups, because neither alone is correct. Measured on both servers on

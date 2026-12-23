@@ -13,7 +13,7 @@ use App\Core\Platform\HostPlatform;
  * It keys each folder and the folders above it once when it is built, and a question keys the path
  * once and looks up the path and each folder above it, so asking about many paths costs a few lookups
  * for each path however many folders the set holds. Comparing every path with every folder and keying
- * both each time made a lab scan's check of 570,523 changed files against one media server's folders
+ * both each time made a lab scan's check of hundreds of thousands of changed files against one media server's folders
  * take 237 s.
  */
 final readonly class FolderRoots

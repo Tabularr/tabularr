@@ -522,14 +522,14 @@ values, as a worker's own set does.
 - The first cases of `nameSql()`, whose rules [Sort order](#sort-order) gives, look at a name's
   first letters alone, which keeps the sort as fast as one by the whole name.
 - The match that counts each title's live files reads `idx_media_files_item_live`, which holds the
-  media item of each live file and the column that makes it live, about 13 MB on a library of a
-  million files. Without it SQLite read every row of `media_files`, 320 MB, and the first visit after
+  media item of each live file and the column that makes it live, about 13 MB on a library of more
+  than 500,000 files. Without it SQLite read every row of `media_files`, 320 MB, and the first visit after
   an idle spell took 9 seconds where it takes 1. `PostersSetPlansOnLiveStatisticsTest` holds the
   plan of every statement of the build on the statistics of such a library.
 - A set built again after a file changed reads its matches from the view `KeptFolderViews` keeps of
   its filter, each title a folder of its files, which is first brought up to date from the files
   the journal of changed files names, so only the order and the store run again, about 0.1 to
-  0.15 s on a library of a million files where a full match takes 0.35 to 0.57 s with the database
+  0.15 s on a library of more than 500,000 files where a full match takes 0.35 to 0.57 s with the database
   in memory and 1.1 to 1.2 s with the disk cache dropped. The view is kept as a Folder view is,
   built as a task run starts when a page read it in the last day, or while a run runs, so a view
   no run built is matched as before. A view with a search, a folder, or a rule on a title's own
@@ -537,7 +537,7 @@ values, as a worker's own set does.
   keep. `TitleCardRepositoryTest` holds that a kept set lists what a full match lists after each
   kind of write a scan makes.
 
-On a library of 70,000 titles and a million files, two workers on a Debian guest, the first visit
+On a library of more than 500,000 files, two workers on a Debian guest, the first visit
 after a restart with the disk cache dropped takes about 1.8 s when the set is built and 0.8 to 1.2 s
 when it is stored, and the grid's first block on the other worker 0.2 to 0.3 s. With the database in
 memory the page takes about 0.27 s and a block on the other worker 0.06 s.

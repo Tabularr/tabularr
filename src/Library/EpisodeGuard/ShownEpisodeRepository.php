@@ -279,7 +279,7 @@ class ShownEpisodeRepository
      * whose tables have no statistics. One series' files are read from its episodes. Every other
      * count reads the index of the files a media server shows wrong, which holds only those, and
      * SQLite without statistics would read every file of each media server instead: 1.3 to 1.5 s
-     * against 0.1 ms on a library of 1.6 million media server files.
+     * against 0.1 ms on a large library.
      *
      * @return Result<array<string, int>> Keyed by kind.
      */
@@ -624,7 +624,7 @@ class ShownEpisodeRepository
     public function seriesOn(int $connectionId): Result
     {
         $rows = $this->runner->fetchColumnList(
-            'SELECT /* bulk-read-allow: one int per series of one server, about 11,000 on the reference library */ mt.id FROM media_titles mt WHERE mt.kind = :kind
+            'SELECT /* bulk-read-allow: one int per series of one server, tens of thousands at most */ mt.id FROM media_titles mt WHERE mt.kind = :kind
                 AND EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id AND s.connection_id = :connection_id WHERE me.media_title_id = mt.id)
               ORDER BY mt.id',
             [':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
@@ -666,7 +666,7 @@ class ShownEpisodeRepository
      *
      * The episodes are the servers' own counts of each series' episodes, `leaf_count`, which a
      * sync keeps, because counting the rows of `mediaserver_entries` that belong to a series takes
-     * about 1.3 s over the 1.7 million rows of the reference library, which also holds the tracks
+     * about 1.3 s over the media server rows of a large library, which also holds the tracks
      * of albums, and the sum of `leaf_count` takes about 165 ms and differs from it by less than
      * one in a thousand. {@see \App\Web\Services\WrongEpisodeReview::servers()} keeps the answer
      * until the database changes.
@@ -678,7 +678,7 @@ class ShownEpisodeRepository
     {
         /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $shown = $this->runner->fetchAll(
-            /* plan-audit-allow: one pass over the series rows of mediaserver_titles, about 25,000 on the reference library, for the overview of Metadata Matches, which keeps the answer until the database changes */
+            /* plan-audit-allow: one pass over the series rows of mediaserver_titles, tens of thousands on a large library, for the overview of Metadata Matches, which keeps the answer until the database changes */
             'SELECT c.id, c.name, SUM(x.leaf_count) AS shown FROM mediaserver_titles x JOIN connections c ON c.id = x.connection_id AND ' . self::judged() . '
               WHERE x.library_type = :series GROUP BY c.id, c.name ORDER BY c.name COLLATE NOCASE, c.id LIMIT 100',
             [':series' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],

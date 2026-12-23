@@ -39,7 +39,7 @@ final class MemoryReclaimer
         $before = $this->processMemoryReader->readSelf();
 
         // The order is measured. SQLite's release hands pages to the C allocator, and
-        // glibc keeps them inside fragmented worker arenas, so on the production box every
+        // glibc keeps them inside fragmented worker arenas, so on a production server every
         // release reported 0 B until malloc_trim ran. Everything frees into the allocator
         // first, SQLite and then PHP's cycle collector, and only then does the allocator
         // give the accumulated free space back to the operating system, so one trim covers

@@ -100,7 +100,7 @@ use Tests\Support\Contracts\RecordingHttpClient;
 
 // Recording stages every product before writing any of it, so the whole run - six
 // products, a capped catalog prefix each for the *arr trio, and production-sized listing
-// pages - is resident at once. That is a few hundred megabytes on the reference library and
+// pages - is resident at once. That is a few hundred megabytes on a large library and
 // well past the CLI default. This is an operator tool run by hand, not a worker.
 ini_set('memory_limit', '2G');
 
@@ -392,7 +392,7 @@ function record_servarr(
 
     // The bulk catalog is recorded directly rather than through ServarrBulkClient, and the
     // byte cap is why: `GET /movie` is 165.9 MB on a production Radarr and this needs three
-    // records. The URL is still production's own, composed from the same context object
+    // records. The URL is still a large library's own, composed from the same context object
     // the client composes it from, so the replayed client's request still has to match it.
     $recorder->direct(
         'bulk-catalog',

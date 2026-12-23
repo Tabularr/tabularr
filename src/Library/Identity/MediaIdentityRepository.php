@@ -476,7 +476,7 @@ class MediaIdentityRepository
     /**
      * The paths of the titles of `$kind` whose folder carries one of these names and that hold a
      * media manager row, leaving out a title merged into another. It reads every title of the
-     * kind once, about 70 ms on production's copy of 2026-11-19, so a caller asks once for all
+     * kind once, about 70 ms on a large library's copy of 2026-11-19, so a caller asks once for all
      * its names.
      *
      * @param list<string> $folderNames
