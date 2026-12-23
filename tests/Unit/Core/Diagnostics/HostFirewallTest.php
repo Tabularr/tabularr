@@ -450,6 +450,17 @@ final class HostFirewallTest extends TestCase
         self::assertSame([], $this->gaps($this->firewalld($public . "\n" . $trusted)));
     }
 
+    /** A VPN's interface in a zone that allows the port lets its computers in, and a container bridge lets in none. */
+    public function testFirewalldNamesTheNetworkItClosesWhileAVpnGetsIn(): void
+    {
+        $vpn = $this->gaps($this->firewalld(self::PUBLIC_ZONE . "\n" . str_replace('interfaces: ', 'interfaces: wg0', self::TRUSTED_ZONE)));
+        $containers = $this->gaps($this->firewalld(self::PUBLIC_ZONE . "\n" . str_replace('interfaces: ', 'interfaces: docker0', self::TRUSTED_ZONE)));
+
+        self::assertSame(['192.168.1.0/24'], $vpn[0]->networks);
+        self::assertSame("firewalld's public zone does not allow port 7676", $vpn[0]->reason);
+        self::assertSame([], $containers[0]->networks);
+    }
+
     public function testEachClosedZoneGetsItsCommands(): void
     {
         $home = str_replace('  interfaces:', '  interfaces: eth1', self::HOME_ZONE);
@@ -628,6 +639,56 @@ final class HostFirewallTest extends TestCase
             self::assertSame(sprintf('the ufw rule "%s" turns them away from port 7676', $named), $gaps[0]->reason);
             self::assertSame([], $gaps[0]->commands);
         }
+    }
+
+    /** @return array<string, array{string, string, list<string>}> the ufw rules, what iptables adds, and the networks the note names */
+    public static function whoIsTurnedAwayProvider(): array
+    {
+        $rule = self::ufwRule(...);
+        $denied = $rule('7676/tcp', 'DENY IN', '192.168.1.0/24');
+
+        return [
+            'nobody else gets in either' => [$denied, '', []],
+            'every other computer gets in' => [$denied . "\n" . $rule('7676/tcp', 'ALLOW IN'), '', ['192.168.1.0/24']],
+            'a VPN gets in on its interface' => [$denied . "\n" . $rule('Anywhere on wg0', 'ALLOW IN'), '', ['192.168.1.0/24']],
+            'a VPN gets in ahead of ufw' => [$denied, "-A INPUT -i tailscale0 -j ACCEPT\n", ['192.168.1.0/24']],
+            'another network gets in' => [$denied . "\n" . $rule('7676/tcp', 'ALLOW IN', '10.8.0.0/24'), '', ['192.168.1.0/24']],
+            'an allow the deny comes before' => [$denied . "\n" . $rule('7676/tcp', 'ALLOW IN', '192.168.1.77'), '', []],
+            'containers of this host get in' => [$denied . "\n" . $rule('Anywhere on docker0', 'ALLOW IN'), "-A INPUT -i docker0 -j ACCEPT\n", []],
+            'a wider network is denied' => [$rule('7676/tcp', 'DENY IN', '192.168.0.0/16') . "\n" . $rule('7676/tcp', 'ALLOW IN'), '', ['192.168.0.0/16']],
+            'every computer on this interface is denied' => [$rule('7676/tcp on eth0', 'DENY IN') . "\n" . $rule('Anywhere on wg0', 'ALLOW IN'), '', ['192.168.1.0/24']],
+            'every computer is denied first' => [$rule('7676/tcp', 'DENY IN') . "\n" . $rule('Anywhere on wg0', 'ALLOW IN'), '', []],
+        ];
+    }
+
+    /**
+     * A server's own network can be denied while a VPN's computer opens Tabularr, so the note names
+     * the networks that are turned away unless the rules turn every computer away.
+     *
+     * @param list<string> $networks
+     */
+    #[DataProvider('whoIsTurnedAwayProvider')]
+    public function testUfwNamesTheNetworksItTurnsAwayWhileOthersGetIn(string $rules, string $iptables, array $networks): void
+    {
+        $answers = $this->ufwAnswers($rules);
+        $answers['iptables -w 2 -S'] .= $iptables;
+
+        $gaps = $this->firewall($this->reader($answers))->gapsFor(7676, self::on('eth0'));
+
+        self::assertCount(1, $gaps);
+        self::assertSame($networks, $gaps[0]->networks);
+        self::assertSame([], $gaps[0]->commands);
+    }
+
+    /** ufw's default closes the printed address, while a rule lets a VPN's computers in elsewhere. */
+    public function testUfwsDefaultNamesTheNetworkItClosesWhileAVpnGetsIn(): void
+    {
+        $gaps = $this->gaps($this->ufwAnswers(self::ufwRule('Anywhere on wg0', 'ALLOW IN')), ['eth0']);
+
+        self::assertCount(1, $gaps);
+        self::assertSame(['192.168.1.0/24'], $gaps[0]->networks);
+        self::assertSame('ufw does not let them in on port 7676', $gaps[0]->reason);
+        self::assertSame(['sudo ufw allow 7676/tcp'], $gaps[0]->commands);
     }
 
     /** The prefix decides: a /28 deny holds an address known only by itself, and not its /24. */

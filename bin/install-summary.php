@@ -113,7 +113,7 @@ const INSTALL_SUMMARY_LABEL_WIDTH = 15;
 const INSTALL_SUMMARY_WAITING = 'Tabularr Server is waiting, and starts by itself once the port is free.';
 
 /** What a package's script can say about the service with `--state`. */
-const INSTALL_SUMMARY_STATES = ['running', 'failed', 'turned-off', 'stopped', 'not-allowed', 'not-restarted', 'no-systemd', 'not-set-up', 'new'];
+const INSTALL_SUMMARY_STATES = ['running', 'failed', 'turned-off', 'stopped', 'not-allowed', 'not-restarted', 'restart-failed', 'no-systemd', 'not-set-up', 'new'];
 
 /**
  * Read one `--name=value` (or `--name value`) option out of argv.
@@ -467,8 +467,10 @@ if ($answering) {
     $lines[] = '';
     $lines[] = install_summary_row('Start it', "sudo systemctl start {$service}");
     $lines[] = install_summary_row('It opens at', $address);
-} elseif ($state === 'not-restarted') {
-    array_push($lines, ...install_summary_sentence($installed . ', but the server still runs the version that was installed before it, because /usr/sbin/policy-rc.d on this computer allows no service to restart now.'));
+} elseif ($state === 'not-restarted' || $state === 'restart-failed') {
+    array_push($lines, ...install_summary_sentence($installed . ', but the server still runs the version that was installed before it, because '
+        . ($state === 'not-restarted' ? '/usr/sbin/policy-rc.d on this computer allows no service to restart now.' : 'its service did not restart.')
+        . ' The tasks it starts fail until it restarts.'));
     $lines[] = '';
     $lines[] = install_summary_row('Restart it', "sudo systemctl restart {$service}");
     $lines[] = install_summary_row('It opens at', $address);

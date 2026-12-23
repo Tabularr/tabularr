@@ -289,6 +289,13 @@ foreign_root_in() {
 # moves. `-ef` compares device and inode, so the check starts no process.
 PROGRAM_DIR="$(canonical_dir "$APP_ROOT")"
 ORIGINAL_ARGS=("$@")
+# The app reads both, so that the old server starts no run between the moment the link moves and
+# the moment this script stops it. See App\Core\Process\ProgramReplacement. A script that
+# hand_over started inherits the old version's values, so they are always set again or taken away.
+unset TABULARR_PROGRAM_LINK TABULARR_PROGRAM_FOLDER
+if [ "$APP_ROOT" != "$PROGRAM_DIR" ]; then
+    export TABULARR_PROGRAM_LINK="$APP_ROOT" TABULARR_PROGRAM_FOLDER="$PROGRAM_DIR"
+fi
 
 program_moved() {
     [ "$APP_ROOT" != "$PROGRAM_DIR" ] && ! [ "$APP_ROOT" -ef "$PROGRAM_DIR" ]
