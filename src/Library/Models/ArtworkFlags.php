@@ -25,7 +25,7 @@ final class ArtworkFlags
      * A Servarr `images` array describes what the metadata provider offers rather than what
      * is in the instance's own MediaCover cache, and Sonarr, Radarr and Lidarr each need a
      * poster for their own UI and keep one on disk regardless. Audited against the live
-     * instances over 65k satellite rows, 144 checks across every bucket that itemized a
+     * instances over the satellite rows of a large library, 144 checks across every bucket that itemized a
      * poster found no wrong claim of absence, and every wrong claim of absence came from a
      * bucket with no poster entry, for which Sonarr and Radarr served a poster anyway.
      *

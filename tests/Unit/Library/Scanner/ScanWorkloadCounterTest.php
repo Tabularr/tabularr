@@ -174,7 +174,7 @@ final class ScanWorkloadCounterTest extends TestCase
      * The unlisted-file check asks each media server of the plan about every file it is owed for
      * a library an earlier scan left unsettled, so those files price the check, at 27 µs each, and
      * a server the plan leaves out is not asked. SPEED-HUNT-FOLLOWUPS' check took 15.3 s for the
-     * 570,989 files Emby was owed, where the bar priced the step by the changed files alone.
+     * files Emby was owed, where the bar priced the step by the changed files alone.
      */
     public function testTheUnlistedCheckIsPricedForTheFilesEachMediaServerIsOwed(): void
     {
@@ -268,7 +268,7 @@ final class ScanWorkloadCounterTest extends TestCase
 
     /**
      * A media manager's owed reads are priced at its type's cost per title, and Lidarr's are the
-     * dearest. Production's repeat scan of 2026-11-20 read 14 owed albums in 22.3 s, most of it
+     * dearest. A large library's repeat scan of 2026-11-20 read 14 owed albums in 22.3 s, most of it
      * the artist list, which an owed read of an album whose artist Tabularr stored no longer
      * reads, so the price is the 14 such albums the lab read in 1.62 and 2.26 s on 2026-11-29.
      */

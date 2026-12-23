@@ -352,7 +352,7 @@ final class NfoBlockReaderTest extends TestCase
     }
 
     /**
-     * The original titles of two films as Radarr wrote them on the live server. A joiner after a virama
+     * The original titles of two films as Radarr wrote them on a live server. A joiner after a virama
      * at the end of a word draws the Malayalam chillu and the visible Telugu virama, so it stays.
      */
     public function testAnIndicTitleKeepsTheJoinerAfterAViramaAtTheEndOfAWord(): void

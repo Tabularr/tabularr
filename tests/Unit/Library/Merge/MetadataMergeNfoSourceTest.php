@@ -430,7 +430,7 @@ final class MetadataMergeNfoSourceTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * Radarr sends a rating of 0 for a film nobody rated on IMDb or TMDB, and on the live server 0 stood in
+     * Radarr sends a rating of 0 for a film nobody rated on IMDb or TMDB, and on a live server 0 stood in
      * the place of the NFO file's 7.0. Neither site rates below 1, so their 0 is none and the next source
      * fills it. A Rotten Tomatoes score of 0 percent is a score, so it stays.
      */

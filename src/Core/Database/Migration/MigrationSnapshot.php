@@ -82,7 +82,7 @@ final readonly class MigrationSnapshot
      *
      * It is measured in steps, the backup and the schema versions, rather than in elapsed time,
      * because that is the only quantity known in advance. Steps differ widely in cost, with an
-     * index build against a 700k-row table next to a one-line ALTER, so this bar advances
+     * index build against the largest table next to a one-line ALTER, so this bar advances
      * unevenly. A bar that lies smoothly would be worse than one that jumps.
      */
     public function progressPercent(): int

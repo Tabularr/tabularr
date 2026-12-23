@@ -63,7 +63,7 @@ final class TaskResultPresenter
 
     /**
      * One-line, profile-aware result summary for a job row. Active jobs render
-     * progress ("42,000 of 366,000 processed"); finished jobs render the terminal
+     * progress ("8,400 of 73,200 processed"); finished jobs render the terminal
      * sentence for their profile.
      */
     public function summaryForJob(TaskJob $job, TaskResultProfile $profile, ?TaskResultWording $wording = null, int $staged = 0, ?BlockedFileCounts $blocked = null): string

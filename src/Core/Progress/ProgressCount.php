@@ -7,8 +7,8 @@ namespace App\Core\Progress;
 use App\Core\Utils\CountFormatter;
 
 /**
- * How far a walk inside one unit of a phase has got, with the noun it counts, such as 149,000
- * of 296,000 tracks of a music library that a media server walks.
+ * How far a walk inside one unit of a phase has got, with the noun it counts, such as 30,500
+ * of 59,200 tracks of a music library that a media server walks.
  *
  * A media server phase counts libraries, which is the right unit for the bar and a useless one
  * to read, so its walk sends this count beside its note. A listener with a count cell, the scan's
@@ -32,7 +32,7 @@ final readonly class ProgressCount
     ) {}
 
     /**
-     * The count as the count cell shows it, `149,000 of 296,000 tracks`, or `500 tracks` with no
+     * The count as the count cell shows it, `30,500 of 59,200 tracks`, or `500 tracks` with no
      * total. The units read are held to the total, because a walk counts by whole pages and its
      * last page passes the total.
      */

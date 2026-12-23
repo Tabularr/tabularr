@@ -261,11 +261,11 @@ A file's own task history, on its page, stays one entry per file.
 `App\Web\Presenters\TaskResultPresenter` is the single authority for the sentence the
 dashboard, the monitor, the activity cards, and the history show. It never renders an
 unlabeled `X/Y` ratio. A file counts in one clause, so "processed" counts the files the task looked
-at and left alone. The whole of a part, as in "9 of 366,000", is every file the task attempted.
+at and left alone. The whole of a part, as in "9 of 73,200", is every file the task attempted.
 
 | Case | Renders |
 |---|---|
-| Mutation, partial | `9 of 366,000 files modified` |
+| Mutation, partial | `9 of 73,200 files modified` |
 | Mutation, all modified | `3 files modified` |
 | Mutation, none modified | `10 files processed` |
 | Dry run | `27 of 500 files would be modified` |
@@ -285,7 +285,7 @@ at and left alone. The whole of a part, as in "9 of 366,000", is every file the 
 | System task with nothing to count | `No changes needed` |
 | System task that counts nothing, or ran before system tasks counted | `Completed`, `Completed with errors`, or `Failed`, with no duration |
 | Canceled, or failed with nothing counted | `Canceled`, `Failed` |
-| Active | `42,000 of 366,000 processed`, or for a system task that knows its whole, `3 of 12 checked` |
+| Active | `8,400 of 73,200 processed`, or for a system task that knows its whole, `3 of 12 checked` |
 
 Three rules govern every string. The sentence uses the reader's words rather than the
 engine's. It is the shortest complete sentence, so a part that equals its whole collapses.

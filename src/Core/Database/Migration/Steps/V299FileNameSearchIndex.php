@@ -17,12 +17,12 @@ use App\Core\Models\Result;
  * search finds the files whose name holds a word without reading every file.
  *
  * The search tested `filename LIKE '%word%'` on each file, which read all of `media_files`: a search
- * for `batman` took 0.7 s to its first rows warm and 7.2 s on a first load on a library of 1,072,115
- * files. {@see \App\Core\Database\Schema\GeneralSearchIndexSchema::fileNameDdl()} says what the index
+ * for `batman` took 0.7 s to its first rows warm and 7.2 s on a first load on a library of more
+ * than 500,000 files. {@see \App\Core\Database\Schema\GeneralSearchIndexSchema::fileNameDdl()} says what the index
  * holds and why.
  *
- * The step makes the index, fills it from every row of `media_files`, which took 18 s for 1,076,730
- * files, and adds the triggers that keep it, in one transaction, so a failure changes nothing and a
+ * The step makes the index, fills it from every row of `media_files`, which took 18 s for more
+ * than 500,000 files, and adds the triggers that keep it, in one transaction, so a failure changes nothing and a
  * file written meanwhile waits for the step rather than being left out. A second run finds the index
  * and its triggers and makes and fills nothing again.
  */

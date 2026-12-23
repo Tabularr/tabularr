@@ -347,7 +347,7 @@ final class TitleRelationFilterConditions
      * outward.
      *
      * A read the caller caps reads the people before the track credits. SQLite reads every
-     * credit instead, 180 ms against 45 ms for a whole name on 491,000 people, and a part most
+     * credit instead, 180 ms against 45 ms for a whole name on the people of a large library, and a part most
      * names hold reaches the cap in the title credits.
      *
      * @param string[] $values
@@ -383,8 +383,8 @@ final class TitleRelationFilterConditions
     /**
      * The ids of the media items with a credit in the role, or in any role. A credit always names
      * a person, whose name is never missing, so the people are not read. Reading them walked every
-     * credit: about 2.9 s against about 0.24 s for about 137,700 files on a library of about 247,600 title
-     * credits.
+     * credit: about 2.9 s against about 0.24 s on a large
+     * library.
      */
     private static function creditedItemSelect(?string $roleType, bool $withTracks, SqlPlaceholderAllocator $alloc): SqlFragment
     {

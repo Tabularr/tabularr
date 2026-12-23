@@ -113,7 +113,7 @@ final class MergeStep extends ScanStep
      * Prices the repayment of the `$titles` titles owed a merge, which the merge makes after its
      * own titles, see {@see \App\Library\Merge\MediaTitleOwedMerges::repay()}. A connection turned
      * on or off owes a merge of every title it touches, and on a lab guest's Deep Scan & Update
-     * over 938 series the repayment of about 69,000 such titles held the bar at 99% for 92 s.
+     * over 938 series the repayment of every other title held the bar at 99% for 92 s.
      */
     public function expectOwed(int $titles): void
     {

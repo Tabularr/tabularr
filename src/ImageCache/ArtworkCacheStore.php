@@ -620,7 +620,7 @@ final class ArtworkCacheStore
      * Read-side expiry alone is not enough. {@see isFresh()} returns false and the caller
      * re-fetches, overwriting the file, which bounds a live key and leaks every key that
      * stops being asked for: a renamed title, a deleted movie, a library that was
-     * re-pointed. On a 68,000-title library that is eventually the whole cache, none of it
+     * re-pointed. On a large library that is eventually the whole cache, none of it
      * reachable.
      *
      * It is scoped by extension to `.cache`, `.miss`, and `.due`, the names this class writes.

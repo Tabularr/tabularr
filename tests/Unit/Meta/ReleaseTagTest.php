@@ -30,7 +30,11 @@ final class ReleaseTagTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const array CORRECTED = [];
+    private const array CORRECTED = [
+        // The size of one person's library became "more than 500,000 files" or "a large library".
+        'v0.2.0-beta CHANGELOG.md' => '937cd74ac71fce57',
+        'v0.3.0-beta CHANGELOG.md' => 'd5bf20fce2401713',
+    ];
 
     private const string HEAD = "# Changelog\n\n## [Unreleased]\n";
     private const string FIRST = "\n## [0.1.0-beta] - 2026-12-01\n\n### Added\n\n- **UI — First.** The first release.\n";

@@ -202,7 +202,7 @@ class MediaTableQueryBuilder
         // Every directory index is partial on live rows. A run that lists its removed files
         // therefore also bounds the slice to the folder's path range, which seeks
         // idx_media_files_path_range, the one path index that holds removed rows. Without it
-        // each slice scanned every media_files row, 247 ms a folder on the reference library.
+        // each slice scanned every media_files row, 247 ms a folder on a large library.
         $removedRowsRange = $state->listsRemovedFiles()
             ? " AND mf.file_path >= {$directoryName} || '/' AND mf.file_path < {$directoryName} || '0'"
             : '';
@@ -291,7 +291,7 @@ class MediaTableQueryBuilder
      * `$orderBy`, at most `$limitPlaceholder` of them. A v1 search pages with it.
      *
      * The page runs inside the filter's own statement, so under the id order SQLite walks the
-     * rowid and stops at the page's last match. A page of a 318,000 file match then costs 2 ms,
+     * rowid and stops at the page's last match. A page of a match of hundreds of thousands of files then costs 2 ms,
      * where finding every match first cost 210 ms. Another order sorts the whole match. No
      * index is named, because a sort index walked for a rare match reads the whole library,
      * 5 to 8 s a page. `$seek` and `$orderBy` are code-built from a sort allowlist's
@@ -551,7 +551,7 @@ class MediaTableQueryBuilder
      * which leads the statement, so it seeks each by id. An Also Show membership compiled inline asks which
      * folders or titles hold a match, and it asks only about the candidates' own folders and
      * titles, because over the whole library it read every file the filter matches each time:
-     * 1.8 to 2 seconds for one selected file on a library of 700,000 files.
+     * 1.8 to 2 seconds for one selected file on a library of more than 500,000 files.
      *
      * @param int[] $fileIds
      * @param string[] $folderPaths

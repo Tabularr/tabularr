@@ -75,7 +75,7 @@ final class JobsPrunerTest extends TestCase
  * first-terminal-write-wins WHERE, so the column stayed NULL forever. Both
  * pruners keyed on `finished_at IS NOT NULL`, which made those rows. And
  * their task.job_logs, the bulkiest thing in tasks.db. Immortal. 180 of them
- * had accumulated on the reference library across Prune History and Logs,
+ * had accumulated on a large library across Prune History and Logs,
  * Update Library Statistics and Back Up Database.
  */
     public function testPrunesTerminalJobsThatNeverRecordedAFinishedAt(): void

@@ -43,7 +43,7 @@ final class MediaTitleCommandsRepository
      *
      * The file count covers every file, as the folder commands do. The path range names its
      * index, because the planner otherwise reads every live row through `deleted_at`: 250 ms
-     * against 0.4 ms on the reference library for a title of 19 files.
+     * against 0.4 ms on a large library for a title of 19 files.
      *
      * @return Result<array{files: int, volumes: int}>
      */

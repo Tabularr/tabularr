@@ -482,7 +482,7 @@ database.
   [PATHS.md](./PATHS.md#names-with-a-nul-byte) says. `RestoreNulByteColumnsTest` fails on a column
   of the current schema whose name says it holds a path and that the read leaves out. The refusal
   names each column and how many it holds. The read of `media_files.file_path` and
-  `nfo_files.file_path`, the two largest, took about 10.5 seconds on a copy of 1,076,730 files.
+  `nfo_files.file_path`, the two largest, took about 10.5 seconds on a copy of more than 500,000 files.
 - Its `-wal` comes too. A hand copy taken while the app was up has its recent hours in the
   sidecar. A `<backup>.db-wal` is copied to `<staging>-wal` and checkpointed in, and both
   sidecars are then removed. This is the mirror image of the stale-WAL fault, and the
@@ -532,8 +532,8 @@ backup runs or ends that it did not start, so the row turns to Created without a
 
 Back Up Database passes `BackupService::createBackup()` a progress callback, and with it the copy
 runs in a child, `bin/backup-copy.php`, through `App\Backup\BackupCopy`, because `VACUUM INTO` is one
-statement that reports nothing until it returns, three to five minutes on a library of a million
-files. The parent reads the size of the copy in the working folder against the database's size
+statement that reports nothing until it returns, three to five minutes on a library of more than
+500,000 files. The parent reads the size of the copy in the working folder against the database's size
 twice a second, then reports the integrity check, and then the bytes the compression has read. The
 task turns those into 20 to 70 percent, 72, and 75 to 95, each with a line, which Backup History
 shows on the Creating row as "Creating, 45%" with the line as its tooltip. A child that cannot

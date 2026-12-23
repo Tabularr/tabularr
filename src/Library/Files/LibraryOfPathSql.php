@@ -53,7 +53,7 @@ final class LibraryOfPathSql
      *
      * {@see libraryFolderIdOf()} names the folder of each file it is asked about by reading every
      * library folder, so a condition built on it read every file of the library on every request,
-     * about a minute for an empty Media Table on a library of a million files. This finds the live
+     * about a minute for an empty Media Table on a library of more than 500,000 files. This finds the live
      * files of each chosen folder through ranges of their folders instead, which
      * `idx_media_files_group_dir_sorted` seeks without regard to case: the files whose folder is the
      * library folder or lies under it, and a file whose path is the library folder itself, less

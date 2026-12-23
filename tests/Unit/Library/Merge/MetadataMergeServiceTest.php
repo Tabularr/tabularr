@@ -79,7 +79,7 @@ final class MetadataMergeServiceTest extends TestCase
 
     /**
      * mergeAll() resolves the id list and delegates to the chunked mergeTitles() rather
-     * than fetching the whole library in one go (14k titles + 136k entry rows on the
+     * than fetching the whole library in one go (14k titles + 136k entry rows on a
      * production server, from a web worker). Seeding past one chunk proves the loop really
      * iterates. A broken chunk walk would merge only the first
      * {@see SettingsRegistry::METADATA_MERGE_CHUNK} titles and silently leave the rest.
@@ -154,7 +154,7 @@ final class MetadataMergeServiceTest extends TestCase
     public function testAMergeReportsItsPositionChunkByChunk(): void
     {
         // A merge that cannot say where it is is indistinguishable from a hang. One
-        // chunk costs ~111s on the reference library, so a whole-library pass is hours of
+        // chunk costs ~111s on a large library, so a whole-library pass is hours of
         // uncounted work behind a single unchanging progress line, which is exactly how
         // one scan came to be reported as frozen. The per-chunk position is the only
         // evidence the pass is alive, and the total is known before the first chunk runs.

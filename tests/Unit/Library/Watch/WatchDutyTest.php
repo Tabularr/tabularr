@@ -1936,7 +1936,7 @@ final class WatchDutyTest extends TestCase
     // watch-limit fill
 
     /**
-     * Counting walks the library tree, about 15 s on a 90k-folder library, so a fill reuses a
+     * Counting walks the library tree, about 15 s on a large library, so a fill reuses a
      * path's count until its scope changes. Proven by changing the tree between two fills: a
      * second walk would report the new count.
      */

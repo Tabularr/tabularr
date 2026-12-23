@@ -173,7 +173,7 @@ its conditions. A style with hundreds of conditions costs milliseconds a file, a
 count of a large library took 20 s and more, while the library's first hundred files with the style on them take what the
 Media Table's first page takes. The library's total, which every drawing counts first, is a shared count that the writes of the
 library bring up to date, as the top bar's counts are, so a drawing reads it rather than counting every file, which took 120 to
-131 ms each time on a library of 1,072,115 files.
+131 ms each time on a library of more than 500,000 files.
 
 A style whose conditions each read one source, as Recently Added's read a date on the file, the title, a Servarr app's title or
 file, and a media server's title, season, or episode, and Missing IDs' read the title, is counted by `StyleMarkedSets` rather
@@ -664,7 +664,7 @@ The table loads no column that only an Only When rule reads. `StyleWhenMatcher` 
 for the matching files of each page, one query per set of conditions that a style on a visible column carries.
 When a Same rule names the cell's own source, the query answers the matching tracks instead.
 `StyleWhenQueryBuilder` reads only the rows the page reaches, and groups a calculated field's
-rollup once for the page. In a 717k-file library with 88,000 provider titles every catalog field
+rollup once for the page. In a large library every catalog field
 answers in 8 ms or less on a 200-row page of one 1,400-file show, and in 75 ms or less on a page
 of 215 titles.
 

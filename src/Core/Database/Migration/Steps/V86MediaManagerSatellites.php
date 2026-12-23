@@ -22,8 +22,8 @@ use JsonException;
  * v85 to v86: the `servarr_*` satellites become the `mediamanager_*` family, discriminated
  * by a `service` column copied from `connections.type`.
  *
- * Each table is rebuilt in place, because the satellites hold 1.3 million rows on the
- * reference library and the title probes and Lidarr artist-folder cache cost a full probe
+ * Each table is rebuilt in place, because the satellites hold many rows on a large
+ * library and the title probes and Lidarr artist-folder cache cost a full probe
  * to rebuild. The step creates the new table, copies with `INSERT ... SELECT`, drops the old
  * table and creates the indexes, all in one `BEGIN IMMEDIATE` transaction. Remote ids become
  * TEXT. `servarr_custom_formats` keeps its name and is re-keyed by connection, and

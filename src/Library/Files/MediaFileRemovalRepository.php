@@ -547,7 +547,7 @@ class MediaFileRemovalRepository
 
         $resolvedLibraryId = LibraryPathAffinitySql::resolvedLibraryIdSubquery('mf.file_path');
         // It carries `/* bulk-read-allow */` because every file in one library is the method's
-        // purpose, and a library is 63,400 files at the top end. `library_id` is the column that
+        // purpose, and a library can be tens of thousands of files. `library_id` is the column that
         // looks bounding and is not, with 13 distinct values, which is why
         // SettingsRegistry::ROW_IDENTIFYING_COLUMNS excludes it. It is bounded by width instead,
         // as a packed int list of about 1 MB. A purge stages the same set in SQLite with
@@ -573,7 +573,7 @@ class MediaFileRemovalRepository
      *
      * It reads only the rows under the paths the library's paths lie in and between the active
      * paths, through {@see LibraryPathAffinitySql::libraryRowIdsSql()}, rather than resolving
-     * every file of the database, which took 23 s of the purge of a library of 317,117 files on a
+     * every file of the database, which took 23 s of the purge of a large music library on a
      * database of a million.
      *
      * @return Result<int> the files added

@@ -1248,7 +1248,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
     }
 
     /**
-     * Production's scans 193 and 194 found 51,175 NFO files and thumbnails another program wrote
+     * A large library's scans 193 and 194 found tens of thousands of NFO files and thumbnails another program wrote
      * beside the videos of 704 series, and asked Sonarr and Plex about all 704. A title whose only
      * new files are kinds a source does not read is not asked of that source: Sonarr and Plex
      * read the title a new episode changed, and Jellyfin and Emby, which read NFO files and
@@ -2087,7 +2087,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
     {
         // The steady state, and the whole point: a repeat scan that found no new file
         // must not contact Servarr at all. This used to re-pick every title that had
-        // ever failed to sync. 3,559 of them on the reference library, every run.
+        // ever failed to sync. 3,559 of them on a large library, every run.
         $this->servarrSyncService->expects(self::never())->method('syncChangedTitles');
         $this->servarrSyncService->expects(self::never())->method('syncQuick');
 
@@ -2431,7 +2431,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
     public function testPlainPlexDoesNotContactPlexWhenTheScanChangedNothing(): void
     {
-        // Even the watermark check is 18 round-trips on the production server. A scan that
+        // Even the watermark check is 18 round-trips on a production server. A scan that
         // discovered nothing has nothing to ask Plex about.
         $this->plexSyncService->expects(self::never())->method('syncScopedForPaths');
 
@@ -2455,7 +2455,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $path = '/media/TV-MAIN/Scrubs (2026) (2026) {tvdb-465690}';
         $oldPath = '/media/TV-MAIN-4K/Scrubs (2026) {tvdb-465690}';
         $this->seedTitleChain(50, $path, $path . '/S01E01.mkv');
-        // The reference library names it as Sonarr does, with the year neither Jellyfin nor Plex keeps.
+        // A large library names it as Sonarr does, with the year neither Jellyfin nor Plex keeps.
         self::assertTrue($db->exec("UPDATE media_titles SET title = 'Scrubs (2026)', kind = 'series' WHERE id = 50"));
         for ($episode = 2; $episode <= 12; $episode++) {
             self::assertTrue($db->exec("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ((SELECT id FROM media_items WHERE media_title_id = 50), '{$path}/S01E{$episode}.mkv', 'S01E{$episode}.mkv', 'mkv', 1, 1, '2026-10-14 00:00:00')"));

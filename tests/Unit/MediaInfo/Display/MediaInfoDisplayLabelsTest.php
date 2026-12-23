@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  * always round-trips back to the label it was asked about (so a filter or a stats link
  * written against a display name finds every raw value shown under it).
  *
- * The pass-through cases below are real values from the production library that must NOT
+ * The pass-through cases below are real values from a large library that must NOT
  * be renamed. The project rejects cosmetic renames of names that are already correct.
  */
 final class MediaInfoDisplayLabelsTest extends TestCase

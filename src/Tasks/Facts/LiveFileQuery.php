@@ -135,7 +135,7 @@ final readonly class LiveFileQuery
     /**
      * A track whose stored delay is over 0 and at or over the start less START_MARGIN_SECONDS,
      * or a track with no stored delay in a file with video. MediaInfo stores no delay for the
-     * audio of an MP3 or FLAC file, and the library holds about 296,000 of them. mkvmerge's
+     * audio of an MP3 or FLAC file, and a music library is made of them. mkvmerge's
      * `minimum_timestamp` equals the stored delay on all 2,207 tracks of 990 library files
      * sampled on 2026-11-21.
      *

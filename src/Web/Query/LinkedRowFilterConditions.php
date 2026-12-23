@@ -84,7 +84,7 @@ final class LinkedRowFilterConditions
      * Compiles a metadata provider title rule, read from the winning row of that provider, the
      * way {@see buildMediaServerTitleWinnerCondition()} reads a media server's. A query of one
      * page seeks each row's title instead, because the semi-join reads every row the provider
-     * holds, 130 ms to 1 s on 88,000 rows.
+     * holds, 130 ms to 1 s on a large library.
      *
      * @param string[] $values
      */

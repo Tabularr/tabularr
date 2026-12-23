@@ -76,7 +76,7 @@ output of the old bytes over the upload.
 
 `upload-files` stays `mutatesFiles: false`. That flag is per task, so it would run every
 entry through the launch path checks and the title-tag guard, and most entries are new
-names. The title-tag guard takes 27 s for 500 paths on a 700k-file library, and past about
+names. The title-tag guard takes 27 s for 500 paths on a large library, and past about
 500 paths SQLite refuses the query as too deep.
 
 ## Staging

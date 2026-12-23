@@ -122,9 +122,9 @@ class FolderGrowthRepository
         $replacedRows = [];
 
         // A scan stamps every file it touches with the same second, so these
-        // columns repeat hard: this folder's rows carry 5,728 distinct
+        // columns repeat hard: this folder's rows carry far fewer distinct
         // created_at values and 4 distinct deleted_at values (measured). Parsing
-        // per row therefore ran strtotime() once a row for 5,732 distinct answers.
+        // per row therefore ran strtotime() once a row for those few answers.
         // Memoizing the parse, the now-clamp included because $nowTs is fixed for the
         // call, is what pays for the per-row closure: 3.23 s unstreamed, 3.90 s streamed
         // without it and 2.61 s with it. It is capped, so a folder of all-distinct stamps

@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Every class that runs SQL for a request a person waits on is named by a test that reads the
  * query plan, so the next slow query of the Media table, the top bar, Metadata Matches, the title
- * page, or search fails a test before it ships rather than in the live server's slow request lines.
+ * page, or search fails a test before it ships rather than in a live server's slow request lines.
  *
  * The requests are served by the controllers in {@see HOT_CONTROLLERS}. A class is reached when a
  * controller takes it in its constructor, or a class it takes does, and so on, the way the

@@ -12,7 +12,7 @@ use App\Config\AppDataRoot;
  *
  * The browser asks for a view's first two pages at once, and each web worker takes one. With no
  * kept count both used to count the whole view: on a live server, three times in one day after
- * a library change, both workers spent about 0.2 to 0.4 s each counting the same 215,000 files.
+ * a library change, both workers spent about 0.2 to 0.4 s each counting the same files.
  * The request that waits reads the count the other one stored as soon as it gets the lock.
  *
  * It is an advisory `flock()` on one of {@see self::STRIPES} files in the runtime directory, which

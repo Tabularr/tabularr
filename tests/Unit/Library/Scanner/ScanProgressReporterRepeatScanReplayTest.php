@@ -80,7 +80,7 @@ final class ScanProgressReporterRepeatScanReplayTest extends TestCase
 
     /**
      * Without the unsettled library's walks the bar spent the scan before its media servers
-     * started, which is how production's bar sat at 99% for 12 of its 14 minutes.
+     * started, which is how a large library's bar sat at 99% for 12 of its 14 minutes.
      */
     public function testWithoutTheFillTheBarRunsFarAheadOfTheMediaServerWalks(): void
     {

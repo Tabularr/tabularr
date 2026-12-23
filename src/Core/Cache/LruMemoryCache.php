@@ -13,7 +13,7 @@ namespace App\Core\Cache;
  * cache is keyed by whatever the caller walks, one entry per series, movie or album, so on a
  * library-sized walk an unbounded array becomes a copy of the remote API held in RAM until
  * the process dies. A full Servarr refresh reached the 1 GB worker ceiling that way, holding
- * about 384k episode records at 1.1 GB and about 384k file records at 1.9 GB, each read once.
+ * the episode records at 1.1 GB and the file records at 1.9 GB on a large library, each read once.
  *
  * Entries are stored in a plain PHP hashtable whose insertion order is the recency order. A
  * read re-appends its key, so the least recently used entry is always `array_key_first()`

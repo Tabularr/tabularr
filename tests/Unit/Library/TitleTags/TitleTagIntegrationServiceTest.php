@@ -599,7 +599,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
      * The remote clear queues one removal per title the remote actually holds the tag
      * on, not one per title the mapping reaches.
      *
-     * A provider-wide Servarr mapping reaches every Servarr title, 66,000 of them on
+     * A provider-wide Servarr mapping reaches every Servarr title on
      * the measured library. Queueing a removal for each would send the first batch and
      * throw the rest away when the mapping went.
      */

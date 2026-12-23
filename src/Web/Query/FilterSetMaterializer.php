@@ -590,7 +590,7 @@ class FilterSetMaterializer
      * Replaces a title set within the file key cap by the media item ids of its titles, and
      * returns the new table's name, or null when a statement failed. SQLite reads a join of
      * `media_items` to a TEMP table, which has no statistics, from the `media_items` side,
-     * all 134,000 items of the reference library per query. Reading the set first loses only
+     * all 134,000 items of a large library per query. Reading the set first loses only
      * past about 8,000 titles.
      */
     private function expandTitleSet(string $titleTable): ?string

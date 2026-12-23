@@ -33,7 +33,7 @@ use App\Core\Utils\Cast;
  *
  * It is one transaction, so a step that is stopped partway changed nothing and runs again whole. The
  * work tables hold numbers alone, and only for the files that were renamed or moved, and a line two
- * videos share is read alone, so a library of a million files needs little memory.
+ * videos share is read alone, so a library of more than 500,000 files needs little memory.
  */
 final class V368FileKeepsItsLine implements MigrationStep
 {

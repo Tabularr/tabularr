@@ -28,7 +28,7 @@ final class LanguageUtilsTest extends TestCase
      * The library-stats breakdown labels a track language with
      * `getNameFromIso2($code) ?? $code`, so any ISO2 code missing from the map
      * surfaces as bare initials ("ZU", "NB", …) in the panel. These are the
-     * codes the reference library carries; each must resolve to a name and
+     * codes a large library carries; each must resolve to a name and
      * map back to the same code.
      */
     #[DataProvider('libraryLanguageCodeProvider')]

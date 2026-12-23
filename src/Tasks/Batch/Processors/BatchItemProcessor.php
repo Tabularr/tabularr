@@ -1298,7 +1298,7 @@ class BatchItemProcessor
     private function loadScopeIdentityMap(): ?array
     {
         // A task that writes no files, such as a Find task, looks each file up on its own. The
-        // map cost it more than it saved: on a 95,244-file library Find Mixed Release Groups took
+        // map cost it more than it saved: on a large library Find Mixed Release Groups took
         // a 232.7 MB heap and 28.7 to 33.3 s with it, and 138.3 MB and 26.4 to 26.9 s without.
         if ($this->task !== null && !$this->task->writesFiles) {
             $this->logger->debug('Identity prefetch is skipped because the task writes no files.', LogCategory::forClass(self::class));

@@ -574,7 +574,7 @@ filter reads.
 The step also makes `connection_owed_title_merges`, one row for each connection that a save turned
 on or off, deleted, marked missing, or brought back, with an AUTOINCREMENT `id`. Such a save used
 to owe the merge of every title the connection holds a row of inside its own transaction, which
-took about 5.5 seconds for a media server on a library of 700,000 files, almost all of it the read
+took about 5.5 seconds for a media server on a library of more than 500,000 files, almost all of it the read
 of the connection's episodes. `ConnectionUseOwedMerges` now writes only this row, and
 `MediaTitleOwedMergeRepository::oweRecordedConnections()`, which every repayment of owed merges and
 every scan calls first, reads the connection's titles outside any write transaction, owes them a
@@ -781,7 +781,7 @@ that is not valid JSON moves as it is, so its run says that it is damaged.
 `V368FileKeepsItsLine` puts the earlier versions of each file that was renamed or moved on the line the
 file is on now, as MEDIA_IDENTITY.md "A line per file" describes. It is one transaction, and its work
 tables hold numbers alone and only for the files that were renamed or moved. On a copy of a library with
-1,037,453 files it took 2.2 seconds and 12 MB of memory. It also writes the `title-handover` rows that
+more than 500,000 files it took 2.2 seconds and 12 MB of memory. It also writes the `title-handover` rows that
 named the item a file left with the title of that item, because the item goes along with the file now.
 
 `V369RunHeldFolders` adds `job_held_folders`, the title folders a running run moves files in, with the
@@ -822,8 +822,8 @@ value moves as it is, and the columns are dropped. The change count of `metadata
 the trigger that marks a series owed a new Episode Matching group named one of the columns, so the step
 makes both again and gives the new table its own, and it drops no index. The year a title without one
 of its own shows follows the Year field's own order in Metadata Priority, so the change count of
-`app_settings` counts the writes to `metadata.field_precedence` beside `metadata.source_precedence`. On a copy of a library of
-90,605 provider rows, 21,776 of them counted, the step took 1.7 seconds. METADATA_PROVIDERS.md "The
+`app_settings` counts the writes to `metadata.field_precedence` beside `metadata.source_precedence`. On a copy of a large library
+the step took 1.7 seconds. METADATA_PROVIDERS.md "The
 episode map" has the rules of the table.
 
 `V374PlanEntriesAsRows` adds `job_plan_entries` and moves the entries of every stored plan out of
@@ -850,14 +850,14 @@ moves as it is, and a value of 0 gets no row, which reads as 0. The change count
 `metadataprovider_titles` named `id_conflict`, so the step makes it again and counts the four new
 tables beside it, and it drops no index. The media table's ID Conflict fields read the new table through
 `IdConflictFields`, so a saved preset, filter, sort, or group that names one keeps working.
-On a copy of a library of 1,720,430 media server episode rows and 90,605 provider rows, 26 of them in
-conflict and no server row marked, the step took 7.5 seconds.
+On a copy of a large library, with a few provider rows in conflict and no server row marked, the
+step took 7.5 seconds.
 
 `V376SeriesRuntimesOfEpisodes` sets the `duration` of each series of `metadataprovider_titles` to the
 usual length of its stored regular episodes, as every write of them does since, because TMDB's answer
 gave many series the length of their last episode. A series with no episode of a known length keeps
-what it has. METADATA_PROVIDERS.md says how the usual length is chosen. On a copy of a library of
-21,776 series rows and 782,014 episodes, the two statements took 0.6 seconds.
+what it has. METADATA_PROVIDERS.md says how the usual length is chosen. On a copy of a large library
+the two statements took 0.6 seconds.
 
 ## A replaced file
 

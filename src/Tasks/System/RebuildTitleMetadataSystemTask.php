@@ -41,7 +41,7 @@ use Override;
  * A connection turned on or off, on the Connections page, by Setup, by a settings file import, or by
  * a restore, owes a merge of only the titles it holds, so it launches a run with
  * {@see OWED_ONLY} on, which repays those merges once and merges no other title. On a library of
- * 46,578 such titles a whole run merged them twice and took 85 to 108 seconds. It dates no file:
+ * such titles of a large library a whole run merged them twice and took 85 to 108 seconds. It dates no file:
  * the files of a media server turned on or off take their File Added date from
  * {@see RebuildFileAddedDatesSystemTask}, which the same change queues first. The merge is purely
  * local, makes no API calls and is idempotent, so it is safe to re-run and safe to skip

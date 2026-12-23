@@ -18,8 +18,8 @@ use App\Core\Models\Result;
  * of `media_files`.
  *
  * The set counts the live files of each title, and the statement reads four narrow columns of each
- * file. No index held them all, so SQLite read the whole table, 320 MB on a library of a million
- * files, which took 9.4 seconds with the database not in memory and 4.9 seconds on the live server.
+ * file. No index held them all, so SQLite read the whole table, 320 MB on a library of more than
+ * 500,000 files, which took 9.4 seconds with the database not in memory and 4.9 seconds on a live server.
  * The index holds the media item and the column that makes a file live, for the live files alone,
  * and SQLite reads it in the order of the media items, so each item's title is read in order too.
  *

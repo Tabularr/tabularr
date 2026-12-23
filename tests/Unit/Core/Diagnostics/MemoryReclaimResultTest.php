@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  * What the reclaim reading MEANS, which is the part of this class that can be wrong
  * without anything looking wrong.
  *
- * The numbers alone do not decide it: on the production box `PRAGMA shrink_memory`
+ * The numbers alone do not decide it: on a production server `PRAGMA shrink_memory`
  * frees pages into glibc's per-thread arenas and the process does not shrink at all,
  * so "0 B released" meant two opposite things depending on whether `malloc_trim(0)`
  * had run. `note()` picks between those readings, and every input to that choice.

@@ -100,7 +100,7 @@ final class LibraryPathAffinitySql
      * gaps are a byte-wise prefilter over `idx_media_files_path_range`, and the subquery then
      * decides each row in a gap, so its case-insensitive match still claims a row whose
      * spelling differs from its library path. The subquery alone walks the whole table, at
-     * 4.9 s for the live rows of a 710,000-row library against 10 ms here.
+     * 4.9 s for the live rows of a large library against 10 ms here.
      *
      * With no active library path there is no gap to join, and the read returns nothing.
      */
@@ -131,7 +131,7 @@ final class LibraryPathAffinitySql
      * taken. A row the library claims only through a spelling in another case lies in one of those
      * ranges or in a gap, so none is missed.
      *
-     * On a copy of a library of a million files, the Music library's 317,117 files took 23 s to
+     * On a copy of a library of more than 500,000 files, the files of its Music library took 23 s to
      * find by resolving every row of the table, and a fraction of a second this way.
      *
      * `$table`, `$pathColumn`, and `$pathIndex` are names the caller writes as literals.

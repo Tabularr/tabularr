@@ -326,7 +326,7 @@ final class BatchRunResultsTest extends TestCase
     /**
      * A task that relocates the files a run names one by one, as Move Files and Accept Staged
      * Output do with the files their plan names, keeps its whole list, because the run holds the
-     * named files already, so a working table saves it no memory, and a real move of 12,183 files
+     * named files already, so a working table saves it no memory, and a real move of many files
      * measured slower by pages.
      */
     public function testATaskThatRelocatesTheFilesARunNamesKeepsItsWholeList(): void

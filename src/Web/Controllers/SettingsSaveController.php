@@ -289,7 +289,7 @@ final class SettingsSaveController
      * The page posts only the orders that changed, and an order the store already holds counts as
      * no change.
      *
-     * The merge does not run inline. It takes about 37 seconds on the reference library even
+     * The merge does not run inline. It takes about 37 seconds on a large library even
      * when it writes nothing, and PHP holds the session file lock for the whole request, so an
      * inline version freezes every other page in the browser. Rebuild Title Metadata is queued
      * once per Save instead, and only when an order or Use Original Title changed, because the

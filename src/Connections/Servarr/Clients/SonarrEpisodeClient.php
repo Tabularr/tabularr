@@ -18,7 +18,7 @@ use App\Core\Logging\LoggerInterface;
  * and runtime, all of which populate media_entries.
  *
  * Results are held in a bounded {@see LruMemoryCache}. The sync walk reads each series
- * once, so an unbounded memo here is the whole episode catalog, 384k records and 1.1 GB,
+ * once, so an unbounded memo here is the whole episode catalog, 1.1 GB on a large library,
  * accumulating for the length of the run.
  *
  * Endpoint: GET /episode?seriesId={id}

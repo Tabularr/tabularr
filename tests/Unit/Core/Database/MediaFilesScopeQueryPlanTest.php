@@ -290,7 +290,7 @@ final class MediaFilesScopeQueryPlanTest extends TestCase
         // Everything below was still spelled with LIKE (some of it additionally
         // wrapping the column in REPLACE() or COLLATE NOCASE, which rules the
         // index out even for the equality term). Each measured 93. 267 ms per call
-        // on the reference library, invariant in how small the scoped folder was.
+        // on a large library, invariant in how small the scoped folder was.
 
         yield 'MediaFileRemovalRepository softDeleteFilesUnderPath select' => [
             $root . 'Library/Files/MediaFileRemovalRepository.php',
@@ -534,7 +534,7 @@ final class MediaFilesScopeQueryPlanTest extends TestCase
             $plan,
             'the scoped statement must seek ' . $table . ' through the path b-tree. Plan was: ' . $plan
             . '. Leading with another index instead walks every row it holds and applies the '
-            . 'path predicate as a filter, which took seconds on the reference library however small '
+            . 'path predicate as a filter, which took seconds on a large library however small '
             . 'the scope was.',
         );
     }

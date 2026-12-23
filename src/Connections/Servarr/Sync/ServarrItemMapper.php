@@ -158,7 +158,7 @@ final class ServarrItemMapper
         // flat value, so reading only that stores NULL for every movie and leaves the
         // Community field and the `rating_community` column empty across the movie library.
         // Radarr's community score is `ratings.trakt`, measured present on 94.2% of a
-        // production catalog of 37,000 movies, and it is the only rating key Radarr returns
+        // large movie catalog, and it is the only rating key Radarr returns
         // that no other column consumes, because imdb, tmdb, metacritic and rottenTomatoes
         // each have their own.
         $community = $context->isSonarr()

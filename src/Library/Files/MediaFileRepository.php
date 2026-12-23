@@ -843,7 +843,7 @@ class MediaFileRepository
      * The query drives from media_items through `idx_media_items_lookup`, and the `CROSS JOIN`
      * pins that order. Written as a plain JOIN with no statistics, SQLite drives from
      * media_files through an index that holds every live row and walks the whole library for
-     * each chunk: 12 s for 400 titles on a 706k-file library against 0.007 s pinned.
+     * each chunk: 12 s for 400 titles on a large library against 0.007 s pinned.
      * `MediaFileTitleIdsQueryPlanTest` holds the order.
      *
      * A read that fails in any chunk fails the whole answer, because a list without that

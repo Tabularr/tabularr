@@ -36,7 +36,7 @@ use App\Web\Presenters\MediaTrackLabels;
  * media are a title's rows, so a season's artwork and an album's cover are left out, while a
  * selection keeps every file it holds. The
  * tracks are read in batched queries over the file ids rather than per file: Pokémon's 1,417
- * files, the largest title in the live copy on 2026-10-28, read in 15 ms.
+ * files, the largest title in a copy of a large library on 2026-10-28, read in 15 ms.
  *
  * The folder narrows the title's files in PHP. The title id already selects at most a few
  * thousand rows through its index, so a path range in SQL would buy nothing.
@@ -299,7 +299,7 @@ final class MediaComparisonRepository
 
     /**
      * A volume's merged name and summary, of the title's own edition, or the first media server's in use
-     * that has a summary until a merge has filled it. About one season in five has a summary in the reference library.
+     * that has a summary until a merge has filled it. About one season in five has a summary in a large library.
      *
      * @return Result<array{name: string, summary: string}>
      */

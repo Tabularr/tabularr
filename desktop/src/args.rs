@@ -86,14 +86,18 @@ pub struct Launch {
     /// It turns the sign-in start on or off and opens no window, like the notification's URI.
     /// A running app's windows are told, so a settings page on screen shows the change.
     pub start_at_sign_in: Option<bool>,
-    /// `--after-update=window`, `=menu-bar` or `=nothing`: the first start after Install Update
-    /// replaced the Mac app, with what the old app had on the screen.
+    /// `--after-update=window`, `=menu-bar` or `=nothing`: the first start after an update replaced
+    /// the app, with what the old app had on the screen.
     ///
-    /// `deploy/macos/update-app.sh` passes it. Every start sets up the Server this app carries, and
-    /// what follows differs: a window opens, the menu bar icon comes back alone, or nothing is
-    /// shown and the process ends. When the new Server does not come up, a window opens in all
-    /// three and says why. The script of one version starts the app of the next, so a later
+    /// On macOS `deploy/macos/update-app.sh` passes it. Every start sets up the Server this app
+    /// carries, and what follows differs: a window opens, the menu bar icon comes back alone, or
+    /// nothing is shown and the process ends. When the new Server does not come up, a window opens
+    /// in all three and says why. The script of one version starts the app of the next, so a later
     /// version reads these three too.
+    ///
+    /// On Windows Setup passes `=window` alone, through `deploy/windows/open-windows-again.ps1`, for
+    /// each person whose window it ended. The windows then open on the pages they showed, as
+    /// open_windows.rs says, and in front of the other windows.
     pub after_update: Option<AfterUpdate>,
 }
 
@@ -115,7 +119,7 @@ pub const USAGE: &str = "Tabularr's window accepts:\n\n\
      \x20 --server-restarting  tell every open window that the server is restarting\n\
      \x20 --tray            start with the tray icon and no window\n\
      \x20 --start-at-sign-in=on|off  turn starting at sign-in on or off\n\
-     \x20 --after-update=window|menu-bar|nothing  set up the server after an update of the Mac app\n\n\
+     \x20 --after-update=window|menu-bar|nothing  open Tabularr again after an update\n\n\
     Launch it with no arguments to open the installed copy of Tabularr.";
 
 /// The spelling both halves agree on. This file parses it, and the single-instance callback
@@ -134,7 +138,8 @@ pub const TRAY_FLAG: &str = "--tray";
 /// The Windows tray icon's check item sends this spelling with `=on` or `=off`.
 pub const START_AT_SIGN_IN_FLAG: &str = "--start-at-sign-in";
 
-/// `deploy/macos/update-app.sh` sends this spelling with one of the values [`parse`] reads.
+/// `deploy/macos/update-app.sh` and `deploy/windows/open-windows-again.ps1` send this spelling with
+/// one of the values [`parse`] reads.
 pub const AFTER_UPDATE_FLAG: &str = "--after-update";
 
 /// What the still-running notification's button opens. It is the only URI accepted in the
