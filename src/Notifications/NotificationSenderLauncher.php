@@ -16,6 +16,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\DetachedProcess;
 use App\Core\Process\PhpCliCommand;
 use App\Core\Process\ProcessSwitch;
+use App\Core\Process\ProgramReplacement;
 use App\Core\Utils\ProcessUtils;
 
 /**
@@ -60,6 +61,12 @@ class NotificationSenderLauncher
      */
     public function startIfIdle(): Result
     {
+        // The deliveries wait in their table, and the background runner of the new version sends them.
+        if ((new ProgramReplacement())->isUnderWay()) {
+            return Result::successWithBool(false, 'A package replaces the program now, so the notifications wait for the new version.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
         if (ProcessSwitch::Jobs->isOff()) {
             return Result::successWithBool(false, ProcessSwitch::Jobs->refusal(), LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));

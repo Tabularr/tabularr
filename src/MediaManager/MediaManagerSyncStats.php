@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaManager;
 
+use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Library\Identity\ChangedRows;
@@ -86,6 +87,9 @@ class MediaManagerSyncStats
      */
     private int $filesStale = 0;
 
+    /** @var list<list<string>> The local paths of each file {@see recordUnmatchedFile()} kept. */
+    private array $unmatchedFiles = [];
+
     /**
      * Album titles no media manager artist could be found for, which no probe answered.
      *
@@ -145,6 +149,29 @@ class MediaManagerSyncStats
     public function getFilesStale(): int
     {
         return $this->filesStale;
+    }
+
+    /**
+     * Keeps the local paths of a file the media manager lists and Tabularr holds no row of, for the
+     * check that tells a file no scan has added yet from a wrong path mapping. Nothing is kept once
+     * a file of the run matched, because that check is then not made, nor past the files it asks
+     * the disk about.
+     *
+     * @param list<string> $localPaths
+     */
+    public function recordUnmatchedFile(array $localPaths): void
+    {
+        if ($this->upsertedFileIds !== []) {
+            $this->unmatchedFiles = [];
+        } elseif (count($this->unmatchedFiles) < SettingsRegistry::SERVARR_DISK_CHECK_FILES) {
+            $this->unmatchedFiles[] = $localPaths;
+        }
+    }
+
+    /** @return list<list<string>> the local paths of each file {@see recordUnmatchedFile()} kept */
+    public function getUnmatchedFiles(): array
+    {
+        return $this->upsertedFileIds === [] ? $this->unmatchedFiles : [];
     }
 
     /**

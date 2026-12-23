@@ -8,6 +8,8 @@ use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundLauncher;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Background\RunnerLaunchRecord;
+use App\Core\Background\WorkPause;
+use App\Core\Database\DatabaseCompaction;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -15,10 +17,12 @@ use App\Core\Models\ResultStatus;
 use App\Core\Process\LeaseRole;
 use App\Core\Process\ProcessLeaseRepository;
 use App\Core\Process\ProcessLeaseStatus;
+use App\Core\Process\ProgramReplacement;
 use App\Core\Process\ServerProcess;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Background\HeldWorkPause;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -735,6 +739,7 @@ final class BackgroundSupervisorTest extends TestCase
         ?\Closure $currentServer = null,
         ?LoggerInterface $logger = null,
         ?\App\Core\Database\Migration\OtherRootsCopy $otherRootsCopy = null,
+        ?WorkPause $workPause = null,
     ): BackgroundSupervisor {
         return new BackgroundSupervisor(
             new \App\Core\Utils\SystemMonotonicClock(),
@@ -747,6 +752,7 @@ final class BackgroundSupervisorTest extends TestCase
             $currentServer,
             new RunnerLaunchRecord($this->runtimeDir . '/runner-launch.json', $this->runtimeDir . '/background-runner.log'),
             otherRootsCopy: $otherRootsCopy,
+            workPause: $workPause,
         );
     }
 
@@ -774,6 +780,54 @@ final class BackgroundSupervisorTest extends TestCase
     {
         // Heartbeat well past the 90s staleness window.
         return new ProcessLeaseStatus('tok', 1, 'host', gmdate('Y-m-d H:i:s', time() - 3600));
+    }
+
+    /**
+     * A stale lease starts no second runner while a database is compacted, which is what made it
+     * stale, nor while a package replaces the program. Afterwards a runner starts where none runs.
+     */
+    public function testNoRunnerStartsWhileTabularrStartsNoWork(): void
+    {
+        $lease = self::createStub(ProcessLeaseRepository::class);
+        $lease->method('read')->willReturn(Result::successWithObject($this->leaseOnThisHost(4242, 3600)));
+        $lease->method('claim')->willReturn(Result::successWithBool(true));
+        $launches = 0;
+        $launcher = self::createStub(BackgroundLauncher::class);
+        $launcher->method('launch')->willReturnCallback(static function () use (&$launches): Result {
+            $launches++;
+
+            return Result::successWithInt(77);
+        });
+        [$compacting, $holder] = HeldWorkPause::compacting($this->runtimeDir);
+        foreach ([$compacting, HeldWorkPause::replacing($this->runtimeDir)] as $pause) {
+            self::assertTrue($this->supervisorWith($lease, $launcher, static fn(int $pid): bool => false, workPause: $pause)->ensureRunning(force: true)->isSuccess());
+        }
+        self::assertSame(0, $launches);
+
+        $holder->end();
+        self::assertTrue($this->supervisorWith($lease, $launcher, static fn(int $pid): bool => false, workPause: $compacting)->ensureRunning(force: true)->isSuccess());
+        self::assertSame(1, $launches);
+    }
+
+    /**
+     * Where no probe can tell whether the holder runs, a runner that waited for a compaction gets the
+     * time to renew its lease before a second one starts beside it.
+     */
+    public function testARunnerThatWaitedForACompactionIsNotReplacedWhereNothingCanTellThatItRuns(): void
+    {
+        $lease = self::createStub(ProcessLeaseRepository::class);
+        $lease->method('read')->willReturn(Result::successWithObject($this->leaseOnThisHost(4242, 300)));
+        $lease->method('claim')->willReturn(Result::successWithBool(true));
+        $launcher = $this->createMock(BackgroundLauncher::class);
+        $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(77));
+        $unknown = static fn(int $pid): ?bool => null;
+        $lock = $this->runtimeDir . '/ended.lock';
+        $pause = new WorkPause(new DatabaseCompaction($lock), new ProgramReplacement($this->runtimeDir . '/no-sign', onLinux: true));
+        touch($lock);
+        self::assertTrue($this->supervisorWith($lease, $launcher, $unknown, workPause: $pause)->ensureRunning(force: true)->isSuccess());
+
+        touch($lock, time() - 3600);
+        self::assertTrue($this->supervisorWith($lease, $launcher, $unknown, workPause: $pause)->ensureRunning(force: true)->isSuccess());
     }
 
     /** A supervisor checks leases again at the monotonic throttle boundary. */

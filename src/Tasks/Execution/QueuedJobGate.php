@@ -6,6 +6,7 @@ namespace App\Tasks\Execution;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Background\WorkPause;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Process\ProcessIdentity;
@@ -70,6 +71,7 @@ class QueuedJobGate
         private readonly LoggerInterface   $logger,
         private readonly LibraryRepository $libraryRepository,
         private readonly BackgroundTaskRoom $backgroundRoom,
+        private readonly ?WorkPause $workPause = null,
     ) {}
 
     /** @return string[] Every registered task key, system and user, which is the natural draining set. */
@@ -89,10 +91,18 @@ class QueuedJobGate
      * that cannot start now is judged once and left out of the later pages, so a long line of
      * its runs costs one page.
      *
+     * Nothing is claimed while a package replaces the program or a database is compacted, see
+     * {@see WorkPause}. The runs stay in the queue, and the new server, or the background runner's
+     * next pass, starts them.
+     *
      * @param string[] $taskKeys
      */
     public function claimNextEligible(array $taskKeys, int $workerPid): ?TaskJob
     {
+        if ($this->workPause?->reason() !== null) {
+            return null;
+        }
+
         // Running counts grouped by task key, fetched once before the loop rather than with a
         // countRunningByTaskKey call per queued job, which produced 90 identical queries in
         // one request. The map may be a few milliseconds stale, and the atomic claim below

@@ -70,6 +70,7 @@ remove)
     # of the feeds it accepted, its emptied download folder, and its outcome. It belongs to the
     # program rather than to the data root, so a remove takes it.
     rm -rf /var/lib/tabularr-update /var/cache/tabularr-update /run/tabularr-update
+    rm -f /run/tabularr-replacing
 
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload || true

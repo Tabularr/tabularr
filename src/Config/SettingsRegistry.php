@@ -1522,6 +1522,13 @@ final class SettingsRegistry
     public const int MIGRATION_OPTIMIZE_EXPEDITE_MIN_BYTES = 512 * 1024 * 1024;
 
     /**
+     * The part of a database file that has to be free before the weekly Optimize Databases run
+     * compacts it, because compacting writes the whole file again and lets nothing else write
+     * meanwhile. A run that a person starts compacts every database.
+     */
+    public const float OPTIMIZE_COMPACT_MIN_FREE_SHARE = 0.1;
+
+    /**
      * How many paths {@see \App\Core\Database\PathScopeCondition} puts into one statement
      * before starting another.
      *
@@ -4174,6 +4181,24 @@ final class SettingsRegistry
      */
     public const int BACKGROUND_UNRESPONSIVE_SECONDS = 1800;
     /**
+     * How long after a Linux package said that it replaces the program the running server still
+     * holds its queue for it, in seconds, when nothing says earlier that the replacement ended.
+     * apt can unpack this package minutes before it sets it up, with every other package of the
+     * same upgrade in between. See {@see \App\Core\Process\ProgramReplacement}.
+     */
+    public const int PROGRAM_REPLACEMENT_LIMIT_SECONDS = 900;
+    /**
+     * How long a web request that must write waits for a compaction of Optimize Databases, counted
+     * from the beginning of the compaction, in seconds. Later ones are answered at once. See
+     * {@see \App\Core\Background\WorkPause::waitForCompaction()}.
+     */
+    public const int WEB_COMPACTION_WAIT_SECONDS = 10;
+    /** When a call of the public API that cannot wait is told to come back, in the `Retry-After` header. */
+    public const int API_COMPACTION_RETRY_AFTER_SECONDS = 30;
+    /** The most calls of other apps kept at once while Tabularr can take none, and the bytes they may hold. */
+    public const int HELD_CALLS_MAX = 2000;
+    public const int HELD_CALLS_MAX_BYTES = 64 * 1024 * 1024;
+    /**
      * How long after its launch a background runner that has ended is replaced, in seconds, when it
      * ended while it started. The wait doubles after each such start in a row, up to
      * {@see self::BACKGROUND_UNRESPONSIVE_SECONDS}. A runner that still runs is never replaced for
@@ -5312,6 +5337,13 @@ final class SettingsRegistry
      * does not hold yet is ordinary.
      */
     public const int SERVARR_NO_MATCH_WARNING_TITLES = 10;
+
+    /**
+     * How many of a media manager's files the disk is asked about when none of them matches a file
+     * in the library, to tell a file no scan has added yet from a wrong path mapping. See
+     * {@see \App\Connections\Servarr\Sync\ServarrFilesOnDisk}.
+     */
+    public const int SERVARR_DISK_CHECK_FILES = 1000;
 
     /** Bytes {@see \App\Core\Utils\JsonArrayStream} reads at a time from a large response. */
     public const int JSON_STREAM_CHUNK_BYTES = 262144;

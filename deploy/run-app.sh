@@ -125,6 +125,12 @@ leave_launchd() {
 # a Caddyfile `env` directive populates only the request environment and is invisible at
 # boot. See App\Core\Diagnostics\FrankenPhpRuntime for the measurement.
 export APP_LIFECYCLE_SUPERVISED=1
+
+# What a Linux package wrote before it replaced the program, when that still stands. This server
+# starts from the new files, so it is about the server before this one, and the app passes it by.
+# See App\Core\Process\ProgramReplacement.
+TABULARR_REPLACEMENT_SEEN="$(cat /run/tabularr-replacing 2>/dev/null || true)"
+export TABULARR_REPLACEMENT_SEEN
 export TABULARR_DATA_DIR
 
 # The server and every CLI process it spawns read deploy/php.posix.ini, which turns off PHP's

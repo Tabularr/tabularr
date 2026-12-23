@@ -77,25 +77,31 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
     #[Override]
     public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result
     {
-        $read = $this->readBackTags($target, [$tag], $items);
+        $holds = [];
+        $read = $this->readBackTags($target, [$tag], $items, static function (array $answer) use (&$holds, $tag): Result {
+            $holds += $answer[$tag->key] ?? [];
+
+            return Result::success();
+        });
         if ($read->isFailure()) {
             return $read;
         }
-        $holds = $read->getValue()[$tag->key] ?? [];
 
         return Result::successWithArray($holds, sprintf('Read the tag of %s back.', CountFormatter::withNoun(count($holds), 'item', 'items')), LogLevel::Debug);
     }
 
     /**
      * Reads each item once by its ID, 200 a request, and answers every tag from the tags the item
-     * holds, so reading many tags costs no more requests than reading one.
+     * holds, so reading many tags costs no more requests than reading one. Each request's items
+     * are one answer.
      *
      * @param list<RemoteTagIdentity> $tags
      * @param list<RemoteTagItem> $items
-     * @return Result<array<string, array<array-key, bool>>>
+     * @param callable(array<array-key, array<array-key, bool>>): Result<mixed> $onAnswer
+     * @return Result<null>
      */
     #[Override]
-    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items, callable $onAnswer): Result
     {
         $user = $this->administrator($target);
         if ($user->isFailure()) {
@@ -109,16 +115,15 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
             }
         }
         $wanted = [];
-        $out = [];
         foreach ($tags as $tag) {
             $wanted[$tag->key] = UnicodeLower::lower($tag->key);
-            $out[$tag->key] = [];
         }
         foreach (array_chunk(array_map(strval(...), array_keys($ids)), self::READ_BACK_IDS) as $chunk) {
             $read = $this->apiClient->getItemsByIds($target->baseUrl, $target->credential, $chunk, true, $user->getValue());
             if ($read->isFailure()) {
                 return $read;
             }
+            $answer = [];
             foreach ($read->getValue() as $row) {
                 $id = Cast::toString($row['Id'] ?? '');
                 if ($id === '' || !isset($ids[$id])) {
@@ -126,12 +131,16 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
                 }
                 $held = array_flip(array_map(UnicodeLower::lower(...), JellyfinFamilyItemMapper::labels($row)));
                 foreach ($wanted as $key => $lower) {
-                    $out[$key][$id] = isset($held[$lower]);
+                    $answer[$key][$id] = isset($held[$lower]);
                 }
+            }
+            $taken = $onAnswer($answer);
+            if ($taken->isFailure()) {
+                return $taken;
             }
         }
 
-        return Result::successWithArray($out, sprintf('Read the tags of %s back.', CountFormatter::withNoun(count($ids), 'item', 'items')), LogLevel::Debug);
+        return Result::success(sprintf('Read the tags of %s back.', CountFormatter::withNoun(count($ids), 'item', 'items')), LogLevel::Debug);
     }
 
     #[Override]
