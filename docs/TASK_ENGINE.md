@@ -2235,7 +2235,12 @@ on the keyframe after it in an MPEG transport stream, TS and M2TS alike, and can
 FFmpeg names the time of the first and the last frame it re-encoded, and `ExactCutter` fails the exact cut
 when they are not the frames asked for, so the file is cut on keyframes and its row says so. The start of each
 part is read once the part is written, because FFmpeg can leave the first frame out, with every frame up to the
-next keyframe, and end with no error, and a part that lacks them fails the same way. Frames are told apart by their times, so a
+next keyframe, and end with no error, and a part that lacks them fails the same way. So does a part whose end is
+not as planned, which `ExactCutter::endsAsPlanned()` reads with it: the frames of the last second before the next cut,
+which each `ExactCutPoint` names, and for each audio track a packet as late as the source has one there. The merged
+Matroska file of a part has no index, so `MatroskaVideoMerge::merge()` gives the byte its last seconds start at, and
+an MP4 part and the source are read by a seek. A part between two keyframes, or after the last one, holds no frame a
+copy can start on, so it is re-encoded whole, and `ExactCutPlan` counts its seconds at the cut that starts it. Frames are told apart by their times, so a
 VOB or MPG file, and a file whose frames near a cut have none, as an AVI's have not, is cut on keyframes too. The other
 tracks are copied between the two cuts, and a subtitle line that runs past the end of its part or stretch is
 ended at the cut by FFmpeg's `setts` filter, because mkvmerge starts the next stretch of a trim only where
@@ -2246,12 +2251,20 @@ the video, which reads the whole file, also writes the subtitle packets to a wor
 `SubtitleLinesAtCuts` makes the lines at the cuts from it, which `MatroskaVideoMerge` puts into the part. A PGS
 line carries no length and leaves the screen with the next packet of its track, so the class draws the one on
 the screen at the start of a part there, and writes an empty picture at the cut that ends the part. DVB
-subtitles and ARIB captions are copied as they are. A track FFmpeg writes into no Matroska file, such as
+subtitles go the same way, drawn by the packets since the last page that starts afresh, as `DvbPagesAtCuts` tells, and
+ARIB captions are copied as they are. A split on keyframes gives its parts the same lines: the command that cuts writes
+the subtitle packets beside the parts, and `KeyframePartLines` makes a file of the lines of each part that has one
+across a cut, counted from the keyframe the part starts on. FFmpeg's segment list names that keyframe a few
+hundredths late, so it is looked for in the source. `SplitPartWriter` then copies that part alone once more. A track FFmpeg writes into no Matroska file, such as
 teletext, keeps the whole file on keyframes, and `ExactCutTracks` tells it from the streams before anything is
 encoded. The first part of an MP4 keeps a sound packet that starts just before zero, which an encoder writes
-and the edit list hides only in part. After a trim's stretches are
-joined, `PartJoiner::placesOfStretches()` reads the pictures around each mark, and a picture that stands
-there over 0.15 seconds longer than in the joined file puts the trim on keyframes, with the reason in the
+and the edit list hides only in part. A trim on keyframes writes each stretch to a file of its own with mkvmerge, which then appends them. Told to append
+the ranges of one file, mkvmerge counts what it left out up to the end of the last packet it left out, so a subtitle line
+that ran over the start of a stretch moved that stretch back by as long as the line had left. `StretchLineEnds` ends the
+lines of each stretch where it ends. After a trim's stretches are
+joined, `PartJoiner::placesOfStretches()` reads the pictures and the sound around each mark, and a trim whose times
+step back there is not kept. A picture that stands
+there over 0.15 seconds longer than in the joined file puts an exact trim on keyframes, with the reason in the
 row and the mark and the time in the log. The sound's last packet can hold the picture for almost its own
 length, measured as 0.03 seconds with AAC and 0.1 with the longest packets of Opus, 0.12 seconds. The chapters
 and the subtitle files of the trimmed file are placed by the first picture of each stretch it read, so those

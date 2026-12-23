@@ -50,6 +50,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class JoinVideoPartsTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    /** The step of a join that fails, "join" or "trim", or ''. */
+    private string $failing = '';
+
     /** @var list<bool> Whether each trim was asked to cut at its marks. */
     private array $trimsExact = [];
 
@@ -540,6 +543,23 @@ final class JoinVideoPartsTest extends TestCase
         self::assertSame([], $this->installs);
     }
 
+    /** A join or a trim that failed because a part was replaced meanwhile says so, and one whose parts are the same says what failed. */
+    public function testAJoinAndATrimThatFailedSayThatAPartChanged(): void
+    {
+        foreach (['join' => 'Could not join the parts', 'trim' => 'Could not cut the marked stretches out of the joined file'] as $step => $own) {
+            $this->failing = $step;
+            $this->planned = $step === 'join' ? null : new \App\Tasks\Plans\ChosenItemsEntry(40, $this->path('Movie (1999) - cd1.avi'), [['id' => 'part:1', 'kept' => true], ['id' => 'part:2', 'kept' => true]], [[5000, 7000]]);
+            foreach ([$own, 'A part changed while the parts were joined'] as $said) {
+                $this->duringJoin = $said === $own ? null : function () use ($step, $own): void {
+                    file_put_contents($this->path('Movie (1999) - cd2.avi'), str_repeat('another file, ', strlen($step . $own)));
+                };
+
+                self::assertSame($said, $this->task(dryRun: false)->processItem($this->item('Movie (1999) - cd1.avi', autoAccept: true))->getMessage());
+                self::assertSame([], glob($this->folder . '/.tmp/*'));
+            }
+        }
+    }
+
     public function testAFailedInstallLeavesNoOutput(): void
     {
         $installer = self::createStub(StagedOutputInstaller::class);
@@ -721,6 +741,11 @@ final class JoinVideoPartsTest extends TestCase
             $temp = $this->folder . '/.tmp/joined.mkv';
             file_put_contents($temp, 'joined');
             ($this->duringJoin ?? static function (): void {})();
+            if ($this->failing === 'join') {
+                @unlink($temp);
+
+                return Result::commandFailure('mkvmerge could not join the parts');
+            }
 
             return Result::successWithObject(new JoinedParts($temp, $this->joinedStarts, 18.05, $this->warnings, $this->leftOut, zeros: $this->ownStarts));
         });
@@ -731,6 +756,9 @@ final class JoinVideoPartsTest extends TestCase
             /** @var list<array{int, int}> $trims */
             $this->trims[] = $trims;
             $this->trimsExact[] = $exactCuts;
+            if ($this->failing === 'trim') {
+                return Result::commandFailure('Could not read the keyframes of the joined file');
+            }
             $temp = $this->folder . '/.tmp/trimmed.mkv';
             file_put_contents($temp, 'trimmed');
 

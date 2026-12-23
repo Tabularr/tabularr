@@ -100,6 +100,9 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /** What another program does to the original while the segment muxer runs. */
     private ?\Closure $meanwhile = null;
 
+    /** How many segments FFmpeg does not write, as for a file that ends before the last cut. */
+    private int $partsLeftOut = 0;
+
     /** What gives the original's subtitle files and other sidecars their rows, when a test watches it. */
     private ?\App\MediaProcessing\Splitting\SplitSidecarRows $subtitleRows = null;
 
@@ -1020,6 +1023,26 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         }
     }
 
+    /**
+     * A shorter file put in the original's place ends before the last cut, so FFmpeg writes no last part. The row
+     * says that the file changed, as with one of the same length, and not what FFmpeg left out.
+     */
+    public function testAFileReplacedByAShorterOneWhileItWasSplitSaysThatItChanged(): void
+    {
+        $this->partsLeftOut = 2;
+        $this->split(autoAccept: true, installer: self::createStub(StagedOutputInstaller::class), expectFailure: null);
+        self::assertSame('Could not split the file', $this->lastResult?->getMessage(), 'a file that is still the same failed for a reason of its own');
+
+        $this->meanwhile = function (): void {
+            file_put_contents($this->source, 'short');
+        };
+        $this->split(autoAccept: true, installer: self::createStub(StagedOutputInstaller::class), expectFailure: null);
+
+        self::assertSame('The file changed while it was split, so it was left as it is. Run the task again to split it.', $this->lastResult->getMessage());
+        self::assertSame('short', file_get_contents($this->source));
+        self::assertSame([], glob($this->season . '/.tmp/{,.}*S01E0*', GLOB_BRACE) ?: []);
+    }
+
     /** The original's entry holds the file as the split read it, so Accept refuses one that changed since. */
     public function testTheOriginalsEntryHoldsTheFileAsTheSplitReadIt(): void
     {
@@ -1182,7 +1205,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
             ($this->meanwhile ?? static fn(): null => null)();
             $times = $argv[array_search('-segment_times', $argv, true) + 1] ?? '';
             $template = (string) end($argv);
-            for ($i = 0; $i <= count(explode(',', (string) $times)); $i++) {
+            for ($i = 0; $i <= count(explode(',', (string) $times)) - $this->partsLeftOut; $i++) {
                 file_put_contents(str_replace(['%03d', '%%'], [str_pad((string) $i, 3, '0', STR_PAD_LEFT), '%'], $template), 'segment ' . $i);
             }
             if ($this->listedParts !== []) {
