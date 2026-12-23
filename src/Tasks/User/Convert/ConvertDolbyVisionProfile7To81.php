@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
@@ -201,6 +202,9 @@ class ConvertDolbyVisionProfile7To81 extends AbstractBatchProcessor
         $full = $output->original === null ? $full : $output->original->fullEnhancementLayer;
 
         $checked = $this->checkOutput($output->path, $stream);
+        if ($checked instanceof Result) {
+            return Result::commandFailure('Could not check the converted file')->withCause($checked);
+        }
         if ($checked !== null) {
             return Result::commandFailure("The converted file is not what was expected\n" . $checked);
         }
@@ -231,12 +235,15 @@ class ConvertDolbyVisionProfile7To81 extends AbstractBatchProcessor
      * What is wrong with the converted file as MediaInfo reads it, or null when it holds Dolby
      * Vision profile 8.1 on an HDR10 base layer with no enhancement layer, in one video track
      * with the original picture's frame count.
+     * A read a time limit ended says nothing of the file, so its failure is the answer.
+     *
+     * @return string|Result<never>|null
      */
-    private function checkOutput(string $path, DolbyVisionStream $original): ?string
+    private function checkOutput(string $path, DolbyVisionStream $original): string|Result|null
     {
         $read = $this->mediainfoService->getMediaInfoForPathInMemory($path)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
-            return 'MediaInfo could not read it';
+            return WorkStops::in($read) === null ? 'MediaInfo could not read it' : $read;
         }
         /** @var list<MediaInfoVideo> $videoTracks */
         $videoTracks = array_values($read->getValue()->videoTracks);

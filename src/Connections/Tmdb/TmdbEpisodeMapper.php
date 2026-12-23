@@ -12,6 +12,7 @@ use App\MetadataProvider\Models\MetadataProviderEpisodeFacts;
 use App\MetadataProvider\Models\MetadataProviderEpisodeList;
 use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
 use App\MetadataProvider\Models\MetadataProviderSeason;
+use App\MetadataProvider\Support\UsualEpisodeLength;
 
 /**
  * Reads TMDB's seasons and episode groups into the metadata provider's episode models.
@@ -194,6 +195,28 @@ final class TmdbEpisodeMapper
         $episodes = self::sorted($episodes);
 
         return new MetadataProviderEpisodeList($order, array_values($seasons), $order->order === EpisodeOrder::Absolute ? self::numberedInARun($episodes) : $episodes);
+    }
+
+    /**
+     * The usual length of the regular episodes of the seasons a series answer brings along, in
+     * seconds, or null when it brings none with a length.
+     *
+     * @param array<array-key, mixed> $answer
+     */
+    public static function usualLength(array $answer): ?float
+    {
+        $lengths = [];
+        foreach ($answer as $key => $value) {
+            $season = is_string($key) && str_starts_with($key, 'season/') ? Cast::toStringKeyedArray($value) : [];
+            if (Cast::toInt($season['season_number'] ?? null) < 1) {
+                continue;
+            }
+            foreach (Cast::toList($season['episodes'] ?? null) as $episode) {
+                $lengths[] = Cast::toInt(Cast::toStringKeyedArray($episode)['runtime'] ?? null) * 60.0;
+            }
+        }
+
+        return UsualEpisodeLength::of($lengths);
     }
 
     /**

@@ -149,13 +149,14 @@ final class TmdbTitleMapperFactsTest extends TestCase
     }
 
     /**
-     * Many newer series answer `episode_run_time` as an empty list, and the answer's last aired
-     * episode then gives the runtime. A runtime in the list wins, and a series with neither keeps
-     * none.
+     * Many newer series answer `episode_run_time` as an empty list. The answer's last aired episode
+     * never gives the runtime, because a finale is often much longer than the other episodes, so
+     * without a season's episodes in the answer such a series keeps none.
+     *
+     * @param array<string, mixed> $answer
      */
-    /** @param array<string, mixed> $answer */
     #[DataProvider('seriesRuntimes')]
-    public function testASeriesWithoutAnEpisodeRunTimeTakesItsLastAiredEpisodesRuntime(array $answer, ?float $seconds): void
+    public function testTheLastAiredEpisodeNeverGivesASeriesItsRuntime(array $answer, ?float $seconds): void
     {
         self::assertSame($seconds, TmdbTitleMapper::title(['id' => 1, 'name' => 'Show'] + $answer, MediaKind::Series, 'US')->durationSeconds);
     }
@@ -163,10 +164,10 @@ final class TmdbTitleMapperFactsTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, ?float}> */
     public static function seriesRuntimes(): iterable
     {
-        yield 'an empty list and a last episode' => [['episode_run_time' => [], 'last_episode_to_air' => ['id' => 9, 'runtime' => 52]], 3120.0];
-        yield 'no list and a last episode' => [['last_episode_to_air' => ['runtime' => 24]], 1440.0];
+        yield 'an empty list and a last episode' => [['episode_run_time' => [], 'last_episode_to_air' => ['id' => 9, 'runtime' => 52]], null];
+        yield 'no list and a last episode' => [['last_episode_to_air' => ['runtime' => 24]], null];
         yield 'a list and a last episode' => [['episode_run_time' => [45], 'last_episode_to_air' => ['runtime' => 52]], 2700.0];
-        yield 'a list of 0 and a last episode' => [['episode_run_time' => [0], 'last_episode_to_air' => ['runtime' => 30]], 1800.0];
+        yield 'a list of 0 and a last episode' => [['episode_run_time' => [0], 'last_episode_to_air' => ['runtime' => 30]], null];
         yield 'an empty list and no runtime on the last episode' => [['episode_run_time' => [], 'last_episode_to_air' => ['runtime' => null]], null];
         yield 'an empty list and no last episode' => [['episode_run_time' => [], 'last_episode_to_air' => null], null];
     }

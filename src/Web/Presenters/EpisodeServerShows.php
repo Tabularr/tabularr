@@ -104,6 +104,17 @@ final readonly class EpisodeServerShows
             : 'Files of this series were renamed, and Tabularr has not found them in ' . $this->name . ' yet. Tabularr reads this series again ' . $this->renamedAt;
     }
 
+    /**
+     * What the dialog of the files the server shows wrong says in place of a scan of the library while
+     * {@see renamed()}, '' otherwise: that Tabularr reads the series again and when. The dialog's own
+     * read is the one that found the files missing, and Tabularr asked for the scan, or
+     * the server watches the folder itself.
+     */
+    public function renamedReadSentence(): string
+    {
+        return $this->renamed() ? 'Files of this series were renamed, and Tabularr reads this series again ' . $this->renamedAt . '.' : '';
+    }
+
     /** What the server shows while it is still applying a new order, after its name. */
     public function applyingSentence(): string
     {

@@ -130,6 +130,47 @@ final class CommandRunnerDeadlineTest extends TestCase
         self::assertSame(LogLevel::Error, $result->getLogLevel());
     }
 
+    /**
+     * A program can fail by itself in the same moment its limit passes, between the runner's look at
+     * the program and its look at the clock. The program ended first, so the file keeps its cause.
+     */
+    public function testAProgramThatFailedAsTheLimitPassedKeepsItsOwnCause(): void
+    {
+        $ended = $this->createTemporaryDirectory('failed-at-the-limit') . '/ended';
+        $clock = new class ($ended) implements MonotonicClock {
+            private int $reads = 0;
+
+            public function __construct(private readonly string $ended) {}
+
+            #[\Override]
+            public function now(): float
+            {
+                if (++$this->reads === 1) {
+                    return 0.0;
+                }
+                for ($waited = 0; !is_file($this->ended) && $waited < 600; $waited++) {
+                    usleep(50_000);
+                }
+                usleep(500_000);
+
+                return 100.0;
+            }
+        };
+        $code = 'usleep(200000); echo "disk full"; file_put_contents(' . var_export($ended, true) . ', "1"); exit(3);';
+
+        foreach ([RunStop::TimeLimit, FileStop::TimeLimit] as $stop) {
+            @unlink($ended);
+            $runner = $this->runner(1.0, clock: clone $clock, stop: $stop);
+            $result = $runner->run($this->command($code));
+
+            self::assertFalse($runner->timedOut());
+            self::assertSame(3, $runner->returnCode());
+            self::assertTrue($result->isCommandFailure());
+            self::assertNull($result->getFailureReason());
+            self::assertStringContainsString('disk full', $result->getMessage());
+        }
+    }
+
     public function testNoDeadlineKeepsRunAndUnlimitedWatchWorking(): void
     {
         $runner = $this->runner(null);

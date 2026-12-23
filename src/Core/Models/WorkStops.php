@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Models;
 
+use App\Core\ScriptTaskApi;
+
 /** Gives a failure the {@see WorkStop} that ended the work, and finds it again. */
+#[ScriptTaskApi('A task that goes on after a failed read asks it whether a time limit or a Stop ended that read.')]
 final class WorkStops
 {
     /**

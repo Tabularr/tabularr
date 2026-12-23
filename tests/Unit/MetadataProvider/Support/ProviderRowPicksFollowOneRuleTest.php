@@ -34,7 +34,7 @@ final class ProviderRowPicksFollowOneRuleTest extends TestCase
      * @var array<string, array{0: int, 1: string}>
      */
     private const array LISTS_EVERY_CONNECTION = [
-        'src/MetadataProvider/Repositories/MetadataProviderTitleRepository.php' => [2, "connectionIdsHolding() names every connection that holds a row, on or off, because a person's match decision applies to each of them, and episodeMedians() lists the episode runtimes of every connection, which recordFacts() keys to the row it picked by the rule."],
+        'src/MetadataProvider/Repositories/MetadataProviderTitleRepository.php' => [1, "connectionIdsHolding() names every connection that holds a row, on or off, because a person's match decision applies to each of them."],
         'src/Library/Artwork/ArtworkSourceRepository.php' => [3, 'ProviderArtworkSources keeps only the rows of usable connections, which are on, and ranks them by the merge order.'],
         'src/MetadataProvider/Repositories/MetadataProviderMatchRepository.php' => [1, 'Metadata Matches lists the candidates of every connection, oldest attempt first, and picks none.'],
         'src/MetadataProvider/EpisodeOrders/EpisodeOrderRepository.php' => [1, "unscored() counts the orders of every connection again against that connection's own row, and picks none."],

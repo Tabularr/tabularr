@@ -55,11 +55,11 @@ final class MetadataProviderRecordFactsTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * A record with no runtime of its own, as TMDB leaves many long series, takes the median
-     * runtime of its episodes on the same connection, specials and episodes with no runtime left
-     * out, and says the runtime is its episodes'. A record with a runtime of its own keeps it.
+     * A record's runtime is the median runtime of its episodes on the same connection, specials and
+     * episodes with no runtime left out, and the record says so. A record none of whose episodes has a
+     * runtime keeps its own.
      */
-    public function testARecordWithNoRuntimeTakesTheMedianOfItsEpisodes(): void
+    public function testARecordTakesTheMedianRuntimeOfItsEpisodes(): void
     {
         foreach ([[0, 1, 600.0], [1, 1, 3000.0], [1, 2, 3600.0], [1, 3, 3360.0], [2, 1, null], [2, 2, 2400.0]] as [$season, $episode, $duration]) {
             $this->exec(sprintf(
@@ -81,8 +81,11 @@ final class MetadataProviderRecordFactsTest extends LibraryMutationDatabaseTest
         $tmdb = $facts['themoviedb'] ?? null;
         $tvdb = $facts['thetvdb'] ?? null;
 
-        self::assertSame([3180.0, true], [$tmdb?->runtimeSeconds, $tmdb?->runtimeOfEpisodes], 'The median of 2400, 3000, 3360, and 3600 seconds is 3180.');
-        self::assertSame([3360.0, false], [$tvdb?->runtimeSeconds, $tvdb?->runtimeOfEpisodes], 'A runtime of its own stands.');
+        self::assertSame([3360.0, true], [$tmdb?->runtimeSeconds, $tmdb?->runtimeOfEpisodes], 'Of 2400, 3000, 3360, and 3600 seconds, the longer of the two in the middle, because an episode has that length.');
+        self::assertSame([9000.0, true], [$tvdb?->runtimeSeconds, $tvdb?->runtimeOfEpisodes], 'The episodes stand before a runtime of its own.');
+        $this->exec('DELETE FROM metadataprovider_entries WHERE connection_id = 4');
+        $own = $this->repository()->recordFacts([1])->getValue()[1]['thetvdb'] ?? null;
+        self::assertSame([3360.0, false], [$own?->runtimeSeconds, $own?->runtimeOfEpisodes]);
     }
 
     public function testNoTitleReadsNothing(): void

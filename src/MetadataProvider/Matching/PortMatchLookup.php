@@ -70,7 +70,7 @@ final class PortMatchLookup implements MatchLookup
     {
         $this->requests += count($requests);
         $out = [];
-        $asks = array_map(fn(array $request): array => $request + ['locale' => $this->locale], $requests);
+        $asks = array_map(fn(array $request): array => $request + ['locale' => $this->locale, 'episodeLengths' => true], $requests);
         foreach ($this->titles->titles($this->connection, $asks, $this->pass) as $key => $answer) {
             $answer->log($this->resultHandler, __METHOD__);
             if ($answer->isSuccess()) {

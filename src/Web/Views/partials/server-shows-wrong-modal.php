@@ -32,7 +32,8 @@ use App\Web\Presenters\ViewEscape;
  * between Files with a Problem, where it opens, and All Files, where a right file is marked Right
  * episode. Under the list, a sentence for each kind of file says what is wrong and ends in a button
  * that opens the dialog where it is put right, after a sentence that says to scan the library in the
- * server where the server's list is out of date: Rename in Sonarr for the files whose name and Sonarr
+ * server where the server's list is out of date, or when Tabularr reads the server again while it is
+ * about to after a rename: Rename in Sonarr for the files whose name and Sonarr
  * name different episodes, and Choose Episodes, on the order the server shows, for the files
  * Tabularr is not sure of and those it knows only by the episode number in their file names. Other
  * sentences say when the server shows a file under an episode ID no match names, or no episode ID at
@@ -52,11 +53,14 @@ use App\Web\Presenters\ViewEscape;
  * @var string $rightText What has the server show the files as the right episode, or ''.
  * @var string $applying That the server is still applying the order Set Episode Order set, and when
  *                       Tabularr reads the series again, '' when it is not, in which case the dialog lists nothing.
+ * @var string $readAgain When Tabularr reads renamed files of the series on the server again, which the sentence
+ *                        under the list says in place of a scan of the library, '' while no such read waits.
  * @var string|null $shownOrder The order the server shows the series in, as `service|value`, which Choose Episodes opens on, or ''.
  */
 $art = ($art ?? null) instanceof ModalArt ? $art : null;
 $shownOrder = isset($shownOrder) && is_string($shownOrder) ? $shownOrder : '';
 $applying ??= '';
+$readAgain ??= '';
 $all = ServerShowsWrongRow::allOf($preview);
 $rows = array_values(array_filter($all, static fn(ServerShowsWrongRow $row): bool => $row->problem));
 // A file the server holds no episode of is in none of its libraries, so it adds no library to count.
@@ -80,7 +84,7 @@ $toCheck = array_values(array_filter($rows, static fn(ServerShowsWrongRow $row):
 $byNumber = array_values(array_filter($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::BY_NUMBER && !$row->sonarrDiffers()));
 $uncompared = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::UNCOMPARED);
 $severalEpisodes = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::SEVERAL);
-$scan = ServerShowsWrongRow::scanText($rows, $server);
+$scan = ServerShowsWrongRow::scanText($rows, $server, $readAgain);
 [$orderService, $orderValue] = [...explode('|', $shownOrder, 2), ''];
 /**
  * The button that opens Choose Episodes on the files of `$chosen`, in the order the server shows, in
@@ -174,7 +178,7 @@ $same = Badge::html('Same', BadgeTone::Muted, small: true, attributes: ['data-sa
                     </table>
                 </div>
                 <?php if ($scan !== ''): ?>
-                    <?= Callout::html(ViewEscape::escape($scan), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-not-on-disk' => '']) ?>
+                    <?= Callout::html(OptionName::marked($scan), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-not-on-disk' => '']) ?>
                 <?php endif; ?>
                 <?php if ($renamed): ?>
                     <?= Callout::html(OptionName::marked(ServerShowsWrongRow::OUT_OF_DATE), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-renamed' => ''], trailing: '<button type="button" class="btn btn--sm" hx-get="/partials/title/' . (int) $preview->titleId . '/rename-in-sonarr" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>') ?>

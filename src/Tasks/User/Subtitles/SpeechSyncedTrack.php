@@ -6,6 +6,8 @@ namespace App\Tasks\User\Subtitles;
 
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
@@ -47,7 +49,7 @@ final readonly class SpeechSyncedTrack
      *        person kept with Keep, and the lines a person took out with Take Out while Keep Every Line is on.
      * @return array{SubtitleSyncChange, string|null}|Result<mixed> The change with what makes the match weak when the
      *         check is only fairly sure of it, as {@see SpeechCheckWords::weakMatch()} says it, or the result that
-     *         leaves the track as it was.
+     *         leaves the track as it was, which fails with the Stop as its reason when a Stop ended the read of the audio.
      */
     public function change(?int $videoId, string $language, string $text, ?int $audioStream, ?array $speeds = null, bool $keepEveryLine = false, array $choices = []): array|Result
     {
@@ -61,7 +63,7 @@ final readonly class SpeechSyncedTrack
         $checked = $this->speechSync->check($videoId, $cues->getValue(), $language === '' ? null : $language, $audioStream, fn(): bool => $this->deadline->stopAsked(), $speeds)
             ->log($this->resultHandler, __METHOD__);
         if ($checked->isNoOp()) {
-            return Result::noOp(self::NOT_SYNCED . 'the read of the audio was stopped', LogLevel::Verbose);
+            return WorkStops::mark(Result::dependencyFailure('The read of the audio was stopped'), RunStop::Stop);
         }
         if ($checked->isFailure()) {
             return Result::dependencyFailure('Could not listen to the audio of the video')->withCause($checked);
