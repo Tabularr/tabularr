@@ -18,6 +18,10 @@ vi.mock('app/drop-import', async (importOriginal) => ({
     ...(await importOriginal()),
     importFromPicker: vi.fn(() => Promise.resolve()),
 }));
+vi.mock('app/history-modal', async (importOriginal) => ({
+    ...(await importOriginal()),
+    openHistoryModal: vi.fn(),
+}));
 vi.mock('app/file-upload', async (importOriginal) => ({
     ...(await importOriginal()),
     openUploadDialog: vi.fn(),
@@ -90,6 +94,7 @@ import {dialogAddress} from './support/dialog-request.js';
 import {installDesktopShell, resetDesktopShellForTests} from 'app/desktop-shell';
 import {knownUserAppNames, resetOpeningRulesForTests, resolveOpenAction} from 'app/opening-rules';
 import {copyRows} from 'app/copy-rows';
+import {openHistoryModal} from 'app/history-modal';
 import {importFromPicker} from 'app/drop-import';
 import {openUploadDialog} from 'app/file-upload';
 import {getMediaGrid} from 'app/media-grid';
@@ -1086,7 +1091,7 @@ describe('context menu shape', () => {
         }
     });
 
-    it('collapses the folder View row to History and keeps the rename pair', () => {
+    it('keeps the one history of a folder above the titles as a plain row, and the rename pair', () => {
         document.body.innerHTML = `
             <table><tbody>
                 <tr class="folder-row" data-path="/library/Show"><td class="folder-name">Show</td></tr>
@@ -3143,6 +3148,44 @@ describe('the File submenu', () => {
         ]);
         click('folder-upload-files');
         expect(openUploadDialog).toHaveBeenCalledWith('/library/Show', expect.any(Function));
+    });
+
+    /**
+     * A title folder and a folder inside a title have two histories, so both stand under View, as in
+     * a file's menu. A folder above the titles has one, which is a plain row, because a submenu holds
+     * two rows or more.
+     */
+    it.each([['a title folder', '/library/Show'], ['a season', '/library/Show/Season 01']])('puts History and Title History of %s under View, after Edit', (_name, path) => {
+        document.querySelector('tr.folder-row').outerHTML = `<tr class="folder-row" data-path="${path}" data-title-scope="1"><td class="folder-name">Show</td></tr>`;
+
+        showFolderContextMenu(20, 20, path, 'Show');
+
+        expect(topLevelMenuLabels()).toEqual(['Open', 'Open in New Tab', 'Run Task', 'Scan', 'Edit', 'View', 'Copy', 'File', 'Move to Trash']);
+        expect(submenuRows('View')).toEqual(['History', 'Title History']);
+        const view = document.querySelector('[data-action="folder-history"]').closest('.ctx-submenu-parent');
+        expect(view.querySelector('i').className).toBe('fa-solid fa-eye');
+        expect(view.nextElementSibling.classList.contains('menu-sep')).toBe(true);
+    });
+
+    it('walks into View of a title folder with the keyboard and opens each history from it', () => {
+        document.querySelector('tr.folder-row').dataset.titleScope = '1';
+        for (const [downs, call] of [
+            [0, ['folder', {path: '/library/Show', name: 'Show', granularity: 'week'}]],
+            [1, ['title', {path: '/library/Show', name: 'Show'}]],
+        ]) {
+            showFolderContextMenu(20, 20, '/library/Show', 'Show');
+            const view = document.querySelector('[data-action="folder-history"]').closest('.ctx-submenu-parent');
+            const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
+            view.tabIndex = -1;
+            view.focus();
+            press('ArrowRight');
+            expect(document.activeElement.dataset.action).toBe('folder-history');
+            for (let i = 0; i < downs; i++) {
+                press('ArrowDown');
+            }
+            press('Enter');
+            expect(openHistoryModal).toHaveBeenLastCalledWith(...call);
+        }
     });
 
     it('holds Move and Copy to Folder alone for several folders', () => {

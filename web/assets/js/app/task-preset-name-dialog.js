@@ -45,7 +45,7 @@ export function openNewPresetDialog({taskLabel, kept, create}) {
         backdrop.dataset.newPresetDialog = "";
         const rowsHtml = kept.map((item) => `<div><dt>${escapeHtml(item.name)}</dt><dd>${escapeHtml(item.value)}</dd></div>`).join("");
         backdrop.innerHTML = `<div class="modal-content modal-size--sm" role="dialog" aria-modal="true" aria-labelledby="${escapeHtml(id)}-title">
-            <div class="modal-header"><div class="modal-header__main">${modalTitleHtml("Save as Preset", {id: id + "-title"})}
+            <div class="modal-header"><div class="modal-header__main modal-header__main--wrap">${modalTitleHtml("Save as Preset", {id: id + "-title"})}
                 <p class="modal-header__subtitle">${escapeHtml(taskLabel)}</p></div>
                 <div class="modal-header__actions">${modalHelpHtml("task-preset-save")}${modalCloseHtml({action: "new-preset.close"})}</div></div>
             <div class="modal-body">

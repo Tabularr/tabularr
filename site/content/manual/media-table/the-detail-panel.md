@@ -173,8 +173,7 @@ The title commands button on the band has the actions for the whole title, cover
 | *Run Task* | Runs a task on every file of the title |
 | *Scan* | Has {task:df67aee3} and {task:46b98506} for the title's folder, and {task:eb7dd9e5}, which asks your other apps to look at it |
 | *Edit* | Has the *Tracks*, *Subtitles*, and *Release Info* editors for the title's files, *Episode Cuts* for one video file, which opens the [cuts](../manage-tasks/split-multi-episode-files.md#adjust-the-cuts) of a split that waits in {page:Staged} or of a file {task:0dd0c39e} skipped, and below a divider the commands for the title itself: *Title Metadata Choices*, *Metadata Matches…* for a movie or a series, *Title Tags*, *Title in* each connection that has the title, and for a series, whether or not a media server has it, *Open in Episode Matching*, which opens the series' card under *Episode Matching* in {page:ReviewMatches}, where you change its order. A series that no view there lists yet gets a sentence that says why in its place |
-| *History* | Opens the history of the title's files |
-| *Title History* | Opens [Title History](../tasks/title-history.md), which lists the title's folder moves, merges, and the choices made on it |
+| *View* | Has *History*, which opens the [history](../tasks/file-history.md#folder-history) of the title's files, and [Title History](../tasks/title-history.md), which lists the title's folder moves, merges, and the choices made on it |
 | *Copy* | Copies the folder's name or path, or the title's names and links |
 | *File* | Uploads files into the folder, moves the title, copies the folder, and renames the folder or the files inside it |
 | *Delete Title* | Opens the *Delete* dialog on the title |
