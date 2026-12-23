@@ -304,8 +304,8 @@ readonly class ReorderFiles
         // a join whose tools are missing is said now, while the rename still names the parts.
         $refusal = $two === ReorderFilesDialog::JOIN && $sharing !== [] ? $this->joins->refusal() : null;
         $join = $two === ReorderFilesDialog::JOIN && $sharing !== [] && $refusal === null;
-        // The choices are kept in one database and the rename is queued in another, so both are written
-        // down first, and a process killed in between leaves them to {@see ReorderRenameDuty}.
+        // Each choice and the launch commit on their own, so all of them are written down first, and a
+        // process killed in between leaves them to {@see ReorderRenameDuty}.
         $reorder = new OwedReorder(0, $titleId, $titlePath, $choices->getValue()['service'], $answers, (new ChosenEpisodes(parts: $parts->getValue(), join: $join))->toText(), ProcessIdentity::current(), time());
         $written = $this->owed->write($reorder)->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {

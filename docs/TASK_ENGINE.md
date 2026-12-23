@@ -2573,6 +2573,7 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `WatchPutBackDuty` | Restore Watch History After Renames | No, it finishes a person's rename that a stop left, on the files it renamed, and puts back the marks a media server still owes once that server lists the renamed files |
 | `OwedTrashRecordDuty` | Record Trash Moves | No, it reads only the database and records the moves of a stopped run |
 | `StoppedRenamesDuty` | Finish Stopped Renames | No, it reads only the database, and a video in a hidden folder is missing everywhere until the task gave it a name |
+| `ReorderRenameDuty` | Rename Files to Episode Order | No, it queues the rename a person asked for in Reorder Files when a stop came before it was queued |
 | `ConnectionDataClearDuty` | Clear Connection Data | No, it finishes a person's removal of a connection, whose data the pages show until it ends |
 | `FinishMediaServerReadsDuty` | Finish Media Server Reads | Yes for a run of files alone, because the files a scan left waiting can be most of a library after its first scan and a restart finds every read that fell due while Tabularr was down; no for a series read, which falls due at the time a person's Set Episode Order set |
 | `SchedulingDuty` | A schedule's task | Yes for a schedule whose time fell in the `SCHEDULE_MISSED_GRACE_SECONDS`, fifteen minutes, before the first runner of a new launch started, as after a restart or an update just past a daily scan's time, whose run is queued at once with what is left of the wait; no for one due after that start, which a person's schedule set, and for one that a recycle within the launch passed, which runs at once. A schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour |
@@ -2604,6 +2605,24 @@ through `TaskHandler::launchNow()`, which brings the waiting merge forward and s
 `ReadSpeechProfilesDuty` starts its run at once, or brings a waiting one forward through
 `AfterStartupLauncher::bringForward()`, while a check a person asked for, as from Sync to Audio,
 waits.
+
+A run that `AfterStartupLauncher` launched carries the mark `TaskJob::STARTUP_WAIT_OPTION` among its
+options, and so does a schedule's run that waits for the end of the wait. No launch differs from another
+by the mark, and a retry leaves it out. `StartupWaitDuty` reads it twice in a launch of the server:
+
+- When the first runner of the launch starts, before the scheduling duty starts anything, the start of
+  each queued run that carries the mark moves to the end of the new wait, because a run that waited for
+  the earlier start's wait, or for a worker, would otherwise start in the first minutes of the new one.
+  A queued run that a schedule started at its time moves too, as a schedule due right before the start
+  waits. A run a person started and one another app asked for keep their start, and so does a run of a
+  duty that the table above says does not wait.
+- Once the wait has ended by the monotonic clock, each run that carries the mark and whose `not_before`
+  still lies ahead starts, because the start on the row is a time of day, and a clock set back during
+  the wait would hold the run for as long as the clock went back. A start time a person, a schedule, or
+  another app chose carries no mark and stays.
+
+A run loses the mark when its start gets another reason: when it is brought forward, or when it goes back
+to the queue to look again later.
 
 ## Starting a task from a trigger
 

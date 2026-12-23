@@ -274,6 +274,14 @@ that still reaches `EditTracks::processItem()`, as when a background read replac
 a person's launch and the run, is deferred with `DetailedMediaInfoCheck::PLANNED_FROM_FAST_READ`
 and never applied. `TrackEditFastReadPlanTest` holds this.
 
+A plan a person makes by hand in the Edit Tracks dialog carries no `fast_read` mark, because it names
+each track by its place in the file and its UID, which a detailed read does not change, so it changes the
+track the person chose whatever the page called its codec, and `TrackSourceMatcher` refuses a file whose
+tracks are others. The person still picks by what the page shows, so a file whose fast read can hide a
+track's format, channel layout, or HDR format says so above its tracks, `fastRead` in
+`TrackEditorPresenter::fileViews()`, and Read Detailed MediaInfo beside it reads the files that wait
+through `TrackDetailedReads`, a few at a time, and changes only what the rows say of the tracks.
+
 Nothing is inserted into a batch that is running. A read a task makes in memory, of a file it
 has just written, is always a detailed read.
 

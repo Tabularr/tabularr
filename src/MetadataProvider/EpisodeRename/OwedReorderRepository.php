@@ -20,8 +20,8 @@ use App\Library\Owed\OwedWorkLedger;
  * What Reorder Files was asked for and has not queued yet, the rows of the reason
  * {@see OwedWorkLedger::REORDER_RENAME} in the owed work ledger.
  *
- * The choices are kept in the main database and the rename is queued in runtime.db, so no transaction
- * holds both. The row is written before the first choice and deleted once the rename is queued, so a
+ * Each choice merges the series in transactions of its own, and the launch of the rename writes the main
+ * database and runtime.db, so no one transaction holds them all. The row is written before the first choice and deleted once the rename is queued, so a
  * process killed in between leaves it, and {@see \App\Web\Services\ReorderRenameDuty} finishes it.
  */
 class OwedReorderRepository

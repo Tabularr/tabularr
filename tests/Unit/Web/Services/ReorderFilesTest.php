@@ -436,7 +436,7 @@ final class ReorderFilesTest extends TestCase
     }
 
     /**
-     * The choices and the rename are in two databases, so both are written down before the first choice is
+     * Each choice and the launch commit on their own, so all are written down before the first choice is
      * kept, and the row goes once the rename is queued, or once a refused rename took the choices back.
      */
     public function testWhatIsReorderedIsWrittenDownUntilTheRenameIsQueued(): void
