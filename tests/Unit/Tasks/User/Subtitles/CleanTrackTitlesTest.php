@@ -416,7 +416,6 @@ final class CleanTrackTitlesTest extends TestCase
     public function testARealRunHandsTheRunOptionsToMkvPropEdit(): void
     {
         $this->mkvPropEdit->expects($this->once())->method('setIsDryRun')->with(false);
-        $this->mkvPropEdit->expects($this->once())->method('setIsIgnoreErrors')->with(false);
         // Finalize is the task's own decision, not a run option, and it is TRUE. See
         // testTheInPlacePathFinalizesSoTheEditIsRecorded() for what false costs.
         $this->mkvPropEdit->expects($this->once())->method('setFinalize')->with(true);

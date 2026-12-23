@@ -20,6 +20,7 @@ use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper;
 use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
@@ -379,7 +380,6 @@ final class TrackEditApplier
 
         $this->mkvPropEditProcessor->clearTrackArguments();
         $this->mkvPropEditProcessor->setIsDryRun($dryRun);
-        $this->mkvPropEditProcessor->setIsIgnoreErrors(false);
         $this->mkvPropEditProcessor->setFinalize(true);
 
         // MediaInfo before 26.05 reports none of a Matroska track's service flags, and no
@@ -434,7 +434,7 @@ final class TrackEditApplier
             return Result::successWithObject(TrackEditDisposition::Changed, 'Dry run: would edit track properties.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
         }
         if ($applyResult->isFailure()) {
-            return Result::commandFailure($applyResult->getMessage());
+            return MatroskaHeaderKeeper::failureOf($applyResult->getMessage(), $applyResult);
         }
         $this->trackPropertyRecorder->recordEdit($item, $before);
 

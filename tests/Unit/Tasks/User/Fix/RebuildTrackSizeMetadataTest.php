@@ -182,10 +182,9 @@ final class RebuildTrackSizeMetadataTest extends TestCase
         $this->mkvPropEdit->method('finalize')->willReturn(Result::success());
 
         $this->mkvPropEdit->expects($this->once())->method('setIsDryRun')->with(false);
-        $this->mkvPropEdit->expects($this->once())->method('setIsIgnoreErrors')->with(true);
         $this->mkvPropEdit->expects($this->once())->method('setFinalize')->with(false);
 
-        self::assertTrue($this->process([], ignoreErrors: true, delay: 7)->isSuccess());
+        self::assertTrue($this->process([], delay: 7)->isSuccess());
     }
 
     /** The same wiring on the force_remux branch, onto each processor in the chain. */

@@ -145,12 +145,11 @@ class TrackPropertyReverter
     private function writeBack(TrackPropertyRevert $revert, string $path): Result
     {
         // The processor is a container singleton that a long-lived worker hands to the next
-        // task, so its three settings go back to what that task set, whatever the write does.
+        // task, so its two settings go back to what that task set, whatever the write does.
         $processor = $this->mkvPropEditProcessor;
-        $saved = [$processor->isDryRun(), $processor->isIgnoreErrors(), $processor->isFinalize()];
+        $saved = [$processor->isDryRun(), $processor->isFinalize()];
         $processor->clearTrackArguments();
         $processor->setIsDryRun(false);
-        $processor->setIsIgnoreErrors(false);
         $processor->setFinalize(false);
         try {
             foreach ($revert->tracks as $track) {
@@ -161,8 +160,7 @@ class TrackPropertyReverter
             $applied = $processor->applyTrackProperties(new TaskRunFile($path))->log($this->resultHandler, __METHOD__);
         } finally {
             $processor->setIsDryRun($saved[0]);
-            $processor->setIsIgnoreErrors($saved[1]);
-            $processor->setFinalize($saved[2]);
+            $processor->setFinalize($saved[1]);
         }
         if ($applied->isFailureOrNoOp()) {
             return Result::commandFailure('Could not write the track properties back: ' . $applied->getMessage())->withCategory(LogCategory::forClass(self::class));

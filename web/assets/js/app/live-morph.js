@@ -41,7 +41,7 @@
 
 import {MORPH_SAME_ATTRIBUTE, morphChildren, morphElement} from "app/dom-morph";
 import {firstControl, markPlace, neighborOf} from "app/focus-place";
-import {getComboboxFromElement} from "app/combobox";
+import {getComboboxFromElement, followConfigAtRest} from "app/combobox";
 
 /** The attribute a live region carries to be patched rather than replaced. */
 export const LIVE_MORPH_ATTRIBUTE = "data-live-morph";
@@ -93,14 +93,18 @@ function followValue(current, next) {
     const combo = getComboboxFromElement(current);
     const before = configOf(current);
     const after = configOf(next);
-    if (combo === null || before.rest === "" || before.rest !== after.rest) {
+    if (before.rest === "" || before.rest !== after.rest) {
         return false;
-    }
-    if (combo.getValue() === next.getAttribute(SENT_ATTRIBUTE)) {
-        combo.setValue(after.value, true);
     }
     for (const name of ["data-combo", SENT_ATTRIBUTE]) {
         current.setAttribute(name, next.getAttribute(name) ?? "");
+    }
+    // A combobox at rest holds the value it was drawn with, because a choice in it builds it.
+    if (combo === null) {
+        return followConfigAtRest(current);
+    }
+    if (combo.getValue() === next.getAttribute(SENT_ATTRIBUTE)) {
+        combo.setValue(after.value, true);
     }
     return true;
 }

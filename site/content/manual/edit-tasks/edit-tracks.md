@@ -90,6 +90,8 @@ A converted video is a rewrite too: the original goes to the trash, and the MKV 
 
 An in-place edit of an MKV keeps no copy of the file. It changes the file at once, whatever *Finished Output* says, and nothing goes to *Staged Files* or the trash. The run stores the languages, titles, and flags it changed, and *Restore* on the old version in *File History* writes them back with mkvpropedit. The file keeps its current name.
 
+An in-place edit that does not finish, such as on a full disk, at a time limit, or when you cancel the run, leaves the file as it was. Tabularr keeps the part of the file an edit changes until the edit is done, puts it back, and says so on the file's row. When it cannot put it back, such as on a share that drops during the edit, the row says that the file is damaged. A power cut in the middle of an edit cannot be undone.
+
 *Restore* refuses, and its tooltip says why, when:
 
 - the file has changed since the edit
@@ -150,7 +152,7 @@ A MOV that another program wrote can already hold such a language on a track, su
 
 ### A Dolby Vision MOV can lose its Dolby Vision
 
-A player shows Dolby Vision only when the file holds a small record that says so. A copy of a MOV keeps that record, unless the MOV also holds something FFmpeg cannot write beside it, such as PCM sound or the sensor tracks of a phone's video. The new file then has the same picture and sound but plays without Dolby Vision, and a profile 5 video plays in the wrong colors. The file's row says so: "The copy lost its Dolby Vision record and plays without Dolby Vision, because FFmpeg cannot write the record into this MOV." To keep it, put the original back from the trash and convert it to MKV with {task:4c0462e8} first. Every task that writes a MOV again with FFmpeg does the same.
+A player shows Dolby Vision only when the file holds a small record that says so. FFmpeg cannot write that record into every MOV, such as one with PCM sound or the sensor tracks of a phone's video, so Tabularr writes the original's record into the new file itself and reads it back. When that fails, the new file has the same picture and sound but plays without Dolby Vision, and a profile 5 video plays in the wrong colors. The file's row says so: "The copy lost its Dolby Vision record and plays without Dolby Vision, because the record could not be written into this MOV." To keep it, put the original back from the trash and convert it to MKV with {task:4c0462e8} first. Every task that writes a MOV again with FFmpeg does the same.
 
 ### No MP4, M4V, or MOV keeps the Original flag
 

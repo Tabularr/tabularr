@@ -18,6 +18,7 @@ use App\MediaInfo\Compare\TrackIdentity;
 use App\MediaInfo\Compare\TrackPairing;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaProcessing\Splitting\ExactCutSentence;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -172,6 +173,10 @@ final class StagedChangesPresenter
                 $this->config->settingBool('ui.mediainfo_friendly_labels'),
                 $unchanged,
             )];
+            // The video of a file Exact Cuts cut keeps its format while seconds of it were re-encoded, as the row says.
+            if ($report !== null && self::wasCutExactly($report)) {
+                $unchanged = array_values(array_diff($unchanged, ['Video']));
+            }
         }
 
         if ($tags !== null && $tags['changed'] > 0) {
@@ -191,6 +196,11 @@ final class StagedChangesPresenter
             'rows' => $rows,
             'footnote' => $this->footnote($before !== null && $outputs !== [], $unchanged),
         ];
+    }
+
+    private static function wasCutExactly(FileReport $report): bool
+    {
+        return array_any([$report->summary, ...array_column($report->details, 'text')], ExactCutSentence::isIn(...));
     }
 
     /**

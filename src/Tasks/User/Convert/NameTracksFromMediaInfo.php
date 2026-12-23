@@ -25,6 +25,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -395,7 +396,6 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
     {
         $this->mkvPropEditProcessor->clearTrackArguments();
         $this->mkvPropEditProcessor->setIsDryRun(false);
-        $this->mkvPropEditProcessor->setIsIgnoreErrors($this->runOptions->isIgnoreErrors());
         // Finalizing records the edit, so MediaInfo is read again for a file whose header
         // changed. The processor is a container singleton, so the value is set rather than
         // inherited from the task before.
@@ -416,7 +416,7 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
             return $applied;
         }
         if ($applied->isFailure()) {
-            return Result::commandFailure('Could not write the track titles')->withCause($applied);
+            return MatroskaHeaderKeeper::failureOf('Could not write the track titles', $applied);
         }
         /** @var array<array-key, array<string, bool|string|null>> $properties */
         $properties = $before->getValue();

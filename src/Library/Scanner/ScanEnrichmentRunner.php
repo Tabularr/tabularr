@@ -66,6 +66,7 @@ use App\MediaManager\MediaManagerScanSyncs;
 use App\MediaManager\MediaManagerSyncStats;
 use App\MediaManager\UnlistedFileRescans;
 use App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks;
+use App\MediaProcessing\Subtitles\Inventory\TracksATaskAdded;
 use App\MediaServer\MediaServerScanCoverage;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\MusicSectionMode;
@@ -2584,7 +2585,7 @@ class ScanEnrichmentRunner
         $stats = $this->mediainfoService->populateForLibraryForceRefresh($cleanupDirectories, $this->progress, $shares);
         // A forced read names no file it read, so every owed listing is tried, and the videos
         // whose MediaInfo is still missing are owed again.
-        $this->reportSubtitleTracks([...$state->takeSubtitleTrackVideos(), ...$this->owedTrackListings(null)], $state);
+        $this->reportSubtitleTracks($state->takeSubtitleTrackVideos(), $state, $this->owedTrackListings(null));
         $shares->report($this->logger, LogChannel::LIBRARY_SCAN, true);
         $this->logger->verbose(sprintf(
             'Force mediainfo: Processed=%d Refreshed=%d Skipped=%d Failed=%d Gone=%d',
@@ -2694,10 +2695,12 @@ class ScanEnrichmentRunner
      * A video whose MediaInfo is missing, because its read failed, is owed to a later scan,
      * whose gap fill reads it and lists its tracks then.
      *
-     * @param list<int> $mediaFileIds The noted videos MediaInfo just read, and the owed ones.
+     * @param list<int> $noted The videos this scan noted, whose MediaInfo it just read.
+     * @param array<int, TracksATaskAdded> $owed The videos an earlier scan owed, with the tracks a task added since.
      */
-    private function reportSubtitleTracks(array $mediaFileIds, ScanState $state): void
+    private function reportSubtitleTracks(array $noted, ScanState $state, array $owed = []): void
     {
+        $mediaFileIds = [...$noted, ...array_keys($owed)];
         if ($this->embeddedTrackChecks === null || $mediaFileIds === [] || !$this->embeddedTrackChecks->listsArrivingTracks()) {
             return;
         }
@@ -2711,17 +2714,17 @@ class ScanEnrichmentRunner
             if ($record->getValue()->textTracks === []) {
                 continue;
             }
-            $this->embeddedTrackChecks->videoFound($mediaFileId, $record->getValue()->textTracks)->log($this->resultHandler, __METHOD__);
+            $this->embeddedTrackChecks->videoFound($mediaFileId, $record->getValue()->textTracks, $owed[$mediaFileId] ?? new TracksATaskAdded())->log($this->resultHandler, __METHOD__);
         }
-        $this->embeddedTrackChecks->oweListing($unread)->log($this->resultHandler, __METHOD__);
+        $this->embeddedTrackChecks->oweListing($unread, $owed)->log($this->resultHandler, __METHOD__);
     }
 
     /**
      * The videos among these, or every video when none are given, whose subtitle tracks an
-     * earlier scan owed a listing, taken so they are listed once.
+     * earlier scan owed a listing, taken so they are listed once, with the tracks a task added to each.
      *
      * @param list<int>|null $mediaFileIds
-     * @return list<int>
+     * @return array<int, TracksATaskAdded>
      */
     private function owedTrackListings(?array $mediaFileIds): array
     {
@@ -2933,7 +2936,7 @@ class ScanEnrichmentRunner
             $this->noteGoneFolders($chunkGoneFileIds, $state);
             // The videos this scan noted, and those an earlier scan noted and could not read,
             // whose MediaInfo this chunk just filled in.
-            $this->reportSubtitleTracks([...$state->takeSubtitleTrackVideos($chunkTouchedFileIds), ...$this->owedTrackListings($chunkTouchedFileIds)], $state);
+            $this->reportSubtitleTracks($state->takeSubtitleTrackVideos($chunkTouchedFileIds), $state, $this->owedTrackListings($chunkTouchedFileIds));
             $this->mediaInfoCounted = $populated;
             $this->mediaInfoTotal = $pendingTotal;
 

@@ -257,6 +257,9 @@ final class EditTracksTest extends TestCase
         $props = self::createStub(MkvPropEditProcessor::class);
         foreach ([$merge, $ffmpeg, $props] as $processor) {
             $processor->method('setFinalize')->willReturnCallback($note('finalize'));
+        }
+        // The edit in place has no such switch, because its failure is always one.
+        foreach ([$merge, $ffmpeg] as $processor) {
             $processor->method('setIsIgnoreErrors')->willReturnCallback($note('ignoreErrors'));
         }
         $ffmpeg->method('setForcedOutputContainer')->willReturnCallback($note('container'));
@@ -279,7 +282,7 @@ final class EditTracksTest extends TestCase
             ->processItem($this->item($path));
 
         self::assertTrue($result->isFailure());
-        self::assertSame(['ignoreErrors' => false, 'finalize' => true] + ($container === 'mp4' ? ['container' => null] : []), $set);
+        self::assertSame(($removesATrack ? ['ignoreErrors' => false] : []) + ['finalize' => true] + ($container === 'mp4' ? ['container' => null] : []), $set);
     }
 
     /** An edit that fails leaves no output behind, which can be as large as the file. */

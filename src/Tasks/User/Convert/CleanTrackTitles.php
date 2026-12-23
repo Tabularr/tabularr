@@ -25,6 +25,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -318,7 +319,6 @@ class CleanTrackTitles extends AbstractBatchProcessor
     {
         $this->mkvPropEditProcessor->clearTrackArguments();
         $this->mkvPropEditProcessor->setIsDryRun($this->runOptions->isDryRun());
-        $this->mkvPropEditProcessor->setIsIgnoreErrors($this->runOptions->isIgnoreErrors());
         // This is true, and it is what records the edit. `finalize()` on this processor is
         // {@see \App\MediaProcessing\Pipeline\Services\FileInstaller::renameInPlace()}, which
         // bumps the version tag when renaming is on and records the file transition either
@@ -374,7 +374,7 @@ class CleanTrackTitles extends AbstractBatchProcessor
             return $applyResult;
         }
         if ($applyResult->isFailure()) {
-            return Result::commandFailure('Could not write the track titles')->withCause($applyResult);
+            return MatroskaHeaderKeeper::failureOf('Could not write the track titles', $applyResult);
         }
 
         // `applyTrackProperties()` finalized. The file was edited where it stands, then

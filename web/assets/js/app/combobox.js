@@ -84,6 +84,7 @@ import {presetDescriptionShown} from "app/preset-description";
 import {iconClasses} from "app/icons";
 import {fixedContainingBlockRect, opensTowardStart} from "app/popover-anchor";
 import {setValueTitle, valueTitleHtml} from "app/value-title";
+import {bindRestingComboboxes, restingComboboxHtml, setRestingValue} from "app/resting-combobox";
 
 /**
  * Chooses the direction and height within the visible space beside a combobox.
@@ -2510,10 +2511,149 @@ function sharedOptions(id) {
 }
 
 /**
+ * What `data-combo` holds.
+ *
+ * @typedef {{
+ *   name?: string,
+ *   options?: Array<{value: string, label: string, optClass?: string, badge?: string, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, description?: string}>,
+ *   defaultValues?: string[],
+ *   value?: string | string[],
+ *   className?: string,
+ *   multiSelect?: boolean,
+ *   checkmark?: boolean,
+ *   closeOnSelect?: boolean,
+ *   separators?: string[],
+ *   footerButton?: {label: string, icon?: string, action?: string, href?: string} | null,
+ *   footerToggle?: {label: string, checked: boolean, action: string, title?: string} | null,
+ *   icon?: string,
+ *   title?: string,
+ *   clearValue?: string,
+ *   allValue?: string,
+ *   neutralValue?: string,
+ *   placeholder?: string,
+ *   ariaLabel?: string,
+ *   allowFreeText?: boolean,
+ *   buttonLabel?: {primary: string, secondary: string, tooltip?: string} | null,
+ *   searchable?: boolean,
+ *   searchAbove?: number,
+ *   searchPlaceholder?: string,
+ *   note?: ComboboxNote | null,
+ *   changeEvent?: boolean,
+ *   disabled?: boolean,
+ *   form?: string,
+ *   optionsFrom?: string,
+ *   openAt?: string,
+ *   rests?: boolean,
+ * }} AutoComboboxConfig
+ */
+
+/**
+ * The config a container names, with its options, or null when it names none that reads.
+ *
+ * @param {Element} el
+ * @returns {AutoComboboxConfig|null}
+ */
+function autoConfig(el) {
+    const reference = el.getAttribute("data-combo-ref");
+    const raw = reference
+        ? (document.getElementById(reference)?.textContent || "{}")
+        : ((/** @type {HTMLElement} */ (el)).getAttribute("data-combo") || "{}");
+    /** @type {AutoComboboxConfig} */
+    let cfg;
+    try {
+        cfg = JSON.parse(raw);
+    } catch {
+        return null;
+    }
+    if (!cfg.options && cfg.optionsFrom) {
+        cfg.options = sharedOptions(cfg.optionsFrom) ?? undefined;
+    }
+    return cfg.options ? cfg : null;
+}
+
+/**
+ * Builds the combobox of a container from its config.
+ *
+ * @param {Element} el
+ * @param {AutoComboboxConfig} cfg
+ * @returns {ComboboxApi}
+ */
+function buildAuto(el, cfg) {
+    return createComboBox({
+        container: /** @type {HTMLElement} */ (el),
+        options: cfg.options || [],
+        selectedValue: cfg.value || "",
+        name: cfg.name || "",
+        className: cfg.className || "",
+        registryId: el.id || undefined,
+        multiSelect: cfg.multiSelect || false,
+        checkmark: cfg.checkmark || false,
+        closeOnSelect: cfg.closeOnSelect,
+        separators: cfg.separators || [],
+        footerButton: cfg.footerButton || null,
+        footerToggle: cfg.footerToggle || null,
+        icon: cfg.icon || "",
+        title: cfg.title || "",
+        clearValue: cfg.clearValue || "",
+        allValue: cfg.allValue || "",
+        neutralValue: cfg.neutralValue || "",
+        placeholder: cfg.placeholder || "",
+        ariaLabel: cfg.ariaLabel || "",
+        allowFreeText: cfg.allowFreeText || false,
+        buttonLabel: cfg.buttonLabel || null,
+        searchable: cfg.searchable || false,
+        searchAbove: cfg.searchAbove || 0,
+        searchPlaceholder: cfg.searchPlaceholder || "Search",
+        note: cfg.note || null,
+        defaultValues: Array.isArray(cfg.defaultValues) ? cfg.defaultValues : null,
+        changeEvent: cfg.changeEvent || false,
+        disabled: cfg.disabled || false,
+        form: cfg.form || "",
+        openAt: cfg.openAt || "",
+    });
+}
+
+/**
+ * Draws a container's combobox at rest.
+ *
+ * @param {Element} el
+ * @param {AutoComboboxConfig} cfg
+ */
+function drawAtRest(el, cfg) {
+    el.innerHTML = restingComboboxHtml({
+        options: cfg.options ?? [],
+        value: String(cfg.value ?? ""),
+        className: cfg.className ?? "",
+        placeholder: cfg.placeholder ?? "",
+        ariaLabel: cfg.ariaLabel ?? "",
+        name: cfg.name ?? "",
+    });
+    bindRestingComboboxes(document.body, (host) => {
+        const config = autoConfig(host);
+        return config === null ? null : buildAuto(host, config);
+    });
+}
+
+/**
+ * Gives a container's combobox at rest the value its config holds now, once an answer changed it.
+ *
+ * @param {Element} el
+ * @returns {boolean} false when the container's combobox is not at rest
+ */
+export function followConfigAtRest(el) {
+    const cfg = autoConfig(el);
+    const value = String(cfg?.value ?? "");
+    return cfg !== null && setRestingValue(el, value, cfg.options?.find((option) => option.value === value)?.label ?? "");
+}
+
+/**
  * Initializes every [data-combo] element that does not hold its combobox yet.
  *
  * A config names its options in `options`, or in `optionsFrom` the id of an element whose
  * `data-combo-options` holds them for every combobox that names it.
+ *
+ * A config that says `rests` draws the closed control alone, and its list is built on its first use,
+ * for a dialog with a list in each of hundreds of rows, see `app/resting-combobox`.
  *
  * The built combobox is the guard, not the `.combo-initialized` class. HTMX gives a swapped
  * element with a matching id the old element's class until it settles, so at `afterSwap` a
@@ -2522,88 +2662,14 @@ function sharedOptions(id) {
 export function initComboboxAuto() {
     document.querySelectorAll("[data-combo], [data-combo-ref]").forEach(/** @param {Element} el */ function (el) {
         el.classList.add("combo-initialized");
-        if (el.querySelector(":scope > .combobox[data-combobox]")) {
+        if (el.querySelector(":scope > .combobox:is([data-combobox], [data-combobox-rest])")) {
             return;
         }
-        const reference = el.getAttribute("data-combo-ref");
-        const raw = reference
-            ? (document.getElementById(reference)?.textContent || "{}")
-            : ((/** @type {HTMLElement} */ (el)).getAttribute("data-combo") || "{}");
-        /** @type {{
-         *   name?: string,
-         *   options?: Array<{value: string, label: string, optClass?: string, badge?: string, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, description?: string}>,
-         *   defaultValues?: string[],
-         *   value?: string | string[],
-         *   className?: string,
-         *   multiSelect?: boolean,
-         *   checkmark?: boolean,
-         *   closeOnSelect?: boolean,
-         *   separators?: string[],
-         *   footerButton?: {label: string, icon?: string, action?: string, href?: string} | null,
-         *   footerToggle?: {label: string, checked: boolean, action: string, title?: string} | null,
-         *   icon?: string,
-         *   title?: string,
-         *   clearValue?: string,
-         *   allValue?: string,
-         *   neutralValue?: string,
-         *   placeholder?: string,
-         *   ariaLabel?: string,
-         *   allowFreeText?: boolean,
-         *   buttonLabel?: {primary: string, secondary: string, tooltip?: string} | null,
-         *   searchable?: boolean,
-         *   searchAbove?: number,
-         *   searchPlaceholder?: string,
-         *   note?: ComboboxNote | null,
-         *   changeEvent?: boolean,
-         *   disabled?: boolean,
-         *   form?: string,
-         *   optionsFrom?: string,
-         *   openAt?: string,
-         * }} */
-        let cfg;
-        try {
-            cfg = JSON.parse(raw);
-        } catch {
-            return;
+        const cfg = autoConfig(el);
+        if (cfg?.rests) {
+            drawAtRest(el, cfg);
+        } else if (cfg !== null) {
+            buildAuto(el, cfg);
         }
-        if (!cfg.options && cfg.optionsFrom) {
-            cfg.options = sharedOptions(cfg.optionsFrom) ?? undefined;
-        }
-        if (!cfg.options) {
-            return;
-        }
-
-        createComboBox({
-            container: /** @type {HTMLElement} */ (el),
-            options: cfg.options || [],
-            selectedValue: cfg.value || "",
-            name: cfg.name || "",
-            className: cfg.className || "",
-            registryId: el.id || undefined,
-            multiSelect: cfg.multiSelect || false,
-            checkmark: cfg.checkmark || false,
-            closeOnSelect: cfg.closeOnSelect,
-            separators: cfg.separators || [],
-            footerButton: cfg.footerButton || null,
-            footerToggle: cfg.footerToggle || null,
-            icon: cfg.icon || "",
-            title: cfg.title || "",
-            clearValue: cfg.clearValue || "",
-            allValue: cfg.allValue || "",
-            neutralValue: cfg.neutralValue || "",
-            placeholder: cfg.placeholder || "",
-            ariaLabel: cfg.ariaLabel || "",
-            allowFreeText: cfg.allowFreeText || false,
-            buttonLabel: cfg.buttonLabel || null,
-            searchable: cfg.searchable || false,
-            searchAbove: cfg.searchAbove || 0,
-            searchPlaceholder: cfg.searchPlaceholder || "Search",
-            note: cfg.note || null,
-            defaultValues: Array.isArray(cfg.defaultValues) ? cfg.defaultValues : null,
-            changeEvent: cfg.changeEvent || false,
-            disabled: cfg.disabled || false,
-            form: cfg.form || "",
-            openAt: cfg.openAt || "",
-        });
     });
 }

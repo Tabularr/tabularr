@@ -231,9 +231,9 @@ final class TrackPropertyReverterTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([
-            'dry run off', 'ignore errors off', 'finalize off',
+            'dry run off', 'finalize off',
             'delete title 1', 'language 1 eng', 'apply',
-            'dry run on', 'ignore errors on', 'finalize on',
+            'dry run on', 'finalize on',
         ], $calls);
     }
 
@@ -272,11 +272,11 @@ final class TrackPropertyReverterTest extends TestCase
         $result = $this->reverter(processor: $processor)->revert(TrackRevertCheck::ready(self::record(), self::file(8), 70));
 
         self::assertTrue($result->isFailure());
-        self::assertSame(['dry run on', 'ignore errors on', 'finalize on'], array_slice($calls, -3));
+        self::assertSame(['dry run on', 'finalize on'], array_slice($calls, -2));
     }
 
     /**
-     * A processor whose earlier task left dry run, ignore errors and finalize on, which records
+     * A processor whose earlier task left dry run and finalize on, which records
      * each setting and write in $calls and answers the write with $applied.
      *
      * @param list<string> $calls
@@ -286,7 +286,6 @@ final class TrackPropertyReverterTest extends TestCase
     {
         $processor = $this->createStub(MkvPropEditProcessor::class);
         $processor->method('isDryRun')->willReturn(true);
-        $processor->method('isIgnoreErrors')->willReturn(true);
         $processor->method('isFinalize')->willReturn(true);
         $processor->method('deleteTrackTitle')->willReturnCallback(static function (string $uid) use (&$calls, $processor): MkvPropEditProcessor {
             $calls[] = 'delete title ' . $uid;
@@ -298,9 +297,6 @@ final class TrackPropertyReverterTest extends TestCase
         });
         $processor->method('setIsDryRun')->willReturnCallback(static function (bool $on) use (&$calls): void {
             $calls[] = 'dry run ' . ($on ? 'on' : 'off');
-        });
-        $processor->method('setIsIgnoreErrors')->willReturnCallback(static function (bool $on) use (&$calls): void {
-            $calls[] = 'ignore errors ' . ($on ? 'on' : 'off');
         });
         $processor->method('setFinalize')->willReturnCallback(static function (bool $on) use (&$calls): void {
             $calls[] = 'finalize ' . ($on ? 'on' : 'off');

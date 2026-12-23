@@ -12,6 +12,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\DolbyVision\DolbyVisionContainer;
 use App\MediaProcessing\DolbyVision\DolbyVisionRewriter;
 use App\MediaProcessing\DolbyVision\DolbyVisionStream;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Mp4DolbyVisionFactory;
 use Tests\Support\OutputTempPaths;
@@ -52,7 +53,8 @@ final class DolbyVisionRewriterTest extends TestCase
     /**
      * The converted video and the source's other tracks are two inputs of one FFmpeg command, which stores
      * them apart while a subtitle track has no line, so the MP4 is copied once more from itself alone,
-     * with the Dolby Vision record kept, and the first copy goes.
+     * with the Dolby Vision record kept, and the first copy goes. The video has an HDR10 picture, so it
+     * is tagged `hvc1`, which a player with no Dolby Vision plays too.
      */
     public function testAnMp4WhoseVideoIsConvertedIsCopiedOnceMoreFromItself(): void
     {
@@ -80,7 +82,7 @@ final class DolbyVisionRewriterTest extends TestCase
         self::assertSame(array_last($first), $second[(int) array_search('-i', $second, true) + 1]);
         self::assertSame($result->getValue()->path, array_last($second));
         foreach ([$first, $second] as $argv) {
-            self::assertSame('dvh1', $argv[(int) array_search('-tag:v:0', $argv, true) + 1]);
+            self::assertSame('hvc1', $argv[(int) array_search('-tag:v:0', $argv, true) + 1]);
             self::assertContains('unofficial', $argv);
         }
         self::assertFileDoesNotExist((string) array_last($first));
@@ -89,11 +91,15 @@ final class DolbyVisionRewriterTest extends TestCase
 
     private static function rewriter(CommandRunner $runner, string $dir): DolbyVisionRewriter
     {
+        $probe = self::createStub(FfprobeClient::class);
+        $probe->method('streamData')->willReturn(Result::successWithArray(Mp4DolbyVisionFactory::DOLBY_VISION_STREAMS));
+
         return new DolbyVisionRewriter(
             ToolPaths::offPath(),
             $runner,
             OutputTempPaths::under($dir),
             Mp4DolbyVisionFactory::streamCopy(),
+            $probe,
             self::createStub(ResultHandler::class),
             self::createStub(LoggerInterface::class),
         );

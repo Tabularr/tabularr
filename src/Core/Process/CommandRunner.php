@@ -158,6 +158,9 @@ class CommandRunner
      * {@see SettingsRegistry::TOOL_STDERR_KEEP_BYTES} are kept, and a flood of it ends a command
      * only on Windows, where it fills a file.
      *
+     * While {@see StopHold} holds a stop back, a stop that comes ends the command, which then answers
+     * the no-op of {@see runWatched()}, so the work that started it can put its file right.
+     *
      * @param array<string, string>|null $environment
      * @param bool $logDebug Whether to log the command and its output at debug level.
      * @param ?int $timeoutSeconds How long the command may run, or null for as long as the active deadline allows.
@@ -174,8 +177,9 @@ class CommandRunner
         // A deadline needs the polling loop, and so does an ffmpeg or mkvmerge in a job,
         // whose progress a viewer asking for detail is shown while it runs.
         $progress = ToolProgressDetail::forCommand($command, $this->logger);
-        if ($timeoutSeconds !== null || $this->deadline->secondsLeft() !== null || $progress !== null) {
-            return $this->runUnderDeadline($command, $timeoutSeconds, $progress !== null ? $progress(...) : null, null, $environment, $maxOutputBytes, $logDebug);
+        $shouldStop = StopHold::isHolding() ? StopHold::stopAsked(...) : null;
+        if ($timeoutSeconds !== null || $this->deadline->secondsLeft() !== null || $progress !== null || $shouldStop !== null) {
+            return $this->runUnderDeadline($command, $timeoutSeconds, $progress !== null ? $progress(...) : null, $shouldStop, $environment, $maxOutputBytes, $logDebug);
         }
 
         // Release any output retained from a previous run before starting a new one.

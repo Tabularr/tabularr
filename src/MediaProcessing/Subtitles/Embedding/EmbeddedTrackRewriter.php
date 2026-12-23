@@ -31,6 +31,7 @@ use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackKind;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 
 /**
@@ -238,6 +239,7 @@ class EmbeddedTrackRewriter
         }
 
         $video->addWrittenSubtitleTracks(WrittenSubtitleTrack::added($plan));
+        EmbeddedTrackFacts::of($video)->withAdded(array_column($plan->placements(), 'ordinal'))->recordOn($video);
 
         return Result::successWithObject(new AddedSubtitleTracks($outputPath, $plan->placements()), 'Subtitle tracks added.');
     }
@@ -378,7 +380,12 @@ class EmbeddedTrackRewriter
 
         $command = $this->streamCopy->keepDolbyVision($this->commands->mp4Remux($sourcePath, $plan, $outputPath, $muxer), $sourcePath, $extension)->log($this->resultHandler, __METHOD__);
 
-        return $command->isFailure() ? $command : $this->muxWithFfmpeg($command->getValue(), $sourcePath, $outputPath);
+        if ($command->isFailure()) {
+            return $command;
+        }
+        $written = $this->muxWithFfmpeg($command->getValue(), $sourcePath, $outputPath);
+
+        return $written->isFailure() ? $written : $this->streamCopy->finish($command->getValue(), $sourcePath, $outputPath, $extension)->log($this->resultHandler, __METHOD__);
     }
 
     /**

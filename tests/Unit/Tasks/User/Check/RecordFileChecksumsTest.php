@@ -11,6 +11,7 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Checksums\ChecksumReading;
 use App\Library\Checksums\FileChecksumReader;
+use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\MetadataChangeKind;
@@ -163,6 +164,31 @@ final class RecordFileChecksumsTest extends ChecksumTaskDatabaseTest
         $failed = $this->task(RecordFileChecksums::class, [RecordFileChecksums::OPTION_REPLACE => true])->processItem($missing);
         self::assertTrue($failed->isFailure());
         self::assertSame(LogLevel::Error, $failed->getLogLevel(), 'a file that cannot be read is an error');
+    }
+
+    /**
+     * The run's row names the file as its read starts, so a Cancel that ends the worker in the first
+     * seconds of a long read leaves the file as the one in work, not as one the run never reached. A
+     * file that needs no read asks for no write.
+     */
+    public function testTheFileIsNamedOnTheRunAsItsReadStarts(): void
+    {
+        $calls = [];
+        $listener = self::createStub(BatchProgressListener::class);
+        $listener->method('onItemStarted')->willReturnCallback(static function (int $mediaFileId) use (&$calls): void {
+            $calls[] = 'started ' . $mediaFileId;
+        });
+        $listener->method('onFileReadStarted')->willReturnCallback(static function () use (&$calls): void {
+            $calls[] = 'reads it';
+        });
+        $recorded = $this->videoFile(5, 'one.mkv', 'bytes');
+        self::assertTrue($this->checksums->record(5, new ChecksumReading(FileChecksumReader::KIND, hash('xxh128', 'bytes'), 5, 1_700_000_000, false))->isSuccess());
+        $batch = new BatchContext([$this->runFile($recorded, 5), $this->runFile($this->videoFile(6, 'two.mkv', 'other bytes'), 6)]);
+        $batch->setProgressListener($listener);
+
+        $this->task(RecordFileChecksums::class)->processBatch($batch);
+
+        self::assertSame(['started 5', 'started 6', 'reads it'], $calls);
     }
 
     public function testTheDefaultsDoWhatTheNameSays(): void

@@ -16,14 +16,21 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper;
 
+/**
+ * Edits the header of an MKV where it stands with mkvpropedit, which copies nothing.
+ *
+ * Every command runs inside {@see MatroskaHeaderKeeper::edit()}, so an edit that fails or is stopped
+ * leaves the file as it was, and so do several commands of which a later one fails. A failed edit is
+ * a failure under `--ignore-errors` too, because the file then holds none of the edit.
+ */
 class MkvPropEditProcessor
 {
     private readonly CommandRunner $execCommand;
 
 
     private bool $isDryRun = false;
-    private bool $ignoreErrors = false;
     private bool $finalize = true;
     /**
      * Per-track mkvpropedit arguments, keyed by track key (see {@see trackKey()}) then by property name
@@ -55,6 +62,7 @@ class MkvPropEditProcessor
         private readonly ResultHandler   $resultHandler,
         private readonly ToolPathResolver $toolPaths,
         private readonly HardLinkGuard   $hardLinkGuard,
+        private readonly MatroskaHeaderKeeper $headerKeeper,
     ) {
         $this->execCommand = $execCommand;
     }
@@ -65,12 +73,6 @@ class MkvPropEditProcessor
         $this->isDryRun = $isDryRun;
     }
 
-    public function setIsIgnoreErrors(bool $ignoreErrors): void
-    {
-        $this->ignoreErrors = $ignoreErrors;
-    }
-
-
     public function setFinalize(bool $finalize): void
     {
         $this->finalize = $finalize;
@@ -79,11 +81,6 @@ class MkvPropEditProcessor
     public function isDryRun(): bool
     {
         return $this->isDryRun;
-    }
-
-    public function isIgnoreErrors(): bool
-    {
-        return $this->ignoreErrors;
     }
 
     public function isFinalize(): bool
@@ -290,13 +287,9 @@ class MkvPropEditProcessor
         // are two such paths.
         $this->clearTrackArguments();
 
-        foreach ($commands as $command) {
-            $this->logger->verbose('Command: ' . CommandRedactor::redact($command->render()));
-            $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-            $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
-            if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
-                return Result::commandFailure('Applying track properties failed: ' . $execResult->getMessage())->withCause($execResult);
-            }
+        $edited = $this->runOn($taskRunFile->getRealPath(), $commands, 'Applying track properties failed: ');
+        if ($edited->isFailure()) {
+            return $edited;
         }
 
         if (!$this->finalize) {
@@ -310,6 +303,27 @@ class MkvPropEditProcessor
         }
 
         return Result::success('Track properties applied.');
+    }
+
+    /**
+     * Runs the commands on the file one after another until one fails.
+     *
+     * @param list<CommandLine> $commands
+     * @return Result<null>
+     */
+    private function runOn(string $path, array $commands, string $failed): Result
+    {
+        return $this->headerKeeper->edit($path, function () use ($commands, $failed): Result {
+            foreach ($commands as $command) {
+                $this->logger->verbose('Command: ' . CommandRedactor::redact($command->render()));
+                $ran = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
+                if ($ran->isFailureOrNoOp()) {
+                    return Result::commandFailure($failed . $ran->getMessage())->withCause($ran);
+                }
+            }
+
+            return Result::success('', LogLevel::Debug);
+        });
     }
 
     /** @return Result<null> */
@@ -338,10 +352,9 @@ class MkvPropEditProcessor
         $command = $this->toolPaths->commandLine(ExternalTool::MkvPropEdit)
             ->with('--add-track-statistics-tags', $taskRunFile->getRealPath());
 
-        $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
-        if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
-            return Result::commandFailure('Adding track statistics failed: ' . $execResult->getMessage())->withCause($execResult);
+        $edited = $this->runOn($taskRunFile->getRealPath(), [$command], 'Adding track statistics failed: ');
+        if ($edited->isFailure()) {
+            return $edited;
         }
         if ($this->finalize) {
             $finalizeResult = $this->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);

@@ -331,14 +331,20 @@ final class MediaSplitter
             }
 
             $lines = $linesOf($position - 1, $written);
-            $tempResult = $lines === null ? null : $this->writtenAgain($source, $written, $final, $start, $end, lines: $lines);
-            if ($tempResult !== null && $tempResult->isFailure() && WorkStops::in($tempResult) === null) {
+            // Finished once, before a copy with the lines that can fail and be made again without them.
+            $finished = $lines === null ? null : $this->partWriter->finishPart($source, $written);
+            $tempResult = match (true) {
+                $finished === null => null,
+                $finished->isFailure() => Result::commandFailure('Splitting failed: ' . $finished->getMessage())->withCause($finished),
+                default => $this->writtenAgain($source, $written, $final, $start, $end, lines: $lines, isFinished: true),
+            };
+            if ($tempResult !== null && $tempResult->isFailure() && $finished?->isSuccess() === true && WorkStops::in($tempResult) === null) {
                 $this->logger->warning(sprintf('Part %d: ', $position) . self::LINES_LOST . "\n" . $tempResult->getMessage());
                 $tempResult = null;
             }
             $tempResult ??= $source->needsASecondPass()
-                ? $this->writtenAgain($source, $written, $final, $start, $end)
-                : $this->segmentTempFor($written, $final);
+                ? $this->writtenAgain($source, $written, $final, $start, $end, isFinished: $lines !== null)
+                : $this->segmentTempFor($source, $written, $final, isFinished: $lines !== null);
             if ($lines !== null) {
                 $files->discard(...array_values(array_unique(array_column([...$lines->tracks, ...$lines->added], 'path'))));
             }
@@ -527,8 +533,12 @@ final class MediaSplitter
      *
      * @return Result<string>
      */
-    private function segmentTempFor(string $written, string $final): Result
+    private function segmentTempFor(SplitSource $source, string $written, string $final, bool $isFinished): Result
     {
+        $finished = $isFinished ? Result::success('', LogLevel::Debug) : $this->partWriter->finishPart($source, $written);
+        if ($finished->isFailure()) {
+            return Result::commandFailure('Splitting failed: ' . $finished->getMessage())->withCause($finished);
+        }
         $tempResult = $this->outputTemps->forSource($final)->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return $tempResult;
@@ -552,14 +562,14 @@ final class MediaSplitter
      *
      * @return Result<string>
      */
-    private function writtenAgain(SplitSource $source, string $written, string $final, float $start, float $end, bool $exactly = false, ?SplitPartLines $lines = null): Result
+    private function writtenAgain(SplitSource $source, string $written, string $final, float $start, float $end, bool $exactly = false, ?SplitPartLines $lines = null, bool $isFinished = false): Result
     {
         $tempResult = $this->outputTemps->forSource($final)->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return $tempResult;
         }
         $temp = $tempResult->getValue();
-        $result = $this->partWriter->writePart($source, $written, $temp, $start, $end, $exactly, $lines);
+        $result = $this->partWriter->writePart($source, $written, $temp, $start, $end, $exactly, $lines, $isFinished);
         if ($result->isFailure()) {
             if (is_file(WindowsLongPath::forPhp($temp)) && !@unlink(WindowsLongPath::forPhp($temp))) {
                 $this->logger->warning('Could not remove a split segment: ' . $temp);

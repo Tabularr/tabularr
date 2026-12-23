@@ -32,7 +32,12 @@ final class OwedWorkLedger
     /** The titles a library scan owes a read by every source, after a read outside a scan changed them. Subject: the title folder. Detail: the file category. */
     public const string TITLE_READ = 'scan-title-read';
 
-    /** The videos whose subtitle tracks New Subtitles owes a listing. Subject: the media file id. */
+    /**
+     * The videos whose subtitle tracks New Subtitles owes a listing. Subject: the media file id. Detail:
+     * a JSON object of the subtitle tracks a task added, which are never listed: `places`, counted from 0,
+     * and `last`, how many stand at the end, or none, see
+     * {@see \App\MediaProcessing\Subtitles\Inventory\TracksATaskAdded}.
+     */
     public const string TRACK_LISTING = 'subtitle-track-listing';
 
     /** The scans whose canonical merge has not committed. Subject: the job id, 0 for a scan with no job and a schema step. */

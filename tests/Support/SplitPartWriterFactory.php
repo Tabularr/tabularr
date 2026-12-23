@@ -29,6 +29,7 @@ final class SplitPartWriterFactory extends TestCase
         });
         $writer->method('checkInADryRun')->willReturn(Result::success());
         $writer->method('streams')->willReturn(Result::successWithArray([]));
+        $writer->method('finishPart')->willReturn(Result::success());
 
         return $writer;
     }

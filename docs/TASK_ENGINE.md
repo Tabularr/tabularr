@@ -1694,9 +1694,11 @@ file whose failure carries `RunStop::TimeLimit` is
 `Skipped` with `FileReport::REASON_RUN_TIME_LIMIT_STOPPED`, "Stopped at the time limit per run",
 and its failure is logged at Info rather than at its own level, because the next run does its work
 from the start and an Error would make an Events page row for a stop the limit asked for. A file
-that an earlier step of the same work had already changed, such as one whose tags were written before
-the limit ended the next command, reads the same, and the version it was given stays. Every other
-failure, and every exception, keeps its own result, cause, and level, whatever the clock says.
+that an earlier step of the same work had already replaced on disk is a changed one instead, whether
+the limit or a Stop ended the later step. It reads `FileReport::CHANGED_BEFORE_RUN_TIME_LIMIT`,
+"Changed, but not finished before the time limit per run", or `CHANGED_BEFORE_CANCEL`, it counts with
+the files the run modified, and the version it was given stays recorded. It gets no run history, so
+the next run takes it again. Every other failure, and every exception, keeps its own result, cause, and level, whatever the clock says.
 Every stopped file's normal `finally` releases the claim, closes capture, and discards incomplete
 output. `AbstractBatchProcessor::processBatch()` decides this for every batch task.
 

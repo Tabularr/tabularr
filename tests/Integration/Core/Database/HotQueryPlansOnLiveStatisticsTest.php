@@ -15,6 +15,8 @@ use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\Library\Files\TrashLedgerSource;
+use App\Library\Files\TrashLedgerState;
 use App\Library\Identity\TitleMergeRepository;
 use App\Library\Libraries\LibraryPathCache;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
@@ -51,6 +53,7 @@ use App\Web\Repositories\CompareSites;
 use App\Web\Repositories\DistinctFilterValueRepository;
 use App\Web\Repositories\FileHistoryIdentities;
 use App\Web\Repositories\MediaDetailRepository;
+use App\Web\Repositories\TrashLedgerRepository;
 use App\Web\Services\TitleManagerLinks;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -811,6 +814,20 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         foreach ($plans as $sql => $plan) {
             self::assertDoesNotMatchRegularExpression('/SCAN (media_files|media_items|media_entries|media_entry_items|metadataprovider_entries|nfo_files|nfo_entries|mf|mi|e|mei)\b(?! USING)/', $plan, $sql . "\n" . $plan);
         }
+    }
+
+    /**
+     * The Trash page of Settings asks for the row of each backup copy in the run that kept it, and
+     * seeks that run and file together. Through the index of the file alone it read the file's row in
+     * every run that worked on it.
+     */
+    public function testTheRunOfABackupCopyOnTheTrashPageSeeksItsRunAndFile(): void
+    {
+        $trash = $this->service(TrashLedgerRepository::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $trash->page('', TrashLedgerState::All, TrashLedgerSource::All, 50, 0)->isSuccess());
+
+        self::assertStringContainsString('idx_job_files_job_media (job_id=? AND media_file_id=?)', $this->naming($plans, 'job_files'));
     }
 
     private function planOf(BuiltQuery $query): string

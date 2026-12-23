@@ -48,6 +48,10 @@ final readonly class FileReport
     public const string REASON_RUN_TIME_LIMIT = 'Not reached before the time limit per run';
     /** Why a file whose work the run limit stopped is left for the next run, which does it from the start. */
     public const string REASON_RUN_TIME_LIMIT_STOPPED = 'Stopped at the time limit per run';
+    /** What a file says that an earlier step of its work had changed when the run limit stopped a later one. */
+    public const string CHANGED_BEFORE_RUN_TIME_LIMIT = 'Changed, but not finished before the time limit per run';
+    /** What such a file says when a Stop ended the later step. */
+    public const string CHANGED_BEFORE_CANCEL = 'Changed, but not finished before the run was canceled';
     public const string REASON_OUTSIDE_LIBRARY = 'Outside every library';
     public const string REASON_GONE_BEFORE_CHANGE = 'Moved or deleted before the change started';
     public const string REASON_DISC_TREE = 'Inside a disc folder, which stays whole';

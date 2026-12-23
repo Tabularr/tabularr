@@ -23,7 +23,6 @@ use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Contracts\Task;
-use App\Tasks\Execution\History\JobListedFileRepository;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\TaskDeadline;
@@ -272,8 +271,50 @@ final class BatchTimeLimitsTest extends TestCase
         $task->processBatch($batch);
 
         self::assertFalse($batch->isNotReached($file));
-        self::assertTrue($batch->getOutcome($file)?->isSkipped());
-        self::assertSame(JobListedFileRepository::CANCELED_WHILE_WORKING_REASON, $batch->getOutcome($file)->report?->summary);
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertFalse($batch->getOutcome($file)->writeRunHistory, 'The next run takes the file again.');
+        self::assertSame('Changed, but not finished before the run was canceled', $batch->getOutcome($file)->report?->summary);
+    }
+
+    /** A file whose earlier step changed it is a modified one when the run limit ends a later step. */
+    public function testAFileChangedBeforeTheRunLimitCountsAsModifiedAndSaysSo(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $deadline = new TaskDeadline($clock);
+        $deadline->beginBatchRun(5, 0);
+        $files = [new TaskRunFile('/one.avi'), new TaskRunFile('/two.avi')];
+        $task = $this->task(static function (TaskRunFile $file) use ($clock): Result {
+            self::assertTrue($file->recordReplacement(new FileReplacement('/one.avi', '/one.mkv', '/trash/one.avi', true))->isSuccess());
+            $clock->advance(5);
+
+            return Result::commandFailure('stopped')->withFailureReason(RunStop::TimeLimit);
+        });
+        $batch = new BatchContext($files);
+        $batch->setDeadline($deadline);
+
+        $task->processBatch($batch);
+
+        $outcome = $batch->getOutcome($files[0]);
+        self::assertTrue($outcome?->changed);
+        self::assertFalse($outcome->writeRunHistory, 'The next run takes the file again.');
+        self::assertSame('Changed, but not finished before the time limit per run', $outcome->report?->summary);
+        self::assertSame(FileReport::REASON_RUN_TIME_LIMIT, $batch->getOutcome($files[1])?->report?->summary);
+        self::assertTrue($deadline->runLimitApplied());
+        $state = new ProcessState();
+        $state->setTotalItems(2);
+        $state->incrementTotalEvaluated();
+        $state->incrementTotalChanged();
+        $state->incrementTotalSkipped();
+        $state->incrementTotalSkippedRunTimeLimit();
+        $state->markRunTimeLimitReached(5, false);
+        self::assertSame('Stopped after 5 seconds, the time limit per run, after 1 of 2 files was modified.', TaskRunSummary::fromProcessState($state)->terminalMessage());
+
+        $last = new ProcessState();
+        $last->setTotalItems(1);
+        $last->incrementTotalEvaluated();
+        $last->incrementTotalChanged();
+        $last->markRunTimeLimitReached(5, false);
+        self::assertSame(JobLifecycle::Failed, TaskRunSummary::fromProcessState($last)->terminalLifecycle(), 'The run did not finish its last file.');
     }
 
     public function testSkippedFilesDoNotAddDelays(): void

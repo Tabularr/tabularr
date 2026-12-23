@@ -49,6 +49,9 @@ final class MediaSplitterTest extends TestCase
 
     private ?\App\MediaProcessing\Splitting\KeyframePartLines $partLines = null;
 
+    /** @var list<string> The text of each part that was given what FFmpeg leaves out of a MOV. */
+    private array $finished = [];
+
     /** What ended that edit, or null for a cause of its own. */
     private ?\App\Core\Models\WorkStop $stopped = null;
 
@@ -268,10 +271,28 @@ final class MediaSplitterTest extends TestCase
         self::assertFileExists($source);
     }
 
+    /** A part of a MOV that must not be used leaves no part behind, and the source as it was. */
+    public function testAPartThatCannotBeFinishedSplitsNothing(): void
+    {
+        $writer = self::createStub(SplitPartWriter::class);
+        $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', true)));
+        $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+        $writer->method('finishPart')->willReturn(Result::commandFailure('The copy could not be finished'));
+        $source = $this->source('Show - S01E01-E02.mov');
+
+        $result = $this->splitter($this->ffmpegWriting(2), null, $writer)->cut($source, [70.719], self::EPISODES, 138.0, new SplitOptions());
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('Splitting failed: The copy could not be finished', $result->getMessage());
+        self::assertSame([], $this->tmpFiles());
+        self::assertFileExists($source);
+    }
+
     /** @param \Closure(string, float, float): Result<null> $writes */
     private function secondPass(\Closure $writes, float $videoStart = 0.0): SplitPartWriter
     {
         $writer = $this->createMock(SplitPartWriter::class);
+        $writer->method('finishPart')->willReturn(Result::success());
         $writer->method('read')->willReturnCallback(
             static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [['start' => 0.0, 'title' => 'One']], [], 0, '0', false, videoStart: $videoStart)),
         );
@@ -545,6 +566,7 @@ final class MediaSplitterTest extends TestCase
         foreach ([[$plan, [true, true]], [null, [false, false]]] as [$exact, $expected]) {
             $told = [];
             $writer = self::createStub(SplitPartWriter::class);
+            $writer->method('finishPart')->willReturn(Result::success());
             $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [['start' => 0.0, 'title' => 'One']], [], 0, '0', false)));
             $writer->method('streams')->willReturn(Result::successWithArray([]));
             $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
@@ -632,6 +654,7 @@ final class MediaSplitterTest extends TestCase
     {
         foreach ([[true, 'disabled'], [false, 'make_zero']] as [$hides, $expected]) {
             $writer = self::createStub(SplitPartWriter::class);
+            $writer->method('finishPart')->willReturn(Result::success());
             $writer->method('read')->willReturnCallback(
                 static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', true, $hides)),
             );
@@ -762,6 +785,7 @@ final class MediaSplitterTest extends TestCase
         $said = implode("\n", $logger->messagesAt(\App\Core\Models\LogLevel::Warning));
         self::assertStringContainsString('Part 1: The subtitle lines that run across a cut could not be written, so each is whole in the part before the cut and missing from the part after it.', $said);
         self::assertStringContainsString('No space left on device', $said);
+        self::assertSame(['segment 0', 'segment 1'], $this->finished, 'each part is given what a MOV lacks once, though it was copied twice');
         self::assertSame(array_map(static fn(SplitSegment $segment): string => basename($segment->tempPath), $result->getValue()), $this->tmpFiles());
 
         $this->splitter($this->segmentsAndLines($commands), writer: $this->writerWithSubtitles($copied))->discard($result->getValue());
@@ -861,7 +885,13 @@ final class MediaSplitterTest extends TestCase
         $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new \App\MediaProcessing\Splitting\SplitSource($path, $seconds, [], [], [], 0, '0', false)));
         $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
         $writer->method('streams')->willReturn(Result::successWithArray([['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'subtitle', 'codec_name' => 'subrip']]));
-        $writer->method('writePart')->willReturnCallback(static function (\App\MediaProcessing\Splitting\SplitSource $source, string $part, string $output, float $start, float $end, bool $exactly, ?\App\MediaProcessing\Splitting\SplitPartLines $lines) use (&$copied, $fails): Result {
+        $writer->method('finishPart')->willReturnCallback(function (\App\MediaProcessing\Splitting\SplitSource $source, string $part): Result {
+            $this->finished[] = (string) file_get_contents($part);
+
+            return Result::success();
+        });
+        $writer->method('writePart')->willReturnCallback(static function (\App\MediaProcessing\Splitting\SplitSource $source, string $part, string $output, float $start, float $end, bool $exactly, ?\App\MediaProcessing\Splitting\SplitPartLines $lines, bool $isFinished) use (&$copied, $fails): Result {
+            self::assertTrue($isFinished);
             $copied[] = file_get_contents($part) . ($lines === null ? '' : ' with lines');
             file_put_contents($output, file_get_contents($part) . ' copied');
 

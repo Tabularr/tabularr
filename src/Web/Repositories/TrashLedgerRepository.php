@@ -170,7 +170,8 @@ class TrashLedgerRepository
         // would routinely open the log of the undo.
         //
         // A backup copy names its run, whose log is there while the job is. The file's row in
-        // that run may be gone, and the log still opens.
+        // that run may be gone, and the log still opens. The literal `> 0` lets SQLite use the
+        // partial index on the run and the file together.
         $logSelector = 'FROM "runtime"."job_files" jf
                         WHERE jf.media_file_id = p.media_file_id
                           AND jf.raw_output IS NOT NULL AND jf.raw_output <> \'\'
@@ -179,7 +180,7 @@ class TrashLedgerRepository
                                             AND tev.details_json LIKE \'%"trash_files"%\') DESC, jf.id DESC
                         LIMIT 1';
         $copyLogRow = '(SELECT jf.id FROM "runtime"."job_files" jf
-                         WHERE jf.job_id = p.job_id AND jf.media_file_id = p.media_file_id
+                         WHERE jf.job_id = p.job_id AND jf.media_file_id = p.media_file_id AND jf.media_file_id > 0
                          ORDER BY jf.id DESC LIMIT 1)';
 
         $sortNeedsTask = $sort === TrashLedgerSort::Why;

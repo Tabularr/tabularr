@@ -857,7 +857,8 @@ function legendHtml(data, lined) {
 }
 
 /**
- * The Exact Cuts switch, for a task that has it.
+ * The Exact Cuts switch, for a task that has it. A file Exact Cuts does not cut shows it off and turned
+ * off, because nothing of that file is cut exactly. The run's own setting stays as it is, so Apply sends it.
  * @param {TimelineData} data
  * @returns {string}
  */
@@ -867,7 +868,7 @@ function exactSwitchHtml(data) {
     }
     const refused = typeof dialog.refusal === "string" && dialog.refusal !== "";
     return toggleSwitchHtml({
-        checked: dialog.exact === true,
+        checked: dialog.exact === true && !refused,
         caption: "Exact Cuts",
         small: true,
         attributes: {"data-tla-exact-switch": true, ...(refused ? {disabled: true} : {})},

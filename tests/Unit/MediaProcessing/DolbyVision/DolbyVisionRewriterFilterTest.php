@@ -10,6 +10,7 @@ use App\Core\Models\RunStop;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\DolbyVision\DolbyVisionRewriter;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
@@ -35,6 +36,7 @@ final class DolbyVisionRewriterFilterTest extends TestCase
             $runner,
             self::createStub(OutputTempPathProvider::class),
             self::createStub(Mp4StreamCopy::class),
+            self::createStub(FfprobeClient::class),
             new ResultHandler(new SpyLogger()),
             new SpyLogger(),
         );

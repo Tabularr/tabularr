@@ -16,6 +16,7 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\Streaming\HlsSessionStopper;
 use App\Streaming\HlsSubject;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
@@ -226,6 +227,11 @@ class AcceptStagedOutput extends AbstractBatchProcessor implements RelocatesSour
         $maker = $this->taskRegistry->get($staged->taskKey);
         if ($maker !== null) {
             $taskRunFile->setItemDataValue(TaskSubtitleCheckFollower::MADE_BY_ITEM_KEY, $maker->getClassName());
+        }
+        foreach ($staged->files as $file) {
+            if ($file->addedSubtitles !== []) {
+                EmbeddedTrackFacts::of($taskRunFile)->withAdded($file->addedSubtitles)->recordOn($taskRunFile);
+            }
         }
         if ($staged->replaces()) {
             // The live run would have written this row at its install, so Skip processed

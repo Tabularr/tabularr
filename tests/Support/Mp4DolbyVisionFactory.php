@@ -9,6 +9,7 @@ use App\Core\Process\CommandLine;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords;
+use App\MediaProcessing\Pipeline\Services\MovCopyFinisher;
 use App\MediaProcessing\Pipeline\Services\Mp4ChapterStreams;
 use App\MediaProcessing\Pipeline\Services\Mp4DolbyVision;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
@@ -53,6 +54,16 @@ final class Mp4DolbyVisionFactory extends TestCase
             $titles,
             $languages,
             self::reading(self::DOLBY_VISION_STREAMS),
+            self::finisher(),
         );
+    }
+
+    /** A finisher that finds nothing to put into a copy. */
+    public static function finisher(): MovCopyFinisher
+    {
+        $finisher = self::createStub(MovCopyFinisher::class);
+        $finisher->method('finish')->willReturn(Result::success());
+
+        return $finisher;
     }
 }

@@ -221,13 +221,18 @@ class SplitPartWriter
      * With `$lines` the part takes the subtitle tracks it names from their own files, each in the place and
      * with the tags and the flags of the part's own. FFmpeg waits for the track written least far before it
      * reads on, and those files hold nothing but subtitles, so the picture and the sound, which come from the part alone,
-     * stay together.
+     * stay together. `$isFinished` says that {@see finishPart()} was called for the part already, which adds to
+     * it what it adds each time.
      *
      * @return Result<null>
      */
-    public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end, bool $exactly = false, ?SplitPartLines $lines = null): Result
+    public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end, bool $exactly = false, ?SplitPartLines $lines = null, bool $isFinished = false): Result
     {
         $extension = strtolower(FileExtension::of($source->path));
+        $finished = $isFinished ? Result::success('', LogLevel::Debug) : $this->finishPart($source, $partPath);
+        if ($finished->isFailure()) {
+            return $finished;
+        }
         $times = $exactly && in_array($extension, VideoContainers::TRANSPORT_STREAM, true) ? $this->firstDecodingTimes($partPath) : Result::successWithArray([]);
         if ($times->isFailure()) {
             return $times;
@@ -262,7 +267,7 @@ class SplitPartWriter
                 ->withWhen($extension === 'm4v', '-f', 'mp4')
                 ->withAll($times->getValue())
                 ->with($outputPath);
-            $prepared = $this->streamCopy->prepare($command, $partPath, $extension)->log($this->resultHandler, __METHOD__);
+            $prepared = $this->streamCopy->prepare($command, $partPath, $extension, part: true)->log($this->resultHandler, __METHOD__);
             if ($prepared->isFailure()) {
                 return $prepared;
             }
@@ -277,7 +282,7 @@ class SplitPartWriter
                 return Result::commandFailure($problem);
             }
 
-            return Result::success('', LogLevel::Debug);
+            return $this->streamCopy->finish($command, $partPath, $outputPath, $extension, original: $source->path)->log($this->resultHandler, __METHOD__);
         } finally {
             $this->delete($list);
         }
@@ -346,6 +351,23 @@ class SplitPartWriter
         }
 
         return $indexes;
+    }
+
+    /**
+     * Puts into a part of a MOV what FFmpeg left out of it, as {@see Mp4StreamCopy::finish()} says, once the
+     * command of {@see prepareCut()} has written it. The segment muxer and an exact cut both keep the
+     * tracks in the order of the file.
+     *
+     * @return Result<null>
+     */
+    public function finishPart(SplitSource $source, string $partPath): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-i', $source->path, '-map', '0');
+        foreach ($source->covers as $cover) {
+            $command = $command->with('-map', '-0:' . $cover['index']);
+        }
+
+        return $this->streamCopy->finishPart($command, $source->path, $partPath, strtolower(FileExtension::of($source->path)))->log($this->resultHandler, __METHOD__);
     }
 
     /**

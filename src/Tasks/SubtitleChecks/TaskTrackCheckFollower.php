@@ -82,9 +82,13 @@ class TaskTrackCheckFollower
                 $result->log($this->resultHandler, __METHOD__);
                 $changed = $changed || ($result->isSuccess() && $result->getValue() > 0);
             }
+            $changed = $this->listOwed($source, $new, $recorded) || $changed;
         }
         foreach (JoinedVideo::among($taskClass, $facts, $madeBy) as $join) {
             $after = $join->consumedIds === [] ? [] : $this->textTracks($join->joinedId);
+            foreach ($join->consumedIds as $partId) {
+                $changed = $this->listOwed($partId, [$join->joinedId], new EmbeddedTrackFacts()) || $changed;
+            }
             foreach ($after === [] ? [] : $join->consumedIds as $partId) {
                 $joined = $this->tracks->partJoined($partId, $join->joinedId, $after)->log($this->resultHandler, __METHOD__);
                 $changed = $changed || ($joined->isSuccess() && $joined->getValue() > 0);
@@ -93,6 +97,32 @@ class TaskTrackCheckFollower
         if ($changed) {
             $this->notifier->changed();
         }
+    }
+
+    /**
+     * Takes the listing a scan owed for a video whose MediaInfo it had not read to the videos the task
+     * made from it, and lists the tracks that arrived with it once the batch has read each new video's
+     * MediaInfo. A new video whose read failed stays owed, as the old one was. A video whose rows
+     * {@see EmbeddedTrackChecks::videoMoved()} moved has its owed listing at the new video already.
+     *
+     * @param list<int> $new
+     * @return bool Whether the page lists a track more.
+     */
+    private function listOwed(int $old, array $new, EmbeddedTrackFacts $recorded): bool
+    {
+        $this->tracks->owedListingFollows($old, $new, $recorded)->log($this->resultHandler, __METHOD__);
+        $listed = false;
+        foreach ($new as $newId) {
+            $record = $this->mediaInfo->findRecordByMediaFileId($newId)->log($this->resultHandler, __METHOD__);
+            $found = $record->isSuccess() ? $record->getValue() : null;
+            if ($found === null) {
+                continue;
+            }
+            $result = $this->tracks->listOwed($newId, $found->textTracks)->log($this->resultHandler, __METHOD__);
+            $listed = $listed || ($result->isSuccess() && $result->getValue() > 0);
+        }
+
+        return $listed;
     }
 
     /**

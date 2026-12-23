@@ -5,11 +5,14 @@
  * `restingComboboxHtml` draws the closed control. `bindRestingComboboxes` builds the real one in
  * its place on a click, an arrow, Enter, Space, or a typed character, and hands that action on,
  * so the first press does what it does on a built combobox. Tab passes a resting one by.
+ *
+ * A `data-combo` whose config says `rests` is drawn and built this way by `app/combobox`, as each file's
+ * list in Reorder Files is. With a `name` the resting control sends its value with a form.
  */
 
 import {getComboboxFromElement} from "app/combobox";
 import {escapeHtml} from "app/core";
-import {valueTitleHtml} from "app/value-title";
+import {setValueTitle, valueTitleHtml} from "app/value-title";
 
 /** The keys that open a closed combobox. */
 const OPENING_KEYS = new Set(["ArrowDown", "ArrowUp", "Enter"]);
@@ -36,17 +39,44 @@ function editsText(event) {
  *   disabled?: boolean,
  *   freeText?: boolean,
  *   ariaLabel?: string,
+ *   placeholder?: string,
+ *   name?: string,
  * }} config `freeText` shows a value no option names, as a built combobox of free text does.
  * @returns {string}
  */
-export function restingComboboxHtml({options, value, className, title = "", disabled = false, freeText = false, ariaLabel = ""}) {
+export function restingComboboxHtml({options, value, className, title = "", disabled = false, freeText = false, ariaLabel = "", placeholder = "", name = ""}) {
     const label = options.find((option) => option.value === value)?.label ?? (freeText ? value : "");
     const off = disabled ? " disabled" : "";
     return `<div class="combobox ${escapeHtml(className)}${disabled ? " combobox--disabled" : ""}${title !== "" ? " has-prefix" : ""}" data-combobox-rest${freeText ? '="text"' : ""}>`
         + (title !== "" ? `<span class="combobox-title">${escapeHtml(title)}</span>` : "")
         + '<input class="combobox-input" type="text" dir="auto" readonly autocomplete="off" spellcheck="false" aria-haspopup="listbox" aria-expanded="false"'
-        + ` value="${escapeHtml(label)}"${freeText ? "" : valueTitleHtml(label)}${ariaLabel !== "" ? ` aria-label="${escapeHtml(ariaLabel)}"` : ""}${off}>`
-        + `<button class="combobox-toggle" type="button" aria-label="Show options"${off}><i class="fa-solid fa-chevron-down"></i></button></div>`;
+        + ` value="${escapeHtml(label)}"${freeText ? "" : valueTitleHtml(label)}${placeholder !== "" ? ` placeholder="${escapeHtml(placeholder)}"` : ""}${ariaLabel !== "" ? ` aria-label="${escapeHtml(ariaLabel)}"` : ""}${off}>`
+        + `<button class="combobox-toggle" type="button" aria-label="Show options"${off}><i class="fa-solid fa-chevron-down"></i></button>`
+        + (name !== "" ? `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">` : "") + "</div>";
+}
+
+/**
+ * Gives a combobox at rest another value in place, so its field keeps the focus.
+ *
+ * @param {Element} host
+ * @param {string} value
+ * @param {string} label the text of the value's option, or "" when no option names it
+ * @returns {boolean} false when the host's combobox is not at rest
+ */
+export function setRestingValue(host, value, label) {
+    const rest = host.querySelector(":scope > [data-combobox-rest]");
+    const field = rest?.querySelector(".combobox-input");
+    if (!(field instanceof HTMLInputElement)) {
+        return false;
+    }
+    field.value = label;
+    field.defaultValue = label;
+    setValueTitle(field, label);
+    const sent = rest?.querySelector('input[type="hidden"]');
+    if (sent instanceof HTMLInputElement) {
+        sent.value = value;
+    }
+    return true;
 }
 
 /**

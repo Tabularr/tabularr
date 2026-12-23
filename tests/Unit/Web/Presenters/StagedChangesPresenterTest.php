@@ -12,6 +12,7 @@ use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
+use App\MediaProcessing\Splitting\ExactCutSentence;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -339,6 +340,23 @@ final class StagedChangesPresenterTest extends TestCase
         self::assertSame('Anything the output shares with the original is not listed.', $this->presenter()->present($this->row(new StagedOutputProbe()), $removed)['footnote']);
         $noProbe = $this->presenter()->present($this->row(null), $video);
         self::assertSame('The output was not probed, so only the report and the size are listed.', $noProbe['footnote']);
+    }
+
+    /** Exact Cuts re-encodes seconds of the video and keeps its format, so the panel never calls the video unchanged. */
+    public function testAFileCutExactlyIsNotSaidToKeepItsVideo(): void
+    {
+        $original = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(format: 'HEVC')], audioTracks: [new MediaInfoAudio(format: 'AAC', language: 'en')]);
+        $output = [new StagedOutputProbe(video: [new StagedProbeTrack(format: 'HEVC')], audio: [new StagedProbeTrack(format: 'AAC', language: 'en')])];
+        $report = FileReport::summary('Split into 2 parts');
+        $footnote = fn(FileReport $report): string => $this->presenter()->summary($report, $original, $output, true, null, null)['footnote'];
+
+        self::assertSame('Video and the English audio are unchanged, so they are not listed.', $footnote($report));
+        self::assertSame('The English audio is unchanged, so it is not listed.', $footnote($report->withDetail(FileReportDetail::text(ExactCutSentence::of(['2.2 seconds at 22:05.4'])))));
+        $silent = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(format: 'HEVC')]);
+        self::assertSame(
+            'Anything the output shares with the original is not listed.',
+            $this->presenter()->summary($report->withDetail(FileReportDetail::text('Cut inside a black screen. ' . ExactCutSentence::of(['1 second at 0:40.0']))), $silent, $output, true, null, null)['footnote'],
+        );
     }
 
     public function testUnchangedAudioUsesASingularVerbAndPronoun(): void

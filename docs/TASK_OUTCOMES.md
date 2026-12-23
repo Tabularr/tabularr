@@ -310,7 +310,8 @@ through 47 of 247 files, and 3 files were modified.`, `…, and 40 files were ch
 an inspection, `…, after going through 47 of 247 files, before any file was modified.` for a run that
 only skipped, `…, after 47 of 247 files were modified.` for one that changed every file it went
 through, and `…, before any file was modified.` for one that went through none. A file whose work the
-limit stopped counts with the files it did not reach, because the run did not go through it. A season
+limit stopped counts with the files it did not reach, because the run did not go through it, unless an
+earlier step had changed the file, which counts with the files the run modified. A season
 or title run counts what it changed in its own noun and what it went through in files.
 
 ## Terminal status

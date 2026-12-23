@@ -2,6 +2,7 @@
 covers:
   - src/Library/Restore
   - src/Tasks/TrackEdit/TrackPropertyReverter.php
+  - src/MediaProcessing/Pipeline/Services/MatroskaHeaderKeeper.php
   - src/Tasks/System/FileVersionRestorer.php
   - src/Tasks/System/FinishRestoresLauncher.php
   - src/Tasks/System/BackupCopyActions.php
@@ -362,9 +363,21 @@ values the edit gave them, because a date can be set back. It writes the old val
 mkvpropedit, reads them back, and calls `replaceProcessedFile()` with `rolled_back`, because a
 file changed at its own path gets a new `media_files` row and no row of the table is rewritten.
 The file keeps its current name. The record is then deleted, and `finishRestore()` runs the
-same steps as a restore. The write runs with the shared `MkvPropEditProcessor`'s dry run,
-ignore errors, and finalize settings off, and puts them back after it, so the next edit reads
-the settings it was given.
+same steps as a restore. The write runs with the shared `MkvPropEditProcessor`'s dry run and
+finalize settings off, and puts them back after it, so the next edit reads the settings it was
+given.
+
+An edit that fails leaves the file as it was, whichever task made it. mkvpropedit voids the old
+tracks before it writes the new ones, so an edit that a full disk, a time limit, or a Cancel ends
+between the two leaves an MKV with no track. `MkvPropEditProcessor` therefore runs its commands
+inside `MatroskaHeaderKeeper::edit()`. It asks `MatroskaLayout` which bytes the edit can change,
+which is everything outside the clusters that hold the picture and the sound, reads them into a
+`KeptMatroskaHeader`, and puts them back when a command fails or the file afterwards holds fewer
+tracks. The date goes back too when every byte did. `StopHold` holds a stop that arrives during the
+edit until the file is whole, and the stop then takes effect. The bytes are kept in memory, and in
+the temp folder past 64 MB, so a power cut or a killed process during the edit is not covered. A
+btrfs disk that is full refuses to cut off what the edit wrote at the end of the file, so the file
+keeps those bytes after its last element, where a player ignores them, and the row says how many.
 
 Only the newest edit of a file can be written back, because each record names the version it
 made and that version stops being live once anything replaces it. The record does not age
