@@ -1781,8 +1781,8 @@ its title, and the file that holds it. `MusicTagIdentityRefiner` reads the cue s
 `CueSheet` before it weighs tags, and links the one file to every track the sheet lists, each at the
 position of its track, on the disc the sheet's `REM DISCNUMBER` names or the first disc, so the file
 is the version of each song it holds. A track it creates takes its title from the sheet, and a track
-that already has a title keeps it. The cue sheet's own line names the audio file's line, so the
-sheet goes with the file. A sheet is read when a scan reads the MediaInfo of a file of its album,
+that already has a title keeps it. The people the file's tags name are credited on every track the
+file holds. The cue sheet's own line names the audio file's line, so the sheet goes with the file. A sheet is read when a scan reads the MediaInfo of a file of its album,
 and when `CompanionItemReclaimer` finds a cue sheet that a scan registered after the audio file. A
 cue sheet beside several audio files, one per track, lists one track for each file, so it decides
 nothing and the files' tags decide their tracks as before. A sheet that names a file the album does
