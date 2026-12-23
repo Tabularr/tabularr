@@ -2170,9 +2170,6 @@ database. The new tasks are:
 - **Library — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
   read.** The run showed as clean although a part of its read was missing. It now says how many
   pages the server did not answer, and ends with a warning.
-- **Connections — Edit Title Tags' Save sends a newly linked tag to as many titles as its line
-  says.** When other tag changes were already waiting, fewer titles got the new tag at once than the
-  line under the section promised. Save now sends the newly linked tag first.
 - **Settings — To review on the Tags page says which connection each new tag comes from.** Two
   connections that offer a tag of one name showed two rows that read the same. A Connection column
   now names each row's connection.
