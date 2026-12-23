@@ -1038,6 +1038,7 @@ final class PartJoinerTest extends TestCase
 
         $result = $this->joiner()->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[3000, 7000]]);
 
+        self::assertTrue($result->isFailure());
         self::assertSame($message, $result->getMessage());
         self::assertSame(['joined.mkv'], self::namesIn($this->folder . '/.tmp'));
     }
