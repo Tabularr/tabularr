@@ -14,6 +14,8 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
@@ -108,9 +110,6 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
 
     #[SkipReason(when: 'The *Sync Method* is *Against the Audio*, and Tabularr holds no video for the subtitle file to listen to, or could not read which video it belongs to.', blocked: true)]
     private const string NO_VIDEO = 'No video to listen to';
-
-    #[SkipReason(when: 'The *Sync Method* is *Against the Audio*, and the run was stopped, or a library scan started, while Tabularr read the audio of the video.', blocked: true)]
-    private const string SPEECH_READ_STOPPED = 'The read of the audio was stopped';
 
     public function __construct(
         Config $config,
@@ -231,7 +230,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
     /**
      * The change that lines this file up with the audio of its video, with what makes the match
      * weak when the check is only fairly sure of it, or the result that leaves the file as it was:
-     * a skip with the reason, or a no-op for a read the run stopped.
+     * a skip with the reason, or a failure whose reason is the Stop that ended the read of the audio.
      *
      * @return array{SubtitleSyncChange, string|null}|Result<mixed>
      */
@@ -256,7 +255,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             SubtitleSyncTaskOption::speeds($this->taskOptions),
         )->log($this->resultHandler, __METHOD__);
         if ($checked->isNoOp()) {
-            return ItemResult::unchanged(TaskSkip::of(self::SPEECH_READ_STOPPED));
+            return WorkStops::mark(Result::dependencyFailure('The read of the audio was stopped'), RunStop::Stop);
         }
         if ($checked->isFailure()) {
             return Result::dependencyFailure('Could not listen to the audio of the video')->withCause($checked);

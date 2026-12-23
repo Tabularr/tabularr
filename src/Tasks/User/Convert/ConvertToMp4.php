@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
@@ -292,7 +293,11 @@ class ConvertToMp4 extends AbstractBatchProcessor implements ScheduleOptionGuard
         $report = ConversionReport::of($originalPath, $tempFile, ConversionReport::sizeOf($originalPath), ConversionReport::sizeOf($tempFile));
         // A subtitle the MP4 leaves out or keeps as plain text is what Wait When Unsure holds for
         // a look, because the conversion loses it.
-        $reviewReason = $this->holdWhenUnsure($taskRunFile, $this->subtitlesLost($taskRunFile), 'the converted file waits');
+        $lost = $this->subtitlesLost($taskRunFile);
+        if ($lost instanceof Result) {
+            return Result::invalidMetadataFailure('Could not read which subtitles the MP4 loses')->withCause($lost);
+        }
+        $reviewReason = $this->holdWhenUnsure($taskRunFile, $lost, 'the converted file waits');
 
         $finalizeResult = $this->ffmpegProcessor->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($finalizeResult->isFailure()) {
@@ -313,13 +318,16 @@ class ConvertToMp4 extends AbstractBatchProcessor implements ScheduleOptionGuard
     /**
      * What the conversion loses of the file's subtitles, as a clause, or null when it loses
      * nothing: the tracks Drop Tracks leaves out because an MP4 cannot hold them, and the styled
-     * tracks an MP4 keeps as plain text.
+     * tracks an MP4 keeps as plain text. A read a time limit ended leaves that unknown, so its
+     * failure is the answer.
+     *
+     * @return string|Result<never>|null
      */
-    private function subtitlesLost(TaskRunFile $taskRunFile): ?string
+    private function subtitlesLost(TaskRunFile $taskRunFile): string|Result|null
     {
         $read = $this->mediainfoService->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
-            return null;
+            return WorkStops::in($read) === null ? null : $read;
         }
         $clauses = [];
         $dropped = $this->incompatibleSubtitlesOption() === self::SUBTITLES_DROP ? SubtitleContainerAnalyzer::mp4IncompatibleSubtitles($read->getValue()) : [];

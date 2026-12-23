@@ -16,6 +16,8 @@ use App\Tasks\System\LibraryScanSystemTask;
 use App\Tasks\User\Manage\JoinVideoParts;
 use App\Tasks\User\Metadata\WritePlexmatchFiles;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
+use App\Tasks\User\Subtitles\RenameSubtitles;
+use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleFiles;
 use App\Web\Presenters\SeriesRun;
 use App\Web\Services\SeriesRuns;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -71,6 +73,31 @@ final class SeriesRunsTest extends LibraryMutationDatabaseTest
         $this->job(4, LibraryScanSystemTask::class, 'running', []);
         self::assertSame([1], array_keys($this->runs()->renamingSince(self::FOLDERS)));
         self::assertSame([1, 2], array_keys($this->runs()->scanningSince(self::FOLDERS)));
+    }
+
+    /**
+     * Every task that gives a video another name or moves it is named, read from the task classes, so a
+     * new one cannot be left out. The two that rename subtitle files change no episode a card counts.
+     */
+    public function testEveryTaskThatRenamesOrMovesVideosIsNamed(): void
+    {
+        $subtitlesOnly = [RenameSubtitles::class, SetLanguagesOfUndeterminedSubtitleFiles::class];
+        $tasks = [];
+        foreach ((new TaskRegistry())->builtIn() as $definition) {
+            if (($definition->effect()?->value === 'renames' || $definition->getChangeVerb() === 'moved') && !in_array($definition->getClassName(), $subtitlesOnly, true)) {
+                $tasks[] = $definition;
+            }
+        }
+        self::assertGreaterThan(10, count($tasks), 'The registry must name the tasks that rename.');
+        $id = 0;
+        foreach ($tasks as $definition) {
+            $this->exec('DELETE FROM jobs');
+            $this->exec("INSERT INTO jobs (id, task_key, status, options_json, started_at) VALUES (" . ++$id . ", '{$definition->getKey()}', 'running', '{}', '" . DbClock::now() . "')");
+            $this->paths($id, ['/tv/Some Show']);
+
+            self::assertSame([1], array_keys($this->runs()->of(self::FOLDERS)), $definition->getLabel());
+            self::assertSame([1], array_keys($this->runs()->renamingSince(self::FOLDERS)), $definition->getLabel());
+        }
     }
 
     /** @param list<string> $paths */

@@ -32,9 +32,11 @@ interface MetadataProviderTitles extends ConnectionPort
      * whose reason is {@see MetadataProviderFailure::NotFound} means the provider holds no
      * title under that id. Each request names the locale it is asked in, so one call can ask one
      * id in two languages. A request whose `credits` is true also answers the title's people, and
-     * any other answers them as null.
+     * any other answers them as null. A request whose `episodeLengths` is true is one whose series'
+     * episodes are not read by themselves, so the provider brings what it needs of them to know the
+     * series' runtime when it can without a further request.
      *
-     * @param array<int, array{kind: MediaKind, id: string, locale: MetadataProviderLocale, credits?: bool}> $requests
+     * @param array<int, array{kind: MediaKind, id: string, locale: MetadataProviderLocale, credits?: bool, episodeLengths?: bool}> $requests
      * @return array<int, Result<MetadataProviderTitle>>
      */
     public function titles(Connection $connection, array $requests, MetadataProviderPass $pass): array;

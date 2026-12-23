@@ -2830,7 +2830,8 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
     /**
      * A pass the provider's rate limits end between a series' two windows leaves the days unread, so
-     * the next refresh asks each series over both windows again and misses no change.
+     * the next refresh asks each series over both windows again and misses no change. The series the
+     * first window found is fetched already, so it is asked no more.
      */
     public function testAPassThatEndsBetweenTwoWindowsLeavesTheDaysUnreadAndTheNextAsksAgain(): void
     {
@@ -2859,16 +2860,87 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $stats = $this->refresh();
 
         self::assertSame(MetadataProviderFailure::RateLimited, $stats->endedBy);
-        self::assertSame([], $this->provider->fetched, 'The pass ended before it fetched the series the first window found.');
+        self::assertSame(['series:101'], $this->provider->fetched, 'The series the first window found was fetched before the second was asked.');
         self::assertSame($covered, $this->coveredThrough(), 'The days stay unread.');
 
         $this->provider->dayChanges = $answers;
         $this->provider->dayChecks = [];
         $this->refresh();
 
-        self::assertCount(2 * count($series) - 1, $this->provider->dayChecks, 'Every series is asked over both windows again, but for the one the first window found.');
+        self::assertCount(2 * (count($series) - 1), $this->provider->dayChecks, 'Every series but the one fetched is asked over both windows again.');
         self::assertSame(['series:101', 'series:102'], $this->sorted($this->provider->fetched), 'The change of the first window and the one of the second alone are both fetched.');
         self::assertNotSame($covered, $this->coveredThrough());
+    }
+
+    /**
+     * The series each chunk of asks found are fetched before the next chunk is asked, so a refresh
+     * that ends while it asks keeps them, and the next one asks about them no more.
+     */
+    public function testARefreshThatEndsWhileItAsksKeepsWhatEachChunkFound(): void
+    {
+        $yesterday = gmdate('Y-m-d', time() - 86400);
+        $chunk = SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK;
+        $count = $chunk + SettingsRegistry::METADATA_PROVIDER_RATE_LIMITED_REQUEST_LIMIT;
+        foreach (range(1, $count) as $titleId) {
+            $this->heldSeries($titleId, $yesterday . ' 00:00:01');
+            $this->provider->titles['series:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Series, 'Show ' . $titleId);
+        }
+        $covered = $yesterday . ' 00:00:00';
+        $this->markCovered($covered);
+        $this->provider->changes['series:' . $yesterday] = null;
+        $answers = ['series:101' => true, 'series:' . (100 + $count) => true];
+        $limited = [];
+        foreach (range($chunk + 1, $count) as $titleId) {
+            $limited['series:' . (100 + $titleId)] = MetadataProviderFailure::RateLimited;
+        }
+        $this->provider->dayChanges = [...$answers, ...$limited];
+
+        $stats = $this->refresh();
+
+        self::assertSame(MetadataProviderFailure::RateLimited, $stats->endedBy);
+        self::assertSame(['series:101'], $this->provider->fetched, 'The first chunk\'s change was fetched before the second chunk was asked.');
+        self::assertSame($covered, $this->coveredThrough(), 'The day stays unread.');
+
+        $this->provider->dayChanges = $answers;
+        $this->provider->dayChecks = [];
+        $this->provider->fetched = [];
+        $stats = $this->refresh();
+
+        self::assertCount($count - 1, $this->provider->dayChecks);
+        self::assertNotContains('series:101:' . $yesterday . '..' . $yesterday, $this->provider->dayChecks, 'A series fetched since the day ended is asked no more.');
+        self::assertSame(['series:' . (100 + $count)], $this->provider->fetched);
+        self::assertSame(1, $stats->fetched);
+        self::assertNotSame($covered, $this->coveredThrough());
+    }
+
+    /**
+     * The titles the lists named, and the movies of a day the provider cannot list, are fetched
+     * before the first series is asked, so a refresh that ends while it asks keeps them too.
+     */
+    public function testTheTitlesFoundBeforeTheAsksAreFetchedBeforeTheFirstAsk(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $limit = SettingsRegistry::METADATA_PROVIDER_RATE_LIMITED_REQUEST_LIMIT;
+        foreach (range(1, $limit + 1) as $titleId) {
+            $this->heldSeries($titleId, $day(2) . ' 00:00:01');
+            $this->provider->titles['series:' . (100 + $titleId)] = FakeMetadataProviderTitles::title((string) (100 + $titleId), MediaKind::Series, 'Show ' . $titleId);
+            $this->provider->dayChanges['series:' . (100 + $titleId)] = MetadataProviderFailure::RateLimited;
+        }
+        $this->heldMovie(50, $day(2) . ' 00:00:01');
+        $this->provider->titles['movie:150'] = FakeMetadataProviderTitles::title('150', MediaKind::Movie, 'Film 50');
+        $this->markCovered($day(2) . ' 00:00:00');
+        $this->provider->changes['series:' . $day(1)] = ['101'];
+        $this->provider->changes['series:' . $day(2)] = null;
+        $this->provider->changes['movie:' . $day(1)] = null;
+        $progress = new RecordingWorkProgress();
+
+        $result = $this->service()->refreshChanged($this->connection(), $progress);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(MetadataProviderFailure::RateLimited, $result->getValue()->endedBy);
+        self::assertSame(['movie:150', 'series:101'], $this->sorted($this->provider->fetched), 'The listed series and the movie were fetched before the asks ended the pass.');
+        self::assertContains('Fetching 0 of 2 titles that changed', $progress->lines);
+        self::assertContains('Fetching 2 of 2 titles that changed', $progress->lines);
     }
 
     /** The titles fetched before the days cannot be read, so nothing was asked and the days stay unread for the next refresh. */

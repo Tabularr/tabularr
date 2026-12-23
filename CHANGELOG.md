@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Tasks — A script task can ask whether a time limit or a Stop ended a read.** `WorkStops` joins the
+  classes a script task may use, so a task that goes on after a failed read can end the file as
+  stopped rather than decide something from a read that never finished.
+
+### Changed
+
+- **Connections — A series' runtime on TMDB and TVDB is the usual length of its episodes.** For many
+  series Tabularr took the length of the last episode, which is often a finale of double length, so
+  the right series scored 0% on *Runtime* in Title Matching, and another of the same name could stand
+  above it. The runtime is now the median length of the regular episodes, and a runtime that nobody
+  knows counts neither for nor against a match. The update works it out again for the series you have,
+  and the next pass that searches looks again for each series that has no match yet.
+- **Tasks — More files that a task could not work on are listed as *Blocked*.** A music file whose
+  cover could not be read, a file whose checksum could not be recorded, a leftover sample whose length
+  is not known, and a subtitle track that cannot be written were listed with the files that needed
+  nothing.
+
 ### Fixed
 
 - **Library — Every track of an album in one file is credited with its artists after a library scan.** An
@@ -28,6 +47,40 @@ All notable changes to this project are documented here. The format follows
 - **Performance — A library scan looks up merged and moved titles without reading every title.** Each
   title that lost all of its files cost a scan 10 ms on a library of 70,000 titles, and now costs a
   tenth of a millisecond.
+- **Connections — A Get Recent Changes from Metadata Providers run that ends early keeps the series
+  it found.** After a day TMDB listed too many changes, the run asks each series whether it changed.
+  It fetched the changed ones only once it had asked them all, so a run that you stopped, that TMDB
+  limited, or that reached its time limit fetched none of them. It now fetches the changed series of
+  every 300 it asks before it asks the next, and fetches what it already knows has changed before it
+  asks the first. The next run does not ask again about the series it fetched.
+- **Tasks — A time limit that ends the check of a new file never lets it take the old one's place.**
+  When *Time Limit Per File* or *Time Limit Per Run* ended the read that tells whether a source was
+  read to its end, or which subtitles an MP4 loses, the new file could be installed unchecked, or
+  without waiting for you in *Staged Files*. The file now ends as stopped, and the original stays.
+  Remux and the two Dolby Vision tasks kept the original already, but said that the check had failed.
+- **Tasks — A time limit ends a read of image-based subtitles.** The text recognition of a subtitle's
+  pictures went on past both time limits.
+- **Tasks — A file stopped by a time limit no longer changes the result of another.** Write ReplayGain
+  Tags failed the next file of an album when the limit had ended its measurement in the file before,
+  and Find Duplicate Movie Files and Find Duplicate Episode Files said that another file could not be
+  compared when the limit had ended the read of it.
+- **Tasks — A program that ends as its time limit passes keeps its own reason.** A tool that failed by
+  itself in that moment was reported as stopped by the limit.
+- **Tasks — Stop during Sync to Audio's read of the audio lists the file as canceled.** Retime Subtitle
+  Files and Retime Embedded Subtitles listed it as unchanged or *Blocked*.
+- **UI — A row of New Subtitles stays through a rename, and a restore keeps it.** A row that waited
+  because its video was cut or its times changed left the page when the file was renamed. Restoring an
+  earlier version of a file or its video now gives the row back to that version, where it listed the
+  subtitle as a new one or lost its state.
+- **UI — The Episode Matching card names every task that is renaming or moving the series' files.** It
+  left out Strip Special Characters, Rename Title Folders from Template, Rename Title Folders to Match
+  Media Manager, Move Episodes into Season Folders, and Move Files.
+- **UI — The dialog of an *Updating* cell says when Tabularr reads the series again.** After a rename, a
+  click on the cell told you to scan the library in the media server, though Tabularr was about to
+  read the renamed files there itself.
+- **UI — A subtitle you upload is previewed with the audio of its own language.** The preview in the
+  Upload step of Edit Subtitles started on the video's default audio.
+
 - **Diagnostics — Monitor for Changes no longer writes a warning for each new folder on Arch Linux.**
   `inotifywait` 4.26, which Arch Linux ships, says each folder it starts to watch, and each one
   became a warning on the Events page, the folders a task works in included. They are now in the log

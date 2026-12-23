@@ -105,8 +105,8 @@ class SubtitleCheckRepository
      *
      * A row is told apart by what it and the records of its file hold:
      *
-     * - A subtitle Extract Subtitles wrote, unless its video was replaced from outside since a
-     *   person checked it.
+     * - A subtitle Extract Subtitles wrote, unless its video or the subtitle itself was replaced
+     *   from outside since a person checked it.
      * - A track inside a video a task made, by its source, when it was listed after the video its key
      *   names came, because a track that was a subtitle file before it was embedded keeps the earlier
      *   time of the file. A track of a cut video stays when the title holds a track from outside in a
@@ -120,7 +120,7 @@ class SubtitleCheckRepository
      * checked it, and a file a run was the first to see, which arrived from outside.
      */
     public const string MADE_BY_TABULARR = "(n.checked_at IS NULL AND n.ignored_at IS NULL AND n.source_kind IN ('extraction', 'task') AND CASE
-            WHEN n.source_kind = 'extraction' THEN n.reason_kind <> 'video_changed'
+            WHEN n.source_kind = 'extraction' THEN n.reason_kind NOT IN ('video_changed', 'subtitle_replaced')
             WHEN n.track_number IS NOT NULL THEN n.reason_kind IN ('new', 'video_cut')
                 AND n.listed_at >= (SELECT v.created_at FROM media_files v WHERE v.id = " . self::VIDEO_OF_KEY . ')
                 AND NOT EXISTS (SELECT 1 FROM media_file_events e JOIN script_tasks s ON s.task_key = e.task_key WHERE e.new_media_file_id = ' . self::VIDEO_OF_KEY . ")
@@ -630,6 +630,9 @@ class SubtitleCheckRepository
     /**
      * Rewrites one row of the page, which a rename, a new version, or a check changes.
      *
+     * A reason 0.2.0-beta stored that {@see NewSubtitleReason} no longer names reads as New, and a
+     * row saved as New keeps it, because {@see MADE_BY_TABULARR} tells by it that the row stays.
+     *
      * @return Result<int>
      */
     public function updateNewSubtitle(int $id, NewSubtitleRow $row): Result
@@ -638,10 +641,11 @@ class SubtitleCheckRepository
         $bindings[':id'] = [$id, SQLITE3_INTEGER];
 
         return $this->runner->execute(
-            'UPDATE media_new_subtitles SET media_item_id = :item, media_file_id = :file, track_number = :track, subtitle_hash = :hash,
-                    source_kind = :source, reason_kind = :reason, listed_at = :listed_at, checked_at = :checked_at,
+            "UPDATE media_new_subtitles SET media_item_id = :item, media_file_id = :file, track_number = :track, subtitle_hash = :hash,
+                    source_kind = :source, reason_kind = CASE WHEN :reason = 'new' AND reason_kind NOT IN ('video_changed', 'subtitle_replaced') THEN reason_kind ELSE :reason END,
+                    listed_at = :listed_at, checked_at = :checked_at,
                     media_subtitle_check_id = :check_id, language = :language, ignored_at = :ignored_at
-              WHERE id = :id',
+              WHERE id = :id",
             $bindings,
             'Update a new subtitle',
             self::category(),

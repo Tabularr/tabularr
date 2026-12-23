@@ -347,12 +347,17 @@ final class WriteReplayGainTags extends AbstractMusicTagTask
      */
     private function reading(string $path): LoudnessReading|Result
     {
-        if (!isset($this->readings[$path])) {
-            $measured = $this->meter->measure($path)->log($this->resultHandler, __METHOD__);
-            $this->readings[$path] = $measured->isSuccess() ? $measured->getValue() : $measured;
+        if (isset($this->readings[$path])) {
+            return $this->readings[$path];
+        }
+        $measured = $this->meter->measure($path)->log($this->resultHandler, __METHOD__);
+        $reading = $measured->isSuccess() ? $measured->getValue() : $measured;
+        // A read a time limit ended is not kept, because the next file of the batch has its own time.
+        if ($reading instanceof LoudnessReading || WorkStops::in($reading) === null) {
+            $this->readings[$path] = $reading;
         }
 
-        return $this->readings[$path];
+        return $reading;
     }
 
     /**
