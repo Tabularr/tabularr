@@ -261,6 +261,15 @@ final class TimelineAdjustmentTest extends TestCase
         self::assertSame(['times' => [1348.0, 1352.0], 'frame' => 0.04, 'video_start' => 0.5, 'exact_refusal' => $refusal, 'reencoded_from' => [], 'exact_places' => [], 'indexed' => null], $read);
     }
 
+    /** A file whose frames near the cut have no time is cut on keyframes by the run, so the dialog says so too, from the same read. */
+    public function testTheKeyframesSayThatFramesWithNoTimeKeepTheCutsACopyMakes(): void
+    {
+        $read = self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class), ffprobe: $this->packetReader(untimed: 3))->keyframes(4, 0, 1350.0));
+
+        self::assertSame(\App\MediaProcessing\Splitting\ExactCutEncoder::untimed(), $read['exact_refusal']);
+        self::assertSame([[], []], [$read['reencoded_from'], $read['exact_places']]);
+    }
+
     /** One read of the packets also says how far back an exact cut at each frame re-encodes, so the dialog asks nothing more as a cut moves. */
     public function testTheKeyframesSayWhichFramesBeforeACutAreReencodedFromTheSameRead(): void
     {
@@ -280,7 +289,7 @@ final class TimelineAdjustmentTest extends TestCase
         $ffprobe->method('videoPackets')->willReturnCallback(static function (string $path, ?float $from, float $to) use (&$asked): Result {
             $asked[] = [$from, $to];
 
-            return Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04, 'packets' => array_map(static fn(int $frame): array => [round($frame * 0.04, 3), $frame === 500], range(500, 1475))]);
+            return Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04, 'packets' => array_map(static fn(int $frame): array => [round($frame * 0.04, 3), $frame === 500], range(500, 1475)), 'untimed' => 0]);
         });
         $adjustment = $this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class), ffprobe: $ffprobe);
 
@@ -294,11 +303,11 @@ final class TimelineAdjustmentTest extends TestCase
     }
 
     /** Reads, once, a keyframe out of reach, a keyframe, a frame decoded before the one shown before it, and a keyframe. */
-    private function packetReader(): FfprobeClient
+    private function packetReader(int $untimed = 0): FfprobeClient
     {
         $ffprobe = $this->createMock(FfprobeClient::class);
         $ffprobe->expects(self::once())->method('videoPackets')->with(self::anything(), 1335.0, 1365.0)->willReturn(Result::successWithArray([
-            'start' => 0.5, 'fileStart' => 0.0, 'frame' => 0.04,
+            'start' => 0.5, 'fileStart' => 0.0, 'frame' => 0.04, 'untimed' => $untimed,
             'packets' => [[1334.0, true], [1348.0, true], [1348.08, false], [1348.04, false], [1352.0, true]],
         ]));
 

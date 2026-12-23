@@ -2232,7 +2232,10 @@ sent as set. With Exact Cuts the frames from a cut to the next keyframe are re-e
 sought to a second before the keyframe they are decoded from, because FFmpeg's seek to the cut itself lands
 on the keyframe after it in an MPEG transport stream, TS and M2TS alike, and can in a fragmented MP4.
 FFmpeg names the time of the first and the last frame it re-encoded, and `ExactCutter` fails the exact cut
-when they are not the frames asked for, so the file is cut on keyframes and its row says so. The other
+when they are not the frames asked for, so the file is cut on keyframes and its row says so. The start of each
+part is read once the part is written, because FFmpeg can leave the first frame out, with every frame up to the
+next keyframe, and end with no error, and a part that lacks them fails the same way. Frames are told apart by their times, so a
+VOB or MPG file, and a file whose frames near a cut have none, as an AVI's have not, is cut on keyframes too. The other
 tracks are copied between the two cuts, and a subtitle line that runs past the end of its part or stretch is
 ended at the cut by FFmpeg's `setts` filter, because mkvmerge starts the next stretch of a trim only where
 the longest track of the one before it ends, and the last picture would stand still until then. A PGS line

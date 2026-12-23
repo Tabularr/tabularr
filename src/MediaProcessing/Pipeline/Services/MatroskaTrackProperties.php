@@ -26,6 +26,11 @@ use App\Streaming\MatroskaTracks;
  * The two files are compared by their own headers, so a copy that lost nothing starts no tool, and
  * mkvpropedit writes only what differs. Tabularr splits a file on a machine that has FFmpeg alone, so a
  * property that cannot be set again is logged as a warning and the copy is kept.
+ *
+ * mkvpropedit writes into the copy itself, and it takes the old list of tracks out before it writes the
+ * new one. On a full disk that left a file with no track, as a lab guest measured (the private
+ * verify/review-exact-cuts-2026-12-22), so after an edit that failed the copy's tracks are read again,
+ * and a copy that lost them is a failure.
  */
 class MatroskaTrackProperties
 {
@@ -51,17 +56,29 @@ class MatroskaTrackProperties
         private readonly LoggerInterface $logger,
     ) {}
 
-    /** Gives each track of `$copy` what the track in the same place of `$source` has. */
-    public function restore(string $source, string $copy): void
+    /**
+     * Gives each track of `$copy` what the track in the same place of `$source` has. A failure is a
+     * copy an edit broke, which the caller does not keep.
+     *
+     * @return Result<null>
+     */
+    public function restore(string $source, string $copy): Result
     {
+        $before = MatroskaTracks::read($copy)->log($this->resultHandler, __METHOD__);
         $restored = $this->setDifferences($source, $copy);
         if ($restored->isFailure()) {
+            $after = MatroskaTracks::read($copy)->log($this->resultHandler, __METHOD__);
+            if ($before->isSuccess() && ($after->isFailure() || count($after->getValue()) !== count($before->getValue()))) {
+                return Result::fileSystemFailure('mkvpropedit left a copy without its tracks')->withCause($restored);
+            }
             $this->logger->warning(
                 'Could not set again what FFmpeg leaves out of a copy, the regions of its tracks\' languages and which tracks are not enabled: '
                 . LogText::path($copy) . "\n" . $restored->getMessage(),
                 LogCategory::forClass(self::class),
             );
         }
+
+        return Result::success('', LogLevel::Debug);
     }
 
     /** @return Result<null> */

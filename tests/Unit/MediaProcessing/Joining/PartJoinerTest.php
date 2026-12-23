@@ -75,6 +75,18 @@ final class PartJoinerTest extends TestCase
     /** Where the video of the joined file starts, in seconds. */
     private float $videoStart = 0.0;
 
+    /** @var array<string, float> Where a part starts in its own times, by its file name, for one that starts later than at zero. */
+    private array $fileStarts = [];
+
+    /** @var array<string, int> How many video tracks MediaInfo reads in a part, by its file name. */
+    private array $videoTracks = [];
+
+    /** The container mkvmerge finds in each part. */
+    private string $container = 'Matroska';
+
+    /** Whether the edit that gives the trimmed file its tracks' properties breaks it. */
+    private bool $tracksBreak = false;
+
     /** @var list<float>|null The times of the pictures of a trimmed file, or null when FFprobe cannot read them. */
     private ?array $trimmedPictures = [4.92, 4.96, 5.021, 5.061];
 
@@ -163,6 +175,12 @@ final class PartJoinerTest extends TestCase
 
         $this->textTracks = ['M - cd2.mkv' => 2];
         self::assertSame('mkvmerge left out 2 subtitle tracks.', $this->joined(['M - cd1.mkv', 'M - cd2.mkv'])->leftOut);
+
+        // It read no video in a VOB whose stream map it could not follow, and the joined file held the sound alone.
+        $this->videoTracks = ['M - cd1.mkv' => 1, 'M - cd2.mkv' => 1];
+        self::assertSame('mkvmerge left out 1 video track.', $this->joined(['M - cd1.mkv', 'M - cd2.mkv'])->leftOut);
+        $this->textTracks = ['M - cd1.mkv' => 1];
+        self::assertSame('mkvmerge left out 1 video track and 1 subtitle track.', $this->joined(['M - cd1.mkv', 'M - cd2.mkv'])->leftOut);
     }
 
     public function testAPartsOwnChaptersAreWrittenIntoTheOutput(): void
@@ -175,6 +193,29 @@ final class PartJoinerTest extends TestCase
         self::assertStringContainsString('<ChapterString>Part 1</ChapterString>', $this->writtenChapters);
         self::assertSame([$joined->tempPath, '--chapters', $joined->tempPath . '.chapters.xml.tabularr-part'], array_last($this->commands));
         self::assertSame(['M - cd1.1.mkv'], self::namesIn($this->folder . '/.tmp'));
+    }
+
+    /**
+     * A Matroska part 1 whose own times start three hours in, as a copy of a recording can, is moved to
+     * start at zero, because mkvmerge keeps its times and the subtitles and the chapters of part 2 then
+     * stood three hours late. mkvmerge moves every other container itself, whatever its extension says,
+     * and each part it appends. A part's own chapters are in its own times, so they count from its start.
+     */
+    public function testAPartThatStartsHoursInIsJoinedFromZeroAndItsChaptersCountFromItsStart(): void
+    {
+        $this->fileStarts = ['M - cd1.mkv' => 10799.979, 'M - cd2.mkv' => 7200.5];
+        $this->chapters['M - cd1.mkv'] = self::chapterXml(['03:00:04.979000000']);
+        $this->chapters['M - cd2.mkv'] = self::chapterXml(['02:00:00.400000000', '02:00:03.500000000']);
+        foreach (['Matroska' => ['--sync', '0:-10799979', '--sync', '1:-10799979', '--no-chapters'], 'MPEG transport stream' => ['--no-chapters', $this->folder . '/M - cd1.mkv', '+', '--no-chapters', $this->folder . '/M - cd2.mkv']] as $container => $options) {
+            $this->container = $container;
+            $this->commands = [];
+            $this->joined(['M - cd1.mkv', 'M - cd2.mkv'], chaptersIn: [1, 2]);
+
+            self::assertSame($options, array_slice($this->joinCommand(), 6, 5), $container);
+            self::assertStringContainsString('00:00:05.000000000', $this->writtenChapters);
+            self::assertStringContainsString('00:00:10.026000000', $this->writtenChapters, 'a chapter before the start stands at it');
+            self::assertStringContainsString('00:00:13.026000000', $this->writtenChapters);
+        }
     }
 
     /** mkvextract reads Matroska alone, so an MP4's chapters come from ffprobe. */
@@ -317,7 +358,7 @@ final class PartJoinerTest extends TestCase
         $identified = [];
         foreach ($names as $index => $name) {
             $paths[] = $this->folder . '/' . $name;
-            $identified[] = [...self::identification(['video', 'audio'], in_array($index + 1, $chaptersIn, true)), 'attachments' => $this->attachments[$index] ?? []];
+            $identified[] = [...self::identification(['video', 'audio'], in_array($index + 1, $chaptersIn, true), $this->container), 'attachments' => $this->attachments[$index] ?? []];
         }
 
         return $this->joiner()->join($paths, $identified);
@@ -345,7 +386,7 @@ final class PartJoinerTest extends TestCase
 
             return Result::successWithArray(['times' => array_values(array_filter($this->keyframes, static fn(float $time): bool => $time >= $from && $time <= $to)), 'frame' => 0.04]);
         });
-        $ffprobe->method('videoTiming')->willReturnCallback(fn(): Result => Result::successWithArray(['start' => $this->videoStart, 'fileStart' => 0.0, 'frame' => 0.04]));
+        $ffprobe->method('videoTiming')->willReturnCallback(fn(string $path): Result => Result::successWithArray(['start' => $this->videoStart, 'fileStart' => $this->fileStarts[basename($path)] ?? 0.0, 'frame' => 0.04]));
         // The packets from the keyframe before a time, in decoding order, which name the last keyframe before it.
         // A trimmed file is read around each mark instead.
         $ffprobe->method('videoPackets')->willReturnCallback(fn(string $path, ?float $from, float $to): Result => match (true) {
@@ -367,13 +408,16 @@ final class PartJoinerTest extends TestCase
                 ? Result::commandFailure('unreadable')
                 : Result::successWithObject(new MediaInfoRecord(
                     general: new MediaInfoGeneral(duration: $length),
+                    videoTracks: array_fill(0, $this->videoTracks[basename($path)] ?? 0, new \App\MediaInfo\Models\MediaInfoVideo()),
                     textTracks: array_fill(0, $this->textTracks[basename($path)] ?? 0, new MediaInfoText(format: 'Timed Text', streamOrder: 3)),
                 ));
         });
 
         $properties = self::createStub(\App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties::class);
-        $properties->method('restore')->willReturnCallback(function (string $source, string $copy): void {
+        $properties->method('restore')->willReturnCallback(function (string $source, string $copy): Result {
             $this->restored[] = [basename($source), (string) file_get_contents($copy)];
+
+            return $this->tracksBreak ? Result::fileSystemFailure('mkvpropedit left a copy without its tracks') : Result::success();
         });
 
         return new PartJoiner(
@@ -605,6 +649,27 @@ final class PartJoinerTest extends TestCase
         self::assertSame([], array_filter($first, static fn(array $window): bool => $window[1] >= 200.0));
     }
 
+    /** An exactly trimmed file whose tracks an edit broke is thrown away, and the stretches are cut on keyframes. */
+    public function testATrimmedFileWhoseTracksAnEditBrokeIsCutOnKeyframes(): void
+    {
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('plan')->willReturn(Result::successWithObject(new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [
+            new \App\MediaProcessing\Splitting\ExactCutPoint(5.0, 5.0, 0, 5.0, 0, 4.0, frameBefore: 4.96),
+        ])));
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+        $this->tracksBreak = true;
+        $this->keyframes = [8.0];
+        $this->lengths['output'] = 10.05;
+
+        $result = $this->joiner(\Tests\Support\ExactCutterFactory::writesParts($cutter))->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[0, 5000]], true);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([[8.0, 18.05]], $result->getValue()->kept);
+        self::assertStringContainsString('could not re-encode the video', $result->getValue()->trimNote);
+        self::assertCount(1, self::namesIn($this->folder . '/.tmp'), 'only the file cut on keyframes is left');
+    }
+
     /** A file Exact Cuts does not cut is cut on keyframes as without it, and the join says why. */
     public function testAFileExactCutsDoesNotCutIsTrimmedOnKeyframesAndSaysWhy(): void
     {
@@ -624,12 +689,12 @@ final class PartJoinerTest extends TestCase
      * @param list<string> $types
      * @return array<string, mixed>
      */
-    private static function identification(array $types, bool $chapters): array
+    private static function identification(array $types, bool $chapters, string $container = 'Matroska'): array
     {
         return [
-            'container' => ['supported' => true],
+            'container' => ['supported' => true, 'type' => $container],
             'chapters'  => $chapters ? [['num_entries' => 1]] : [],
-            'tracks'    => array_map(static fn(string $type): array => ['type' => $type, 'codec' => 'x', 'properties' => []], $types),
+            'tracks'    => array_map(static fn(string $type, int $id): array => ['id' => $id, 'type' => $type, 'codec' => 'x', 'properties' => []], $types, array_keys($types)),
         ];
     }
 
