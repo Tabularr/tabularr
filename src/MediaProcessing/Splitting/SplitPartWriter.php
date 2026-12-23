@@ -223,6 +223,10 @@ class SplitPartWriter
     public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end, bool $exactly = false): Result
     {
         $extension = strtolower(FileExtension::of($source->path));
+        $finished = $this->finishPart($source, $partPath);
+        if ($finished->isFailure()) {
+            return $finished;
+        }
         $times = $exactly && in_array($extension, VideoContainers::TRANSPORT_STREAM, true) ? $this->firstDecodingTimes($partPath) : Result::successWithArray([]);
         if ($times->isFailure()) {
             return $times;
@@ -261,10 +265,27 @@ class SplitPartWriter
                 return Result::commandFailure($problem);
             }
 
-            return Result::success('', LogLevel::Debug);
+            return $this->streamCopy->finish($prepared->getValue(), $partPath, $outputPath, $extension, original: $source->path)->log($this->resultHandler, __METHOD__);
         } finally {
             $this->delete($list);
         }
+    }
+
+    /**
+     * Puts into a part of a MOV what FFmpeg left out of it, as {@see Mp4StreamCopy::finish()} says, once the
+     * command of {@see prepareCut()} has written it. The segment muxer and an exact cut both keep the
+     * tracks in the order of the file.
+     *
+     * @return Result<null>
+     */
+    public function finishPart(SplitSource $source, string $partPath): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-i', $source->path, '-map', '0');
+        foreach ($source->covers as $cover) {
+            $command = $command->with('-map', '-0:' . $cover['index']);
+        }
+
+        return $this->streamCopy->finishPart($command, $source->path, $partPath, strtolower(FileExtension::of($source->path)))->log($this->resultHandler, __METHOD__);
     }
 
     /**

@@ -378,7 +378,12 @@ class EmbeddedTrackRewriter
 
         $command = $this->streamCopy->keepDolbyVision($this->commands->mp4Remux($sourcePath, $plan, $outputPath, $muxer), $sourcePath, $extension)->log($this->resultHandler, __METHOD__);
 
-        return $command->isFailure() ? $command : $this->muxWithFfmpeg($command->getValue(), $sourcePath, $outputPath);
+        if ($command->isFailure()) {
+            return $command;
+        }
+        $written = $this->muxWithFfmpeg($command->getValue(), $sourcePath, $outputPath);
+
+        return $written->isFailure() ? $written : $this->streamCopy->finish($command->getValue(), $sourcePath, $outputPath, $extension)->log($this->resultHandler, __METHOD__);
     }
 
     /**

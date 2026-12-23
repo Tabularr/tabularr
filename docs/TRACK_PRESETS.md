@@ -608,8 +608,19 @@ which MediaInfo would join to the title. Every task that copies streams with ffm
 An M4V is always written by ffmpeg's MP4 muxer, which `ToolOutputFormats` names, because the one
 ffmpeg chooses for the name refuses H.265. A Dolby Vision MOV is written by the MP4 muxer too, because
 the MOV muxer writes no Dolby Vision record. `Mp4DolbyVision` leaves a MOV with a track the MP4 muxer
-would lose or change, such as PCM sound, to the MOV muxer, and the file's row says that the record was
-lost.
+would lose or change, such as PCM sound, to the MOV muxer, and `MovCopyFinisher` then writes the
+source's record, and the tag `dvh1` where the source has it, into the working file. Where that fails,
+the copy stays as ffmpeg wrote it, and the file's row says that the record was lost.
+
+A MOV copied into a MOV keeps the tags of its phone or camera, whose names start with `com.`, such as
+`com.apple.quicktime.model`, because `Mp4DolbyVision` adds `-movflags use_metadata_tags` for a source
+that has them. With that option ffmpeg writes the title, the artist, and the movie's other texts as
+tags of its own, where MediaInfo and QuickTime do not look for them, so `MovCopyFinisher` writes them
+again as QuickTime texts. It also gives a track ffmpeg knows no codec for, such as a phone's sensors,
+the source's description of its samples, which ffmpeg leaves out.
+
+A copy that needs any of this is written over once more by Tabularr when its index stands at the start
+of the file, because the picture and the sound move by as much as the index grows.
 
 A flag, title, or language the file already has is no change, and a plan of none writes
 nothing. MediaInfo reports no forced flag in an MP4, so an edit of one is written on every run,

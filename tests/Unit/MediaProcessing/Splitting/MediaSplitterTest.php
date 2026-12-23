@@ -267,6 +267,7 @@ final class MediaSplitterTest extends TestCase
     private function secondPass(\Closure $writes, float $videoStart = 0.0): SplitPartWriter
     {
         $writer = $this->createMock(SplitPartWriter::class);
+        $writer->method('finishPart')->willReturn(Result::success());
         $writer->method('read')->willReturnCallback(
             static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [['start' => 0.0, 'title' => 'One']], [], 0, '0', false, videoStart: $videoStart)),
         );
@@ -514,6 +515,7 @@ final class MediaSplitterTest extends TestCase
         foreach ([[$plan, [true, true]], [null, [false, false]]] as [$exact, $expected]) {
             $told = [];
             $writer = self::createStub(SplitPartWriter::class);
+            $writer->method('finishPart')->willReturn(Result::success());
             $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [['start' => 0.0, 'title' => 'One']], [], 0, '0', false)));
             $writer->method('streams')->willReturn(Result::successWithArray([]));
             $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
@@ -601,6 +603,7 @@ final class MediaSplitterTest extends TestCase
     {
         foreach ([[true, 'disabled'], [false, 'make_zero']] as [$hides, $expected]) {
             $writer = self::createStub(SplitPartWriter::class);
+            $writer->method('finishPart')->willReturn(Result::success());
             $writer->method('read')->willReturnCallback(
                 static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', true, $hides)),
             );

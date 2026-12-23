@@ -283,7 +283,7 @@ final class MediaSplitter
 
             $tempResult = $source->needsASecondPass()
                 ? $this->writtenAgain($source, $written, $final, $start, $end)
-                : $this->segmentTempFor($written, $final);
+                : $this->segmentTempFor($source, $written, $final);
             if ($tempResult->isFailure()) {
                 $this->discard($segments);
                 $this->discardWritten($prefix, $ext, count($episodes));
@@ -452,8 +452,12 @@ final class MediaSplitter
      *
      * @return Result<string>
      */
-    private function segmentTempFor(string $written, string $final): Result
+    private function segmentTempFor(SplitSource $source, string $written, string $final): Result
     {
+        $finished = $this->partWriter->finishPart($source, $written);
+        if ($finished->isFailure()) {
+            return Result::commandFailure('Splitting failed: ' . $finished->getMessage())->withCause($finished);
+        }
         $tempResult = $this->outputTemps->forSource($final)->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return $tempResult;

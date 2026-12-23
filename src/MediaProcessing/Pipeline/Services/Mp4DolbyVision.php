@@ -12,7 +12,8 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 
 /**
  * Keeps the Dolby Vision configuration record of a video in every FFmpeg stream copy into an MP4, an
- * M4V, or a MOV, and has {@see Mp4VideoTags} name the kind of an H.265 video from the same read.
+ * M4V, or a MOV, and the tags of a camera in one into a MOV, and has {@see Mp4VideoTags} name the kind of
+ * an H.265 video from the same read.
  *
  * A player reads the record to show Dolby Vision, and a profile 5 picture without it shows in wrong
  * colors. FFmpeg copies each frame's metadata, and writes the record into an MP4 only with
@@ -22,11 +23,15 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
  * which keeps the tracks, languages, titles, chapters, timecode, and QuickTime tags, as a guest measured
  * too (the private verify/video-writers-and-the-search-for-breaks-2026-12-22). The MP4 writer needs two
  * things for that. It refuses to copy a timecode track, and makes one itself from the timecode the video
- * carries, so the track is left out. It writes QuickTime's own tags, such as the camera of a phone's
- * video, only when told to, and then writes no cover, as the MOV writer never does.
+ * carries, so the track is left out. And it writes no cover with the option below, as the MOV writer
+ * never does.
  *
- * A MOV that holds something the MP4 writer cannot write as it is keeps the MOV writer and loses the
- * record, which {@see LostDolbyVisionRecords} notes for the file's row.
+ * A MOV that holds something the MP4 writer cannot write as it is keeps the MOV writer, whose copy has
+ * no record until {@see MovCopyFinisher} puts it there, which {@see LostDolbyVisionRecords} is told.
+ *
+ * Both writers write the tags of a phone or a camera into a MOV, such as its model, the date, and the
+ * place, only when told to. The option also changes how they write the movie's title and its other texts,
+ * which {@see MovCopyFinisher} puts right too.
  */
 class Mp4DolbyVision
 {
@@ -42,14 +47,20 @@ class Mp4DolbyVision
         'audio' => ['aac', 'ac3', 'eac3', 'alac'],
     ];
 
-    /** How QuickTime's own tags start, such as `com.apple.quicktime.make`. */
-    private const string QUICKTIME_TAG = 'com.apple.quicktime.';
+    /**
+     * How the tags of a phone or a camera start in a MOV, such as `com.apple.quicktime.make` of a phone and
+     * `com.apple.proapps.cameraName` of a cinema camera.
+     */
+    private const string CAMERA_TAG = 'com.';
 
-    /** The option that has the MP4 writer write QuickTime's own tags. */
-    private const string WRITE_QUICKTIME_TAGS = '+use_metadata_tags';
+    /** The option that has both writers write a camera's tags, and every other tag of the file with them. */
+    private const string WRITE_CAMERA_TAGS = '+use_metadata_tags';
 
-    /** The tags of the source's kind, which the MP4 writer would write with QuickTime's own. */
+    /** The tags that say what the source is, which the option would write into the copy. */
     private const array NO_BRAND_TAGS = ['-metadata', 'major_brand=', '-metadata', 'minor_version=', '-metadata', 'compatible_brands='];
+
+    /** The names a camera's tags have for the title of the movie, which an edit of the title changes too. */
+    private const array CAMERA_TITLES = ['com.apple.quicktime.title', 'com.apple.quicktime.displayname'];
 
     public function __construct(
         private readonly FfprobeClient $ffprobe,
@@ -90,21 +101,71 @@ class Mp4DolbyVision
         }
         $movWriter = $container === 'mov' && $writtenAsMp4 === null;
         $command = $writtenAsMp4 ?? $command;
+        $segments = self::after($command, '-f') === 'segment';
+        $format = $keeps && !$movWriter && ($segments || $strict === null) ? ['strict' => 'unofficial'] : [];
         $options = Mp4VideoTags::options($command, $streams, $movWriter);
-        if ($keeps && !$movWriter) {
-            $quickTime = $container === 'mov' && array_any(array_keys($tags), static fn(int|string $tag): bool => str_starts_with((string) $tag, self::QUICKTIME_TAG));
-            // The segment muxer, which cuts a file into parts, hands the muxer of each part only the
-            // options named for it, as the lab guest measured.
-            $options = [
-                ...(self::after($command, '-f') === 'segment'
-                    ? ['-segment_format_options', 'strict=unofficial' . ($quickTime ? ':movflags=' . self::WRITE_QUICKTIME_TAGS : '')]
-                    : [...($strict === null ? ['-strict', 'unofficial'] : []), ...($quickTime ? ['-movflags', self::WRITE_QUICKTIME_TAGS] : [])]),
-                ...($quickTime ? self::NO_BRAND_TAGS : []),
-                ...$options,
-            ];
+        if ($container === 'mov' && self::hasCameraTags($tags)) {
+            $format['movflags'] = self::WRITE_CAMERA_TAGS;
+            $options = [...self::NO_BRAND_TAGS, ...self::cameraTitles($command, $tags), ...$options];
+        }
+        // The segment muxer, which cuts a file into parts, hands the muxer of each part only the
+        // options named for it, as the lab guest measured.
+        if ($format !== [] && $segments) {
+            $named = array_map(static fn(string $name, string $value): string => $name . '=' . $value, array_keys($format), $format);
+            $format = ['segment_format_options' => implode(':', $named)];
+        }
+        foreach (array_reverse($format) as $name => $value) {
+            $options = ['-' . $name, $value, ...$options];
         }
 
         return Result::successWithObject($options === [] ? $command : FfmpegStreamMap::withOutputOptions($command, $options));
+    }
+
+    /**
+     * Whether the tags of a file are those of a phone or a camera.
+     *
+     * @param array<array-key, mixed> $tags as FFprobe reports them
+     */
+    public static function hasCameraTags(array $tags): bool
+    {
+        return array_any(array_keys($tags), static fn(int|string $tag): bool => str_starts_with((string) $tag, self::CAMERA_TAG));
+    }
+
+    /**
+     * The tags of the file itself that a command sets, an empty one for a tag it takes away.
+     *
+     * @return array<string, string>
+     */
+    public static function tagsOf(CommandLine $command): array
+    {
+        $argv = $command->argv();
+        $tags = [];
+        foreach (array_keys($argv, '-metadata', true) as $at) {
+            [$name, $value] = [...explode('=', $argv[$at + 1] ?? '', 2), ''];
+            $tags[$name] = $value;
+        }
+
+        return $tags;
+    }
+
+    /**
+     * The options that give a camera's own names of the title the title the command sets, because a
+     * player shows those first and would go on showing the old one.
+     *
+     * @param array<array-key, mixed> $tags the tags of the source
+     * @return list<string>
+     */
+    private static function cameraTitles(CommandLine $command, array $tags): array
+    {
+        $title = self::tagsOf($command)['title'] ?? null;
+        $options = [];
+        foreach ($title === null ? [] : self::CAMERA_TITLES as $name) {
+            if (isset($tags[$name])) {
+                array_push($options, '-metadata', $name . '=' . $title);
+            }
+        }
+
+        return $options;
     }
 
     /**
@@ -115,9 +176,22 @@ class Mp4DolbyVision
      */
     public static function profileOf(array $stream): ?int
     {
+        $record = self::recordOf($stream);
+
+        return $record === null ? null : Cast::toInt($record['dv_profile'] ?? 0);
+    }
+
+    /**
+     * What FFprobe reads of a stream's record, or null for a stream with none.
+     *
+     * @param array<string, mixed> $stream A stream as FFprobe reports it.
+     * @return ?array<array-key, mixed>
+     */
+    public static function recordOf(array $stream): ?array
+    {
         foreach (is_array($stream['side_data_list'] ?? null) ? $stream['side_data_list'] : [] as $item) {
             if (is_array($item) && ($item['side_data_type'] ?? null) === self::RECORD) {
-                return Cast::toInt($item['dv_profile'] ?? 0);
+                return $item;
             }
         }
 

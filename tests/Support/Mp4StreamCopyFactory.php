@@ -20,6 +20,8 @@ final class Mp4StreamCopyFactory extends TestCase
         $copy->method('prepareSplit')->willReturnCallback($unchanged);
         $copy->method('keepDolbyVision')->willReturnCallback($unchanged);
         $copy->method('checkBeforeTheCopy')->willReturn(Result::success());
+        $copy->method('finish')->willReturn(Result::success());
+        $copy->method('finishPart')->willReturn(Result::success());
 
         return $copy;
     }

@@ -53,6 +53,12 @@ class FfmpegProcessor implements RemuxProcessorInterface
     private ?string $forcedOutputContainer = null;
     private bool $dropIncompatibleSubtitles = false;
 
+    /** Whether the last copy ran out of its time. */
+    private bool $timedOut = false;
+
+    /** @var Result<never>|null what the last copy did not read of its source, or null */
+    private ?Result $unread = null;
+
     public function __construct(
         private readonly LoggerInterface           $logger,
         private readonly ResultHandler             $resultHandler,
@@ -148,7 +154,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $this->logger->verbose(['FFmpeg Remux Command' => CommandRedactor::redact($command->render())]);
 
         $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
-        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        $interrupted = $this->timedOut || $execResult->isNoOp();
         if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
             if ($interrupted) {
                 $this->cleanup();
@@ -201,7 +207,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $this->logger->verbose(['FFmpeg Track Title Command' => CommandRedactor::redact($command->render())]);
 
         $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath(), $newTitles)->log($this->resultHandler, __METHOD__);
-        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        $interrupted = $this->timedOut || $execResult->isNoOp();
         if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
             if ($interrupted) {
                 $this->cleanup();
@@ -300,7 +306,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $this->logger->verbose(['FFmpeg Track Language Command' => CommandRedactor::redact($command->render())]);
 
         $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
-        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        $interrupted = $this->timedOut || $execResult->isNoOp();
         if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
             if ($interrupted) {
                 $this->cleanup();
@@ -369,7 +375,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $this->logger->verbose(['FFmpeg Track Edit Command' => CommandRedactor::redact($command->render())]);
 
         $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
-        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        $interrupted = $this->timedOut || $execResult->isNoOp();
         if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
             if ($interrupted) {
                 $this->cleanup();
@@ -541,7 +547,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $this->logger->verbose(['FFmpeg Command' => CommandRedactor::redact($command->render())]);
 
         $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
-        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        $interrupted = $this->timedOut || $execResult->isNoOp();
         if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
             if ($interrupted) {
                 $this->cleanup();
@@ -610,8 +616,8 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $command = FfmpegStreamMap::withOutputOptions($prepared->getValue(), $titles);
         $this->logger->verbose(['FFmpeg Add Audio Command' => CommandRedactor::redact($command->render())]);
 
-        $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        $execResult = $this->runAndFinish($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
+        $interrupted = $this->timedOut || $execResult->isNoOp();
         if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
             if ($interrupted) {
                 $this->cleanup();
@@ -848,8 +854,8 @@ class FfmpegProcessor implements RemuxProcessorInterface
         $this->logger->verbose(['FFmpeg Trim Command' => CommandRedactor::redact($command->render())]);
 
 
-        $execResult = $this->runStreamCopy($command, $inputPath)->log($this->resultHandler, __METHOD__);
-        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        $execResult = $this->runStreamCopy($command, $inputPath, original: $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
+        $interrupted = $this->timedOut || $execResult->isNoOp();
         if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
             if ($interrupted) {
                 $this->cleanup();
@@ -881,9 +887,10 @@ class FfmpegProcessor implements RemuxProcessorInterface
      * Copies media streams, with an MP4's chapters written again and its track titles kept.
      *
      * @param array<int, string> $newTitles titles that replace the input's own, by MediaInfo's stream order
+     * @param ?string $original the file the run works on, when the input is another
      * @return Result<null>
      */
-    private function runStreamCopy(CommandLine $command, string $inputPath, array $newTitles = []): Result
+    private function runStreamCopy(CommandLine $command, string $inputPath, array $newTitles = [], ?string $original = null): Result
     {
         $prepared = $this->streamCopy->prepare($command, $inputPath, $this->tempExtension(), $newTitles)
             ->log($this->resultHandler, __METHOD__);
@@ -892,17 +899,37 @@ class FfmpegProcessor implements RemuxProcessorInterface
         }
         $command = $prepared->getValue();
         $this->logger->debug(CommandRedactor::redact($command->render()), LogCategory::forClass(self::class));
-        return $this->execCommand->run($command);
+
+        return $this->runAndFinish($command, $inputPath, $original);
     }
 
     /**
-     * The failure of the last command when it did not read its source to the end, or null.
+     * Runs a prepared copy, and then puts into a MOV what FFmpeg left out of it. What the run says of
+     * itself is kept first, because the finish runs programs of its own.
+     *
+     * @return Result<null>
+     */
+    private function runAndFinish(CommandLine $command, string $inputPath, ?string $original = null): Result
+    {
+        $run = $this->execCommand->run($command);
+        $this->timedOut = $this->execCommand->timedOut();
+        $this->unread = UnreadInput::failure($this->execCommand->output());
+        if ($this->timedOut || $run->isNoOp() || ($run->isFailure() && !$this->ignoreErrors)) {
+            return $run;
+        }
+        $finished = $this->streamCopy->finish($command, $inputPath, $this->tempFile, $this->tempExtension(), original: $original)->log($this->resultHandler, __METHOD__);
+
+        return $finished->isFailure() ? Result::commandFailure($finished->getMessage())->withCause($finished) : $run;
+    }
+
+    /**
+     * The failure of the last copy when it did not read its source to the end, or null.
      *
      * @return Result<never>|null
      */
     private function unreadSource(): ?Result
     {
-        return $this->ignoreErrors ? null : UnreadInput::failure($this->execCommand->output());
+        return $this->ignoreErrors ? null : $this->unread;
     }
 
     /** The container extension used by both name preflight and installation. */
