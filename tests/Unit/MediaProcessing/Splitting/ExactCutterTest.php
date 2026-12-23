@@ -354,22 +354,24 @@ final class ExactCutterTest extends TestCase
                 $between = array_filter(range(1500, 1560), static fn(int $frame): bool => abs($read($frame) + $start - $own($frame)) > 0.00048);
                 foreach (array_slice([...$between, 1500], 0, 2) as $frame) {
                     $this->ran = [];
+                    $this->shown = [$own($frame - 2), $own($frame - 1)];
                     $end = $frame + 700;
                     $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], $start, $start, [
                         new ExactCutPoint($read($frame - 2), $read($frame), 2, $read($frame - 2), 0, 0.0),
                         new ExactCutPoint($read($end), $read($end), 0, $read($end), 0, $read($frame)),
                     ]);
-                    $this->cutter()->writeVideo('/media/Show.mp4', $plan, 0, 1, $dir . '/part.mp4.tabularr-part', static function (): void {});
-
-                    self::assertSame(1, preg_match('/lt\(pts\*tb\\\\,([\d.]+)\)\+gte\(pts\*tb\\\\,([\d.]+)\)/', implode(' ', $this->command('-copy.ts')), $drops));
+                    @unlink($dir . '/part.mp4-pieces.txt.tabularr-part');
+                    self::assertTrue($this->cutter()->writeVideo('/media/Show.mp4', $plan, 0, 1, $dir . '/part.mp4.tabularr-part', static function (): void {})->isSuccess());
+                    preg_match('/lt\(pts\*tb\\\\,([\d.]+)\)\+gte\(pts\*tb\\\\,([\d.]+)\)/', implode(' ', $this->command('-copy.ts')), $drops);
+                    preg_match('/gte\(t\\\\,([\d.]+)\)/', implode(' ', $this->command('-head.ts')), $selected);
+                    [$startsAt, $endsAt, $encodesFrom] = [(float) ($drops[1] ?? INF), (float) ($drops[2] ?? INF), (float) ($selected[1] ?? INF)];
                     $at = sprintf('frame %d of %s/%s from %s', $frame, $length, $ticks, $starts);
-                    self::assertGreaterThanOrEqual((float) $drops[1], $own($frame), $at . ' starts the copy');
-                    self::assertLessThan((float) $drops[1], $own($frame - 1), $at . ': the one before it is left out');
-                    self::assertGreaterThanOrEqual((float) $drops[2], $own($end), $at . ': the frame at the end is left out');
-                    self::assertLessThan((float) $drops[2], $own($end - 1), $at . ': the one before the end is kept');
-                    self::assertSame(1, preg_match('/gte\(t\\\\,([\d.]+)\)/', implode(' ', $this->command('-head.ts')), $selected));
-                    self::assertGreaterThanOrEqual((float) $selected[1], $own($frame - 2), $at . ': the re-encode starts at the cut');
-                    self::assertLessThan((float) $selected[1], $own($frame - 3), $at . ': and not before it');
+                    self::assertGreaterThanOrEqual($startsAt, $own($frame), $at . ' starts the copy');
+                    self::assertLessThan($startsAt, $own($frame - 1), $at . ': the one before it is left out');
+                    self::assertGreaterThanOrEqual($endsAt, $own($end), $at . ': the frame at the end is left out');
+                    self::assertLessThan($endsAt, $own($end - 1), $at . ': the one before the end is kept');
+                    self::assertGreaterThanOrEqual($encodesFrom, $own($frame - 2), $at . ': the re-encode starts at the cut');
+                    self::assertLessThan($encodesFrom, $own($frame - 3), $at . ': and not before it');
                 }
             }
         }

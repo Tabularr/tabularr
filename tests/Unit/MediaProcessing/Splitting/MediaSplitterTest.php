@@ -456,6 +456,32 @@ final class MediaSplitterTest extends TestCase
         self::assertSame([], array_values(array_filter(scandir($this->tmp) ?: [], static fn(string $name): bool => str_ends_with($name, '-copy'))));
     }
 
+    /**
+     * The subtitles of a part are cut in the file's times and the part is listed in the video's, for a
+     * video that starts after its sound, before it, hours from zero, and one that gives no start.
+     */
+    public function testEveryPartIsPlacedInItsFileAndInItsVideoWhereverTheVideoStarts(): void
+    {
+        $point = new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0, 1348.0);
+        // The start of the video in the plan, and how far after the start of the file it is.
+        foreach (['after its sound' => [0.521, 0.521], 'before its sound' => [0.0, 0.0], 'three hours in' => [10800.021, 0.021], 'not given' => [0.0, 0.0]] as $case => [$start, $late]) {
+            $asked = [];
+            $writer = $this->secondPass(static function (string $output, float $from, float $to) use (&$asked): Result {
+                $asked[] = [round($from, 3), round($to, 3)];
+                file_put_contents($output, 'part');
+
+                return Result::success();
+            }, $late);
+            $cutter = \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class));
+            $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], $start, $start - $late, [$point]);
+            $segments = $this->splitter($this->ffmpegWriting(2), null, $writer, $cutter)->cut($this->source('Show - S01E01-E02.mkv'), [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan))->getValue();
+
+            self::assertSame([[0.0, round(1351.72 + $late, 3)], [round(1351.72 + $late, 3), 2700.0]], $asked, $case);
+            self::assertSame([0.0, 1351.72], [$segments[0]->startSeconds, $segments[1]->startSeconds], $case);
+            self::assertSame(round(1351.72 + $late, 3), round($segments[1]->startInFile(), 3), $case);
+        }
+    }
+
     /** A part an edit of its tracks broke is not kept: an exact split goes on to the keyframe cut, and that one splits nothing. */
     public function testAPartWhoseTracksAnEditBrokeIsNotKept(): void
     {

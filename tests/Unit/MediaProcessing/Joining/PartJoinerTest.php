@@ -75,6 +75,12 @@ final class PartJoinerTest extends TestCase
     /** Where the video of the joined file starts, in seconds. */
     private float $videoStart = 0.0;
 
+    /** @var array<string, float> Where a part starts in its own times, by its file name, for one that starts later than at zero. */
+    private array $fileStarts = [];
+
+    /** The container mkvmerge finds in each part. */
+    private string $container = 'Matroska';
+
     /** Whether the edit that gives the trimmed file its tracks' properties breaks it. */
     private bool $tracksBreak = false;
 
@@ -178,6 +184,29 @@ final class PartJoinerTest extends TestCase
         self::assertStringContainsString('<ChapterString>Part 1</ChapterString>', $this->writtenChapters);
         self::assertSame([$joined->tempPath, '--chapters', $joined->tempPath . '.chapters.xml.tabularr-part'], array_last($this->commands));
         self::assertSame(['M - cd1.1.mkv'], self::namesIn($this->folder . '/.tmp'));
+    }
+
+    /**
+     * A Matroska part 1 whose own times start three hours in, as a copy of a recording can, is moved to
+     * start at zero, because mkvmerge keeps its times and the subtitles and the chapters of part 2 then
+     * stood three hours late. mkvmerge moves every other container itself, whatever its extension says,
+     * and each part it appends. A part's own chapters are in its own times, so they count from its start.
+     */
+    public function testAPartThatStartsHoursInIsJoinedFromZeroAndItsChaptersCountFromItsStart(): void
+    {
+        $this->fileStarts = ['M - cd1.mkv' => 10799.979, 'M - cd2.mkv' => 7200.5];
+        $this->chapters['M - cd1.mkv'] = self::chapterXml(['03:00:04.979000000']);
+        $this->chapters['M - cd2.mkv'] = self::chapterXml(['02:00:00.400000000', '02:00:03.500000000']);
+        foreach (['Matroska' => ['--sync', '0:-10799979', '--sync', '1:-10799979', '--no-chapters'], 'MPEG transport stream' => ['--no-chapters', $this->folder . '/M - cd1.mkv', '+', '--no-chapters', $this->folder . '/M - cd2.mkv']] as $container => $options) {
+            $this->container = $container;
+            $this->commands = [];
+            $this->joined(['M - cd1.mkv', 'M - cd2.mkv'], chaptersIn: [1, 2]);
+
+            self::assertSame($options, array_slice($this->joinCommand(), 6, 5), $container);
+            self::assertStringContainsString('00:00:05.000000000', $this->writtenChapters);
+            self::assertStringContainsString('00:00:10.026000000', $this->writtenChapters, 'a chapter before the start stands at it');
+            self::assertStringContainsString('00:00:13.026000000', $this->writtenChapters);
+        }
     }
 
     /** mkvextract reads Matroska alone, so an MP4's chapters come from ffprobe. */
@@ -320,7 +349,7 @@ final class PartJoinerTest extends TestCase
         $identified = [];
         foreach ($names as $index => $name) {
             $paths[] = $this->folder . '/' . $name;
-            $identified[] = [...self::identification(['video', 'audio'], in_array($index + 1, $chaptersIn, true)), 'attachments' => $this->attachments[$index] ?? []];
+            $identified[] = [...self::identification(['video', 'audio'], in_array($index + 1, $chaptersIn, true), $this->container), 'attachments' => $this->attachments[$index] ?? []];
         }
 
         return $this->joiner()->join($paths, $identified);
@@ -348,7 +377,7 @@ final class PartJoinerTest extends TestCase
 
             return Result::successWithArray(['times' => array_values(array_filter($this->keyframes, static fn(float $time): bool => $time >= $from && $time <= $to)), 'frame' => 0.04]);
         });
-        $ffprobe->method('videoTiming')->willReturnCallback(fn(): Result => Result::successWithArray(['start' => $this->videoStart, 'fileStart' => 0.0, 'frame' => 0.04]));
+        $ffprobe->method('videoTiming')->willReturnCallback(fn(string $path): Result => Result::successWithArray(['start' => $this->videoStart, 'fileStart' => $this->fileStarts[basename($path)] ?? 0.0, 'frame' => 0.04]));
         // The packets from the keyframe before a time, in decoding order, which name the last keyframe before it.
         // A trimmed file is read around each mark instead.
         $ffprobe->method('videoPackets')->willReturnCallback(fn(string $path, ?float $from, float $to): Result => match (true) {
@@ -650,12 +679,12 @@ final class PartJoinerTest extends TestCase
      * @param list<string> $types
      * @return array<string, mixed>
      */
-    private static function identification(array $types, bool $chapters): array
+    private static function identification(array $types, bool $chapters, string $container = 'Matroska'): array
     {
         return [
-            'container' => ['supported' => true],
+            'container' => ['supported' => true, 'type' => $container],
             'chapters'  => $chapters ? [['num_entries' => 1]] : [],
-            'tracks'    => array_map(static fn(string $type): array => ['type' => $type, 'codec' => 'x', 'properties' => []], $types),
+            'tracks'    => array_map(static fn(string $type, int $id): array => ['id' => $id, 'type' => $type, 'codec' => 'x', 'properties' => []], $types, array_keys($types)),
         ];
     }
 

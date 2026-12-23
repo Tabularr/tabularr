@@ -53,7 +53,7 @@ final class MatroskaTrackPropertiesTest extends TestCase
             [self::NAME => 'Described', self::LANGUAGE => 'eng'],
         ]);
 
-        $this->properties()->restore($source, $copy);
+        self::assertTrue($this->properties()->restore($source, $copy)->isSuccess());
 
         self::assertSame([['mkvpropedit', $copy, '--edit', 'track:2', '--set', 'language-ietf=es-419', '--edit', 'track:3', '--set', 'flag-enabled=0']], $this->ran);
         self::assertSame([], $this->logger->messagesAt(LogLevel::Warning));
@@ -85,7 +85,7 @@ final class MatroskaTrackPropertiesTest extends TestCase
     #[DataProvider('lost')]
     public function testEachPropertyThatDiffersIsSetAndNoOther(array $source, array $copy, array $set): void
     {
-        $this->properties()->restore($this->file('source.mkv', [$source]), $this->file('copy.mkv', [$copy]));
+        self::assertTrue($this->properties()->restore($this->file('source.mkv', [$source]), $this->file('copy.mkv', [$copy]))->isSuccess());
 
         $said = array_values(array_filter($this->ran[0] ?? [], static fn(string $argument): bool => str_contains($argument, '=')));
         self::assertSame($set, $said);
@@ -126,7 +126,7 @@ final class MatroskaTrackPropertiesTest extends TestCase
     /** The tracks are compared by their places, so a copy with another number of them is not edited. */
     public function testACopyWithOtherTracksIsNotEdited(): void
     {
-        $this->properties()->restore($this->file('source.mkv', [[], [self::REGION => 'en-GB']]), $this->file('copy.mkv', [[]]));
+        self::assertTrue($this->properties()->restore($this->file('source.mkv', [[], [self::REGION => 'en-GB']]), $this->file('copy.mkv', [[]]))->isSuccess());
 
         self::assertSame([], $this->ran);
         self::assertStringContainsString('The copy has 1 track and the source 2 tracks', $this->logger->messagesAt(LogLevel::Warning)[0] ?? '');
