@@ -852,6 +852,12 @@ tables beside it, and it drops no index. The media table's ID Conflict fields re
 On a copy of a library of 1,720,430 media server episode rows and 90,605 provider rows, 26 of them in
 conflict and no server row marked, the step took 7.5 seconds.
 
+`V376SeriesRuntimesOfEpisodes` sets the `duration` of each series of `metadataprovider_titles` to the
+usual length of its stored regular episodes, as every write of them does since, because TMDB's answer
+gave many series the length of their last episode. A series with no episode of a known length keeps
+what it has. METADATA_PROVIDERS.md says how the usual length is chosen. On a copy of a library of
+21,776 series rows and 782,014 episodes, the two statements took 0.6 seconds.
+
 ## A replaced file
 
 `MainDatabase` reopens in place when a restore replaced the file. `DatabaseEpoch` writes a
