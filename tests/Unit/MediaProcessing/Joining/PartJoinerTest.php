@@ -13,13 +13,17 @@ use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Conversion\MkvConversionFailure;
+use App\MediaProcessing\Conversion\Mp4VideoEnd;
 use App\MediaProcessing\Joining\JoinedParts;
 use App\MediaProcessing\Joining\PartJoiner;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Pipeline\Services\MkvSourceTracks;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\Mp4VideoEndFactory;
 use Tests\Support\OutputTempPaths;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
@@ -101,6 +105,9 @@ final class PartJoinerTest extends TestCase
 
     /** @var list<float>|null The keyframes among those pictures, or null for the first one after a mark at 5 seconds. */
     private ?array $trimmedKeyframes = null;
+
+    /** Counts the frames of the parts and of the joined file, or null for parts whose frames are not counted. */
+    private ?Mp4VideoEnd $videoEnd = null;
 
     /** The ranges mkvmerge was told to cut on keyframes, or '' before it was. */
     private string $ranges = '';
@@ -326,6 +333,67 @@ final class PartJoinerTest extends TestCase
         $this->assertFails("The source could not be read to its end\nThis usually indicates a damaged file structure. The file will not be processed further.");
     }
 
+    /** A join that lost the end of a part is made again from an MKV of each MP4 part, and the MKVs are gone after it. */
+    public function testPartsThatLoseTheEndOfTheirVideoAreJoinedFromAnMkvOfEach(): void
+    {
+        $this->options = ['--track-name', '1:English'];
+        $this->videoEnd = $this->countsOf([self::framesMissing(), Result::success()]);
+
+        $joined = $this->joined(['M - cd1.mp4', 'M - cd2.mp4']);
+
+        $writes = array_values(array_filter($this->commands, static fn(array $command): bool => $command[0] === '-o'));
+        self::assertCount(4, $writes);
+        self::assertSame(['-o', $writes[1][1], '--track-name', '1:English', $this->folder . '/M - cd1.mp4'], $writes[1]);
+        self::assertSame($this->folder . '/M - cd2.mp4', array_last($writes[2]));
+        self::assertSame(['--no-chapters', $writes[1][1], '+', '--no-chapters', $writes[2][1]], array_slice($writes[3], -5));
+        self::assertSame($writes[3][1], $joined->tempPath);
+        self::assertSame([basename($joined->tempPath)], self::namesIn($this->folder . '/.tmp'), 'the first join and the MKVs of the parts are gone');
+    }
+
+    /**
+     * @param list<Result<null>> $counts what each count of the joined frames answers
+     * @param Result<string> $copy how the MKV of each part ends
+     */
+    #[DataProvider('joinsThatStayShort')]
+    public function testAJoinThatStillLacksFramesIsNotKept(array $counts, Result $copy, string $message): void
+    {
+        $this->videoEnd = $this->countsOf($counts, $copy);
+
+        $result = $this->join(['M - cd1.mp4', 'M - cd2.mp4'], []);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame($message, $result->getMessage());
+        self::assertSame([], self::namesIn($this->folder . '/.tmp'));
+    }
+
+    /** @return iterable<string, array{list<Result<null>>, Result<string>, string}> */
+    public static function joinsThatStayShort(): iterable
+    {
+        yield 'frames are missing from the second join too' => [[self::framesMissing(), self::framesMissing()], Result::successWithString(''), '51 frames are missing'];
+        yield 'an MKV of a part cannot be written' => [[self::framesMissing()], Result::commandFailure('The disk is full'), '51 frames are missing'];
+        yield 'a time limit ends the MKV of a part' => [[self::framesMissing()], self::stopped(), self::stopped()->getMessage()];
+    }
+
+    /** @return Result<never> */
+    private static function framesMissing(): Result
+    {
+        return Result::commandFailure('51 frames are missing')->withFailureReason(MkvConversionFailure::FramesMissing);
+    }
+
+    /**
+     * @param list<Result<null>> $counts
+     * @param Result<string>|null $copy how the check of each MKV of a part ends when it fails
+     */
+    private function countsOf(array $counts, ?Result $copy = null): Mp4VideoEnd
+    {
+        $end = self::createStub(Mp4VideoEnd::class);
+        $end->method('concerns')->willReturn(true);
+        $end->method('ofParts')->willReturnOnConsecutiveCalls(...$counts);
+        $end->method('kept')->willReturnCallback(static fn(string $source, string $output): Result => $copy?->isFailure() === true ? $copy : Result::successWithString($output));
+
+        return $end;
+    }
+
     public function testIdentifyNamesThePartMkvmergeCannotRead(): void
     {
         $result = $this->joiner()->identify([1 => $this->folder . '/M - cd1.mkv', 2 => $this->folder . '/absent.mkv']);
@@ -483,6 +551,7 @@ final class PartJoinerTest extends TestCase
             $exact ?? \Tests\Support\ExactCutterFactory::unread(),
             $properties,
             $lineEnds,
+            $this->videoEnd ?? Mp4VideoEndFactory::reading(),
         );
     }
 

@@ -27,6 +27,8 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Conversion\MkvConversionFailure;
+use App\MediaProcessing\Conversion\Mp4VideoEnd;
 use App\MediaProcessing\Conversion\TracksLeftOut;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
@@ -49,7 +51,7 @@ use App\MediaProcessing\Splitting\ExactCutter;
  * exact account of where a part begins, and {@see JoinedChapters} then writes the final list. The
  * chapter stands on the part's first picture, so the times in a part's own chapters and subtitles count from
  * as long before it as the part's video starts after its file does.
- * An output whose tracks or whose length do not add up is deleted and the join fails.
+ * An output whose tracks, whose frames, or whose length do not add up is deleted and the join fails.
  */
 class PartJoiner
 {
@@ -108,6 +110,7 @@ class PartJoiner
         private readonly ExactCutter            $exactCutter,
         private readonly MatroskaTrackProperties $trackProperties,
         private readonly StretchLineEnds        $lineEnds,
+        private readonly Mp4VideoEnd $videoEnd,
     ) {}
 
     /**
@@ -187,18 +190,85 @@ class PartJoiner
     /**
      * Join the parts, in order, into a temp file beside part 1.
      *
+     * mkvmerge can leave out the end of an MP4's video where another track of the file ends before it, as
+     * {@see Mp4VideoEnd} says, and it then marks the start of the next part too late as well. Such parts are
+     * joined again from an MKV of each that holds its whole video, which is deleted once they are joined.
+     *
      * @param non-empty-list<string> $paths
      * @param list<array<array-key, mixed>> $identified From {@see identify()}, in the same order.
      * @return Result<JoinedParts>
      */
     public function join(array $paths, array $identified): Result
     {
+        $joined = $this->joinFrom($paths, $identified, $paths, $identified);
+        if ($joined->getFailureReason() !== MkvConversionFailure::FramesMissing) {
+            return $joined;
+        }
+        $this->logger->info('mkvmerge left out the end of a part, so the parts are joined again from an MKV of each: ' . LogText::path($paths[0]), LogCategory::forClass(self::class));
+        $copies = [];
+        try {
+            $sources = [];
+            foreach ($paths as $path) {
+                if (!$this->videoEnd->concerns($path)) {
+                    $sources[] = $path;
+                    continue;
+                }
+                $copy = $this->wholeCopy($path);
+                if ($copy->isFailure()) {
+                    return WorkStops::in($copy) === null ? $joined->withCause($copy) : $copy;
+                }
+                $sources[] = $copies[] = $copy->getValue();
+            }
+            $read = $this->identify(array_combine(range(1, count($sources)), $sources));
+
+            return $read->isFailure() ? $read : $this->joinFrom($paths, $identified, $sources, array_values($read->getValue()));
+        } finally {
+            array_walk($copies, $this->discard(...));
+        }
+    }
+
+    /**
+     * An MKV of one part with every frame of its video, in a temp file beside the part.
+     *
+     * @return Result<string>
+     */
+    private function wholeCopy(string $path): Result
+    {
+        $options = $this->sourceTracks->options($path)->log($this->resultHandler, __METHOD__);
+        $issued = $options->isFailure() ? $options : $this->outputTemps->forSource($path, 'mkv')->log($this->resultHandler, __METHOD__);
+        if ($issued->isFailure()) {
+            return $issued;
+        }
+        $temp = $issued->getValue();
+        $ran = $this->execCommand->run($this->toolPaths->commandLine(ExternalTool::MkvMerge)->with('-o', $temp)->withAll($options->getValue())->with($path))
+            ->log($this->resultHandler, __METHOD__);
+        $kept = $ran->isFailureOrNoOp()
+            ? Result::commandFailure('mkvmerge could not write an MKV of a part')->withCause($ran)
+            : $this->unreadSource->failure($this->execCommand->output(), [$path], $temp) ?? $this->videoEnd->kept($path, $temp)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->discard($temp);
+        }
+
+        return $kept;
+    }
+
+    /**
+     * Joins the parts from `$sources`, which are the parts themselves or an MKV of each.
+     *
+     * @param non-empty-list<string> $paths
+     * @param list<array<array-key, mixed>> $identified
+     * @param non-empty-list<string> $sources
+     * @param list<array<array-key, mixed>> $identifiedSources
+     * @return Result<JoinedParts>
+     */
+    private function joinFrom(array $paths, array $identified, array $sources, array $identifiedSources): Result
+    {
         $records = $this->records($paths);
         if ($records->isFailure()) {
             return $records;
         }
         // mkvmerge gives an appended track what it gives the one it follows.
-        $options = $this->sourceTracks->options($paths[0])->log($this->resultHandler, __METHOD__);
+        $options = $this->sourceTracks->options($sources[0])->log($this->resultHandler, __METHOD__);
         if ($options->isFailure()) {
             return Result::commandFailure('Could not read the tracks of part 1')->withCause($options);
         }
@@ -208,29 +278,38 @@ class PartJoiner
             return $tempResult;
         }
         $temp = $tempResult->getValue();
-        $timings = array_map($this->timingOf(...), $paths);
-        $fileStarts = array_column($timings, 'fileStart');
+        $timings = array_map($this->timingOf(...), $sources);
+        $startsOfSources = array_column($timings, 'fileStart');
+        if ($sources !== $paths) {
+            // The chapters are read from the parts, so they count from where each part starts.
+            $timings = array_map(fn(string $path, array $timing): array => ['fileStart' => $this->timingOf($path)['fileStart'], 'videoAfter' => $timing['videoAfter']], $paths, $timings);
+        }
 
         $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)
             ->with('-o', $temp, '--generate-chapters', 'when-appending', '--generate-chapters-name-template', 'Part <NUM>');
-        $attachments = self::attachmentOptions($identified);
-        foreach ($paths as $index => $path) {
+        $attachments = self::attachmentOptions($identifiedSources);
+        foreach ($sources as $index => $source) {
             $command = $command->withWhen($index > 0, '+')
-                ->withAll($index === 0 ? [...$options->getValue(), ...self::startAtZero($identified[0] ?? [], $fileStarts[0] ?? 0.0)] : $attachments[$index] ?? [])
-                ->with('--no-chapters', $path);
+                ->withAll($index === 0 ? [...$options->getValue(), ...self::startAtZero($identifiedSources[0] ?? [], $startsOfSources[0] ?? 0.0)] : $attachments[$index] ?? [])
+                ->with('--no-chapters', $source);
         }
         $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
         // mkvmerge exits 1 when it finished with warnings, which the runner counts as success.
         $toolOutput = $this->execCommand->output();
-        $warnings = $execResult->isSuccess() && $this->execCommand->returnCode() === 1 ? self::warningsIn($toolOutput, $paths) : [];
+        $warnings = $execResult->isSuccess() && $this->execCommand->returnCode() === 1 ? self::warningsIn(str_replace($sources, $paths, $toolOutput), $paths) : [];
         if ($execResult->isFailureOrNoOp()) {
             $this->discard($temp);
             return Result::commandFailure('mkvmerge could not join the parts')->withCause($execResult);
         }
-        $unread = $this->unreadSource->failure($toolOutput, $paths, $temp);
+        $unread = $this->unreadSource->failure($toolOutput, $sources, $temp);
         if ($unread !== null) {
             $this->discard($temp);
             return $unread;
+        }
+        $whole = $this->videoEnd->ofParts($paths, $identified, $temp)->log($this->resultHandler, __METHOD__);
+        if ($whole->isFailure()) {
+            $this->discard($temp);
+            return $whole;
         }
 
         $checked = $this->checkedOutput($temp, $paths, $identified, $records->getValue(), $warnings, $timings);
