@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Sync;
 
+use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Owed\RenamedFileReads;
@@ -11,8 +12,8 @@ use App\Library\Owed\RenamedFileReads;
 /**
  * When Tabularr reads each media server again for a series whose files were renamed, which an
  * Episode Matching card shows in place of a count, see {@see RenamedFileReads}. A server that is
- * off, that the no-match check holds, or that no timed read can confirm a change on is left out, so
- * its cell keeps its count.
+ * off in Tabularr, that the no-match check holds, or that no timed read can confirm a change on is left
+ * out, so its cell keeps its count.
  */
 class RenamedSeriesReads
 {
@@ -31,20 +32,50 @@ class RenamedSeriesReads
      */
     public function nextReads(array $titleIds): array
     {
-        $read = $this->reads->awaited($titleIds)->log($this->resultHandler, __METHOD__);
+        $next = [];
+        foreach ($this->confirmed($this->reads->awaited($titleIds)->log($this->resultHandler, __METHOD__)) as $row) {
+            $at = DbClock::parse($row['dueAt']) ?? time();
+            $next[$row['titleId']][$row['connectionId']] = min($next[$row['titleId']][$row['connectionId']] ?? $at, $at);
+        }
+
+        return $next;
+    }
+
+    /**
+     * The servers that gave no answer when Tabularr read them for renamed files of these series, by
+     * series and connection: the Unix time Tabularr tries again, and the one the last of the files was
+     * renamed at, because a read from after that knows every new name.
+     *
+     * @param list<int> $titleIds
+     * @return array<int, array<int, array{at: int, renamed: int}>>
+     */
+    public function unanswered(array $titleIds): array
+    {
+        $silent = [];
+        foreach ($this->confirmed($this->reads->unanswered($titleIds)->log($this->resultHandler, __METHOD__)) as $row) {
+            $at = DbClock::parse($row['dueAt']) ?? time();
+            $renamed = DbClock::parse($row['since']) ?? time();
+            $known = $silent[$row['titleId']][$row['connectionId']] ?? ['at' => $at, 'renamed' => $renamed];
+            $silent[$row['titleId']][$row['connectionId']] = ['at' => min($known['at'], $at), 'renamed' => max($known['renamed'], $renamed)];
+        }
+
+        return $silent;
+    }
+
+    /**
+     * The rows of the servers a timed read can confirm the change of the row on.
+     *
+     * @param Result<list<array{titleId: int, connectionId: int, appChange: bool, dueAt: string, since: string}>> $read
+     * @return list<array{titleId: int, connectionId: int, appChange: bool, dueAt: string, since: string}>
+     */
+    private function confirmed(Result $read): array
+    {
         if ($read->isFailure() || $read->getValue() === []) {
             return [];
         }
         $readable = [true => $this->servers->confirming(true), false => $this->servers->confirming(false)];
-        $next = [];
-        foreach ($read->getValue() as $row) {
-            if (in_array($row['connectionId'], $readable[$row['appChange']], true)) {
-                $at = DbClock::parse($row['dueAt']) ?? time();
-                $next[$row['titleId']][$row['connectionId']] = min($next[$row['titleId']][$row['connectionId']] ?? $at, $at);
-            }
-        }
 
-        return $next;
+        return array_values(array_filter($read->getValue(), static fn(array $row): bool => in_array($row['connectionId'], $readable[$row['appChange']], true)));
     }
 
     /**

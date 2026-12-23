@@ -296,7 +296,9 @@ class MediaQueryState
     /**
      * Work the request leaves for after its answer is sent, or null: the first block of a Flat view
      * that keeps its order sets the build of that order here when none is ready, so the block is
-     * read as before and the next block reads the order, see {@see \App\Web\Query\KeptFlatOrders::keep()}. The
+     * read as before and the next block reads the order, see {@see \App\Web\Query\KeptFlatOrders::keep()}, and a
+     * block far down the Folder view sets the fill of the kept folders here when they are not filled, see
+     * {@see \App\Web\Query\FolderStructureKeeper::fillAfterAnswer()}. The
      * controller that answers hands it to {@see \App\Web\Http\Response::afterSend()}. It is absent
      * from {@see self::cacheKey()}, because it changes no row the request shows.
      *
