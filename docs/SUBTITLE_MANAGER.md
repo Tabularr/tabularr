@@ -1145,6 +1145,8 @@ another part's line comes after, and the offset and factor ranges above.
   several languages takes only one part over every picture. A factor changes both when a picture
   shows and how long, so the delay of each control sequence inside the picture's bytes is scaled by
   it too, also where those bytes run on into a later pack.
+- `VobSubCutter::shownAlready()` brings those delays forward by as long as a picture had been shown, so a
+  picture that runs across an exact cut of its video is cleared in the part after it when it was due.
 - The panel draws its own controls, and their values are the run options `offset_ms`,
   `speed`, and `speed_factor`, so a preset and Save As work as in the other panels. Each cue
   row carries its source times. Sync to Audio shows each line's new times from the written file,
