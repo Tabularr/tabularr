@@ -72,7 +72,8 @@ with a reason.
   answers, and the report then says nothing about a firewall. It closes the port again
   afterwards. With no firewall running, or the port already open, it passes when the port
   answers and the report says nothing. Where a ufw rule turns away the address's whole network,
-  it passes when nothing answers and the report named a rule and printed no command. The templates carry no firewall, so a run that proves the
+  it passes when nothing answers and the report named a rule and printed no command, whether it said so of
+  other computers or of the computers of that network. The templates carry no firewall, so a run that proves the
   closed case installs and starts firewalld, or enables ufw, first. A firewalld zone bound to
   source addresses or a ufw rule limited to one interface judges the probe by its own address
   and interface. firewalld's iptables backend, and a firewalld rule or policy that drops, rejects,

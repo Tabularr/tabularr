@@ -9,6 +9,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Routing\Router;
 use App\Web\Routing\RouteTable;
+use App\Web\Runtime\SaveDuringCompactionGate;
 use App\Web\Security\CsrfExemptRouteRegistry;
 use App\Web\Security\CsrfGuard;
 use App\Web\Security\CsrfService;
@@ -135,6 +136,15 @@ final class RouteCsrfCoverageTest extends TestCase
             "CsrfExemptRouteRegistry::EXEMPT_ROUTES names routes that are no longer registered:\n  "
             . implode("\n  ", $stale),
         );
+    }
+
+    /** The routes that go on while a database is compacted are live ones, so a renamed route is not refused unseen. */
+    public function testEveryRouteThatGoesOnDuringACompactionStillExists(): void
+    {
+        $live = array_column($this->stateChangingRoutes(), 'path');
+
+        self::assertSame([], array_values(array_diff(SaveDuringCompactionGate::SAVES_NOTHING, $live)));
+        self::assertSame(SaveDuringCompactionGate::SAVES_NOTHING, array_values(array_unique(SaveDuringCompactionGate::SAVES_NOTHING)));
     }
 
     /**

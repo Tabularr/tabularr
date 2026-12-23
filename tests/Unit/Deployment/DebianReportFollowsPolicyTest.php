@@ -29,7 +29,7 @@ final class DebianReportFollowsPolicyTest extends TestCase
     {
         yield 'a server started before the upgrade, which the policy kept from restarting' => ['active', true, true, -600, '--state=not-restarted'];
         yield 'a server the upgrade restarted' => ['active', true, false, 600, '--startup-issue='];
-        yield 'a server the policy kept running, with no policy now' => ['active', true, false, -600, '--startup-issue='];
+        yield 'a server started before the upgrade, which did not restart for another reason' => ['active', true, false, -600, '--state=restart-failed'];
         yield 'a service the administrator turned off, under a refusing policy' => ['inactive', false, true, 0, '--state=turned-off'];
         yield 'an enabled service the policy kept from starting' => ['inactive', true, true, 0, '--state=not-allowed'];
         yield 'an enabled service with no policy' => ['inactive', true, false, 0, '--state=stopped'];

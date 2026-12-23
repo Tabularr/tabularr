@@ -172,7 +172,7 @@ final class ArchPackageTest extends TestCase
 
         foreach (['post_install' => 'FIRST_SETUP=1', 'post_upgrade' => 'trap \'rm -f \/run\/tabularr-replacing\' EXIT\n    tabularr_first_setup_is_owed && FIRST_SETUP=1'] as $function => $first) {
             self::assertMatchesRegularExpression(
-                '/^    ' . $first . '\n    tabularr_configure \|\| \{\n\s+tabularr_configure_failed\n\s+return 1\n\s+\}\n/',
+                '/^    ' . $first . '\n    tabularr_configure \|\| \{\n\s+tabularr_configure_failed\n(?:\s+sh [^\n]+ arch \|\| true\n)?\s+return 1\n\s+\}\n/',
                 $this->installFunction($function),
                 "{$function} carries on after a failed step, or fails without saying how to finish.",
             );

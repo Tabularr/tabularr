@@ -91,7 +91,7 @@ import "app/count-formatter";
 import "app/core";
 import {installFetchGuard} from "app/core";
 import {installPageSentRequests, markFetch} from "app/page-sent-requests";
-import {installHtmxCsrfRecovery, recoverStaleCsrfRefusal} from "app/csrf-recovery";
+import {installCompactionRefusal, installHtmxCsrfRecovery, recoverStaleCsrfRefusal} from "app/csrf-recovery";
 import {installHtmxJsonBody, installHtmxTriggerBody} from "app/htmx-json-body";
 import {installHtmxFreshGets} from "app/fresh-requests";
 import "app/state";
@@ -655,6 +655,7 @@ document.addEventListener("htmx:afterSettle", function () {
 const personClock = installPageSentRequests(document);
 installFetchGuard(recoverStaleCsrfRefusal, (args) => markFetch(personClock, args, window.location.origin, window.location.href));
 installHtmxCsrfRecovery();
+installCompactionRefusal();
 // Every GET HTMX sends goes past the browser's cache, so tabs that load one page at once are
 // answered together. See app/fresh-requests.
 installHtmxFreshGets(document);

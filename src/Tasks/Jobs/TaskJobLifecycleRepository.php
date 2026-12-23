@@ -857,8 +857,9 @@ class TaskJobLifecycleRepository implements JobCancelRequests
      * Moves a job to a terminal status. The first terminal write wins: the WHERE clause
      * refuses to overwrite an already-terminal job, so a cancel racing the worker, such as
      * a `canceled` the cancel flow set, cannot be overwritten by a late `completed`. A
-     * 0-row update is logged at warning, so a rejected double-finalization is visible, and
-     * the write that wins raises the job's notification. $cause is kept for a failure whose
+     * 0-row update is logged at warning, so a rejected double-finalization is visible, and at
+     * debug when the job already has the status asked for, because nothing was rejected then.
+     * The write that wins raises the job's notification. $cause is kept for a failure whose
      * cause lies outside this machine, and $messageIsFailureCount says whether $error is the
      * failure count sentence alone, which the Task Dashboard reads to show the run's leading
      * failure reason in its place.
@@ -922,11 +923,17 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             $this->noteUnfinishedFirstScan($jobId, $status);
         }
         if (!$won) {
-            $this->logger->warning(sprintf(
-                'markFinished(job=%d, status=%s) updates 0 rows. The task is already terminal or missing. The first terminal write wins.',
-                $jobId,
-                $status,
-            ), LogCategory::forClass(self::class));
+            // A stop and the run itself both record a cancel, and the second finds its own answer.
+            $kept = $this->sqliteStatementRunner->fetchOne('SELECT status FROM "jobs" WHERE id = :id', [':id' => [$jobId, SQLITE3_INTEGER]], 'markFinished kept status');
+            $this->logger->log(
+                $kept->isSuccess() && ($kept->getValue()['status'] ?? null) === $status ? LogLevel::Debug : LogLevel::Warning,
+                sprintf(
+                    'markFinished(job=%d, status=%s) updates 0 rows. The task is already terminal or missing. The first terminal write wins.',
+                    $jobId,
+                    $status,
+                ),
+                LogCategory::forClass(self::class),
+            );
         } else {
             $this->taskEnds->ended($jobId, $status);
         }

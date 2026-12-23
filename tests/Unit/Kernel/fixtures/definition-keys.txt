@@ -592,6 +592,7 @@ App\Web\Query\TransientCountMemo
 App\Web\Repositories\MediaTableRepository
 App\Web\Repositories\TreeRepository
 App\Web\Routing\Router
+App\Web\Runtime\SaveDuringCompactionGate
 App\Web\Security\ApiTokenFingerprint
 App\Web\Security\AppHostNames
 App\Web\Security\AuthGuard

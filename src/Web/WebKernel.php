@@ -34,6 +34,7 @@ use App\Realtime\Mercure\Events\MemSummaryEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Web\Api\HeldCalls\HeldCallClasses;
 use App\Web\Api\V1\Http\ErrorCode;
 use App\Web\Api\V1\Http\Problem;
 use App\Web\Api\V1\Http\V1Responder;
@@ -75,6 +76,7 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Routing\Router;
 use App\Web\Routing\RouteTable;
 use App\Web\Runtime\RequestTimingPolicy;
+use App\Web\Runtime\SaveDuringCompactionGate;
 use App\Web\Runtime\SlowRequestNames;
 use App\Web\Security\ApiCors;
 use App\Web\Security\ClientAddress;
@@ -744,8 +746,9 @@ class WebKernel
      * loads a table for the whole process, which is rare after a start.
      *
      * It compiles the title transliterator and loads ICU's tables for it, which took 84 ms of the
-     * first Title Matching page from a newly started worker, see {@see TitleNormalizer::warm()}, and
-     * builds the router with every controller, see {@see router()}.
+     * first Title Matching page from a newly started worker, see {@see TitleNormalizer::warm()}, loads
+     * what it takes to keep a webhook while a package replaces the program's files, see
+     * {@see HeldCallClasses}, and builds the router with every controller, see {@see router()}.
      */
     public function warmWorker(): void
     {
@@ -759,6 +762,7 @@ class WebKernel
                 return;
             }
             TitleNormalizer::warm();
+            HeldCallClasses::load();
             // The router is built here too, once the boot is done, because a worker that waits
             // for a migration boots on its first request instead.
             if ($this->booted) {
@@ -1264,6 +1268,16 @@ class WebKernel
 
                 return $bodyRefusal;
             }
+        }
+
+        // A save that arrives while Optimize Databases compacts a database is told so before any of
+        // it is done, for every page from here. See SaveDuringCompactionGate.
+        $unsaved = $this->resolve($container, SaveDuringCompactionGate::class)->answer($request);
+        if ($unsaved !== null) {
+            $this->afterRequest($container);
+            $this->logRequestTiming($container, $reqStart, $request, $unsaved->getStatusCode());
+
+            return $unsaved;
         }
 
         // The Mercure subscriber token is issued to an authenticated request only. The hub
