@@ -48,9 +48,6 @@ All notable changes to this project are documented here. The format follows
   saved or started, and to try again in a few minutes, and what you typed stays on the page. The API
   answers the same with status 503 and `Retry-After`. A save still waits, and is then made, when the
   compaction ends within its first 10 seconds.
-
-### Fixed
-
 - **Desktop — On Windows, Tabularr's window opens again after an update.** Install Update closed the
   window and never opened it again, so you had to start Tabularr yourself. Each window that was open
   now opens again once the update is done, in front of your other windows and on the page it showed,
