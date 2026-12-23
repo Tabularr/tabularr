@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Models\Result;
 use App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties;
 use PHPUnit\Framework\TestCase;
 
@@ -13,6 +14,9 @@ final class TrackPropertiesFactory extends TestCase
     /** One that leaves every copy as it is. */
     public static function none(): MatroskaTrackProperties
     {
-        return self::createStub(MatroskaTrackProperties::class);
+        $properties = self::createStub(MatroskaTrackProperties::class);
+        $properties->method('restore')->willReturn(Result::success());
+
+        return $properties;
     }
 }

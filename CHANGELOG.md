@@ -54,6 +54,44 @@ All notable changes to this project are documented here. The format follows
   read the renamed files there itself.
 - **UI — A subtitle you upload is previewed with the audio of its own language.** The preview in the
   Upload step of Edit Subtitles started on the video's default audio.
+### Fixed
+
+- **Diagnostics — Monitor for Changes no longer writes a warning for each new folder on Arch Linux.**
+  `inotifywait` 4.26, which Arch Linux ships, says each folder it starts to watch, and each one
+  became a warning on the Events page, the folders a task works in included. They are now in the log
+  at the debug level alone. A new folder that `inotifywait` cannot watch is still a warning.
+- **Diagnostics — A start of Tabularr no longer writes warnings about its own web server.** The
+  background runner starts beside the web server and asks it to give memory back before the server
+  listens, so the Events page of any install could get three warnings at a start. A web server that
+  is still silent five minutes later is a warning, as before.
+- **UI — Live updates work right after a start.** Several live updates sent in the moment before the
+  web server listens could stop all of them for 30 seconds, with a warning on the Events page.
+- **Tasks — Exact Cuts keeps every picture after a cut.** In an MP4, M4V, or MOV of 23.976, 24,
+  29.97, 30, or 59.94 frames a second, a part could lack the pictures from its cut to the next
+  keyframe, up to several seconds, or show broken ones, while the row said that they were
+  re-encoded. Every part now starts on the picture at its cut, and Tabularr reads the start of each
+  part before it keeps it. Reject the parts that wait in Staged Files from an earlier version, and
+  split those files again.
+- **Tasks — Exact Cuts splits H.265 recordings in TS and M2TS files with a whole picture.** In the
+  parts of such a file the picture broke after the re-encoded seconds and stayed broken.
+- **Tasks — A recording from a television tuner is split whole wherever its clock stands.** The clock
+  of a TS file starts again at zero after 26.5 hours. In a recording that crossed that moment in its
+  first minute, the first part of an exact split could lose most of its sound and run too fast.
+- **Tasks — A VOB or MPG file with H.264 video is split into parts that play.** Exact Cuts wrote parts
+  whose picture could not be read. Such a file is now cut on keyframes, and its row says why, as it
+  does for an AVI or a WMV file.
+- **Tasks — A file replaced while it is split stays in the library.** When Sonarr or another app put a
+  better release in place while Split Multi-Episode Files cut the old one, the new file went to the
+  trash. It now stays, the parts of the old one are deleted, and the row says that the file changed.
+- **Tasks — A full disk no longer leaves a split with a part that cannot play.** A part that was half
+  written, or whose tracks were lost while their languages were set, could be kept while the
+  original went to the trash.
+- **Tasks — Join Video Parts places subtitles and chapters in parts whose times start hours in.** When
+  part 1 was an MKV whose own times start hours from zero, the subtitle files and chapters of part 2
+  were placed that many hours late.
+- **Tasks — A join or a conversion to MKV that lost the video waits for a look.** mkvmerge says nothing
+  of a track it cannot read, and Tabularr named only a missing audio or subtitle track. The row now
+  says "mkvmerge left out 1 video track", and the file waits in Staged Files.
 
 ## [0.3.0-beta] - 2026-12-22
 

@@ -799,6 +799,32 @@ final class WatchDutyTest extends TestCase
     }
 
     /**
+     * inotifywait 4.26, which Arch Linux ships, names each folder it adds a watch for, so a warning
+     * for each would fill the Events page with a row for every new title.
+     */
+    public function testAFolderAddedToTheWatchIsDebugOnly(): void
+    {
+        $line = 'Watching new directory /media/TV/Silver Bay (2022)/';
+
+        $fatal = $this->handleErrorLines([$line]);
+
+        self::assertFalse($fatal);
+        self::assertSame([$line], $this->logger->messagesAt(LogLevel::Debug));
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Warning));
+    }
+
+    /** A new folder inotifywait could not watch gets no event, so that line stays a warning. */
+    public function testANewFolderThatCouldNotBeWatchedStillWarns(): void
+    {
+        $line = "Couldn't watch new directory /media/TV/Closed (2022)/: Permission denied";
+
+        $fatal = $this->handleErrorLines([$line]);
+
+        self::assertFalse($fatal);
+        self::assertSame([$line], $this->logger->messagesAt(LogLevel::Warning));
+    }
+
+    /**
      * A real unrecognized stderr condition is still a warning, not a kill. Treating
      * it as fatal would make the watcher exit-loop on one unreadable path.
      */

@@ -9,6 +9,8 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
+use App\Core\Process\CommandDeadline;
 use App\Core\Process\WindowsLongPath;
 use App\MediaProcessing\MusicTags\Streams;
 use App\Streaming\EbmlReader;
@@ -31,6 +33,9 @@ use App\Streaming\MediaFileWindow;
  * it once more, with FFmpeg or mkvmerge, from this one input, which stores the blocks in their
  * exact order and writes the index.
  *
+ * The copy takes as long as the disk needs for a part, which no command's time limit covers, so the
+ * time left is asked before each cluster, and a merge that ran out of it fails as a command does.
+ *
  * Both files are FFmpeg's own, written with {@see CLUSTERS}, and the video's track has the same number
  * in both, so its blocks need no change.
  */
@@ -47,10 +52,22 @@ class MatroskaVideoMerge
     private const int ID_TRACK_NUMBER = 0xD7;
     private const int ID_TRACK_TYPE = 0x83;
 
+    private const int ID_CODEC_ID = 0x86;
+    private const int ID_CODEC_PRIVATE = 0x63A2;
+
     private const int VIDEO = 1;
+
+    private const string HEVC = 'V_MPEGH/ISO/HEVC';
+
+    /** The bytes of an H.265 track's settings before its list of parameter sets, the last of them how many lists follow. */
+    private const int HEVC_SETTINGS_BYTES = 23;
 
     /** Enough of a cluster for its header, a checksum, and its time. */
     private const int CLUSTER_HEAD_BYTES = 48;
+
+    private const string OUT_OF_TIME = 'the time limit has passed';
+
+    public function __construct(private readonly CommandDeadline $deadline) {}
 
     /**
      * The number of the first video track of the Matroska file at `$path`.
@@ -78,9 +95,15 @@ class MatroskaVideoMerge
      * Writes `$output`, a new file, with every track of `$tracks` but the video track numbered
      * `$number`, which is taken from `$video` with its blocks.
      *
+     * With `$setsFromTheFrames` the entry of an H.265 track names no parameter sets, for a file that is
+     * copied into a transport stream. The frames re-encoded at a cut and the copied ones each carry
+     * their own sets, and the entry can name one of the two alone. FFmpeg puts those it names in front
+     * of every keyframe of a transport stream, after the keyframe's own, so every frame after the
+     * re-encoded ones was decoded with the wrong sets and its picture broke.
+     *
      * @return Result<null>
      */
-    public function merge(string $tracks, string $video, int $number, string $output): Result
+    public function merge(string $tracks, string $video, int $number, string $output, bool $setsFromTheFrames = false): Result
     {
         $first = $this->open($tracks);
         if ($first->isFailure()) {
@@ -100,13 +123,15 @@ class MatroskaVideoMerge
             return Result::fileSystemFailure('Could not create ' . LogText::path($output) . ': ' . PhpErrorMessage::last('no reason was given'))
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $problem = $this->write($first->getValue(), $second->getValue(), $number, $out);
+        $problem = $this->write($first->getValue(), $second->getValue(), $number, $out, $setsFromTheFrames);
         $closed = fclose($out);
         fclose($first->getValue()['handle']);
         fclose($second->getValue()['handle']);
         if ($problem !== null || !$closed) {
-            return Result::fileSystemFailure('Could not put the video among the other tracks in ' . LogText::path($output) . ': ' . ($problem ?? 'the file could not be closed'))
+            $failure = Result::fileSystemFailure('Could not put the video among the other tracks in ' . LogText::path($output) . ': ' . ($problem ?? 'the file could not be closed'))
                 ->withCategory(LogCategory::forClass(self::class));
+
+            return $problem === self::OUT_OF_TIME ? WorkStops::mark($failure, $this->deadline->nextStop()) : $failure;
         }
 
         return Result::success('', LogLevel::Debug);
@@ -118,14 +143,18 @@ class MatroskaVideoMerge
      * @param resource $out
      * @return ?string why it could not be written, or null
      */
-    private function write(array $tracks, array $video, int $number, $out): ?string
+    private function write(array $tracks, array $video, int $number, $out, bool $setsFromTheFrames): ?string
     {
         if (!isset($tracks['entries'][$number], $video['entries'][$number])) {
             return sprintf('the files do not both hold track %d', $number);
         }
         $entries = '';
         foreach ($tracks['entries'] as $own => $entry) {
-            $entries .= $own === $number ? $video['entries'][$number]['bytes'] : $entry['bytes'];
+            $entries .= match (true) {
+                $own !== $number => $entry['bytes'],
+                $setsFromTheFrames => self::withoutParameterSets($video['entries'][$number]['bytes']),
+                default => $video['entries'][$number]['bytes'],
+            };
         }
         // The EBML header, then the Segment, whose size is filled in once everything is written.
         if (!Streams::copy($tracks['handle'], $out, 0, $tracks['segment'])
@@ -172,6 +201,10 @@ class MatroskaVideoMerge
         $sound = $this->clusterAt($tracks, $tracks['first']);
         $picture = $this->clusterAt($video, $video['first']);
         while (is_array($sound) || is_array($picture)) {
+            $left = $this->deadline->secondsLeft();
+            if ($left !== null && $left <= 0.0) {
+                return self::OUT_OF_TIME;
+            }
             $takesPicture = is_array($picture) && (!is_array($sound) || $picture['time'] <= $sound['time']);
             $file = $takesPicture ? $video : $tracks;
             $cluster = $takesPicture ? $picture : $sound;
@@ -296,6 +329,26 @@ class MatroskaVideoMerge
         }
 
         return $entries;
+    }
+
+    /** The entry of an H.265 track without the parameter sets its settings list, and any other entry as it is. */
+    private static function withoutParameterSets(string $entry): string
+    {
+        $header = EbmlReader::elementHeaderAt($entry, 0);
+        $fields = '';
+        $codec = '';
+        foreach (EbmlReader::children(substr($entry, $header['length'] ?? 0)) as $field) {
+            $data = $field['data'];
+            if ($field['id'] === self::ID_CODEC_ID) {
+                $codec = rtrim($data, "\0");
+            }
+            if ($field['id'] === self::ID_CODEC_PRIVATE && strlen($data) > self::HEVC_SETTINGS_BYTES) {
+                $data = substr($data, 0, self::HEVC_SETTINGS_BYTES - 1) . "\0";
+            }
+            $fields .= self::element($field['id'], strlen($data)) . $data;
+        }
+
+        return $codec === self::HEVC ? self::element(self::ID_TRACK_ENTRY, strlen($fields)) . $fields : $entry;
     }
 
     /** The ID and the size an element starts with, the size always in eight bytes. */

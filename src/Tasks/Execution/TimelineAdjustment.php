@@ -17,6 +17,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Splitting\ExactCutEncoder;
 use App\MediaProcessing\Splitting\ExactCutter;
 use App\MediaProcessing\Splitting\TimelineKeyframes;
 use App\Tasks\Batch\Results\FileReport;
@@ -249,10 +250,10 @@ class TimelineAdjustment
         if ($read->isFailure()) {
             return $read;
         }
-        ['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame, 'packets' => $packets] = $read->getValue();
+        ['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame, 'packets' => $packets, 'untimed' => $untimed] = $read->getValue();
         // Why the file keeps the cuts a stream copy makes with Exact Cuts on, which the dialog says
         // under the strips, or null when it is cut exactly.
-        $refusal = $this->exactCutter->refusal($path);
+        $refusal = $this->exactCutter->refusal($path) ?? ($untimed > 0 ? ExactCutEncoder::untimed() : null);
 
         return Result::successWithArray([
             'times' => TimelineKeyframes::times($packets, $from ?? 0.0, $to),

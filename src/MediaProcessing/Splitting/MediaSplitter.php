@@ -219,6 +219,9 @@ final class MediaSplitter
                 return $cut;
             }
             $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not cut the file, so each part starts on the first keyframe at or after its cut.') . "\n" . $cut->getMessage());
+            // What the exact cut left under a segment's name would take the place of a segment the
+            // muxer does not write, and needs the room its segments go to.
+            $this->deleteWritten($prefix, $ext, count($episodes));
         }
 
         if ($options->debug) {
@@ -283,7 +286,13 @@ final class MediaSplitter
             if (!self::stillOnDisk($written)) {
                 $this->outputTemps->release($written);
             }
-            $this->restoreProperties($source, $tempResult->getValue());
+            $restored = $this->restoreProperties($source, $tempResult->getValue());
+            if ($restored->isFailure()) {
+                $this->discard($segments);
+                $this->discardWritten($prefix, $ext, count($episodes));
+                $this->outputTemps->release($anchor);
+                return $restored;
+            }
             $segments[] = new SplitSegment($tempResult->getValue(), $final, $startsFile ? $start : max(0.0, $start - $source->videoStart), max(0.0, $end - $start), videoStart: $source->videoStart);
         }
 
@@ -347,7 +356,7 @@ final class MediaSplitter
             $startInFile = $from === null ? 0.0 : $start + $source->videoStart;
             $endInFile = $to === null ? $source->durationSeconds : $plan->points[$to]->frame + $source->videoStart;
             $final = $finalPaths[$position];
-            $tempResult = $this->writtenAgain($source, $written, $final, $startInFile, $endInFile);
+            $tempResult = $this->writtenAgain($source, $written, $final, $startInFile, $endInFile, exactly: true);
             if ($tempResult->isFailure()) {
                 $this->discard($segments);
                 return $tempResult;
@@ -355,7 +364,11 @@ final class MediaSplitter
             if (!self::stillOnDisk($written)) {
                 $this->outputTemps->release($written);
             }
-            $this->restoreProperties($source, $tempResult->getValue());
+            $restored = $this->restoreProperties($source, $tempResult->getValue());
+            if ($restored->isFailure()) {
+                $this->discard($segments);
+                return $restored;
+            }
             $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $endInFile - $startInFile), $from === null ? $plan->openingSeconds() : $reencoded[$from], $source->videoStart);
         }
 
@@ -372,12 +385,24 @@ final class MediaSplitter
         return $this->partWriter->streams($path);
     }
 
-    /** Gives the tracks of a Matroska part what FFmpeg leaves out of each copy, both ways of cutting alike. */
-    private function restoreProperties(SplitSource $source, string $part): void
+    /**
+     * Gives the tracks of a Matroska part what FFmpeg leaves out of each copy, both ways of cutting
+     * alike. A part the edit broke is deleted, and the failure says so.
+     *
+     * @return Result<null>
+     */
+    private function restoreProperties(SplitSource $source, string $part): Result
     {
-        if (in_array(strtolower(FileExtension::of($source->path)), VideoContainers::MATROSKA_FAMILY, true)) {
-            $this->trackProperties->restore($source->path, $part);
+        if (!in_array(strtolower(FileExtension::of($source->path)), VideoContainers::MATROSKA_FAMILY, true)) {
+            return Result::success('', LogLevel::Debug);
         }
+        $restored = $this->trackProperties->restore($source->path, $part);
+        if ($restored->isSuccess()) {
+            return $restored;
+        }
+        $this->discardWorkingFile($part);
+
+        return Result::commandFailure('Splitting failed: ' . $restored->getMessage())->withCause($restored);
     }
 
     /**
@@ -442,14 +467,14 @@ final class MediaSplitter
      *
      * @return Result<string>
      */
-    private function writtenAgain(SplitSource $source, string $written, string $final, float $start, float $end): Result
+    private function writtenAgain(SplitSource $source, string $written, string $final, float $start, float $end, bool $exactly = false): Result
     {
         $tempResult = $this->outputTemps->forSource($final)->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return $tempResult;
         }
         $temp = $tempResult->getValue();
-        $result = $this->partWriter->writePart($source, $written, $temp, $start, $end);
+        $result = $this->partWriter->writePart($source, $written, $temp, $start, $end, $exactly);
         if ($result->isFailure()) {
             if (is_file(WindowsLongPath::forPhp($temp)) && !@unlink(WindowsLongPath::forPhp($temp))) {
                 $this->logger->warning('Could not remove a split segment: ' . $temp);
@@ -537,6 +562,20 @@ final class MediaSplitter
         if ($this->deleteSegmentList($listPath)) {
             $this->outputTemps->release($listPath);
         }
+        foreach ($this->deleteWritten($prefix, $ext, $episodeCount, $from) as $gone) {
+            $this->outputTemps->release($gone);
+        }
+    }
+
+    /**
+     * Deletes whatever stands under the segment template from segment `$from` on, and returns the
+     * names that hold no file now, which stay recorded.
+     *
+     * @return list<string>
+     */
+    private function deleteWritten(string $prefix, string $ext, int $episodeCount, int $from = 0): array
+    {
+        $gone = [];
         // ffmpeg can write one more segment than there are episodes when a cut lands short
         // of the end, so the sweep looks one past the last.
         for ($i = $from; $i <= $episodeCount; $i++) {
@@ -545,7 +584,9 @@ final class MediaSplitter
                 $this->logger->warning('Could not remove a split segment: ' . $written);
                 continue;
             }
-            $this->outputTemps->release($written);
+            $gone[] = $written;
         }
+
+        return $gone;
     }
 }
