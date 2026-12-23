@@ -15,8 +15,10 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 
 /** Resolves tag-aware task scope against current assignments at launch time. */
@@ -28,6 +30,7 @@ final class TitleTagTaskScope
         MainDatabase $mainDatabase,
         LoggerInterface $logger,
         SqliteRunnerFactory $sqliteRunnerFactory,
+        private readonly ?HostPlatform $host = null,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner(
             $mainDatabase->getDb(),
@@ -66,7 +69,8 @@ final class TitleTagTaskScope
         $bindings = [];
         $pathPredicates = [];
         foreach ($targetPaths as $index => $targetPath) {
-            $path = trim($targetPath);
+            // A backslash separates folders on Windows alone, and elsewhere a folder's name may hold one.
+            $path = PathNormalizer::toUnix(trim($targetPath), $this->host);
             if ($path === '') {
                 continue;
             }
@@ -74,7 +78,7 @@ final class TitleTagTaskScope
             $prefix = ':prefix_' . $index;
             $pathPredicates[] = "(mf.file_path = {$exact} COLLATE NOCASE OR mf.file_path LIKE {$prefix} ESCAPE '\\' COLLATE NOCASE)";
             $bindings[$exact] = [$path, SQLITE3_TEXT];
-            $bindings[$prefix] = [LikePattern::escape(str_replace('\\', '/', rtrim($path, '/\\'))) . '/%', SQLITE3_TEXT];
+            $bindings[$prefix] = [LikePattern::escape(rtrim($path, '/')) . '/%', SQLITE3_TEXT];
         }
         if ($pathPredicates === [] && !$wholeLibrary) {
             return Result::successWithArray(['paths' => [], 'excluded' => 0], 'No task target paths.', LogLevel::Debug);

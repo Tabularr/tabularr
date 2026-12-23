@@ -177,6 +177,8 @@ moves and writes nothing.
    row and the sidecars renamed back, give a restored subtitle file and the tracks of a restored
    video the rows New Subtitles holds of the version they took the place of, each checked only where
    a check stands on it, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) "How a check is kept" says,
+   have each checked subtitle file that stays beside a restored video wait where no check stands
+   with that video,
    record a `media_file_events` row with
    `kind = 'restored'`, and queue the completion through `RestoreCompletionQueue`, which
    `FinishRestoresLauncher` implements as a task that tells Sonarr, Radarr, Lidarr, and the
@@ -363,7 +365,8 @@ values the edit gave them, because a date can be set back. It writes the old val
 mkvpropedit, reads them back, and calls `replaceProcessedFile()` with `rolled_back`, because a
 file changed at its own path gets a new `media_files` row and no row of the table is rewritten.
 The file keeps its current name. The record is then deleted, and `finishRestore()` runs the
-same steps as a restore. The write runs with the shared `MkvPropEditProcessor`'s dry run and
+same steps as a restore, except that a checked subtitle beside the video stays checked, because the
+picture and the sound are the same. The write runs with the shared `MkvPropEditProcessor`'s dry run and
 finalize settings off, and puts them back after it, so the next edit reads the settings it was
 given.
 

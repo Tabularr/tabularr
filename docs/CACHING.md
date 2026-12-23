@@ -305,7 +305,8 @@ so a set either worker built is warm on both:
   holds no keys but is remembered as over it, so the other worker does not read it again to find out,
 - the rollups of calculated fields that `CalculatedRollupMaterializer` reads,
 - the folders of a filtered Folder view by name that `FolderStructureKeeper` keeps, and one in 200 of
-  a view with no filter once a block far down it is read,
+  a view with no filter once a block far down it is read, stored after that block's answer is sent when
+  the kept Folder view gave its folders,
 - the order of a Folder view by a column that `FolderSetMaterializer` keeps,
 - the matches of a filter whose other files Additional Files shows, which
   `AdditionalFilesMaterializer` keeps,
