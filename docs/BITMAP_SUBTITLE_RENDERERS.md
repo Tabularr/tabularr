@@ -51,7 +51,7 @@ lists their URLs, each only when its file exists.
 |---|---|
 | `web/assets/js/libbitsub.js` | Defines `window.libbitsub.createRenderer()`, which imports the vendored module and fetches the stream |
 | `web/assets/js/libpgs-js.js` | Defines `window.libpgsjs.createRenderer()` as an alias of the libbitsub one |
-| `web/assets/js/bitmap-subtitle-adapter.js` | Defines `window.BitmapSubtitleRendererFactory`, which finds a renderer and returns a handle with `destroy()` |
+| `web/assets/js/bitmap-subtitle-adapter.js` | Defines `window.BitmapSubtitleRendererFactory`, which finds a renderer and returns a handle with `destroy()`, and with `resize()`, which fits the canvas to the video again |
 
 - libbitsub 1.13.3 is vendored under `web/assets/js/libbitsub/` as esm.sh's bundle of it, with
   the wasm of the package's `pkg/` folder beside it. The module loads that wasm from beside
