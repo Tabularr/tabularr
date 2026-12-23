@@ -84,6 +84,7 @@ parameters:
         - tools/gate/checked.php
         - tools/gate/renumber.php
         - tools/gate/landing.php
+        - tools/gate/progress.php
         - tools/gate/environment.php
         # PreviewServerTest loads the preview launcher's path rules directly.
         - tools/preview-server-core.php
@@ -132,6 +133,9 @@ parameters:
         # And for the release record: ReleasedSchemasTest require_once's this, so the rules it
         # holds the code to are the ones `tools/released-schemas.php` writes by.
         - tools/released-schemas-core.php
+        # And for the published headings: PublishedHeadingsTest require_once's this, so the rules it
+        # holds the pages to are the ones `tools/published-headings.php` writes the record by.
+        - tools/published-headings-core.php
         - tools/audit-desktop-crates-core.php
     treatPhpDocTypesAsCertain: false
 

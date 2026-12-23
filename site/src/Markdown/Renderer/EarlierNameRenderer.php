@@ -19,6 +19,7 @@ final readonly class EarlierNameRenderer implements NodeRendererInterface
     public function render(Node $node, ChildNodeRendererInterface $childRenderer): string
     {
         EarlierName::assertInstanceOf($node);
+        \assert($node instanceof EarlierName);
 
         return '<span id="' . Html::e($node->id) . '"></span>';
     }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support\Process;
 
+use PHPUnit\Framework\Assert;
+
 /**
  * Waits until Windows has freed the file lock of a process a test ended.
  *
@@ -21,9 +23,7 @@ final class LockOfAnEndedProcess
     public static function awaitFreed(string $path): void
     {
         $handle = fopen($path, 'r+');
-        if ($handle === false) {
-            throw new \RuntimeException('Could not open the lock file ' . $path . '.');
-        }
+        Assert::assertIsResource($handle, 'Could not open the lock file ' . $path . '.');
         $until = hrtime(true) / 1e9 + self::MOST_SECONDS;
         while (!flock($handle, LOCK_EX | LOCK_NB) && hrtime(true) / 1e9 < $until) {
             usleep(5_000);
