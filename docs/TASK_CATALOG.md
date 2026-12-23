@@ -33,6 +33,9 @@ frankenphp php-cli bin/clean-retired-task-files.php
 The command uses its installed directory by default and accepts an application directory as
 its first argument. It removes only the listed retired files after checking their replacements.
 An incomplete copy fails without removing any file. Configuration and databases are untouched.
+With `--empty` it leaves each file in its place with nothing in it. The `.rpm` runs it so before it
+starts the server, because rpm removes the old package's files only afterwards: a retired task's class
+would be loaded meanwhile, and rpm names each file it does not find.
 Add each task source move or rename to the replacement map in this command.
 
 ## Cleaning languages

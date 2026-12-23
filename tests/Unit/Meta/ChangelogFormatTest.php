@@ -315,6 +315,72 @@ final class ChangelogFormatTest extends TestCase
         return $sections;
     }
 
+    /**
+     * `CHANGELOG.md` merges by union, so a branch cut before a release that changed a line under
+     * Unreleased gives every entry the release moved back under Unreleased, with no conflict. An entry
+     * whose title a dated block holds too is such a one, and its line is deleted under Unreleased.
+     */
+    public function testNoEntryUnderUnreleasedIsInARelease(): void
+    {
+        $blocks = $this->blocks();
+        $released = array_values(array_filter($blocks, static fn(array $block): bool => $block['heading'] !== self::UNRELEASED));
+        self::assertGreaterThan(100, count(self::titles(array_merge(...array_column($released, 'body')))), 'The check read too few titles, so the shape of CHANGELOG.md has drifted from what it reads.');
+
+        self::assertSame([], self::movedBack($blocks), 'CHANGELOG.md holds an entry under ' . self::UNRELEASED . ' that a release holds too. A merge of a branch cut before that release put it back. Delete it under ' . self::UNRELEASED . '.');
+    }
+
+    /** An entry a merge gave back is found by its title over two lines too, whatever its text and its section, and named with its block. */
+    public function testAnEntryAMergeGaveBackIsNamedWithItsBlock(): void
+    {
+        $blocks = [
+            ['heading' => self::UNRELEASED, 'line' => 1, 'body' => ['### Added', '', '- **UI — New thing.** a', '', '### Fixed', '', '- **Tasks — A title that runs over', '  two lines.** Another text.', '']],
+            ['heading' => '## [0.3.0-beta] - 2026-12-23', 'line' => 9, 'body' => ['### Changed', '', '- **Tasks — A title that runs', '  over two lines.** b', '']],
+            ['heading' => '## [0.2.0-beta] - 2026-12-10', 'line' => 14, 'body' => ['### Added', '', '- **UI — An old thing.** c', '']],
+        ];
+
+        self::assertSame(['Tasks — A title that runs over two lines. is in ## [0.3.0-beta] - 2026-12-23 too'], self::movedBack($blocks));
+        self::assertSame([], self::movedBack([$blocks[1], $blocks[2]]), 'Two releases are not compared.');
+    }
+
+    /**
+     * The entries under Unreleased whose title a dated block holds too, each with that block.
+     *
+     * @param list<array{heading: string, line: int, body: list<string>}> $blocks
+     * @return list<string>
+     */
+    private static function movedBack(array $blocks): array
+    {
+        $unreleased = [];
+        $in = [];
+        foreach ($blocks as $block) {
+            foreach (self::titles($block['body']) as $title) {
+                if ($block['heading'] === self::UNRELEASED) {
+                    $unreleased[] = $title;
+                } else {
+                    $in[$title] ??= $block['heading'];
+                }
+            }
+        }
+
+        return array_map(
+            static fn(string $title): string => $title . ' is in ' . $in[$title] . ' too',
+            array_values(array_filter($unreleased, static fn(string $title): bool => isset($in[$title]))),
+        );
+    }
+
+    /**
+     * The title of each entry, the bold text that opens it, on one line.
+     *
+     * @param list<string> $body
+     * @return list<string>
+     */
+    private static function titles(array $body): array
+    {
+        preg_match_all('/^- \*\*(.+?)\*\*/ms', implode("\n", $body), $found);
+
+        return array_map(static fn(string $title): string => (string) preg_replace('/\s+/', ' ', $title), $found[1]);
+    }
+
     public function testNoSectionIsEmpty(): void
     {
         foreach ($this->blocks() as $block) {

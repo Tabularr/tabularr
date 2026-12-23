@@ -302,6 +302,7 @@ final class WebDefinitions
             \App\Web\Controllers\TriggerHookController::class => autowire(),
             \App\Web\Api\HeldCalls\HeldCallStore::class => static fn(): \App\Web\Api\HeldCalls\HeldCallStore => new \App\Web\Api\HeldCalls\HeldCallStore(),
             \App\Web\Api\HeldCalls\HeldCallGate::class => autowire(),
+            \App\Web\Runtime\SaveDuringCompactionGate::class => autowire(),
             // The hooks' routes are made the first time a call waits, see HeldCallsDuty.
             \App\Web\Api\HeldCalls\HeldCallsDuty::class => static fn(Container $container): \App\Web\Api\HeldCalls\HeldCallsDuty => new \App\Web\Api\HeldCalls\HeldCallsDuty(
                 self::resolve($container, \App\Web\Api\HeldCalls\HeldCallStore::class),

@@ -54,16 +54,18 @@ final class ProgramReplacementSignTest extends TestCase
     public function testEachPackageTakesTheSignBackHoweverItsLastScriptEnds(string $script, string $restart): void
     {
         $text = self::code($script);
-        $trap = strpos($text, "trap 'rm -f " . ProgramReplacement::SIGN . "' EXIT");
+        // Arch's trap takes it back itself, and the other two run a function that does so last.
+        $takesItBack = 'rm -f ' . preg_quote(ProgramReplacement::SIGN, '/');
+        self::assertSame(1, preg_match('/^\s*(?:trap \'' . $takesItBack . '\' EXIT|at_the_end\(\) \{.*?\n    ' . $takesItBack . '\n    exit "\$STATUS"\n\}\n.*?trap (?:at_the_end|"at_the_end \$1") EXIT)/ms', $text, $found, PREG_OFFSET_CAPTURE));
+        $trap = $found[0][1];
 
-        self::assertNotFalse($trap);
         self::assertGreaterThan($trap, strpos($text, $restart), 'The trap is set before anything can fail.');
     }
 
     /** dpkg calls the old package's scripts when an update fails, and they take the sign back too. */
     public function testAFailedUnpackOfTheDebTakesTheSignBack(): void
     {
-        self::assertMatchesRegularExpression("/configure \| abort-upgrade\) trap 'rm -f /", self::code('deploy/debian/postinst'));
+        self::assertStringContainsString('configure | abort-upgrade) trap "at_the_end $1" EXIT ;;', self::code('deploy/debian/postinst'));
         self::assertMatchesRegularExpression('/^abort-upgrade\)\n\s+rm -f ' . preg_quote(ProgramReplacement::SIGN, '/') . '$/m', self::code('deploy/debian/preinst'));
         self::assertStringContainsString('for script in preinst postinst prerm postrm; do', self::code('deploy/debian/build-deb.sh'));
     }
@@ -74,6 +76,16 @@ final class ProgramReplacementSignTest extends TestCase
         $text = self::code('deploy/run-app.sh');
 
         self::assertStringContainsString(ProgramReplacement::SEEN_ENV . '="$(cat ' . ProgramReplacement::SIGN . ' 2>/dev/null || true)"' . "\n" . 'export ' . ProgramReplacement::SEEN_ENV, $text);
+    }
+
+    /** Homebrew's server is told the link it was started through and the folder that link named. */
+    public function testTheServerStartsKnowingTheLinkItWasStartedThrough(): void
+    {
+        $text = self::code('deploy/run-app.sh');
+
+        self::assertStringContainsString('unset ' . ProgramReplacement::LINK_ENV . ' ' . ProgramReplacement::FOLDER_ENV . "\n"
+            . 'if [ "$APP_ROOT" != "$PROGRAM_DIR" ]; then' . "\n"
+            . '    export ' . ProgramReplacement::LINK_ENV . '="$APP_ROOT" ' . ProgramReplacement::FOLDER_ENV . '="$PROGRAM_DIR"', $text);
     }
 
     /** The lines from the test for a running service to the sign's rename. */

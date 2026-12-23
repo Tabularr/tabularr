@@ -158,7 +158,10 @@ Two gates read the wording, and neither of them judges whether the writing is an
   bullet that opens with a bold lead (`- **…**`) to read `**Category — …**` and name a
   category from the table above. A missing prefix, a misspelled category, or an invented one
   all fail the build. It also requires every entry to end at the end of a sentence, so an entry
-  that a merge cut off partway fails before it reaches the release notes.
+  that a merge cut off partway fails before it reaches the release notes. It refuses an entry
+  under Unreleased whose title a dated block holds too, and names both, because the file merges by
+  union: a branch cut before a release that changed a line under Unreleased gives every entry the
+  release moved back under Unreleased, with no conflict. Delete such an entry under Unreleased.
 
 The form is required for every bold-lead bullet. A new entry with no category, or a
 near-miss spelling, fails immediately with the table to pick from in the message.

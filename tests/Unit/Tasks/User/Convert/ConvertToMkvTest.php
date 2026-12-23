@@ -86,7 +86,7 @@ final class ConvertToMkvTest extends TestCase
             $this->config,
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
-            new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class)),
+            new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class), \Tests\Support\Mp4VideoEndFactory::reading()),
             LiveFileQueryFactory::create(),
             $this->taskRunOptions,
             $this->dvdSubtitles,
@@ -147,7 +147,7 @@ final class ConvertToMkvTest extends TestCase
         $sourceTracks->method('options')->willReturn(Result::successWithArray([]));
         $processor = new MkvMergeProcessor($logger, new ResultHandler($logger), $installer, $temps, $runner, $paths, $sourceTracks, UnreadSourceFactory::reading(), Mp4VideoEndFactory::reading());
         $this->primeDurations(3600.0, 3600.0);
-        $task = new ConvertToMkv($config, $logger, new ResultHandler($logger), new MkvConversion($processor, $this->mediainfo, new DurationToleranceValidator(), new ResultHandler($logger)), LiveFileQueryFactory::create(), $this->taskRunOptions, $this->dvdSubtitles);
+        $task = new ConvertToMkv($config, $logger, new ResultHandler($logger), new MkvConversion($processor, $this->mediainfo, new DurationToleranceValidator(), new ResultHandler($logger), \Tests\Support\Mp4VideoEndFactory::reading()), LiveFileQueryFactory::create(), $this->taskRunOptions, $this->dvdSubtitles);
         $file = new TaskRunFile($source);
         if ($mode === 'locked') {
             $this->denyMutation($task, $file);
@@ -265,7 +265,7 @@ final class ConvertToMkvTest extends TestCase
             $config,
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
-            new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class)),
+            new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class), \Tests\Support\Mp4VideoEndFactory::reading()),
             LiveFileQueryFactory::create(),
             $this->taskRunOptions,
             $this->dvdSubtitles,
@@ -334,7 +334,7 @@ final class ConvertToMkvTest extends TestCase
             $config,
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
-            new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class)),
+            new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class), \Tests\Support\Mp4VideoEndFactory::reading()),
             LiveFileQueryFactory::create(),
             $this->taskRunOptions,
             $this->dvdSubtitles,
@@ -388,6 +388,36 @@ final class ConvertToMkvTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertSame('Could not remux the file', $result->getMessage());
         self::assertSame('mkvmerge exited 2', $result->getCause()?->getMessage());
+    }
+
+    /**
+     * An MP4 whose edit list hides its first 7 seconds becomes an MKV that shows them, so the row names them as the
+     * cause. A length that they do not explain is still named by itself.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('outputsOfAFileThatHidesItsStart')]
+    public function testSecondsTheOriginalHidesAreNamedAsTheCause(float $output, string $message): void
+    {
+        $path = $this->createTemporaryDirectory('hidden-start') . '/Movie.mp4';
+        file_put_contents($path, \Tests\Support\Streaming\Mp4Fixture::videos([['frames' => 1440, 'edits' => [170002], 'offset' => 2002]]));
+        $this->primeDurations(53.51, $output);
+        $this->mkvMerge->method('remux')->willReturn(Result::success());
+        $this->mkvMerge->expects($this->never())->method('finalize');
+
+        $result = $this->task()->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame($message, $result->getMessage());
+        self::assertFileExists($path);
+    }
+
+    /** @return array<string, array{float, string}> */
+    public static function outputsOfAFileThatHidesItsStart(): array
+    {
+        return [
+            'longer by the hidden seconds' => [60.531, "The file hides its start, which an MKV would show\nThe original holds 7 seconds at its start that a player leaves out, and the MKV would show them. The original stays where it was."],
+            'longer by more than that' => [90.0, "The converted file's duration differs from the original\nOriginal: 53.510 s, output: 90.000 s"],
+            'shorter' => [46.5, "The converted file's duration differs from the original\nOriginal: 53.510 s, output: 46.500 s"],
+        ];
     }
 
     /**

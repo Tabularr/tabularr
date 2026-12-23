@@ -202,6 +202,23 @@ final class SplitPartWriterTest extends TestCase
         self::assertFileDoesNotExist($argv[7]);
     }
 
+    /** The timecode track of a MOV has one number, at its start, so a later part gets a timecode of its own in its second copy, and part 1 keeps the file's. */
+    public function testALaterPartOfAMovWithATimecodeGetsItsOwn(): void
+    {
+        $video = [...self::stream(0, 'video', flags: ['default']), 'avg_frame_rate' => '24/1', 'start_time' => '0.000000'];
+        $track = [...self::stream(1, 'data', '', ['timecode' => '01:00:00:00']), 'codec_tag_string' => 'tmcd', 'avg_frame_rate' => '12288/512', 'start_time' => '0.000000'];
+        $writer = $this->writer([$video, $track]);
+        $source = $this->read($writer, '/media/a.mov');
+
+        self::assertTrue($writer->writePart($source, '/tmp/part.mov', $this->dir . '/one.mov', 0.0, 50.0)->isSuccess());
+        self::assertTrue($writer->writePart($source, '/tmp/part.mov', $this->dir . '/two.mov', 50.059, 100.0, pictureAt: 50.0)->isSuccess());
+
+        self::assertNotContains('-metadata:s:v:0', $this->commands[0]);
+        self::assertSame(['-metadata:s:v:0', 'timecode=01:00:50:00', $this->dir . '/two.mov'], array_slice($this->commands[1], -3));
+        self::assertNull($this->read($this->writer([$video, $track]), '/media/a.mkv')->timecode);
+        self::assertNull($this->read($this->writer([$video]), '/media/a.mov')->timecode);
+    }
+
     /** FFmpeg keeps an MP4's cover with the first packets of the file, so each part takes it from the file. */
     public function testEachMp4PartTakesTheCoverFromTheFile(): void
     {

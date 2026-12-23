@@ -48,6 +48,8 @@ output identity contract, and the lab matrix that tests them on real mounts.
 | `writeFile()` | Bytes the app produced land through a staging file that is flushed, synced, and renamed into place. |
 | `rewriteInPlace()` | Bytes the app produced are in an existing file where it stands, so its other names, its link, and its permissions stay, or the file holds what it held and the `Result` says why. A process that ends during the write leaves part of each, so a caller uses `replaceContents()`. |
 | `replaceContents()` | An existing file holds new bytes the app produced. A file with one name goes through `writeFile()`, so a stop leaves the old file whole, and a link or a file with other names through `rewriteInPlace()`. |
+| `putBackPieces()` | An MKV that mkvpropedit edited where it stands gets back the pieces, the size, and the date it had before an edit that failed. |
+| `syncToDisk()` | Waits until the disk holds what another program wrote into a file, as mkvpropedit's edit of an MKV. |
 | `isStoppedMove()`, `finishStoppedMove()` | A move to another device that ended after its copy took the name, with the same size, time and bytes at both ends and two file numbers, is found and finished: the copy is synced, the source gives up its name, and it is removed once the copy still opens. |
 | `putBackSetAsideSource()` | A source that a finish set aside under its `.move-finishing` name, in a process that ended before the delete, has its name again, so the caller's next step finds the file. |
 | `settleSetAsideSource()` | The same file, for the sweep of abandoned temp files: it is removed when the copy the ledger names is whole, and has its old name again when that copy is not. |

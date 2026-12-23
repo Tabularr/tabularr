@@ -18,7 +18,9 @@ use App\Core\Models\Result;
  * is not UTF-8 is read as Windows-1252. A sheet often names the file the rip was made to, such as
  * `CDImage.wav`, after the file was encoded again to another container, so
  * {@see self::fileFor()} matches a sheet's file by its name, then by its name with another
- * extension, then by the sheet's own name, as players do.
+ * extension, then by the sheet's own name, as players do. A sheet written on Windows can hold a path
+ * with backslashes, and a name on Linux or a Mac can hold a backslash itself, so the name is kept
+ * whole and what follows its last backslash is tried after it.
  */
 final readonly class CueSheet
 {
@@ -63,7 +65,7 @@ final readonly class CueSheet
             if (preg_match('/^REM\s+DISCNUMBER\s+(\d+)/i', $line, $match) === 1) {
                 $disc = max(1, (int) $match[1]);
             } elseif (preg_match('/^FILE\s+(?:"(.*)"|(\S+))(?:\s+\S+)?$/i', $line, $match) === 1) {
-                $name = basename(str_replace('\\', '/', $match[1] !== '' ? $match[1] : ($match[2] ?? '')));
+                $name = self::after('/', $match[1] !== '' ? $match[1] : ($match[2] ?? ''));
                 if ($name !== '') {
                     $names[] = $name;
                     $tracks[] = [];
@@ -87,7 +89,8 @@ final readonly class CueSheet
     /**
      * The tracks of the sheet's file that is `$audioName`, the name of an audio file beside the
      * sheet, or null where the sheet names no such file: a file of that name, else of that name with
-     * another extension, else the one file of a sheet whose own name `$sheetName` has the same name
+     * another extension, each tried as the whole name and then as what follows its last backslash,
+     * else the one file of a sheet whose own name `$sheetName` has the same name
      * without its extension. `$key` gives the key a name is compared by in its folder, so a folder
      * that ignores letter case matches in any case.
      *
@@ -96,15 +99,14 @@ final readonly class CueSheet
      */
     public function fileFor(string $audioName, string $sheetName, \Closure $key): ?array
     {
-        $stem = static fn(string $name): string => pathinfo($name, PATHINFO_FILENAME);
-        foreach ($this->files as $file) {
-            if ($key($file['name']) === $key($audioName)) {
-                return $file['tracks'];
-            }
-        }
-        foreach ($this->files as $file) {
-            if ($key($stem($file['name'])) === $key($stem($audioName))) {
-                return $file['tracks'];
+        $whole = static fn(string $name): string => $name;
+        $cut = static fn(string $name): string => self::after('\\', $name);
+        $stem = static fn(string $name): string => preg_replace('/(?<=.)\.[^.]*$/s', '', $name) ?? $name;
+        foreach ([[$whole, $whole], [$cut, $whole], [$whole, $stem], [$cut, $stem]] as [$named, $part]) {
+            foreach ($this->files as $file) {
+                if ($key($part($named($file['name']))) === $key($part($audioName))) {
+                    return $file['tracks'];
+                }
             }
         }
         if (count($this->files) === 1 && $key($stem($sheetName)) === $key($stem($audioName))) {
@@ -112,5 +114,13 @@ final readonly class CueSheet
         }
 
         return null;
+    }
+
+    /** What follows the last `$separator` of this text, or the whole text without one. */
+    private static function after(string $separator, string $text): string
+    {
+        $at = strrpos($text, $separator);
+
+        return $at === false ? $text : substr($text, $at + 1);
     }
 }

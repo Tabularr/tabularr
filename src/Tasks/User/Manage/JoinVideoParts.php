@@ -36,6 +36,7 @@ use App\Library\Identity\JoinableStack;
 use App\Library\Identity\JoinableStackProblem;
 use App\Library\Identity\JoinableStackReader;
 use App\Library\Rename\SidecarFiles;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Joining\JoinedParts;
 use App\MediaProcessing\Joining\PartDifference;
 use App\MediaProcessing\Joining\PartDifferenceKind;
@@ -199,6 +200,12 @@ class JoinVideoParts extends AbstractBatchProcessor
     #[SkipReason(when: 'A lossless audio track has another bit depth.', blocked: true)]
     private const string BIT_DEPTH_DIFFERS = '{track} has {inFirst} bits per sample in part 1 and {inPart} in part {part}, so the parts are not joined';
 
+    #[SkipReason(when: 'The parts have a FLAC audio track, or AVI parts have a WMA one, which mkvmerge cannot join.', blocked: true)]
+    private const string AUDIO_NOT_JOINABLE = 'These parts have {format} audio, which cannot be joined';
+
+    #[SkipReason(when: 'The parts have an audio track in another format that mkvmerge cannot read.', blocked: true)]
+    private const string AUDIO_NOT_READ = 'These parts have audio that mkvmerge cannot read, so they cannot be joined';
+
     #[SkipReason(when: 'A part has a subtitle file that holds images, such as `.sub` and `.idx` or `.sup`.', blocked: true)]
     private const string IMAGE_SUBTITLES = '{file} holds images and cannot be joined, so the parts are not joined';
 
@@ -222,6 +229,12 @@ class JoinVideoParts extends AbstractBatchProcessor
 
     #[SkipReason(when: 'A part with a subtitle file starts more than ten hours into the joined file, which is the most a subtitle\'s times can be moved by.', blocked: true)]
     private const string SUBTITLE_TOO_LATE = '{file} would start more than ten hours in, so the parts are not joined';
+
+    /** What a person can do about parts whose audio cannot be joined. */
+    private const string AUDIO_STEPS = 'Give each part an AAC track with *Add Stereo AAC Track*, take out the FLAC track with *Remove Audio Tracks*, and run this task again.';
+
+    /** The same for a container those two tasks do not write, such as an AVI. */
+    private const string AUDIO_STEPS_ELSEWHERE = 'Convert the audio of each part to another format, such as AAC, with another program, and run this task again.';
 
     /** What a join fails with when another program changed or replaced a part of it meanwhile. */
     private const string CHANGED_WHILE_JOINED = 'A part changed while the parts were joined';
@@ -353,6 +366,13 @@ class JoinVideoParts extends AbstractBatchProcessor
         $difference = PartTrackComparison::difference($tracksByPart);
         if ($difference !== null) {
             return self::differenceSkip($difference, $filePath);
+        }
+        $format = PartTrackComparison::audioNotJoined($tracksByPart[1] ?? []);
+        if ($format !== null) {
+            $steps = $format === 'FLAC' && VideoContainers::has(VideoContainers::EDIT_TRACKS, FileExtension::of($filePath)) ? self::AUDIO_STEPS : self::AUDIO_STEPS_ELSEWHERE;
+            $skip = $format === '' ? TaskSkip::of(self::AUDIO_NOT_READ) : TaskSkip::of(self::AUDIO_NOT_JOINABLE, format: $format);
+
+            return ItemResult::skippedFile($skip->withDetail(FileReportDetail::text(NameMark::fromStars($steps))), $filePath);
         }
 
         // Joined again at the latest each part can start, so one past the limit of a subtitle's

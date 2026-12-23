@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Conversion;
 
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -29,6 +30,7 @@ class MkvConversion
         private readonly MediaInfoService $mediainfoService,
         private readonly DurationToleranceValidator $durationToleranceValidator,
         private readonly ResultHandler $resultHandler,
+        private readonly Mp4VideoEnd $videoEnd,
     ) {}
 
     /**
@@ -87,7 +89,7 @@ class MkvConversion
         }
         $output = $outputResult->getValue();
 
-        $duration = $this->checkDuration($original->general->duration ?? 0.0, $output->general->duration ?? 0.0, $toleranceRatio, $toleranceMinSeconds)
+        $duration = $this->checkDuration($taskRunFile->getRealPath(), $original->general->duration ?? 0.0, $output->general->duration ?? 0.0, $toleranceRatio, $toleranceMinSeconds)
             ->log($this->resultHandler, __METHOD__);
         if ($duration->isFailure()) {
             return $duration;
@@ -137,10 +139,18 @@ class MkvConversion
     }
 
     /** @return Result<null> */
-    private function checkDuration(float $original, float $output, float $ratio, float $minSeconds): Result
+    private function checkDuration(string $path, float $original, float $output, float $ratio, float $minSeconds): Result
     {
         $validation = $this->durationToleranceValidator->validate($original, $output, $ratio, $minSeconds);
         if ($validation->isFailure()) {
+            $hidden = $output > $original ? $this->videoEnd->hiddenSeconds($path) : 0.0;
+            if ($hidden > 0.0 && $this->durationToleranceValidator->validate($original + $hidden, $output, $ratio, $minSeconds)->isSuccess()) {
+                return Result::unexpectedValueFailure(sprintf(
+                    'The original holds %s at its start that a player leaves out, and the MKV would show them. The original stays where it was.',
+                    DurationFormatter::measuredWords($hidden),
+                ))->withFailureReason(MkvConversionFailure::HiddenStart)->withCause($validation);
+            }
+
             return Result::unexpectedValueFailure(sprintf('Original: %.3f s, output: %.3f s', $original, $output))
                 ->withFailureReason(MkvConversionFailure::DurationDiffers)
                 ->withCause($validation);

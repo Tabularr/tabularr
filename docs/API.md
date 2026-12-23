@@ -985,8 +985,10 @@ takes seconds. `App\Web\Api\HeldCalls\HeldCallGate` answers for it, before the t
 - A request of `/api/v1` that changes something waits for the
   compaction only during its first `WEB_COMPACTION_WAIT_SECONDS`, so one of a small database goes
   unnoticed, and is otherwise answered `503` `unavailable` with `Retry-After` at once, because a
-  request that waited longer would hold a web worker and every page behind it. Reads and searches
-  go on.
+  request that waited longer would hold a web worker and every page behind it. Its `detail` says that
+  Tabularr is compacting its database and that nothing was saved or started. Reads and searches
+  go on. A save on a page is answered the same way, see
+  [DATABASE.md](DATABASE.md#while-a-database-is-compacted).
 
 ### Bazarr external webhook
 

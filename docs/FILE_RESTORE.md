@@ -177,6 +177,8 @@ moves and writes nothing.
    row and the sidecars renamed back, give a restored subtitle file and the tracks of a restored
    video the rows New Subtitles holds of the version they took the place of, each checked only where
    a check stands on it, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) "How a check is kept" says,
+   have each checked subtitle file that stays beside a restored video wait where no check stands
+   with that video,
    record a `media_file_events` row with
    `kind = 'restored'`, and queue the completion through `RestoreCompletionQueue`, which
    `FinishRestoresLauncher` implements as a task that tells Sonarr, Radarr, Lidarr, and the
@@ -363,7 +365,8 @@ values the edit gave them, because a date can be set back. It writes the old val
 mkvpropedit, reads them back, and calls `replaceProcessedFile()` with `rolled_back`, because a
 file changed at its own path gets a new `media_files` row and no row of the table is rewritten.
 The file keeps its current name. The record is then deleted, and `finishRestore()` runs the
-same steps as a restore. The write runs with the shared `MkvPropEditProcessor`'s dry run and
+same steps as a restore, except that a checked subtitle beside the video stays checked, because the
+picture and the sound are the same. The write runs with the shared `MkvPropEditProcessor`'s dry run and
 finalize settings off, and puts them back after it, so the next edit reads the settings it was
 given.
 
@@ -387,11 +390,28 @@ no track. What another program added at the end of a file that is still being wr
 `StopHold` holds a stop that arrives during the edit until the file is whole, and the stop then takes
 effect. Whoever stops a worker ends it two seconds after asking, so the edit runs inside
 `InPlaceEdit::during()`, whose lock on `runtime/in-place-edit.lock` gives the worker up to a minute, as
-TASK_ENGINE.md describes. The bytes are kept in memory up to 16 MB, and in the temp folder past that,
-because a task worker has 128 MB and the fonts of one anime episode can take more. A power cut or a
-killed process during the edit is not covered. A
+TASK_ENGINE.md describes. The bytes are kept in memory up to 16 MB and read from a file past that,
+because a task worker has 128 MB and the fonts of one anime episode can take more. A
 btrfs disk that is full refuses to cut off what the edit wrote at the end of the file, so the file
 keeps those bytes after its last element, where a player ignores them, and the row says how many.
+
+A power cut, or a system that kills the worker, leaves nobody to put the bytes back, so they are on the disk
+before the edit starts. `KeptHeaderFiles` keeps one `KeptHeaderFile` for each video that is edited, under
+`runtime/mkv-edits/` in the data root, with the video's path, size, date, and layout, the picture and sound it is known by, the
+bytes themselves, and a checksum that is written last. The file is synced before mkvpropedit runs, the video is synced
+after it, and then the file is deleted. The process that edits holds a lock on it, which the system gives back when
+the process ends in any way.
+
+`StoppedMkvEditsDuty` looks for such files when the background runner starts and every minute after, and the next edit of the
+same video looks for its own. `MatroskaHeaderKeeper::settle()` puts the bytes back only into the file they were
+read from, and only where `MatroskaLayout::isTornIn()` says that the edit did not finish: its header does not read
+whole, it lists fewer tracks, or a part that mkvpropedit takes out and writes again, such as the tags, is gone. An edit
+that had finished when the power went stays, and only its file is deleted. A worker that is killed leaves its mkvpropedit
+running, so the duty waits until neither the video nor the kept file was written for a minute. What was put back is one warning, which
+the Events page shows with the video's path. A video that cannot be read or written, as while its share is not
+mounted yet, is tried again after a minute and then after twice as long each time, up to an hour, and is forgotten once
+it has not been there for 30 days. An edit whose own process could not put the bytes back leaves its file too, so the
+video is put back once its share answers. Where the data root has no room for the file, the edit runs without it.
 
 Only the newest edit of a file can be written back, because each record names the version it
 made and that version stops being live once anything replaces it. The record does not age

@@ -888,14 +888,18 @@ class FileRestoreService
      * which their keys pair with the tracks of the restored video. Without it a track that waits
      * would leave the page unchecked, because its row would name a file that is in the trash. A listing
      * a scan owes for the video it replaced goes to the restored one too, whose tracks all arrived with it.
+     * A video that went to the trash while its own listing was owed kept that listing, so its tracks are
+     * listed now, because the restore has just read them and no later scan reads them again.
      */
-    private function takeTrackRowsBack(int $supersededId, int $restoredId): void
+    private function takeTrackRowsBack(?int $supersededId, int $restoredId): void
     {
         $record = $this->mediaInfo?->findRecordByMediaFileId($restoredId)->log($this->resultHandler, __METHOD__);
         $restored = $record !== null && $record->isSuccess() ? $record->getValue() : null;
         $tracks = $restored->textTracks ?? [];
-        $this->embeddedTrackChecks?->owedListingFollows($supersededId, [$restoredId], null)->log($this->resultHandler, __METHOD__);
-        if ($tracks !== []) {
+        if ($supersededId !== null) {
+            $this->embeddedTrackChecks?->owedListingFollows($supersededId, [$restoredId], null)->log($this->resultHandler, __METHOD__);
+        }
+        if ($supersededId !== null && $tracks !== []) {
             $this->embeddedTrackChecks?->videoRestored($supersededId, $restoredId, $tracks)
                 ->log($this->resultHandler, __METHOD__);
         }
@@ -909,7 +913,8 @@ class FileRestoreService
      * regenerable data, refreshes mediainfo for the row that is live again, records the durable
      * history event, checks the subtitles that were checked on it again, gives it the rows New
      * Subtitles holds of its successor, each checked only where a check stands on the restored
-     * version, and queues the completion that tells Sonarr, Radarr, Lidarr and the media servers the
+     * version, has the checked subtitle files that stay beside a restored video wait where no check
+     * stands with it, and queues the completion that tells Sonarr, Radarr, Lidarr and the media servers the
      * file is back.
      *
      * Each is best-effort, because the restore has committed and none of them failing is
@@ -921,8 +926,10 @@ class FileRestoreService
      * @param bool $factsCarried Whether the version's row holds the successor's release facts.
      * @param bool $queueCompletion Whether to queue the completion, which a subtitle put back
      *                              with its video leaves to the video's.
+     * @param bool $sameVideo Whether only track properties were written back into the file, so its
+     *                        picture and sound are the ones each check beside it was made with.
      */
-    public function finishRestore(MediaFile $version, ?int $supersededId, array $sidecarIds = [], bool $factsCarried = true, bool $queueCompletion = true): void
+    public function finishRestore(MediaFile $version, ?int $supersededId, array $sidecarIds = [], bool $factsCarried = true, bool $queueCompletion = true, bool $sameVideo = false): void
     {
         // The retired successor keeps its MediaInfo for a compare, and the restored version,
         // live again, reads its own stored MediaInfo rather than its old snapshot.
@@ -942,9 +949,10 @@ class FileRestoreService
         foreach ($sidecarIds as $sidecarId) {
             $this->subtitleChecks?->subtitleRestored(null, $sidecarId)->log($this->resultHandler, __METHOD__);
         }
-        if ($supersededId !== null && $supersededId > 0) {
-            $this->takeTrackRowsBack($supersededId, $version->id);
+        if (!$sameVideo) {
+            $this->subtitleChecks?->videoArrived($version->id)->log($this->resultHandler, __METHOD__);
         }
+        $this->takeTrackRowsBack($supersededId !== null && $supersededId > 0 ? $supersededId : null, $version->id);
 
         // The event's direction mirrors every other lineage edge in the table, where
         // media_file_id is the version being superseded and new_media_file_id the one that

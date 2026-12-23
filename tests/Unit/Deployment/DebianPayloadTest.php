@@ -33,8 +33,9 @@ use PHPUnit\Framework\TestCase;
  * `run-app.sh`, the supervisor the unit executes, the `php.posix.ini` it names,
  * `check-runtime-extensions.php`, `notify-status.php`, which `run-app.sh` runs to set the
  * unit's status line on a systemd older than 246, `tabularr-update.php`, the root updater
- * that `tabularr-update.service` runs, and `put-back-settings.php`, which the package scripts run
- * when an older version replaces this one. Anything
+ * that `tabularr-update.service` runs, `put-back-settings.php`, which the package scripts run
+ * when an older version replaces this one, and `restart-after-failed-setup.sh`, which they run
+ * when a step of theirs failed. Anything
  * else under `deploy/` in `dpkg -c` is a leak rather than a feature.
  *
  * This asserts against the build script's source rather than against a built package,
@@ -44,7 +45,7 @@ use PHPUnit\Framework\TestCase;
 final class DebianPayloadTest extends TestCase
 {
     /** The only things a Debian install has any use for. */
-    private const array SHIPS = ['run-app.sh', 'php.posix.ini', 'check-runtime-extensions.php', 'notify-status.php', 'tabularr-update.php', 'put-back-settings.php', 'delete-data-root.sh'];
+    private const array SHIPS = ['run-app.sh', 'php.posix.ini', 'check-runtime-extensions.php', 'notify-status.php', 'tabularr-update.php', 'put-back-settings.php', 'restart-after-failed-setup.sh', 'delete-data-root.sh'];
 
     private function buildScript(): string
     {
