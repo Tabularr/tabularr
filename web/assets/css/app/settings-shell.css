@@ -10,7 +10,7 @@
    the narrow one. The form is `display: contents` in settings.css, so its children are
    the grid items. A list's pinned toolbar sticks under the header, as the rail does. */
 .settings-page {
-    --settings-header-clearance: 96px;
+    --settings-header-clearance: 127px;
     --list-toolbar-pinned-top: var(--settings-header-clearance);
 
     display: grid;
@@ -42,8 +42,9 @@
 
 /* The description has the header's whole width, under the title and the buttons, and two lines
    whether it fills them or not, and then an ellipsis. The reserved second line is what keeps every
-   page's header the same height, and it is where Save's status stands. The clamp holds a
-   description that outgrows the reservation to what was reserved. Where the buttons take two lines,
+   page's header the same height, and it is where Save's status stands. The header keeps 12px under
+   it, so a description of two lines does not read as one text with the first section. The clamp
+   holds a description that outgrows the reservation to what was reserved. Where the buttons take two lines,
    the description stands to the left of the second one, in the room app/settings-header-lines
    measures, so the header needs no line more. Its size containment keeps its words out of the
    columns' widths, because a longer description would otherwise take room from the buttons. */

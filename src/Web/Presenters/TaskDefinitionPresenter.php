@@ -6,6 +6,8 @@ namespace App\Web\Presenters;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Core\Cache\CacheNamespace;
+use App\Core\Cache\VersionedCache;
 use App\Core\Files\NfoWriteGate;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
@@ -17,6 +19,7 @@ use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskConnectionPreflight;
 use App\Tasks\Execution\TaskNeeds;
 use App\Tasks\Execution\TaskNfoPreflight;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Rename\RenameFromTemplate;
 use App\Web\Config\SettingsDestination;
 use App\Web\Services\TaskLiveNotices;
@@ -40,6 +43,18 @@ use App\Web\Services\TaskLiveNotices;
  */
 final class TaskDefinitionPresenter
 {
+    /**
+     * What a save can change in the list a page carries: the settings of the database and of
+     * config.json, the connections with their permissions, and the script tasks that are switched
+     * on. It shows no preset, so no save of one is here.
+     */
+    private const array PAGE_LIST_NAMESPACES = [
+        CacheNamespace::APP_SETTINGS,
+        CacheNamespace::CONFIG_GLOBAL,
+        CacheNamespace::CONFIG_CONNECTIONS,
+        CacheNamespace::SCRIPT_TASKS,
+    ];
+
     public function __construct(
         private readonly RunOptions          $runOptions,
         private readonly ?UiPresetRepository $uiPresetRepository = null,
@@ -47,6 +62,7 @@ final class TaskDefinitionPresenter
         private readonly ?TaskConnectionPreflight $connectionPreflight = null,
         private readonly ?Config $config = null,
         private readonly ?TaskNeeds $taskNeeds = null,
+        private readonly ?VersionedCache $cache = null,
     ) {}
 
     /**
@@ -64,9 +80,28 @@ final class TaskDefinitionPresenter
     }
 
     /**
+     * {@see presentSummaries()} of every task, as the Media Table, a title page, and the Tasks page
+     * carry it, kept in this worker between requests. It is built again once a save in any worker
+     * changes a setting, a connection, or a script task, and once a tool or a model it names is
+     * installed or gone.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function pageSummaries(TaskRegistry $registry): array
+    {
+        $build = fn(): array => $this->presentSummaries($registry->all());
+
+        return $this->cache === null
+            ? $build()
+            : $this->cache->getWhileUnchanged(self::PAGE_LIST_NAMESPACES, 'run_task_page_list', $this->taskNeeds?->state() ?? '', $build);
+    }
+
+    /**
      * The fields the pages read before Run Task opens, for the pinned tasks and the row labels.
      *
-     * `has_options` tells a pinned click whether it launches at once or opens the configure step.
+     * `has_options` tells a pinned click whether it launches at once or opens the configure step. The
+     * options themselves are left out, and so is the work on their texts, which {@see present()} does
+     * when Run Task opens and which takes most of its time.
      *
      * @param iterable<TaskDefinition> $definitions
      * @return list<array<string, mixed>>
@@ -75,14 +110,11 @@ final class TaskDefinitionPresenter
     {
         $summaries = [];
         foreach ($definitions as $definition) {
-            $payload = $this->present($definition);
-            $summary = array_intersect_key($payload, array_flip([
+            $summaries[] = array_intersect_key($definition->toArray() + $this->standing($definition), array_flip([
                 'key', 'label', 'icon', 'task_picker_eligible', 'requires_plan',
                 'supports_multi_select', 'writes_files', 'labels', 'connection_refusal', 'connection_fix', 'setting_refusal', 'setting_refusal_link', 'tool_refusal', 'tool_fix', 'needs_notice',
                 'targets_table_view', 'fixed_target',
-            ]));
-            $summary['has_options'] = $payload['options_schema'] !== [];
-            $summaries[] = $summary;
+            ])) + ['has_options' => self::shownFields($this->optionFields($definition)) !== []];
         }
 
         return $summaries;
@@ -123,29 +155,53 @@ final class TaskDefinitionPresenter
     {
         $payload = $this->presentForApi($definition);
         $payload['live_notices'] = TaskLiveNotices::has($definition->getClassName());
-        $payload['labels'] = TaskLabels::of($definition, $this->connectionPreflight?->connectedServices($definition) ?? []);
         // Words Run Task's search matches beside the name and the description, which nobody sees.
         $payload['search_terms'] = $definition->searchTerms();
-        $payload['connection_refusal'] = $this->connectionPreflight?->missing($definition) ?? '';
-        $payload['connection_fix'] = $payload['connection_refusal'] !== '' ? $this->connectionPreflight?->fix($definition) ?? '' : '';
-        $payload['setting_refusal'] = $this->config === null ? '' : TaskNfoPreflight::refusal($definition, $this->config) ?? '';
-        $payload['setting_refusal_link'] = $payload['setting_refusal'] === '' ? null : [
-            'page' => SettingsDestination::Scanning->label(),
-            'href' => AppLink::url(SettingsDestination::Scanning, NfoWriteGate::SETTING, NfoWriteGate::SECTION),
-        ];
+        $payload['options_schema'] = TaskOptionNames::marked(array_map($this->withConnectedChoices(...), self::shownFields($payload['options_schema'])));
+
+        return $payload + $this->standing($definition);
+    }
+
+    /**
+     * The labels beside the task's name, and what keeps it from running or from reading some files
+     * here and now, each as {@see present()} describes it.
+     *
+     * @return array<string, mixed>
+     */
+    private function standing(TaskDefinition $definition): array
+    {
+        $connectionRefusal = $this->connectionPreflight?->missing($definition) ?? '';
+        $settingRefusal = $this->config === null ? '' : TaskNfoPreflight::refusal($definition, $this->config) ?? '';
         $required = $this->taskNeeds?->requiredMissing($definition) ?? [];
-        $payload['tool_refusal'] = implode('. ', array_map(static fn(MissingNeed $need): string => $need->cause, $required));
-        $payload['tool_fix'] = implode(' ', array_values(array_unique(array_map(static fn(MissingNeed $need): string => $need->step, $required))));
-        // The other needs are named beside a tool that keeps the task from launching, which they
-        // never repeat, so one visit to Media Tools mends every one of them.
-        $payload['needs_notice'] = self::needsNotice($this->taskNeeds?->missing($definition) ?? []);
-        $schema = $payload['options_schema'] ?? [];
-        $payload['options_schema'] = TaskOptionNames::marked(array_map($this->withConnectedChoices(...), array_values(array_filter(
+
+        return [
+            'labels'               => TaskLabels::of($definition, $this->connectionPreflight?->connectedServices($definition) ?? []),
+            'connection_refusal'   => $connectionRefusal,
+            'connection_fix'       => $connectionRefusal === '' ? '' : $this->connectionPreflight->fix($definition),
+            'setting_refusal'      => $settingRefusal,
+            'setting_refusal_link' => $settingRefusal === '' ? null : [
+                'page' => SettingsDestination::Scanning->label(),
+                'href' => AppLink::url(SettingsDestination::Scanning, NfoWriteGate::SETTING, NfoWriteGate::SECTION),
+            ],
+            'tool_refusal'         => implode('. ', array_map(static fn(MissingNeed $need): string => $need->cause, $required)),
+            'tool_fix'             => implode(' ', array_values(array_unique(array_map(static fn(MissingNeed $need): string => $need->step, $required)))),
+            // The other needs are named beside a tool that keeps the task from launching, which they
+            // never repeat, so one visit to Media Tools mends every one of them.
+            'needs_notice'         => self::needsNotice($this->taskNeeds?->missing($definition) ?? []),
+        ];
+    }
+
+    /**
+     * The fields the panel shows, which leaves out one declaring `'showInTaskPicker' => false`.
+     *
+     * @return list<mixed>
+     */
+    private static function shownFields(mixed $schema): array
+    {
+        return array_values(array_filter(
             is_array($schema) ? $schema : [],
             static fn(mixed $field): bool => !is_array($field) || ($field['showInTaskPicker'] ?? true) !== false,
-        ))));
-
-        return $payload;
+        ));
     }
 
     /**
@@ -164,20 +220,10 @@ final class TaskDefinitionPresenter
     {
         $payload = $definition->toArray();
         $payload['has_master_options'] = $definition->hasMasterOptions();
+        $payload['options_schema'] = $this->withTemplatePresetChoices($definition, $this->optionFields($definition));
 
         if (!$definition->hasMasterOptions()) {
-            // A task without the shared options that still accepts a dry run gets the Live and
-            // Dry Run switch, which reads the `mode` field, and none of the other shared options.
-            $mode = array_values(array_filter(
-                $definition->getMasterOptionsSchema(),
-                static fn(array $field): bool => ($field['section'] ?? '') === MasterOptions::MODE_SECTION,
-            ));
-            $own = $payload['options_schema'] ?? [];
-            $payload['options_schema'] = $this->withTemplatePresetChoices(
-                $definition,
-                $mode === [] ? $own : array_merge(is_array($own) ? array_values($own) : [], $mode),
-            );
-            if ($mode !== []) {
+            if (self::modeFields($definition) !== []) {
                 $defaults = is_array($payload['default_options'] ?? null) ? $payload['default_options'] : [];
                 $payload['default_options'] = $defaults + ['dry_run' => $this->runOptions->isDryRun()];
             }
@@ -185,18 +231,6 @@ final class TaskDefinitionPresenter
             return $payload;
         }
 
-        $hidden = $definition->getHiddenMasterOptions();
-
-        // Master fields are appended, so a task's own options render first and the
-        // shared section sits below them. The picker splits on `group` and places the
-        // master fields by `section`, titled from this ordered map.
-        $payload['options_schema'] = $this->withTemplatePresetChoices(
-            $definition,
-            array_merge(
-                $this->taskOwnedFields($definition, $hidden),
-                $definition->getMasterOptionsSchema(),
-            ),
-        );
         $payload['master_sections'] = MasterOptions::SECTIONS;
 
         // The effective values, resolving the baseline, then the settings, then the
@@ -204,11 +238,49 @@ final class TaskDefinitionPresenter
         // declared defaults win where it states one, which is why this merges under them
         // rather than over.
         $payload['default_options'] = array_merge(
-            MasterOptions::resolveDefaults($definition->getDefaultOptions(), $this->runOptions, $hidden),
+            MasterOptions::resolveDefaults($definition->getDefaultOptions(), $this->runOptions, $definition->getHiddenMasterOptions()),
             $definition->getDefaultOptions(),
         );
 
         return $payload;
+    }
+
+    /**
+     * Every field a launch of the task accepts, as the task and the shared section declare them,
+     * before a preset fills a choice.
+     *
+     * Master fields are appended, so a task's own options render first and the shared section sits
+     * below them. The picker splits on `group` and places the master fields by `section`, titled
+     * from `master_sections`. A task without the shared options that still accepts a dry run gets the
+     * Live and Dry Run switch, which reads the `mode` field, and none of the other shared options.
+     *
+     * @return array<mixed>
+     */
+    private function optionFields(TaskDefinition $definition): array
+    {
+        if ($definition->hasMasterOptions()) {
+            return array_merge(
+                $this->taskOwnedFields($definition, $definition->getHiddenMasterOptions()),
+                $definition->getMasterOptionsSchema(),
+            );
+        }
+        $own = $definition->getOptionsSchema();
+        $mode = self::modeFields($definition);
+
+        return $mode === [] ? $own : array_merge(array_values($own), $mode);
+    }
+
+    /**
+     * The fields of the Live and Dry Run switch, or none for a task that accepts no dry run.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function modeFields(TaskDefinition $definition): array
+    {
+        return array_values(array_filter(
+            $definition->getMasterOptionsSchema(),
+            static fn(array $field): bool => ($field['section'] ?? '') === MasterOptions::MODE_SECTION,
+        ));
     }
 
     /**

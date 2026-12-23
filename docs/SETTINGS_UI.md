@@ -133,7 +133,7 @@ the Show Advanced rule. A piece shared across the app is a component of
 | `.settings-page` | The page wrapper. A grid of the header across both columns, the sections column, and the rail. |
 | `.settings-page--wide` | A page whose content is a table, a master and detail, or read-only facts. It renders no rail, so the sections column spans the grid. |
 | `.settings-action-bar` | The sticky page header: the title on the left, the page actions on the right, and the description across the bar under both. `expectStickyActionBar` in the visual suite holds it. |
-| `.settings-header-text`, `.settings-action-bar-title`, `.settings-header-sub` | The title and the description. The wrapper has no box, so both are items of the header's grid. The `<h1>` holds one line, and the `<p>` takes the header's whole width and reserves two lines whether it fills them or not, which holds every header to one height. |
+| `.settings-header-text`, `.settings-action-bar-title`, `.settings-header-sub` | The title and the description. The wrapper has no box, so both are items of the header's grid. The `<h1>` holds one line, and the `<p>` takes the header's whole width and reserves two lines whether it fills them or not, which holds every header to one height. The header keeps `--space-6`, 12px, under those lines, so a description of two lines stands clear of the first section. |
 | `.settings-action-bar-actions` | Reset Defaults as `.btn.btn--ghost`, then Save as `.btn.btn--primary`. At most one primary button, and it is the last button. The page's help is the top bar's question mark. |
 | `.settings-page-main` | The sections column. |
 | `.settings-section` | One section, with an `id` the rail points at. |
