@@ -157,5 +157,6 @@ final class Mp4StreamCopyTest extends TestCase
 
         self::assertContains('mp4', $copy->prepare($command, 'a.mov', 'mov')->getValue()->argv());
         self::assertSame($command->argv(), $copy->prepareSplit($command, 'a.mov', 'mov')->getValue()->argv());
+        self::assertSame($command->argv(), $copy->prepare($command, 'a.mov', 'mov', part: true)->getValue()->argv(), 'The second copy of a part is of a part too.');
     }
 }

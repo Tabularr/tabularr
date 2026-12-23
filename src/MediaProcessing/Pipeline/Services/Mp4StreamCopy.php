@@ -29,9 +29,10 @@ class Mp4StreamCopy
      * The command ready to run. Its output path must be its final argument.
      *
      * @param array<int, string> $newTitles titles that replace the source's own, by MediaInfo's stream order
+     * @param bool $part whether the source is one part of a split, whose video can carry the timecode of the whole file
      * @return Result<CommandLine>
      */
-    public function prepare(CommandLine $command, string $sourcePath, string $outputContainer, array $newTitles = []): Result
+    public function prepare(CommandLine $command, string $sourcePath, string $outputContainer, array $newTitles = [], bool $part = false): Result
     {
         $prepared = $this->chapters->prepare($command, $sourcePath, $outputContainer);
 
@@ -43,7 +44,7 @@ class Mp4StreamCopy
             $prepared = $this->languages->prepare($prepared->getValue(), $sourcePath, $outputContainer);
         }
 
-        return $prepared->isFailure() ? $prepared : $this->keepDolbyVision($prepared->getValue(), $sourcePath, $outputContainer);
+        return $prepared->isFailure() ? $prepared : $this->dolbyVision->prepare($prepared->getValue(), $sourcePath, $outputContainer, $part);
     }
 
     /**

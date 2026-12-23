@@ -251,7 +251,7 @@ class SplitPartWriter
                 ->withWhen($extension === 'm4v', '-f', 'mp4')
                 ->withAll($times->getValue())
                 ->with($outputPath);
-            $prepared = $this->streamCopy->prepare($command, $partPath, $extension)->log($this->resultHandler, __METHOD__);
+            $prepared = $this->streamCopy->prepare($command, $partPath, $extension, part: true)->log($this->resultHandler, __METHOD__);
             if ($prepared->isFailure()) {
                 return $prepared;
             }
