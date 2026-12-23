@@ -96,12 +96,31 @@ final class MatroskaTrackPropertiesTest extends TestCase
     public function testACopyThatCannotBeEditedIsKeptAndLogged(): void
     {
         $copy = $this->file('copy.mkv', [[]]);
-        $this->properties(Result::dependencyFailure('mkvpropedit was not found'))->restore($this->file('source.mkv', [[self::REGION => 'en-GB']]), $copy);
+        $result = $this->properties(Result::dependencyFailure('mkvpropedit was not found'))->restore($this->file('source.mkv', [[self::REGION => 'en-GB']]), $copy);
 
+        self::assertTrue($result->isSuccess());
         self::assertFileExists($copy);
         self::assertCount(1, $this->logger->messagesAt(LogLevel::Warning));
         self::assertStringContainsString("the regions of its tracks' languages", $this->logger->messagesAt(LogLevel::Warning)[0]);
         self::assertStringContainsString('mkvpropedit was not found', $this->logger->messagesAt(LogLevel::Warning)[0]);
+    }
+
+    /**
+     * mkvpropedit takes the old list of tracks out before it writes the new one, so on a full disk it
+     * left a copy with no track, which must not be kept in place of the original.
+     */
+    public function testACopyAFailedEditLeftWithoutItsTracksIsAFailure(): void
+    {
+        $source = $this->file('source.mkv', [[self::REGION => 'en-GB'], []]);
+        foreach (['no list of tracks' => null, 'a track fewer' => [[]]] as $left) {
+            $copy = $this->file('copy.mkv', [[], []]);
+            $result = $this->properties(Result::commandFailure("Updating the 'Tracks' element failed"), function () use ($copy, $left): void {
+                $left === null ? file_put_contents($copy, Mkv::file(Mkv::element(Mkv::INFO, ''), Mkv::cluster(0, 'sound'))) : $this->file('copy.mkv', $left);
+            })->restore($source, $copy);
+
+            self::assertTrue($result->isFailure());
+            self::assertSame('mkvpropedit left a copy without its tracks', $result->getMessage());
+        }
     }
 
     /** The tracks are compared by their places, so a copy with another number of them is not edited. */
@@ -114,11 +133,12 @@ final class MatroskaTrackPropertiesTest extends TestCase
     }
 
     /** @param Result<null>|null $answer */
-    private function properties(?Result $answer = null): MatroskaTrackProperties
+    private function properties(?Result $answer = null, ?\Closure $leaves = null): MatroskaTrackProperties
     {
         $runner = self::createStub(CommandRunner::class);
-        $runner->method('run')->willReturnCallback(function (CommandLine $command) use ($answer): Result {
+        $runner->method('run')->willReturnCallback(function (CommandLine $command) use ($answer, $leaves): Result {
             $this->ran[] = $command->argv();
+            ($leaves ?? static fn(): null => null)();
 
             return $answer ?? Result::success();
         });

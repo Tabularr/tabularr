@@ -75,6 +75,9 @@ final class PartJoinerTest extends TestCase
     /** Where the video of the joined file starts, in seconds. */
     private float $videoStart = 0.0;
 
+    /** Whether the edit that gives the trimmed file its tracks' properties breaks it. */
+    private bool $tracksBreak = false;
+
     /** @var list<float>|null The times of the pictures of a trimmed file, or null when FFprobe cannot read them. */
     private ?array $trimmedPictures = [4.92, 4.96, 5.021, 5.061];
 
@@ -372,8 +375,10 @@ final class PartJoinerTest extends TestCase
         });
 
         $properties = self::createStub(\App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties::class);
-        $properties->method('restore')->willReturnCallback(function (string $source, string $copy): void {
+        $properties->method('restore')->willReturnCallback(function (string $source, string $copy): Result {
             $this->restored[] = [basename($source), (string) file_get_contents($copy)];
+
+            return $this->tracksBreak ? Result::fileSystemFailure('mkvpropedit left a copy without its tracks') : Result::success();
         });
 
         return new PartJoiner(
@@ -603,6 +608,27 @@ final class PartJoinerTest extends TestCase
         $first = array_values(array_filter($this->windows, static fn(array $window): bool => $window[0] < 184.0));
         self::assertNotEmpty($first);
         self::assertSame([], array_filter($first, static fn(array $window): bool => $window[1] >= 200.0));
+    }
+
+    /** An exactly trimmed file whose tracks an edit broke is thrown away, and the stretches are cut on keyframes. */
+    public function testATrimmedFileWhoseTracksAnEditBrokeIsCutOnKeyframes(): void
+    {
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('plan')->willReturn(Result::successWithObject(new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [
+            new \App\MediaProcessing\Splitting\ExactCutPoint(5.0, 5.0, 0, 5.0, 0, 4.0, frameBefore: 4.96),
+        ])));
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+        $this->tracksBreak = true;
+        $this->keyframes = [8.0];
+        $this->lengths['output'] = 10.05;
+
+        $result = $this->joiner(\Tests\Support\ExactCutterFactory::writesParts($cutter))->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[0, 5000]], true);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([[8.0, 18.05]], $result->getValue()->kept);
+        self::assertStringContainsString('could not re-encode the video', $result->getValue()->trimNote);
+        self::assertCount(1, self::namesIn($this->folder . '/.tmp'), 'only the file cut on keyframes is left');
     }
 
     /** A file Exact Cuts does not cut is cut on keyframes as without it, and the join says why. */

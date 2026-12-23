@@ -37,8 +37,10 @@ use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
  * re-encoded frames at the end of the part that need a frame past its end. The pieces are then joined
  * to the part's other tracks, which are copied from the source between the two cuts.
  *
- * Every piece is written {@see OFFSET} seconds later than the source has it, so no time in a
- * transport stream is below zero, and each re-encoded piece takes its times from the copied piece
+ * Every piece counts its times from {@see OFFSET} seconds before the start of the video, whatever
+ * times the source has, because the clock of a transport stream has no time below zero and starts
+ * again at zero after 26.5 hours, and a recording from a television tuner can start anywhere on it.
+ * Each re-encoded piece takes its times from the copied piece
  * beside it, so the frames run on without a gap or an overlap. Measured on H.264 and H.265 in MKV
  * and MP4 with FFmpeg 7.1.6 (the private verify/exact-cuts-measured-then-built-2026-12-22): each
  * part starts on the frame at its cut and ends on the frame before the next, decodes with no error,
@@ -46,7 +48,7 @@ use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
  */
 class ExactCutter
 {
-    /** How much later than in the source each piece is written, in seconds. */
+    /** The time the first picture of the video has in a piece, in seconds. */
     public const float OFFSET = 10.0;
 
     /** How far on each side of a cut its packets are read, in seconds. */
@@ -61,6 +63,26 @@ class ExactCutter
 
     /** How far FFmpeg's time of a frame may be from FFprobe's, in seconds, which is less than half a frame at 120 frames a second. */
     private const float SAME_TIME = 0.004;
+
+    /**
+     * How far before a frame's time FFmpeg is told to tell it from the frame before it, in seconds. A
+     * frame's time is known to the thousandth, so the frame can stand half a thousandth before it, and
+     * at 240 frames a second the frame before it stands four thousandths earlier. With a margin of
+     * half a thousandth, one keyframe in a hundred of an MP4 of 23.976 frames a second was taken for
+     * the frame before it and left out of the copy, so its pictures broke up to the next keyframe.
+     */
+    private const float BEFORE_FRAME = 0.002;
+
+    /**
+     * The options that leave out what the source's other tracks have before the cut, and nothing of the
+     * video. The pieces hold only the part's own frames, and the first of them can stand half a
+     * thousandth of a second before the cut, because a cut is known to the thousandth. FFmpeg then
+     * left that frame out, and with it every frame up to the next keyframe.
+     */
+    private const array FROM_THE_CUT_ON = ['-copypriorss', '0', '-copypriorss:v:0', '1'];
+
+    /** How far past its re-encoded frames the start of a part is read, in seconds. */
+    private const float READ_PAST_HEAD = 1.0;
 
     /** The bitstream filter that takes every packet out of a track and leaves the track. */
     private const string NO_BLOCKS = 'noise=drop=1';
@@ -190,6 +212,7 @@ class ExactCutter
      * is such a file for that copy to read: its video is stored apart from its sound, and FFmpeg reads
      * an MP4 by its index, in the order of time. Every other part is written as Matroska, with its
      * tracks stored in the order of time, because FFmpeg reads that and the other containers as stored.
+     * The start of `$output` is read once it is written, as {@see startsAsPlanned()} says.
      *
      * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
      * @param (callable(CommandLine): Result<CommandLine>)|null $prepare
@@ -201,12 +224,12 @@ class ExactCutter
         if ($video->isFailure()) {
             return $video;
         }
-        ['list' => $list, 'pieces' => $pieces] = $video->getValue();
+        ['list' => $list, 'pieces' => $pieces, 'early' => $early] = $video->getValue();
         $isMp4 = in_array(strtolower(FileExtension::of($output)), VideoContainers::MP4_FAMILY, true);
         $tracks = $isMp4 ? $output : TempDirectoryNames::besideWaiting($output, '-tracks.mkv');
         $command = $isMp4
-            ? $this->partCommand($source, $plan, $from, $to, $streams, $list, $output)
-            : $this->tracksCommand($source, $plan, $from, $to, $streams, $tracks);
+            ? $this->partCommand($source, $plan, $from, $to, $streams, $list, $output, $early)
+            : $this->tracksCommand($source, $plan, $from, $to, $streams, $tracks, $early);
         $prepared = $prepare === null ? Result::successWithObject($command) : $prepare($command);
         if ($prepared->isFailure()) {
             return $prepared;
@@ -218,7 +241,7 @@ class ExactCutter
         if ($copied->isFailure() || $isMp4) {
             $files->discard($list, ...$pieces);
 
-            return $copied;
+            return $copied->isFailure() ? $copied : $this->startsAsPlanned($output, $plan, $from);
         }
         $number = $this->merge->videoTrackNumber($tracks)->log($this->resultHandler, __METHOD__);
         if ($number->isFailure()) {
@@ -226,7 +249,7 @@ class ExactCutter
         }
         $picture = TempDirectoryNames::besideWaiting($output, '-video.mkv');
         $files->record($picture);
-        $joined = $this->run($this->videoCommand($plan, $from, $streams, $list, $number->getValue(), $picture), 'Could not join the pieces of the video');
+        $joined = $this->run($this->videoCommand($plan, $from, $streams, $list, $number->getValue(), $picture, $early), 'Could not join the pieces of the video');
         $files->discard($list, ...$pieces);
         if ($joined->isFailure()) {
             return $joined;
@@ -234,17 +257,54 @@ class ExactCutter
         $merged = $this->merge->merge($tracks, $picture, $number->getValue(), $output)->log($this->resultHandler, __METHOD__);
         $files->discard($tracks, $picture);
 
-        return $merged;
+        return $merged->isFailure() ? $merged : $this->startsAsPlanned($output, $plan, $from);
+    }
+
+    /**
+     * Fails when the part at `$path` does not start with the frames re-encoded from its cut to the next
+     * keyframe and then that keyframe. FFmpeg ends with no error when it leaves a packet out, and the
+     * part then lacks the seconds after the cut, so its first packets are read before it is kept.
+     *
+     * @return Result<null>
+     */
+    private function startsAsPlanned(string $path, ExactCutPlan $plan, ?int $from): Result
+    {
+        $start = $from === null ? $plan->opening : $plan->points[$from];
+        if ($start === null) {
+            return Result::success('', LogLevel::Debug);
+        }
+        $head = $start->headSeconds();
+        $read = $this->ffprobe->videoPackets($path, null, $head + self::READ_PAST_HEAD)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Result::commandFailure('Could not read the start of a part')->withCause($read);
+        }
+        $packets = $read->getValue()['packets'];
+        $frames = count(array_filter($packets, static fn(array $packet): bool => $packet[0] < $head - self::BEFORE_FRAME));
+        $keyframes = array_map(static fn(array $packet): float => $packet[0], array_filter($packets, static fn(array $packet): bool => $packet[1]));
+        $startsOn = array_any($keyframes, static fn(float $time): bool => abs($time) <= self::SAME_TIME);
+        $goesOnFrom = $start->toTheEnd || array_any($keyframes, static fn(float $time): bool => abs($time - $head) <= self::SAME_TIME);
+        if ($frames === $start->headFrames && $startsOn && $goesOnFrom) {
+            return Result::success('', LogLevel::Debug);
+        }
+
+        return Result::commandFailure(sprintf(
+            'The part that starts at %.3F seconds holds %s before its next keyframe in place of %s',
+            $start->frame,
+            $goesOnFrom ? CountFormatter::withNoun($frames, 'frame', 'frames') : 'no such keyframe and ' . CountFormatter::withNoun($frames, 'frame', 'frames'),
+            CountFormatter::format($start->headFrames),
+        ));
     }
 
     /**
      * Writes the video of the part between cut `$from` and cut `$to` of the plan, where null is the
      * start or the end of the file, as pieces named beside the waiting name `$beside`, and the list of
      * the pieces in order, which FFmpeg's `concatf` protocol reads. Each name written is given to `$written`
-     * before FFmpeg writes it, so a stopped run cleans it up.
+     * before FFmpeg writes it, so a stopped run cleans it up. `early` is how far before its cut the first
+     * frame stands in the pieces, in seconds and below zero, or 0, because a cut is known to the
+     * thousandth and a frame of a rate such as 23.976 stands between two of them.
      *
      * @param callable(string): void $written
-     * @return Result<array{list: string, pieces: list<string>}>
+     * @return Result<array{list: string, pieces: list<string>, early: float}>
      */
     public function writeVideo(string $source, ExactCutPlan $plan, ?int $from, ?int $to, string $beside, callable $written): Result
     {
@@ -253,7 +313,7 @@ class ExactCutter
         $copyFrom = $start?->nextKeyframe;
         $copyTo = $end?->tailFrom;
         $toTheEnd = $start !== null && $start->toTheEnd;
-        if (!$toTheEnd && $copyFrom !== null && $copyTo !== null && $copyFrom >= $copyTo - ExactCutPoint::SAME_FRAME) {
+        if ($copyFrom !== null && $copyTo !== null && $copyFrom >= $copyTo - ExactCutPoint::SAME_FRAME) {
             return Result::logicFailure('The part is shorter than the stretch between its keyframes, so no frame of it is copied');
         }
         $pieces = [];
@@ -271,7 +331,7 @@ class ExactCutter
             // FFmpeg's copy can read a file's times a little apart from ffprobe's, so each re-encoded
             // piece takes its times from the copied piece beside it. The copy of the first part starts
             // on the file's first packet, whose time is the file's own.
-            $expected = ($copyFrom === null ? $this->firstPacketTime($source) ?? $plan->start : $copyFrom + $plan->start) + self::OFFSET;
+            $expected = ($copyFrom ?? ($this->firstPacketTime($source) ?? $plan->start) - $plan->start) + self::OFFSET;
             $shown = $this->firstPacketTime($copy);
             $shift = $shown === null ? 0.0 : $shown - $expected;
         }
@@ -303,7 +363,7 @@ class ExactCutter
             return Result::fileSystemFailure('Could not write the list of the video pieces: ' . LogText::path($list))->withCause($saved);
         }
 
-        return Result::successWithArray(['list' => $list, 'pieces' => $pieces]);
+        return Result::successWithArray(['list' => $list, 'pieces' => $pieces, 'early' => min(0.0, $shift)]);
     }
 
     /**
@@ -312,16 +372,17 @@ class ExactCutter
      * source has it. The output stays the last argument, so the caller can add what a part needs besides.
      *
      * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
+     * @param float $early How far before the cut the part starts, as {@see writeVideo()} gives it.
      */
-    public function partCommand(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $streams, string $list, string $output): CommandLine
+    public function partCommand(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $streams, string $list, string $output, float $early = 0.0): CommandLine
     {
         $videoIndex = Cast::toInt($plan->stream['index'] ?? 0);
-        $command = $this->withSource($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts'), $source, $plan, $from);
-        $command = $this->withPieces($command, $plan, $from, $list);
+        $command = $this->withSource($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts'), $source, $plan, $from, $early);
+        $command = $this->withPieces($command, $plan, $from, $list, $early);
         foreach (self::indexes($streams) as $index) {
             $command = $command->with('-map', $index === $videoIndex ? '1:v:0' : '0:' . $index);
         }
-        $command = $command->withAll(self::videoTags($streams, $videoIndex, 'v:0'))->with('-map_chapters', '-1', '-c', 'copy', '-copypriorss', '0');
+        $command = $command->withAll(self::videoTags($streams, $videoIndex, 'v:0'))->with('-map_chapters', '-1', '-c', 'copy')->withAll(self::FROM_THE_CUT_ON);
         if (Cast::toString($plan->stream['codec_tag_string'] ?? '') === 'hvc1') {
             $command = $command->with('-tag:v', 'hvc1');
         }
@@ -330,7 +391,7 @@ class ExactCutter
             $command = $command->with('-bsf:v', self::DOLBY_VISION_RECORD, '-strict', 'unofficial');
         }
 
-        return $command->withAll(self::length($plan, $from, $to, $streams))->with('-avoid_negative_ts', 'make_zero', $output);
+        return $command->withAll(self::length($plan, $from, $to, $streams, $early))->with('-avoid_negative_ts', 'make_zero', $output);
     }
 
     /**
@@ -340,16 +401,16 @@ class ExactCutter
      *
      * @param list<array<string, mixed>> $streams
      */
-    private function tracksCommand(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $streams, string $output): CommandLine
+    private function tracksCommand(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $streams, string $output, float $early): CommandLine
     {
-        $command = $this->withSource($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts'), $source, $plan, $from);
+        $command = $this->withSource($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts'), $source, $plan, $from, $early);
         foreach (self::indexes($streams) as $index) {
             $command = $command->with('-map', '0:' . $index);
         }
 
         return $command
             ->with('-map_chapters', '-1', '-c', 'copy', '-copypriorss', '0', '-bsf:v:0', self::NO_BLOCKS)
-            ->withAll(self::length($plan, $from, $to, $streams))
+            ->withAll(self::length($plan, $from, $to, $streams, $early))
             ->withAll(MatroskaVideoMerge::CLUSTERS)
             ->with('-avoid_negative_ts', 'disabled', $output);
     }
@@ -361,10 +422,10 @@ class ExactCutter
      *
      * @param list<array<string, mixed>> $streams
      */
-    private function videoCommand(ExactCutPlan $plan, ?int $from, array $streams, string $list, int $number, string $output): CommandLine
+    private function videoCommand(ExactCutPlan $plan, ?int $from, array $streams, string $list, int $number, string $output, float $early): CommandLine
     {
         $videoIndex = Cast::toInt($plan->stream['index'] ?? 0);
-        $command = $this->withPieces($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts'), $plan, $from, $list);
+        $command = $this->withPieces($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts'), $plan, $from, $list, $early);
         for ($track = 1; $track <= $number; $track++) {
             $command = $command->with('-map', '0:v:0');
         }
@@ -395,23 +456,39 @@ class ExactCutter
      * The other tracks are read from the frame at the cut, in the file's own times, which a seek by
      * timestamp takes as they are, so a file that starts before or after zero is read from the same
      * place. Every track, the pieces of the video included, is moved back by as much, so all of them
-     * start at zero together, and a packet of the other tracks before the cut is left out.
+     * start at zero together, and a packet of the other tracks before the cut is left out. The first
+     * part is read from the file's first packet, and a file that starts below zero, as a transport
+     * stream does whose clock starts again within its first minute, is moved to start at zero, because
+     * Matroska holds no time below it.
      */
-    private function withSource(CommandLine $command, string $source, ExactCutPlan $plan, ?int $from): CommandLine
+    private function withSource(CommandLine $command, string $source, ExactCutPlan $plan, ?int $from, float $early): CommandLine
     {
-        $begin = $from === null ? null : $plan->points[$from]->frame + $plan->start;
+        $begin = self::beginning($plan, $from, $early);
 
         return $command
-            ->withWhen($begin !== null, '-seek_timestamp', '1', '-itsoffset', self::seconds(-($begin ?? 0.0)), '-ss', self::seconds($begin ?? 0.0))
+            ->withWhen($from !== null, '-seek_timestamp', '1')
+            ->withWhen($from !== null || $begin !== 0.0, '-itsoffset', self::seconds(-$begin))
+            ->withWhen($from !== null, '-ss', self::seconds($begin))
             ->with('-i', $source);
     }
 
-    /** The pieces in `$list` as an input at the times the part has. */
-    private function withPieces(CommandLine $command, ExactCutPlan $plan, ?int $from, string $list): CommandLine
+    /**
+     * The time in the source's own times that is zero in the part from cut `$from`. The first part keeps
+     * the source's times, which the chapters and the subtitles of a trimmed join count in, but for a
+     * file that starts below zero, whose first part starts at zero. Every other part starts on its first
+     * frame, `$early` from the time of its cut, because Matroska gives a frame below zero no time.
+     */
+    private static function beginning(ExactCutPlan $plan, ?int $from, float $early): float
     {
-        $begin = $from === null ? 0.0 : $plan->points[$from]->frame + $plan->start;
+        return $from === null ? min(0.0, $plan->formatStart) : $plan->points[$from]->frame + $plan->start + $early;
+    }
 
-        return $command->with('-itsoffset', self::seconds(-($begin + self::OFFSET)), '-i', 'concatf:' . WindowsLongPath::forToolArgument($list));
+    /** The pieces in `$list` as an input at the times the part has. */
+    private function withPieces(CommandLine $command, ExactCutPlan $plan, ?int $from, string $list, float $early): CommandLine
+    {
+        $intoTheVideo = self::beginning($plan, $from, $early) - $plan->start;
+
+        return $command->with('-itsoffset', self::seconds(-($intoTheVideo + self::OFFSET)), '-i', 'concatf:' . WindowsLongPath::forToolArgument($list));
     }
 
     /**
@@ -428,12 +505,12 @@ class ExactCutter
      * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
      * @return list<string>
      */
-    private static function length(ExactCutPlan $plan, ?int $from, ?int $to, array $streams): array
+    private static function length(ExactCutPlan $plan, ?int $from, ?int $to, array $streams, float $early): array
     {
         if ($to === null) {
             return [];
         }
-        $end = self::seconds($from === null ? $plan->points[$to]->frame + $plan->start : $plan->points[$to]->frame - $plan->points[$from]->frame);
+        $end = self::seconds($plan->points[$to]->frame + $plan->start - self::beginning($plan, $from, $early));
         $hasLines = array_any($streams, static fn(array $stream): bool => ($stream['codec_type'] ?? null) === 'subtitle');
 
         return [...($hasLines ? ['-bsf:s', sprintf("setts=duration='min(DURATION\,max(0\,%s/TB-PTS))'", $end)] : []), '-t', $end];
@@ -554,12 +631,12 @@ class ExactCutter
     {
         $drop = [];
         if ($from !== null) {
-            $drop[] = sprintf('lt(pts*tb\,%.6F)', $from + $plan->start - ExactCutPoint::SAME_FRAME);
+            $drop[] = sprintf('lt(pts*tb\,%.6F)', $from + $plan->start - self::BEFORE_FRAME);
         }
         if ($to !== null) {
-            $drop[] = sprintf('gte(pts*tb\,%.6F)', $to + $plan->start - ExactCutPoint::SAME_FRAME);
+            $drop[] = sprintf('gte(pts*tb\,%.6F)', $to + $plan->start - self::BEFORE_FRAME);
         }
-        $filters = [...($drop === [] ? [] : ["noise=drop='" . implode('+', $drop) . "'"]), sprintf('setts=pts=PTS+%1$d/TB:dts=DTS+%1$d/TB', (int) self::OFFSET)];
+        $filters = [...($drop === [] ? [] : ["noise=drop='" . implode('+', $drop) . "'"]), sprintf('setts=pts=PTS%1$+.6F/TB:dts=DTS%1$+.6F/TB', self::OFFSET - $plan->start)];
 
         return $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-y', '-copyts', '-i', $source, '-map', '0:v:0', '-c', 'copy', '-bsf:v', implode(',', $filters))
@@ -625,8 +702,7 @@ class ExactCutter
     private function encodeCommand(string $source, ExactCutPlan $plan, float $from, int $frames, float $keyframeBefore, float $shift, string $output): CommandLine
     {
         $raw = $from + $plan->start;
-        $half = 0.0005;
-        $anchor = $raw + self::OFFSET + $shift;
+        $anchor = $from + self::OFFSET + $shift;
         // Frames decoded from the start of the file are read from its first packet with no seek, because
         // a seek to the start of an MP4 passes over the keyframe its edit list hides.
         $before = $keyframeBefore + $plan->start - $plan->formatStart - self::SEEK_BEFORE_KEYFRAME;
@@ -640,7 +716,7 @@ class ExactCutter
             // timestamp still dropped the frames to 0.08 seconds past the time, two frames, as a lab
             // guest measured.
             ->with('-y', '-copyts')->withAll($seek)->with('-i', $source, '-map', '0:v:0')
-            ->with('-vf', sprintf("select='gte(t\\,%.6F)',%s", $raw - $half, $told), '-fps_mode', 'passthrough', '-frames:v', (string) $frames)
+            ->with('-vf', sprintf("select='gte(t\\,%.6F)',%s", $raw - self::BEFORE_FRAME, $told), '-fps_mode', 'passthrough', '-frames:v', (string) $frames)
             ->withAll(ExactCutEncoder::arguments($plan->stream, $plan->sideData, $frames))
             // A fine time base keeps the first frame's time to the microsecond, where the frame rate's would round it.
             ->with('-enc_time_base:v', '1/90000', '-bsf:v', sprintf('setts=pts=PTS-STARTPTS+%1$.6F/TB:dts=DTS-STARTPTS+%1$.6F/TB', $anchor))

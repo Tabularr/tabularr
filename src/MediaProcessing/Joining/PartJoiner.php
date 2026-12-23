@@ -547,7 +547,12 @@ class PartJoiner
 
             return Result::commandFailure('mkvmerge could not join the stretches cut at their marks')->withCause($joinedStretches);
         }
-        $this->trackProperties->restore($joined->tempPath, $temp);
+        $restored = $this->trackProperties->restore($joined->tempPath, $temp);
+        if ($restored->isFailure()) {
+            $this->discard($temp);
+
+            return $restored;
+        }
 
         return Result::successWithArray(['temp' => $temp, 'landed' => $landed]);
     }

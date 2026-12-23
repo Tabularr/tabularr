@@ -305,7 +305,8 @@ class FfprobeClient
     /**
      * The start time of the first video stream in $path, in its own timestamps, the start time of
      * the whole file, and the length of one of the stream's frames from its frame rate, or 0 when
-     * the rate is not known. A stream or a file with no start time starts at 0.
+     * the rate is not known. A stream with no start time starts with the file, a file with none starts
+     * with its video, and where neither has one both start at 0.
      *
      * A cut counts from the start of the video. FFmpeg's filters, a player, and a subtitle file count
      * from the start of the whole file, which a sound that starts first makes earlier, and
@@ -337,9 +338,11 @@ class FfprobeClient
         if (preg_match('~^(\d+)/(\d+)$~', $rate, $parts) === 1 && (int) $parts[1] > 0) {
             $frame = round((int) $parts[2] / (int) $parts[1], 6);
         }
-        $start = is_numeric($stream['start_time'] ?? null) ? (float) $stream['start_time'] : 0.0;
         $format = is_array($decoded['format'] ?? null) ? $decoded['format'] : [];
-        $fileStart = is_numeric($format['start_time'] ?? null) ? (float) $format['start_time'] : $start;
+        $ofVideo = is_numeric($stream['start_time'] ?? null) ? (float) $stream['start_time'] : null;
+        $ofFile = is_numeric($format['start_time'] ?? null) ? (float) $format['start_time'] : null;
+        $start = $ofVideo ?? $ofFile ?? 0.0;
+        $fileStart = $ofFile ?? $start;
 
         return Result::successWithArray(['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame], 'videoTiming', LogLevel::Debug);
     }

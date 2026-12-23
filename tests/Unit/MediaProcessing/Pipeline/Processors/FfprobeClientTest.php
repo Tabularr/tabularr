@@ -443,6 +443,24 @@ final class FfprobeClientTest extends TestCase
     }
 
     /**
+     * A video FFprobe gives no start time starts with its file, because a recording whose sound starts
+     * three hours in holds its video there too, and a cut counted from zero is in none of it.
+     */
+    public function testAVideoWithNoStartTimeStartsWithItsFile(): void
+    {
+        $cases = [
+            ['{"streams":[{"r_frame_rate":"25/1"}],"format":{"start_time":"10800.021000"}}', 10800.021, 10800.021],
+            ['{"streams":[{"r_frame_rate":"25/1","start_time":"0.500000"}],"format":{}}', 0.5, 0.5],
+            ['{"streams":[{"r_frame_rate":"25/1"}],"format":{}}', 0.0, 0.0],
+            ['{"streams":[{"r_frame_rate":"25/1","start_time":"0.000000"}],"format":{"start_time":"-0.021000"}}', 0.0, -0.021],
+        ];
+        $this->runAnswers(array_column($cases, 0));
+        foreach ($cases as [, $start, $fileStart]) {
+            self::assertSame(['start' => $start, 'fileStart' => $fileStart, 'frame' => 0.04], $this->client->videoTiming(self::PATH)->getValue());
+        }
+    }
+
+    /**
      * A file whose timestamps start far from zero, as a recording from a television tuner's
      * transport stream does, has its window read where its own timestamps put it. Reading the
      * window as if they started at zero found no keyframe at all.

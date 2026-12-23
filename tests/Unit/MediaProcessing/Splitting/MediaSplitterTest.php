@@ -44,6 +44,9 @@ final class MediaSplitterTest extends TestCase
     private string $dir;
     private string $tmp;
 
+    /** The text of the part whose tracks a failed edit takes, or null. */
+    private ?string $broken = null;
+
     /** @var list<array{string, string}> The source and the text of each part given its tracks' properties. */
     private array $restored = [];
 
@@ -332,8 +335,10 @@ final class MediaSplitterTest extends TestCase
     private function properties(): \App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties
     {
         $properties = self::createStub(\App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties::class);
-        $properties->method('restore')->willReturnCallback(function (string $source, string $copy): void {
+        $properties->method('restore')->willReturnCallback(function (string $source, string $copy): Result {
             $this->restored[] = [basename($source), (string) file_get_contents($copy)];
+
+            return $this->broken === file_get_contents($copy) ? Result::fileSystemFailure('mkvpropedit left a copy without its tracks') : Result::success();
         });
 
         return $properties;
@@ -449,6 +454,52 @@ final class MediaSplitterTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([], array_values(array_filter(scandir($this->tmp) ?: [], static fn(string $name): bool => str_ends_with($name, '-copy'))));
+    }
+
+    /** A part an edit of its tracks broke is not kept: an exact split goes on to the keyframe cut, and that one splits nothing. */
+    public function testAPartWhoseTracksAnEditBrokeIsNotKept(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0, 1348.0)]);
+        $cutter = \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class));
+        $this->broken = 'part 0';
+        $exactly = $this->splitter($this->ffmpegWriting(2), exact: $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
+
+        self::assertTrue($exactly->isSuccess(), $exactly->getMessage());
+        self::assertSame(['segment 0', 'segment 1'], array_map(static fn(SplitSegment $segment): string|false => file_get_contents($segment->tempPath), $exactly->getValue()));
+        self::assertCount(2, $this->tmpFiles());
+
+        $this->splitter($this->ffmpegWriting(2))->discard($exactly->getValue());
+        $this->broken = 'segment 1';
+        $onKeyframes = $this->splitter($this->ffmpegWriting(2))->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($onKeyframes->isFailure());
+        self::assertSame([], $this->tmpFiles());
+        self::assertSame('original', file_get_contents($source));
+    }
+
+    /**
+     * A part an exact cut left half written stands under the name of a segment, so it goes before the
+     * keyframe cut starts. Two cuts before one keyframe make the muxer write a segment fewer, and the
+     * half part then took that segment's place while the original went to the trash.
+     */
+    public function testAHalfWrittenExactPartNeverStandsInForASegment(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('writePart')->willReturnCallback(static function (string $from, mixed $plan, ?int $start, ?int $end, array $streams, string $output): Result {
+            file_put_contents($output, $start === null ? 'part 1' : 'half of part 2');
+
+            return $start === null ? Result::success() : Result::commandFailure('No space left on device');
+        });
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0, 1348.0)]);
+
+        $result = $this->splitter($this->ffmpegWriting(1), exact: $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('ffmpeg wrote no segment for', $result->getMessage());
+        self::assertSame([], $this->tmpFiles());
+        self::assertSame('original', file_get_contents($source));
     }
 
     /** A segment list that cannot be read answers no start times, with the reason in the log. */

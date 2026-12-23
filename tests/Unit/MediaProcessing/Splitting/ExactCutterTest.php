@@ -35,11 +35,19 @@ final class ExactCutterTest extends TestCase
     /** @var list<array{string, string, int, string}> */
     private array $merged = [];
 
+    /**
+     * What FFprobe reads at the start of the part that was written, or null for the frames the cut
+     * re-encoded and the keyframe after them.
+     *
+     * @var list<array{float, bool}>|null
+     */
+    private ?array $partStarts = null;
+
     /** How many commands a time limit ends before they start. */
     private int $stopped = 0;
 
-    /** The time FFprobe reads of the first packet of the copied piece, the keyframe at 62.4 seconds in the file's own times, 10 seconds later. */
-    private string $firstPacket = '72.421000,';
+    /** The time FFprobe reads of the first packet of the copied piece, the keyframe at 62.4 seconds from the start of the video, 10 seconds later. */
+    private string $firstPacket = '72.400000,';
 
     /**
      * The times of the first and the last frame FFmpeg re-encoded, in the file's own times, or null for
@@ -75,16 +83,17 @@ final class ExactCutterTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(['part.mp4-copy.ts.tabularr-part', 'part.mp4-head.ts.tabularr-part', 'part.mp4-pieces.txt.tabularr-part'], $written);
         $copy = $this->command('-copy.ts');
-        // Packets shown before the keyframe at 62.4 are left out, in the file's own times, 0.021 later.
-        self::assertContains("noise=drop='lt(pts*tb\\,62.420500)',setts=pts=PTS+10/TB:dts=DTS+10/TB", $copy);
+        // Packets shown before the keyframe at 62.4 are left out, in the file's own times, 0.021 later, and
+        // the piece counts from ten seconds before the start of the video.
+        self::assertContains("noise=drop='lt(pts*tb\\,62.419000)',setts=pts=PTS+9.979000/TB:dts=DTS+9.979000/TB", $copy);
         $head = $this->command('-head.ts');
         // The keyframe before the cut is shown at 57.621, and the seek goes a second before it.
         self::assertSame(['-ss', '56.621000', '-i'], array_slice($head, (int) array_search('-ss', $head, true), 3));
         self::assertNotContains('-seek_timestamp', $head);
-        self::assertContains("select='gte(t\\,60.220500)',split[kept][told];[told]select='eq(n\\,0)+eq(n\\,54)',showinfo,nullsink;[kept]null", $head);
+        self::assertContains("select='gte(t\\,60.219000)',split[kept][told];[told]select='eq(n\\,0)+eq(n\\,54)',showinfo,nullsink;[kept]null", $head);
         self::assertSame('55', $head[array_search('-frames:v', $head, true) + 1]);
-        // The copied keyframe is read at 72.421, its own time 10 seconds later, so the head starts 2.2 seconds before it.
-        self::assertContains('setts=pts=PTS-STARTPTS+70.221000/TB:dts=DTS-STARTPTS+70.221000/TB', $head);
+        // The copied keyframe is read at 72.4, its own time in the video 10 seconds later, so the head starts 2.2 seconds before it.
+        self::assertContains('setts=pts=PTS-STARTPTS+70.200000/TB:dts=DTS-STARTPTS+70.200000/TB', $head);
         self::assertContains('1/90000', $head);
         $pieces = (string) file_get_contents($dir . '/part.mp4-pieces.txt.tabularr-part');
         self::assertSame(["'" . $dir . "/part.mp4-head.ts.tabularr-part'", "'" . $dir . "/part.mp4-copy.ts.tabularr-part'"], array_values(array_filter(explode("\n", $pieces))));
@@ -93,14 +102,14 @@ final class ExactCutterTest extends TestCase
     /** A file that starts at 0.08 seconds is sought that much less far, because FFmpeg counts a seek and the frames it drops from the file's own start. */
     public function testTheReencodeOfAFileThatStartsAfterZeroIsSoughtFromItsStart(): void
     {
-        $this->firstPacket = '62.880000,';
+        $this->firstPacket = '62.800000,';
         $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.08, 0.08, [new ExactCutPoint(50.72, 52.8, 52, 50.6, 3, 48.0)]);
         $dir = $this->createTemporaryDirectory('exact-cutter');
         self::assertTrue($this->cutter()->writeVideo('/media/joined.mkv', $plan, 0, null, $dir . '/part.mkv.tabularr-part', static function (): void {})->isSuccess());
 
         $head = $this->command('-head.ts');
         self::assertSame(['-ss', '47.000000', '-i'], array_slice($head, (int) array_search('-ss', $head, true), 3));
-        self::assertStringStartsWith("select='gte(t\\,50.799500)',", $head[array_search('-vf', $head, true) + 1]);
+        self::assertStringStartsWith("select='gte(t\\,50.798000)',", $head[array_search('-vf', $head, true) + 1]);
     }
 
     /** A part that starts after the file's last keyframe is re-encoded to the end, and nothing of it is copied. */
@@ -120,11 +129,11 @@ final class ExactCutterTest extends TestCase
 
     public function testAReencodedPieceTakesTheTimesTheCopyReadsWhereTheyDifferFromFfprobes(): void
     {
-        $this->firstPacket = '72.400000,';
+        $this->firstPacket = '72.379000,';
         $dir = $this->createTemporaryDirectory('exact-cutter');
         self::assertTrue($this->cutter()->writeVideo('/media/Show.mp4', $this->plan(), 0, null, $dir . '/part.mp4.tabularr-part', static function (): void {})->isSuccess());
 
-        self::assertContains('setts=pts=PTS-STARTPTS+70.200000/TB:dts=DTS-STARTPTS+70.200000/TB', $this->command('-head.ts'));
+        self::assertContains('setts=pts=PTS-STARTPTS+70.179000/TB:dts=DTS-STARTPTS+70.179000/TB', $this->command('-head.ts'));
     }
 
     public function testThePartReadsItsOtherTracksFromTheCutByTheFilesOwnTimesAndItsVideoFromThePieces(): void
@@ -153,7 +162,7 @@ final class ExactCutterTest extends TestCase
         // What mkvmerge measured over the whole file is not true of a part.
         self::assertSame([], array_values(array_intersect(['BPS=1', 'DURATION=1'], $argv)));
         // The part ends at the next cut on the output's own times, never on the input's.
-        self::assertSame(['-copypriorss', '0', '-tag:v', 'hvc1', '-bsf:s', "setts=duration='min(DURATION\\,max(0\\,59.760000/TB-PTS))'", '-t', '59.760000', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -11));
+        self::assertSame(['-copypriorss', '0', '-copypriorss:v:0', '1', '-tag:v', 'hvc1', '-bsf:s', "setts=duration='min(DURATION\\,max(0\\,59.760000/TB-PTS))'", '-t', '59.760000', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -13));
         self::assertSame(1, count(array_keys($argv, '-t', true)));
     }
 
@@ -325,6 +334,164 @@ final class ExactCutterTest extends TestCase
         return substr($read, 0, $kept) . rtrim(substr($read, $kept), " \n\t\r");
     }
 
+    /**
+     * FFmpeg compares a frame's own time, which a rate such as 23.976 puts between two thousandths, with a
+     * time worked out from the thousandth nearest it. Whichever frame is cut at, the copy keeps the
+     * keyframe it starts on and nothing before it, ends before the frame it ends at, and the re-encode
+     * starts on the frame at the cut.
+     */
+    public function testEveryFrameOfEveryRateIsToldFromTheOneBeforeIt(): void
+    {
+        $dir = $this->createTemporaryDirectory('exact-cutter');
+        foreach ([[1001, 24000], [1001, 30000], [1001, 60000], [3753.75, 90000], [1, 240]] as [$length, $ticks]) {
+            foreach ([0.0, 1.466667] as $starts) {
+                $first = (int) round($starts * $ticks);
+                $start = (float) sprintf('%.6F', $first * (1 / $ticks));
+                // The frame's time as FFmpeg works it out, and as FfprobeClient::videoPackets() gives it.
+                $own = static fn(int $frame): float => ($first + (int) round($frame * $length)) * (1 / $ticks);
+                $read = static fn(int $frame): float => round((float) sprintf('%.6F', $own($frame)) - $start, 3);
+                // Only a frame about half a thousandth from the time read of it can be mistaken.
+                $between = array_filter(range(1500, 1560), static fn(int $frame): bool => abs($read($frame) + $start - $own($frame)) > 0.00048);
+                foreach (array_slice([...$between, 1500], 0, 2) as $frame) {
+                    $this->ran = [];
+                    $end = $frame + 700;
+                    $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], $start, $start, [
+                        new ExactCutPoint($read($frame - 2), $read($frame), 2, $read($frame - 2), 0, 0.0),
+                        new ExactCutPoint($read($end), $read($end), 0, $read($end), 0, $read($frame)),
+                    ]);
+                    $this->cutter()->writeVideo('/media/Show.mp4', $plan, 0, 1, $dir . '/part.mp4.tabularr-part', static function (): void {});
+
+                    self::assertSame(1, preg_match('/lt\(pts\*tb\\\\,([\d.]+)\)\+gte\(pts\*tb\\\\,([\d.]+)\)/', implode(' ', $this->command('-copy.ts')), $drops));
+                    $at = sprintf('frame %d of %s/%s from %s', $frame, $length, $ticks, $starts);
+                    self::assertGreaterThanOrEqual((float) $drops[1], $own($frame), $at . ' starts the copy');
+                    self::assertLessThan((float) $drops[1], $own($frame - 1), $at . ': the one before it is left out');
+                    self::assertGreaterThanOrEqual((float) $drops[2], $own($end), $at . ': the frame at the end is left out');
+                    self::assertLessThan((float) $drops[2], $own($end - 1), $at . ': the one before the end is kept');
+                    self::assertSame(1, preg_match('/gte\(t\\\\,([\d.]+)\)/', implode(' ', $this->command('-head.ts')), $selected));
+                    self::assertGreaterThanOrEqual((float) $selected[1], $own($frame - 2), $at . ': the re-encode starts at the cut');
+                    self::assertLessThan((float) $selected[1], $own($frame - 3), $at . ': and not before it');
+                }
+            }
+        }
+    }
+
+    /**
+     * The clock of a transport stream has no time below zero and starts again after 26.5 hours, and a
+     * recording can start anywhere on it, so the pieces count from the start of the video whatever times
+     * the file has, and the first part of a file that starts below zero is moved to start at zero.
+     */
+    public function testThePiecesCountFromTheStartOfTheVideoWhateverTimesTheFileHas(): void
+    {
+        $streams = [['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'audio']];
+        foreach ([[95363.421, 95363.4, 95363.421], [-42.29, -42.31, 0.02], [0.521, 0.0, 0.521]] as [$start, $fileStart, $videoInPart]) {
+            $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], $start, $fileStart, [new ExactCutPoint(60.2, 62.4, 55, 60.2, 0, 57.6)]);
+            $this->ran = [];
+            $dir = $this->createTemporaryDirectory('exact-cutter');
+            self::assertTrue($this->cutter()->writePart('/media/Show.ts', $plan, 0, null, $streams, $dir . '/part.ts.tabularr-part', $this->files())->isSuccess());
+            self::assertStringContainsString(sprintf('setts=pts=PTS%1$+.6F/TB:dts=DTS%1$+.6F/TB', 10 - $start), implode(' ', $this->command('-copy.ts')));
+            self::assertContains('setts=pts=PTS-STARTPTS+70.200000/TB:dts=DTS-STARTPTS+70.200000/TB', $this->command('-head.ts'));
+            // The frame at the cut stands at 70.2 seconds in the pieces and at zero in the part, and so do the tracks from there on.
+            self::assertSame('-70.200000', $this->offsetOf($this->command('-video.mkv')));
+            self::assertSame(sprintf('%.6F', -(60.2 + $start)), $this->offsetOf($this->command('-tracks.mkv')));
+
+            $this->ran = [];
+            self::assertTrue($this->cutter()->writePart('/media/Show.ts', $plan, null, 0, $streams, $dir . '/part.ts.tabularr-part', $this->files())->isSuccess());
+            $tracks = $this->command('-tracks.mkv');
+            self::assertSame($fileStart < 0.0 ? '42.310000' : null, $this->offsetOf($tracks), 'only a file that starts below zero is moved');
+            self::assertSame(sprintf('%.6F', $videoInPart - 10), $this->offsetOf($this->command('-video.mkv')));
+            self::assertSame(sprintf('%.6F', 60.2 + $videoInPart), $tracks[array_search('-t', $tracks, true) + 1]);
+        }
+    }
+
+    /** A part between two cuts after the last keyframe would hold every frame to the end of the file, so the file is cut on keyframes. */
+    public function testAPartThatEndsBeforeTheFileDoesAfterItsLastKeyframeIsNotReencodedToTheEnd(): void
+    {
+        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.0, 0.0, [
+            new ExactCutPoint(112.0, 120.04, 201, 112.0, 0, 110.0, true),
+            new ExactCutPoint(113.0, 120.04, 176, 112.96, 1, 110.0, true),
+        ]);
+        $result = $this->cutter()->writeVideo('/media/Show.mkv', $plan, 0, 1, $this->createTemporaryDirectory('exact-cutter') . '/part.mkv.tabularr-part', static function (): void {});
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('shorter than the stretch between its keyframes', $result->getMessage());
+        self::assertSame([], $this->ran);
+    }
+
+    /**
+     * FFmpeg can leave the first frame of a part out, and every frame up to the next keyframe with it,
+     * and end with no error, so a part that does not start with the frames the cut re-encoded and the
+     * keyframe after them fails, and the caller cuts the file on keyframes.
+     */
+    public function testAPartThatLacksTheFramesAfterItsCutFails(): void
+    {
+        $streams = [['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'audio']];
+        $whole = [[0.0, true], ...array_map(static fn(int $frame): array => [round($frame * 0.04, 3), false], range(1, 54)), [2.2, true], [2.24, false]];
+        $cases = [
+            'whole' => [$whole, null],
+            'without the frames to the next keyframe' => [[[0.0, true], [0.04, false], [0.08, false]], 'holds no such keyframe and 3 frames before its next keyframe in place of 55'],
+            'without that keyframe' => [[...array_slice($whole, 0, 55), [2.24, false]], 'holds no such keyframe and 55 frames'],
+            'without one of the frames' => [[$whole[0], ...array_slice($whole, 2)], 'holds 54 frames before its next keyframe in place of 55'],
+            'without a keyframe at its start' => [[[0.0, false], ...array_slice($whole, 1)], 'holds 55 frames'],
+        ];
+        foreach (['mkv', 'mp4'] as $extension) {
+            foreach ($cases as $case => [$packets, $expected]) {
+                $this->partStarts = $packets;
+                $part = $this->createTemporaryDirectory('exact-cutter') . '/part.' . $extension . '.tabularr-part';
+                $result = $this->cutter()->writePart('/media/Show.' . $extension, $this->plan(), 0, null, $streams, $part, $this->files());
+
+                self::assertSame($expected === null, $result->isSuccess(), $extension . ' ' . $case);
+                self::assertStringContainsString($expected ?? '', $result->getMessage());
+            }
+        }
+    }
+
+    /**
+     * A frame of 23.976 a second stands between two thousandths, so a part can start a little before
+     * the time of its cut, and all its tracks are then moved back by that little less, because a file
+     * gives a frame below zero no time.
+     */
+    public function testAPartStartsOnItsFirstFrameWhereThatStandsBeforeTheTimeOfItsCut(): void
+    {
+        $streams = [['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'audio']];
+        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 1.0, 1.0, [new ExactCutPoint(60.2, 62.4, 55, 60.2, 0, 57.6), new ExactCutPoint(120.0, 120.0, 0, 120.0, 0, 115.2)]);
+        foreach (['72.399600,' => '0.000400', '72.400300,' => null] as $shown => $early) {
+            $this->firstPacket = $shown;
+            $this->ran = [];
+            $dir = $this->createTemporaryDirectory('exact-cutter');
+            self::assertTrue($this->cutter()->writePart('/media/Show.ts', $plan, 0, 1, $streams, $dir . '/part.ts.tabularr-part', $this->files())->isSuccess());
+            $tracks = $this->command('-tracks.mkv');
+
+            self::assertSame($early === null ? '-61.200000' : '-61.199600', $this->offsetOf($tracks));
+            self::assertSame($early === null ? '61.200000' : '61.199600', $tracks[array_search('-ss', $tracks, true) + 1]);
+            self::assertSame($early === null ? '59.800000' : '59.800400', $tracks[array_search('-t', $tracks, true) + 1]);
+            self::assertSame($early === null ? '-70.200000' : '-70.199600', $this->offsetOf($this->command('-video.mkv')));
+        }
+    }
+
+    /** FFprobe as it reads the start of a part that was written, from the last re-encode and how far it is asked to read. */
+    private function readsTheStartOfAPart(): FfprobeClient
+    {
+        $ffprobe = self::createStub(FfprobeClient::class);
+        $ffprobe->method('videoPackets')->willReturnCallback(function (string $path, ?float $from, float $to): Result {
+            $head = $to - 1.0;
+            $encoded = array_find($this->ran, static fn(array $argv): bool => str_contains((string) end($argv), '-head.ts'));
+            $frames = $encoded === null ? 0 : (int) $encoded[array_search('-frames:v', $encoded, true) + 1];
+            $packets = array_map(static fn(int $frame): array => [round($frame * $head / max(1, $frames), 3), $frame === 0], $frames === 0 ? [] : range(0, $frames - 1));
+
+            return Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04, 'packets' => $this->partStarts ?? [...$packets, [round($head, 3), true]], 'places' => []]);
+        });
+
+        return $ffprobe;
+    }
+
+    /** @param list<string> $argv */
+    private function offsetOf(array $argv): ?string
+    {
+        $at = array_search('-itsoffset', $argv, true);
+
+        return $at === false ? null : $argv[$at + 1];
+    }
+
     /** Files that go from the disk when a cut is done with them. */
     private function files(): ExactCutFiles
     {
@@ -451,7 +618,7 @@ final class ExactCutterTest extends TestCase
             return $told;
         });
 
-        return new ExactCutter($ffprobe ?? self::createStub(FfprobeClient::class), $runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), FileTransferFactory::sameDevice(), $this->merge());
+        return new ExactCutter($ffprobe ?? $this->readsTheStartOfAPart(), $runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), FileTransferFactory::sameDevice(), $this->merge());
     }
 
     /**
@@ -476,11 +643,11 @@ final class ExactCutterTest extends TestCase
         self::assertTrue($this->cutter()->writeVideo('/media/Show.mp4', $plan, null, 0, $dir . '/part.mp4.tabularr-part', static function (): void {})->isSuccess());
         $head = $this->command('-head.ts');
         self::assertNotContains('-ss', $head);
-        self::assertStringStartsWith("select='gte(t\\,-0.000500)',", $head[array_search('-vf', $head, true) + 1]);
+        self::assertStringStartsWith("select='gte(t\\,-0.002000)',", $head[array_search('-vf', $head, true) + 1]);
         self::assertSame('2', $head[array_search('-frames:v', $head, true) + 1]);
         self::assertContains('setts=pts=PTS-STARTPTS+10.000000/TB:dts=DTS-STARTPTS+10.000000/TB', $head);
         // The copy starts on the first keyframe shown, so no hidden frame is in the part.
-        self::assertContains("noise=drop='lt(pts*tb\\,3.519500)+gte(pts*tb\\,60.199500)',setts=pts=PTS+10/TB:dts=DTS+10/TB", $this->command('-copy.ts'));
+        self::assertContains("noise=drop='lt(pts*tb\\,3.518000)+gte(pts*tb\\,60.198000)',setts=pts=PTS+10.000000/TB:dts=DTS+10.000000/TB", $this->command('-copy.ts'));
     }
 
     /** A first picture that is a keyframe needs no re-encode, and one with no keyframe in reach keeps the cuts a copy makes. */

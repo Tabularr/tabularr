@@ -9,6 +9,8 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
+use App\Core\Process\CommandDeadline;
 use App\Core\Process\WindowsLongPath;
 use App\MediaProcessing\MusicTags\Streams;
 use App\Streaming\EbmlReader;
@@ -31,6 +33,9 @@ use App\Streaming\MediaFileWindow;
  * it once more, with FFmpeg or mkvmerge, from this one input, which stores the blocks in their
  * exact order and writes the index.
  *
+ * The copy takes as long as the disk needs for a part, which no command's time limit covers, so the
+ * time left is asked before each cluster, and a merge that ran out of it fails as a command does.
+ *
  * Both files are FFmpeg's own, written with {@see CLUSTERS}, and the video's track has the same number
  * in both, so its blocks need no change.
  */
@@ -51,6 +56,10 @@ class MatroskaVideoMerge
 
     /** Enough of a cluster for its header, a checksum, and its time. */
     private const int CLUSTER_HEAD_BYTES = 48;
+
+    private const string OUT_OF_TIME = 'the time limit has passed';
+
+    public function __construct(private readonly CommandDeadline $deadline) {}
 
     /**
      * The number of the first video track of the Matroska file at `$path`.
@@ -105,8 +114,10 @@ class MatroskaVideoMerge
         fclose($first->getValue()['handle']);
         fclose($second->getValue()['handle']);
         if ($problem !== null || !$closed) {
-            return Result::fileSystemFailure('Could not put the video among the other tracks in ' . LogText::path($output) . ': ' . ($problem ?? 'the file could not be closed'))
+            $failure = Result::fileSystemFailure('Could not put the video among the other tracks in ' . LogText::path($output) . ': ' . ($problem ?? 'the file could not be closed'))
                 ->withCategory(LogCategory::forClass(self::class));
+
+            return $problem === self::OUT_OF_TIME ? WorkStops::mark($failure, $this->deadline->nextStop()) : $failure;
         }
 
         return Result::success('', LogLevel::Debug);
@@ -172,6 +183,10 @@ class MatroskaVideoMerge
         $sound = $this->clusterAt($tracks, $tracks['first']);
         $picture = $this->clusterAt($video, $video['first']);
         while (is_array($sound) || is_array($picture)) {
+            $left = $this->deadline->secondsLeft();
+            if ($left !== null && $left <= 0.0) {
+                return self::OUT_OF_TIME;
+            }
             $takesPicture = is_array($picture) && (!is_array($sound) || $picture['time'] <= $sound['time']);
             $file = $takesPicture ? $video : $tracks;
             $cluster = $takesPicture ? $picture : $sound;
