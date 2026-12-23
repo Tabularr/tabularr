@@ -48,9 +48,6 @@ All notable changes to this project are documented here. The format follows
   saved or started, and to try again in a few minutes, and what you typed stays on the page. The API
   answers the same with status 503 and `Retry-After`. A save still waits, and is then made, when the
   compaction ends within its first 10 seconds.
-
-### Fixed
-
 - **Deploy — An update of a Linux package whose last step fails starts the new version all the same.**
   The old server ran on with its program replaced, so its pages opened and every task failed or stayed
   at starting. The `.deb`, the `.rpm`, and the Arch package now restart the service then too. When the
