@@ -5,8 +5,8 @@
  * writes what each read says of the codec, the channels, and the HDR format into the file's tracks and
  * its drawn rows. Every edit, the order of the tracks, the selection, and the scroll position stay.
  * Applied presets are applied again at the end, because a preset picks its tracks by these values.
+ * The dialog loads this module when the button is pressed, because most files never need it.
  */
-import {registerActions} from "app/actions";
 import {countText, formatCount} from "app/count-formatter";
 import {requestJson} from "app/json-request";
 import {toast} from "app/toast";
@@ -81,7 +81,3 @@ export async function readDetailedOfShownFiles(pressed) {
         }
     }
 }
-
-registerActions({
-    "track-editor.read-detailed": (element) => void readDetailedOfShownFiles(/** @type {HTMLElement} */ (element)),
-});

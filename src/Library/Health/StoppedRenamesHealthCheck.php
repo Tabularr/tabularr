@@ -8,9 +8,12 @@ use App\Config\SettingsRegistry;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Rename\NameTradeAside;
 use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\OwedNameTrade;
@@ -67,11 +70,14 @@ final class StoppedRenamesHealthCheck implements HealthCheck
     #[Override]
     public function issues(): array
     {
-        $trades = $this->trades->all()->log($this->resultHandler, __METHOD__);
-        $sidecarMoves = $this->sidecarMoves->all()->log($this->resultHandler, __METHOD__);
-        $renameRuns = $this->renameRuns->all()->log($this->resultHandler, __METHOD__);
-        $titleFolderMoves = $this->titleFolderMoves->all()->log($this->resultHandler, __METHOD__);
-        if ($trades->isFailure() || $sidecarMoves->isFailure() || $renameRuns->isFailure() || $titleFolderMoves->isFailure()) {
+        // Most of the time no rename waits, so one statement asks which kinds do, and only those are read.
+        $waiting = $this->titleFolderMoves->rows->reasonsThatWait()->log($this->resultHandler, __METHOD__);
+        $reasons = $waiting->isSuccess() ? $waiting->getValue() : [];
+        $trades = (in_array(OwedWorkLedger::NAME_TRADE, $reasons, true) ? $this->trades->all() : self::noneWait())->log($this->resultHandler, __METHOD__);
+        $sidecarMoves = (in_array(OwedWorkLedger::SIDECAR_MOVE, $reasons, true) ? $this->sidecarMoves->all() : self::noneWait())->log($this->resultHandler, __METHOD__);
+        $renameRuns = (in_array(OwedWorkLedger::RENAME_RUN, $reasons, true) ? $this->renameRuns->all() : self::noneWait())->log($this->resultHandler, __METHOD__);
+        $titleFolderMoves = (in_array(OwedWorkLedger::TITLE_FOLDER_MOVE, $reasons, true) ? $this->titleFolderMoves->all() : self::noneWait())->log($this->resultHandler, __METHOD__);
+        if ($waiting->isFailure() || $trades->isFailure() || $sidecarMoves->isFailure() || $renameRuns->isFailure() || $titleFolderMoves->isFailure()) {
             return [HealthIssue::notChecked(self::KEY, 'Could not check for files that a stopped task left without their file names', 'the renames in its database', 'any file waits for its file name')];
         }
         $issues = [
@@ -89,6 +95,12 @@ final class StoppedRenamesHealthCheck implements HealthCheck
             ...array_slice($issues, 0, SettingsRegistry::STOPPED_RENAME_HEALTH_LIMIT),
             new HealthIssue(self::KEY . '.more', HealthSeverity::Warning, 'More files wait for their file names', sprintf('Tabularr could not finish %s that stopped tasks left either.', CountFormatter::withNoun($more, 'more rename', 'more renames'))),
         ];
+    }
+
+    /** @return Result<array{}> */
+    private static function noneWait(): Result
+    {
+        return Result::successWithArray([], 'None waits.', LogLevel::Debug);
     }
 
     private static function trade(OwedNameTrade $trade): HealthIssue

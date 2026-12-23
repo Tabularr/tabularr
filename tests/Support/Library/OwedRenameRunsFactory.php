@@ -32,12 +32,15 @@ final class OwedRenameRunsFactory
     /** The run a row written here is of. */
     public readonly RuntimeProcessContext $process;
 
-    public function __construct()
+    /** @param SqliteConnection|null $shared The database of another of these factories, which holds the ledger, or null for one of its own. */
+    public function __construct(?SqliteConnection $shared = null)
     {
-        $this->db = new SqliteConnection(':memory:');
+        $this->db = $shared ?? new SqliteConnection(':memory:');
         $this->process = new RuntimeProcessContext();
-        Assert::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
-        RuntimeOwedWorkViews::createWithLedger($this->db);
+        if ($shared === null) {
+            Assert::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
+            RuntimeOwedWorkViews::createWithLedger($this->db);
+        }
         $database = new class ($this->db) extends MainDatabase {
             /** @noinspection PhpMissingParentConstructorInspection */
             public function __construct(private readonly SqliteConnection $connection) {}

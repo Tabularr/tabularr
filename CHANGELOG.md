@@ -20,6 +20,18 @@ All notable changes to this project are documented here. The format follows
   sentence of its own, such as "Puts a new file for each episode in place of the original video,
   which goes to the trash." for Split Multi-Episode Files. A script task can word its own with
   `removesFilesTitle`.
+- **Deploy — A stop or an update with a page open keeps Tabularr closed about 5 seconds less.** The
+  live connection of an open page never ends by itself, so each stop waited 5 seconds for it and then
+  wrote errors with long stack traces into the service's log, although nothing was wrong. The server
+  now ends those connections itself, and the page connects again on its own. On a test computer a stop
+  with a page open went from 5.2 to 0.4 seconds. A video or a download that is being sent still gets
+  its 5 seconds.
+- **Settings — A change you save while Tabularr compacts its database is answered at once.** While
+  Optimize Databases compacted a large database, a save waited 30 seconds and then failed without
+  naming the reason. Now Tabularr says that it is compacting its database, that nothing was
+  saved or started, and to try again in a few minutes, and what you typed stays on the page. The API
+  answers the same with status 503 and `Retry-After`. A save still waits, and is then made, when the
+  compaction ends within its first 10 seconds.
 
 ### Fixed
 
@@ -42,23 +54,6 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — An update that was interrupted goes on as soon as Tabularr starts again.** When Tabularr
   was stopped just after a database update began and started again within 15 seconds, the update page
   stood still for up to a minute.
-### Changed
-
-- **Deploy — A stop or an update with a page open keeps Tabularr closed about 5 seconds less.** The
-  live connection of an open page never ends by itself, so each stop waited 5 seconds for it and then
-  wrote errors with long stack traces into the service's log, although nothing was wrong. The server
-  now ends those connections itself, and the page connects again on its own. On a test computer a stop
-  with a page open went from 5.2 to 0.4 seconds. A video or a download that is being sent still gets
-  its 5 seconds.
-- **Settings — A change you save while Tabularr compacts its database is answered at once.** While
-  Optimize Databases compacted a large database, a save waited 30 seconds and then failed without
-  naming the reason. Now Tabularr says that it is compacting its database, that nothing was
-  saved or started, and to try again in a few minutes, and what you typed stays on the page. The API
-  answers the same with status 503 and `Retry-After`. A save still waits, and is then made, when the
-  compaction ends within its first 10 seconds.
-
-### Fixed
-
 - **Deploy — An update of a Linux package whose last step fails starts the new version all the same.**
   The old server ran on with its program replaced, so its pages opened and every task failed or stayed
   at starting. The `.deb`, the `.rpm`, and the Arch package now restart the service then too. When the

@@ -53,7 +53,6 @@ import {
     withUntouchedFiles,
 } from "app/track-editor-state";
 import {CONVERT_LABEL, FACTS_READ, FIELD_CHANGED, FLAG_FIELDS, fileById, fileOfElement, flagChecked, flagUnknown, formatCounts, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
-import "app/track-editor-fast-read";
 import {drawnFileElement, mountList, reorderDrawnRows, repaintDrawn} from "app/track-editor-view";
 import {installTrackOrdering} from "app/track-editor-ordering";
 import {syncModifiedTracks, writesNewVideo} from "app/track-editor-modified";
@@ -1212,9 +1211,11 @@ installTrackFileFilter();
 installPresetPreview();
 
 // The Apply Edits button of the Edit Tracks dialog, which is handed its own element because it
-// disables itself for the length of the request.
+// disables itself for the length of the request, and the button beside the notice of a fast read,
+// whose module is loaded when it is pressed.
 registerActions({
     "track-editor.submit": (element) => void submitEditTracks(element),
+    "track-editor.read-detailed": (element) => void import("app/track-editor-fast-read").then((reads) => reads.readDetailedOfShownFiles(/** @type {HTMLElement} */ (element))),
 });
 
 export {

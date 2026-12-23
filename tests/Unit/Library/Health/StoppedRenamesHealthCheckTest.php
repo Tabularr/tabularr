@@ -34,8 +34,8 @@ final class StoppedRenamesHealthCheckTest extends TestCase
     protected function setUp(): void
     {
         $this->trades = new OwedNameTradesFactory();
-        $this->sidecars = new OwedSidecarMovesFactory();
-        $this->runs = new OwedRenameRunsFactory();
+        $this->sidecars = new OwedSidecarMovesFactory($this->trades->db);
+        $this->runs = new OwedRenameRunsFactory($this->trades->db);
     }
 
     public function testAVideoThatWaitsIsNamedWithItsHiddenFolderTheReasonAndWhatToDo(): void

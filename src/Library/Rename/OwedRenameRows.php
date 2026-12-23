@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\RuntimeProcessContext;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\RowCast;
 use App\Library\Owed\OwedWorkLedger;
 
 /**
@@ -57,6 +58,28 @@ final readonly class OwedRenameRows
         }
 
         return new OwedRenameNote($this->process->jobId(), $this->process->asksConnections(), $volumes);
+    }
+
+    /**
+     * The reasons that hold a row an attempt could not finish.
+     *
+     * @return Result<list<string>>
+     */
+    public function reasonsThatWait(): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT DISTINCT reason FROM scan_owed_work_items
+              WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run', 'title-folder-move') AND COALESCE(json_extract(detail, '$.why'), '') <> ''",
+            [],
+            'read which unfinished renames wait',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): string => RowCast::string($row['reason'] ?? ''), $rows->getValue()), 'The unfinished renames that wait are read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
