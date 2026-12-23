@@ -377,6 +377,8 @@ has work. An idle runner measured about 28 MB of private memory on Linux on 2026
 | Duty | Does |
 |---|---|
 | `SchedulingDuty` | Resumes the queue, offers the web tier its idle memory release, and fires due schedules |
+| `StartupWaitDuty` | Moves the start of the runs Tabularr had queued by itself to the end of the startup wait, once as the first runner of a launch starts, and lets the runs that wait alone still holds start once it has ended, as TASK_ENGINE ["The startup wait"](TASK_ENGINE.md#the-startup-wait) describes |
+| `ReorderRenameDuty` | Queues the rename a person asked for in Reorder Files when the process was killed before it queued it |
 | `NotificationDispatchDuty` | Starts the notification sender when a delivery's retry falls due, and once a day when finished deliveries are old enough to prune |
 | `JobDeadlineDuty` | Fails a job past its time limit plus a grace, as TASK_ENGINE "Time limits" describes |
 | `TaskStallDuty` | Marks a job waiting on a share that stopped answering |
@@ -466,7 +468,8 @@ The duties that start a task for the whole library when a start or an update lef
 it until five minutes after the runner's first start in the server's launch, which a recycle
 keeps, so a person meets a calm app. TASK_ENGINE ["The startup wait"](TASK_ENGINE.md#the-startup-wait)
 lists every duty and whether it waits. A schedule due in the 15 minutes before the launch waits
-for its end too, and a missed schedule's longer hold is described above.
+for its end too, and a missed schedule's longer hold is described above. `StartupWaitDuty` keeps the
+wait for the runs that are in the queue already when the server restarts.
 
 ### Media server follow-up reads
 
