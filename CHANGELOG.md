@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Tasks — A script task can ask whether a time limit or a Stop ended a read.** `WorkStops` joins the
+  classes a script task may use, so a task that goes on after a failed read can end the file as
+  stopped rather than decide something from a read that never finished.
+
 ### Changed
 
 - **Performance — The Media page, a title page, and the Tasks page open faster.** Each of them
@@ -20,20 +26,6 @@ All notable changes to this project are documented here. The format follows
   one height.
 - **Tasks — The Convert type says that it converts and removes Dolby Vision.** The type's line in New
   Preset and Add Schedule left out Convert Dolby Vision Profile 7 to 8.1 and Remove Dolby Vision Layer.
-
-### Fixed
-
-- **Connections — Allow Changing Library Agents says only what it does.** The text under the permission
-  of a Plex connection said that Add to Plex refreshes the libraries you check. Add to Plex gives them
-  another agent and asks Plex for no metadata refresh.
-### Added
-
-- **Tasks — A script task can ask whether a time limit or a Stop ended a read.** `WorkStops` joins the
-  classes a script task may use, so a task that goes on after a failed read can end the file as
-  stopped rather than decide something from a read that never finished.
-
-### Changed
-
 - **Connections — A series' runtime on TMDB and TVDB is the usual length of its episodes.** For many
   series Tabularr took the length of the last episode, which is often a finale of double length, so
   the right series scored 0% on *Runtime* in Title Matching, and another of the same name could stand
@@ -47,6 +39,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Allow Changing Library Agents says only what it does.** The text under the permission
+  of a Plex connection said that Add to Plex refreshes the libraries you check. Add to Plex gives them
+  another agent and asks Plex for no metadata refresh.
 - **Connections — Tabularr on Linux finds a file that Plex names with backslashes.** Tabularr's
   metadata provider answered that it knows no such movie or series when Plex named the file with the
   backslashes of Windows. This is for a Plex that runs on Windows while Tabularr runs on Linux or in
