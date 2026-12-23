@@ -187,6 +187,10 @@ class MetadataProviderTitleSync
         $context->coversEveryTitle = $coversEveryTitle;
         $context->boundsOwed = $boundsOwed;
         $context->recheck = $recheck;
+        if ($recheck) {
+            $stoppedAfter = $this->rows->recheckStoppedAfter($context->connectionId)->log($this->resultHandler, __METHOD__);
+            $context->recheckStartsAfter = $stoppedAfter->isSuccess() ? $stoppedAfter->getValue() : null;
+        }
         $context->insideFence = $insideFence === null ? null : array_fill_keys($insideFence, true);
         $context->reanchorSince = $context->startedAt;
         $this->owed->owe([$context->connectionId], $foundTitleIds)->log($this->resultHandler, __METHOD__);
@@ -279,6 +283,9 @@ class MetadataProviderTitleSync
         // feed. A recheck leaves the mark as it is, as it leaves every fetch time it did not correct.
         if ($forceFetch && !$context->recheck && $context->coversEveryTitle && $context->stats->endedBy === null && !$context->pass->isStopped()) {
             $this->markFeedCovered($context, $context->startedAt, forgetsAsks: true);
+        }
+        if ($context->recheck) {
+            $this->keepRecheckPlace($context);
         }
         // A title of the owed list that a bounded pass worked and left owed, as one no source names
         // is left while no pass searches, goes to the back of the list, so the next scan's share
@@ -529,6 +536,47 @@ class MetadataProviderTitleSync
     }
 
     /**
+     * Keeps on the connection the title a recheck that ended early was answered for last, so the next
+     * one goes on after it. A recheck of every title that ran to its end keeps none. One of some
+     * titles that ran to its end leaves the place where it was, because the titles outside it may be
+     * the ones that wait.
+     */
+    private function keepRecheckPlace(MetadataProviderSyncContext $context): void
+    {
+        $place = match (true) {
+            $context->pass->isOver()    => $context->recheckReached ?? $context->recheckStartsAfter,
+            $context->coversEveryTitle  => null,
+            default                     => $context->recheckStartsAfter,
+        };
+        if ($place !== $context->recheckStartsAfter) {
+            $this->connectionRepository->mergeProperties($context->connectionId, [MetadataProviderTitleRepository::RECHECK_STOPPED_AFTER => $place])->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /**
+     * The chunks a pass works its titles in. A recheck works them in the order of their IDs from the
+     * title after {@see MetadataProviderSyncContext::$recheckStartsAfter} on and round to the first,
+     * and no chunk holds titles of both ends, so the titles of each chunk are asked in that order.
+     *
+     * @param array<int, bool> $force
+     * @return list<array<int, bool>>
+     */
+    private static function chunks(MetadataProviderSyncContext $context, array $force): array
+    {
+        if (!$context->recheck) {
+            return array_chunk($force, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true);
+        }
+        ksort($force);
+        $isAhead = static fn(int $titleId): bool => $titleId > ($context->recheckStartsAfter ?? 0);
+        $ahead = array_filter($force, $isAhead, ARRAY_FILTER_USE_KEY);
+
+        return [
+            ...array_chunk($ahead, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true),
+            ...array_chunk(array_diff_key($force, $ahead), SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true),
+        ];
+    }
+
+    /**
      * Works titles in chunks, stopping when the pass ends.
      *
      * @param array<int, bool> $force Title id to whether its fetch is forced.
@@ -539,7 +587,7 @@ class MetadataProviderTitleSync
         $this->readConversionAbsences($context);
         $total = $worked + count($force);
         $done = $worked;
-        foreach (array_chunk($force, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true) as $chunk) {
+        foreach (self::chunks($context, $force) as $chunk) {
             if ($context->pass->isOver()) {
                 break;
             }
@@ -708,6 +756,10 @@ class MetadataProviderTitleSync
         $sourced = [];
         /** @var array<string, Due> $due */
         $due = [];
+        if ($context->recheck) {
+            // The titles are asked in the order of their IDs, so the last one answered says how far the recheck came.
+            ksort($anchored);
+        }
         foreach ($anchored as $titleId => $resolved) {
             $titleSources = $sources->getValue()[$titleId];
             $anchor = $resolved['anchor'];
@@ -797,6 +849,7 @@ class MetadataProviderTitleSync
         $names = [];
         /** @var list<array{titleId: int, title: MetadataProviderTitle, order: ResolvedEpisodeOrder}> $episodeJobs */
         $episodeJobs = [];
+        $reached = 0;
         if ($checked !== []) {
             foreach ($checked as $titleId => $held) {
                 if (isset($context->fetchedTitles[$titleId])) {
@@ -825,6 +878,7 @@ class MetadataProviderTitleSync
                 )];
                 if ($reason !== null) {
                     $settles = !$reason->passes() && !in_array($titleId, $stillOwed, true);
+                    $reached = $reason->leavesARecheckedTitleAsItWas() ? $reached : max($reached, $titleId);
                     if ($settles) {
                         $settled[] = $titleId;
                     } elseif ($reason->passes()) {
@@ -837,6 +891,7 @@ class MetadataProviderTitleSync
                     continue;
                 }
                 $context->stats->fetched++;
+                $reached = max($reached, $titleId);
                 $settled[] = $titleId;
                 $names[$titleId] = $title;
                 if (isset($orders[$titleId])) {
@@ -845,6 +900,7 @@ class MetadataProviderTitleSync
             }
         }
         $this->owed->owe([$context->connectionId], $stillOwed)->log($this->resultHandler, __METHOD__);
+        $context->recheckReached = $reached > 0 ? $reached : $context->recheckReached;
 
         $saved = $this->rows->saveMany($writes)->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {

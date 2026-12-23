@@ -147,6 +147,7 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
         // The walk of this connection is timed, so the next scan's bar prices its owed reads
         // at its own pace. See MediaManagerReadPaces.
         $timing = $this->owedReads->paces()->startPass();
+        $failuresAtStart = $this->fetchFailures->count();
         if ($pass->allowTargetedLookup && !$pass->preferBulkPathLookup) {
             $bucketTitles = $this->syncLidarrAlbumsUnderKnownArtists(
                 $pass,
@@ -164,6 +165,9 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
             );
             if ($bucketTitles === []) {
                 $this->owedReads->paces()->record($bucket['context']->getDbId() ?? 0, $timing);
+                if ($pass->forceCompare && $this->fetchFailures->count() === $failuresAtStart) {
+                    $this->settleDeletedArtists($pass, $bucket['context'], [], true, $failuresAtStart);
+                }
                 return;
             }
         }
@@ -208,16 +212,7 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
         // that finds neither. A walk with a failed fetch says nothing about it.
         $kept = [];
         if ($this->fetchFailures->count() === $bucketFailuresBefore) {
-            $handedTitleIds = $pass->handedTitleIds;
-            $departed = $this->lidarrArtistResolver->settleAlbumsOfDeletedArtists(
-                $bucket['context'],
-                fn(): ServarrCatalog => $this->listCatalog($bucket['context']),
-                array_column($bucketTitles, 'id'),
-                $pass->syncedTitleIds,
-                $pass->forceCompare && $outsideCatalog === []
-                    ? fn(int $titleId, string $titlePath): bool => isset($handedTitleIds[$titleId]) || $this->servarrContextProcessor->create($titlePath)?->getDbId() !== $bucket['context']->getDbId()
-                    : null,
-            );
+            $departed = $this->settleDeletedArtists($pass, $bucket['context'], array_column($bucketTitles, 'id'), $outsideCatalog === [], $failuresAtStart);
             $letGo = $departed['letGo'] ?? [];
             $kept = $departed['kept'] ?? [];
             $pass->unmatchedTitleIds = [...array_diff($pass->unmatchedTitleIds, $kept, $letGo), ...$letGo];
@@ -248,6 +243,39 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
         } else {
             $this->owedReads->paces()->record($bucket['context']->getDbId() ?? 0, $timing);
         }
+    }
+
+    /**
+     * Sorts the albums of a pass whose artist Lidarr no longer lists, by
+     * {@see LidarrArtistResolver::settleAlbumsOfDeletedArtists()}, and notes the pass as a full sync
+     * of the connection when it was one and no request of it failed. Wave 2 of a parallel scan reads
+     * the albums wave 1 held back, so after a full wave 1 it is full for them.
+     *
+     * @param list<int> $askedTitleIds The albums the full walk looked for.
+     * @param bool $lookedForEach Whether each of the pass's albums was looked for in Lidarr's artist list.
+     * @param int $failuresAtStart The failed requests counted before the first of this connection.
+     * @return array{letGo?: list<int>, kept?: list<int>, full?: bool}
+     */
+    private function settleDeletedArtists(ServarrSyncPass $pass, ServarrContext $context, array $askedTitleIds, bool $lookedForEach, int $failuresAtStart): array
+    {
+        $connectionId = $context->getDbId() ?? 0;
+        $handedTitleIds = $pass->handedTitleIds;
+        $completesWaveOne = $pass->heldBack?->completeFullSyncOf($connectionId) ?? false;
+        $departed = $this->lidarrArtistResolver->settleAlbumsOfDeletedArtists(
+            $context,
+            fn(): ServarrCatalog => $this->listCatalog($context),
+            $askedTitleIds,
+            $pass->syncedTitleIds,
+            $pass->forceCompare && $lookedForEach
+                ? fn(int $titleId, string $titlePath): bool => $completesWaveOne || isset($handedTitleIds[$titleId]) || $this->servarrContextProcessor->create($titlePath)?->getDbId() !== $connectionId
+                : null,
+            $pass->heldBack?->titleIds,
+        );
+        if (($departed['full'] ?? false) && $this->fetchFailures->count() === $failuresAtStart) {
+            $pass->stats->noteFullSync($connectionId);
+        }
+
+        return $departed;
     }
 
     /**

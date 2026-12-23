@@ -345,6 +345,12 @@ every metadata provider's `Every` pass, and the `recheck` gate.
   pass that ends early leaves the titles it did not reach as they were, and only the next Deep
   Scan & Update checks them, because no other scan asks again about a title that holds an
   answer. A canceled run leaves the same state, because every write it made compared first.
+- A recheck asks a provider about its titles in the order of their IDs, and a pass that ends early
+  keeps the last title it was answered for on the connection, in the property `recheck_stopped_after`.
+  The next recheck starts with the title after it and goes round to the first one, so a provider that
+  ends every pass early still answers for every title in turn. A pass over every title that ran to its
+  end clears the property. One over some titles starts from it too, and moves it only when it ends
+  early. `MetadataProviderTitleSync::keepRecheckPlace()` holds this, and no other pass reads it.
 - The NFO recheck runs after the scan's own NFO pass, in the same phase, over the files that are
   read, of a known kind, and hold a content hash. It reads each file whole, compares its xxh128
   hash with the stored one, and parses and writes only a file whose hash differs, through the same

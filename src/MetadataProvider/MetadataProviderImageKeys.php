@@ -21,6 +21,13 @@ final class MetadataProviderImageKeys
     /** A match candidate's poster, followed by the provider type and the image path. */
     public const string CANDIDATE_PREFIX = ArtworkCacheStore::PROVIDER_PREFIX . '-candidate:';
 
+    /**
+     * The mark that a candidate's poster is not asked for again yet, because its source did not answer,
+     * followed by the provider type, and by the image path where the mark is of one image. It starts as
+     * a candidate's key does, so a purge deletes it with them.
+     */
+    public const string CANDIDATE_PAUSE_PREFIX = self::CANDIDATE_PREFIX . 'pause:';
+
     /** Every prefix, for a purge that deletes all of them. */
     public const array ALL_PREFIXES = [self::TITLE_PREFIX, self::PERSON_PREFIX, self::CANDIDATE_PREFIX];
 }

@@ -409,6 +409,34 @@ final class EnrichmentLaneRunnerTest extends TestCase
         self::assertSame('summary', $types[count($types) - 1]);
     }
 
+    /**
+     * A media manager's force lane tells the scan which connections it read in a full sync but for
+     * the albums it held back, and its wave 2 lane hands those albums on to the pass that reads them.
+     */
+    public function testAForceLaneReportsItsFullSyncsAndWaveTwoPassesTheHeldBackAlbumsOn(): void
+    {
+        $stats = new MediaManagerSyncStats();
+        $stats->noteFullSync(3);
+        $given = [];
+        $servarr = $this->createStub(MediaManagerScanCalls::class);
+        $servarr->method('syncForceForDirectories')->willReturnCallback(static function (array $paths, bool $bulk, mixed $progress, array $skip, mixed $merge, ?string $type, ?\App\MediaManager\HeldBackAlbums $heldBack) use (&$given, $stats): MediaManagerSyncStats {
+            $given[] = [$skip, $heldBack?->toSaved()];
+
+            return $stats;
+        });
+        $waveOne = new LaneScope(ScanPhases::lane('lidarr'), [], ['/media/Music'], 0, 0, $this->tempDir . '/wave1_lidarr.ndjson', force: true, skipTitleIds: [11]);
+        $waveTwo = new LaneScope(ScanPhases::lane('lidarr'), [], [], 0, 0, $this->tempDir . '/wave2_lidarr.ndjson', waveTwoPasses: [
+            new \App\Library\Scanner\Parallel\WaveTwoPass(\App\Library\Scanner\Parallel\WaveTwoPassKind::ManagerScoped, 'held albums and new titles', 2, true, ['/media/Music/Artist/Album'], force: true, heldBack: new \App\MediaManager\HeldBackAlbums([11], [3])),
+        ]);
+
+        $this->runLane($waveOne, $servarr);
+        $this->runLane($waveTwo, $servarr);
+
+        $events = $this->events($waveOne->progressFile);
+        self::assertSame([3], $events[count($events) - 1]['fullSyncs'] ?? null);
+        self::assertSame([[[11], null], [[], ['titleIds' => [11], 'fullSyncs' => [3]]]], $given);
+    }
+
     /** @return list<array<string, mixed>> */
     private function events(string $progressFile): array
     {

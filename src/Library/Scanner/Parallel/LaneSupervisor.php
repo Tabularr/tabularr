@@ -68,7 +68,7 @@ use App\Library\ValueObjects\ScanPhase;
  *     pid: int, progressFile: string, inboxFile: string, offset: int, buffer: string,
  *     exitCode: int, counts: array<string, int>, ok: bool, message: string,
  *     mergeTitleIds: list<int>, changedRows: ChangedRows, serverReads: LaneServerReads,
- *     waveTwo: list<WaveTwoPassResult>, startedAt: float, seconds: float, scope: LaneScope, scopeFile: string,
+ *     waveTwo: list<WaveTwoPassResult>, fullSyncs: list<int>, startedAt: float, seconds: float, scope: LaneScope, scopeFile: string,
  *     ended: bool, inboxRead: int, endedAt: float, pass: int}
  */
 final class LaneSupervisor
@@ -368,6 +368,7 @@ final class LaneSupervisor
             'changedRows' => new ChangedRows(),
             'serverReads' => new LaneServerReads(),
             'waveTwo' => [],
+            'fullSyncs' => [],
             'startedAt' => $this->monotonicClock->now(),
             'seconds' => 0.0,
             'scope' => $scope,
@@ -643,12 +644,13 @@ final class LaneSupervisor
      * `mergeTitleIds` are the titles the lane wrote and left for the parent's final merge,
      * `changedRows` the rows the parent announces after it, and `serverReads` what a media
      * server's lane read of each connection, which the parent's settle reads. `waveTwo` is what
-     * each pass of a wave 2 lane wrote, in the order it made them. A lane
+     * each pass of a wave 2 lane wrote, in the order it made them, and `fullSyncs` the connections a
+     * media manager's lane read in a full sync but for the albums it held back. A lane
      * that died before its summary reports none, and `ok` is then false. `seconds` is how long
      * the lane ran, 0 for one that never exited. A queued lane that never started is reported
      * with `ok` false and exit code -1.
      *
-     * @return list<array{lane: EnrichmentLane, ok: bool, exitCode: int, counts: array<string, int>, message: string, mergeTitleIds: list<int>, changedRows: ChangedRows, serverReads: LaneServerReads, waveTwo: list<WaveTwoPassResult>, seconds: float}>
+     * @return list<array{lane: EnrichmentLane, ok: bool, exitCode: int, counts: array<string, int>, message: string, mergeTitleIds: list<int>, changedRows: ChangedRows, serverReads: LaneServerReads, waveTwo: list<WaveTwoPassResult>, fullSyncs: list<int>, seconds: float}>
      */
     public function outcomes(): array
     {
@@ -669,6 +671,7 @@ final class LaneSupervisor
                 'changedRows' => $child['changedRows'],
                 'serverReads' => $child['serverReads'],
                 'waveTwo' => $child['waveTwo'],
+                'fullSyncs' => $child['fullSyncs'],
                 'seconds' => $child['seconds'],
             ];
         }
@@ -683,6 +686,7 @@ final class LaneSupervisor
                 'changedRows' => new ChangedRows(),
                 'serverReads' => new LaneServerReads(),
                 'waveTwo' => [],
+                'fullSyncs' => [],
                 'seconds' => 0.0,
             ];
         }
@@ -1002,6 +1006,7 @@ final class LaneSupervisor
                 array_map(WaveTwoPassResult::fromSaved(...), is_array($event['waveTwo'] ?? null) ? $event['waveTwo'] : []),
                 static fn(?WaveTwoPassResult $result): bool => $result !== null,
             ));
+            $child['fullSyncs'] = Cast::toPositiveIntList($event['fullSyncs'] ?? null);
             if (($event['ok'] ?? true) !== true) {
                 $child['ok'] = false;
                 $child['message'] = Cast::toString($event['note'] ?? '');

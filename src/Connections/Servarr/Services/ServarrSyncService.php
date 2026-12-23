@@ -42,6 +42,7 @@ use App\Library\Merge\MergeProgress;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Scanner\ScanFence;
 use App\Library\Scanner\ScanPaths;
+use App\MediaManager\HeldBackAlbums;
 use App\MediaManager\MediaManagerOwedReads;
 use App\MediaManager\MediaManagerReadPace;
 use App\MediaManager\MediaManagerScanCoverage;
@@ -182,6 +183,7 @@ class ServarrSyncService implements MediaManagerScanSync
         ?WorkProgressListener $progress = null,
         array                 $skipTitleIds = [],
         ?DeferredMerge        $deferredMerge = null,
+        ?HeldBackAlbums       $heldBack = null,
     ): MediaManagerSyncStats {
         // An empty list covers the whole library, which only a fence of every library may ask for.
         if ($directoryPrefixes->isEmpty() && !$directoryPrefixes->fence->coversEveryLibrary()) {
@@ -193,7 +195,7 @@ class ServarrSyncService implements MediaManagerScanSync
         $wholeLibraries = $directoryPrefixes->fence->wholeLibraries();
         $wholeOnly = $directoryPrefixes->isEmpty() || $wholeLibraries->holdsAll($directoryPrefixes->paths);
 
-        return $this->syncForceForDirectories($type, $directoryPrefixes->paths, $preferBulkPathLookup && $wholeOnly, $progress, $skipTitleIds, $deferredMerge, $wholeLibraries);
+        return $this->syncForceForDirectories($type, $directoryPrefixes->paths, $preferBulkPathLookup && $wholeOnly, $progress, $skipTitleIds, $deferredMerge, $heldBack, $wholeLibraries);
     }
 
     /**
@@ -490,6 +492,7 @@ class ServarrSyncService implements MediaManagerScanSync
      * @param array<int, string> $directoryPrefixes
      * @param list<int> $skipTitleIds Deferred titles; see {@see processTitles()}.
      * @param DeferredMerge|null $deferredMerge See {@see syncChangedTitles()}.
+     * @param HeldBackAlbums|null $heldBack The albums wave 1 held back, when this is wave 2's pass.
      * @param ScanFence|null $catalogFence The titles that may be looked for in the downloaded
      *        catalog, see {@see processTitles()}, and null for every title.
      */
@@ -500,6 +503,7 @@ class ServarrSyncService implements MediaManagerScanSync
         ?WorkProgressListener $progress = null,
         array                 $skipTitleIds = [],
         ?DeferredMerge        $deferredMerge = null,
+        ?HeldBackAlbums       $heldBack = null,
         ?ScanFence            $catalogFence = null,
     ): MediaManagerSyncStats {
         $normalizedPrefixes = array_values(array_unique(array_filter(
@@ -543,6 +547,7 @@ class ServarrSyncService implements MediaManagerScanSync
             deferredMerge       : $deferredMerge,
             onlyType            : $type,
             catalogFence        : $catalogFence,
+            heldBack            : $heldBack,
         );
     }
 
@@ -575,6 +580,9 @@ class ServarrSyncService implements MediaManagerScanSync
      * outside them that neither its stored id, its folder's id, nor the history finds is then left
      * unanswered rather than looked for in the downloaded catalog, so its owed read stays due for
      * the next run that covers its library.
+     *
+     * `$heldBack` holds the albums wave 1 held back when this pass is wave 2's, see
+     * {@see HeldBackAlbums}.
      */
     private function processTitles(
         array                 $titles,
@@ -586,6 +594,7 @@ class ServarrSyncService implements MediaManagerScanSync
         ?DeferredMerge        $deferredMerge = null,
         ?string               $onlyType = null,
         ?ScanFence            $catalogFence = null,
+        ?HeldBackAlbums       $heldBack = null,
     ): MediaManagerSyncStats {
         $pass = new ServarrSyncPass(
             forceCompare        : $forceCompare,
@@ -595,6 +604,7 @@ class ServarrSyncService implements MediaManagerScanSync
             libraryFolders      : $this->libraryFolders(),
             handedTitleIds      : array_fill_keys(array_column($titles, 'id'), true),
             newTitlePath        : $this->titlePathFor(...),
+            heldBack            : $heldBack,
         );
         $progress ??= new NullWorkProgress();
         $readTitleIds = $this->reconcileCatalogs($pass, $this->selectTitles($pass, $titles, $skipTitleIds, $onlyType), $progress);

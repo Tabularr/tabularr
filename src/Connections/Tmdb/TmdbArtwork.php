@@ -38,7 +38,7 @@ final readonly class TmdbArtwork implements MetadataProviderArtwork
         return [TmdbModule::TYPE];
     }
 
-    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind, bool $original = false): ?CoverImage
+    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind, bool $original = false, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage
     {
         $size = match ($kind) {
             ArtworkKind::Poster => $original ? self::ORIGINAL_SIZE : self::POSTER_SIZE,
@@ -46,7 +46,7 @@ final readonly class TmdbArtwork implements MetadataProviderArtwork
             default             => null,
         };
 
-        return $size === null ? null : $this->fetch($size, $path);
+        return $size === null ? null : $this->fetch($size, $path, $diagnostics);
     }
 
     public function fetchEpisodeStill(Connection $connection, string $path): ?CoverImage

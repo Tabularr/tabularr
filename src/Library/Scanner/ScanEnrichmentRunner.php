@@ -59,6 +59,7 @@ use App\Library\ValueObjects\ScanStart;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\Services\SilentShareBudget;
+use App\MediaManager\HeldBackAlbums;
 use App\MediaManager\MediaManagerLibraryFills;
 use App\MediaManager\MediaManagerScanCoverage;
 use App\MediaManager\MediaManagerScanSync;
@@ -723,6 +724,22 @@ class ScanEnrichmentRunner
     }
 
     /**
+     * The media manager connections wave 1 read in a full sync but for the albums it held back, so
+     * wave 2, which reads those, completes it. A lane that failed or was stopped read none in full.
+     *
+     * @return list<int>
+     */
+    private static function fullSyncsOf(LaneSupervisor $started): array
+    {
+        $fullSyncs = [];
+        foreach ($started->outcomes() as $outcome) {
+            $fullSyncs = [...$fullSyncs, ...($outcome['ok'] ? $outcome['fullSyncs'] : [])];
+        }
+
+        return $fullSyncs;
+    }
+
+    /**
      * Notes what each media server's lane read, which the lane's summary carried, so the settle
      * closes a first fill only where the lane read a server library, and keeps open the library
      * whose read failed, as it does for a pass in this process. A lane that did not complete
@@ -1270,7 +1287,7 @@ class ScanEnrichmentRunner
             // Wave 2's passes answer for titles as they go, so an ended provider lane sweeps meanwhile.
             $started->sourcesWorking(true);
             try {
-                $this->runWaveTwo($plan, $state, $servarrDirs, $absorbedTitlePaths);
+                $this->runWaveTwo($plan, $state, $servarrDirs, $absorbedTitlePaths, self::fullSyncsOf($started));
             } finally {
                 $started->sourcesWorking(false);
             }
@@ -1378,8 +1395,9 @@ class ScanEnrichmentRunner
      *
      * @param string[] $servarrDirs
      * @param list<string> $absorbedTitlePaths See {@see absorbChangesDuringScan()}.
+     * @param list<int> $fullSyncs See {@see fullSyncsOf()}.
      */
-    private function runWaveTwo(ParallelEnrichmentPlan $plan, ScanState $state, array $servarrDirs, array $absorbedTitlePaths = []): void
+    private function runWaveTwo(ParallelEnrichmentPlan $plan, ScanState $state, array $servarrDirs, array $absorbedTitlePaths = [], array $fullSyncs = []): void
     {
         $covered = [];
         foreach ($plan->laneTitlePaths as $path) {
@@ -1414,7 +1432,7 @@ class ScanEnrichmentRunner
             $managers[] = [$managerPhase, $this->waveTwoMediaManagerPass($plan, $managerPhase, array_values(array_filter(
                 $waveTwoScope,
                 static fn(string $path): bool => isset($held[$path]) || isset($reading[$path]),
-            )))];
+            )), $fullSyncs)];
         }
         $servers = $this->waveTwoMediaServerPasses(
             $plan,
@@ -1545,8 +1563,9 @@ class ScanEnrichmentRunner
      * paths for nothing.
      *
      * @param list<string> $waveTwoScope
+     * @param list<int> $fullSyncs See {@see fullSyncsOf()}.
      */
-    private function waveTwoMediaManagerPass(ParallelEnrichmentPlan $plan, ScanPhase $phase, array $waveTwoScope): ?WaveTwoPass
+    private function waveTwoMediaManagerPass(ParallelEnrichmentPlan $plan, ScanPhase $phase, array $waveTwoScope, array $fullSyncs): ?WaveTwoPass
     {
         if ($phase->mediaManagerType() === null || $this->mediaManagerSyncOf($phase) === null) {
             return null;
@@ -1570,6 +1589,7 @@ class ScanEnrichmentRunner
             $waveTwoScope,
             force: $plan->servarrForce,
             preferBulkPathLookup: $plan->preferBulkServarrLookup,
+            heldBack: $plan->servarrForce ? new HeldBackAlbums($plan->deferredMusicTitleIds, $fullSyncs) : null,
         );
     }
 
@@ -1597,7 +1617,7 @@ class ScanEnrichmentRunner
         // waiting for and a match clears any stale absence row.
         $paths = $this->fence->select($pass->scopePaths);
         $stats = $pass->force
-            ? $sync->syncForceForScan($type, $paths, $plan->preferBulkServarrLookup, $this->progress, deferredMerge: $this->deferredMerge)
+            ? $sync->syncForceForScan($type, $paths, $plan->preferBulkServarrLookup, $this->progress, deferredMerge: $this->deferredMerge, heldBack: $pass->heldBack)
             : $sync->syncChangedTitlesForScan($type, $paths, $this->progress, $this->deferredMerge);
         $this->publishServarrUpdates($stats, $phase);
         $this->runMediaManagerOwedPass($phase, 'titles not yet answered');

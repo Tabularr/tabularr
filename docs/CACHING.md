@@ -482,7 +482,16 @@ A miss lasts six hours when every source answered that it holds no image. When n
 it ends an hour later, as a held image whose source did not answer is asked about again then, so a
 picture shows an hour after a source that was down answers again rather than six. A metadata
 provider's path that fetches no image counts as one that did not answer, because the provider named
-the path and its artwork port cannot tell a missing image from a failed request.
+the path.
+
+The poster of a candidate on Title Matching, `ProviderMatchReview::poster()`, is one address of one
+provider, so there the two are told apart. A provider that answers that it has no such image, or
+answers something that is no image, is a miss of six hours, which a browser keeps for one. A provider
+that did not answer, that answered 408, 425, or 429, or that failed itself with 500 or higher says nothing of
+the poster, so no miss is kept, the browser keeps nothing, and the poster is asked for again at the
+first look after `METADATA_PROVIDER_IMAGE_PAUSE_SECONDS`, one minute. A second request with no answer
+at all within that minute holds back the provider's other candidates' posters for a minute too, so a
+provider that is away costs a page two waits and not one for each poster.
 
 A 404 whose address names the miss is kept by a browser for six hours, the longest the server
 remembers a miss, because that address changes when the miss ends. A 404 for any other address without a

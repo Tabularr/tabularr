@@ -936,7 +936,7 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 | Server | Request | Sent when | Which it is | What the server did |
 |---|---|---|---|---|
 | Plex | `GET /library/sections/{key}/refresh?path={title folder}` | A move, rename, copy, change in place, or deletion of files, a move or rename a canceled or stopped run made and had not told, files a library scan found new or gone, new episode numbers, a follow-up read, Watch History put back, a `.plexmatch` file, and an NFO file for a title Plex does not list, each under Scan Requests | Library scan | Walked the 2 folders of the title folder and nothing else, whether Plex knew the folder or not. It refreshed no metadata, except of a show it never had, which it matched: 1 show, 2 match jobs, and an analysis of the 2 new files. |
-| Plex | `GET /library/sections/{key}/refresh?path={the folder a title left}` | Once, for a title folder that Tabularr renamed or moved whole, or asked Sonarr or Radarr to, and that is gone from the disk, where Plex lists every file it lists there at the title's new folder too. "The old path Plex kept" below gives each condition. | Library scan | Dropped the old path and changed nothing else: the show's and the episodes' rating keys, added dates, collections, and marks stayed, and none of the 80 other shows changed (Plex 1.43.6, lab guest 1572, 2026-12-20). |
+| Plex | `GET /library/sections/{key}/refresh?path={the folder a title left}` | Once, for a title folder that Tabularr renamed or moved whole, or asked Sonarr or Radarr to, and that is gone from the disk, where Plex lists every file it lists there at the title's new folder too. A minute after the run for a title with a copied video, and otherwise after a read of Plex met a file there. "The old path Plex kept" below gives each condition. | Library scan | Dropped the old path and changed nothing else: the show's and the episodes' rating keys, added dates, collections, and marks stayed, and none of the 80 other shows changed (Plex 1.43.6, lab guest 1572, 2026-12-20). |
 | Plex | `GET /library/sections/{key}/refresh` | Once at the end of a run: a deletion beside a copy under another location, or past 25 folders; once at the end of a run of Write NFO Files for the NFO files of movies directly in the section's own folder | Library scan | Walked 461 folders and skipped every one, in under a second. It refreshed no metadata. In a section of 150 movies on Plex NFO Movie it added a new loose movie with its NFO file's text and queued that movie alone. |
 | Plex | `GET /library/sections/{key}/refresh?path={the section's own folder}` | Once at the end of a run for each of a section's own folders that a changed file lies directly in, or that is the folder of a changed title, whether a task changed the file or a library scan found it new or gone | Library scan | In a section of one folder of 112 movies, walked 113 folders and skipped 112, added a new loose movie and matched it alone, and took a gone one away, in about 1 s, the same walk as a library scan of the whole section. In a section of two folders of 20 and 30 movies, walked 21 folders where a library scan of the whole section walked 52. A library scan whose path names the loose file itself walked that one path, added nothing, and took nothing away (Plex 1.43.6.11212, 2026-12-18). |
 | Plex | `PUT /library/metadata/{rating key}/refresh` | A Confirm on Metadata Matches, for the title confirmed; an NFO file for a title Plex lists; Set Episode Order and Look for New Orders; at the end of a run, or among the requests a stopped run owes for a title folder it renamed whole, a title folder Tabularr moved or renamed, or asked Sonarr or Radarr to, whose modified time was not set, once Plex lists the title away from the folder it left, waiting at most one minute after Plex last listed one of the run's moved titles, so the titles of one run share that wait | Metadata refresh of one item | Queued that show alone: 1 show, 2 match jobs, 0.5 s. For 40 moved movies in one run, 40 queued, 40 match jobs, and every external subtitle answered 200 again. |
@@ -1371,12 +1371,23 @@ reader, which hold it for the end of a run.
   writes the old and the new folder down in the owed work ledger, `MediaServerLeftFolderRepository`,
   and the next read of Plex that meets a file at the old folder, as Scan & Update's read of every file
   does, marks it. `LeftFolderDuty` in the background runner then reads that one title once, 2 ms for a
-  movie or a series of two episodes and 40 ms for one of 400, and asks for the library scan. Where Plex
+  movie or a series of two episodes and 40 ms for one of 400, and asks for the library scan. A pass
+  looks at one folder after another until it sent one library scan or a second went by. Where Plex
   has not listed every file at the new folder yet, the folder waits for the next read that meets a file
   there. A later rename of the title carries the earlier folder with it, a folder the title came back to is forgotten, and a
   folder no read met a file at is forgotten after `MEDIASERVER_LEFT_FOLDER_DAYS`, 45 days. Nothing Plex
   answers without reading the title tells it: its change times of a renamed item do not move, and its
   Browse by Folder goes on listing gone folders (lab guest 1572, 2026-12-20).
+- A title with a copied video waits for no read. Plex keeps the old path only of a video that has an
+  identical copy, and Tabularr knows of one from its own file rows: another live file of the same edge
+  hash and size (`MediaServerLeftFolderRepository::holdsACopiedVideo()`), which reads neither the disk
+  nor Plex. At the end of the run, once its library scans were sent, the folder that such a title left
+  is due after `MEDIASERVER_LEFT_FOLDER_ASK_SECONDS`, one minute, so that Plex can finish them.
+  `LeftFolderDuty` then does with it what it does with a folder that a read marked: it reads the title
+  once and sends the library scan only while the old path is still there. While Plex has not listed
+  every file at the new folder, the title is read again after 2, 4, 8, 16, and 32 minutes more, and
+  after the sixth read (`MEDIASERVER_LEFT_FOLDER_ASKS`) the folder waits for the next read of Plex as any
+  other does. A title without a copy costs Plex no request.
 - A rename with Keep Watch History learns it in the put-back, which looks at the series anyway and asks
   for the same library scan once two looks in a row find every file at its new path and one at the old folder still.
 - A scan that reads a folder as gone removes each movie or episode Plex listed a file of there, with
