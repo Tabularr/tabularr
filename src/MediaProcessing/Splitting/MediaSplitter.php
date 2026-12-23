@@ -339,7 +339,7 @@ final class MediaSplitter
                 ? $this->writtenAgain($source, $written, $final, $start, $end)
                 : $this->segmentTempFor($written, $final);
             if ($lines !== null) {
-                $files->discard(...array_values(array_unique(array_column($lines->tracks, 'path'))));
+                $files->discard(...array_values(array_unique(array_column([...$lines->tracks, ...$lines->added], 'path'))));
             }
             if ($tempResult->isFailure()) {
                 $files->discardAll();

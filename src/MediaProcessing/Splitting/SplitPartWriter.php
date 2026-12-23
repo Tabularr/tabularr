@@ -239,14 +239,14 @@ class SplitPartWriter
         try {
             $takesCovers = $source->isMp4 && $source->covers !== [];
             // The times of each file are kept, because FFmpeg would move the first line of a file of lines to the
-            // start, and the part is moved to start at zero, as FFmpeg does without that.
+            // start, and a part that starts later than at zero is moved there.
             $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
                 ->with('-y')
-                ->withAll($lines === null ? [] : ['-copyts', '-itsoffset', sprintf('%.6F', -$lines->partStart)])
+                ->withAll($lines === null ? [] : ['-copyts', '-itsoffset', sprintf('%.6F', 0.0 - $lines->partStart)])
                 ->with('-i', $partPath)
                 ->with('-f', 'ffmetadata', '-i', $list)
                 ->withWhen($takesCovers, '-i', $source->path);
-            $files = array_values(array_unique(array_column($lines->tracks ?? [], 'path')));
+            $files = array_values(array_unique(array_column([...$lines->tracks ?? [], ...$lines->added ?? []], 'path')));
             foreach ($files as $file) {
                 $command = $command->with('-itsoffset', sprintf('%.6F', $lines->pictureAt ?? 0.0), '-i', $file);
             }
@@ -293,19 +293,38 @@ class SplitPartWriter
     {
         $argv = array_slice($command->argv(), 1);
         $options = [];
+        $inputOf = static fn(string $path, int $stream): string => sprintf('%d:%d', $firstInput + (int) array_search($path, $files, true), $stream);
         foreach (self::indexes($lines->streams) as $output => $index) {
             $track = $lines->tracks[$index] ?? null;
             $at = $track === null ? null : array_find_key($argv, static fn(string $argument, int $position): bool => $argument === '0:' . $index && ($argv[$position - 1] ?? '') === '-map');
             if ($track === null || $at === null) {
                 continue;
             }
-            $argv[$at] = $firstInput + (int) array_search($track['path'], $files, true) . ':' . $track['stream'];
+            $argv[$at] = $inputOf($track['path'], $track['stream']);
             $stream = array_find($lines->streams, static fn(array $stream): bool => Cast::toIntOrNull($stream['index'] ?? null) === $index) ?? [];
-            $flags = self::flags($stream);
-            array_push($options, ...ExactCutter::tagsOf($lines->streams, $index, (string) $output), ...['-disposition:' . $output, $flags === [] ? '0' : implode('+', $flags)]);
+            array_push($options, ...self::asTheSource($stream, $output));
+        }
+        $command = FfmpegStreamMap::withOutputOptions($command->withoutArguments()->withAll(array_values($argv)), $options);
+        // A track the part lacks comes after all of its own, the covers of an MP4 among them.
+        $next = count(array_keys($argv, '-map', true));
+        foreach ($lines->added as $track) {
+            $command = self::beforeOutput($command, ['-map', $inputOf($track['path'], $track['stream']), ...self::asTheSource($track['source'], $next++)]);
         }
 
-        return FfmpegStreamMap::withOutputOptions($command->withoutArguments()->withAll(array_values($argv)), $options);
+        return $command;
+    }
+
+    /**
+     * The options that give output stream `$output` the tags and the flags of `$stream`.
+     *
+     * @param array<string, mixed> $stream
+     * @return list<string>
+     */
+    private static function asTheSource(array $stream, int $output): array
+    {
+        $flags = self::flags($stream);
+
+        return [...ExactCutter::tagsOf([['index' => 0] + $stream], 0, (string) $output), '-disposition:' . $output, $flags === [] ? '0' : implode('+', $flags)];
     }
 
     /**

@@ -102,6 +102,29 @@ final class KeyframePartLinesTest extends TestCase
         self::assertSame([[[['number' => 1, 'codec' => 'subrip', 'from' => null], ['number' => 2, 'codec' => 'dvb_subtitle', 'from' => null]], 0.021, 26.021]], $this->read);
     }
 
+    /** The lead-in of the sound gives a part a start below zero, which it keeps, and a part of a transport stream starts later and is moved to zero. */
+    public function testAPartIsMovedOnlyWhereItStartsLaterThanAtZero(): void
+    {
+        foreach ([[-0.021, 0.059, 0.0, 0.059], [1.4, 1.48, 1.4, 0.08]] as [$fileStart, $start, $moved, $pictureAt]) {
+            $this->files['Show_001.mkv'] = ['start' => $start, 'fileStart' => $fileStart] + $this->files['Show_001.mkv'];
+            $lines = $this->ofPart('/tmp/Show_001.mkv', 26.021, 40.0);
+            self::assertEqualsWithDelta([$moved, $pictureAt], [$lines?->partStart, $lines?->pictureAt], 0.000001);
+        }
+    }
+
+    /** FFmpeg writes no VobSub track into an MP4 or a VOB in which none of its lines starts, so the part gets the track with the line that runs into it. */
+    public function testATrackThePartLacksIsAddedToIt(): void
+    {
+        $streams = [...self::STREAMS, ['index' => 5, 'codec_type' => 'subtitle', 'codec_name' => 'dvd_subtitle', 'tags' => ['language' => 'eng']], ['index' => 6, 'codec_type' => 'subtitle', 'codec_name' => 'dvd_subtitle', 'tags' => ['language' => 'spa']]];
+        $inPart = [...self::STREAMS, ['index' => 5, 'codec_type' => 'subtitle', 'codec_name' => 'dvd_subtitle', 'tags' => ['language' => 'spa']]];
+
+        $lines = $this->lines($inPart)->ofPart('/media/Show.mkv', $streams, '/tmp/lines.mkv', [], '/tmp/Show_001.mkv', 26.021, null, new ExactCutFiles(static function (): void {}, static function (): void {}));
+
+        self::assertTrue($lines->isSuccess(), $lines->getMessage());
+        self::assertSame([2 => 0, 4 => 1, 5 => 3], array_map(static fn(array $track): int => $track['stream'], $lines->getValue()->tracks ?? []));
+        self::assertSame([['path' => '/tmp/Show_001.mkv-lines.mkv.tabularr-part', 'stream' => 2, 'source' => $streams[5]]], $lines->getValue()?->added);
+    }
+
     /** A part no line crosses is not copied again. */
     public function testAPartWithoutALineAcrossItsCutsKeepsItsOwnTracks(): void
     {
@@ -132,13 +155,13 @@ final class KeyframePartLinesTest extends TestCase
         self::assertSame([], $this->lines()->mp4Text(self::STREAMS, '/media/Show.mkv')->getValue());
     }
 
-    /** A part that lost a track, and a file of the lines that cannot be read, are failures, which leave the part as FFmpeg cut it. */
+    /** A part with a track the file has not, and a file of the lines that cannot be read, are failures, which leave the part as FFmpeg cut it. */
     public function testWhatCannotBeReadFails(): void
     {
         $files = new ExactCutFiles(static function (): void {}, static function (): void {});
         $this->files['Show_001.mkv']['packets'] = [[0.04, false]];
         self::assertTrue($this->lines()->ofPart('/media/Show.mkv', self::STREAMS, '/tmp/lines.mkv', [], '/tmp/Show_001.mkv', 26.021, null, $files)->isFailure(), 'no keyframe at its start');
-        $fewer = $this->lines(array_slice(self::STREAMS, 0, 4))->ofPart('/media/Show.mkv', self::STREAMS, '/tmp/lines.mkv', [], '/tmp/Show_000.mkv', 26.021, null, $files);
+        $fewer = $this->lines([...self::STREAMS, ['index' => 5, 'codec_type' => 'subtitle', 'codec_name' => 'subrip']])->ofPart('/media/Show.mkv', self::STREAMS, '/tmp/lines.mkv', [], '/tmp/Show_000.mkv', 26.021, null, $files);
         self::assertTrue($fewer->isFailure());
         self::assertSame('A part does not hold the subtitle tracks of the file', $fewer->getMessage());
     }

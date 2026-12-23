@@ -205,14 +205,11 @@ class KeyframePartLines
         if ($written->isFailure() || $picture->isFailure()) {
             return Result::commandFailure('Could not read a part')->withCause($written->isFailure() ? $written : $picture);
         }
-        // The parts hold the subtitle tracks of the source in the same order.
-        $indexes = self::subtitleIndexes($streams);
-        $places = self::subtitleIndexes($written->getValue());
-        if (count($indexes) !== count($places)) {
+        $placeOf = self::placesInPart($streams, $written->getValue());
+        if ($placeOf === null) {
             return Result::logicFailure('A part does not hold the subtitle tracks of the file');
         }
-        $placeOf = array_combine($indexes, $places);
-        $tracks = [];
+        $taken = [];
         if ($lines !== null && $crossed->getValue()) {
             $path = TempDirectoryNames::besideWaiting($part, '-lines.mkv');
             $files->record($path);
@@ -221,7 +218,7 @@ class KeyframePartLines
                 return $saved;
             }
             foreach ($inMatroska as $position => $track) {
-                $tracks[$placeOf[$track['index']]] = ['path' => $path, 'stream' => $position];
+                $taken[$track['index']] = ['path' => $path, 'stream' => $position];
             }
         }
         if ($textCrosses) {
@@ -232,11 +229,26 @@ class KeyframePartLines
                 return $saved;
             }
             foreach (array_keys($mp4Text) as $position => $index) {
-                $tracks[$placeOf[$index]] = ['path' => $path, 'stream' => $position];
+                $taken[$index] = ['path' => $path, 'stream' => $position];
             }
         }
 
-        return Result::successWithNullableObject(new SplitPartLines($tracks, $picture->getValue()['fileStart'], $picture->getValue()['after'], $written->getValue()), SplitPartLines::class, '', LogLevel::Debug);
+        $tracks = [];
+        $added = [];
+        foreach ($streams as $stream) {
+            $index = Cast::toInt($stream['index'] ?? 0);
+            if (isset($taken[$index], $placeOf[$index])) {
+                $tracks[$placeOf[$index]] = $taken[$index];
+            } elseif (isset($taken[$index])) {
+                $added[] = $taken[$index] + ['source' => $stream];
+            }
+        }
+        // The lead-in an encoder writes before its sound gives a Matroska part a start below zero, which FFmpeg
+        // writes again as it is, so only a part that starts later, as in a transport stream, is moved.
+        ['fileStart' => $fileStart, 'after' => $after] = $picture->getValue();
+        $partStart = max(0.0, $fileStart);
+
+        return Result::successWithNullableObject(new SplitPartLines($tracks, $partStart, $fileStart + $after - $partStart, $written->getValue(), $added), SplitPartLines::class, '', LogLevel::Debug);
     }
 
     /**
@@ -286,19 +298,32 @@ class KeyframePartLines
     }
 
     /**
+     * The index in the part of each subtitle track of the source, by its index there, without those the part
+     * lacks, or null when the part holds another. The part has them in the source's order, so each is
+     * the next one of the same kind and language.
+     *
      * @param list<array<string, mixed>> $streams
-     * @return list<int>
+     * @param list<array<string, mixed>> $inPart
+     * @return array<int, int>|null
      */
-    private static function subtitleIndexes(array $streams): array
+    private static function placesInPart(array $streams, array $inPart): ?array
     {
-        $indexes = [];
-        foreach ($streams as $stream) {
-            if (($stream['codec_type'] ?? null) === 'subtitle') {
-                $indexes[] = Cast::toInt($stream['index'] ?? 0);
+        $subtitles = static fn(array $of): array => array_values(array_filter($of, static fn(mixed $stream): bool => is_array($stream) && ($stream['codec_type'] ?? null) === 'subtitle'));
+        $kind = static function (mixed $stream): string {
+            $tags = is_array($stream) && is_array($stream['tags'] ?? null) ? $stream['tags'] : [];
+
+            return Cast::toString(is_array($stream) ? $stream['codec_name'] ?? '' : '') . ' ' . Cast::toString($tags['language'] ?? 'und');
+        };
+        $left = $subtitles($inPart);
+        $places = [];
+        foreach ($subtitles($streams) as $stream) {
+            if ($left !== [] && $kind($left[0]) === $kind($stream)) {
+                $places[Cast::toInt(is_array($stream) ? $stream['index'] ?? 0 : 0)] = Cast::toInt(is_array($left[0]) ? $left[0]['index'] ?? 0 : 0);
+                array_shift($left);
             }
         }
 
-        return $indexes;
+        return $left === [] ? $places : null;
     }
 
     /**

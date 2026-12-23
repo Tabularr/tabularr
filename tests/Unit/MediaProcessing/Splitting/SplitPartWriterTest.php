@@ -364,12 +364,15 @@ final class SplitPartWriterTest extends TestCase
         $streams = [self::stream(0, 'video'), self::stream(1, 'subtitle', 'mov_text', ['language' => 'eng'])];
         $writer = $this->writer([...$streams, self::stream(2, 'video', 'mjpeg', [], ['attached_pic'])]);
         $source = $this->read($writer, '/media/a.mp4');
-        $lines = new \App\MediaProcessing\Splitting\SplitPartLines([1 => ['path' => '/tmp/text.mp4', 'stream' => 0]], 0.0, 0.0, $streams);
+        $lines = new \App\MediaProcessing\Splitting\SplitPartLines([1 => ['path' => '/tmp/text.mp4', 'stream' => 0]], 0.0, 0.0, $streams, [
+            ['path' => '/tmp/lines.mkv', 'stream' => 0, 'source' => self::stream(7, 'subtitle', 'dvd_subtitle', ['language' => 'spa'], ['forced'])],
+        ]);
 
         self::assertTrue($writer->writePart($source, '/tmp/part.mp4', $this->dir . '/out.mp4', 26.0, 40.0, lines: $lines)->isSuccess());
 
         $argv = array_last($this->commands) ?? [];
-        self::assertSame(['0:0', '3:0', '2:2'], array_values(array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-map', true))));
-        self::assertSame(['/tmp/part.mp4', '/media/a.mp4', '/tmp/text.mp4'], array_values(array_filter(array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-i', true)), static fn(string $input): bool => !str_ends_with($input, '.txt'))));
+        self::assertSame(['0:0', '3:0', '2:2', '4:0'], array_values(array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-map', true))));
+        self::assertStringEndsWith('-map 4:0 -metadata:s:3 language=spa -disposition:3 forced ' . $this->dir . '/out.mp4', implode(' ', $argv), 'a track the part lacks comes last');
+        self::assertSame(['/tmp/part.mp4', '/media/a.mp4', '/tmp/text.mp4', '/tmp/lines.mkv'], array_values(array_filter(array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-i', true)), static fn(string $input): bool => !str_ends_with($input, '.txt'))));
     }
 }
