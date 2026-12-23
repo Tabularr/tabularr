@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Execution;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Background\RunnerStartupWait;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -28,6 +29,7 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\History\JobListedFileRepository;
 use App\Tasks\Execution\LaunchOptionSanitizer;
 use App\Tasks\Execution\QueuedJobGate;
+use App\Tasks\Execution\StartupWaitDuty;
 use App\Tasks\Execution\Support\StoppedRunEvent;
 use App\Tasks\Execution\Support\TaskEndNotifier;
 use App\Tasks\Execution\TaskConnectionPreflight;
@@ -36,6 +38,7 @@ use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskToolPreflight;
 use App\Tasks\Execution\TaskWorkerLauncher;
+use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
@@ -48,6 +51,7 @@ use App\Web\Services\RebuildTitleMetadataTaskLauncher;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
@@ -55,6 +59,7 @@ use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\NoWaitingScans;
 use Tests\Support\Tasks\StoppedRunLogs;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
 
 /**
@@ -67,12 +72,20 @@ use Tests\Support\ToolAvailabilityFactory;
 final class TaskHandlerJoinTest extends TestCase
 {
     use AssertsResults;
+    use CreatesTemporaryDirectories;
 
     private const string FOLDER = '/media/Movies/Mother (2009)';
     private const string FILE = self::FOLDER . '/Mother (2009).en.srt';
 
     private SqliteConnection $db;
     private TaskHandler $handler;
+    private TaskJobLifecycleRepository $lifecycle;
+
+    /** The clock of the startup wait, made with the first wait of a test. */
+    private ?SettableMonotonicClock $monotonic = null;
+
+    /** The file that holds the runner's first start. */
+    private ?string $waitFile = null;
 
     /** How many times the queue was drained. */
     private int $drains = 0;
@@ -94,6 +107,7 @@ final class TaskHandlerJoinTest extends TestCase
         $registry = new TaskRegistry();
         $queue = new TaskQueueRepository($main, $factory, $logger, $registry, $results, sameFile: new \App\Core\Files\SameFileOnDisk(null));
         $lifecycle = new TaskJobLifecycleRepository(new SystemMonotonicClock(), $main, $factory, $logger, $queue, new JobListedFileRepository($main, $factory, $logger), self::createStub(TaskEndNotifier::class), StoppedRunLogs::inDirectory(), self::createStub(StoppedRunEvent::class), self::createStub(\App\Tasks\Execution\Support\ClosingRunUpdate::class), self::createStub(\App\Tasks\Jobs\UnfinishedFirstScans::class));
+        $this->lifecycle = $lifecycle;
         $gate = self::createStub(QueuedJobGate::class);
         $gate->method('claimNextEligible')->willReturnCallback(function (): null {
             $this->drains++;
@@ -307,6 +321,7 @@ final class TaskHandlerJoinTest extends TestCase
             'trigger_source' => 'auto',
             ...($options === [] ? [] : ['options' => $options]),
             'target_summary' => 'What a stopped run or an update left waiting.',
+            TaskJob::STARTUP_WAIT_OPTION => true,
         ], SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS));
         $startsAt = DbClock::parse(Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $waiting)));
         self::assertNotNull($startsAt);
@@ -343,6 +358,113 @@ final class TaskHandlerJoinTest extends TestCase
 
         self::assertNotSame($waiting, $saved, 'The save\'s merge joined the merge that waits.');
         self::assertSame('', Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $saved)), 'The save\'s merge waits.');
+    }
+
+    /**
+     * Tabularr restarts while runs wait in the queue. At the first start of the runner in the new launch,
+     * the start of each run Tabularr queued by itself moves to the end of the new startup wait, whether it
+     * waited for the earlier wait or for a worker, and so does a schedule's. A run a person started and one
+     * another app asked for keep theirs, and a runner that a recycle starts moves nothing.
+     */
+    public function testARestartMovesTheStartOfTheRunsTabularrQueuedByItself(): void
+    {
+        $queue = $this->queueAtARestart();
+        $wait = $this->startupWait();
+        $wait->begin();
+        $this->published = [];
+
+        self::assertTrue($this->duty($wait)->tick()->isSuccess());
+
+        foreach (['held', 'waits for a worker', 'schedule'] as $kind) {
+            self::assertEqualsWithDelta(time() + SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS, (int) $this->startOf($queue[$kind]), 2, $kind);
+            self::assertContains([$queue[$kind], 'start moved', null], $this->published, $kind);
+        }
+        self::assertNull($this->startOf($queue['person']));
+        self::assertEqualsWithDelta(time() + 90, (int) $this->startOf($queue['webhook']), 2);
+
+        $this->db->exec("UPDATE jobs SET not_before = datetime('now', '+30 seconds') WHERE id = " . $queue['held']);
+        $successor = $this->startupWait();
+        $successor->begin();
+        self::assertTrue($this->duty($successor)->tick()->isNoOp());
+        self::assertEqualsWithDelta(time() + 30, (int) $this->startOf($queue['held']), 2, 'a recycled runner keeps the wait');
+    }
+
+    /**
+     * A clock set back by an hour while the wait lasts leaves each held run an hour more to wait. Once the
+     * wait has ended by the monotonic clock, the runs it alone held start, and a start another app chose stays.
+     */
+    public function testAClockSetBackHoldsNoRunPastTheStartupWait(): void
+    {
+        $queue = $this->queueAtARestart();
+        $wait = $this->startupWait();
+        $wait->begin();
+        $duty = $this->duty($wait);
+        self::assertTrue($duty->tick()->isSuccess());
+        $this->db->exec("UPDATE jobs SET not_before = datetime(not_before, '+3600 seconds') WHERE not_before IS NOT NULL");
+        self::assertNotNull($this->monotonic);
+        $this->monotonic->advance(SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 1);
+        self::assertTrue($duty->tick()->isNoOp(), 'the wait has a second left');
+        self::assertSame(1, $duty->secondsUntilNextTick());
+        $this->drains = 0;
+        $this->monotonic->advance(1);
+
+        self::assertTrue($duty->tick()->isSuccess());
+
+        foreach (['held', 'waits for a worker', 'schedule'] as $kind) {
+            self::assertLessThanOrEqual(time(), (int) $this->startOf($queue[$kind]), $kind);
+        }
+        self::assertGreaterThan(0, $this->drains);
+        self::assertGreaterThan(time() + 3600, (int) $this->startOf($queue['webhook']));
+        self::assertTrue($duty->tick()->isNoOp());
+    }
+
+    /** A run that went back to the queue looks again when its own work falls due, so the startup wait has no part in its start. */
+    public function testARunThatWentBackToTheQueueKeepsTheStartItChose(): void
+    {
+        $id = $this->queueAtARestart()['held'];
+        $this->db->exec("UPDATE jobs SET status = 'running' WHERE id = " . $id);
+        self::assertTrue(self::assertSucceeded($this->lifecycle->returnToQueue($id, DbClock::fromTimestamp(time() + 60), 'This run looks again.')));
+        $wait = $this->startupWait();
+        $wait->begin();
+        $this->duty($wait)->tick()->log(self::createStub(ResultHandler::class), __METHOD__);
+
+        self::assertEqualsWithDelta(time() + 60, (int) $this->startOf($id), 2);
+    }
+
+    /** @return array<string, int> A queue as a restart finds it, each kind of run by its id. */
+    private function queueAtARestart(): array
+    {
+        $held = $this->launchForAfterStartup(CompressUpdateBackupsSystemTask::class, []);
+        $worker = $this->launchForAfterStartup(RebuildFileAddedDatesSystemTask::class, []);
+        $this->db->exec("UPDATE jobs SET not_before = datetime('now', '-60 seconds') WHERE id = " . $worker);
+        $input = static fn(string $source, string $path): array => ['task_key' => TaskKeys::of(CleanSubtitleFiles::class), 'target_paths' => [$path], 'trigger_source' => $source];
+
+        return [
+            'held' => $held,
+            'waits for a worker' => $worker,
+            'schedule' => self::jobIdOf($this->handler->launch($input('schedule', self::FOLDER . '/1.srt'))),
+            'person' => self::jobIdOf($this->handler->launch($input('manual', self::FOLDER . '/2.srt'))),
+            'webhook' => self::jobIdOf($this->handler->launchDelayed($input('bazarr', self::FOLDER . '/3.srt'), 90)),
+        ];
+    }
+
+    private function startOf(int $jobId): ?int
+    {
+        return DbClock::parse(Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $jobId)));
+    }
+
+    /** The startup wait of one launch, as each runner process of it builds it. */
+    private function startupWait(): RunnerStartupWait
+    {
+        $this->monotonic ??= new SettableMonotonicClock(5_000.0);
+        $this->waitFile ??= $this->createTemporaryDirectory('runner-start') . '/' . RunnerStartupWait::FILE_NAME;
+
+        return new RunnerStartupWait($this->waitFile, 'launch', time(...), $this->monotonic);
+    }
+
+    private function duty(RunnerStartupWait $wait): StartupWaitDuty
+    {
+        return new StartupWaitDuty($wait, $this->handler, self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class));
     }
 
     /** A caller that wrote the file again vouches for what it wrote, so the job it joins does too. */

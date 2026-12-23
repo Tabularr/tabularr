@@ -754,6 +754,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         $result = $this->sqliteStatementRunner->execute("UPDATE \"jobs\"
             SET status = 'queued',
                 not_before = :not_before,
+                options_json = " . TaskQueueRepository::withoutStartupWaitMark() . ",
                 latest_log_line = :line,
                 progress_stages_json = CASE WHEN :has_stages = 1 THEN :stages ELSE progress_stages_json END,
                 percent = 0,

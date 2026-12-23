@@ -14,6 +14,8 @@ use App\MediaManager\MediaManagerTitles;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameFile;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
+use App\MetadataProvider\EpisodeRename\OwedReorder;
+use App\MetadataProvider\EpisodeRename\OwedReorderRepository;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Manage\JoinVideoParts;
@@ -24,8 +26,10 @@ use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Presenters\ReorderFilesDialog;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\ReorderFiles;
+use App\Web\Services\ReorderRename;
 use App\Web\Services\StagedOutputNote;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Library\OwedRenameRunsFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MetadataProvider\FixedSearchMatchHolds;
 
@@ -69,6 +73,12 @@ final class ReorderFilesTest extends TestCase
 
     /** Whether Finished Output is Install, so a joined file replaces its parts without waiting in Staged Files. */
     private bool $autoAccept = true;
+
+    /** The ledger the service writes what a person reorders down in, made when it is first asked for. */
+    private ?OwedRenameRunsFactory $ledger = null;
+
+    /** @var list<OwedReorder> What was written down when the choices were kept. */
+    private array $owedWhenAnswered = [];
 
     /** The series held back as matched only by search, by title id, with the providers that hold it. */
     private FixedSearchMatchHolds $holds;
@@ -425,6 +435,29 @@ final class ReorderFilesTest extends TestCase
         }
     }
 
+    /**
+     * The choices and the rename are in two databases, so both are written down before the first choice is
+     * kept, and the row goes once the rename is queued, or once a refused rename took the choices back.
+     */
+    public function testWhatIsReorderedIsWrittenDownUntilTheRenameIsQueued(): void
+    {
+        foreach (['', 'The queue refused the rename.'] as $refusal) {
+            $this->renameRefused = $refusal;
+            $this->launched = [];
+            $this->owedWhenAnswered = [];
+
+            $started = $this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::PARTS);
+
+            self::assertSame($refusal === '', $started->isSuccess());
+            self::assertCount(1, $this->owedWhenAnswered);
+            $owed = $this->owedWhenAnswered[0];
+            self::assertSame([30, '/tv/Show', 'themoviedb', $this->answered], [$owed->titleId, $owed->titlePath, $owed->service, $owed->answers]);
+            self::assertSame([[701, 702]], ChosenEpisodes::fromText($owed->chosenParts)->parts);
+            self::assertSame(getmypid(), $owed->writer->pid);
+            self::assertSame([], $this->owed()->all()->getValue());
+        }
+    }
+
     /** The parts the first launch hands Rename Files to Episode Order. */
     private function chosenParts(): ChosenEpisodes
     {
@@ -434,6 +467,14 @@ final class ReorderFilesTest extends TestCase
         self::assertIsString($text);
 
         return ChosenEpisodes::fromText($text);
+    }
+
+    /** The ledger the service writes what a person reorders down in. */
+    private function owed(): OwedReorderRepository
+    {
+        $this->ledger ??= new OwedRenameRunsFactory();
+
+        return $this->ledger->reorders;
     }
 
     private function joins(): JoinAfterRename
@@ -481,6 +522,7 @@ final class ReorderFilesTest extends TestCase
         $orders->method('answerTogether')->willReturnCallback(function (int $titleId, string $service, array $answers, callable $then): Result {
             /** @var array<int, list<string>> $answers */
             $this->answered = $answers;
+            $this->owedWhenAnswered = $this->owed()->all()->getValue();
             $done = $then();
             self::assertInstanceOf(Result::class, $done);
             if ($done->isFailure()) {
@@ -523,6 +565,8 @@ final class ReorderFilesTest extends TestCase
             $this->stagedNote(),
             $this->joins(),
             $this->holds,
+            $this->owed(),
+            new ReorderRename($orders, $handler, new TaskRegistry(), new ResultHandler(new SpyLogger())),
         );
     }
 
@@ -566,6 +610,8 @@ final class ReorderFilesTest extends TestCase
             $this->stagedNote(),
             $this->joins(),
             $this->holds,
+            $this->owed(),
+            self::createStub(ReorderRename::class),
         );
     }
 }

@@ -55,6 +55,16 @@ final class TaskJob
     public const string RUN_AGAIN_OPTION = 'run_again';
 
     /**
+     * The mark of a run that waits for the end of the startup wait, or would if it were queued then: one
+     * {@see \App\Tasks\Execution\AfterStartupLauncher} launched, or a schedule's whose time fell just before
+     * Tabularr started. {@see \App\Tasks\Execution\StartupWaitDuty} moves the start of such a run when
+     * Tabularr starts again and lets it start once the wait has ended. A run whose start is given another
+     * reason, because it went back to the queue or was brought forward, loses the mark. It is engine
+     * plumbing that lands on the job past the option sanitizer, and no two launches differ by it.
+     */
+    public const string STARTUP_WAIT_OPTION = 'startup_wait';
+
+    /**
      * The option that holds the names of the libraries a schedule's scan left out, because
      * their first scan has not started. It is engine plumbing, as `scan_gates` is, and the scan
      * names them in its task log.
@@ -748,8 +758,8 @@ final class TaskJob
      * The run's task options without `run_all`, `scan_gates`, the watcher's
      * {@see WATCHED_FILES_OPTION}, a schedule's {@see LEFT_OUT_LIBRARIES_OPTION}, and the ids of
      * {@see FEED_ITEM_IDS_OPTION}, the {@see DECIDED_TITLES_OPTION}, which the launch writes beside them,
-     * and the waiting scan's {@see OWED_FOLDERS_OPTION}, {@see SCAN_REQUESTS_OPTION}, and
-     * {@see OWED_READ_OPTION}. A retry reads the first two from {@see $options}, and an answer
+     * the waiting scan's {@see OWED_FOLDERS_OPTION}, {@see SCAN_REQUESTS_OPTION}, and
+     * {@see OWED_READ_OPTION}, and the {@see STARTUP_WAIT_OPTION}. A retry reads the first two from {@see $options}, and an answer
      * reports each as its own field. A retry is a person's scan, which leaves no library out.
      *
      * @return array<string, mixed>
@@ -758,7 +768,7 @@ final class TaskJob
     {
         $options = $this->options;
         unset($options['run_all'], $options['scan_gates'], $options[self::REPLACES_STAGED_OPTION], $options[self::FOUND_BY_DRY_RUN_OPTION], $options[self::RUN_AGAIN_OPTION], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION], $options[self::DECIDED_TITLES_OPTION]);
-        unset($options[self::OWED_FOLDERS_OPTION], $options[self::SCAN_REQUESTS_OPTION], $options[self::OWED_READ_OPTION]);
+        unset($options[self::OWED_FOLDERS_OPTION], $options[self::SCAN_REQUESTS_OPTION], $options[self::OWED_READ_OPTION], $options[self::STARTUP_WAIT_OPTION]);
 
         return $options;
     }

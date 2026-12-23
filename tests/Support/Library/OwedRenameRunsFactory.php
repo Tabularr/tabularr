@@ -26,6 +26,9 @@ final class OwedRenameRunsFactory
     /** The moves of title folders in the same ledger. */
     public readonly OwedTitleFolderMoveRepository $titleFolderMoves;
 
+    /** What a person reorders, in the same ledger. */
+    public readonly \App\MetadataProvider\EpisodeRename\OwedReorderRepository $reorders;
+
     /** The run a row written here is of. */
     public readonly RuntimeProcessContext $process;
 
@@ -46,6 +49,7 @@ final class OwedRenameRunsFactory
             }
         };
         $this->repository = self::over($database, $this->process);
+        $this->reorders = self::reordersOver($database);
         $this->titleFolderMoves = self::titleFolderMovesOver($database, $this->process);
     }
 
@@ -59,6 +63,12 @@ final class OwedRenameRunsFactory
     public static function titleFolderMovesOver(MainDatabase $database, RuntimeProcessContext $process = new RuntimeProcessContext(), VolumeIdentity $volumes = new VolumeIdentity()): OwedTitleFolderMoveRepository
     {
         return new OwedTitleFolderMoveRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()), new OwedRenameRows($database, new SpyLogger(), new SqliteRunnerFactory(), $process, $volumes));
+    }
+
+    /** What a person reorders, over `$database`. */
+    public static function reordersOver(MainDatabase $database): \App\MetadataProvider\EpisodeRename\OwedReorderRepository
+    {
+        return new \App\MetadataProvider\EpisodeRename\OwedReorderRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()));
     }
 
     /** A repository of its own, for a test that does not read what was written down. */

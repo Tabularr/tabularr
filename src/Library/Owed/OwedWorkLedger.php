@@ -185,6 +185,15 @@ final class OwedWorkLedger
      */
     public const string TITLE_FOLDER_MOVE = 'title-folder-move';
 
+    /**
+     * What a person chose in Reorder Files for a series no media manager manages, from before the first
+     * choice is kept until the rename that follows is queued. Subject: the number of the ledger's write that
+     * made the row. Path: the series' folder. Detail: a JSON object of `title_id`, `service`, `answers`,
+     * `chosen_parts`, `worker_pid`, `worker_start_mark`, and `written_at` (a Unix time), see
+     * {@see \App\MetadataProvider\EpisodeRename\OwedReorder}.
+     */
+    public const string REORDER_RENAME = 'reorder-rename';
+
     /** The name of the ledger's sequence in `scan_owed_sequences`. */
     private const string SEQUENCE = 'scan_owed_work_items';
 

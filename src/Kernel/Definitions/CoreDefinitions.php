@@ -412,6 +412,8 @@ final class CoreDefinitions
                     self::resolve($container, Logger::class),
                     [
                         self::resolve($container, \App\Web\Api\HeldCalls\HeldCallsDuty::class),
+                        // Before the scheduling duty, whose first pass starts what waits in the queue.
+                        self::resolve($container, \App\Tasks\Execution\StartupWaitDuty::class),
                         self::resolve($container, SchedulingDuty::class),
                         self::resolve($container, NotificationDispatchDuty::class),
                         self::resolve($container, \App\Tasks\Scripts\ScriptTaskWatchDuty::class),
@@ -432,6 +434,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Tasks\System\RebuildEpisodeMatchesDuty::class),
                         self::resolve($container, \App\Tasks\System\ConnectionUseOwedDuty::class),
                         self::resolve($container, \App\Web\Setup\SetupTriggerUrlDuty::class),
+                        self::resolve($container, \App\Web\Services\ReorderRenameDuty::class),
                         self::resolve($container, \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class),
                         self::resolve($container, \App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty::class),
                         self::resolve($container, \App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty::class),

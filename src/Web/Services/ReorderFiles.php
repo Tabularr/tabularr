@@ -9,6 +9,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\EpisodeCode;
@@ -22,6 +23,8 @@ use App\MediaManager\MediaManagerTitles;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameFile;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
+use App\MetadataProvider\EpisodeRename\OwedReorder;
+use App\MetadataProvider\EpisodeRename\OwedReorderRepository;
 use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -75,6 +78,8 @@ readonly class ReorderFiles
         private StagedOutputNote $staged,
         private JoinAfterRename $joins,
         private SearchMatchHolds $searchMatchHolds,
+        private OwedReorderRepository $owed,
+        private ReorderRename $rename,
     ) {}
 
     /**
@@ -263,8 +268,9 @@ readonly class ReorderFiles
     /**
      * Keeps the choices where Choose Episodes keeps them and queues Rename Files to Episode Order on
      * the series, which names each group of files chosen for one episode as its parts. Both happen or
-     * neither does: every read comes first, and a queue that fails takes the choices back, so the
-     * series never keeps choices that no rename follows. A choice is kept for the file's episode,
+     * neither does: every read comes first, a queue that fails takes the choices back, and a process
+     * that is killed in between has both finished by the background runner, so the series never keeps
+     * choices that no rename follows. A choice is kept for the file's episode,
      * because Tabularr keeps answers by episode, so a file that moves with another is answered with it.
      *
      * @param list<list<ReorderFilesFile>> $sharing Each group of files chosen for one episode, part 1 first.
@@ -298,12 +304,15 @@ readonly class ReorderFiles
         // a join whose tools are missing is said now, while the rename still names the parts.
         $refusal = $two === ReorderFilesDialog::JOIN && $sharing !== [] ? $this->joins->refusal() : null;
         $join = $two === ReorderFilesDialog::JOIN && $sharing !== [] && $refusal === null;
-        $launched = $this->orders->answerTogether($titleId, $choices->getValue()['service'], $answers, fn(): Result => $this->taskHandler->launch([
-            'task_key'       => $this->taskRegistry->keyFor(RenameToEpisodeOrder::class),
-            'target_paths'   => [$titlePath],
-            'trigger_source' => 'manual',
-            'options'        => [RenameToEpisodeOrder::CHOSEN_PARTS => (new ChosenEpisodes(parts: $parts->getValue(), join: $join))->toText()],
-        ])->log($this->resultHandler, __METHOD__));
+        // The choices are kept in one database and the rename is queued in another, so both are written
+        // down first, and a process killed in between leaves them to {@see ReorderRenameDuty}.
+        $reorder = new OwedReorder(0, $titleId, $titlePath, $choices->getValue()['service'], $answers, (new ChosenEpisodes(parts: $parts->getValue(), join: $join))->toText(), ProcessIdentity::current(), time());
+        $written = $this->owed->write($reorder)->log($this->resultHandler, __METHOD__);
+        if ($written->isFailure()) {
+            return Result::databaseFailure('The episodes you chose could not be saved, so nothing was reordered.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $launched = $this->rename->carryOut($reorder);
+        $this->owed->delete($written->getValue())->log($this->resultHandler, __METHOD__);
         if ($launched->isFailure()) {
             return $launched;
         }
