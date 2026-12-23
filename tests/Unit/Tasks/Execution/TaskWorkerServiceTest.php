@@ -45,6 +45,8 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Logging\TaskLogRepository;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileUse\CompletenessInspectors;
@@ -646,7 +648,13 @@ final class TaskWorkerServiceTest extends TestCase
         self::assertSame(SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_DEFAULT_MB . 'M', $this->memoryLimitAtRead);
     }
 
-    /** A limit a person set for one run is that run's, so the queue and the next run are read under the worker's own. */
+    /**
+     * A limit a person set for one run is that run's, so the queue and the next run are read under
+     * the worker's own. PHP refuses a limit below what the process already uses, which hundreds of
+     * test classes before this one can pass, so it runs in a process of its own.
+     */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testALowerLimitOfOneRunEndsWithIt(): void
     {
         $atClaim = null;

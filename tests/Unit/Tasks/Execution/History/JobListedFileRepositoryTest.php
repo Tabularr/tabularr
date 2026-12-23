@@ -156,13 +156,13 @@ final class JobListedFileRepositoryTest extends TestCase
      */
     public function testAPathResultTakesTheRowItsFileIsListedOn(): void
     {
-        self::assertTrue($this->db->exec("INSERT INTO media_files (id, file_path) VALUES (9, '/tv/a.mkv'), (10, '/tv/a.mkv'), (11, '/tv/b.mkv'), (12, '/tv/a.mkv')"));
-        self::assertSucceeded($this->list->seed(7, [['mediaFileId' => 10, 'path' => '/tv/a.mkv'], ['mediaFileId' => 11, 'path' => '/tv/b.mkv']]));
+        self::assertTrue($this->db->exec("INSERT INTO media_files (id, file_path) VALUES (9, '/tv/a.mkv'), (10, '/tv/a.mkv'), (11, 'D:/tv/b.mkv'), (12, '/tv/a.mkv')"));
+        self::assertSucceeded($this->list->seed(7, [['mediaFileId' => 10, 'path' => '/tv/a.mkv'], ['mediaFileId' => 11, 'path' => 'D:/tv/b.mkv']]));
         self::assertSucceeded($this->list->seed(8, [['mediaFileId' => 12, 'path' => '/tv/a.mkv']]));
         $notReached = FileReport::summary(FileReport::REASON_RUN_TIME_LIMIT)->toJson();
 
         self::assertSame(0, self::assertSucceeded($this->list->resolve(7, new JobFileResult(0, 'skipped', reportJson: $notReached, path: '/tv/a.mkv'))));
-        self::assertSame(1, self::assertSucceeded($this->list->resolve(7, new JobFileResult(0, 'failed', path: '\\tv\\b.mkv'))));
+        self::assertSame(1, self::assertSucceeded($this->list->resolve(7, new JobFileResult(0, 'failed', path: 'D:\\tv\\b.mkv'))));
 
         self::assertSame([[1, 10, 4, 1, null], [2, 11, 5, null, 1]], $this->rows('SELECT seq, media_file_id, state, reason_id, job_file_id FROM runtime.job_listed_files WHERE job_id = 7 ORDER BY seq'));
         self::assertSame([[11, null]], $this->rows('SELECT media_file_id, file_path FROM runtime.job_files'));

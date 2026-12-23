@@ -75,6 +75,15 @@ final class PartJoinerTest extends TestCase
     /** Where the video of the joined file starts, in seconds. */
     private float $videoStart = 0.0;
 
+    /** Where the video of a trimmed file starts in it, in seconds, which is with the file for a stretch cut at its mark. */
+    private float $trimmedVideoStart = 0.0;
+
+    /** @var list<string> What the join itself noted in the log. */
+    private array $notes = [];
+
+    /** The part of a trimmed file's reading that a time limit ends, "pictures" or "length", or ''. */
+    private string $stoppedReading = '';
+
     /** @var array<string, float> Where a part starts in its own times, by its file name, for one that starts later than at zero. */
     private array $fileStarts = [];
 
@@ -371,6 +380,9 @@ final class PartJoinerTest extends TestCase
         $logger->method('warning')->willReturnCallback(function (string $message): void {
             $this->warnings[] = $message;
         });
+        $logger->method('info')->willReturnCallback(function (string $message): void {
+            $this->notes[] = $message;
+        });
 
         $mkvMerge = self::createStub(MkvMergeProvider::class);
         $mkvMerge->method('readFresh')->willReturnCallback(fn(string $path): Result => match (true) {
@@ -386,11 +398,12 @@ final class PartJoinerTest extends TestCase
 
             return Result::successWithArray(['times' => array_values(array_filter($this->keyframes, static fn(float $time): bool => $time >= $from && $time <= $to)), 'frame' => 0.04]);
         });
-        $ffprobe->method('videoTiming')->willReturnCallback(fn(string $path): Result => Result::successWithArray(['start' => $this->videoStart, 'fileStart' => $this->fileStarts[basename($path)] ?? 0.0, 'frame' => 0.04]));
+        $ffprobe->method('videoTiming')->willReturnCallback(fn(string $path): Result => Result::successWithArray(['start' => dirname($path) === $this->folder || basename($path) === 'joined.mkv' ? $this->videoStart : $this->trimmedVideoStart, 'fileStart' => $this->fileStarts[basename($path)] ?? 0.0, 'frame' => 0.04]));
         // The packets from the keyframe before a time, in decoding order, which name the last keyframe before it.
         // A trimmed file is read around each mark instead.
         $ffprobe->method('videoPackets')->willReturnCallback(fn(string $path, ?float $from, float $to): Result => match (true) {
             basename($path) === 'joined.mkv' => Result::successWithArray(['start' => 0.0, 'frame' => 0.04, 'packets' => [[8.0, true], [12.0, true], [12.12, false], [12.04, false]]]),
+            $this->stoppedReading === 'pictures' => self::stopped(),
             $this->trimmedPictures === null  => Result::commandFailure('ffprobe could not read the pictures'),
             default                          => Result::successWithArray(['start' => 0.0, 'frame' => 0.04, 'packets' => array_values(array_map(
                 static fn(float $time): array => [$time, false],
@@ -402,6 +415,9 @@ final class PartJoinerTest extends TestCase
         $tracks->method('labeled')->willReturnCallback(fn(string $path, array $identified): Result => $this->tracksCanBeRead ? Result::successWithArray($identified) : Result::commandFailure('unreadable'));
         $mediaInfo = self::createStub(MediaInfoService::class);
         $mediaInfo->method('getMediaInfoForPathInMemory')->willReturnCallback(function (string $path): Result {
+            if ($this->stoppedReading === 'length' && dirname($path) !== $this->folder) {
+                return self::stopped();
+            }
             $length = $this->lengths[dirname($path) === $this->folder ? basename($path) : 'output'] ?? null;
 
             return $length === null
@@ -435,6 +451,12 @@ final class PartJoinerTest extends TestCase
             $exact ?? \Tests\Support\ExactCutterFactory::unread(),
             $properties,
         );
+    }
+
+    /** @return Result<never> */
+    private static function stopped(): Result
+    {
+        return Result::commandFailure('The command was not started, because the time limit has passed', \App\Core\Models\LogLevel::Info)->withFailureReason(\App\Core\Models\RunStop::TimeLimit);
     }
 
     /** mkvmerge writes its output, mkvextract a file's chapter XML, and mkvpropedit is recorded. */
@@ -668,6 +690,88 @@ final class PartJoinerTest extends TestCase
         self::assertSame([[8.0, 18.05]], $result->getValue()->kept);
         self::assertStringContainsString('could not re-encode the video', $result->getValue()->trimNote);
         self::assertCount(1, self::namesIn($this->folder . '/.tmp'), 'only the file cut on keyframes is left');
+    }
+
+    /**
+     * A time limit or a Stop that ends a step of the exact cut is no failure of Exact Cuts, so the log says it
+     * at Info, which makes no row on the Events page, and the join ends without cutting on keyframes.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('stepsOfAnExactCut')]
+    public function testAnExactCutThatAStopEndedStartsNoKeyframeCut(string $step): void
+    {
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [
+            new \App\MediaProcessing\Splitting\ExactCutPoint(5.0, 5.0, 0, 5.0, 0, 4.0, frameBefore: 4.96),
+            new \App\MediaProcessing\Splitting\ExactCutPoint(7.0, 7.0, 0, 7.0, 0, 5.9, frameBefore: 6.96),
+        ]);
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('plan')->willReturn($step === 'plan' ? self::stopped() : Result::successWithObject($plan));
+        if ($step === 'stretch') {
+            $cutter->method('writePart')->willReturn(Result::commandFailure('Could not copy the video between the cuts')->withCause(self::stopped()));
+        } else {
+            \Tests\Support\ExactCutterFactory::writesParts($cutter);
+        }
+        $this->stoppedReading = $step;
+        $this->lengths['output'] = 16.05;
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+
+        $result = $this->joiner($cutter)->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[5000, 7000]], true);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(\App\Core\Models\RunStop::TimeLimit, \App\Core\Models\WorkStops::in($result));
+        self::assertSame(\App\Core\Models\LogLevel::Info, $result->getLogLevel());
+        self::assertSame([], $this->warnings);
+        self::assertSame([\App\Core\Utils\NameMark::of('Exact Cuts') . ' was stopped before it had cut the stretches at their marks.'], $this->notes);
+        self::assertFalse(in_array('--split', array_merge(...$this->commands), true), 'mkvmerge cut nothing on keyframes');
+        self::assertSame(['joined.mkv'], self::namesIn($this->folder . '/.tmp'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function stepsOfAnExactCut(): iterable
+    {
+        foreach (['plan', 'stretch', 'pictures', 'length'] as $step) {
+            yield $step => [$step];
+        }
+    }
+
+    /**
+     * mkvmerge marks a part at its first picture. The times in a part's chapters and subtitles count from the
+     * start of its file, which comes half a second before that in a part whose video starts after its
+     * sound, so its chapter at two seconds stands two seconds after its file starts and not after the mark.
+     */
+    public function testTheChaptersOfALaterPartStandOnItsPicturesWhereItsVideoStartsAfterItsSound(): void
+    {
+        $this->videoStart = 0.5;
+        $this->chapters['M - cd2.mkv'] = self::chapterXml(['00:00:02.000000000']);
+
+        $joined = $this->joined(['M - cd1.mkv', 'M - cd2.mkv'], [2]);
+
+        self::assertSame([0.0, 10.026], $joined->starts, 'the dialog draws the join on the first picture of the part');
+        self::assertEqualsWithDelta(9.526, $joined->ownStarts()[1], 0.0001);
+        self::assertSame(0.0, $joined->ownStarts()[0]);
+        self::assertSame([0.0, 10.026, 11.526], \App\MediaProcessing\Joining\JoinedChapters::startsIn($this->writtenChapters), 'Part 2 stays on the first picture');
+    }
+
+    /** The chapters and the subtitles of a trimmed file are placed by the first picture of each stretch, 0.061 seconds after the lengths alone would put it. */
+    public function testAnExactTrimPlacesTheChaptersByTheFirstPictureOfEachStretch(): void
+    {
+        $this->chapters['output'] = self::chapterXml(['00:00:00.000000000', '00:00:06.000000000', '00:00:10.000000000']);
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('plan')->willReturn(Result::successWithObject(new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [
+            new \App\MediaProcessing\Splitting\ExactCutPoint(5.0, 5.0, 0, 5.0, 0, 4.0, frameBefore: 4.96),
+            new \App\MediaProcessing\Splitting\ExactCutPoint(7.0, 7.0, 0, 7.0, 0, 5.9, frameBefore: 6.96),
+        ])));
+        $this->trimmedVideoStart = 0.04;
+        $this->lengths['output'] = 16.05;
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+
+        $result = $this->joiner(\Tests\Support\ExactCutterFactory::writesParts($cutter))->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[5000, 7000]], true);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        // The picture after 4.96 is read at 5.021 seconds from the start of the video, which starts 0.04 seconds in.
+        self::assertSame([0.0, 5.061], $result->getValue()->placed);
+        self::assertSame([0.0, 5.061, 8.061], \App\MediaProcessing\Joining\JoinedChapters::startsIn($this->writtenChapters));
     }
 
     /** A file Exact Cuts does not cut is cut on keyframes as without it, and the join says why. */

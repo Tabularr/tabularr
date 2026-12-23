@@ -8,7 +8,7 @@
  *
  * renderTemplate() stays in step with the PHP renderer,
  * App\Tasks\TrackEdit\TitleFormat\TrackTitleTemplate, byte for byte. The shared parity
- * fixture tests/fixtures/title-format-parity.json runs the same cases through both, so drift
+ * fixture tests/Fixtures/title-format-parity.json runs the same cases through both, so drift
  * turns a gate red. `{a|b}` is the first non-empty alternative, and `{a}|{b}` is a literal
  * pipe separator.
  */

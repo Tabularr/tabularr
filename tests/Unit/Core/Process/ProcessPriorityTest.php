@@ -52,8 +52,10 @@ final class ProcessPriorityTest extends TestCase
         $words = ProcessPriority::Low->shellWords(HostPlatform::Linux);
         $probe = $words . 'echo "$(ps -o ni= -p $$ | tr -d " ")|$(ionice -p $$ 2>/dev/null)"';
 
-        self::assertSame('10|best-effort: prio 7', trim((string) shell_exec('/bin/sh -c ' . escapeshellarg($probe))));
-        self::assertStringStartsWith('15|', trim((string) shell_exec('nice -n 15 /bin/sh -c ' . escapeshellarg($probe))));
+        // tests/bootstrap.php lowers a run that no landing started to 19, which the words leave as it is.
+        $expected = max(10, (int) trim((string) shell_exec('ps -o ni= -p $$')));
+        self::assertSame($expected . '|best-effort: prio 7', trim((string) shell_exec('/bin/sh -c ' . escapeshellarg($probe))));
+        self::assertStringStartsWith(min(19, max($expected, $expected === 10 ? 15 : 19)) . '|', trim((string) shell_exec('nice -n 15 /bin/sh -c ' . escapeshellarg($probe))));
         if (trim((string) shell_exec('command -v ionice')) !== '') {
             self::assertStringEndsWith('|idle', trim((string) shell_exec('ionice -c 3 /bin/sh -c ' . escapeshellarg($probe))));
         }

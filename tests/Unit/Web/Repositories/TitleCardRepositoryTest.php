@@ -587,7 +587,8 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
         yield 'a folder that holds titles' => ['/m', false];
         yield 'a folder that starts with a title\'s name' => ['/m/alphabet', false];
         yield 'an artist' => ['/music/Artist', false];
-        yield 'a Windows path' => ['\\m\\alpha\\s2', true];
+        // On Linux and macOS a backslash is part of a name, so the path is no folder of a title.
+        yield 'a path of backslashes' => ['\\m\\alpha\\s2', DIRECTORY_SEPARATOR === '\\'];
         yield 'nothing' => ['', false];
     }
 

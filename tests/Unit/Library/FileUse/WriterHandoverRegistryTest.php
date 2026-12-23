@@ -125,12 +125,12 @@ final class WriterHandoverRegistryTest extends TestCase
         $queuedAt = time();
         $this->registry->initializeFromJob(
             true,
-            ['/srv/library/media/Videos/Movies/Cryptid (2022)\\Cryptid (2022).mkv'],
+            ['D:/library/media/Videos/Movies/Cryptid (2022)\\Cryptid (2022).mkv'],
             $this->queuedAt($queuedAt),
         );
 
         self::assertTrue($this->registry->isHandedOver(
-            '/srv/library/media/Videos/Movies/Cryptid (2022)/Cryptid (2022).mkv',
+            'D:/library/media/Videos/Movies/Cryptid (2022)/Cryptid (2022).mkv',
             $queuedAt - 30,
         ));
     }

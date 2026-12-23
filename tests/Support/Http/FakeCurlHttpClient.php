@@ -39,16 +39,30 @@ use Tests\Support\Outbound\OutboundRequestsOff;
  * protocol, and expressing those as mock expectations would be less readable than reading the
  * recording back.
  *
- * Its transfers never leave the process, so building it takes the outbound request switch out
- * for the test that builds it, as {@see OutboundRequestsOff} describes, and the client's own
- * checks run as they do in production rather than stopping at the switch.
+ * Its transfers never leave the process, so each of its own requests takes the outbound request
+ * switch out while it runs, as {@see OutboundRequestsOff} describes, and the client's own checks
+ * run as they do in production rather than stopping at the switch. Every other client keeps the
+ * switch: a container builds some before a test puts this one in their place, and with the switch
+ * out for the whole test those really asked the addresses its fixtures name. A request of several
+ * at once is not scripted, because its loop drives real handles, so the switch refuses it here too.
  */
 final class FakeCurlHttpClient extends HttpClient
 {
     public function __construct(LoggerInterface $logger, TlsVerificationPolicy $tlsVerificationPolicy, OutboundDestinationPolicy $destinationPolicy, ?HttpAnswerListener $answers = null)
     {
         parent::__construct($logger, $tlsVerificationPolicy, $destinationPolicy, $answers);
-        OutboundRequestsOff::liftForThisTest();
+    }
+
+    #[\Override]
+    public function request(string $method, string $url, #[\SensitiveParameter] array $headers = [], #[\SensitiveParameter] array|string|null $jsonBody = null, array $options = []): array
+    {
+        return OutboundRequestsOff::liftedFor(fn(): array => parent::request($method, $url, $headers, $jsonBody, $options));
+    }
+
+    #[\Override]
+    public function getToStream(string $url, $sink, #[\SensitiveParameter] array $headers = [], array $options = []): array
+    {
+        return OutboundRequestsOff::liftedFor(fn(): array => parent::getToStream($url, $sink, $headers, $options));
     }
 
     /**

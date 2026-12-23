@@ -588,6 +588,18 @@ describe('refreshPreview() — sidecars', () => {
         expect(row.querySelector('.br-new-name').textContent).toBe('Film.2.mkv');
         expect(sidecarLines(row)).toEqual([['Movie.en.srt', 'Film.2.en.srt']]);
     });
+
+    it.each([['1', true], ['0', false]])('reads a backslash in a List name as the server does, on Windows %s', (windows, refused) => {
+        document.body.dataset.serverWindows = windows;
+        const root = buildDialog([{original: 'AC\\DC.mkv', dir: '/d'}]);
+        initBulkRenameDialog(root);
+        switchMode(root, 'name_list');
+        root.querySelector('#br-name-list').value = 'AC\\DC (Live).mkv';
+        refreshPreview(root);
+
+        expect(root.querySelector('#br-apply').disabled).toBe(refused);
+        delete document.body.dataset.serverWindows;
+    });
 });
 
 describe('refreshPreview() — long names', () => {

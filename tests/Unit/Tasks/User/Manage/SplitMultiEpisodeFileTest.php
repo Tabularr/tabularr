@@ -495,6 +495,18 @@ final class SplitMultiEpisodeFileTest extends TestCase
         return $segments === [] ? '' : $segments[0][(int) array_search('-segment_times', $segments[0], true) + 1];
     }
 
+    /** A read for the exact cuts that a time limit or a Stop ended ends the file, and nothing is cut on keyframes in its place. */
+    public function testAnExactPlanThatAStopEndedStartsNoKeyframeCut(): void
+    {
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('plan')->willReturn(Result::commandFailure('Not started')->withFailureReason(\App\Core\Models\RunStop::TimeLimit));
+
+        self::assertSame('', $this->sentCut([], $cutter));
+        $result = $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: true, exactCutter: $cutter)->processItem(new TaskRunFile($this->twoEpisodes));
+        self::assertTrue($result->isFailure());
+        self::assertSame(\App\Core\Models\RunStop::TimeLimit, \App\Core\Models\WorkStops::in($result));
+    }
+
     /** A dry run says how many seconds Exact Cuts would re-encode at each cut, and a file it does not cut says why. */
     public function testTheRowSaysWhatExactCutsReencodesAtEachCutOrWhyTheFileKeepsTheCutACopyMakes(): void
     {

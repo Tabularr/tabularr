@@ -16,7 +16,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
-use App\Core\Utils\ProcessUtils;
 use App\Library\Cleanup\TrashRootJudgment;
 use App\Library\Cleanup\TrashSurvey;
 use App\Library\Cleanup\TrashSurveyAnswer;
@@ -63,9 +62,6 @@ final class TrashSurveyTest extends TestCase
     #[RequiresOperatingSystemFamily('Linux')]
     public function testAChildHoldsNoDescriptorThisProcessHadOpen(): void
     {
-        // Where bash is is asked once a process, and a test before this one may have asked under a
-        // PATH of its own, where no bash is. A shell that is not bash closes descriptors 3 to 9 alone.
-        (new \ReflectionProperty(ProcessUtils::class, 'bashPath'))->setValue(null, null);
         $held = $this->base . '/held.mkv';
         file_put_contents($held, 'held');
         $handles = [];

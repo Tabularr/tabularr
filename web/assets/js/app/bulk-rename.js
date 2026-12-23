@@ -9,7 +9,7 @@ import {confirmDialog} from "app/confirm";
 import {extractErrorMessage, isolate, setParts} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {EMPTIED_REASON, NO_NAME_REASON, computeSubtitleName, restoreSubtitleTags, numberedConflictName, conflictKey, findSidecarConflicts, diffSegments, leavesNoName, numberIndexes, replaceError, rulesFromForm, sidecarTarget, splitExtension} from "app/rename-rules";
-import {applyEdits, emptyEditList, parseEditListJson, serializeEditList} from "app/rename-edits";
+import {applyEdits, emptyEditList, holdsASeparator, parseEditListJson, serializeEditList} from "app/rename-edits";
 import {getCombobox, getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {parseParts, renderFilenameTemplate, requiredKeysFor} from "app/filename-template";
 import {createFilenameTemplateInput} from "app/filename-template-input";
@@ -1102,7 +1102,7 @@ function refreshPreview(root) {
     const sidecarCount = sidecars.reduce((sum, list, i) => sum + (selected[i] && skipReasons[i] === null ? list.length : 0), 0);
     const invalidLine = mode === "name_list" ? selectedIndices.find((index) => {
         const name = listLines[index]?.trim() || "";
-        return name !== "" && (name === "." || name === ".." || /[/\\\0]/.test(name));
+        return name !== "" && (name === "." || name === ".." || holdsASeparator(name));
     }) : undefined;
 
     const skippedCount = Number(root.dataset.brSkipped || "0");

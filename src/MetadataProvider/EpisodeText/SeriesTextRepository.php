@@ -45,12 +45,17 @@ class SeriesTextRepository
     /**
      * The titles of a kind that hold a live file whose path ends with this one, whole folder names only.
      *
+     * A server names the file from its library's folder, so the path has no drive that tells its
+     * system. A server on Linux or macOS separates the folder and the file with a slash, which no
+     * Windows name can hold, so a path that holds backslashes and no slash comes from Windows.
+     *
      * @param string $path A folder and a file name at least, as a media server gives it.
      * @return Result<list<SeriesFile>>
      */
     public function seriesOfFile(string $path, MediaKind $kind = MediaKind::Series): Result
     {
-        $suffix = '/' . ltrim(PathNormalizer::composed(PathNormalizer::toUnix($path)), '/');
+        $path = str_contains($path, '/') ? PathNormalizer::toUnix($path) : str_replace('\\', '/', $path);
+        $suffix = '/' . ltrim(PathNormalizer::composed($path), '/');
         $name = substr($suffix, (int) strrpos($suffix, '/') + 1);
         if ($name === '' || substr_count($suffix, '/') < 2) {
             return Result::successWithArray([], 'A path names no folder.', LogLevel::Debug);

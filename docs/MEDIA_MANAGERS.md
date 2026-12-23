@@ -735,7 +735,9 @@ row end the wait the same way.
   names the files by their old names. Sonarr has each file on its episode, so a person's answer in
   Choose Episodes holds no rename back.
 - A media manager on Windows lists paths in backslashes. `ServarrRenamePath::pathMatchesFilter()`
-  finds the file of such a path on Linux and macOS too.
+  finds the file of such a path on Linux and macOS too. `ServarrFilesClient` gives the
+  `relativePath` of each file record forward slashes when `usesWindowsPaths()` says so, so every task
+  that finds a file by it, such as Set Audio Languages in Media Manager, finds it on every system.
 - Each file is renamed by its own `RenameFiles` command under its mutation claim, and recorded
   as an `OutputKind::Move` outcome, so the file keeps its identity here.
 - [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md), Remove Repeated Year, and the Long Name Handling option adjust the suggested

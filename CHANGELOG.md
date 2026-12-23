@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Convert to MP4 tags H.265 video as Apple's devices ask.** FFmpeg tagged H.265 from an MKV
+  `hev1`, which Apple advises against. It is now tagged `hvc1`, and Dolby Vision profile 5 `dvh1`. A
+  video that comes from an MP4 keeps the tag it had.
 - **Connections — A series' runtime on TMDB and TVDB is the usual length of its episodes.** For many
   series Tabularr took the length of the last episode, which is often a finale of double length, so
   the right series scored 0% on *Runtime* in Title Matching, and another of the same name could stand
@@ -31,6 +34,35 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Tabularr on Linux finds a file that Plex names with backslashes.** Tabularr's
+  metadata provider answered that it knows no such movie or series when Plex named the file with the
+  backslashes of Windows. This is for a Plex that runs on Windows while Tabularr runs on Linux or in
+  Docker. Refresh Metadata in Plex brings the text and artwork of titles added in the meantime.
+- **Connections — A backslash typed in URL Base counts as a slash on every system.** On Linux, in
+  Docker, and on a Mac, a URL Base typed as \sonarr was saved in a form that no app answers. It is
+  now read as /sonarr, and a connection saved that way before works after the update without a
+  change.
+- **UI — The Rename dialog takes a backslash in a file name on Linux and a Mac.** There a backslash
+  is an ordinary character, so a file such as AC\DC.mkv can keep it. The dialog refused such a name
+  in List mode, and typed no backslash in a name you edit. On Windows, a backslash still separates
+  folders and is refused.
+- **Tasks — A folder named in other capitals is found on a Linux disk that ignores them, the
+  library's own folder included.** On an SMB share or an NTFS disk, a task started for
+  /mnt/nas/media/tv while the library is /mnt/nas/Media/TV took every file for one that the library
+  does not know. It now works on the library's files.
+- **Tasks — Tasks that ask Sonarr or Radarr about a file find it when the app runs on Windows and
+  Tabularr on Linux.** Set Audio Languages in Media Manager and the tasks that read a file's release
+  group found no record of a file in a season folder. They find each file again.
+- **Tasks — A Dolby Vision MOV keeps its Dolby Vision record.** Every task that copied one, such as Edit
+  Tracks, wrote it without the record, so it played without Dolby Vision, and a profile 5 video in the
+  wrong colors. The copy now keeps the record, and with it the tags a phone or a camera wrote, such as
+  its model. A MOV with something FFmpeg cannot write beside the record, such as PCM sound or the
+  sensor tracks of a phone, still loses it, and the file's row now says so.
+- **Tasks — An M4V with H.265 video can be copied.** Remux, Edit Tracks, Fix AAC 5.1 Channel Layout,
+  Repair Duration Mismatch, and Remove Dolby Vision Layer failed on one whose tracks have no titles.
+- **Tasks — Split Multi-Episode Files finds a break in a TS or M2TS file it used to miss.** It did not
+  see the pictures between the start of its search and the next keyframe, so a file with few keyframes
+  could be left whole. It now sees the whole stretch it searches.
 - **Library — Every track of an album in one file is credited with its artists after a library scan.** An
   album ripped to one file with a cue sheet holds all of its tracks, and a library scan gave the
   performer, the composer, and the other credits in the file's tags to its first track alone. The next
@@ -133,6 +165,23 @@ All notable changes to this project are documented here. The format follows
 - **UI — The button that puts a video back from Picture-in-Picture works with the keyboard.** Tab
   reaches it, and it is named *Put the Video Back*, which a screen reader says and the button shows as
   you point at it.
+- **Tasks — A subtitle line that runs across an exact cut is in both parts.** The rest of a line that
+  started before a cut of Split Multi-Episode Files, or before a stretch that Trim at the Joins kept,
+  was missing from the subtitle tracks inside the video. It now starts at the cut, for as long as it
+  had left, in text, VobSub, and PGS tracks.
+- **Tasks — A Blu-ray subtitle no longer stays on the screen after an exact cut.** A PGS picture that was
+  shown at a cut or a mark stayed until the next line of its track. It is now cleared there.
+- **Tasks — Join Video Parts puts the subtitles and chapters of a later part on its pictures.** In a
+  part whose video starts after its sound, they were late by as much as the video was.
+- **Tasks — Trim at the Joins places chapters and subtitle files by the picture.** With Exact Cuts, they
+  stood a few hundredths of a second early after each mark, which added up over several marks.
+- **Tasks — The first part of an exact split of an MP4 keeps all of its sound.** The first packet of AC3
+  sound, 27 thousandths of a second, was missing.
+- **Tasks — A split says which track keeps it from cutting exactly.** A recording with a track such as
+  teletext is cut on keyframes, and its row said only that the video could not be re-encoded. The row
+  and Adjust Cuts now name the track, and no time is spent on an encode that cannot end.
+- **Tasks — A Stop or a time limit during an exact cut writes no warning.** It made a row on the Events
+  page, and the task then tried to cut the file on keyframes.
 
 ## [0.3.0-beta] - 2026-12-22
 

@@ -2199,7 +2199,8 @@ final class PathActionControllerTest extends TestCase
     /** A new name is a bare folder name. Never a path, and never a traversal. */
     public function testAFolderCannotBeRenamedIntoAnotherDirectory(): void
     {
-        foreach (['sub/dir', 'sub\\dir', '.', '..', ''] as $badName) {
+        // On Linux and macOS a backslash is part of a name, so only Windows refuses one.
+        foreach (['sub/dir', ...(DIRECTORY_SEPARATOR === '\\' ? ['sub\\dir'] : []), '.', '..', ''] as $badName) {
             $this->rendered = [];
             $this->controller->renameDialogPost($this->post([
                 'kind'        => 'folder',

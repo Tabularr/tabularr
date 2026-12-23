@@ -39,7 +39,7 @@ final class IndexedByNamesAnIndexTest extends TestCase
      */
     private const array PREFIX_TESTS = [
         // FolderGroupQueryBuilder reads whether a clause names either of the two group_dir indexes.
-        'idx_media_files_group_dir' => 'Web\\Query\\FolderGroupQueryBuilder.php',
+        'idx_media_files_group_dir' => 'Web/Query/FolderGroupQueryBuilder.php',
     ];
 
     public function testEveryIndexAStatementNamesIsBuiltOnAFreshInstall(): void
@@ -131,7 +131,7 @@ final class IndexedByNamesAnIndexTest extends TestCase
                 }
                 if (preg_match_all('/INDEXED\s+BY\s+"?([A-Za-z_][A-Za-z0-9_]*)/i', $token[1], $matches) > 0) {
                     foreach ($matches[1] as $index) {
-                        $named[$index][substr($file->getPathname(), strlen($root) + 1)] = true;
+                        $named[$index][strtr(substr($file->getPathname(), strlen($root) + 1), '\\', '/')] = true;
                     }
                 }
             }

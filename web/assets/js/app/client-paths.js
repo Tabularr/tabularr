@@ -72,6 +72,14 @@ function hasClientMounts() {
     return Object.keys(clientMounts()).length > 0;
 }
 
+/**
+ * Whether the server runs on Windows, which the page publishes as the body's `data-server-windows`.
+ * @returns {boolean}
+ */
+function serverRunsOnWindows() {
+    return document.body?.dataset.serverWindows === "1";
+}
+
 /** @returns {"windows"|"posix"} */
 function clientFilesystem() {
     return document.body?.dataset.clientFilesystem === "posix" ? "posix" : "windows";
@@ -155,7 +163,7 @@ function displaySeparator(path) {
  * @returns {boolean}
  */
 function isShownWindowsForm(path) {
-    return isWindowsForm(path) || (path.startsWith("//") && document.body?.dataset.serverWindows === "1");
+    return isWindowsForm(path) || (path.startsWith("//") && serverRunsOnWindows());
 }
 
 /**
@@ -292,6 +300,7 @@ export {
     isClientPathDisplay,
     pathBaseName,
     pathSegments,
+    serverRunsOnWindows,
     setServerPathsAreLocal,
     toClientPath,
     toForwardSlashes,

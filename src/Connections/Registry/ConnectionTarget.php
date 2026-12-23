@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Config\Loading\ConfigNormalizer;
 use App\Core\Utils\Cast;
 
 /**
@@ -31,7 +32,7 @@ final class ConnectionTarget
             strtolower(trim(Cast::toString($fields['address'] ?? ''))),
             (string) Cast::toInt($fields['port'] ?? 0),
             Cast::toBool($fields['ssl'] ?? null) ? '1' : '0',
-            '/' . trim(trim(Cast::toString($fields['base_url'] ?? '')), '/'),
+            ConfigNormalizer::normalizeBaseUrlPath(Cast::toString($fields['base_url'] ?? '')),
         ]);
     }
 }

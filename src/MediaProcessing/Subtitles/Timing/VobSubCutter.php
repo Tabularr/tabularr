@@ -290,9 +290,16 @@ final class VobSubCutter
     private static function shownForMs(string $sub, int $position): ?int
     {
         $unit = self::pictureUnit($sub, $position);
-        if ($unit === null) {
-            return null;
-        }
+
+        return $unit === null ? null : self::shownFor($unit);
+    }
+
+    /**
+     * How long the picture with these bytes, gathered from its packs as a Matroska or an MP4 file holds
+     * them, stays on screen, in milliseconds, or null when it names no stop.
+     */
+    public static function shownFor(string $unit): ?int
+    {
         foreach (self::sequences($unit) as [$offset, $stops]) {
             if ($stops) {
                 // The delay counts 1,024 ticks of the 90 kHz clock.
@@ -301,6 +308,20 @@ final class VobSubCutter
         }
 
         return null;
+    }
+
+    /**
+     * The picture with these bytes as it is once it has been shown for `$ms` milliseconds: each of its
+     * control sequences, the one that clears it among them, runs that much sooner, and one whose time
+     * has passed runs at once.
+     */
+    public static function shownAlready(string $unit, int $ms): string
+    {
+        foreach (self::sequences($unit) as [$offset]) {
+            $unit = substr_replace($unit, pack('n', max(0, self::number($unit, $offset) - (int) round($ms * 90 / 1024))), $offset, 2);
+        }
+
+        return $unit;
     }
 
     /**

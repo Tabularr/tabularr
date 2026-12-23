@@ -28,6 +28,7 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Library\LiveFileCounts;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Tasks\MigratedDatabaseFiles;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** Builds controller collaborators over a migrated library and the application views. */
@@ -69,6 +70,7 @@ abstract class ControllerDatabaseTest extends TestCase
         ], JSON_THROW_ON_ERROR) . "\n");
         $this->config = new Config([], $this->root . '/config.json');
         $logger = new SpyLogger();
+        MigratedDatabaseFiles::putInto($this->root, 'app');
         $this->db = new SqliteConnection($this->root . '/tabularr.db');
         (new \App\Core\Database\SqliteConnectionFactory())->configure($this->db, self::createStub(\App\Core\Logging\LoggerInterface::class));
         $main = self::createStub(MainDatabase::class);
@@ -85,6 +87,7 @@ abstract class ControllerDatabaseTest extends TestCase
             new MigrationState($this->root . '/migration.json'),
             new MigrationLock($this->root . '/migration.lock'),
         ))->migrate();
+        MigratedDatabaseFiles::keep($this->root, $this->db, 'app');
         $builder = new ContainerBuilder();
         $builder->addDefinitions(array_merge(
             Definitions\BackupDefinitions::definitions(),

@@ -876,8 +876,9 @@ final class FileSearchTest extends TestCase
         $this->assertSame([
             $root . '/Odd\\Folder/ep.mkv',
             $root . '/Show/ep.mkv',
-            $root . '/Slash Film (2004)/a\\b.mkv',
+            // A slash sorts before a backslash.
             $root . '/Slash Film (2004)/a/b.mkv',
+            $root . '/Slash Film (2004)/a\\b.mkv',
         ], $files);
         $this->assertSame([], $logger->messagesAt(LogLevel::Warning));
     }

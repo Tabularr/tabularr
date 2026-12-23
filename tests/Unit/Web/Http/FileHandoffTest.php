@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Http;
 
-use App\Core\Utils\ProcessUtils;
 use App\Web\Http\FileHandoff;
 use App\Web\Http\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,12 +17,6 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class FileHandoffTest extends TestCase
 {
     use CreatesTemporaryDirectories;
-
-    /** The app looks for bash once a process, and an earlier test may have asked under a PATH of its own. */
-    protected function setUp(): void
-    {
-        (new \ReflectionProperty(ProcessUtils::class, 'bashPath'))->setValue(null, null);
-    }
 
     /** @return iterable<string, array{string, string, string}> */
     public static function paths(): iterable

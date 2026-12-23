@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\Libraries\LibraryRepository;
@@ -240,7 +241,7 @@ final class ImportPlanBuilderTest extends TestCase
         // Both ways out, because one of them is a dead end depending on a fact the builder
         // cannot see. Move and Copy act on a row the library HAS; a file that arrived on disk
         // without a scan has none, and then only Scan & Update gets anywhere.
-        self::assertStringContainsString('S:\\Windows\\Te', $result->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('Use *Move* or *Copy* to put it somewhere else'), $result->getMessage());
         self::assertStringContainsString('Scan & Update', $result->getMessage());
     }
 

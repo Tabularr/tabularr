@@ -94,7 +94,9 @@ final class RunStopWritesTest extends TestCase
     private static function mask(): array
     {
         $now = [];
-        pcntl_sigprocmask(SIG_BLOCK, [], $now);
+        // SIG_BLOCK refuses an empty list, so one signal is blocked and the mask it gave back put back.
+        pcntl_sigprocmask(SIG_BLOCK, [SIGUSR2], $now);
+        pcntl_sigprocmask(SIG_SETMASK, is_array($now) ? $now : []);
         $signals = is_array($now) ? array_values(array_filter($now, is_int(...))) : [];
         sort($signals);
 

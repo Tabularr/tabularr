@@ -191,10 +191,18 @@ class ServarrFilesClient extends AbstractServarrClient
     }
 
     /**
+     * The path below the title's folder comes with forward slashes. Sonarr and Radarr on Windows
+     * separate its folders with backslashes, and the path has no drive that says so, which a
+     * Tabularr on Linux then reads as one file name. What tells the system is the connection.
+     *
      * @param array<string, mixed> $data JSON-decoded Servarr file data with validated keys
      */
     private function hydrateFile(ServarrContext $context, array $data): ServarrApiFile
     {
+        if ($context->usesWindowsPaths() && is_string($data['relativePath'] ?? null)) {
+            $data['relativePath'] = str_replace('\\', '/', $data['relativePath']);
+        }
+
         return ServarrApiFile::fromApiData($data, $context->getIdField());
     }
 

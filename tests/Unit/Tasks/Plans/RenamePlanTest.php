@@ -281,7 +281,10 @@ final class RenamePlanTest extends TestCase
     public static function unusableNewNames(): iterable
     {
         yield 'forward slash' => ['sub/b.mkv', 'a forward slash relocates the file'];
-        yield 'backslash' => ['sub\\b.mkv', 'a backslash relocates the file on Windows'];
+        // On Linux and macOS a backslash is part of a name.
+        if (DIRECTORY_SEPARATOR === '\\') {
+            yield 'backslash' => ['sub\\b.mkv', 'a backslash relocates the file on Windows'];
+        }
         yield 'dot' => ['.', 'renaming to "." is renaming to the folder itself'];
         yield 'dot dot' => ['..', 'renaming to ".." is renaming to the parent'];
         yield 'whitespace only' => ["   ", 'a name of spaces is no name'];

@@ -575,7 +575,7 @@ final class FfprobeClientTest extends TestCase
         self::assertSame('34000/50000', $facts['sideData']['Mastering display metadata']['red_x']);
         self::assertSame(-0.021, $facts['formatStart']);
         self::assertSame(3, $facts['streamCount']);
-        self::assertStringContainsString('-select_streams v:0 -read_intervals %+#1 -show_streams -show_format -show_frames', $this->commands[0]);
+        self::assertStringContainsString('-select_streams v:0 -read_intervals %+#1 -show_streams -show_format -show_frames', self::unquoted($this->commands[0]));
     }
 
     /** A file whose video stream cannot be read answers a failure, and its keyframes are not read. */
@@ -714,6 +714,12 @@ final class FfprobeClientTest extends TestCase
 
         self::assertTrue($this->client->hidesFirstFrames(self::PATH)->getValue());
         self::assertFalse($this->client->hidesFirstFrames(self::PATH)->getValue());
-        self::assertStringContainsString('-read_intervals %+#1', $this->commands[0]);
+        self::assertStringContainsString('-read_intervals %+#1', self::unquoted($this->commands[0]));
+    }
+
+    /** A command without the quotes that a shell on Linux needs around some arguments. */
+    private static function unquoted(string $command): string
+    {
+        return str_replace("'", '', $command);
     }
 }

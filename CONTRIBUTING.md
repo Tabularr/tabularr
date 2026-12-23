@@ -206,6 +206,11 @@ maintainer allows them, so a new pull request shows nothing at first, and one th
 `develop` shows nothing until the conflict is gone. They run on Linux alone, where the tests that
 need Windows are skipped. The maintainer's own run covers those.
 
+The PHP tests run as four parts side by side, because the whole suite takes one of GitHub's machines
+too long. Each part runs a share of the test files, and every file is in exactly one part. A test
+that fails is named in the log of its part when it fails, among the dots, and again with its whole
+message at the end.
+
 ### The container
 
 The checks on GitHub run in a container that Docker builds from `.github/ci/Dockerfile`. It runs on
@@ -214,8 +219,12 @@ your machine too, on Linux, on a Mac, and in WSL, and the first build takes a fe
 ```bash
 bash .github/ci/run.sh php composer install
 bash .github/ci/run.sh php vendor/bin/phpunit path/to/Test.php
-bash .github/ci/run.sh php vendor/bin/paratest --processes=4
+bash .github/ci/run.sh php php .github/ci/php-tests.php 2 4
 ```
+
+The last command runs what the second of GitHub's four parts runs. Tests of the front end that PHP
+runs need the npm packages too, which `bash .github/ci/run.sh php npm ci` installs.
+[docs/TESTING.md](docs/TESTING.md#the-checks-on-a-pull-request) says how the files are divided.
 
 [Building the packages](docs/PACKAGING.md#building-the-packages) in docs/PACKAGING.md has the commands. The Windows
 and macOS builds download their pinned runtime from FrankenPHP, or from this project's release when

@@ -156,7 +156,8 @@ final class MediaDetailRepositoryPathScopeTest extends TestCase
         $this->givenFile(1, '/media/Movies/Heat (1995)/heat.mkv');
 
         $this->assertSame(true, $this->exists('/media/Movies/Heat (1995)/'));
-        $this->assertSame(true, $this->exists('\\media\\Movies\\Heat (1995)'));
+        // On Linux and macOS a backslash is part of a name, so this path is another one there.
+        $this->assertSame(DIRECTORY_SEPARATOR === '\\', $this->exists('\\media\\Movies\\Heat (1995)'));
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tools\Provisioning;
 
+use App\Core\Platform\HostPlatform;
 use App\Core\Process\ExternalTool;
 use App\Tools\Provisioning\ToolDownloadCatalog;
 use App\Tools\Provisioning\ToolPackage;
@@ -64,7 +65,7 @@ final class ToolCatalogIntegrityTest extends TestCase
      */
     public function testCatalogLocatesEveryExecutableItsPackageClaims(): void
     {
-        $catalog = new ToolDownloadCatalog();
+        $catalog = new ToolDownloadCatalog(HostPlatform::Windows);
 
         foreach (ToolPackage::cases() as $package) {
             $download = $catalog->find($package);
@@ -105,7 +106,7 @@ final class ToolCatalogIntegrityTest extends TestCase
      */
     public function testDownloadsArePinnedAndVerifiable(): void
     {
-        $catalog = new ToolDownloadCatalog();
+        $catalog = new ToolDownloadCatalog(HostPlatform::Windows);
 
         foreach ($catalog->all() as $key => $download) {
             self::assertSame($download->package->value, $key);

@@ -429,7 +429,7 @@ final class ConfigNormalizerTest extends TestCase
 
         $result = $this->normalizer->normalizeLibraries([
             ['id' => 'a', 'name' => 'A', 'paths' => [['path' => $missing, 'media_type' => 'movie']]],
-        ], [], requirePathsExist: true, acknowledgedPaths: [str_replace('/', '\\', $missing)]);
+        ], [], requirePathsExist: true, acknowledgedPaths: [str_replace('/', DIRECTORY_SEPARATOR, $missing) . '/']);
 
         $this->assertTrue($result->isSuccess());
     }
@@ -472,6 +472,8 @@ final class ConfigNormalizerTest extends TestCase
         $this->assertSame('', ConfigNormalizer::normalizeBaseUrlPath('/'));
         $this->assertSame('/sonarr', ConfigNormalizer::normalizeBaseUrlPath('sonarr/'));
         $this->assertSame('/a/b', ConfigNormalizer::normalizeBaseUrlPath('\\a\\b'));
+        // What 0.2 and 0.3 saved of `\sonarr` on Linux and macOS becomes right when it is read.
+        $this->assertSame('/sonarr', ConfigNormalizer::normalizeBaseUrlPath('/\\sonarr'));
     }
 
     public function testNormalizeMountMapAbsentSectionYieldsEmptyMap(): void
@@ -488,7 +490,7 @@ final class ConfigNormalizerTest extends TestCase
     {
         $map = ConfigNormalizer::normalizeMountMap([
             'Z:'  => '/srv/library/media/',   // upper-cased key + trailing slash
-            'x:'  => '\\media\\dl',            // back-slashes
+            'x:'  => str_replace('/', DIRECTORY_SEPARATOR, '/media/dl'), // the system's own slashes
             'zz:' => '/bad',                  // not a single-letter drive to dropped
             'y:'  => 'relative/path',         // not absolute to dropped
         ]);
