@@ -23,7 +23,7 @@ final class DvdVobPacks
     /** The bytes at the start of a VOB that hold several units of its video, by which its place is found. */
     private const int OPENING_BYTES = 4 * self::CHUNK_BYTES;
 
-    /** The clock of the packets, in ticks a second. */
+    /** How many units of the packets' clock pass in a second. */
     private const int CLOCK = 90_000;
 
     /** How far a unit starts after the end of the one before it where the clock was set anew, rather than a unit lost, as FFmpeg decides it. */
@@ -84,8 +84,8 @@ final class DvdVobPacks
                     $header = ord($bytes[$at + 22]);
                     $substream = ord($bytes[$at + 23 + $header]);
                     if (isset($wanted[$substream])) {
-                        $ticks = (ord($bytes[$at + 21]) & 0x80) !== 0 && $header >= 5 ? self::time($bytes, $at + 23) : null;
-                        yield [$substream, substr($bytes, $at, self::PACK_BYTES), $ticks === null ? null : max(0, intdiv($ticks + $shift, intdiv(self::CLOCK, 1000)))];
+                        $at90k = (ord($bytes[$at + 21]) & 0x80) !== 0 && $header >= 5 ? self::time($bytes, $at + 23) : null;
+                        yield [$substream, substr($bytes, $at, self::PACK_BYTES), $at90k === null ? null : max(0, intdiv($at90k + $shift, intdiv(self::CLOCK, 1000)))];
                     }
                 }
             }

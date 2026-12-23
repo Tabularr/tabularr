@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\MediaProcessing\Subtitles\Fixing;
+namespace App\MediaProcessing\Subtitles\Fixing\EnglishWords;
+
+use App\MediaProcessing\Subtitles\Fixing\OcrMisreadings;
 
 /**
  * The English words that tell a small L read for a capital I from a word or a name, for the repairs
@@ -15,7 +17,8 @@ namespace App\MediaProcessing\Subtitles\Fixing;
  * own, as lam and lever are. A word of the second list stands after I in those lines at least twice,
  * and one that starts with a vowel is left out where its misreading is one letter from a word, as
  * lonly is from lonely, because a person may have typed that word wrong. Each list stands as the
- * alternatives of a pattern.
+ * alternatives of a pattern. The class has a folder of its own because the license of its words is not
+ * that of the code around it, and deploy/debian/copyright names that license by the folder.
  */
 final class EnglishWordsReadWithL
 {

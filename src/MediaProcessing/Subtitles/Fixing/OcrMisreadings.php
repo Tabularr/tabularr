@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Fixing;
 
+use App\MediaProcessing\Subtitles\Fixing\EnglishWords\EnglishWordsReadWithL;
+
 /**
  * The repairs of what OCR misreads, which Fix Subtitles' Repair Text Errors makes in a subtitle of
  * the language and Add SRT Files from Image-Based Subtitles makes in what Tesseract

@@ -3822,9 +3822,9 @@ SCOWL, the American English word list 2020.12.07
 --------------------------------------------------------------------------------
 In Tabularr: Tells an English word whose capital I was read as a small L, as in
 lnspector, from a name, when the text of a subtitle is repaired.
-Files: src/MediaProcessing/Subtitles/Fixing/EnglishWordsReadWithL.php
-License: SCOWL's own permissive license, with the notices of the lists it is
-made from
+Files:
+src/MediaProcessing/Subtitles/Fixing/EnglishWords/EnglishWordsReadWithL.php
+License: HPND-sell-variant AND WordNet AND BSD-3-Clause
 Home page: http://wordlist.aspell.net
 Copyright 2000-2011 by Kevin Atkinson
 WordNet 1.6 Copyright 1997 by Princeton University

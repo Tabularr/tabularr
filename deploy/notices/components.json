@@ -289,9 +289,8 @@
           "name": "SCOWL, the American English word list",
           "version": "2020.12.07",
           "what": "Tells an English word whose capital I was read as a small L, as in lnspector, from a name, when the text of a subtitle is repaired.",
-          "where": "src/MediaProcessing/Subtitles/Fixing/EnglishWordsReadWithL.php",
-          "license": "SCOWL's own permissive license, with the notices of the lists it is made from",
-          "spdx": "HPND-sell-variant AND WordNet AND BSD-3-Clause",
+          "where": "src/MediaProcessing/Subtitles/Fixing/EnglishWords/EnglishWordsReadWithL.php",
+          "license": "HPND-sell-variant AND WordNet AND BSD-3-Clause",
           "url": "http://wordlist.aspell.net",
           "copyright": [
             "Copyright 2000-2011 by Kevin Atkinson",
