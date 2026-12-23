@@ -320,6 +320,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     /** What a file whose episodes the database did not answer for fails with, before anything is cut. */
     private const string EPISODES_UNREAD = 'The database did not answer for the episodes of the file, so it was not split.';
 
+    /** What a file that another program changed or replaced while it was split fails with. */
+    private const string CHANGED_WHILE_SPLIT = 'The file changed while it was split, so it was left as it is. Run the task again to split it.';
+
     /** Whether a cut that was found nowhere is made at the exact share of the runtime. */
     private function splitsEvenly(): bool
     {
@@ -558,6 +561,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             }
         }
 
+        // The file as the search and the cut are about to read it, because another program can put
+        // another file under its name before the parts are written.
+        $asRead = FileStamp::of($filePath);
         $mediainfoResult = $this->mediainfoService->getMediaInfoWithInMemoryFallback($taskRunFile)
             ->log($this->resultHandler, __METHOD__);
         if ($mediainfoResult->isFailure()) {
@@ -706,6 +712,13 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         if ($cutResult->isFailure()) {
             return Result::commandFailure('Could not split the file', $cutResult->getLogLevel())->withCause($cutResult);
         }
+        // The parts hold what the file was, so a file that changed since then stays where it is, and
+        // its parts go.
+        if ($asRead === null || !$asRead->matches(FileStamp::of($filePath))) {
+            $this->mediaSplitter->discard($cutResult->getValue());
+
+            return Result::logicFailure(self::CHANGED_WHILE_SPLIT)->withCategory(LogCategory::forClass(self::class));
+        }
         // A part whose cut has no keyframe within reach starts on the first keyframe after it, and
         // the segment list says where, so its row says how far. A cut a person set says where the
         // file was cut when a stream copy cut it at a later keyframe.
@@ -778,7 +791,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             }
             $subtitleArchives[] = new StagedFile($other, $otherArchive->getValue(), StagedFileRole::Archive, OutputKind::TrashConsumed);
         }
-        $files = [...$this->stagedFilesFor($filePath, $cutResult->getValue(), $archive->getValue(), $subtitleParts), ...$subtitleArchives];
+        $files = [...$this->stagedFilesFor($filePath, $asRead, $cutResult->getValue(), $archive->getValue(), $subtitleParts), ...$subtitleArchives];
 
         // A subtitle whose times cannot be moved waits for a look whatever Finished Output says,
         // because it goes to the trash whole with the original once the parts are installed.
@@ -842,12 +855,15 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
      * episodes and there is no single forward replacement to record, and the Trash output is
      * what soft-deletes its `media_files` row once it is archived.
      *
+     * The original's entry carries the file as the split read it, so an install, at once or by Accept,
+     * refuses one that changed after it.
+     *
      * @param list<SplitSegment> $segments
      * @param string $archivePath The original's destination in the trash.
      * @param list<SplitSubtitlePart> $subtitleParts
      * @return list<StagedFile>
      */
-    private function stagedFilesFor(string $filePath, array $segments, string $archivePath, array $subtitleParts): array
+    private function stagedFilesFor(string $filePath, FileStamp $asRead, array $segments, string $archivePath, array $subtitleParts): array
     {
         $files = [];
         foreach ($segments as $segment) {
@@ -874,6 +890,10 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $archivePath,
             StagedFileRole::Archive,
             OutputKind::Trash,
+            sourceSize: $asRead->size,
+            sourceMtime: $asRead->mtime,
+            sourceIdentity: $asRead->identity,
+            sourceEdges: StagedFile::edgesOf($asRead),
         );
 
         return $files;

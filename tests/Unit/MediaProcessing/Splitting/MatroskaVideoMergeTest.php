@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Splitting;
 
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
+use App\Core\Process\CommandDeadline;
 use App\MediaProcessing\Splitting\MatroskaVideoMerge;
 use App\Streaming\EbmlReader;
 use App\Streaming\MatroskaSegment;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MatroskaBytes as Mkv;
+use Tests\Support\Process\NoCommandDeadline;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -75,10 +79,10 @@ final class MatroskaVideoMergeTest extends TestCase
     public function testTheVideosNumberIsReadFromTheFileOfTheTracks(): void
     {
         file_put_contents($this->dir . '/tracks.mkv', $this->tracksFile());
-        self::assertSame(2, (new MatroskaVideoMerge())->videoTrackNumber($this->dir . '/tracks.mkv')->getValue());
+        self::assertSame(2, $this->merge()->videoTrackNumber($this->dir . '/tracks.mkv')->getValue());
 
         file_put_contents($this->dir . '/none.mkv', Mkv::file(Mkv::element(Mkv::TRACKS, Mkv::track(1, 2))));
-        $none = (new MatroskaVideoMerge())->videoTrackNumber($this->dir . '/none.mkv');
+        $none = $this->merge()->videoTrackNumber($this->dir . '/none.mkv');
         self::assertTrue($none->isFailure());
         self::assertStringContainsString('it lists no video track', $none->getMessage());
     }
@@ -94,9 +98,61 @@ final class MatroskaVideoMergeTest extends TestCase
         // A cluster that says it is longer than what is left of the file.
         self::assertFalse($this->merged($this->tracksFile(Mkv::cluster(0, 'sound')), Mkv::file(Mkv::element(Mkv::TRACKS, Mkv::track(1, 1) . Mkv::track(2, 1)), Mkv::cluster(0, 'picture') . substr(Mkv::cluster(500, 'picture'), 0, -3))));
         @unlink($this->dir . '/out.mkv');
-        self::assertStringContainsString('the element at byte ', (new MatroskaVideoMerge())->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv')->getMessage());
+        self::assertStringContainsString('the element at byte ', $this->merge()->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv')->getMessage());
         // A cluster that says no time cannot be placed.
         self::assertFalse($this->merged($this->tracksFile(Mkv::element(Mkv::CLUSTER, Mkv::element("\xA3", 'sound'))), $whole));
+    }
+
+    /**
+     * The merge of a large part takes minutes on a slow disk, where no command runs whose time limit
+     * could end it, so it ends itself once the limit has passed, as a command does.
+     */
+    public function testAMergeEndsWhenTheTimeLimitHasPassed(): void
+    {
+        file_put_contents($this->dir . '/tracks.mkv', $this->tracksFile(Mkv::cluster(0, 'sound'), Mkv::cluster(500, 'sound')));
+        file_put_contents($this->dir . '/video.mkv', $this->videoFile(Mkv::cluster(0, 'picture'), Mkv::cluster(500, 'picture')));
+        $left = [30.0, 5.0, 0.0];
+        $deadline = self::createStub(CommandDeadline::class);
+        $deadline->method('secondsLeft')->willReturnCallback(static function () use (&$left): float {
+            return (float) array_shift($left);
+        });
+        $deadline->method('nextStop')->willReturn(RunStop::TimeLimit);
+
+        $result = (new MatroskaVideoMerge($deadline))->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv');
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(RunStop::TimeLimit, WorkStops::in($result));
+        self::assertSame([], $left, 'the clusters after the limit are not copied');
+    }
+
+    /**
+     * FFmpeg puts the parameter sets an H.265 track's entry names in front of every keyframe of a
+     * transport stream, so a part made of re-encoded and of copied frames was decoded with the sets of
+     * its first frames alone, and the entry names none for such a part. An H.264 track, whose own sets
+     * FFmpeg leaves as they are, and every other part keep the entry whole.
+     */
+    public function testTheEntryNamesNoParameterSetsForAPartThatTakesThemFromItsFrames(): void
+    {
+        $settings = str_repeat("\x11", 22) . "\x03";
+        foreach ([['V_MPEGH/ISO/HEVC', true, str_repeat("\x11", 22) . "\0"], ['V_MPEGH/ISO/HEVC', false, $settings . 'the sets'], ['V_MPEG4/ISO/AVC', true, $settings . 'the sets']] as [$codec, $setsFromTheFrames, $expected]) {
+            file_put_contents($this->dir . '/tracks.mkv', $this->tracksFile(Mkv::cluster(0, 'sound')));
+            file_put_contents($this->dir . '/video.mkv', Mkv::file(
+                Mkv::element(Mkv::INFO, ''),
+                Mkv::element(Mkv::TRACKS, Mkv::track(1, 1) . Mkv::track(2, 1, ["\x86" => $codec, "\x63\xA2" => $settings . 'the sets', "\x53\x6E" => 'From the pieces'])),
+                Mkv::cluster(0, 'picture'),
+            ));
+            @unlink($this->dir . '/out.mkv');
+            self::assertTrue($this->merge()->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv', $setsFromTheFrames)->isSuccess());
+
+            $entry = iterator_to_array(EbmlReader::children($this->segment()[1]['data']), false)[1];
+            $fields = array_column(iterator_to_array(EbmlReader::children($entry['data']), false), 'data', 'id');
+            self::assertSame([2, 1, $codec, $expected, 'From the pieces'], [EbmlReader::unsignedInt($fields[0xD7]), EbmlReader::unsignedInt($fields[0x83]), $fields[0x86], $fields[0x63A2], $fields[0x536E]]);
+        }
+    }
+
+    private function merge(): MatroskaVideoMerge
+    {
+        return new MatroskaVideoMerge(new NoCommandDeadline());
     }
 
     private function merged(string $tracks, string $video): bool
@@ -105,7 +161,7 @@ final class MatroskaVideoMergeTest extends TestCase
         file_put_contents($this->dir . '/video.mkv', $video);
         @unlink($this->dir . '/out.mkv');
 
-        return (new MatroskaVideoMerge())->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv')->isSuccess();
+        return $this->merge()->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv')->isSuccess();
     }
 
     /** The source's tracks as FFmpeg copies them, the video's without a block. */

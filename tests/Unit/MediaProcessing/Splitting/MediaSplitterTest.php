@@ -44,6 +44,9 @@ final class MediaSplitterTest extends TestCase
     private string $dir;
     private string $tmp;
 
+    /** The text of the part whose tracks a failed edit takes, or null. */
+    private ?string $broken = null;
+
     /** @var list<array{string, string}> The source and the text of each part given its tracks' properties. */
     private array $restored = [];
 
@@ -332,8 +335,10 @@ final class MediaSplitterTest extends TestCase
     private function properties(): \App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties
     {
         $properties = self::createStub(\App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties::class);
-        $properties->method('restore')->willReturnCallback(function (string $source, string $copy): void {
+        $properties->method('restore')->willReturnCallback(function (string $source, string $copy): Result {
             $this->restored[] = [basename($source), (string) file_get_contents($copy)];
+
+            return $this->broken === file_get_contents($copy) ? Result::fileSystemFailure('mkvpropedit left a copy without its tracks') : Result::success();
         });
 
         return $properties;
@@ -449,6 +454,101 @@ final class MediaSplitterTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([], array_values(array_filter(scandir($this->tmp) ?: [], static fn(string $name): bool => str_ends_with($name, '-copy'))));
+    }
+
+    /**
+     * The subtitles of a part are cut in the file's times and the part is listed in the video's, for a
+     * video that starts after its sound, before it, hours from zero, and one that gives no start.
+     */
+    public function testEveryPartIsPlacedInItsFileAndInItsVideoWhereverTheVideoStarts(): void
+    {
+        $point = new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0, 1348.0);
+        // The start of the video in the plan, and how far after the start of the file it is.
+        foreach (['after its sound' => [0.521, 0.521], 'before its sound' => [0.0, 0.0], 'three hours in' => [10800.021, 0.021], 'not given' => [0.0, 0.0]] as $case => [$start, $late]) {
+            $asked = [];
+            $writer = $this->secondPass(static function (string $output, float $from, float $to) use (&$asked): Result {
+                $asked[] = [round($from, 3), round($to, 3)];
+                file_put_contents($output, 'part');
+
+                return Result::success();
+            }, $late);
+            $cutter = \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class));
+            $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], $start, $start - $late, [$point]);
+            $segments = $this->splitter($this->ffmpegWriting(2), null, $writer, $cutter)->cut($this->source('Show - S01E01-E02.mkv'), [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan))->getValue();
+
+            self::assertSame([[0.0, round(1351.72 + $late, 3)], [round(1351.72 + $late, 3), 2700.0]], $asked, $case);
+            self::assertSame([0.0, 1351.72], [$segments[0]->startSeconds, $segments[1]->startSeconds], $case);
+            self::assertSame(round(1351.72 + $late, 3), round($segments[1]->startInFile(), 3), $case);
+        }
+    }
+
+    /** The last copy of a part is told whether an exact cut made it, because a transport stream's part then needs its first decoding times. */
+    public function testTheLastCopyIsToldWhetherThePartIsOfAnExactCut(): void
+    {
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'hevc'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0, 1348.0)]);
+        foreach ([[$plan, [true, true]], [null, [false, false]]] as [$exact, $expected]) {
+            $told = [];
+            $writer = self::createStub(SplitPartWriter::class);
+            $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [['start' => 0.0, 'title' => 'One']], [], 0, '0', false)));
+            $writer->method('streams')->willReturn(Result::successWithArray([]));
+            $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+            $writer->method('writePart')->willReturnCallback(static function (SplitSource $source, string $part, string $output, float $start, float $end, bool $exactly) use (&$told): Result {
+                $told[] = $exactly;
+                file_put_contents($output, 'part');
+
+                return Result::success();
+            });
+            $cutter = \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class));
+
+            self::assertTrue($this->splitter($this->ffmpegWriting(2), null, $writer, $cutter)->cut($this->source('Show - S01E01-E02.ts'), [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $exact))->isSuccess());
+            self::assertSame($expected, $told);
+        }
+    }
+
+    /** A part an edit of its tracks broke is not kept: an exact split goes on to the keyframe cut, and that one splits nothing. */
+    public function testAPartWhoseTracksAnEditBrokeIsNotKept(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0, 1348.0)]);
+        $cutter = \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class));
+        $this->broken = 'part 0';
+        $exactly = $this->splitter($this->ffmpegWriting(2), exact: $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
+
+        self::assertTrue($exactly->isSuccess(), $exactly->getMessage());
+        self::assertSame(['segment 0', 'segment 1'], array_map(static fn(SplitSegment $segment): string|false => file_get_contents($segment->tempPath), $exactly->getValue()));
+        self::assertCount(2, $this->tmpFiles());
+
+        $this->splitter($this->ffmpegWriting(2))->discard($exactly->getValue());
+        $this->broken = 'segment 1';
+        $onKeyframes = $this->splitter($this->ffmpegWriting(2))->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($onKeyframes->isFailure());
+        self::assertSame([], $this->tmpFiles());
+        self::assertSame('original', file_get_contents($source));
+    }
+
+    /**
+     * A part an exact cut left half written stands under the name of a segment, so it goes before the
+     * keyframe cut starts. Two cuts before one keyframe make the muxer write a segment fewer, and the
+     * half part then took that segment's place while the original went to the trash.
+     */
+    public function testAHalfWrittenExactPartNeverStandsInForASegment(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('writePart')->willReturnCallback(static function (string $from, mixed $plan, ?int $start, ?int $end, array $streams, string $output): Result {
+            file_put_contents($output, $start === null ? 'part 1' : 'half of part 2');
+
+            return $start === null ? Result::success() : Result::commandFailure('No space left on device');
+        });
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0, 1348.0)]);
+
+        $result = $this->splitter($this->ffmpegWriting(1), exact: $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('ffmpeg wrote no segment for', $result->getMessage());
+        self::assertSame([], $this->tmpFiles());
+        self::assertSame('original', file_get_contents($source));
     }
 
     /** A segment list that cannot be read answers no start times, with the reason in the log. */

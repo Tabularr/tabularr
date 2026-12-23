@@ -48,7 +48,7 @@ A join waits in *Staged Files* whatever *Finished Output* says, and its row says
 
 - mkvmerge warned that the result may not play well, which happens when the parts were encoded with different settings. Play it across the point where the parts meet before you accept it.
 - An audio or subtitle track has a different language in a later part, such as when the languages are in another order or one part has a language the other lacks. mkvmerge joins the parts' tracks by position, so the joined track would switch language partway. The row names each track, such as "Audio track 1 is English in part 1 and Japanese in part 2." Reject it, put the parts' tracks in the same order with {task:c89a360c}, and join again. A track whose language is tagged in only one part counts as a different language.
-- mkvmerge could not read a track, such as the QuickTime text of a MOV file, so the joined file lacks it. The row says what is missing, such as "mkvmerge left out 1 subtitle track".
+- mkvmerge could not read a track, such as the QuickTime text of a MOV file, so the joined file lacks it. The row says what is missing, such as "mkvmerge left out 1 subtitle track". When it names a video track, the joined file has no picture, so reject it.
 
 The joined file keeps the tracks' titles, languages, and flags, the file's title, the chapters, and the parts' cover and fonts, as far as their container holds them. {task:4c0462e8} lists what each container holds. A cover that every part has appears in the joined file once.
 

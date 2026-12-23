@@ -84,6 +84,14 @@ final class VideoContainers
     public const array MATROSKA_FAMILY = ['mkv', 'mk3d', 'webm'];
 
     /**
+     * The containers ffmpeg writes as an MPEG transport stream, whose frames carry the settings of the
+     * video themselves, because the container has no header to hold them.
+     *
+     * @var list<string>
+     */
+    public const array TRANSPORT_STREAM = ['ts', 'm2ts', 'mts', 'm2t'];
+
+    /**
      * The containers Edit Tracks writes again whole with ffmpeg for any edit, which the browser's
      * Edit Tracks reads from the page: the MP4 family it offers.
      *
