@@ -329,6 +329,7 @@ class MetadataProviderTitleSync
      * each is asked once over each window of such days that ended after its fetch, and the ones that
      * changed, and the ones whose answer failed, are refetched, and where it asks none, as TMDB asks
      * no movie because a movie's fetch costs what an ask does, every one of them is refetched once.
+     * The titles found so far are fetched before each ask, see {@see unlistedDaysTitles()}.
      * A day whose read failed, because no answer came or the provider answered an
      * error, stays unread, so the feed is covered only through its start and the next refresh
      * reads it again. Each refresh also
@@ -448,7 +449,9 @@ class MetadataProviderTitleSync
 
         LineChange::before($progress);
         $progress->note('fetching the titles that changed and the titles due to be fetched again');
-        $this->work($context, $titles, $force, $progress);
+        // A title fetched between two asks holds its change already.
+        $due = array_diff_key($force, $context->fetchedTitles);
+        $this->work($context, $titles, $due, $progress, count($force) - count($due));
         if (!$context->pass->isOver()) {
             $this->markFeedCovered($context, $firstUnread === null ? $context->startedAt : $firstUnread->format('Y-m-d H:i:s'));
             // A series that came before the conversions were asked gets them over the first refreshes, not at its next refetch.
@@ -508,12 +511,13 @@ class MetadataProviderTitleSync
      * Works titles in chunks, stopping when the pass ends.
      *
      * @param array<int, bool> $force Title id to whether its fetch is forced.
+     * @param int $worked The titles the pass worked before these, which its counts include.
      */
-    private function work(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, array $force, WorkProgressListener $progress): void
+    private function work(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, array $force, WorkProgressListener $progress, int $worked = 0): void
     {
         $this->readConversionAbsences($context);
-        $total = count($force);
-        $done = 0;
+        $total = $worked + count($force);
+        $done = $worked;
         foreach (array_chunk($force, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true) as $chunk) {
             if ($context->pass->isOver()) {
                 break;
@@ -1435,6 +1439,11 @@ class MetadataProviderTitleSync
      * rather than one a day. A title found changed, or whose answer failed, is asked no more. Null
      * when the titles could not be read, so the days stay unread.
      *
+     * The titles each chunk of asks found are fetched before the next chunk is asked, and the titles
+     * of `$force` before the first, because a pass that ends while it asks, at a rate limit, a Stop,
+     * or a time limit, keeps only what it wrote. The days stay unread then, and the next refresh asks
+     * no title that this one fetched, because its fetch is later than the days.
+     *
      * @param list<array{day: string, detail: string}> $days The days of the kind, oldest first, with what the provider said of each.
      * @param array<int, bool> $force The titles the refresh fetches already, which are not asked.
      * @return list<int>|null
@@ -1482,6 +1491,9 @@ class MetadataProviderTitleSync
         }
         $windows = array_filter($windows, static fn(array $asks): bool => $asks !== []);
 
+        $this->readConversionAbsences($context);
+        $this->fetchBeforeAsking($context, $titles, $force, $progress);
+
         // The line leads with what the run does and its count, because the Task Dashboard's row
         // shows two lines of it, and the warning above gives the reason in the run's log.
         $note = 'Checking each ' . ($series ? 'series' : 'movie') . ' for ' . $dayText;
@@ -1506,10 +1518,11 @@ class MetadataProviderTitleSync
                         break 3;
                     }
                     $answered = $context->pass->answeredRequests();
+                    $found = [];
                     foreach ($titles->changedBetween($context->connection, $kind, $chunk, $first, $last, $context->pass) as $titleId => $answer) {
                         $lastWindow = count($windows[$titleId]) === $round + 1;
                         if ($answer->isSuccess() ? $answer->getValue() === true : $answer->getFailureReason() !== MetadataProviderFailure::PassEnded) {
-                            $changed[] = $titleId;
+                            $found[$titleId] = true;
                         } elseif (!$lastWindow) {
                             continue;
                         }
@@ -1517,6 +1530,11 @@ class MetadataProviderTitleSync
                         $done++;
                     }
                     $context->stats->requests += $context->pass->answeredRequests() - $answered;
+                    $changed = [...$changed, ...array_keys($found)];
+                    if ($found !== [] && !$context->pass->isOver()) {
+                        $context->feedChanged += $found;
+                        $this->workChunk($context, $titles, $found);
+                    }
                     self::checkLine($progress, $note, $dayText, $done, $total, $kind);
                 }
             }
@@ -1524,6 +1542,40 @@ class MetadataProviderTitleSync
         $context->stats->unlistedDayTitles += count($changed);
 
         return $changed;
+    }
+
+    /**
+     * Fetches the titles a refresh has found before it asks others whether they changed, so a pass
+     * that ends while it asks keeps them. Its line counts them, because a day of movies the provider
+     * cannot list can name every movie of the library.
+     *
+     * @param array<int, bool> $force
+     */
+    private function fetchBeforeAsking(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, array $force, WorkProgressListener $progress): void
+    {
+        $due = array_diff_key($force, $context->fetchedTitles);
+        if ($due === []) {
+            return;
+        }
+        $total = count($due);
+        $done = 0;
+        LineChange::before($progress);
+        self::fetchLine($progress, $done, $total);
+        foreach (array_chunk($due, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true) as $chunk) {
+            if ($context->pass->isOver()) {
+                return;
+            }
+            $this->workChunk($context, $titles, $chunk);
+            $done += count($chunk);
+            self::fetchLine($progress, $done, $total);
+        }
+    }
+
+    /** The line of the titles fetched before others are asked, with its own count, as {@see checkLine()} has. */
+    private static function fetchLine(WorkProgressListener $progress, int $done, int $total): void
+    {
+        $count = new ProgressCount('Fetching the titles that changed', $done, $total, CountFormatter::noun($total, 'title', 'titles'));
+        $progress->note('Fetching ' . $count->figure() . ' that changed', 0.0, $count);
     }
 
     /**

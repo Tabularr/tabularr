@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Connections — A Get Recent Changes from Metadata Providers run that ends early keeps the series
+  it found.** After a day TMDB listed too many changes, the run asks each series whether it changed.
+  It fetched the changed ones only once it had asked them all, so a run that you stopped, that TMDB
+  limited, or that reached its time limit fetched none of them. It now fetches the changed series of
+  every 300 it asks before it asks the next, and fetches what it already knows has changed before it
+  asks the first. The next run does not ask again about the series it fetched.
+
 ## [0.3.0-beta] - 2026-12-22
 
 0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside
