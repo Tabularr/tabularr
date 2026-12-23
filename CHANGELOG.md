@@ -60,9 +60,6 @@ All notable changes to this project are documented here. The format follows
   saved or started, and to try again in a few minutes, and what you typed stays on the page. The API
   answers the same with status 503 and `Retry-After`. A save still waits, and is then made, when the
   compaction ends within its first 10 seconds.
-
-### Fixed
-
 - **Tasks — A folder rename that is stopped halfway finishes by itself.** When Rename Title Folders to
   Match Media Manager was canceled or stopped right after Sonarr or Radarr moved a folder, the title
   stayed at its old folder in Tabularr until the next library scan. The title and its files now get
