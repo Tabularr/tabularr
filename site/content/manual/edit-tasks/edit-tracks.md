@@ -148,6 +148,10 @@ A MOV keeps a track's title and its *Default* flag, but it keeps a language only
 
 A MOV that another program wrote can already hold such a language on a track, such as Filipino as `fil`. An edit of any track of that MOV would write it again without that language, so the run skips the file with "A MOV file cannot hold this edit, because it cannot hold the language code "fil". Turn on Convert Unsupported Videos to MKV to edit it", and with that option on it makes an MKV, which keeps the language. Every other task that writes a MOV again with FFmpeg skips such a file too, with "A MOV file cannot hold the language code "fil". Convert this video to MKV first". The track editor cannot tell this before the run, because MediaInfo does not say which code a MOV holds.
 
+### A Dolby Vision MOV can lose its Dolby Vision
+
+A player shows Dolby Vision only when the file holds a small record that says so. A copy of a MOV keeps that record, unless the MOV also holds something FFmpeg cannot write beside it, such as PCM sound or the sensor tracks of a phone's video. The new file then has the same picture and sound but plays without Dolby Vision, and a profile 5 video plays in the wrong colors. The file's row says so: "The copy lost its Dolby Vision record and plays without Dolby Vision, because FFmpeg cannot write the record into this MOV." To keep it, put the original back from the trash and convert it to MKV with {task:4c0462e8} first. Every task that writes a MOV again with FFmpeg does the same.
+
 ### No MP4, M4V, or MOV keeps the Original flag
 
 FFmpeg, which writes an MP4, an M4V, and a MOV, writes no *Original* flag into any of them. An edit that turns the *Original* flag on skips the file, with "An MP4 file cannot hold this edit, because it cannot hold the Original flag. Turn on Convert Unsupported Videos to MKV to edit it", and an M4V or a MOV is named the same way. Turn that option on to get an MKV with the edit. The track editor says the same as soon as you check the flag, and counts the file under *Convert Unsupported Videos to MKV*.

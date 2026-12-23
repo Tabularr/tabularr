@@ -360,6 +360,24 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         return [$config, self::createStub(LoggerInterface::class), new ResultHandler(self::createStub(LoggerInterface::class))];
     }
 
+    /** Whichever task copied the file, its row says that the copy lost its Dolby Vision record, once. */
+    public function testTheRowOfAFileWhoseCopyLostItsDolbyVisionRecordSaysSo(): void
+    {
+        $lost = new \App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords();
+        $processor = $this->processor('changed', lost: $lost, afterItem: static fn() => $lost->note(__FILE__));
+        $processor->processBatchPaths([__FILE__], BatchMode::SINGLE, 'one file');
+
+        self::assertCount(1, $this->reasons);
+        self::assertStringEndsWith(\App\Tasks\Batch\Results\LostDolbyVisionReport::SENTENCE, $this->reasons[0]);
+        self::assertFalse($lost->take(__FILE__));
+
+        // A note no batch took, such as one of a run that was stopped, does not wait for a later one.
+        $lost->note(__FILE__ . '.mov');
+        $this->processor('changed', lost: $lost)->processBatchPaths([__FILE__], BatchMode::SINGLE, 'one file');
+        self::assertStringNotContainsString('Dolby Vision', $this->reasons[1]);
+        self::assertFalse($lost->take(__FILE__ . '.mov'));
+    }
+
     /** Builds a real item orchestrator with controlled persistence boundaries. */
     private function processor(
         string $kind,
@@ -369,7 +387,9 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         ?\App\Core\Files\HoldingShare $holdingShare = null,
         bool $recordsTrashedWith = false,
         ?TaskDeadline $deadline = null,
-        ?\Closure $afterItem = null, ?\App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords $lost = null): BatchItemProcessor {
+        ?\Closure $afterItem = null,
+        ?\App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords $lost = null,
+    ): BatchItemProcessor {
         $this->events = [];
         $this->state = new ProcessState();
         $this->state->setTotalItems(2);
@@ -822,20 +842,5 @@ final class LibraryFileSettlingFixtureProcessor extends AbstractBatchProcessor i
         $this->processed[] = $taskRunFile->getRealPath();
 
         return Result::successWithObject(ProcessOutcome::evaluated());
-    }
-
-    /** Whichever task copied the file, its row says that the copy lost its Dolby Vision record, once. */
-    public function testTheRowOfAFileWhoseCopyLostItsDolbyVisionRecordSaysSo(): void
-    {
-        $lost = new \App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords();
-        $processor = $this->processor('changed', lost: $lost, afterItem: static fn() => $lost->note(__FILE__));
-        $processor->processBatchPaths([__FILE__], BatchMode::SINGLE, 'one file');
-
-        self::assertCount(1, $this->reasons);
-        self::assertStringEndsWith(\App\Tasks\Batch\Results\LostDolbyVisionReport::SENTENCE, $this->reasons[0]);
-        self::assertFalse($lost->take(__FILE__));
-
-        $this->processor('changed', lost: $lost)->processBatchPaths([__FILE__], BatchMode::SINGLE, 'one file');
-        self::assertStringNotContainsString('Dolby Vision', $this->reasons[1]);
     }
 }

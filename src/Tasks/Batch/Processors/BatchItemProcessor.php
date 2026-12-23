@@ -1603,13 +1603,13 @@ class BatchItemProcessor
         // An output FileInstaller held for Staged Files becomes a staged outcome before the
         // reconciler reads it, so nothing treats a held output as installed.
         foreach ($taskRunFiles as $taskRunFile) {
-            $outcome = $batchContext->getOutcome($taskRunFile);
-            if ($this->lostDolbyVisionRecords?->take($taskRunFile->getRealPath()) === true && $outcome !== null) {
-                $batchContext->setOutcome($taskRunFile, LostDolbyVisionReport::annotate($outcome));
-            }
             $settled = $this->stagedOutputHolder->settle($taskRunFile, $batchContext->getOutcome($taskRunFile));
             if ($settled !== null) {
                 $batchContext->setOutcome($taskRunFile, $settled);
+            }
+            $outcome = $batchContext->getOutcome($taskRunFile);
+            if ($this->lostDolbyVisionRecords?->take($taskRunFile->getRealPath()) === true && $outcome !== null) {
+                $batchContext->setOutcome($taskRunFile, LostDolbyVisionReport::annotate($outcome));
             }
         }
 

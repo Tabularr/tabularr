@@ -8,7 +8,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
-use App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords;
 use App\MediaProcessing\Pipeline\Services\Mp4ChapterStreams;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackLanguages;
@@ -134,5 +133,29 @@ final class Mp4StreamCopyTest extends TestCase
 
         $plain = new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages(), Mp4DolbyVisionFactory::reading([['index' => 0, 'codec_type' => 'video']]));
         self::assertSame($command->argv(), $plain->prepare($command, 'a.mkv', 'mp4')->getValue()->argv());
+    }
+
+    /**
+     * A later part of a split starts at another timecode than the one the video carries, so a MOV with a
+     * timecode is split by the MOV writer, while a copy of the whole file is written by the MP4 one.
+     */
+    public function testAMovWithATimecodeIsWrittenAsAnMp4WholeAndNotInParts(): void
+    {
+        $timecode = ['tags' => ['timecode' => '01:00:00:00']];
+        $streams = [
+            ['index' => 0, 'codec_type' => 'video', 'codec_name' => 'hevc', 'codec_tag_string' => 'hvc1', 'side_data_list' => [['side_data_type' => 'DOVI configuration record', 'dv_profile' => 8]]] + $timecode,
+            ['index' => 1, 'codec_type' => 'data', 'codec_tag_string' => 'tmcd'] + $timecode,
+        ];
+        $unchanged = static fn(CommandLine $command): Result => Result::successWithObject($command);
+        $chapters = self::createStub(Mp4ChapterStreams::class);
+        $chapters->method('prepare')->willReturnCallback($unchanged);
+        $chapters->method('exclusions')->willReturn(Result::successWithArray([]));
+        $titles = self::createStub(Mp4TrackTitles::class);
+        $titles->method('prepare')->willReturnCallback($unchanged);
+        $copy = new Mp4StreamCopy($chapters, $titles, self::unchangedLanguages(), Mp4DolbyVisionFactory::reading($streams));
+        $command = CommandLine::create('ffmpeg')->with('-i', 'a.mov', '-map', '0', 'out');
+
+        self::assertContains('mp4', $copy->prepare($command, 'a.mov', 'mov')->getValue()->argv());
+        self::assertSame($command->argv(), $copy->prepareSplit($command, 'a.mov', 'mov')->getValue()->argv());
     }
 }
