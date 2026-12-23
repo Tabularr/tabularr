@@ -51,7 +51,11 @@ jobs:
         run: >-
           docker build --build-arg RUST_TOOLCHAIN="$RUST_TOOLCHAIN" --tag window-build
           - <deploy/linux/desktop-build.Containerfile
+      # The window trusts a program that root runs, so its tests of a program it must not trust mean
+      # nothing as root, and they run as the account that owns the checkout. That account writes only
+      # below /tmp, where the copy of the source and the downloaded crates go.
       - name: Cargo tests
         run: >-
-          docker run --rm --env RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN" --volume "$PWD:/src:ro" window-build
-          bash -euc 'cp -r /src /build && cd /build/desktop && cargo test --locked'
+          docker run --rm --user "$(id -u):$(id -g)" --env CARGO_HOME=/tmp/cargo
+          --env RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN" --volume "$PWD:/src:ro" window-build
+          bash -euc 'cp -r /src /tmp/build && cd /tmp/build/desktop && cargo test --locked'

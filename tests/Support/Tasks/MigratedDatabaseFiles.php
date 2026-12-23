@@ -16,27 +16,31 @@ use App\Core\Database\SqliteConnection;
  */
 final class MigratedDatabaseFiles
 {
-    /** @var array<string, string> the content of each file by its name */
+    /** @var array<string, array<string, string>> the content of each file by its name, for each kind of set-up */
     private static array $files = [];
 
-    /** Writes the kept files into a test's own empty folder, or nothing for the first test. */
-    public static function putInto(string $directory): void
+    /**
+     * Writes the kept files into a test's own empty folder, or nothing for the first test.
+     *
+     * @param string $kind Set-ups that migrate the same databases share a kind.
+     */
+    public static function putInto(string $directory, string $kind): void
     {
-        foreach (self::$files as $name => $content) {
+        foreach (self::$files[$kind] ?? [] as $name => $content) {
             file_put_contents($directory . '/' . $name, $content);
         }
     }
 
     /** Keeps the files of a folder whose databases were just migrated, once in a process. */
-    public static function keep(string $directory, SqliteConnection $main): void
+    public static function keep(string $directory, SqliteConnection $main, string $kind): void
     {
-        if (self::$files !== []) {
+        if (isset(self::$files[$kind])) {
             return;
         }
         // The rows stand in the write-ahead log until a checkpoint writes them into the file.
         $main->exec('PRAGMA wal_checkpoint(TRUNCATE)');
         foreach (glob($directory . '/*.db') ?: [] as $path) {
-            self::$files[basename($path)] = (string) file_get_contents($path);
+            self::$files[$kind][basename($path)] = (string) file_get_contents($path);
         }
     }
 }
