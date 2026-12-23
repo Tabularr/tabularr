@@ -236,7 +236,7 @@ Point at *Display* or press the Right Arrow on it to open it, and the Left Arrow
 
 Right-clicking a row opens a menu of what you can do with it. The arrow keys move through the menu and into its submenus, Enter runs an item, and Escape closes it. Right-clicking anywhere on a folder row, its path included, opens the menu of the folder the row shows, so *Delete* on a `Season 03` row counts only that season's files. Clicking a part of the path above it opens that folder.
 
-The menu groups what changes or moves the file itself under *File*: *Download File* and *Upload Files Here…* at the top, then *Move to Folder…*, *Copy to Folder…*, and *Rename…*. A folder's *File* has *Upload Files…* and the folder's own moves and renames. *Open Task Log* is under *View*, beside *History*.
+The menu groups what changes or moves the file itself under *File*: *Download File* and *Upload Files Here…* at the top, then *Move to Folder…*, *Copy to Folder…*, and *Rename…*. A folder's *File* has *Upload Files…* and the folder's own moves and renames. *Open Task Log* is under a file's *View*, beside *History* and *Title History*, which the *View* of a title's folder and of the folders inside it has too.
 
 While a filter or a search narrows the table, a folder stands for the files of it the table shows. *Move to Folder…*, *Copy to Folder…*, *Rename Files Inside…*, and the editors under *Edit*, such as *Tracks*, open on those files alone, as [Run Task](/manual/tasks/run-task) runs on them, and a folder none of whose files match opens nothing. *Move to Trash* asks which files to take, and a scan, a rename of the folder itself, and a copied path act on the whole folder.
 

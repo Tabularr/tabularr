@@ -174,6 +174,8 @@ describe("a collection's review", () => {
         openCollectionReview({collection: {...REVIEW.collection, author: "", number: 0}, members: [member("filter", "Old Codecs"), {...member("", ""), refused: "This file is not a Media Table preset.", words: null}]}, "file");
 
         expect(document.querySelector(".modal-header__subtitle").textContent).toBe("1 preset");
+        // The line goes below a long name as a whole, so neither breaks beside the other.
+        expect(document.querySelector(".modal-header__subtitle").parentElement.classList).toContain("modal-header__main--wrap");
         expect(said()).toContain("1 part of the file is no preset this version reads, and is left out.");
     });
 

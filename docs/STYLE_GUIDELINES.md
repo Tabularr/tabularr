@@ -1642,6 +1642,8 @@ All modals share this anatomy. Reuse `.modal-backdrop`, `.modal-content`, `.moda
   of their own under the title and its buttons. `modal-header__main--wrap` keeps a long title
   on its own line when a line of text sits beside it, as the Run Task dialog's task name and
   its sentence do, so the text moves below the title as a whole rather than wrapping into it.
+  Save as Preset and the preset collection dialog use it too. The history dialog's title keeps
+  its width instead, because the folder path beside it can end in an ellipsis.
   `modal-header--sm` is the full-screen viewers' tighter header, padded `10px 14px`.
 - The empty part of a large dialog's header drags it: the header itself and its
   `__main`, `__actions`, and `__toolbar` boxes where their contents leave room, and an art
@@ -2177,7 +2179,7 @@ new row is placed by them.
 | Desktop rows follow the same rules | They are placed by meaning, gated by `canOpenOnThisMachine()` for the operating system rows and by `isDesktopShell()` for what only the shell can do |
 | One submenu builder | `ctxSubmenu()` builds every submenu, and no row carries both `data-action` and `.ctx-submenu` |
 | A submenu's rows drop its verb | Copy's rows name what they copy, as Folder Path and Title, never Copy Folder Path. The server's paths sit with the name rows and name no system |
-| File holds what changes the file | Download, Upload or Import, Move to Folder…, Copy to Folder…, and Rename sit under File, and Open Task Log under View |
+| File holds what changes the file | Download, Upload or Import, Move to Folder…, Copy to Folder…, and Rename sit under File, and History, Title History, and Open Task Log under View. A folder above the titles has History alone, which is a plain row |
 | Edit ends with the title's commands | The rows that act on the whole title sit under a divider after the file editors of Edit: Title Metadata Choices…, Title Tags…, and Title in each connection, then Set Episode Order in Media Servers… and Pin to TheTVDB… for the series a media server holds. A row that acts on the title alone, from a file or a season folder as much as from the title folder, carries Title in its name |
 | A header menu is its column's | A right-click on a column header, built in `app/header-columns`, opens the column's own rows first, then Column Builder… and Table Options… |
 | A row is its folder | A right-click anywhere on a folder row, its crumbs included, opens the menu of the folder the row shows. A click on a crumb still opens that crumb's folder |

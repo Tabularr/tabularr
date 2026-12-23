@@ -1143,11 +1143,12 @@ every folder adds about 12 MB.
 A merge is undone with Split Apart, and a person's split with Merge Again. Every other row is only
 recorded: a folder follows the disk, and a person changes a choice again where it was made.
 
-The Title History dialog opens from a title folder's menu and from a file's View submenu, beside
-History. It lists the rows newest first, each with one sentence, who made the change, and when, and
-the changes a merge or a split made under it. Show File Changes for This Title loads the Events
-list of the title's folder in place, which reads every file the title holds, the merged ones
-included, so the dialog repeats no file change.
+The Title History dialog opens from the View submenu of a title folder, of a folder inside a title,
+and of a file, beside History, and from the View submenu of a title's commands. It lists the rows
+newest first, each with one sentence, who made the change, and when, and the changes a merge or a
+split made under it. Show File Changes for This Title loads the Events list of the title's folder in
+place, which reads every file the title holds, the merged ones included, so the dialog repeats no
+file change.
 
 ### A file inside one task run
 

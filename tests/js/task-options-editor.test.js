@@ -285,6 +285,8 @@ describe("mounted task options", () => {
         const made = editor.newPreset();
         const dialog = document.querySelector("[data-new-preset-dialog]");
         expect(dialog.querySelector(".modal-header__subtitle").textContent).toBe("Example");
+        // A long task name goes below the title as a whole, so neither breaks beside the other.
+        expect(dialog.querySelector(".modal-header__subtitle").parentElement.classList).toContain("modal-header__main--wrap");
         expect([...dialog.querySelectorAll(".task-picker-kept > div")].map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
             ["Task Options", "7 options, 1 changed"],
             ["Run Options", "1 option"],
