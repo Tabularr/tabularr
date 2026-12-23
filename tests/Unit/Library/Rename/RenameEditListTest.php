@@ -50,6 +50,22 @@ final class RenameEditListTest extends TestCase
         self::assertSame($error, $result->getMessage());
     }
 
+    /** A backslash separates folders on Windows, and on Linux and macOS it is part of a name. The browser reads the same case. */
+    public function testABackslashIsRefusedOnWindowsAlone(): void
+    {
+        $decoded = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/Fixtures/rename-edit-vectors.json'), false, flags: JSON_THROW_ON_ERROR);
+        self::assertInstanceOf(\stdClass::class, $decoded);
+        self::assertIsArray($decoded->invalid_on_windows);
+        self::assertNotSame([], $decoded->invalid_on_windows);
+        foreach ($decoded->invalid_on_windows as $case) {
+            self::assertInstanceOf(\stdClass::class, $case);
+            $result = RenameEditList::fromJson(json_encode($case->edits, JSON_THROW_ON_ERROR));
+
+            self::assertSame(DIRECTORY_SEPARATOR !== '\\', $result->isSuccess());
+            self::assertSame(DIRECTORY_SEPARATOR === '\\' ? $case->error : '', $result->isFailure() ? $result->getMessage() : '');
+        }
+    }
+
     public function testTheLargestExactIntegerIsAPosition(): void
     {
         $edit = ['anchor' => 'start', 'offset' => RenameEdit::MAX_COUNT, 'remove' => RenameEdit::MAX_COUNT, 'insert' => ''];

@@ -9,6 +9,7 @@ use App\Core\Database\Changes\RunningWriters;
 use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
 use App\Web\Models\MediaQueryState;
@@ -88,6 +89,58 @@ final class FolderViewYearOrderTest extends LibraryMutationDatabaseTest
         self::assertSame(['a.mkv' => [null, null], 'b.mkv' => [null, null]], $this->shown($paginator));
     }
 
+    /**
+     * Whatever order a person saves, the Folder view, the Flat view, a filter, a sort, and a kept count
+     * give the same year, which is the one a plain reading of the order gives, in a worker that showed
+     * every order before it.
+     */
+    public function testEveryReaderFollowsEachOrderAfterAChangeOfTheSetting(): void
+    {
+        $this->seedTitle(3, 'Gamma', '/media/Gamma', ['kind' => 'movie', 'status' => 'released']);
+        $this->seedFile(300, 3, '/media/Gamma/c.mkv');
+        $this->provider(3, 2, 'thetvdb', 2024);
+        $years = ['a.mkv' => ['themoviedb' => 2023, 'thetvdb' => 2022], 'b.mkv' => ['themoviedb' => 2022, 'thetvdb' => 2021], 'c.mkv' => ['thetvdb' => 2024]];
+        $orders = [
+            [self::TVDB_FIRST, ['thetvdb', 'themoviedb']],
+            [self::TMDB_FIRST, ['themoviedb', 'thetvdb']],
+            ['{"release_year":["servarr","thetvdb","-","themoviedb"]}', ['thetvdb']],
+            ['{"release_year":["servarr","themoviedb","-","thetvdb"]}', ['themoviedb']],
+            ['{"release_year":["servarr","-","themoviedb","thetvdb"]}', []],
+            ['{"title":["servarr"]}', ['thetvdb', 'themoviedb']],
+            [self::TMDB_FIRST, ['themoviedb', 'thetvdb']],
+        ];
+        foreach ([false, true] as $keepsViews) {
+            $paginator = $this->paginator($keepsViews);
+            foreach ($orders as [$setting, $order]) {
+                $this->order($setting);
+                $expected = array_map(static function (array $byProvider) use ($order): ?int {
+                    foreach ($order as $provider) {
+                        if (isset($byProvider[$provider])) {
+                            return $byProvider[$provider];
+                        }
+                    }
+
+                    return null;
+                }, $years);
+                $message = $setting . ($keepsViews ? ' with kept views' : '');
+                self::assertSame(array_map(static fn(?int $year): array => [$year, $year === null ? null : $year . '-03-01'], $expected), $this->shown($paginator), $message);
+
+                foreach ([2021, 2022, 2023, 2024] as $year) {
+                    $rule = [['source' => 'title', 'field' => 'release_year', 'operator' => 'gte', 'values' => [(string) $year], 'enabled' => true], ['source' => 'title', 'field' => 'release_year', 'operator' => 'lte', 'values' => [(string) $year], 'enabled' => true]];
+                    $found = array_keys($expected, $year, true);
+                    self::assertSame($found, array_keys($this->shown($paginator, $rule, count($found))), $message . ' filtered by ' . $year);
+                    self::assertSame($found, $this->flat($rule, 'file.filename'), $message . ' filtered by ' . $year . ' in the Flat view');
+                }
+                foreach (['title.release_year', 'title.release_date'] as $sort) {
+                    $sorted = $expected;
+                    // A file with no year comes last, as in every sort of the table.
+                    uasort($sorted, static fn(?int $a, ?int $b): int => ($a ?? PHP_INT_MAX) <=> ($b ?? PHP_INT_MAX));
+                    self::assertSame(array_values($sorted), array_map(static fn(string $file): ?int => $expected[$file], $this->flat([], $sort)), $message . ' sorted by ' . $sort);
+                }
+            }
+        }
+    }
+
     /** The statement run once for each folder holds the order in use and neither the others nor the settings. */
     public function testTheStatementOfAFoldersFilesHoldsOneOrder(): void
     {
@@ -156,6 +209,24 @@ final class FolderViewYearOrderTest extends LibraryMutationDatabaseTest
         }
 
         return $shown;
+    }
+
+    /**
+     * The file names the Flat view shows, in its order.
+     *
+     * @param list<array<string, mixed>> $rules
+     * @return list<string>
+     */
+    private function flat(array $rules, string $sort): array
+    {
+        $state = MediaQueryState::forFilterRules($rules);
+        $state->sort = $sort;
+        $state->dir = 'asc';
+        $query = (new MediaTableQueryBuilder())->buildDataQuery($state, ['file.filename', 'title.release_year', 'title.release_date']);
+        $rows = $this->factory->createStatementRunner($this->db, $this->logger)->fetchAll($query->sql, $query->bindings, 'flat view', 'test');
+        self::assertTrue($rows->isSuccess(), $rows->getMessage());
+
+        return array_map(static fn(array $row): string => basename(RowCast::string($row['file_path'] ?? $row['filename'] ?? null)), $rows->getValue());
     }
 
     /** @param list<array<string, mixed>> $rules */

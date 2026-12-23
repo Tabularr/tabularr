@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\Models;
 
+use App\MetadataProvider\Support\UsualEpisodeLength;
+
 /**
  * What a provider's stored record says of one title, as the comparison of a Matched view of
  * Metadata Matches lays it beside what Tabularr knows of the title: the record's name, year,
  * runtime, original language, the IDs it links on other sites, and the episodes of each season.
  *
- * A record that holds no runtime of its own, as TMDB leaves many long series, carries the median
- * runtime of its episodes, and `$runtimeOfEpisodes` says so, so the comparison can say whose
- * runtime it shows.
+ * The runtime of a series is the median length of its episodes, as {@see UsualEpisodeLength} reads
+ * it, and `$runtimeOfEpisodes` says so. A record none of whose stored episodes has a length carries
+ * its own.
  */
 final readonly class ProviderRecordFacts
 {

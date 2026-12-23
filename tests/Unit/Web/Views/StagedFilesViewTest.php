@@ -76,7 +76,9 @@ final class StagedFilesViewTest extends TestCase
         self::assertStringContainsString('Cut at 22:31.0', $html);
         self::assertStringContainsString('data-id="7" data-index="0" data-offset="1341"', $html, 'Last 10 s starts 10 seconds before the cut');
         self::assertStringContainsString('data-id="7" data-index="1" data-offset="0"', $html);
-        self::assertStringNotContainsString('.tmp/', $html, 'a temp path never reaches the page');
+        // The Copy the full path button alone carries where a file waits.
+        self::assertStringNotContainsString('/.tmp/', str_replace('\\', '/', (string) preg_replace('/data-copy-text="[^"]*"/', '', $html)), 'a temp path is never shown on the page');
+        self::assertStringContainsString('data-copy-text="' . PathNormalizer::forDisplay($season . '/.tmp/p1.mkv') . '"', $html);
         self::assertStringContainsString('aria-disabled="true"', $html, 'an unprobed row dims Changes rather than dropping it');
     }
 

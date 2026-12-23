@@ -158,8 +158,8 @@ final class WindowsTrayUpdateTest extends TestCase
             '0.2.0.200-beta',
             'beta',
             'https://tabularr.com/updates.json',
-            'C:\\ProgramData\\Tabularr\\runtime\\updates\\Tabularr.0.2.0.200-beta.windows-x64-setup.exe',
-            'C:\\ProgramData\\Tabularr\\runtime\\updates\\update-outcome-0.2.0.100-beta.txt',
+            str_replace('/', DIRECTORY_SEPARATOR, 'C:/ProgramData/Tabularr/runtime/updates/Tabularr.0.2.0.200-beta.windows-x64-setup.exe'),
+            str_replace('/', DIRECTORY_SEPARATOR, 'C:/ProgramData/Tabularr/runtime/updates/update-outcome-0.2.0.100-beta.txt'),
         );
         self::assertTrue($result->isSuccess());
 

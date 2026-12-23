@@ -293,6 +293,7 @@ to Failed with the reason.
 | `Core\Logging\LoggerInterface` | The base constructor takes it, and the task log is written through it. |
 | `Core\Models\LogLevel` | A Result factory takes a level. |
 | `Core\Models\Result` | Every answer is a Result. |
+| `Core\Models\WorkStops` | A task that goes on after a failed read asks it whether a time limit or a Stop ended that read. |
 | `Core\Process\CommandLine` | The argv list CommandRunner takes. |
 | `Core\Process\CommandRunner` | Runs ffmpeg, mkvmerge, or any tool, under the task's deadline. |
 | `Core\Process\ExternalTool` | A task names the tools it runs. |

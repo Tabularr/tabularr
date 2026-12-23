@@ -131,7 +131,7 @@ final class WindowsMissingPhpExtensionStopsTheStartTest extends TestCase
      */
     public function testSetupsLastStepStopsOnTheSentenceBeforeItRenders(): void
     {
-        $script = (string) file_get_contents($this->repository() . '/deploy/windows/installer/post-install.ps1');
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/windows/installer/post-install.ps1');
         $check = strpos($script, '$extensionProblem = Get-TabularrPhpExtensionProblem -FrankenPhpExe $frankenPhp -AppRoot $AppDir');
         $throw = strpos($script, 'throw $extensionProblem');
         $render = strpos($script, 'Initialize-TabularrPhpIni -FrankenPhpExe $frankenPhp');

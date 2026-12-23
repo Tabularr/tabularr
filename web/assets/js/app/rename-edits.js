@@ -23,6 +23,7 @@
  * @typedef {{extensions: string[], words: string[], flags: string[]}} SubtitleVocabulary
  */
 
+import {serverRunsOnWindows} from "app/client-paths";
 import {EMPTY_CASE_VOCABULARY, splitExtension, splitSubtitleTags, titleCase} from "app/rename-rules";
 
 /** The most edits one list carries. */
@@ -33,6 +34,17 @@ const MAX_INSERT_LENGTH = 255;
 
 /** A lone UTF-16 surrogate, which PHP refuses as text. */
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/**
+ * Whether a typed name holds a character that separates folders where the files are, or NUL: a
+ * slash on every system, and a backslash on Windows, because a Linux or macOS name may hold one.
+ * PathNormalizer::holdsASeparator() is the server's half.
+ * @param {string} name
+ * @returns {boolean}
+ */
+function holdsASeparator(name) {
+    return /[/\u0000]/.test(name) || (serverRunsOnWindows() && name.includes("\\"));
+}
 
 /** @returns {RenameEditList} */
 function emptyEditList() {
@@ -73,7 +85,7 @@ function parseEdit(raw, number) {
     if (Array.from(insert).length > MAX_INSERT_LENGTH) {
         return {edit: null, error: "Edit " + number + " inserts more than " + MAX_INSERT_LENGTH + " characters."};
     }
-    if (/[/\\\u0000]/.test(insert)) {
+    if (holdsASeparator(insert)) {
         return {edit: null, error: "Edit " + number + " must contain a filename without a path."};
     }
     if (!Object.hasOwn(record, "case")) {
@@ -262,6 +274,7 @@ export {
     applyEdits,
     codePointOffset,
     emptyEditList,
+    holdsASeparator,
     parseEditList,
     parseEditListJson,
     serializeEditList,

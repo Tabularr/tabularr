@@ -78,9 +78,16 @@ describe('recordSplice()', () => {
         expect(recordSplice('ab', 1, 1, 'insertFromPaste', 'x\r\ny', 'start').edit.insert).toBe('xy');
     });
 
+    it('records a backslash only where the server does not run on Windows, as a name there may hold one', () => {
+        document.body.dataset.serverWindows = '1';
+        expect(recordSplice('ab', 1, 1, 'insertText', '\\', 'start')).toBeNull();
+        document.body.dataset.serverWindows = '0';
+        expect(recordSplice('ab', 1, 1, 'insertText', '\\', 'start')).toEqual({edit: {anchor: 'start', offset: 1, remove: 0, insert: '\\'}, caret: 2});
+        delete document.body.dataset.serverWindows;
+    });
+
     it('records nothing for a path character, a delete at the edge or an unknown input type', () => {
         expect(recordSplice('ab', 1, 1, 'insertText', '/', 'start')).toBeNull();
-        expect(recordSplice('ab', 1, 1, 'insertText', '\\', 'start')).toBeNull();
         expect(recordSplice('ab', 0, 0, 'deleteContentBackward', '', 'start')).toBeNull();
         expect(recordSplice('ab', 2, 2, 'deleteContentForward', '', 'start')).toBeNull();
         expect(recordSplice('ab', 1, 1, 'formatBold', '', 'start')).toBeNull();

@@ -856,17 +856,18 @@ final class ConfigNormalizer
     /**
      * Normalize a connection base-URL path to `''` or to a path with a leading slash.
      *
+     * It is part of a web address and names nothing on a disk, so a backslash a person typed is a
+     * slash on every system, and {@see PathNormalizer}, which keeps one on Linux, is not asked. A
+     * value saved as `/\sonarr` before that is read as `/sonarr`.
+     *
      * It is static because
      * {@see \App\Connections\Registry\ConnectionRegistry::buildConnectionBaseUrl()} also uses it.
      */
     public static function normalizeBaseUrlPath(string $value): string
     {
-        $value = trim(PathNormalizer::toUnix($value));
-        if ($value === '' || $value === '/') {
-            return '';
-        }
+        $value = trim(str_replace('\\', '/', $value), "/ \t\n\r\0\x0B");
 
-        return '/' . trim($value, '/');
+        return $value === '' ? '' : '/' . $value;
     }
 
     private static function toBool(mixed $value): bool

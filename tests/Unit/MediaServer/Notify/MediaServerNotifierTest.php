@@ -3028,7 +3028,18 @@ final class MediaServerNotifierTest extends TestCase
         self::assertSame($whole, $paged);
         self::assertContains(['http://jellyfin', ['Modified /srv/media']], $whole['jellyfin and emby'], 'A title folder that holds only what arrived is reached through the whole library.');
         self::assertContains(['http://jellyfin', ['Deleted /srv/media/Movie A', 'Created /srv/media/Show B/Season 01', 'Created /srv/media/Show E/Season 01']], $whole['jellyfin and emby'], 'Each folder that held files before is sent as itself, in one request for every page.');
-        self::assertSame([$root . '/New C/Season 02/y3.mkv', $root . '/New C/y1.mkv', $root . '/New C/y2.mkv', $root . '/Show B/Season 01/b1.mkv', $root . '/Show E/Season 01/e1.mkv'], self::sorted($asked), 'The run is asked about each file of the folder that arrived once, and about the first file of a folder that held files before.');
+        $expected = [$root . '/New C/Season 02/y3.mkv', $root . '/New C/y1.mkv', $root . '/New C/y2.mkv'];
+        foreach (['/Show B/Season 01' => 'b1.mkv', '/Show E/Season 01' => 'e1.mkv'] as $season => $before) {
+            // Linux lists a folder in no order, so a file that arrived can come before the one that was there.
+            foreach (new \FilesystemIterator($root . $season) as $entry) {
+                self::assertInstanceOf(\SplFileInfo::class, $entry);
+                $expected[] = $root . $season . '/' . $entry->getFilename();
+                if ($entry->getFilename() === $before) {
+                    break;
+                }
+            }
+        }
+        self::assertSame(self::sorted($expected), self::sorted($asked), 'The run is asked about each file of the folder that arrived once, and about the files of a folder that held files before up to the first of those.');
     }
 
     /**

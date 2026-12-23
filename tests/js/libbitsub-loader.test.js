@@ -27,6 +27,7 @@ function fakeModule(outcome) {
             options,
             lastRenderedIndex: -1,
             renderAtMediaTime: vi.fn(),
+            updateCanvasSize: vi.fn(),
             dispose: vi.fn(),
             getStats: () => ({totalEntries: typeof outcome === "number" ? outcome : 0}),
         };
@@ -64,6 +65,16 @@ describe("the libbitsub loader", () => {
     });
 
     const track = {filename: "track.mks"};
+
+    it("fits the canvas to the video when it is told to, which the vendored renderer does by this name", async () => {
+        const fake = installScripts(3);
+
+        const handle = await window.BitmapSubtitleRendererFactory.create({video: document.createElement("video"), sourceUrl: "/sub", subtitleTrack: track});
+        handle.resize();
+
+        expect(fake.made[0].updateCanvasSize).toHaveBeenCalledTimes(1);
+        expect(fs.readFileSync(path.join(root, "web/assets/js/libbitsub/libbitsub.mjs"), "utf8")).toContain("updateCanvasSize(){");
+    });
 
     it("rejects with the renderer's own error when its parser cannot read the stream", async () => {
         const fake = installScripts(new Error("No S_VOBSUB track found in Matroska subtitle container"));

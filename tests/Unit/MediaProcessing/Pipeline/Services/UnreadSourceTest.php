@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Pipeline\Services;
 
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -91,6 +93,24 @@ final class UnreadSourceTest extends TestCase
         self::assertNull(UnreadSourceFactory::reading([])->failure('', [self::SOURCE], self::OUTPUT));
         self::assertNull(UnreadSourceFactory::reading([self::SOURCE => $file])->failure('', [self::SOURCE], self::OUTPUT));
         self::assertNull(UnreadSourceFactory::reading([self::SOURCE => $file, '/media/out.mp4' => self::file(['1' => 1])])->failure('', [self::SOURCE], '/media/out.mp4'));
+    }
+
+    /** A time limit that ended a read leaves the output unchecked, so it is not installed as one that is whole. */
+    public function testATimeLimitThatEndedAReadIsTheFailure(): void
+    {
+        $stop = Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit);
+        $file = self::file(['1' => 2880]);
+        $avi = ['container' => ['type' => 'AVI']];
+        foreach ([
+            'the source' => UnreadSourceFactory::reading([], unread: $stop),
+            'the output' => UnreadSourceFactory::reading([self::SOURCE => $file], unread: $stop),
+            'the streams of an AVI' => UnreadSourceFactory::reading([self::SOURCE => $avi], $stop),
+            'the output of an AVI' => UnreadSourceFactory::reading([self::SOURCE => $avi], Result::successWithArray(['streams' => [], 'title' => '']), $stop),
+        ] as $read => $sources) {
+            $failure = $sources->failure('', [self::SOURCE], self::OUTPUT);
+            self::assertNotNull($failure, $read);
+            self::assertSame(RunStop::TimeLimit, WorkStops::in($failure), $read);
+        }
     }
 
     /** The joined file holds the frames of every part under the tracks of the first. */

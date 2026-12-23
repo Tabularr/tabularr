@@ -67,7 +67,7 @@ final class LibraryPathMatcherTest extends TestCase
 
     public function testMatchesRegardlessOfSlashDirectionAndTrailingSlash(): void
     {
-        $match = LibraryPathMatcher::match($this->libraries(), '\\media\\tv\\Show\\');
+        $match = LibraryPathMatcher::match($this->libraries(), str_replace('/', DIRECTORY_SEPARATOR, '/media/tv/Show/'));
         $this->assertNotNull($match);
         $this->assertSame('/media/tv', $match->path);
     }

@@ -8,7 +8,7 @@
             return null;
         }
         if (typeof instance.destroy === "function") {
-            return {destroy: () => instance.destroy()};
+            return {destroy: () => instance.destroy(), resize: () => instance.resize?.()};
         }
         if (typeof instance.dispose === "function") {
             return {destroy: () => instance.dispose()};

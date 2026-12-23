@@ -166,7 +166,9 @@ final class LibraryDefinitions
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
                 ->constructorParameter('lines', get(\App\Library\Identity\MediaIdentityRepository::class)),
             \App\Library\Restore\FileRestoreService::class => autowire()
-                ->constructorParameter('subtitleChecks', get(\App\MediaProcessing\Subtitles\Checks\SubtitleChecks::class)),
+                ->constructorParameter('subtitleChecks', get(\App\MediaProcessing\Subtitles\Checks\SubtitleChecks::class))
+                ->constructorParameter('embeddedTrackChecks', get(\App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks::class))
+                ->constructorParameter('mediaInfo', get(\App\MediaInfo\Database\MediaInfoRepository::class)),
             LiveFileRegistrar::class => autowire()
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
                 ->constructorParameter('looseSideFileTitles', get(\App\Library\Identity\LooseSideFileTitles::class))

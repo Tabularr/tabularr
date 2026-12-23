@@ -27,27 +27,27 @@ final class MediaManagerArtistFolderRepositoryTest extends TestCase
     public function testTrailingSeparatorsShareAnAnswerAndCaseVariantsStayDistinct(): void
     {
         $repository = $this->createRepository($this->createDb());
-        $this->record($repository->recordArtistFolders(1, 42, [' /Music/Artist/// ', '\\Music\\Artist\\'], self::FRESH));
-        $this->record($repository->recordArtistFolders(1, 43, ['/Music/artist/'], self::FRESH));
+        $this->record($repository->recordArtistFolders(1, 42, [' D:/Music/Artist/// ', 'D:\\Music\\Artist\\'], self::FRESH));
+        $this->record($repository->recordArtistFolders(1, 43, ['D:/Music/artist/'], self::FRESH));
 
         self::assertSame([
-            '/Music/Artist' => [42], '/Music/artist' => [43],
-        ], $repository->findByFolders(1, ['/Music/Artist/', '/Music/artist\\', '/Music/ARTIST'], self::FRESH));
+            'D:/Music/Artist' => [42], 'D:/Music/artist' => [43],
+        ], $repository->findByFolders(1, ['D:/Music/Artist/', 'D:/Music/artist\\', 'D:/Music/ARTIST'], self::FRESH));
     }
 
     public function testDescendantLookupUsesDirectoryBoundariesAndPreservesCase(): void
     {
         $repository = $this->createRepository($this->createDb());
-        $this->record($repository->recordArtistFolders(1, 42, ['/Music/Artist/Album'], self::FRESH));
-        $this->record($repository->recordArtistFolders(1, 43, ['/Music/artist/Album'], self::FRESH));
+        $this->record($repository->recordArtistFolders(1, 42, ['D:/Music/Artist/Album'], self::FRESH));
+        $this->record($repository->recordArtistFolders(1, 43, ['D:/Music/artist/Album'], self::FRESH));
         $this->record($repository->recordArtistFolders(
             1,
             44,
-            ['/Music/Artist Extra/Album', '/Music/Artist0/Album', '/Music/Artist'],
+            ['D:/Music/Artist Extra/Album', 'D:/Music/Artist0/Album', 'D:/Music/Artist'],
             self::FRESH,
         ));
 
-        self::assertSame([42], $repository->findArtistIdsUnderFolder(1, '\\Music\\Artist\\\\', self::FRESH));
+        self::assertSame([42], $repository->findArtistIdsUnderFolder(1, 'D:\\Music\\Artist\\\\', self::FRESH));
     }
 
 

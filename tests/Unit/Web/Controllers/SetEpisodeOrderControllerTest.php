@@ -12,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
@@ -79,6 +80,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
     /** When Tabularr reads series 1 again while every server is still applying a new order, '' while none is. */
     private string $applying = '';
+
+    /** When Tabularr reads series 1 again after files of it were renamed, '' while no read waits. */
+    private string $renamed = '';
 
     /** @var list<EpisodeOrderLine> The series' orders as its card's season table lists them. */
     private array $lines = [];
@@ -408,6 +412,32 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame(0, preg_match('~hx-get="(?!/partials/title/1/(choose-episodes|rename-in-sonarr)[?"])~', $html), 'A button only opens Choose Episodes or Rename in Sonarr.');
         self::assertSame([], $this->launched, 'Nothing is queued.');
         self::assertSame([], $this->server->reads, 'No account is read.');
+    }
+
+    /**
+     * Lab guest 1725, 2026-12-23: a cell that said Updating after Rename in Sonarr opened a dialog that told the person to
+     * scan the library, while Tabularr had asked for that scan itself and was about to read the
+     * series. While that read waits, the dialog lists what its own read found and says when Tabularr
+     * reads the series again, as the cell does, and the cell keeps Updating. Once no read waits, it
+     * says to scan the library again.
+     */
+    public function testTheDialogOfAnUpdatingCellSaysWhenTabularrReadsTheSeriesAgainInPlaceOfAScan(): void
+    {
+        $this->renamed = 'at 6:01 AM';
+
+        $html = str_replace('&nbsp;', ' ', $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']))->getBody());
+
+        self::assertStringContainsString('Plex holds no episode of 1 file on disk. Files of this series were renamed, and Tabularr reads this series again at 6:01 AM.', $html);
+        self::assertStringNotContainsString('Scan the library', $html);
+        self::assertStringContainsString('>Missing</span>', $html, 'The list still says what the read found.');
+        self::assertStringContainsString('Updating', $this->controller()->showsNow(self::routed('GET', ['connection' => 'plex-1', 'opens' => '1']))->getBody());
+
+        $this->renamed = NameMark::fromStars('when *Finish Media Server Reads* runs');
+        $late = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']))->getBody();
+        self::assertStringContainsString('reads this series again when <span class="option-name">Finish Media Server Reads</span> runs.', $late);
+
+        $this->renamed = '';
+        self::assertStringContainsString('Plex holds no episode of 1 file on disk. Scan the library in Plex.', str_replace('&nbsp;', ' ', $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']))->getBody()));
     }
 
     /**
@@ -1052,6 +1082,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $review->method('rowFor')->willReturnCallback(fn(): Result => Result::successWithNullableObject($this->row, EpisodeOrderReviewRow::class));
         $review->method('available')->willReturn(true);
         $review->method('applyingOrders')->willReturnCallback(fn(): array => $this->applying === '' ? [] : [1 => array_fill(0, 50, $this->applying)]);
+        $review->method('renamedReadAt')->willReturnCallback(fn(): string => $this->renamed);
         $review->method('fetchOrders')->willReturnCallback(function (int $titleId): Result {
             $this->fetched[] = $titleId;
 

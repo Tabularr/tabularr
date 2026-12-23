@@ -41,9 +41,9 @@ final class PathMapperTest extends TestCase
     public function testToleratesWindowsSlashesOnInput(): void
     {
         $mapper = new PathMapper([
-            ['remote' => '/data', 'local' => '/media'],
+            ['remote' => 'D:/data', 'local' => '/media'],
         ]);
-        self::assertSame('/media/Videos/A.mkv', $mapper->toLocal('\\data\\Videos\\A.mkv'));
+        self::assertSame('/media/Videos/A.mkv', $mapper->toLocal('D:\\data\\Videos\\A.mkv'));
     }
 
     public function testUnmatchedPathIsReturnedUnchanged(): void

@@ -372,20 +372,21 @@ final class TitleTagPolicyServiceTest extends TestCase
     /**
      * Targets match stored paths ASCII case-insensitively, whether exact or as a directory.
      *
-     * A backslash-separated directory reaches the forward-slash paths the library stores,
+     * A backslash-separated directory of Windows reaches the forward-slash paths the library stores,
      * and LIKE wildcard characters in a target are literal text.
      */
     public function testTargetsMatchCaseInsensitivelyAndWildcardsAreLiteral(): void
     {
         self::assertTrue($this->service->save(null, 'Keep it', 'block_mutation', true, [1])->isSuccess());
 
-        foreach (['/MEDIA/protected/movie.MKV', '/Media/PROTECTED', '/media/Protected/', '\\media\\Protected'] as $target) {
+        foreach (['/MEDIA/protected/movie.MKV', '/Media/PROTECTED', '/media/Protected/'] as $target) {
             self::assertSame(
                 'Keep it',
                 $this->named([$target]),
                 $target . ' covers the protected file.',
             );
         }
+        self::assertSame(DIRECTORY_SEPARATOR === '\\' ? 'Keep it' : null, $this->named(['\\media\\Protected']), 'A backslash separates folders on Windows, and on Linux and macOS it is part of a name.');
         foreach (['/media/Prot%', '/media/Protecte_', '/media/Protected.mkv'] as $target) {
             self::assertNull(
                 $this->named([$target]),

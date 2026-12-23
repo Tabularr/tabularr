@@ -20,6 +20,7 @@ use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaItemKind;
 use App\Library\Merge\MetadataSourceCounts;
 use App\MetadataProvider\Matching\MatchEvidence;
+use App\MetadataProvider\Support\UsualEpisodeLength;
 
 /**
  * Reads what a title's files say for the matcher: the episodes per season, the runtime and the
@@ -104,7 +105,7 @@ class MatchEvidenceRepository
     }
 
     /**
-     * A movie's longest video file, its main feature, or a series' median episode file.
+     * A movie's longest video file, its main feature, or the usual length of a series' episode files.
      *
      * @param list<float> $durations
      */
@@ -116,9 +117,8 @@ class MatchEvidenceRepository
         if ($kind === MediaKind::Movie) {
             return max($durations);
         }
-        sort($durations);
 
-        return $durations[intdiv(count($durations), 2)];
+        return UsualEpisodeLength::of($durations);
     }
 
     /**

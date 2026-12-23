@@ -56,7 +56,10 @@ final class AppFileBoundaryTest extends TestCase
         yield 'another case' => ['{ROOT}/TASKS/EVIL.PHP'];
         yield 'a trailing dot Windows drops' => ['{root}/tasks./Evil.php'];
         yield 'a trailing space Windows drops' => ['{root}/config.json '];
-        yield 'backslashes' => ['{backslash}/tasks/Evil.php'];
+        // On Linux and macOS a backslash is part of a name, so such a path names no file of the app.
+        if (DIRECTORY_SEPARATOR === '\\') {
+            yield 'backslashes' => ['{backslash}/tasks/Evil.php'];
+        }
         yield 'the program folder' => ['{program}/web/index.php'];
         yield 'a filesystem root' => ['{filesystem root}'];
     }

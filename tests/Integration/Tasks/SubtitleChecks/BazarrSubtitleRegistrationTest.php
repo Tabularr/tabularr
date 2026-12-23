@@ -180,7 +180,10 @@ Not in a library.
         yield 'a folder left and entered again' => [static fn(string $path): string => dirname($path) . '/../Season 01/' . basename($path)];
         yield 'a doubled slash' => [static fn(string $path): string => dirname($path) . '//' . basename($path)];
         yield 'a dot segment' => [static fn(string $path): string => dirname($path) . '/./' . basename($path)];
-        yield 'backslashes, as a Bazarr on Windows sends' => [static fn(string $path): string => str_replace('/', chr(92), $path)];
+        // A Bazarr on Windows names a drive, which a path mapping turns into this system's path.
+        if (DIRECTORY_SEPARATOR === '\\') {
+            yield 'backslashes, as a Bazarr on Windows sends' => [static fn(string $path): string => str_replace('/', chr(92), $path)];
+        }
     }
 
     /**

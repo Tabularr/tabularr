@@ -136,7 +136,10 @@ final class SidecarFilesTest extends TestCase
     public static function separators(): iterable
     {
         yield 'forward slash' => ['/'];
-        yield 'backslash' => ['\\'];
+        // On Linux and macOS a backslash is part of a name.
+        if (DIRECTORY_SEPARATOR === '\\') {
+            yield 'backslash' => ['\\'];
+        }
     }
 
     /** Renaming a video keeps sidecar suffixes and leaves other directory entries unchanged. */

@@ -249,6 +249,27 @@ final class GithubChecksTest extends TestCase
         }
     }
 
+    /** A test of a program or a file the account must not trust or read proves nothing as root. */
+    public function testNoCheckRunsItsTestsAsRoot(): void
+    {
+        $containers = 0;
+        foreach (self::workflowProvider() as $name => [, $workflow]) {
+            foreach (self::jobs($workflow) as $job) {
+                foreach (self::steps($job) as $step) {
+                    $run = is_string($step['run'] ?? null) ? $step['run'] : '';
+                    if (str_contains($run, 'docker run ')) {
+                        $containers++;
+                        self::assertStringContainsString('--user "$(id -u):$(id -g)"', $run, $name);
+                    }
+                }
+            }
+        }
+        self::assertGreaterThan(0, $containers);
+
+        $script = (string) file_get_contents(self::ROOT . '/.github/ci/run.sh');
+        self::assertStringContainsString('exec setpriv --reuid="$(id -u tester)" --regid="$(id -g tester)" --clear-groups "$@"', $script);
+    }
+
     public function testTheContainerIsPinnedAndCarriesTheSqliteOfTheRuntime(): void
     {
         $dockerfile = (string) file_get_contents(self::ROOT . '/.github/ci/Dockerfile');

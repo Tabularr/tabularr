@@ -82,12 +82,13 @@ final class TmdbTitleMapper
 
     /**
      * The `append_to_response` a title fetch asks for, so one request answers every field, with
-     * the credits only when the caller wants them.
+     * the credits only when the caller wants them. With `$episodeLengths` a series brings its first
+     * season along, whose episodes give its runtime, for a caller that reads no episodes itself.
      */
-    public static function appendsFor(MediaKind $kind, bool $credits = false, bool $details = false): string
+    public static function appendsFor(MediaKind $kind, bool $credits = false, bool $details = false, bool $episodeLengths = false): string
     {
         return ($kind === MediaKind::Series
-            ? 'external_ids,alternative_titles,content_ratings,episode_groups'
+            ? 'external_ids,alternative_titles,content_ratings,episode_groups' . ($episodeLengths ? ',season/1' : '')
             : 'external_ids,alternative_titles,release_dates') . ($credits ? ',credits' : '') . ($details ? ',keywords' : '');
     }
 
@@ -117,14 +118,12 @@ final class TmdbTitleMapper
             $ids[ExternalIdScheme::Imdb->value] = $imdb;
         }
 
-        // Many newer series answer `episode_run_time` as an empty list, and the last aired
-        // episode the same answer carries then gives the runtime.
+        // Many series answer `episode_run_time` as an empty list. The last aired episode of the same
+        // answer never gives the runtime, because a finale is often twice as long as the others.
         $runtime = $series
             ? Cast::toInt(Cast::toList($answer['episode_run_time'] ?? null)[0] ?? null)
             : Cast::toInt($answer['runtime'] ?? null);
-        if ($series && $runtime < 1) {
-            $runtime = Cast::toInt(Cast::toStringKeyedArray($answer['last_episode_to_air'] ?? null)['runtime'] ?? null);
-        }
+        $ofEpisodes = $series ? TmdbEpisodeMapper::usualLength($answer) : null;
         $votes = Cast::toInt($answer['vote_count'] ?? null);
         $alternates = Cast::toStringKeyedArray($answer['alternative_titles'] ?? null);
         $studios = Cast::toList($answer[$series ? 'networks' : 'production_companies'] ?? null);
@@ -142,7 +141,7 @@ final class TmdbTitleMapper
             $ids,
             $date,
             ($series ? self::SERIES_STATUS : self::MOVIE_STATUS)[Cast::toString($answer['status'] ?? null)] ?? '',
-            $runtime > 0 ? $runtime * 60.0 : null,
+            $ofEpisodes ?? ($runtime > 0 ? $runtime * 60.0 : null),
             $series
                 ? self::seriesCertification($answer, $certificationCountry)
                 : self::movieCertification($answer, $certificationCountry),

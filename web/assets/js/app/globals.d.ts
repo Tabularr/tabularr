@@ -234,6 +234,8 @@ declare global {
         };
         taskMonitorHandleRestore(event: { detail?: { successful?: boolean; xhr?: { responseText: string } } }, fileId: string | number): void;
         settleSettingsModalForm(event: Event, formId: string, modalId: string, messageId: string): boolean;
+        /** The window a page can fill with a player, which only Edge and Chrome have, and only on a secure page. */
+        documentPictureInPicture?: EventTarget & { readonly window: Window | null };
     }
 
     interface HTMLVideoElement {
@@ -242,7 +244,7 @@ declare global {
         _shakaUi: { destroy(): void } | null;
         _shaka: { destroy(): void } | null;
         _jassub: JASSubModule | null;
-        _bitmapSubRenderer: { destroy(): void } | null;
+        _bitmapSubRenderer: { destroy(): void; resize?(): void } | null;
         _activeBurnProfile: string | null;
         _bitmapRuntimeErrorMessage: string | null;
     }

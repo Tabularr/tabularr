@@ -426,10 +426,13 @@ class BatchFileDiscoverer
         $named = $this->runOptions->getDirectories();
         // One listing per directory, however many of the run's folders sit in it.
         $listings = [];
-        $stored = array_map(function (string $directory) use (&$listings): string {
+        $libraries = $this->libraryRegistry->getLibraries();
+        $stored = array_map(function (string $directory) use ($libraries, &$listings): string {
             $owner = $this->libraryRegistry->findLibraryPathForPath($directory);
 
-            return $owner === null ? $directory : LibraryPathSpelling::storedFolder($owner, $directory, null, $listings);
+            return $owner === null
+                ? LibraryPathSpelling::storedFolderInOtherCase($libraries, $directory, $listings)
+                : LibraryPathSpelling::storedFolder($owner, $directory, null, $listings);
         }, $named);
         if ($stored !== $named) {
             $this->runOptions->replaceDirectories($stored);

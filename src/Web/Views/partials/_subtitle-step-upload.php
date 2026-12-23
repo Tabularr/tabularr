@@ -85,7 +85,7 @@ $stepList = static function (string $field, array $options, string $label, bool 
             <thead><tr><th>Video</th><th>Received File</th><th aria-hidden="true"></th><th>Saved As</th><th>Language</th><th>Type</th></tr></thead>
             <tbody>
             <?php foreach ($panel['rows'] as $row): ?>
-                <tr class="<?= $row['selected'] ? 'is-selected' : '' ?><?= $row['taken'] ? ' is-warning' : '' ?>" data-step-row="<?= ViewEscape::escape($row['key']) ?>">
+                <tr class="<?= $row['selected'] ? 'is-selected' : '' ?><?= $row['taken'] ? ' is-warning' : '' ?>" data-step-row="<?= ViewEscape::escape($row['key']) ?>" data-language="<?= ViewEscape::escape($row['language']) ?>">
                     <td class="sm-ep"><?= ViewEscape::name($row['videoName']) ?></td>
                     <td><span class="sm-fn is-old"><?= FileNameText::name($row['name']) ?></span>
                         <?php if ($row['reason'] !== ''): ?><div class="sm-upload-evidence"><?= Badge::html($row['reason'], BadgeTone::Muted, small: true) ?></div><?php endif; ?>

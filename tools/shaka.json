@@ -17,6 +17,21 @@
             "why": "H.264 in MPEG-TS: the kind of a picture is read from the whole unit. Upstream leaves the unit's first byte out and then skips one byte as if it were there, so it misses a keyframe that is no IDR picture, and a seek to one finds no point to start at.",
             "from": "var t=n.data;m&&t.length>4&&(t=Pk(new Ek(t)),",
             "to": "var t=n.fullData;m&&t.length>4&&(t=Pk(new Ek(t)),"
+        },
+        {
+            "why": "Picture-in-Picture: the window gets no copy of the page's styles, because Shaka writes the copy as a <style> element with no nonce, which the page's policy refuses with an error in the console. app/player-runtime gives the window the app's stylesheets.",
+            "from": "d=v.i;HK(d);e=b.parentNode||",
+            "to": "d=v.i;e=b.parentNode||"
+        },
+        {
+            "why": "Picture-in-Picture: the <style> element that sizes the player to the window is refused in the same way, and preview.css sizes it.",
+            "from": "t=document.createElement(\"style\");t.append(\"[data-shaka-player-container] {\\n      width: 100% !important; max-height: 100%}\");d.document.head.append(t);d.document.body.append(b);",
+            "to": "d.document.body.append(b);"
+        },
+        {
+            "why": "Picture-in-Picture: the player's host is told once it stands in the window, with the window, after Shaka has asked to put it back in the page when the window closes.",
+            "from": "\nf.replaceWith(b)});v.j()})}",
+            "to": "\nf.replaceWith(b)});b.dispatchEvent(new CustomEvent(\"tabularr-player-window\",{detail:d}));v.j()})}"
         }
     ]
 }

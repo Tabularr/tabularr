@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionHttp;
 use App\Connections\Registry\ConnectionRootFolders;
+use App\Connections\Registry\ConnectionTarget;
 use App\Connections\Registry\HeldLibrary;
 use App\Connections\Registry\RootFolderRequest;
 use App\Connections\Registry\WebUrlIdentityVerdict;
@@ -32,6 +33,16 @@ final class ConnectionHttpTest extends TestCase
                 ConnectionHttp::baseUrl(['address' => 'host', 'port' => 0]),
                 ConnectionHttp::baseUrl(['address' => ' ']),
             ],
+        );
+    }
+
+    /** A URL Base is part of a web address, so a backslash typed in one is a slash on every system, before it is saved too. */
+    public function testABackslashInTheUrlBaseIsASlash(): void
+    {
+        self::assertSame('http://host:8989/sonarr', ConnectionHttp::baseUrl(['address' => 'host', 'port' => 8989, 'base_url' => '\\sonarr']));
+        self::assertSame(
+            ConnectionTarget::of(['type' => 'sonarr', 'address' => 'host', 'port' => 8989, 'base_url' => '/sonarr']),
+            ConnectionTarget::of(['type' => 'sonarr', 'address' => 'host', 'port' => 8989, 'base_url' => '\\sonarr']),
         );
     }
 
