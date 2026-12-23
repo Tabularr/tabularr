@@ -23,7 +23,7 @@ All notable changes to this project are documented here. The format follows
   extensions of the files in your library, and no longer one that only removed files had.
 - **Performance — The Media Table sorts by an episode field of a media server half a second faster.**
   In the Flat view, each block of rows sorted by such a field, such as the episode title in Plex,
-  first read every episode of every media server. On a library of 690,000 files with three servers
+  first read every episode of every media server. On a library of 690,000 files with four servers
   that took 0.6 seconds for each block, and 1.1 seconds for a sort by the number of people credited.
 - **Performance — A library scan looks up merged and moved titles without reading every title.** Each
   title that lost all of its files cost a scan 10 ms on a library of 70,000 titles, and now costs a
