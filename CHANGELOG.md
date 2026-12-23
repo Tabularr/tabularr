@@ -24,8 +24,6 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Split Multi-Episode Files finds a break in a TS or M2TS file it used to miss.** It did not
   see the pictures between the start of its search and the next keyframe, so a file with few keyframes
   could be left whole. It now sees the whole stretch it searches.
-### Fixed
-
 - **Diagnostics — Monitor for Changes no longer writes a warning for each new folder on Arch Linux.**
   `inotifywait` 4.26, which Arch Linux ships, says each folder it starts to watch, and each one
   became a warning on the Events page, the folders a task works in included. They are now in the log
