@@ -798,7 +798,7 @@ class PartJoiner
             $after = array_slice($packets, $lastAt + 1);
             $nextAt = array_find_key($after, static fn(array $packet): bool => $packet[1]);
             $next = $nextAt === null ? $last + self::HOLD_WINDOW_SECONDS : $after[$nextAt][0];
-            $stepsBack = $nextAt === null ? 0.0 : $last - min($next, ...array_map(static fn(array $packet): float => $packet[0], array_slice($after, $nextAt)));
+            $stepsBack = $nextAt === null ? -INF : $last - min($next, ...array_map(static fn(array $packet): float => $packet[0], array_slice($after, $nextAt)));
             if ($stepsBack > -ExactCutPoint::SAME_FRAME) {
                 return Result::commandFailure(sprintf('wrote a file whose picture steps back by %s at the mark at %s', DurationFormatter::preciseSeconds(max(0.001, $stepsBack)), $mark));
             }

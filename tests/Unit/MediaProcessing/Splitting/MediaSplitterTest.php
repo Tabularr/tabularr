@@ -360,6 +360,7 @@ final class MediaSplitterTest extends TestCase
             partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
             exactCutter: $exact ?? \Tests\Support\ExactCutterFactory::unread(),
             trackProperties: $this->properties(),
+            partLines: $this->partLines ?? \Tests\Support\KeyframePartLinesFactory::none(),
         );
     }
 
@@ -379,6 +380,7 @@ final class MediaSplitterTest extends TestCase
             partWriter: $writer ?? \Tests\Support\SplitPartWriterFactory::plain(),
             exactCutter: $exact ?? \Tests\Support\ExactCutterFactory::unread(),
             trackProperties: $this->properties(),
+            partLines: $this->partLines ?? \Tests\Support\KeyframePartLinesFactory::none(),
         );
     }
 

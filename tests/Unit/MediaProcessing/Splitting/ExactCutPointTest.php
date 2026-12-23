@@ -69,7 +69,9 @@ final class ExactCutPointTest extends TestCase
         self::assertSame(1, $inTheMiddle->tailFrames);
         self::assertSame(60.2, $inTheMiddle->tailFrom);
         self::assertSame(54, $inTheMiddle->headFrames);
-        self::assertEqualsWithDelta(2.2, $inTheMiddle->reencodedSeconds(), 0.0001);
+        self::assertSame(60.2, array_last($inTheMiddle->lastFrames));
+        self::assertCount(25, $inTheMiddle->lastFrames, 'the frames of the last second before the cut');
+        self::assertSame(59.24, $inTheMiddle->lastFrames[0]);
         self::assertEqualsWithDelta(2.16, $inTheMiddle->headSeconds(), 0.0001);
         self::assertEqualsWithDelta(0.04, $inTheMiddle->tailSeconds(), 0.0001);
     }

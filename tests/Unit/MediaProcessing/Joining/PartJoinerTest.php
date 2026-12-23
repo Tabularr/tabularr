@@ -99,6 +99,23 @@ final class PartJoinerTest extends TestCase
     /** @var list<float>|null The times of the pictures of a trimmed file, or null when FFprobe cannot read them. */
     private ?array $trimmedPictures = [4.92, 4.96, 5.021, 5.061];
 
+    /** @var list<float>|null The keyframes among those pictures, or null for the first one after a mark at 5 seconds. */
+    private ?array $trimmedKeyframes = null;
+
+    /** The ranges mkvmerge was told to cut on keyframes, or '' before it was. */
+    private string $ranges = '';
+
+    /** How far each stretch cut on keyframes steps back into the one before it, in seconds. */
+    private float $overlap = 0.0;
+
+    /** @var list<array{int, float, bool}> The packets of the picture, track 0, and of the sound, track 1, of a trimmed file, as it stores them. */
+    private array $trimmedPackets = [];
+
+    /** @var list<array{string, float}> Each stretch whose lines were ended, and where. */
+    private array $lineEnds = [];
+
+    private bool $linesCanBeEnded = true;
+
     /** @var list<string> What the join itself warned of in the log. */
     private array $warnings = [];
 
@@ -402,14 +419,18 @@ final class PartJoinerTest extends TestCase
         // The packets from the keyframe before a time, in decoding order, which name the last keyframe before it.
         // A trimmed file is read around each mark instead.
         $ffprobe->method('videoPackets')->willReturnCallback(fn(string $path, ?float $from, float $to): Result => match (true) {
-            basename($path) === 'joined.mkv' => Result::successWithArray(['start' => 0.0, 'frame' => 0.04, 'packets' => [[8.0, true], [12.0, true], [12.12, false], [12.04, false]]]),
+            basename($path) === 'joined.mkv' => Result::successWithArray(['start' => 0.0, 'frame' => 0.04, 'packets' => $this->packetsOfTheJoin($from ?? 0.0, $to)]),
+            // A stretch cut on keyframes, or a trimmed file, as its start is read.
+            $from === null => Result::successWithArray(['start' => 0.0, 'frame' => 0.04, 'packets' => [[0.0, true], [0.04, false]]]),
+            $this->ranges !== '' => Result::successWithArray(['start' => 0.0, 'frame' => 0.04, 'packets' => array_values(array_filter($this->packetsOfTheStretches($this->ranges, $this->overlap), static fn(array $packet): bool => $packet[0] >= $from && $packet[0] <= $to))]),
             $this->stoppedReading === 'pictures' => self::stopped(),
             $this->trimmedPictures === null  => Result::commandFailure('ffprobe could not read the pictures'),
             default                          => Result::successWithArray(['start' => 0.0, 'frame' => 0.04, 'packets' => array_values(array_map(
-                static fn(float $time): array => [$time, false],
-                array_filter($this->trimmedPictures, static fn(float $time): bool => $time >= ($from ?? 0.0) && $time <= $to),
+                fn(float $time): array => [$time, $this->isTrimmedKeyframe($time)],
+                array_filter($this->trimmedPictures, static fn(float $time): bool => $time >= $from && $time <= $to),
             ))]),
         });
+        $ffprobe->method('pictureAndSoundPackets')->willReturnCallback(fn(): Result => Result::successWithArray(['video' => 0, 'audio' => [1], 'packets' => $this->trimmedPackets]));
         $tracks = self::createStub(MkvSourceTracks::class);
         $tracks->method('options')->willReturnCallback(fn(): Result => $this->tracksCanBeRead ? Result::successWithArray($this->options) : Result::commandFailure('unreadable'));
         $tracks->method('labeled')->willReturnCallback(fn(string $path, array $identified): Result => $this->tracksCanBeRead ? Result::successWithArray($identified) : Result::commandFailure('unreadable'));
@@ -436,6 +457,13 @@ final class PartJoinerTest extends TestCase
             return $this->tracksBreak ? Result::fileSystemFailure('mkvpropedit left a copy without its tracks') : Result::success();
         });
 
+        $lineEnds = self::createStub(\App\MediaProcessing\Joining\StretchLineEnds::class);
+        $lineEnds->method('endAt')->willReturnCallback(function (string $path, float $end): Result {
+            $this->lineEnds[] = [substr($path, -29), round($end, 3)];
+
+            return $this->linesCanBeEnded ? Result::successWithInt(1) : Result::fileSystemFailure('the disk is full');
+        });
+
         return new PartJoiner(
             $mkvMerge,
             $ffprobe,
@@ -450,7 +478,54 @@ final class PartJoinerTest extends TestCase
             UnreadSourceFactory::reading(),
             $exact ?? \Tests\Support\ExactCutterFactory::unread(),
             $properties,
+            $lineEnds,
         );
+    }
+
+    /**
+     * The packets of the joined file from the keyframe at or before `$from`, as FFprobe reads them: at each
+     * keyframe itself, a picture shown after the one that follows it, and the last picture before the next.
+     *
+     * @return list<array{float, bool}>
+     */
+    private function packetsOfTheJoin(float $from, float $to): array
+    {
+        $packets = [];
+        foreach ($this->keyframes as $index => $time) {
+            if (($this->keyframes[$index + 1] ?? INF) > $from) {
+                $packets = [...$packets, [$time, true], [round($time + 0.12, 3), false], [round($time + 0.04, 3), false], [round(($this->keyframes[$index + 1] ?? $time + 4.0) - 0.04, 3), false]];
+            }
+        }
+
+        return array_values(array_filter($packets, static fn(array $packet): bool => $packet[0] <= $to));
+    }
+
+    /**
+     * The packets of the file the stretches cut on keyframes were joined into, each stretch 0.03 seconds after
+     * the last frame of the one before it, where its sound ends, or `$overlap` seconds back.
+     *
+     * @return list<array{float, bool}>
+     */
+    private function packetsOfTheStretches(string $ranges, float $overlap): array
+    {
+        preg_match_all('/(\d+)ms-(\d+)ms/', $ranges, $stretches, PREG_SET_ORDER);
+        $packets = [];
+        $place = 0.0;
+        foreach ($stretches as $position => [, $from, $to]) {
+            [$start, $end] = [$position === 0 && $from === '0' ? 0.0 : (int) $from / 1000 - $this->videoStart, (int) $to / 1000 - $this->videoStart];
+            foreach ($this->packetsOfTheJoin($start, $end - 0.001) as [$time, $isKeyframe]) {
+                $packets[] = [round($place + $time - $start, 3), $isKeyframe];
+            }
+            $place += $end - $start + 0.03 - $overlap;
+        }
+
+        return $packets;
+    }
+
+    /** Whether the picture at `$time` of a trimmed file is a keyframe: one the test names, or the first after a mark at 5 seconds. */
+    private function isTrimmedKeyframe(float $time): bool
+    {
+        return in_array($time, $this->trimmedKeyframes ?? [array_find($this->trimmedPictures ?? [], static fn(float $picture): bool => $picture > 4.965)], true);
     }
 
     /** @return Result<never> */
@@ -473,6 +548,15 @@ final class PartJoinerTest extends TestCase
                 file_put_contents((string) end($arguments), 'ffmpeg');
 
                 return Result::success();
+            }
+            $this->ranges = ($arguments[2] ?? '') === '--split' ? substr($arguments[3], strlen('parts:')) : $this->ranges;
+            if ($arguments[0] === '-o' && str_contains($arguments[3] ?? '', 'parts:') && preg_match('/,(?!\+)/', $arguments[3]) === 1) {
+                // One file for each stretch, numbered before the last dot of the name.
+                for ($number = 1; $number <= preg_match_all('/,(?!\+)/', $arguments[3]) + 1; $number++) {
+                    file_put_contents((string) preg_replace('/(\.[^.]*)$/', sprintf('-%03d$1', $number), $arguments[1] ?? ''), 'stretch ' . $number);
+                }
+
+                return $this->mkvMergeResult ?? Result::success();
             }
             if ($arguments[0] === '-o') {
                 file_put_contents($arguments[1] ?? '', 'joined');
@@ -541,10 +625,12 @@ final class PartJoinerTest extends TestCase
      * the second.
      *
      * @param list<float>|null $pictures
+     * @param list<float> $keyframes The pictures the second and the third stretch start on.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('picturesAtTheMarks')]
-    public function testAPictureThatStandsStillAtAMarkIsNoSuccess(?array $pictures, float $frameBefore, string $row, string $log): void
+    public function testAPictureThatStandsStillAtAMarkIsNoSuccess(?array $pictures, array $keyframes, float $frameBefore, string $row, string $log): void
     {
+        $this->trimmedKeyframes = $keyframes;
         $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
         $cutter->method('plan')->willReturn(Result::successWithObject(new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [
             new \App\MediaProcessing\Splitting\ExactCutPoint(5.0, 5.0, 0, 5.0, 0, 4.0, frameBefore: $frameBefore),
@@ -568,18 +654,18 @@ final class PartJoinerTest extends TestCase
         self::assertCount(1, self::namesIn($this->folder . '/.tmp'), 'only the trimmed file is left');
     }
 
-    /** @return iterable<string, array{list<float>|null, float, string, string}> */
+    /** @return iterable<string, array{list<float>|null, list<float>, float, string, string}> */
     public static function picturesAtTheMarks(): iterable
     {
         $held = 'Exact Cuts left the picture standing still at a mark, so each stretch starts and ends on the first keyframe at or after its mark. The log of this run says for how long.';
         $said = static fn(string $time, string $mark): string => 'Exact Cuts wrote a trimmed file whose picture stands still for ' . $time . ' at the mark at ' . $mark . ', so the stretches are cut on keyframes.';
-        yield 'the sound ends a packet after the picture at each mark' => [[4.92, 4.96, 5.12, 5.16, 7.08, 7.24, 7.28], 4.96, '', ''];
-        yield 'the parts hold the last picture for three seconds' => [[2.0, 5.021, 5.061, 6.981, 7.021], 2.0, '', ''];
-        yield 'a line of 0.8 seconds runs past the first mark' => [[4.92, 4.96, 5.8, 5.84, 7.76, 7.8], 4.96, $held, $said('0.8 s', '0:05.0')];
-        yield 'a line of a fifth of a second runs past the second mark' => [[4.92, 4.96, 5.021, 5.061, 6.981, 7.221], 4.96, $held, $said('0.2 s', '0:09.0')];
-        yield 'no picture follows near the mark' => [[4.92, 4.96, 30.0], 4.96, $held, $said('at least 9.96 s', '0:05.0')];
+        yield 'the sound ends a packet after the picture at each mark' => [[4.92, 4.96, 5.12, 5.16, 7.08, 7.24, 7.28], [5.12, 7.24], 4.96, '', ''];
+        yield 'the parts hold the last picture for three seconds' => [[2.0, 5.021, 5.061, 6.981, 7.021], [5.021, 7.021], 2.0, '', ''];
+        yield 'a line of 0.8 seconds runs past the first mark' => [[4.92, 4.96, 5.8, 5.84, 7.76, 7.8], [5.8, 7.8], 4.96, $held, $said('0.8 s', '0:05.0')];
+        yield 'a line of a fifth of a second runs past the second mark' => [[4.92, 4.96, 5.021, 5.061, 6.981, 7.221], [5.021, 7.221], 4.96, $held, $said('0.2 s', '0:09.0')];
+        yield 'no picture follows near the mark' => [[4.92, 4.96, 30.0], [30.0], 4.96, $held, $said('at least 9.96 s', '0:05.0')];
         yield 'the pictures cannot be read' => [
-            null, 4.96, 'Exact Cuts wrote a file that did not pass its check, so each stretch starts and ends on the first keyframe at or after its mark. The log of this run says why.',
+            null, [], 4.96, 'Exact Cuts wrote a file that did not pass its check, so each stretch starts and ends on the first keyframe at or after its mark. The log of this run says why.',
             'Exact Cuts could not read the pictures of the trimmed file at the mark at 0:05.0, so the stretches are cut on keyframes.',
         ];
     }
@@ -618,7 +704,7 @@ final class PartJoinerTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([[0.0, 8.0], [12.0, 18.05]], $result->getValue()->kept);
         $split = array_values(array_filter($this->commands, static fn(array $arguments): bool => in_array('--split', $arguments, true)));
-        self::assertSame('parts:0ms-8000ms,+12000ms-18050ms', $split[0][3] ?? '');
+        self::assertSame('parts:0ms-8000ms,12000ms-18050ms', $split[0][3] ?? '', 'a file for each stretch');
         self::assertSame('The stretch kept from 0:13.3 starts 1.3 seconds earlier, on the last keyframe before it, because no keyframe follows it.', $result->getValue()->trimNote);
     }
 
@@ -875,5 +961,125 @@ final class PartJoinerTest extends TestCase
         self::assertTrue($exactly->isSuccess(), $exactly->getMessage());
         self::assertSame([[5.5, 18.05]], $exactly->getValue()->keptInFile());
         self::assertSame([0.0, 4.0], \App\MediaProcessing\Joining\JoinedChapters::startsIn($this->writtenChapters));
+    }
+
+    /**
+     * Told to append the stretches of one file, mkvmerge moved each one back by a subtitle line that ran over its
+     * start, 0.98 seconds on a lab guest. So each is written to a file of its own, its lines ended
+     * where it ends, and mkvmerge appends the files. Its place is that of its first picture, which the
+     * chapters and the subtitle files count from.
+     */
+    public function testATrimOnKeyframesWritesEachStretchByItselfAndPlacesItByItsPictures(): void
+    {
+        $this->videoStart = 0.5;
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.55, []);
+        file_put_contents($joined->tempPath, 'joined');
+        $this->keyframes = [0.0, 4.0, 8.0, 12.0, 16.0];
+        $this->chapters['output'] = self::chapterXml(['00:00:00.000000000', '00:00:09.000000000', '00:00:17.000000000']);
+        $this->lengths['output'] = 8.55;
+        $this->trimmedPackets = [[0, 3.96, false], [1, 3.95, true], [0, 4.03, true], [1, 3.99, true], [0, 4.07, false]];
+
+        $result = $this->joiner()->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[3000, 7000], [11000, 15000]]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([[0.0, 4.0], [8.0, 12.0], [16.0, 18.55]], $result->getValue()->kept);
+        [$split, $append] = array_values(array_filter($this->commands, static fn(array $arguments): bool => $arguments[0] === '-o'));
+        self::assertSame(['--split', 'parts:0ms-4500ms,8500ms-12500ms,16500ms-18550ms', '--no-chapters', $joined->tempPath], array_slice($split, 2));
+        $stretch = static fn(int $number): string => substr((string) $split[1], 0, -strlen('.tabularr-part')) . sprintf('-%03d', $number) . '.tabularr-part';
+        self::assertSame(['-o', $result->getValue()->tempPath, $stretch(1), '+', '--no-attachments', '--no-global-tags', $stretch(2), '+', '--no-attachments', '--no-global-tags', $stretch(3)], $append);
+        // The first stretch ends 4 seconds after its first picture, and so does the second. The last ends with the file.
+        self::assertSame([['stretch.mkv-001.tabularr-part', 4.0], ['stretch.mkv-002.tabularr-part', 4.0]], array_map(static fn(array $end): array => [substr($end[0], -29), $end[1]], $this->lineEnds));
+        self::assertSame([0.0, 4.03, 8.06], $result->getValue()->placed);
+        // The chapter at 9 seconds of the file stands half a second into the second stretch, which starts on the picture at 8.5.
+        self::assertStringContainsString('00:00:04.530000000', $this->writtenChapters);
+        self::assertSame([basename($result->getValue()->tempPath)], self::namesIn($this->folder . '/.tmp'), 'the files of the stretches are gone');
+    }
+
+    /** One stretch, or stretches with nothing cut out between them, are one file, which mkvmerge writes at once. */
+    public function testATrimThatKeepsOneStretchIsOneCommand(): void
+    {
+        foreach ([[[[5000, 18050]], 'parts:0ms-8000ms'], [[[1000, 2000]], 'parts:0ms-4000ms,+4000ms-18050ms']] as [$trims, $ranges]) {
+            $this->commands = [];
+            $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+            file_put_contents($joined->tempPath, 'joined');
+            $this->lengths['output'] = $trims[0][0] === 5000 ? 8.0 : 18.05;
+
+            $result = $this->joiner()->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], $trims);
+
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            $written = array_values(array_filter($this->commands, static fn(array $arguments): bool => $arguments[0] === '-o'));
+            self::assertCount(1, $written);
+            self::assertSame([$result->getValue()->tempPath, '--split', $ranges], array_slice($written[0], 1, 3));
+            self::assertSame([], $this->lineEnds);
+        }
+    }
+
+    /**
+     * A trimmed file whose picture or sound steps back where two stretches meet is not kept, and nor is one whose stretches
+     * could not be prepared. The join stays as it was.
+     *
+     * @param list<array{int, float, bool}> $packets
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('trimsThatAreNotKept')]
+    public function testATrimWhoseTimesStepBackIsNotKept(float $overlap, array $packets, bool $linesCanBeEnded, string $message): void
+    {
+        $this->overlap = $overlap;
+        $this->trimmedPackets = $packets;
+        $this->linesCanBeEnded = $linesCanBeEnded;
+        $this->lengths['output'] = 14.0;
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+
+        $result = $this->joiner()->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[3000, 7000]]);
+
+        self::assertSame($message, $result->getMessage());
+        self::assertSame(['joined.mkv'], self::namesIn($this->folder . '/.tmp'));
+    }
+
+    /** @return iterable<string, array{float, list<array{int, float, bool}>, bool, string}> */
+    public static function trimsThatAreNotKept(): iterable
+    {
+        yield 'the picture steps back' => [1.01, [], true, 'The trim wrote a file whose picture steps back by 0.94 s at the mark at 0:04.0'];
+        yield 'the second stretch starts on the last picture of the first' => [0.07, [], true, 'The trim wrote a file whose picture steps back by 0.001 s at the mark at 0:04.0'];
+        yield 'the sound steps back' => [0.0, [[1, 3.95, true], [1, 3.97, true], [0, 3.96, false], [0, 4.03, true], [1, 3.96, true], [1, 4.05, true]], true, 'The trim wrote a file whose sound steps back by 0.01 s at the mark at 0:04.0'];
+        yield 'the lines cannot be ended' => [0.0, [], false, 'Could not end the subtitle lines at the end of a stretch'];
+    }
+
+    /** An exact trim is told by the same reading, and one whose picture steps back is cut on keyframes instead. */
+    public function testAnExactTrimWhoseTimesStepBackIsCutOnKeyframes(): void
+    {
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('plan')->willReturn(Result::successWithObject(new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [
+            new \App\MediaProcessing\Splitting\ExactCutPoint(5.0, 5.0, 0, 5.0, 0, 4.0, frameBefore: 4.96),
+            new \App\MediaProcessing\Splitting\ExactCutPoint(7.0, 7.0, 0, 7.0, 0, 5.9, frameBefore: 6.96),
+        ])));
+        $this->trimmedPictures = [4.92, 4.96, 4.5, 4.54];
+        $this->trimmedKeyframes = [4.5];
+        $this->lengths['output'] = 16.05;
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+
+        $result = $this->joiner(\Tests\Support\ExactCutterFactory::writesParts($cutter))->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[5000, 7000]], true);
+
+        self::assertStringStartsWith('Exact Cuts wrote a file that did not pass its check', \App\Core\Utils\NameMark::plain($result->getValue()->trimNote ?? ''));
+        self::assertSame(['Exact Cuts wrote a file whose picture steps back by 0.46 s at the mark at 0:05.0, so the stretches are cut on keyframes.'], array_map(\App\Core\Utils\NameMark::plain(...), $this->warnings));
+    }
+
+    /** A stretch kept between two keyframes is re-encoded whole, and its seconds are counted once, at the mark that starts it. */
+    public function testAStretchWithoutAKeyframeCountsWholeAtTheMarkThatStartsIt(): void
+    {
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('plan')->willReturn(Result::successWithObject(new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [
+            new \App\MediaProcessing\Splitting\ExactCutPoint(5.0, 12.0, 175, 5.0, 0, 4.0, frameBefore: 4.96),
+            new \App\MediaProcessing\Splitting\ExactCutPoint(7.0, 12.0, 125, 6.92, 2, 4.0, frameBefore: 6.96),
+        ])));
+        $this->lengths['output'] = 2.0;
+        $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.05, []);
+        file_put_contents($joined->tempPath, 'joined');
+
+        $result = $this->joiner(\Tests\Support\ExactCutterFactory::writesParts($cutter))->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[0, 5000], [7000, 18050]], true);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('Exact Cuts re-encoded 2 seconds at 0:05.0.', \App\Core\Utils\NameMark::plain($result->getValue()->trimNote));
     }
 }

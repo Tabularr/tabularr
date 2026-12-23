@@ -584,7 +584,7 @@ class ExactCutter
             return Result::success('', LogLevel::Debug);
         }
         $startsAt = $plan->startOf($from)->frame ?? 0.0;
-        if ($point !== null) {
+        if ($point !== null && $point->lastFrames !== []) {
             $wanted = array_values(array_filter($point->lastFrames, static fn(float $time): bool => $from === null || $time >= $startsAt - self::BEFORE_FRAME));
             $held = array_values(array_filter(array_map(static fn(float $time): float => $time - $plan->start, $pictures), static fn(float $time): bool => $time >= ($wanted[0] ?? $startsAt) - self::SAME_TIME));
             sort($held);

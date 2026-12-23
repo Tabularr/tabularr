@@ -40,6 +40,9 @@ final class ExactCutterTest extends TestCase
     /** @var list<array{time: int, bytes: string}> The clusters the last merge was given besides. */
     private array $besides = [];
 
+    /** @var list<array{time: int, bytes: string}> The clusters of the lines at a part's cuts. */
+    private array $clusters = [['time' => 0, 'bytes' => 'the line']];
+
     /** @var list<array{list<array{number: int, codec: string, from: float|null}>, float, float|null}> What the lines at the cuts were read for. */
     private array $linesRead = [];
 
@@ -56,6 +59,20 @@ final class ExactCutterTest extends TestCase
      * @var list<array{float, bool}>|null
      */
     private ?array $partStarts = null;
+
+    /**
+     * What is read at the end of the part that was written, in its own times: the pictures, the packets of each
+     * sound track, and the subtitle lines, or null for a part that is not asked about.
+     *
+     * @var array{video: list<float>, audio: list<list<float>>, lines: list<array{float, float|null}>}|null
+     */
+    private ?array $partEnds = null;
+
+    /** @var list<array{int, float, bool}> What FFprobe reads of the source near the end of a part: the track, the time, and whether it is a keyframe. */
+    private array $sourceEnds = [];
+
+    /** @var list<array{string, float, float|null}> Where FFprobe was asked for the end of a part or of the source. */
+    private array $endsAsked = [];
 
     /** Whether the last merge left the settings of the video to its frames. */
     private ?bool $fromTheFrames = null;
@@ -192,7 +209,7 @@ final class ExactCutterTest extends TestCase
     public function testAnFfmpegWithoutTheFiltersOrTheEncoderKeepsTheCutACopyMakes(): void
     {
         $ffprobe = self::createStub(FfprobeClient::class);
-        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2, 'format' => 'matroska,webm']));
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main'], 'sideData' => [], 'formatStart' => 0.0, 'formatEnd' => null, 'streamCount' => 2, 'format' => 'matroska,webm']));
         $this->listing = "noise\nsetts\n concatf\n V....D libx264 H.264\n";
         self::assertSame('because the FFmpeg Tabularr runs has no H.265 encoder, libx265', $this->cutter($ffprobe)->refusal('/media/Show.mkv'));
 
@@ -427,18 +444,127 @@ final class ExactCutterTest extends TestCase
         }
     }
 
-    /** A part between two cuts after the last keyframe would hold every frame to the end of the file, so the file is cut on keyframes. */
-    public function testAPartThatEndsBeforeTheFileDoesAfterItsLastKeyframeIsNotReencodedToTheEnd(): void
+    /**
+     * No frame of a part between two keyframes, or between two cuts after the last one, can be copied, so it is
+     * re-encoded whole, from its first frame to the one before the next cut, and nothing of it is copied.
+     * The file was cut on keyframes for one such part before.
+     */
+    public function testAPartThatHoldsNoKeyframeIsReencodedWhole(): void
     {
-        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.0, 0.0, [
-            new ExactCutPoint(112.0, 120.04, 201, 112.0, 0, 110.0, true),
-            new ExactCutPoint(113.0, 120.04, 176, 112.96, 1, 110.0, true),
-        ]);
-        $result = $this->cutter()->writeVideo('/media/Show.mkv', $plan, 0, 1, $this->createTemporaryDirectory('exact-cutter') . '/part.mkv.tabularr-part', static function (): void {});
+        $between = [new ExactCutPoint(60.2, 62.4, 55, 60.2, 0, 57.6), new ExactCutPoint(61.2, 62.4, 30, 61.16, 1, 57.6)];
+        $afterTheLast = [new ExactCutPoint(112.0, 120.04, 201, 112.0, 0, 110.0, true), new ExactCutPoint(113.0, 120.04, 176, 112.96, 1, 110.0, true)];
+        foreach ([[$between, '60.198000', '59.200000'], [$afterTheLast, '111.998000', '109.000000']] as [$points, $from, $sought]) {
+            $this->ran = [];
+            $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.0, 0.0, $points);
+            $result = $this->cutter()->writeVideo('/media/Show.mkv', $plan, 0, 1, $this->createTemporaryDirectory('exact-cutter') . '/part.mkv.tabularr-part', static function (): void {});
 
-        self::assertTrue($result->isFailure());
-        self::assertStringContainsString('shorter than the stretch between its keyframes', $result->getMessage());
-        self::assertSame([], $this->ran);
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertCount(1, $this->ran, 'nothing is copied, and the frames before the cut are not encoded twice');
+            $head = $this->command('-head.ts');
+            self::assertSame('25', $head[array_search('-frames:v', $head, true) + 1]);
+            self::assertStringContainsString("gte(t\\," . $from . ')', implode(' ', $head));
+            self::assertSame($from === '60.198000' ? '56.600000' : $sought, $head[array_search('-ss', $head, true) + 1]);
+            // The 25 frames, with no keyframe after them, are the whole part.
+            $this->partStarts = array_map(static fn(int $frame): array => [round($frame * 0.04, 3), $frame === 0], range(0, 24));
+            $part = $this->createTemporaryDirectory('exact-cutter') . '/part.mkv.tabularr-part';
+            self::assertTrue($this->cutter()->writePart('/media/Show.mkv', $plan, 0, 1, [['index' => 0, 'codec_type' => 'video']], $part, $this->files())->isSuccess());
+            array_pop($this->partStarts);
+            self::assertFalse($this->cutter()->writePart('/media/Show.mkv', $plan, 0, 1, [['index' => 0, 'codec_type' => 'video']], $part, $this->files())->isSuccess(), 'a frame short');
+        }
+    }
+
+    /** FFprobe gives a video of a frame or two the start of the file, which is that of its sound, so the start of a part is told from its first picture. */
+    public function testAPartOfThreeFramesStartsOnItsFirstPicture(): void
+    {
+        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.0, 0.0, [new ExactCutPoint(129.88, 130.0, 3, 129.88, 0, 128.0, true)]);
+        $this->partStarts = [[-0.019, true], [0.021, false], [0.061, false]];
+
+        $result = $this->cutter()->writePart('/media/Show.mkv', $plan, 0, null, [['index' => 0, 'codec_type' => 'video']], $this->createTemporaryDirectory('exact-cutter') . '/part.mkv.tabularr-part', $this->files());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    /**
+     * FFmpeg ends with no error when it leaves a packet out, so the end of a part is read before it is kept: the
+     * frames of the last second before its cut, the re-encoded one among them, and the last packet of each sound
+     * track. The part starts at 60.2 seconds of the video, whose file starts 0.5 seconds earlier.
+     */
+    public function testAPartThatLacksItsLastFramesOrItsLastSoundFails(): void
+    {
+        $lastFrames = array_map(static fn(int $frame): float => round(119.0 + $frame * 0.04, 3), range(0, 24));
+        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.5, 0.0, [
+            new ExactCutPoint(60.2, 60.2, 0, 60.2, 0, 57.6),
+            new ExactCutPoint(120.0, 120.0, 0, 119.96, 1, 115.2, frameBefore: 119.96, lastFrames: $lastFrames),
+        ]);
+        $this->partStarts = [[0.0, true], [0.04, false]];
+        $this->firstPacket = '70.200000,';
+        $pictures = array_map(static fn(float $time): float => round($time - 60.2, 3), $lastFrames);
+        // The source's sound goes on past the cut at 120.5 in the file, and one packet starts a thousandth before it.
+        $this->sourceEnds = [[0, 120.46, false], [1, 120.436, true], [1, 120.468, true], [1, 120.499, true], [0, 120.5, true], [1, 120.532, true]];
+        $sound = [[59.736, 59.768]];
+        $cases = [
+            'whole' => [['video' => $pictures, 'audio' => $sound, 'lines' => []], null],
+            'with frames of the second before too' => [['video' => [58.76, ...$pictures], 'audio' => [[59.736, 59.768, 59.799]], 'lines' => []], null],
+            'without its last frame' => [['video' => array_slice($pictures, 0, -1), 'audio' => $sound, 'lines' => []], 'holds 24 frames in place of the 25 of its last second'],
+            'without a frame in between' => [['video' => [...array_slice($pictures, 0, 5), ...array_slice($pictures, 6)], 'audio' => $sound, 'lines' => []], 'holds 24 frames in place of the 25'],
+            'with a frame past the cut' => [['video' => [...$pictures, 59.8], 'audio' => $sound, 'lines' => []], 'holds 26 frames in place of the 25'],
+            'without its last frames at all' => [['video' => [50.0], 'audio' => $sound, 'lines' => []], 'holds 0 frames in place of the 25'],
+            'with a frame at another time' => [['video' => [...array_slice($pictures, 0, -1), 59.77], 'audio' => $sound, 'lines' => []], 'holds 25 frames in place of the 25'],
+            'without its last sound' => [['video' => $pictures, 'audio' => [[59.736]], 'lines' => []], 'The sound of audio track 1 in the part that starts at 60.200 seconds ends at 119.936 seconds, in place of 119.968 seconds'],
+            'without sound' => [['video' => $pictures, 'audio' => [[]], 'lines' => []], 'ends before its last seconds, in place of 119.968'],
+            'with the sound of the next part' => [['video' => $pictures, 'audio' => [[59.768, 59.832]], 'lines' => []], 'ends at 120.032 seconds'],
+        ];
+        $streams = [['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'audio']];
+        foreach (['mkv', 'mp4'] as $extension) {
+            foreach ($cases as $case => [$ends, $expected]) {
+                $this->partEnds = $ends;
+                $this->endsAsked = [];
+                $part = $this->createTemporaryDirectory('exact-cutter') . '/part.' . $extension . '.tabularr-part';
+                $result = $this->cutter()->writePart('/media/Show.' . $extension, $plan, 0, 1, $streams, $part, $this->files());
+
+                self::assertSame($expected === null, $result->isSuccess(), $extension . ' ' . $case . ': ' . $result->getMessage());
+                self::assertStringContainsString($expected ?? '', $result->getMessage());
+                self::assertSame($extension === 'mkv' ? null : [basename($part), 55.8, null], $extension === 'mkv' ? null : $this->endsAsked[0], 'an MP4 is read by its index, from four seconds before its end');
+                if ($expected === null) {
+                    self::assertSame(['Show.' . $extension, 118.5, 123.5], array_last($this->endsAsked), 'the source is read near the cut alone');
+                }
+            }
+        }
+    }
+
+    /** The last part shows as late a picture as the file does, and its sound reaches as far. */
+    public function testTheLastPartReachesTheEndOfTheFile(): void
+    {
+        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.0, 0.0, [new ExactCutPoint(60.0, 60.0, 0, 60.0, 0, 57.6)], formatEnd: 130.0);
+        $this->partStarts = [[0.0, true], [0.04, false]];
+        $this->firstPacket = '70.000000,';
+        $this->sourceEnds = [[0, 129.92, false], [1, 129.95, true], [0, 129.96, false], [1, 129.98, true]];
+        $streams = [['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'audio']];
+        $tried = [];
+        foreach ([[[69.96, 69.92], [69.98]], [[69.92], [69.98]], [[69.96], [69.9]]] as [$pictures, $sound]) {
+            $this->partEnds = ['video' => $pictures, 'audio' => [$sound], 'lines' => []];
+            $result = $this->cutter()->writePart('/media/Show.ts', $plan, 0, null, $streams, $this->createTemporaryDirectory('exact-cutter') . '/part.ts.tabularr-part', $this->files());
+            $tried[] = $result->isSuccess() ? 'kept' : $result->getMessage();
+        }
+
+        self::assertSame(['kept', 'The part that starts at 60.000 seconds ends before the last picture of the file, at 129.960 seconds', 'The sound of audio track 1 in the part that starts at 60.000 seconds ends at 129.900 seconds, in place of 129.980 seconds'], $tried);
+        self::assertSame(['Show.ts', 128.0, null], array_last($this->endsAsked));
+    }
+
+    /** What is written at the end of a part for its subtitles is read with it: no line runs past the cut, and the packet that clears a picture is there. */
+    public function testTheSubtitlesAtTheEndOfAPartAreReadToo(): void
+    {
+        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.0, 0.0, [new ExactCutPoint(60.0, 60.0, 0, 60.0, 0, 57.6), new ExactCutPoint(120.0, 120.0, 0, 120.0, 0, 115.2)]);
+        $this->partStarts = [[0.0, true], [0.04, false]];
+        $this->clusters = [['time' => 60000, 'bytes' => 'the empty picture']];
+        $streams = [['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'subtitle', 'codec_name' => 'hdmv_pgs_subtitle']];
+        $tried = [];
+        foreach ([[[58.0, 2.0], [60.0, null]], [[58.0, 2.5], [60.0, null]], [[58.0, 2.0]]] as $lines) {
+            $this->partEnds = ['video' => [], 'audio' => [], 'lines' => $lines];
+            $tried[] = $this->cutter()->writePart('/media/Show.mkv', $plan, 0, 1, $streams, $this->createTemporaryDirectory('exact-cutter') . '/part.mkv.tabularr-part', $this->files())->getMessage();
+        }
+
+        self::assertSame(['', 'A subtitle line of the part that starts at 60.000 seconds runs past its end', 'The part that starts at 60.000 seconds lacks the packet that clears a subtitle picture at its end'], $tried);
     }
 
     /**
@@ -505,6 +631,21 @@ final class ExactCutterTest extends TestCase
             return Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04, 'packets' => $this->partStarts ?? [...$packets, [round($head, 3), true]], 'places' => [], 'untimed' => 0]);
         });
 
+        // An MP4 part's video starts where its first picture stands.
+        $ffprobe->method('videoTiming')->willReturn(Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04]));
+        $ffprobe->method('pictureAndSoundPackets')->willReturnCallback(function (string $path, float $from, ?float $to = null): Result {
+            $this->endsAsked[] = [basename($path), round($from, 3), $to === null ? null : round($to, 3)];
+            $packets = $this->sourceEnds;
+            if (str_ends_with($path, '.tabularr-part')) {
+                $packets = array_map(static fn(float $time): array => [0, $time, false], $this->partEnds['video'] ?? []);
+                foreach ($this->partEnds['audio'] ?? [] as $track => $times) {
+                    $packets = [...$packets, ...array_map(static fn(float $time): array => [$track + 1, $time, true], $times)];
+                }
+            }
+
+            return Result::successWithArray(['video' => 0, 'audio' => [1], 'packets' => $packets]);
+        });
+
         return $ffprobe;
     }
 
@@ -536,7 +677,12 @@ final class ExactCutterTest extends TestCase
             $this->merged[] = [$tracks, $video, $number, $output];
             file_put_contents($output, 'merged');
 
-            return Result::success();
+            return Result::successWithInt(4711);
+        });
+        $merge->method('packetsFrom')->willReturnCallback(function (string $path, int $at): Result {
+            self::assertSame(4711, $at, 'the place the merge gave');
+
+            return Result::successWithArray($this->partEnds ?? ['video' => [], 'audio' => [], 'lines' => []]);
         });
 
         return $merge;
@@ -553,7 +699,7 @@ final class ExactCutterTest extends TestCase
             }
             $this->linesRead[] = [$read, round($start, 6), $end === null ? null : round($end, 6)];
 
-            return is_file($path) ? Result::successWithArray([['time' => 0, 'bytes' => 'the line']]) : Result::parsingFailure('no file of the lines');
+            return is_file($path) ? Result::successWithArray($this->clusters) : Result::parsingFailure('no file of the lines');
         });
         $lines->method('vobSubPictures')->willReturnCallback(fn(): Result => Result::successWithArray($this->pictures));
         $lines->method('replace')->willReturnCallback(function (string $path, int $at, string $was, string $becomes): Result {
@@ -620,10 +766,10 @@ final class ExactCutterTest extends TestCase
         self::assertSame([['time' => 0, 'bytes' => 'the line']], $this->besides);
     }
 
-    /** A DVB subtitle is drawn from the pages before it in a way of its own, and a file without a subtitle has no line. */
+    /** An ARIB caption is drawn from the packets before it in a way of its own, and a file without a subtitle has no line. */
     public function testATrackWithoutLinesOfItsOwnIsCopiedAsItIs(): void
     {
-        foreach ([[], [['index' => 1, 'codec_type' => 'subtitle', 'codec_name' => 'dvb_subtitle']]] as $subtitles) {
+        foreach ([[], [['index' => 1, 'codec_type' => 'subtitle', 'codec_name' => 'arib_caption']]] as $subtitles) {
             $this->ran = [];
             $part = $this->createTemporaryDirectory('exact-cutter') . '/part.ts.tabularr-part';
             self::assertTrue($this->cutter()->writePart('/media/Show.ts', $this->plan(), 0, null, [['index' => 0, 'codec_type' => 'video'], ...$subtitles], $part, $this->files())->isSuccess());
@@ -685,7 +831,7 @@ final class ExactCutterTest extends TestCase
         $why = 'because subtitle track 1 of this file is teletext, which ' . NameMark::of('Exact Cuts') . ' cannot cut';
         foreach ([['/media/Show.ts', 'mpegts', $why], ['/media/Show.mp4', 'mov,mp4,m4a,3gp,3g2,mj2', null], ['/media/Show.mkv', 'matroska,webm', null]] as [$path, $format, $expected]) {
             $ffprobe = self::createStub(FfprobeClient::class);
-            $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2, 'format' => $format]));
+            $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High'], 'sideData' => [], 'formatStart' => 0.0, 'formatEnd' => null, 'streamCount' => 2, 'format' => $format]));
             $ffprobe->method('streamData')->willReturn(Result::successWithArray([['index' => 0, 'codec_type' => 'video', 'codec_name' => 'h264'], ['index' => 1, 'codec_type' => 'subtitle', 'codec_name' => 'dvb_teletext']]));
             $ffprobe->method('hidesFirstFrames')->willReturn(Result::successWithBool(false));
             $this->ran = [];
@@ -705,7 +851,7 @@ final class ExactCutterTest extends TestCase
         $ffprobe = self::createStub(FfprobeClient::class);
         $sideData = [ExactCutEncoder::DOLBY_VISION => ['dv_profile' => 8, 'dv_bl_signal_compatibility_id' => 1]];
         $ffprobe->method('videoFacts')->willReturnCallback(static function () use (&$sideData): Result {
-            return Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main 10'], 'sideData' => $sideData, 'formatStart' => 0.0, 'streamCount' => 2, 'format' => 'matroska,webm']);
+            return Result::successWithArray(['stream' => ['codec_name' => 'hevc', 'profile' => 'Main 10'], 'sideData' => $sideData, 'formatStart' => 0.0, 'formatEnd' => null, 'streamCount' => 2, 'format' => 'matroska,webm']);
         });
         $this->listing = "noise\nsetts\n concatf\n V....D libx265 H.265\n";
         self::assertSame(
@@ -728,7 +874,7 @@ final class ExactCutterTest extends TestCase
     public function testAQuestionATimeLimitEndedIsAskedAgain(): void
     {
         $ffprobe = self::createStub(FfprobeClient::class);
-        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2, 'format' => 'matroska,webm']));
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High'], 'sideData' => [], 'formatStart' => 0.0, 'formatEnd' => null, 'streamCount' => 2, 'format' => 'matroska,webm']));
         $cutter = $this->cutter($ffprobe);
         $this->stopped = 3;
 
@@ -893,7 +1039,7 @@ final class ExactCutterTest extends TestCase
     private function hiding(array $first, ?bool $hides = null): FfprobeClient
     {
         $ffprobe = self::createStub(FfprobeClient::class);
-        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High', 'pix_fmt' => 'yuv420p'], 'sideData' => [], 'formatStart' => 0.0, 'streamCount' => 2, 'format' => 'matroska,webm']));
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray(['stream' => ['codec_name' => 'h264', 'profile' => 'High', 'pix_fmt' => 'yuv420p'], 'sideData' => [], 'formatStart' => 0.0, 'formatEnd' => null, 'streamCount' => 2, 'format' => 'matroska,webm']));
         $ffprobe->method('hidesFirstFrames')->willReturn(Result::successWithBool($hides ?? $first !== []));
         $ffprobe->method('videoPackets')->willReturnCallback(fn(string $path, ?float $from): Result => Result::successWithArray([
             'start' => 0.0,

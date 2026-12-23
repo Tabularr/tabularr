@@ -96,8 +96,11 @@ class StretchLineEnds
                 return PhpErrorMessage::last('a read came back short');
             }
             $length = array_find(iterator_to_array(EbmlReader::childSpans($data, 0, strlen($data)), false), static fn(array $field): bool => $field['id'] === MatroskaBlock::ID_BLOCK_DURATION);
-            if ($length === null || $length['size'] < 1 || $length['size'] > 8 || EbmlReader::unsignedInt(substr($data, $length['start'], $length['size'])) <= $left) {
+            if ($length === null || $length['size'] < 1 || $length['size'] > 8) {
                 return self::NOT_WHERE_THE_INDEX_SAYS;
+            }
+            if (EbmlReader::unsignedInt(substr($data, $length['start'], $length['size'])) <= $left) {
+                continue;
             }
             if (fseek($handle, $group['start'] + $length['start']) !== 0 || !Streams::write($handle, substr(pack('J', $left), -$length['size']))) {
                 return PhpErrorMessage::last('a write came back short');
