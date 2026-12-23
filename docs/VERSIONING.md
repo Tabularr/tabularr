@@ -262,8 +262,10 @@ a person who has the first file would hold another one than its tag and its chec
   the website or the update feed ever named it. Its GitHub release and its tag are deleted, its block
   of `CHANGELOG.md` is open again, and the new build has a higher build number.
   [When the build number decides](#when-the-build-number-decides) says how an install of the first
-  build is offered the new one. The first tag's object ID, commit, and message are kept, and a line
-  under Before You Update says what a person who installed the first build has to do.
+  build is offered the new one. The first tag's object ID, commit, and message are kept. The release
+  notes say what a person who installed the first build has to do, in an entry of the block's other
+  sections and in a paragraph of the release post. It does not stand under Before You Update, because
+  the Updates card would list it to everyone who updates from the release before.
 - A withdrawn release keeps its page, and the first line of the page says that it is withdrawn and
   why. The feed goes back first, so no more installs are offered it.
 - The feed never offers an older version, so an install that has the withdrawn one stays on it.

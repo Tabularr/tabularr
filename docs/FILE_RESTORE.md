@@ -379,8 +379,10 @@ They go back only into the file they were read from, because Sonarr or a person 
 another program can go on writing it, while mkvpropedit runs, and the old header would damage the new
 file. The keeper knows the file by a little of its picture and sound, which
 `MatroskaLayout::contentPlaces()` names and no edit of the header changes. A file that holds other bytes
-there is left alone, and the row says so. What another program added at the end of a file that is still
-being written stays there.
+there is left alone, and the row says so. A file that cannot be read, as on a network share that drops
+for a moment, is tried again for up to ten seconds, and its bytes go back once it answers. When it still
+cannot be read then, its row names the file and says that it is damaged, because it may stand there with
+no track. What another program added at the end of a file that is still being written stays there.
 
 `StopHold` holds a stop that arrives during the edit until the file is whole, and the stop then takes
 effect. Whoever stops a worker ends it two seconds after asking, so the edit runs inside

@@ -26,9 +26,10 @@ use App\MetadataProvider\Models\MetadataProviderLocale;
  *
  * A day of the lists is read whole or not at all. TMDB counts the end date in, so a day is asked
  * with itself as both its start and its end, and a window that ended on the next day read two days
- * and read each day twice. TMDB serves {@see SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT} pages
- * of one list, and one day of movie changes took 1,704 pages on 2026-12-20, so a day can list more
- * than TMDB serves.
+ * and read each day twice. A day of up to {@see SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT} pages
+ * is read, such as the movie changes of 2026-12-20, which took 1,704. Its pages are asked for in
+ * portions, and only the ids are kept of each, because the answers of a long day together take more
+ * memory than a task worker has.
  */
 final readonly class TmdbTitles implements MetadataProviderTitles
 {
@@ -164,32 +165,36 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         $pages = max(1, Cast::toInt($first->getValue()['total_pages'] ?? null));
         if ($pages > $limit) {
             return self::failure(
-                sprintf('TMDB lists %s pages of %s changes on %s, past the %s pages it serves.', number_format($pages), $kind->value, DateFormatter::storedDay($day), number_format($limit)),
+                sprintf('TMDB lists %s pages of %s changes on %s, past the %s pages Tabularr reads.', number_format($pages), $kind->value, DateFormatter::storedDay($day), number_format($limit)),
                 MetadataProviderFailure::FeedDayUnlisted,
                 LogLevel::Debug,
             );
         }
 
-        $ids = TmdbTitleMapper::changedIds($first->getValue());
-        $rest = [];
-        for ($page = 2; $page <= $pages; $page++) {
-            $rest[$page] = ['path' => $path, 'query' => $window + ['page' => (string) $page]];
-        }
-        foreach ($this->client->getMany($credential, $rest, $pass) as $page => $answer) {
-            if ($answer->getFailureReason() === MetadataProviderFailure::FeedDayUnlisted) {
-                return self::failure(
-                    sprintf('TMDB listed %s pages of %s changes on %s and refused page %d.', number_format($pages), $kind->value, DateFormatter::storedDay($day), $page),
-                    MetadataProviderFailure::FeedDayUnlisted,
-                    LogLevel::Debug,
-                );
+        $ids = array_fill_keys(TmdbTitleMapper::changedIds($first->getValue()), true);
+        for ($from = 2; $from <= $pages; $from += SettingsRegistry::TMDB_CHANGE_LIST_PORTION_PAGES) {
+            $portion = [];
+            for ($page = $from; $page <= min($pages, $from + SettingsRegistry::TMDB_CHANGE_LIST_PORTION_PAGES - 1); $page++) {
+                $portion[$page] = ['path' => $path, 'query' => $window + ['page' => (string) $page]];
             }
-            if ($answer->isFailure()) {
-                return $answer;
+            foreach ($this->client->getMany($credential, $portion, $pass) as $page => $answer) {
+                if ($answer->getFailureReason() === MetadataProviderFailure::FeedDayUnlisted) {
+                    return self::failure(
+                        sprintf('TMDB listed %s pages of %s changes on %s and refused page %d.', number_format($pages), $kind->value, DateFormatter::storedDay($day), $page),
+                        MetadataProviderFailure::FeedDayUnlisted,
+                        LogLevel::Debug,
+                    );
+                }
+                if ($answer->isFailure()) {
+                    return $answer;
+                }
+                foreach (TmdbTitleMapper::changedIds($answer->getValue()) as $id) {
+                    $ids[$id] = true;
+                }
             }
-            array_push($ids, ...TmdbTitleMapper::changedIds($answer->getValue()));
         }
 
-        return Result::successWithArray(array_values(array_unique($ids)), '', LogLevel::Debug);
+        return Result::successWithArray(array_map(strval(...), array_keys($ids)), '', LogLevel::Debug);
     }
 
     /**

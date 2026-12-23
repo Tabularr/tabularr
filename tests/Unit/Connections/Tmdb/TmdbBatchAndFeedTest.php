@@ -138,10 +138,10 @@ final class TmdbBatchAndFeedTest extends TestCase
         self::assertSame(MetadataProviderFailure::FeedDayUnlisted, $result->getFailureReason());
         self::assertCount(1, $http->sent);
         // The day reads in the form the refresh's warning gives it, so the warning names it once.
-        self::assertSame('TMDB lists 1,001 pages of movie changes on Nov 12, 2026, past the 1,000 pages it serves.', $result->getMessage());
+        self::assertSame('TMDB lists 5,001 pages of movie changes on Nov 12, 2026, past the 5,000 pages Tabularr reads.', $result->getMessage());
     }
 
-    /** A day of as many pages as TMDB serves is read whole, its last page included. */
+    /** A day of as many pages as Tabularr reads is read whole, its last page included. */
     public function testADayOfAsManyPagesAsTheLimitIsReadToItsLastPage(): void
     {
         $limit = SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT;
@@ -159,12 +159,42 @@ final class TmdbBatchAndFeedTest extends TestCase
         self::assertStringContainsString('&page=' . $limit, $http->sent[$limit - 1]['url']);
     }
 
+    /**
+     * The longest day Tabularr reads names up to 500,000 titles, and a task worker has 128 MB for it and
+     * for all it holds beside it, for which this leaves 48 MB. A day of one page more costs one request.
+     */
+    public function testTheLongestDayIsReadInTheMemoryOfATaskWorker(): void
+    {
+        $read = self::longDay(5_000);
+        $refused = self::longDay(5_001);
+
+        self::assertSame([true, 500_000, 5_000], [$read['read'] ?? null, $read['titles'] ?? null, $read['asked'] ?? null]);
+        self::assertSame([false, 0, 1], [$refused['read'] ?? null, $refused['titles'] ?? null, $refused['asked'] ?? null]);
+    }
+
+    /** @return array<mixed> What a child process with a task worker's memory limit read of a day of `$pages` pages. */
+    private static function longDay(int $pages): array
+    {
+        $command = [PHP_BINARY, '-d', 'memory_limit=128M', dirname(__DIR__, 3) . '/Support/MetadataProvider/run_tmdb_long_day.php', (string) $pages, '48'];
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $out = (string) stream_get_contents($pipes[1]);
+        $err = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        self::assertSame(0, proc_close($process), 'The day ran out of memory or failed: ' . $out . $err);
+        $result = json_decode(trim($out), true);
+        self::assertIsArray($result);
+
+        return $result;
+    }
+
     /** A page TMDB listed and then refuses as past its limit makes the day one Tabularr cannot list in full. */
     public function testAPageTmdbRefusesMakesADayItCannotListInFull(): void
     {
         $refused = [
             'ok' => false, 'status' => 400, 'error' => null, 'errno' => 0, 'content_type' => 'application/json',
-            'body' => '{"success":false,"status_code":22,"status_message":"Invalid page: Pages start at 1 and max at 1000. They are expected to be an integer."}',
+            'body' => '{"success":false,"status_code":22,"status_message":"Invalid page: Pages start at 1 and max at 20000. They are expected to be an integer."}',
             'headers' => ['content-type' => 'application/json'],
         ];
         $http = TmdbFixtures::client([self::page(['1'], 2), $refused]);

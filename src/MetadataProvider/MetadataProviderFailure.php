@@ -48,8 +48,8 @@ enum MetadataProviderFailure
     }
 
     /**
-     * The provider cannot list one day of its change feed in full, because the day is older than
-     * the feed reaches or longer than the provider serves. A refresh then fetches again every
+     * One day of the provider's change feed is not listed in full, because the day is older than the
+     * feed reaches, longer than Tabularr reads, or longer than the provider serves. A refresh then fetches again every
      * title it fetched before that day ended, which a failed read of the day never does.
      */
     case FeedDayUnlisted;
