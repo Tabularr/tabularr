@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Processing — The subtitles of a DVD folder are read.** A DVD keeps the language and the colors of
+  its subtitles in its IFO files, such as `VTS_01_0.IFO`, and not in the VOB files that hold the
+  video. When the IFO file is beside the VOB file, as in a DVD folder copied whole, Add SRT Files from
+  Image-Based Subtitles now reads the VOB file's subtitles as text, and Convert to MKV keeps them in
+  the MKV with their languages and colors. Each VOB file of a DVD that spreads one film over several
+  then becomes an MKV of its own, where the task failed before because mkvmerge joined them. When the
+  IFO file is missing, damaged, or from another disc, the task's result names it.
+
 ### Changed
 
 - **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
@@ -17,6 +27,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A capital I that OCR read as a small L is repaired at the start of any common English
+  word.** OCR reads "I want" as `lwant`, "It's" as `lt's`, and "Inspector" as `lnspector`. Repair Text
+  Errors of the Fix tasks and the tasks that read image-based subtitles now write such words right, by
+  a list of common English words, so a name such as `lwabe` stays as it is. The Text errors alert on
+  New Subtitles counts them too, so Tabularr reads each subtitle on that page again after the update.
+- **Processing — The French word ici that OCR read as `lvl` is written as ici.** Repair Text Errors
+  wrote it as `Ivl`, which is no word. `lvl` that is short for level, as in `lvl 20`, stays, and so do
+  abbreviations such as `lcd` and `ltd`, which became `Icd` and `Itd`.
 - **Processing — A power cut in the middle of an edit of an MKV is undone.** Edit Tracks and the
   other tasks that change an MKV where it stands could leave it with no tracks when the power went,
   or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file

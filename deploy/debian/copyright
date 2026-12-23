@@ -78,6 +78,16 @@ License: TMDB-API-Terms
  shows it with TMDB's notice to attribute TMDB as paragraph 3 of the TMDB API
  Terms of Use requires, https://www.themoviedb.org/api-terms-of-use.
 
+Files: opt/tabularr/src/MediaProcessing/Subtitles/Fixing/EnglishWords/*
+Copyright: 2000-2011 Kevin Atkinson, 1997 Princeton University, 1993 Geoff Kuenning
+License: HPND-sell-variant AND WordNet AND BSD-3-Clause
+ Two lists of English words cut from the American English word list of SCOWL, as
+ Debian's package wamerican holds it. Permission to use, copy, modify, distribute
+ and sell the word lists for any purpose is granted without fee, provided that the
+ copyright notice and the permission notice appear in all copies. The full text,
+ with the notices of the lists SCOWL is made from, is in
+ /opt/tabularr/THIRD-PARTY-NOTICES.txt.
+
 Files: opt/tabularr/src/Web/Security/CommonPasswords/*
 Copyright: berzerk0, the author of Probable-Wordlists
 License: CC-BY-SA-4.0
