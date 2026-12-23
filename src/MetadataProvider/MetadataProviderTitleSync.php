@@ -1533,10 +1533,7 @@ class MetadataProviderTitleSync
                     }
                     $context->stats->requests += $context->pass->answeredRequests() - $answered;
                     $changed = [...$changed, ...array_keys($found)];
-                    if ($found !== [] && !$context->pass->isOver()) {
-                        $context->feedChanged += $found;
-                        $this->workChunk($context, $titles, $found);
-                    }
+                    $this->fetchFound($context, $titles, $found);
                     self::checkLine($progress, $note, $dayText, $done, $total, $kind);
                 }
             }
@@ -1571,6 +1568,20 @@ class MetadataProviderTitleSync
             $done += count($chunk);
             self::fetchLine($progress, $done, $total);
         }
+    }
+
+    /**
+     * Fetches the titles one chunk of asks found, unless the pass ended with it.
+     *
+     * @param array<int, true> $found
+     */
+    private function fetchFound(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, array $found): void
+    {
+        if ($found === [] || $context->pass->isOver()) {
+            return;
+        }
+        $context->feedChanged += $found;
+        $this->workChunk($context, $titles, $found);
     }
 
     /** The line of the titles fetched before others are asked, with its own count, as {@see checkLine()} has. */

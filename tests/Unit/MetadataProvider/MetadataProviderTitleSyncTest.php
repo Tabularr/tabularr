@@ -2936,6 +2936,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         $result = $this->service()->refreshChanged($this->connection(), $progress);
 
+        self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(MetadataProviderFailure::RateLimited, $result->getValue()->endedBy);
         self::assertSame(['movie:150', 'series:101'], $this->sorted($this->provider->fetched), 'The listed series and the movie were fetched before the asks ended the pass.');
         self::assertContains('Fetching 0 of 2 titles that changed', $progress->lines);
