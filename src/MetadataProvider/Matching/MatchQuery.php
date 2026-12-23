@@ -79,7 +79,7 @@ final readonly class MatchQuery
         $runtime = $this->evidence->runtimeSeconds;
 
         return hash('xxh128', Json::encodeStored([
-            MetadataProviderMatcher::VERSION,
+            $this->kind === MediaKind::Series ? MetadataProviderMatcher::SERIES_VERSION : MetadataProviderMatcher::VERSION,
             $this->kind->value,
             $this->name,
             $this->year,

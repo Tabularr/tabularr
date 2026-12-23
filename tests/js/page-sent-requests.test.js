@@ -72,6 +72,7 @@ describe("installPageSentRequests()", () => {
         time = handClock();
         notes = [];
         later = [];
+        vi.stubGlobal("documentPictureInPicture", new EventTarget());
         installPageSentRequests(doc, time.now, (url) => notes.push(url), (work, ms) => later.push({work, ms}));
     });
 
@@ -104,6 +105,19 @@ describe("installPageSentRequests()", () => {
         expect(configRequest(doc, "/media/search")).not.toHaveProperty(PAGE_SENT_HEADER);
         time.advance(PERSON_GRACE_MS);
         expect(configRequest(doc)[PAGE_SENT_HEADER]).toBe("1");
+    });
+
+    it("counts a video that plays in the Picture-in-Picture window as one that plays in the page", () => {
+        const inWindow = document.implementation.createHTMLDocument("window");
+        const video = inWindow.createElement("video");
+        inWindow.body.append(video);
+        time.advance(60_000);
+        window.documentPictureInPicture?.dispatchEvent(Object.assign(new Event("enter"), {window: {document: inWindow}}));
+        expect(configRequest(doc)[PAGE_SENT_HEADER]).toBe("1");
+
+        video.dispatchEvent(new Event("timeupdate"));
+
+        expect(configRequest(doc)).not.toHaveProperty(PAGE_SENT_HEADER);
     });
 
     it("counts the page coming to the front as a person's", () => {

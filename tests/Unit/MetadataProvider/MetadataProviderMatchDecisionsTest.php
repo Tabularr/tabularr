@@ -174,6 +174,8 @@ final class MetadataProviderMatchDecisionsTest extends LibraryMutationDatabaseTe
         self::assertTrue($found->isSuccess(), $found->getMessage());
         self::assertSame(['949'], array_map(static fn($candidate): string => $candidate->providerId, $found->getValue()));
         self::assertSame([], $this->provider->searched);
+        self::assertSame(['movie:949'], $this->provider->episodeLengthRequests, 'A candidate is judged by the usual length of its episodes, which its one request brings along.');
+        self::assertSame(['movie:949'], $this->provider->fetched);
     }
 
     public function testRematchByIdKeepsWhatItWasScoredOnAndTheSlugTheEditPageNeeds(): void
@@ -211,6 +213,8 @@ final class MetadataProviderMatchDecisionsTest extends LibraryMutationDatabaseTe
         self::assertTrue($found->isSuccess(), $found->getMessage());
         self::assertContains('movie|Heat|1986', $this->provider->searched);
         self::assertSame(['1'], array_map(static fn($candidate): string => $candidate->providerId, $found->getValue()));
+        self::assertSame(['movie:1'], $this->provider->episodeLengthRequests, 'A candidate of a search is read with the lengths of its episodes too.');
+        self::assertSame(['movie:1'], $this->provider->fetched);
     }
 
     public function testRematchByAnIdTheProviderDidNotAnswerForIsAFailureAndNotAnEmptyList(): void

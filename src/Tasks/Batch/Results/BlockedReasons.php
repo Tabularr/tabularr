@@ -74,6 +74,7 @@ final class BlockedReasons
         'No picture subtitle track of the video can be converted',
         'Every undetermined subtitle track is a picture subtitle Tabularr cannot read',
         'A tool it needs cannot run',
+        'The read of the audio was stopped',
         'No subtitle file beside the video can be embedded',
         'The check could not judge the language of any subtitle',
         'The file trades names in a circle with other files of this run',

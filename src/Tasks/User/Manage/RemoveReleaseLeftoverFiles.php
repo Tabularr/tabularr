@@ -145,7 +145,7 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
     #[SkipReason(when: 'Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby lists the video as one of its files, so it is no sample to them.')]
     private const string LISTED_BY_AN_APP = 'A media manager or a media server lists this video';
 
-    #[SkipReason(when: 'MediaInfo has not read the video yet, so its length cannot tell a sample from an episode or a movie.')]
+    #[SkipReason(when: 'MediaInfo has not read the video yet, so its length cannot tell a sample from an episode or a movie.', blocked: true)]
     private const string LENGTH_UNKNOWN = 'The video\'s length is not read yet';
 
     #[SkipReason(when: 'The video is longer than *Longest Sample*, so it may be an episode or a movie with the word sample in its name.')]

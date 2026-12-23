@@ -7,6 +7,7 @@ namespace App\Core\Process;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\CountFormatter;
 
@@ -16,7 +17,8 @@ use App\Core\Utils\CountFormatter;
  *
  * Each command writes into files rather than pipes, so no command waits on a pipe this process has
  * not read yet, on Windows as on Linux. A command that cannot start ends the run: the ones running
- * are ended and the failure names the program.
+ * are ended and the failure names the program. A time limit that passes ends the run in the same way,
+ * and its failure names the limit, as {@see CommandRunner} does for one command.
  */
 final class ConcurrentCommands
 {
@@ -26,7 +28,7 @@ final class ConcurrentCommands
     private readonly HostPlatform $platform;
 
     /** A test states the platform, and every other caller reads the running one. */
-    public function __construct(?HostPlatform $platform = null)
+    public function __construct(private readonly CommandDeadline $deadline, ?HostPlatform $platform = null)
     {
         $this->platform = $platform ?? HostPlatform::current();
     }
@@ -49,7 +51,11 @@ final class ConcurrentCommands
         $nullDevice = $this->platform->isWindows() ? 'NUL' : '/dev/null';
         $env = $environment === [] ? CommandRunner::inheritedEnvironment() : array_merge(CommandRunner::inheritedEnvironment() ?? getenv(), $environment);
         while ($next < count($runs) || $running !== []) {
-            while ($next < count($runs) && count($running) < $atOnce) {
+            // Read before the look at the programs, as CommandRunner reads it, so programs that all
+            // ended in the moment the limit passed keep how they ended.
+            $secondsLeft = $this->deadline->secondsLeft();
+            $limitPassed = $secondsLeft !== null && $secondsLeft <= 0.0;
+            while (!$limitPassed && $next < count($runs) && count($running) < $atOnce) {
                 $run = $runs[$next];
                 $pipes = [];
                 $process = @proc_open(
@@ -61,9 +67,7 @@ final class ConcurrentCommands
                     ['bypass_shell' => true],
                 );
                 if (!is_resource($process)) {
-                    foreach ($running as $started) {
-                        AbandonedChildren::end($started);
-                    }
+                    $this->endAll($running);
 
                     return Result::commandFailure($run['command']->program() . ' could not be started for '
                         . CountFormatter::withNoun(count($runs), 'command', 'commands') . ' side by side.')
@@ -83,6 +87,15 @@ final class ConcurrentCommands
                     $onEnded($index);
                 }
             }
+            if ($limitPassed && ($running !== [] || $next < count($runs))) {
+                $this->endAll($running);
+
+                return WorkStops::mark(
+                    Result::commandFailure('The time limit passed before ' . CountFormatter::withNoun(count($runs), 'command', 'commands') . ' side by side had ended.')
+                        ->withCategory(LogCategory::forClass(self::class)),
+                    $this->deadline->nextStop(),
+                );
+            }
             if ($running !== []) {
                 usleep(self::POLL_MICROSECONDS);
             }
@@ -91,5 +104,21 @@ final class ConcurrentCommands
 
         return Result::successWithArray(array_values($codes), 'Ran ' . CountFormatter::withNoun(count($runs), 'command', 'commands') . ', '
             . $atOnce . ' at a time.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Ends the commands that still run, each with the programs it started, because a program behind a
+     * wrapper runs on when only the wrapper is ended.
+     *
+     * @param array<int, resource> $running
+     */
+    private function endAll(array $running): void
+    {
+        foreach ($running as $process) {
+            if ($this->platform->isWindows()) {
+                WindowsProcessTree::terminate((int) proc_get_status($process)['pid']);
+            }
+            AbandonedChildren::end($process);
+        }
     }
 }

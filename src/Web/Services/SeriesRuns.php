@@ -15,6 +15,8 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\User\Manage\JoinVideoParts;
+use App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders;
+use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\RenameFiles;
 use App\Tasks\User\Metadata\RemovePlexmatchFiles;
 use App\Tasks\User\Metadata\WritePlexmatchFiles;
@@ -22,8 +24,11 @@ use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Tasks\User\Rename\RenameFromMediaInfo;
 use App\Tasks\User\Rename\RenameFromTemplate;
 use App\Tasks\User\Rename\RenameTemporaryEpisodeNames;
+use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Tasks\User\Rename\ShortenFilenames;
+use App\Tasks\User\Rename\StripSpecialCharacters;
+use App\Tasks\User\Rename\SyncTitleFolderName;
 use App\Web\Presenters\SeriesRun;
 
 /**
@@ -36,7 +41,10 @@ use App\Web\Presenters\SeriesRun;
  */
 class SeriesRuns
 {
-    /** The tasks that give files other names. Join Video Parts takes a file away, which Reorder Files queues after its rename. */
+    /**
+     * The tasks that give files other names or move them, which `SeriesRunsTest` holds complete. Join
+     * Video Parts takes a file away, which Reorder Files queues after its rename.
+     */
     private const array RENAMES = [
         RenameFilesInMediaManager::class,
         RenameToEpisodeOrder::class,
@@ -45,6 +53,11 @@ class SeriesRuns
         RenameFromMediaInfo::class,
         RenameTemporaryEpisodeNames::class,
         ShortenFilenames::class,
+        StripSpecialCharacters::class,
+        RenameTitleFoldersFromTemplate::class,
+        SyncTitleFolderName::class,
+        MoveEpisodesIntoSeasonFolders::class,
+        MoveFiles::class,
         JoinVideoParts::class,
     ];
 

@@ -8,6 +8,8 @@ use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\ReleaseSampleRule;
@@ -140,6 +142,20 @@ final class FindDuplicateVideoFilesTest extends TestCase
         self::assertSame('Another file of this episode could not be compared', $outcome->report?->summary);
         self::assertSame([['Not compared', ['Show - S01E01.mp4']]], self::tags($outcome));
         self::assertTrue(BlockedReasons::contain(FindDuplicateEpisodeFiles::class, 'Another file of this episode could not be compared'));
+    }
+
+    /** A time limit that ended the read of a copy says nothing of the copy, so the file waits for the next run. */
+    public function testATimeLimitThatEndedTheReadOfACopyIsTheFilesStop(): void
+    {
+        $dependencies = $this->dependencies(MediaKind::Series, self::copies([self::OTHER]), [], []);
+        $dependencies[3] = self::createStub(MediaInfoService::class);
+        $dependencies[3]->method('getMediaInfoWithInMemoryFallback')->willReturnCallback(static fn(TaskRunFile $file): Result => $file->getRealPath() === self::OWN
+            ? Result::successWithObject(self::picture(1920, 1080))
+            : Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit));
+
+        $result = (new FindDuplicateEpisodeFiles(...$dependencies))->processItem(new TaskRunFile(self::OWN));
+
+        self::assertSame(RunStop::TimeLimit, WorkStops::in($result));
     }
 
     public function testAFilmOfAnotherEditionIsSetApart(): void

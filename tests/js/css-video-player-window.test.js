@@ -37,4 +37,10 @@ describe("the video player's window", () => {
         });
         expect(declared(".preview-modal-dialog--video .preview-shaka-host:not(:fullscreen) video")).toEqual({"max-height": "none"});
     });
+
+    it("has a player that moved to the Picture-in-Picture window fill that window", () => {
+        expect(declared(".preview-shaka-host.shaka-video-container.pip-mode")).toEqual({height: "100dvh", "min-height": "0", "max-height": "none"});
+        expect(declared(".preview-shaka-host.pip-mode video")).toEqual({"max-height": "none"});
+        expect(declared(".preview-pip-window")).toMatchObject({margin: "0", overflow: "hidden"});
+    });
 });

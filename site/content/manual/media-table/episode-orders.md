@@ -247,7 +247,7 @@ The buttons above the table switch between *Files with a Problem*, where the dia
 
 Under the table, a sentence says what is wrong with each kind of file, and ends in a button that opens the dialog where you put it right when that is a dialog of Tabularr:
 
-- When the server lists files at paths that are no longer on disk, or holds no episode of files on disk, the sentence counts them and says to scan the library in the server, which finds the files under their file names now.
+- When the server lists files at paths that are no longer on disk, or holds no episode of files on disk, the sentence counts them and says to scan the library in the server, which finds the files under their file names now. While the cell says *Updating* after a rename, the sentence says when Tabularr reads the series again instead, because the server is finding the files by itself or because Tabularr asked it to.
 - When some of the files have out-of-date file names, which give other episode titles or numbers than the ones Sonarr has for them, the sentence says so and that *Rename in Sonarr* gives each file the file name Sonarr gives its episode. *Rename in Sonarr…* opens the same dialog as the button beside the card's warning.
 - When Tabularr is not sure which episode some files Sonarr does not manage hold, or knows some only by the episode number in their file names, which the server read too, it cannot check which episode the server shows for them. *Choose Episodes…* opens [Choose Episodes](#choose-the-episodes) on those files, in the order the server shows the series in, and the cell counts a file as known once you have chosen its episode.
 

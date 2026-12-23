@@ -9,6 +9,8 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -195,6 +197,30 @@ final class RemuxTest extends TestCase
         $this->mkvMergeProcessor->expects($this->once())->method('setFinalize')->with(false);
 
         self::assertTrue($this->process()->isSuccess());
+    }
+
+    /** A time limit that ended the read of a duration says nothing of the file, so the failure names the stop. */
+    #[DataProvider('durations')]
+    public function testATimeLimitThatEndedTheReadOfADurationIsTheFilesStop(int $stoppedRead): void
+    {
+        $stop = Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit);
+        $reads = 0;
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturnCallback(function () use ($stop, $stoppedRead, &$reads): Result {
+            return ++$reads === $stoppedRead ? $stop : Result::successWithArray($this->metadata(3600.0));
+        });
+        $this->mediainfoService = self::createStub(MediaInfoService::class);
+        $this->mediainfoService->method('getMediaInfoForPathInMemory')->willReturn($stop);
+        $this->mkvMergeProcessor->method('remux')->willReturn(Result::success());
+        $this->mkvMergeProcessor->expects($this->never())->method('finalize');
+
+        self::assertSame(RunStop::TimeLimit, WorkStops::in($this->process()));
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function durations(): iterable
+    {
+        yield 'the original' => [1];
+        yield 'the output' => [2];
     }
 
     /** The processor's run flags are the run's, not defaults latched inside the processor. */

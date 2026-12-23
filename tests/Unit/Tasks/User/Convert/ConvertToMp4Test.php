@@ -8,6 +8,8 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoGeneral;
@@ -382,6 +384,24 @@ final class ConvertToMp4Test extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->changed);
         self::assertTrue($outcome->needsUpdate);
+    }
+
+    /**
+     * What the MP4 loses of the file's subtitles decides whether the new file waits for a look. A time
+     * limit that ended that read leaves nobody knowing, so the file is not installed as one that lost nothing.
+     */
+    public function testATimeLimitThatEndedTheReadOfTheSubtitlesInstallsNothing(): void
+    {
+        $read = Result::successWithObject(new MediaInfoRecord(general: new MediaInfoGeneral(duration: 3600.0)));
+        $reads = 0;
+        $this->mediainfo->method('getMediaInfoWithInMemoryFallback')->willReturnCallback(static function () use ($read, &$reads): Result {
+            return ++$reads === 1 ? $read : Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit);
+        });
+        $this->mediainfo->method('getMediaInfoForPathInMemory')->willReturn($read);
+        $this->ffmpeg->method('remux')->willReturn(Result::success());
+        $this->ffmpeg->expects($this->never())->method('finalize');
+
+        self::assertSame(RunStop::TimeLimit, WorkStops::in($this->task()->processItem(new TaskRunFile('/library/Movie.avi'))));
     }
 
     public function testDroppingIncompatibleSubtitlesReachesTheProcessor(): void

@@ -353,6 +353,7 @@ final class SetEpisodeOrderController
             'art'        => $connection === null ? null : $this->titleArt->forTitle($titleId, facts: [$connection->name]),
             'rightText'  => $right,
             'shownOrder' => self::shownOrder($row, $key),
+            'readAgain'  => $connection === null || $preview->problem !== '' ? '' : ($this->preview->keptShows($connection, $titleId)?->renamedReadSentence() ?? ''),
         ]));
 
         // The dialog kept its read, so the card's cell of this series and server asks for its count and shows the same read.

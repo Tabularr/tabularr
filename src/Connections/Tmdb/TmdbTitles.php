@@ -19,7 +19,8 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderLocale;
 
 /**
- * TMDB's titles: one `append_to_response` request per title, `/find` for another scheme's id,
+ * TMDB's titles: one `append_to_response` request per title, with a series' first season in it for a
+ * caller that asks for the lengths of its episodes, `/find` for another scheme's id,
  * `/search` by name and year in batches, the `/changes` lists one day at a time, and a title's
  * own change list for a day the lists cannot give in full.
  *
@@ -57,7 +58,7 @@ final readonly class TmdbTitles implements MetadataProviderTitles
             }
             $sends[$key] = [
                 'path'  => '/' . $segment . '/' . $id,
-                'query' => ['append_to_response' => TmdbTitleMapper::appendsFor($request['kind'], $request['credits'] ?? false, $connection->keepsDetails()), 'language' => $request['locale']->language],
+                'query' => ['append_to_response' => TmdbTitleMapper::appendsFor($request['kind'], $request['credits'] ?? false, $connection->keepsDetails(), $request['episodeLengths'] ?? false), 'language' => $request['locale']->language],
             ];
         }
 

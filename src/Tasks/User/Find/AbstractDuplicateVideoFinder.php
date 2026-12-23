@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
@@ -201,6 +202,10 @@ abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
                 continue;
             }
             $record = $this->mediainfoService->getMediaInfoWithInMemoryFallback(new TaskRunFile($copy['path']))->log($this->resultHandler, __METHOD__);
+            // A time limit that ended the read says nothing of the copy, so the file waits for the next run.
+            if ($record->isFailure() && WorkStops::in($record) !== null) {
+                return Result::dependencyFailure('Could not read the MediaInfo of another file')->withCause($record);
+            }
             $other = $record->isSuccess() ? $this->picture($record->getValue()) : null;
             if ($other === null) {
                 $unread[] = $name;

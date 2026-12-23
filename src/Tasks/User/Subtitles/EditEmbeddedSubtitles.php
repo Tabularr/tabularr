@@ -96,7 +96,7 @@ class EditEmbeddedSubtitles extends AbstractBatchProcessor implements ClosingNot
     #[SkipReason(when: 'The *Edit Subtitles* plan names the video, and its cues are the cues each track holds.')]
     private const string NO_EDIT = 'No cue of the subtitle tracks was edited';
 
-    #[SkipReason(when: 'The *Edit Subtitles* plan names only tracks whose format Tabularr cannot write cues in.')]
+    #[SkipReason(when: 'The *Edit Subtitles* plan names only tracks whose format Tabularr cannot write cues in.', blocked: true)]
     private const string NOT_WRITABLE = 'Tabularr cannot write cues in the format of the subtitle tracks';
 
     public function __construct(

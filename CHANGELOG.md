@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Tasks — A script task can ask whether a time limit or a Stop ended a read.** `WorkStops` joins the
+  classes a script task may use, so a task that goes on after a failed read can end the file as
+  stopped rather than decide something from a read that never finished.
+
+### Changed
+
+- **Connections — A series' runtime on TMDB and TVDB is the usual length of its episodes.** For many
+  series Tabularr took the length of the last episode, which is often a finale of double length, so
+  the right series scored 0% on *Runtime* in Title Matching, and another of the same name could stand
+  above it. The runtime is now the median length of the regular episodes, and a runtime that nobody
+  knows counts neither for nor against a match. The update works it out again for the series you have,
+  and the next pass that searches looks again for each series that has no match yet.
+- **Tasks — More files that a task could not work on are listed as *Blocked*.** A music file whose
+  cover could not be read, a file whose checksum could not be recorded, a leftover sample whose length
+  is not known, and a subtitle track that cannot be written were listed with the files that needed
+  nothing.
+
 ### Fixed
 
 - **Library — Every track of an album in one file is credited with its artists after a library scan.** An
@@ -34,6 +53,34 @@ All notable changes to this project are documented here. The format follows
   limited, or that reached its time limit fetched none of them. It now fetches the changed series of
   every 300 it asks before it asks the next, and fetches what it already knows has changed before it
   asks the first. The next run does not ask again about the series it fetched.
+- **Tasks — A time limit that ends the check of a new file never lets it take the old one's place.**
+  When *Time Limit Per File* or *Time Limit Per Run* ended the read that tells whether a source was
+  read to its end, or which subtitles an MP4 loses, the new file could be installed unchecked, or
+  without waiting for you in *Staged Files*. The file now ends as stopped, and the original stays.
+  Remux and the two Dolby Vision tasks kept the original already, but said that the check had failed.
+- **Tasks — A time limit ends a read of image-based subtitles.** The text recognition of a subtitle's
+  pictures went on past both time limits.
+- **Tasks — A file stopped by a time limit no longer changes the result of another.** Write ReplayGain
+  Tags failed the next file of an album when the limit had ended its measurement in the file before,
+  and Find Duplicate Movie Files and Find Duplicate Episode Files said that another file could not be
+  compared when the limit had ended the read of it.
+- **Tasks — A program that ends as its time limit passes keeps its own reason.** A tool that failed by
+  itself in that moment was reported as stopped by the limit.
+- **Tasks — Stop during Sync to Audio's read of the audio lists the file as canceled.** Retime Subtitle
+  Files and Retime Embedded Subtitles listed it as unchanged or *Blocked*.
+- **UI — A row of New Subtitles stays through a rename, and a restore keeps it.** A row that waited
+  because its video was cut or its times changed left the page when the file was renamed. Restoring an
+  earlier version of a file or its video now gives the row back to that version, where it listed the
+  subtitle as a new one or lost its state.
+- **UI — The Episode Matching card names every task that is renaming or moving the series' files.** It
+  left out Strip Special Characters, Rename Title Folders from Template, Rename Title Folders to Match
+  Media Manager, Move Episodes into Season Folders, and Move Files.
+- **UI — The dialog of an *Updating* cell says when Tabularr reads the series again.** After a rename, a
+  click on the cell told you to scan the library in the media server, though Tabularr was about to
+  read the renamed files there itself.
+- **UI — A subtitle you upload is previewed with the audio of its own language.** The preview in the
+  Upload step of Edit Subtitles started on the video's default audio.
+
 - **Diagnostics — Monitor for Changes no longer writes a warning for each new folder on Arch Linux.**
   `inotifywait` 4.26, which Arch Linux ships, says each folder it starts to watch, and each one
   became a warning on the Events page, the folders a task works in included. They are now in the log
@@ -1075,9 +1122,13 @@ database. The new tasks are:
   the video that much later, so the first part could hold the first pictures of the next episode. It
   now counts each from the start of the video, so the cut and the times on the file's row stand at
   the break.
-- **UI — Picture-in-Picture of the video player no longer opens unstyled.** The `p` key and the
-  browser's media controls opened the player in a window without its styles. Picture-in-Picture now
-  uses the video's own window. It shows the video alone, without the subtitles.
+- **UI — Picture-in-Picture of the video player no longer opens unstyled.** In Edge and Chrome, the
+  `p` key, the player's right-click menu, and the browser's media controls opened the player in a
+  window without its styles. The window now looks like the player in the page, its subtitles keep
+  their place at every size of the window, and it stays open when you choose another audio track.
+  Edge and Chrome have this window only on a page opened over HTTPS or on the computer Tabularr runs
+  on. Everywhere else the video's own window opens, as before, and shows the video without the
+  subtitles.
 - **Tasks — A Dolby Vision MP4 or M4V keeps its Dolby Vision record in every copy.** A player reads
   the record to show Dolby Vision, and FFmpeg writes it into an MP4 only when told to. A track edit,
   an added audio track, embedded or changed subtitles, a split, and Convert to MP4 all wrote the

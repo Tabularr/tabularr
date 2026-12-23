@@ -371,6 +371,7 @@ A check is kept when you rename or move the subtitle or its video, because the f
 | {task:4b48ea81}, {task:e4fe9391}, {task:b3fc5052}, or {task:dca621c0} changes the subtitle, also when you sync it with *Basic Sync* or *Sync to Audio* in *Edit Subtitles* | Is kept |
 | {task:5819ec84}, {task:0dd0c39e}, or {task:0add3a7e} changes the video's timing | Moves to the new video, and to each part of a split |
 | {task:0dd0c39e} cuts a subtitle file beside the video for each part, or {task:5819ec84} joins the subtitle files of the parts | Moves to the new subtitle. A joined subtitle waits when the subtitle of any part waited |
+| You restore an earlier version of the subtitle file or its video, from *File History* or with {task:397a792f} | Goes back to the version you restored |
 | The video is replaced from outside Tabularr, such as an upgrade by Sonarr, a remux in another program, or a script task of your own | The subtitle waits again: "The video changed since you checked this subtitle." |
 | The subtitle file is replaced from outside Tabularr, such as a better one from Bazarr | The subtitle waits again: "The subtitle file was replaced since you checked it." |
 

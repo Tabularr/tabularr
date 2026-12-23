@@ -19,6 +19,7 @@ use App\MediaProcessing\Subtitles\Ocr\TesseractReader;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\Process\NoCommandDeadline;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TempPathProviderFactory;
 use Tests\Support\ToolPaths;
@@ -213,7 +214,7 @@ final class TesseractReaderTest extends TestCase
             new OutputRoom($freeSpace ?? static fn(): float => 1e12),
             $temps ?? self::createStub(OutputTempPathProvider::class),
             self::concurrency(1),
-            new ConcurrentCommands(),
+            new ConcurrentCommands(new NoCommandDeadline()),
         );
     }
 
@@ -256,7 +257,7 @@ final class TesseractReaderTest extends TestCase
             new OutputRoom(static fn(): float => 1e12),
             self::createStub(OutputTempPathProvider::class),
             self::concurrency($atOnce),
-            new ConcurrentCommands(),
+            new ConcurrentCommands(new NoCommandDeadline()),
         );
     }
 

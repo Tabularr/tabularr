@@ -312,5 +312,5 @@
   ],
   "bannedWords": ["library-panel"],
   "state": ["is", "has"],
-  "vendor": ["fa", "fas", "far", "shaka", "JASSUB", "htmx"]
+  "vendor": ["fa", "fas", "far", "shaka", "pip", "JASSUB", "htmx"]
 }

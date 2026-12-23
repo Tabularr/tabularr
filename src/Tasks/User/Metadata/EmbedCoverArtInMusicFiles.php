@@ -102,10 +102,10 @@ final class EmbedCoverArtInMusicFiles extends AbstractMusicTagTask
     #[SkipReason(when: 'Neither the album folder nor the source *Cover Source* names holds a cover for the album.')]
     private const string NO_COVER = 'No cover was found for the album';
 
-    #[SkipReason(when: 'A source that may hold the album\'s cover did not answer, so no other source stands in for it. The run can be started again once it answers.')]
+    #[SkipReason(when: 'A source that may hold the album\'s cover did not answer, so no other source stands in for it. The run can be started again once it answers.', blocked: true)]
     private const string SOURCE_SILENT = 'No cover was written, because {sources} did not answer';
 
-    #[SkipReason(when: 'The album\'s cover could not be read or scaled down, as the report says.')]
+    #[SkipReason(when: 'The album\'s cover could not be read or scaled down, as the report says.', blocked: true)]
     private const string COVER_UNREADABLE = 'The album\'s cover could not be used: {reason}';
 
     public const string SOURCE_FOLDER_FIRST = 'folder_first';

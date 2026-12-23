@@ -918,6 +918,9 @@ class CommandRunner
                 return [-1, self::excerptPastTheLimit($stdout, $stderr), false, false, ''];
             }
 
+            // The clock is read before the program is looked at, so a program that ended by itself in
+            // the moment its limit passed keeps how it ended.
+            $limitPassed = $timeoutSeconds !== null && ($this->monotonicClock->now() - $startedAt) >= $timeoutSeconds;
             $status = proc_get_status($process);
             if (!$status['running']) {
                 $capturedExitCode = (int) $status['exitcode'];
@@ -925,7 +928,7 @@ class CommandRunner
                 break;
             }
 
-            if ($timeoutSeconds !== null && ($this->monotonicClock->now() - $startedAt) >= $timeoutSeconds) {
+            if ($limitPassed) {
                 $timedOut = true;
                 $this->terminate($process);
                 break;
@@ -1081,6 +1084,9 @@ class CommandRunner
                 break;
             }
 
+            // The clock is read before the program is looked at, so a program that ended by itself in
+            // the moment its limit passed keeps how it ended.
+            $limitPassed = $timeoutSeconds !== null && ($this->monotonicClock->now() - $startedAt) >= $timeoutSeconds;
             $status = proc_get_status($process);
             if (!$status['running']) {
                 $capturedExitCode = (int) $status['exitcode'];
@@ -1088,7 +1094,7 @@ class CommandRunner
                 break;
             }
 
-            if ($timeoutSeconds !== null && ($this->monotonicClock->now() - $startedAt) >= $timeoutSeconds) {
+            if ($limitPassed) {
                 $timedOut = true;
                 $this->terminateTree($process);
                 break;

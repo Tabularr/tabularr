@@ -15,6 +15,7 @@ import {filterTrackFiles} from 'app/track-editor-filter';
 import {settleReachesTrackList} from 'app/track-editor-state';
 import {fileById} from 'app/track-editor-model';
 import {fileView, mountDialog, trackView} from './support/edit-tracks-dialog.js';
+import {moveVideoToWindow} from './support/player-window.js';
 
 const ref = (order, kind = 'text', uid = null) => ({source_stream_order: order, stream_kind: kind, uid});
 const issue = (identity = 'test:1:text:order:2:', fingerprint = 'first', extra = {}) => ({
@@ -216,6 +217,13 @@ describe('issue policy and presentation', () => {
         root.querySelector('[data-issue-preview]').click();
         expect(pause).toHaveBeenCalled();
         expect(root.querySelector('[data-issue-preview]').getAttribute('aria-expanded')).toBe('false');
+
+        // The video of a preview is paused with it while it plays in the Picture-in-Picture window too.
+        root.querySelector('[data-issue-preview]').click();
+        const {view} = moveVideoToWindow(root.querySelector('[data-issue-preview-content] video'));
+        root.querySelector('[data-issue-preview]').click();
+        expect(pause).toHaveBeenCalledTimes(2);
+        view.close();
     });
 
     it('shows affected builder tracks and supports ignoring and restoring its warnings', () => {

@@ -24582,10 +24582,6 @@
                     "when": "The *Sync Method* is *Against the Audio*, and Tabularr holds no video for the subtitle file to listen to, or could not read which video it belongs to."
                 },
                 {
-                    "reason": "The read of the audio was stopped",
-                    "when": "The *Sync Method* is *Against the Audio*, and the run was stopped, or a library scan started, while Tabularr read the audio of the video."
-                },
-                {
                     "reason": "Not named by the plan",
                     "when": "The run comes from *Edit Subtitles*, and its plan does not name the file."
                 },

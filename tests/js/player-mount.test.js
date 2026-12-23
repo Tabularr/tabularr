@@ -16,7 +16,7 @@ vi.mock("app/csrf", () => ({
 }));
 
 // The runtime is shaka, JASSUB and the bitmap shims, which the tests stand in for.
-vi.mock("app/player-runtime", () => ({ensurePlayerRuntime: vi.fn(() => Promise.resolve())}));
+vi.mock("app/player-runtime", async (original) => ({...await original(), ensurePlayerRuntime: vi.fn(() => Promise.resolve())}));
 
 import {csrfToken, postForm, postFormBeacon} from "app/csrf";
 import {
@@ -40,6 +40,7 @@ import {
     vttTimeSecs,
     watchStreamEnd,
 } from "app/player-mount";
+import {openPlayerWindow, sizeWatches} from "./support/player-window.js";
 
 describe('preview HLS session cleanup', () => {
     afterEach(() => vi.mocked(postFormBeacon).mockClear());
@@ -514,23 +515,8 @@ describe('mountShakaControls()', () => {
 
         const overlay = mountShakaControls(fakeShaka(), {}, host, video);
 
-        expect(Object.keys(overlay.config).sort()).toEqual(['addSeekBar', 'controlPanelElements', 'documentPictureInPicture', 'overflowMenuButtons']);
+        expect(Object.keys(overlay.config).sort()).toEqual(['addSeekBar', 'controlPanelElements', 'overflowMenuButtons']);
         expect(overlay.config.addSeekBar).toBe(true);
-    });
-
-    /**
-     * Shaka's Picture-in-Picture, which its `p` key and the browser's own media controls open,
-     * draws the player in a Document Picture-in-Picture window into which it copies the page's
-     * styles as two `<style>` elements with no nonce. That window keeps the page's policy, which
-     * refuses both, so Edge and Chrome logged two style-src-elem errors and drew the window's
-     * player unstyled. The video element's own Picture-in-Picture copies no style.
-     */
-    it("keeps shaka's Picture-in-Picture to the video element's own window", () => {
-        const {host, video} = mountHost();
-
-        const overlay = mountShakaControls(fakeShaka(), {}, host, video);
-
-        expect(overlay.config.documentPictureInPicture).toEqual({enabled: false});
     });
 });
 
@@ -738,7 +724,8 @@ function installFakeShaka() {
                 return Promise.resolve();
             }
 
-            unload() {
+            unload(...args) {
+                (this.unloads ??= []).push(args);
                 this.textTracks = [];
                 return Promise.resolve();
             }
@@ -1149,6 +1136,89 @@ describe("mountVideoPlayer()", () => {
         expect(top.hidden).toBe(true);
         expect(players[0].selected.at(-1)).toBeNull();
         mounted.destroy();
+    });
+
+    describe("in the Picture-in-Picture window", () => {
+        /** @type {*} */
+        let view;
+        /** @type {Array<(now: number) => void>} */
+        let frames;
+        /** @type {ReturnType<typeof mountVideoPlayer>} */
+        let mounted;
+
+        /** Opens the window for a player that shows these subtitles. */
+        const open = async (subtitles, options = {}) => {
+            vi.stubGlobal("ResizeObserver", class {
+                observe() {}
+
+                disconnect() {}
+            });
+            mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true, subtitles, ...options});
+            await mounted.ready;
+            mounted.video.dispatchEvent(new Event("loadeddata"));
+            ({view, frames} = openPlayerWindow(mounted.root, /** @type {HTMLElement} */ (mounted.root.querySelector(".preview-shaka-host"))));
+        };
+
+        afterEach(() => mounted.destroy());
+
+        it("draws the page's own text by the frames of the window, which go on while the page's tab is hidden", async () => {
+            const page = [];
+            vi.stubGlobal("requestAnimationFrame", (run) => page.push(run));
+            vi.stubGlobal("cancelAnimationFrame", () => undefined);
+            await open([{kind: "text", text: "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOne\n\n00:00:02.000 --> 00:00:03.000\nTwo"}]);
+            const at = {currentTime: 1.5, paused: false};
+            for (const name of ["currentTime", "paused"]) {
+                Object.defineProperty(mounted.video, name, {configurable: true, get: () => at[name]});
+            }
+            page.length = 0;
+            frames.splice(0).forEach((run) => run(0));
+            const overlay = view.document.querySelector(".preview-subtitle-overlay");
+            expect(overlay.textContent).toBe("One");
+
+            at.currentTime = 2.5;
+            frames.splice(0).forEach((run) => run(16));
+            expect(overlay.textContent).toBe("Two");
+            expect(page).toEqual([]);
+
+            // A frame the closed window still owes never comes, so the page takes over.
+            view.close();
+            at.currentTime = 1.5;
+            page.splice(0).forEach((run) => run(32));
+            expect(overlay.textContent).toBe("One");
+        });
+
+        it("fits the canvas of an ASS track and of an image-based one to each new size of the video", async () => {
+            const resize = vi.fn(() => Promise.resolve());
+            globalThis.JASSubModule = {default: class {
+                ready = Promise.resolve();
+
+                resize = resize;
+
+                destroy() {
+                    return Promise.resolve();
+                }
+            }};
+            await open([{kind: "ass", text: "[Script Info]"}]);
+            /** @type {*} */ (mounted.video)._bitmapSubRenderer = {destroy: vi.fn(), resize: vi.fn()};
+            const bitmap = /** @type {*} */ (mounted.video)._bitmapSubRenderer;
+
+            sizeWatches.at(-1)?.told();
+
+            expect(resize).toHaveBeenCalledTimes(1);
+            expect(bitmap.resize).toHaveBeenCalledTimes(1);
+        });
+
+        it("stays open while another sound track loads, and closes with the player", async () => {
+            await open([]);
+            const close = vi.spyOn(view, "close");
+
+            await mounted.setAudio(1);
+            expect(players[0].unloads).toEqual([[true, false, true]]);
+            expect(close).not.toHaveBeenCalled();
+
+            mounted.destroy();
+            expect(close).toHaveBeenCalledTimes(1);
+        });
     });
 
     it("takes the cues off at once when a subtitle of another kind is chosen before the player is there", () => {
