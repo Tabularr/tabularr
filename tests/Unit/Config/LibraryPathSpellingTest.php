@@ -381,6 +381,29 @@ final class LibraryPathSpellingTest extends TestCase
     }
 
     /**
+     * Such a disk finds the library's own folder in another case as well. Links of the other
+     * spelling stand for it here, and a folder of its own under the other spelling is another folder.
+     */
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testAFolderThatNamesTheLibrarysOwnFolderInAnotherCaseIsFoundOnTheDisk(): void
+    {
+        $dir = PathNormalizer::normalize($this->makeTempDir());
+        mkdir($dir . '/Library/Show Name', 0777, true);
+        symlink($dir . '/Library', $dir . '/library');
+        mkdir($dir . '/Other');
+        mkdir($dir . '/OTHER/Show', 0777, true);
+        $libraries = [new Library('a', 'A', '', [
+            new LibraryPath($dir . '/Library', 'series', 1, null, false),
+            new LibraryPath($dir . '/Other', 'series', 2, null, false),
+        ])];
+
+        self::assertSame($dir . '/Library/Show Name', LibraryPathSpelling::storedFolderInOtherCase($libraries, $dir . '/library/show name'));
+        self::assertSame($dir . '/Library', LibraryPathSpelling::storedFolderInOtherCase($libraries, $dir . '/library/'));
+        self::assertSame($dir . '/OTHER/Show', LibraryPathSpelling::storedFolderInOtherCase($libraries, $dir . '/OTHER/Show'));
+        self::assertSame($dir . '/LIBRARY/Show Name', LibraryPathSpelling::storedFolderInOtherCase($libraries, $dir . '/LIBRARY/Show Name'), 'No such folder is on the disk.');
+    }
+
+    /**
      * A folder that tells case apart can hold `Show` and `show` at once. A name the listing holds
      * exactly is that entry, and a name two entries match apart from case keeps its spelling,
      * because nothing says which of them it means.

@@ -34,10 +34,16 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: bash .github/ci/check-signoff.sh "$BASE" "$HEAD"
 
+  # The whole suite takes a runner of four processors longer than a pull request should wait, so
+  # these jobs each run a part of it, which `.github/ci/php-tests.php` chooses.
   php-tests:
-    name: PHP tests
+    name: PHP tests, part ${{ matrix.part }} of 4
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,7 +54,9 @@ jobs:
       - name: Install the JavaScript that some tests run
         run: bash .github/ci/run.sh php npm ci
       - name: PHPUnit
-        run: bash .github/ci/run.sh php vendor/bin/paratest --processes=4 --no-coverage
+        env:
+          PART: ${{ matrix.part }}
+        run: bash .github/ci/run.sh php php .github/ci/php-tests.php "$PART" 4
 
   php-analysis:
     name: PHP analysis and style

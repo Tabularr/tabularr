@@ -8,7 +8,7 @@
  * on the way in.
  */
 
-import {MAX_INSERT_LENGTH, codePointOffset} from "app/rename-edits";
+import {MAX_INSERT_LENGTH, codePointOffset, holdsASeparator} from "app/rename-edits";
 
 /** A pause between two edits longer than this ends a merge, in milliseconds. */
 const MERGE_PAUSE_MS = 1000;
@@ -40,9 +40,6 @@ const DELETE_TYPES = new Set([
 
 /** A character that belongs to a word for Ctrl+Backspace and Ctrl+Delete. */
 const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
-
-/** A character a filename cannot hold, as the List mode and the server refuse. */
-const PATH_CHARACTER = /[/\\\u0000]/;
 
 /**
  * The start of the word before a caret, past any separators directly before it.
@@ -128,7 +125,7 @@ function recordSplice(value, selectionStart, selectionEnd, inputType, text, anch
     let insert = "";
     if (INSERT_TYPES.has(inputType)) {
         insert = text.replace(/[\r\n]/g, "");
-        if (PATH_CHARACTER.test(insert) || Array.from(insert).length > MAX_INSERT_LENGTH) {
+        if (holdsASeparator(insert) || Array.from(insert).length > MAX_INSERT_LENGTH) {
             return null;
         }
     } else if (DELETE_TYPES.has(inputType)) {

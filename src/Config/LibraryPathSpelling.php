@@ -7,6 +7,7 @@ namespace App\Config;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
 use App\Core\Files\FolderListing;
+use App\Core\Files\SameFileOnDisk;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
@@ -278,6 +279,9 @@ final class LibraryPathSpelling
      * and with no second look at the disk. A component no single entry answers to keeps $folder
      * as named, and a walk finds nothing there either.
      *
+     * The library's own folder is compared as the host compares names, so on Linux a caller finds
+     * the library of a folder that names it in another case with {@see storedFolderInOtherCase()}.
+     *
      * @param array<string, list<string>|false> $listings each directory's entries, which a caller
      *        spelling several folders passes to every call so a shared parent is listed once
      */
@@ -307,6 +311,43 @@ final class LibraryPathSpelling
         }
 
         return $spelled;
+    }
+
+    /**
+     * {@see storedFolder()} of a folder that no library owns as it is spelled, or $folder as named.
+     *
+     * On a Linux disk that matches names in any case, a folder can name the library's own folder in
+     * another case. A library whose folder matches apart from letter case holds it when the disk
+     * says that both spellings name one folder.
+     *
+     * @param list<Library> $libraries
+     * @param array<string, list<string>|false> $listings as {@see storedFolder()} takes them
+     */
+    public static function storedFolderInOtherCase(array $libraries, string $folder, array &$listings = []): string
+    {
+        if (HostPlatform::current()->hasCaseInsensitiveNames()) {
+            return $folder;
+        }
+
+        $named = PathNormalizer::normalize($folder);
+        $found = null;
+        $start = '';
+        foreach ($libraries as $library) {
+            foreach ($library->paths as $candidate) {
+                $root = PathNormalizer::normalize($candidate->path);
+                $prefix = SameFileOnDisk::prefixAsDeepAs($root, $named);
+                if ($prefix !== null
+                    && strlen($root) > strlen($start)
+                    && PathNormalizer::onDiskKey($prefix, HostPlatform::Windows) === PathNormalizer::onDiskKey($root, HostPlatform::Windows)
+                    && !SameFileOnDisk::namesAnotherFile($prefix, $root)
+                    && is_dir($prefix)) {
+                    $found = $candidate;
+                    $start = $prefix;
+                }
+            }
+        }
+
+        return $found === null ? $folder : self::storedFolder($found, PathNormalizer::normalize($found->path) . substr($named, strlen($start)), null, $listings);
     }
 
     /**

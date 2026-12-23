@@ -418,7 +418,8 @@ final class MediaTableBehaviorTest extends TestCase
     /** @return array<string, array{string}> */
     public static function separators(): array
     {
-        return ['slash' => ['/'], 'backslash' => ['\\']];
+        // On Linux and macOS a backslash is part of a name, so it separates none there.
+        return ['slash' => ['/'], ...(DIRECTORY_SEPARATOR === '\\' ? ['backslash' => ['\\']] : [])];
     }
 
     /** The summary counts overlapping files and folders once within the remembered library. */
@@ -1181,7 +1182,7 @@ final class MediaTableBehaviorTest extends TestCase
     public function testPathScanSuggestionsRespectLibraryBoundaries(): void
     {
         $controller = $this->service(MediaTableController::class);
-        $inside = $controller->searchSuggestions(new Request('GET', '/media/search', ['q' => str_replace('/', '\\', $this->library . '/Nested'), 'types' => '']));
+        $inside = $controller->searchSuggestions(new Request('GET', '/media/search', ['q' => str_replace('/', DIRECTORY_SEPARATOR, $this->library . '/Nested'), 'types' => '']));
         $outside = $controller->searchSuggestions(new Request('GET', '/media/search', ['q' => $this->root . '/temp', 'types' => '']));
         self::assertSame([200, true, true, 200, false], [
             $inside->getStatusCode(), str_contains($inside->getBody(), 'data-action="scan-this-path"'),

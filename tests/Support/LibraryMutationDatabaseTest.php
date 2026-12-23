@@ -13,11 +13,23 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Library\Files\MediaWriteTransaction;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\TemporaryDirectory;
 
-/** Builds library mutation fixtures against the current schema in memory. */
+/**
+ * Builds library mutation fixtures against the current schema in a database of the test's own.
+ *
+ * Making the schema takes most of a test's time, about half a second, so the first test of a process
+ * makes it and each test after it gets a copy of the finished file. The copy keeps its journal in
+ * memory and never waits for the disk, as a database in memory does.
+ */
 abstract class LibraryMutationDatabaseTest extends TestCase
 {
     use AssertsResults;
+
+    /** The database file of the current schema with no rows of a test, or '' before the first test made it. */
+    private static string $schema = '';
+
+    private const string IN_MEMORY = ':memory:';
 
     protected SqliteConnection $db;
     protected MainDatabase $main;
@@ -27,14 +39,31 @@ abstract class LibraryMutationDatabaseTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = $this->openDatabase($this->databasePath());
+        $path = $this->databasePath();
+        $copies = $path === self::IN_MEMORY && self::$schema !== '';
+        if ($copies) {
+            $path = TemporaryDirectory::create('library-mutation') . '/tabularr.db';
+            file_put_contents($path, self::$schema);
+        }
+        $this->db = $this->openDatabase($path);
         $this->logger = self::createStub(LoggerInterface::class);
         (new SqliteConnectionFactory())->configure($this->db, $this->logger);
+        if ($copies) {
+            $this->db->exec('PRAGMA journal_mode = MEMORY');
+            $this->db->exec('PRAGMA synchronous = OFF');
+        }
         $this->main = self::createStub(MainDatabase::class);
         $this->main->method('getDb')->willReturn($this->db);
         $this->main->method('getDatabasePath')->willReturn($this->databasePath());
         $this->factory = new SqliteRunnerFactory();
-        (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $this->logger)))->create();
+        if (!$copies) {
+            (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $this->logger)))->create();
+        }
+        if (self::$schema === '') {
+            $copy = TemporaryDirectory::create('library-mutation-schema') . '/tabularr.db';
+            self::assertTrue($this->db->exec("VACUUM INTO '" . $copy . "'"), $this->db->lastErrorMsg());
+            self::$schema = (string) file_get_contents($copy);
+        }
         OwedWorkViews::create($this->db);
         $this->transaction = new MediaWriteTransaction($this->main, $this->logger, $this->factory);
     }
@@ -45,12 +74,12 @@ abstract class LibraryMutationDatabaseTest extends TestCase
     }
 
     /**
-     * The database the test opens, which is in memory unless a test names a file, as a test does
-     * whose second connection stands for another process.
+     * The database the test opens, which is one of its own unless a test names a file, as a test
+     * does whose second connection stands for another process.
      */
     protected function databasePath(): string
     {
-        return ':memory:';
+        return self::IN_MEMORY;
     }
 
     /** The connection to that database. A test that reads the statements the code prepares opens one that records them. */

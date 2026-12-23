@@ -17,7 +17,7 @@ import {beforeAll, describe, expect, it} from "vitest";
  */
 
 /** @param {string} name @returns {Uint8Array} */
-const piece = (name) => new Uint8Array(readFileSync(resolve(__dirname, "../fixtures/Hls", name)));
+const piece = (name) => new Uint8Array(readFileSync(resolve(__dirname, "../Fixtures/Hls", name)));
 
 /** The samples of an MP4 part: whether each is a place to start at, and the kinds of its units. */
 function samplesOf(part, kindOf) {

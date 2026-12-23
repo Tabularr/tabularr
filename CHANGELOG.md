@@ -27,6 +27,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Tabularr on Linux finds a file that Plex names with backslashes.** Tabularr's
+  metadata provider answered that it knows no such movie or series when Plex named the file with the
+  backslashes of Windows. This is for a Plex that runs on Windows while Tabularr runs on Linux or in
+  Docker. Refresh Metadata in Plex brings the text and artwork of titles added in the meantime.
+- **Connections — A backslash typed in URL Base counts as a slash on every system.** On Linux, in
+  Docker, and on a Mac, a URL Base typed as \sonarr was saved in a form that no app answers. It is
+  now read as /sonarr, and a connection saved that way before works after the update without a
+  change.
+- **UI — The Rename dialog takes a backslash in a file name on Linux and a Mac.** There a backslash
+  is an ordinary character, so a file such as AC\DC.mkv can keep it. The dialog refused such a name
+  in List mode, and typed no backslash in a name you edit. On Windows, a backslash still separates
+  folders and is refused.
+- **Tasks — A folder named in other capitals is found on a Linux disk that ignores them, the
+  library's own folder included.** On an SMB share or an NTFS disk, a task started for
+  /mnt/nas/media/tv while the library is /mnt/nas/Media/TV took every file for one that the library
+  does not know. It now works on the library's files.
+- **Tasks — Tasks that ask Sonarr or Radarr about a file find it when the app runs on Windows and
+  Tabularr on Linux.** Set Audio Languages in Media Manager and the tasks that read a file's release
+  group found no record of a file in a season folder. They find each file again.
 - **Library — Every track of an album in one file is credited with its artists after a library scan.** An
   album ripped to one file with a cue sheet holds all of its tracks, and a library scan gave the
   performer, the composer, and the other credits in the file's tags to its first track alone. The next

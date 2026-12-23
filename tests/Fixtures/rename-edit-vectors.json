@@ -42,6 +42,9 @@
     {"label": "lowercase of the extension with the whole name editable", "name": "movie.MKV", "preserve": false, "edits": {"items": [{"anchor": "end", "offset": 0, "remove": 3, "insert": "", "case": "lower"}], "include_extension": true}, "expected": "movie.mkv", "skipped": [], "empty": false},
     {"label": "uppercase leaves subtitle tags alone", "name": "Show.en.srt", "preserve": true, "edits": {"items": [{"anchor": "end", "offset": 0, "remove": 4, "insert": "", "case": "upper"}], "include_extension": false}, "expected": "SHOW.en.srt", "skipped": [], "empty": false}
   ],
+  "invalid_on_windows": [
+    {"label": "an insert holding a backslash", "edits": {"items": [{"anchor": "end", "offset": 0, "remove": 0, "insert": "a\\b"}]}, "error": "Edit 1 must contain a filename without a path."}
+  ],
   "invalid": [
     {"label": "an unknown anchor", "edits": {"items": [{"anchor": "middle", "offset": 0, "remove": 0, "insert": ""}]}, "error": "Edit 1 must count from the start or the end of the name."},
     {"label": "a negative offset", "edits": {"items": [{"anchor": "start", "offset": 0, "remove": 1, "insert": ""}, {"anchor": "start", "offset": -1, "remove": 0, "insert": ""}]}, "error": "Edit 2 must have a position and a length of 0 or more."},
@@ -50,7 +53,6 @@
     {"label": "an insert that is not text", "edits": {"items": [{"anchor": "end", "offset": 0, "remove": 0, "insert": 5}]}, "error": "Edit 1 must insert text."},
     {"label": "an insert past the bound", "edits": {"items": [{"anchor": "end", "offset": 0, "remove": 0, "insert": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}, "error": "Edit 1 inserts more than 255 characters."},
     {"label": "an insert holding a slash", "edits": {"items": [{"anchor": "end", "offset": 0, "remove": 0, "insert": "a/b"}]}, "error": "Edit 1 must contain a filename without a path."},
-    {"label": "an insert holding a backslash", "edits": {"items": [{"anchor": "end", "offset": 0, "remove": 0, "insert": "a\\b"}]}, "error": "Edit 1 must contain a filename without a path."},
     {"label": "an insert holding NUL", "edits": {"items": [{"anchor": "end", "offset": 0, "remove": 0, "insert": "a\u0000b"}]}, "error": "Edit 1 must contain a filename without a path."},
     {"label": "items that are not a list", "edits": {"items": {"a": 1}}, "error": "The edits must be a list."},
     {"label": "items keyed by position", "edits": {"items": {"0": {"anchor": "start", "offset": 0, "remove": 0, "insert": "x"}}}, "error": "The edits must be a list."},

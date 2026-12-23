@@ -20,6 +20,9 @@ final class MediaFileScopeRepositoryBehaviorTest extends TestCase
     use AssertsResults;
     use MediaServerSatelliteDatabase;
 
+    /** On Windows a backslash separates names. On Linux and macOS it is part of a name, so such a path is another one. */
+    private const bool BACKSLASH_SEPARATES = DIRECTORY_SEPARATOR === '\\';
+
     private MainDatabase $scopeDatabase;
 
     protected function setUp(): void
@@ -80,14 +83,14 @@ final class MediaFileScopeRepositoryBehaviorTest extends TestCase
     public function testDirectoryCountsAndPrefixMapsKeepCaseAndPathBoundaries(): void
     {
         $scope = $this->scope();
-        self::assertSame(1, self::assertSucceeded($scope->countLiveFilesByPathPrefix('\\Media\\Show\\')));
+        self::assertSame(self::BACKSLASH_SEPARATES ? 1 : 0, self::assertSucceeded($scope->countLiveFilesByPathPrefix('\\Media\\Show\\')));
         $map = self::assertSucceeded($scope->findLiveFilesByPathPrefix('/Media/Show'));
         self::assertSame(['/Media/Show/Season/one.mkv'], array_keys($map));
         self::assertSame([1, '/Media/Show'], [$map['/Media/Show/Season/one.mkv']['media_file_id'], $map['/Media/Show/Season/one.mkv']['title_path']]);
-        self::assertSame(2, self::assertSucceeded($scope->countLiveFilesUnderPaths(['/Media/Show', '\\media\\Show', ' '])));
+        self::assertSame(self::BACKSLASH_SEPARATES ? 2 : 1, self::assertSucceeded($scope->countLiveFilesUnderPaths(['/Media/Show', '\\media\\Show', ' '])));
         self::assertSame(false, self::assertSucceeded($scope->hasLiveFilesUnderPath('/Media/show')));
         self::assertSame(false, self::assertSucceeded($scope->hasLiveFilesUnderPath(' ')));
-        self::assertSame(true, self::assertSucceeded($scope->hasLiveFilesUnderPath('\\Media\\Show')));
+        self::assertSame(self::BACKSLASH_SEPARATES, self::assertSucceeded($scope->hasLiveFilesUnderPath('\\Media\\Show')));
         self::assertSame(0, self::assertSucceeded($scope->countLiveFilesUnderPaths(['/'])));
         self::assertSame(false, self::assertSucceeded($scope->hasLiveFilesUnderPath('/')));
     }
@@ -108,14 +111,14 @@ final class MediaFileScopeRepositoryBehaviorTest extends TestCase
     }
 
     /**
-     * A row stored at exactly the path is a file, in the stored case and separators, and a row a
+     * A row stored at exactly the path is a file, in the stored case and the system's separators, and a row a
      * move or a deletion closed still is, because a loose film a task renamed leaves only that row.
      */
     public function testAStoredFileIsAnExactStoredPath(): void
     {
         $scope = $this->scope();
         self::assertSame(true, self::assertSucceeded($scope->isStoredFile('/Media/Show/Season/one.mkv')));
-        self::assertSame(true, self::assertSucceeded($scope->isStoredFile('\Media\Show\Season\one.mkv')));
+        self::assertSame(self::BACKSLASH_SEPARATES, self::assertSucceeded($scope->isStoredFile('\Media\Show\Season\one.mkv')));
         self::assertSame(false, self::assertSucceeded($scope->isStoredFile('/Media/Show/Season/ONE.mkv')));
         self::assertSame(false, self::assertSucceeded($scope->isStoredFile('/Media/Show')));
         self::assertSame(true, self::assertSucceeded($scope->isStoredFile('/Media/Show/Gone/deleted.mkv')));
@@ -132,7 +135,7 @@ final class MediaFileScopeRepositoryBehaviorTest extends TestCase
 
         $sample = self::assertSucceeded($scope->spreadLiveFilePathsUnderPath('/Share', 4));
         self::assertSame(['/Share/Title 10/file.mkv', '/Share/Title 15/file.mkv', '/Share/Title 20/file.mkv', '/Share/Title 25/file.mkv'], $sample);
-        self::assertSame(['/Media/Show/Season/one.mkv'], self::assertSucceeded($scope->spreadLiveFilePathsUnderPath('\Media\Show', 16)));
+        self::assertSame(self::BACKSLASH_SEPARATES ? ['/Media/Show/Season/one.mkv'] : [], self::assertSucceeded($scope->spreadLiveFilePathsUnderPath('\Media\Show', 16)));
         self::assertSame([], self::assertSucceeded($scope->spreadLiveFilePathsUnderPath('/Media/Show/Gone', 16)));
         self::assertSame([], self::assertSucceeded($scope->spreadLiveFilePathsUnderPath(' ', 16)));
         self::assertSame([], self::assertSucceeded($scope->spreadLiveFilePathsUnderPath('/Share', 0)));
@@ -142,6 +145,7 @@ final class MediaFileScopeRepositoryBehaviorTest extends TestCase
     {
         self::assertSame([
             '/Media' => ['count' => 3, 'minPath' => '/Media/Other/two.mkv', 'maxPath' => '/Media/Showcase/sibling.mkv', 'sample' => ['/Media/Other/two.mkv']],
+            ...(self::BACKSLASH_SEPARATES ? [] : ['\\Media\\Show\\' => ['count' => 0, 'minPath' => '', 'maxPath' => '', 'sample' => []]]),
             '/Media/Show' => ['count' => 1, 'minPath' => '/Media/Show/Season/one.mkv', 'maxPath' => '/Media/Show/Season/one.mkv', 'sample' => ['/Media/Show/Season/one.mkv']],
             '/Media/show' => ['count' => 0, 'minPath' => '', 'maxPath' => '', 'sample' => []],
         ], self::assertSucceeded($this->scope()->summarizeLiveFilesByFolderPaths(['/Media', '\\Media\\Show\\', '/Media/Show', '/Media/show'], 0)));

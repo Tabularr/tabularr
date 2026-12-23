@@ -34,6 +34,7 @@ trait CreatesMigratedJobDatabase
         $this->previousDataDir = getenv(AppDataRoot::ENV_VAR);
         putenv(AppDataRoot::ENV_VAR . '=' . $this->directory);
         AppDataRoot::resetForTests();
+        MigratedDatabaseFiles::putInto($this->directory, 'app');
         $configPath = $this->directory . '/config.json';
         file_put_contents($configPath, '{"schema_version":4,"global_config":{"library_cache_size_mb":0},"libraries":[],"connections":{}}' . "\n");
         $this->logger = new SpyLogger();
@@ -54,6 +55,7 @@ trait CreatesMigratedJobDatabase
             MigrationStates::temporaryLock(),
         ))->migrate();
         $this->db = $this->library->getDb();
+        MigratedDatabaseFiles::keep($this->directory, $this->db, 'app');
         $this->db->enableExceptions(true);
         $this->db->exec("INSERT INTO jobs (id, task_key, status) VALUES (1, 'scan', 'running'), (2, 'other', 'queued')");
     }

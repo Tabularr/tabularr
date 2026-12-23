@@ -21,6 +21,12 @@ final class MacAppUpdateScriptTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
+    /**
+     * The window's process, as the stand-in for lsof answers it. The script really sends it SIGTERM, so
+     * the number is one that no system gives a process, and not one that another program can have.
+     */
+    private const string WINDOW_PROCESS = '99999999';
+
     private const string SCRIPT = 'deploy/macos/update-app.sh';
 
     private string $bash;
@@ -90,11 +96,11 @@ final class MacAppUpdateScriptTest extends TestCase
      */
     public static function whatWasOnTheScreen(): iterable
     {
-        yield 'a window' => ['4711', '4711 window', 'open %s --args --after-update=window'];
-        yield 'the menu bar icon alone' => ['4711', '4711 menu-bar', 'open -g %s --args --after-update=menu-bar'];
-        yield 'nothing, because the app was quit' => ['', '4711 window', 'started %s --after-update=nothing'];
-        yield 'an app that wrote no note' => ['4711', '', 'open %s --args --after-update=window'];
-        yield 'a note of a process that ended' => ['4711', '812 menu-bar', 'open %s --args --after-update=window'];
+        yield 'a window' => [self::WINDOW_PROCESS, self::WINDOW_PROCESS . ' window', 'open %s --args --after-update=window'];
+        yield 'the menu bar icon alone' => [self::WINDOW_PROCESS, self::WINDOW_PROCESS . ' menu-bar', 'open -g %s --args --after-update=menu-bar'];
+        yield 'nothing, because the app was quit' => ['', self::WINDOW_PROCESS . ' window', 'started %s --after-update=nothing'];
+        yield 'an app that wrote no note' => [self::WINDOW_PROCESS, '', 'open %s --args --after-update=window'];
+        yield 'a note of a process that ended' => [self::WINDOW_PROCESS, '812 menu-bar', 'open %s --args --after-update=window'];
     }
 
     #[DataProvider('whatWasOnTheScreen')]
@@ -113,9 +119,9 @@ final class MacAppUpdateScriptTest extends TestCase
     /** An app that stays because the swap failed comes back the same way, and not at all when it was quit. */
     public function testTheOldAppComesBackTheSameWayWhenTheSwapFails(): void
     {
-        foreach (['4711 menu-bar' => ['open -g %s --args --after-update=menu-bar'], '' => []] as $note => $starts) {
+        foreach ([self::WINDOW_PROCESS . ' menu-bar' => ['open -g %s --args --after-update=menu-bar'], '' => []] as $note => $starts) {
             $this->answers['SWAPS'] = '0';
-            $this->answers['WINDOW_PID'] = $note === '' ? '' : '4711';
+            $this->answers['WINDOW_PID'] = $note === '' ? '' : self::WINDOW_PROCESS;
             file_put_contents($this->root . '/Tabularr.dmg', 'image');
             $this->standIns();
             $this->noteOnTheScreen($note);

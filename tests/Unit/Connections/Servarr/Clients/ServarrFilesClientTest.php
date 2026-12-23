@@ -45,6 +45,26 @@ final class ServarrFilesClientTest extends TestCase
         self::assertSame(0, $failures->count());
     }
 
+    /**
+     * Sonarr on Windows separates the folders of a file's own path with backslashes, which a
+     * Tabularr on Linux read as one file name, so it matched none of the files in season folders.
+     * On Linux a backslash is part of a name, so there the path stays as Sonarr gave it.
+     */
+    public function testThePathBelowTheTitleFolderComesWithForwardSlashesFromWindows(): void
+    {
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+        $client = new ServarrFilesClient(self::createStub(LoggerInterface::class), self::createStub(HttpClient::class), new ServarrFetchFailureTracker());
+        $relative = static fn(string $remote, string $path): string => $client->hydrateFiles(
+            new ServarrContext($meta, '/media/Series/AC DC', 'http://sonarr', 'key', pathMappings: [['remote' => $remote, 'local' => '/media/Series']]),
+            [['id' => 1, 'seriesId' => 3, 'relativePath' => $path]],
+        )[0]->relativePath;
+
+        self::assertSame('Season 01/AC DC - S01E01.mkv', $relative('D:\\TV', 'Season 01\\AC DC - S01E01.mkv'));
+        self::assertSame('Season 01/AC DC - S01E01.mkv', $relative('\\\\nas\\TV', 'Season 01\\AC DC - S01E01.mkv'));
+        self::assertSame('Season 01/AC\\DC - S01E01.mkv', $relative('/tv', 'Season 01/AC\\DC - S01E01.mkv'));
+    }
+
     public function testGetFilesHydratesSonarrPayloadIntoModelsAndCachesResults(): void
     {
         $payload = [[

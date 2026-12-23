@@ -926,7 +926,7 @@ final class UpdateInstallerTest extends TestCase
         putenv(InstallShape::ENV . '=service');
         putenv('USERNAME=xferf25');
 
-        $installer = $this->installer(false);
+        $installer = $this->installer(false, HostPlatform::Windows);
         $result = $installer->launch($path);
 
         self::assertTrue($result->isFailure());
@@ -952,7 +952,7 @@ final class UpdateInstallerTest extends TestCase
 
         self::assertSame(
             'This installation runs as a Windows service under a service account of Windows, which is not an administrator',
-            $this->installer(false)->handOffReason(),
+            $this->installer(false, HostPlatform::Windows)->handOffReason(),
         );
     }
 

@@ -343,7 +343,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         self::assertSame(
             ['id' => 1, 'servarr_title_id' => 202, 'servarr_artist_id' => 303,
                 'foreign_album_id' => 'release-group', 'connection_id' => 2],
-            $this->repository->findTitleByPath('\\library\\Changed\\', 2)->getValue(),
+            $this->repository->findTitleByPath(str_replace('/', DIRECTORY_SEPARATOR, '/library/Changed/'), 2)->getValue(),
         );
         self::assertSame(
             ['id' => 1, 'servarr_title_id' => 0, 'servarr_artist_id' => null,

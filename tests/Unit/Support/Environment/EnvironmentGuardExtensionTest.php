@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Support\Environment;
 
 use App\Config\Cli\RunEnvironment;
+use App\Core\Utils\ProcessUtils;
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 /**
  * A variable a test leaves in the environment is gone before the next test, because a hundred
@@ -43,5 +45,20 @@ final class EnvironmentGuardExtensionTest extends TestCase
         self::assertFalse(getenv('TASK_HANDLE'));
         self::assertFalse(getenv(RunEnvironment::WRITES_LOG_FILE));
         self::assertSame('class', getenv(self::KEPT), 'What the class set for its tests stays.');
+    }
+
+    /** As a test leaves it that asks where bash is under a PATH that holds none. */
+    public function testATestLeavesTheAnswerThatThereIsNoBash(): void
+    {
+        $kept = new ReflectionProperty(ProcessUtils::class, 'bashPath');
+        $kept->setValue(null, '');
+
+        self::assertSame('', $kept->getValue());
+    }
+
+    #[Depends('testATestLeavesTheAnswerThatThereIsNoBash')]
+    public function testTheNextTestAsksForBashAgain(): void
+    {
+        self::assertNull((new ReflectionProperty(ProcessUtils::class, 'bashPath'))->getValue());
     }
 }

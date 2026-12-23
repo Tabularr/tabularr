@@ -311,13 +311,13 @@ final class TdarrProcessorTest extends TestCase
     public function testMatchesStagedFileByNormalizedPathCaseAndSlashInsensitive(): void
     {
         $client = $this->clientReturning(
-            [['originalLibraryFile' => ['file' => '/media/Movies/Film.mkv']]],
+            [['originalLibraryFile' => ['file' => 'D:/media/Movies/Film.mkv']]],
             [],
         );
         $sut = new TdarrProcessor(new \App\Core\Utils\SystemMonotonicClock(), $this->config(), $this->registry('http://tdarr:8265'), self::createStub(LoggerInterface::class), $client);
 
         // Backslashes + different case must still match the normalized cached path.
-        self::assertTrue($sut->isFileBeingProcessed('\\MEDIA\\movies\\FILM.mkv'));
+        self::assertTrue($sut->isFileBeingProcessed('D:\\MEDIA\\movies\\FILM.mkv'));
     }
 
     public function testMatchesQueuedFileByExactPath(): void

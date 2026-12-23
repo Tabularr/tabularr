@@ -67,9 +67,9 @@ final class PathScopeConditionTest extends TestCase
 
     public function testTrailingSlashesAndBackslashesNormalizeToTheSameRange(): void
     {
-        $plain = self::onlyChunk(['/media/Movies'], []);
-        $slash = self::onlyChunk(['/media/Movies/'], []);
-        $win = self::onlyChunk(['\\media\\Movies'], []);
+        $plain = self::onlyChunk(['D:/media/Movies'], []);
+        $slash = self::onlyChunk(['D:/media/Movies/'], []);
+        $win = self::onlyChunk(['D:\\media\\Movies'], []);
 
         $this->assertSame($plain->bindings, $slash->bindings);
         $this->assertSame($plain->bindings, $win->bindings);

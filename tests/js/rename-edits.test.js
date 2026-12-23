@@ -35,6 +35,14 @@ describe('shared vectors', () => {
     it.each(vectors.invalid)('refuses $label', ({edits, error}) => {
         expect(parseEditList(edits)).toEqual({list: null, error});
     });
+
+    it.each(vectors.invalid_on_windows)('refuses $label only where the server runs on Windows', ({edits, error}) => {
+        document.body.dataset.serverWindows = '1';
+        expect(parseEditList(edits)).toEqual({list: null, error});
+        document.body.dataset.serverWindows = '0';
+        expect(parseEditList(edits).error).toBe('');
+        delete document.body.dataset.serverWindows;
+    });
 });
 
 describe('parseEditList', () => {

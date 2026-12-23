@@ -24,6 +24,7 @@ use App\MediaServer\Repositories\MediaServerTagRepository;
 use App\MediaServer\Repositories\MediaServerTargetRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MediaServer\Repositories\MediaServerVolumeRepository;
+use Tests\Support\Tasks\MigratedDatabaseFiles;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -42,12 +43,14 @@ trait MediaServerSatelliteDatabase
     private function setUpSatelliteDatabase(): void
     {
         $this->satelliteDbDir = $this->createTemporaryDirectory('msrepo');
+        MigratedDatabaseFiles::putInto($this->satelliteDbDir, 'main alone');
         $taskDb = self::createStub(RuntimeDatabase::class);
         $taskDb->method('ensureAttached')->willReturn(Result::success('attached.', LogLevel::Debug)->withCategory('RuntimeDatabase'));
         $cacheDb = self::createStub(CacheSchema::class);
         $cacheDb->method('ensure')->willReturn(Result::success('ensured.', LogLevel::Debug)->withCategory('CacheSchema'));
 
         (new SchemaMigrator(new \App\Core\Utils\SystemMonotonicClock(), $this->mainDatabase(), self::createStub(LoggerInterface::class), $taskDb, $cacheDb, MigrationStates::temporary(), MigrationStates::temporaryLock()))->migrate();
+        MigratedDatabaseFiles::keep($this->satelliteDbDir, $this->db(), 'main alone');
     }
 
     /**

@@ -40,6 +40,26 @@ final class OutboundRequestsOff
         putenv(StandInServices::ENV_VAR . '=' . ($listed === '' ? '' : $listed . ',') . '127.0.0.1:' . $port);
     }
 
+    /**
+     * Takes the switch out while a request runs that never leaves the process, and puts it back.
+     *
+     * @template T
+     * @param \Closure(): T $request
+     * @return T
+     */
+    public static function liftedFor(\Closure $request): mixed
+    {
+        $was = getenv(ProcessSwitch::OutboundRequests->value);
+        putenv(ProcessSwitch::OutboundRequests->value);
+        try {
+            return $request();
+        } finally {
+            if ($was !== false) {
+                putenv(ProcessSwitch::OutboundRequests->value . '=' . $was);
+            }
+        }
+    }
+
     /** Takes the switch out for this test, whose requests go only to listeners it opened itself. */
     public static function liftForThisTest(): void
     {
