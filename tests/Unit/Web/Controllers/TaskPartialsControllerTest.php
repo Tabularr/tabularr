@@ -174,6 +174,7 @@ final class TaskPartialsControllerTest extends TestCase
             new \App\Web\Services\ExportedViewFiles($this->taskJobRepository, $this->taskRegistry, $this->resultHandler),
             $this->taskResults,
             $this->targetNotices,
+            new \App\Core\Background\WorkPause(),
             recordNames: $recordNames,
         );
         $this->controller = ($this->buildController)();

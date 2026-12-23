@@ -210,6 +210,13 @@ report_moves_behind_the_other_triggers() {
     other_triggers_are_pending && dpkg-trigger --no-await "$LAST_TRIGGER" 2>/dev/null
 }
 
+# preinst said that the program is being replaced, and the server starts no run until this is taken
+# back, which happens however this script ends, after the restart below when there is one. A server
+# that starts meanwhile knows that the file is not about it. See deploy/debian/preinst.
+case "$1" in
+configure | abort-upgrade) trap 'rm -f /run/tabularr-replacing' EXIT ;;
+esac
+
 # The newer package's prerm leaves a copy of the script that puts config.json back in
 # /run/tabularr-put-back for its postrm, which removes it. An unpack that fails skips that
 # postrm, and dpkg then calls this script with abort-upgrade, so the copy goes here too.

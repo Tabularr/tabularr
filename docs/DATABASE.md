@@ -2,6 +2,7 @@
 covers:
   - src/Core/Database
   - bin/migrate.php
+  - src/Core/Database/DatabaseCompaction.php
   - src/Scheduling/DatabaseOptimizeExpediter.php
   - setting:library_cache_size_mb
 ---
@@ -867,13 +868,40 @@ one attempt per start makes it. DATABASE_RESTORE.md covers the swap.
 |---|---|---|
 | Row pruning | Daily, [Prune History and Logs](../site/content/manual/system-tasks/prune-history-and-logs.md) | Bounded deletes by age, with the history rules in TASK_ENGINE.md |
 | `ANALYZE`, one table at a time | Daily, after an optimize, after an upgrade for a table with no statistics or an index without them, and during a scan for a table it outgrew or whose statistics describe a filled column as empty | The planner's statistics never refresh by themselves |
-| `VACUUM` | Every Monday at 00:30, and from Settings → Database | It holds an exclusive lock on the whole file, so it never follows a scan, a purge, or a library change |
+| `VACUUM` | Every Monday at 00:30 for a database whose file is a tenth free or more, and for both from Settings → Database | It lets nothing else write to the file, so it never follows a scan, a purge, or a library change |
 
 A migration that rebuilds a table leaves the old pages on the freelist, and only a `VACUUM`
 returns them to the disk. `DatabaseOptimizeExpediter` moves the weekly schedule forward to
 the first night after such an upgrade at its time of day, 00:30 as seeded, rather than its
 next Monday. It never runs the task itself, never enables a disabled schedule and never moves
-one later.
+one later. The run it brings forward follows the schedule's rule for a tenth too, and its result
+says which database stayed as it is.
+
+The schedule's run counts each database by itself, with `SqliteFreeSpace`, once the search indexes
+gave their pages back, and `OPTIMIZE_COMPACT_MIN_FREE_SHARE` is the tenth. A run a person starts,
+from the button, Run Now, or the command line, compacts both databases, because that is what its
+name says. Everything else the task does runs every time.
+
+### While a database is compacted
+
+SQLite lets nothing else write while a `VACUUM` or the rebuild of a search index runs, and a writer
+gives up after `SQLITE_BUSY_TIMEOUT_MS`, 30 seconds. Compacting a main database of 6 GB took 100
+seconds. So Optimize Databases holds an advisory lock on `runtime/database-compaction.lock` from the
+first index to the last database (`DatabaseCompaction`), and whoever would write asks it first. The
+operating system frees the lock when its holder ends, so a compaction that was killed leaves nobody
+waiting. Reads go on, because the databases are in WAL mode.
+
+| Who | What it does meanwhile |
+|---|---|
+| The background runner, and with it every duty, the schedules, and the folder watcher | Runs no duty and renews no lease until the lock is free, and then renews the lease and does what fell due |
+| The check that starts a background runner | Starts none, although the lease reads as stale |
+| The queue | Claims no run. The Tasks page names Optimize Databases as what each run waits for |
+| A task worker, a notification sender, and every script of `bin/` | Waits in `SqliteBusyRetry` for as long as the compaction lasts, and its tries are not used up |
+| A launch a person makes on a page | Waits during the first `WEB_COMPACTION_WAIT_SECONDS` of the compaction, 10, and is told after them to try again in a few minutes, because a small machine has two web workers and each request that waited longer would hold one |
+| A webhook under `/hooks/triggers/` | Is kept in `runtime/held-calls`, answered 200, and taken up by `HeldCallsDuty` afterwards, see [API.md](API.md#calls-that-arrive-while-tabularr-can-take-none) |
+| A change through `/api/v1` | Waits during the same 10 seconds and is answered 503 with `Retry-After` after them |
+| A read through `/api/v1` | Goes on, and leaves no mark of when its token was last used |
+| Any other request of a page that writes | Waits the busy timeout, as for any other writer, and then fails |
 
 ## Invariants
 

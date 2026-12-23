@@ -963,6 +963,25 @@ when it finds the receipt, which it then removes. The code fires no trigger and 
 Bazarr sends no test message, so before Tabularr writes Bazarr's webhook it posts a code to this
 route at the address itself, as Bearer, and writes the webhook only when it finds the receipt.
 
+### Calls that arrive while Tabularr can take none
+
+Tabularr takes no call for the moment while [Optimize Databases](../site/content/manual/system-tasks/optimize-databases.md)
+compacts a database, which can take minutes, and while a Linux package replaces the program, which
+takes seconds. `App\Web\Api\HeldCalls\HeldCallGate` answers for it, before the token is read.
+
+- A call of a trigger is kept as it arrived in `runtime/held-calls`, a file each that only the
+  service account can read, and answered `200` with `{"data": {"held": true, …}}`, because Sonarr,
+  Radarr, Lidarr, and Bazarr send a webhook once. `HeldCallsDuty`, the background runner's first
+  duty, takes each one up afterwards, the oldest first, with the address and the token it came with,
+  so the token is checked, the receipt is written, and the run starts then. A call that ends in an
+  error is tried three times. At most `HELD_CALLS_MAX` calls and `HELD_CALLS_MAX_BYTES` bytes are
+  kept, and a call past either is answered `503` with `Retry-After`.
+- A request of `/api/v1` that changes something waits for the
+  compaction only during its first `WEB_COMPACTION_WAIT_SECONDS`, so one of a small database goes
+  unnoticed, and is otherwise answered `503` `unavailable` with `Retry-After` at once, because a
+  request that waited longer would hold a web worker and every page behind it. Reads and searches
+  go on.
+
 ### Bazarr external webhook
 
 Bazarr 1.5.4 and later can call an external webhook after it writes or deletes a subtitle. It is

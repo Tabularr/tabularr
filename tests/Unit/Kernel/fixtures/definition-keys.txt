@@ -81,8 +81,10 @@ App\Core\Background\BackgroundLauncher
 App\Core\Background\BackgroundRunner
 App\Core\Background\BackgroundSupervisor
 App\Core\Background\RunnerStartupWait
+App\Core\Background\WorkPause
 App\Core\Database\Changes\RunningWriters
 App\Core\Database\Changes\SharedCountRefresher
+App\Core\Database\DatabaseCompaction
 App\Core\Database\DatabaseDamageMarker
 App\Core\Database\DatabaseEpoch
 App\Core\Database\DatabaseOpenedRecord
@@ -174,6 +176,7 @@ App\Core\Process\DesktopSpawner
 App\Core\Process\DesktopTypeLookup
 App\Core\Process\ManagedToolLocations
 App\Core\Process\ProcessBootLatch
+App\Core\Process\ProgramReplacement
 App\Core\Process\ToolIdentityCheck
 App\Core\Utils\MonotonicClock
 App\Core\Utils\ResultHandler
@@ -429,6 +432,7 @@ App\Tasks\Execution\FailedTaskAlertRuns
 App\Tasks\Execution\FailedTaskHealthCheck
 App\Tasks\Execution\JobDeadlineDuty
 App\Tasks\Execution\LaunchOptionSanitizer
+App\Tasks\Execution\QueuedJobGate
 App\Tasks\Execution\RunWait
 App\Tasks\Execution\RunningTaskInspector
 App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory
@@ -484,6 +488,9 @@ App\Updates\UpdateSigningKeys
 App\Updates\UpdateStateRepository
 App\Web\Api\ApiAuthGuard
 App\Web\Api\CallerPathTranslator
+App\Web\Api\HeldCalls\HeldCallGate
+App\Web\Api\HeldCalls\HeldCallStore
+App\Web\Api\HeldCalls\HeldCallsDuty
 App\Web\Api\V1\Controllers\JobsController
 App\Web\Api\V1\Controllers\SpecController
 App\Web\Api\V1\Controllers\SystemController

@@ -6,6 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Config\AppSettingsRepository;
 use App\Config\SettingsRegistry;
+use App\Core\Background\WorkPause;
 use App\Core\Files\FileExtension;
 use App\Core\Logging\LiveLogSink;
 use App\Core\Logging\LogChannel;
@@ -138,6 +139,7 @@ class TaskPartialsController
         private readonly ExportedViewFiles         $exportedViewFiles,
         private readonly TaskResultRepository      $taskResults,
         private readonly TaskTargetNotices         $targetNotices,
+        private readonly WorkPause                 $workPause,
         private readonly ?JobReportUnitRepository  $reportUnits = null,
         private readonly ?DryRunFoundFiles         $dryRunFoundFiles = null,
         private readonly ?StagedCopyVideos         $stagedCopyVideos = null,
@@ -511,7 +513,7 @@ class TaskPartialsController
         }
         $folders = $this->libraryRepository->listPathStrings()->log($this->resultHandler, __METHOD__);
 
-        return QueuedRunWaits::of($activeJobs, $this->taskRegistry, WholeLibraryFolders::of($folders->isSuccess() ? $folders->getValue() : []));
+        return QueuedRunWaits::of($activeJobs, $this->taskRegistry, WholeLibraryFolders::of($folders->isSuccess() ? $folders->getValue() : []), $this->workPause->reason());
     }
 
     /**

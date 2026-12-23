@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Background\WorkPauseReason;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Tasks\Execution\Models\JobLifecycle;
@@ -28,8 +29,9 @@ use App\Tasks\Jobs\WholeLibraryFolders;
  * a run at work or an earlier waiting run holds one of its paths, as {@see PathHolds} and
  * {@see RunReach} say. An earlier waiting run holds back only the runs of a task that never goes
  * ahead, such as a conversion, while a run at work it waits for started by
- * {@see QueuedJobGate::longSince()}. A run that waits for a later start, or for nothing these rules
- * name, keeps the line it stored.
+ * {@see QueuedJobGate::longSince()}. While a package replaces the program every run in the queue
+ * waits for that, whatever else holds it. A run that waits for a later start, or for nothing these
+ * rules name, keeps the line it stored.
  */
 final readonly class QueuedRunWaits
 {
@@ -42,10 +44,23 @@ final readonly class QueuedRunWaits
         return new self([]);
     }
 
-    /** @param list<TaskJob> $activeJobs Every run that has not ended. */
-    public static function of(array $activeJobs, TaskRegistry $registry, WholeLibraryFolders $libraries): self
+    /**
+     * @param list<TaskJob> $activeJobs Every run that has not ended.
+     * @param ?WorkPauseReason $pause Why Tabularr starts no run now, or null when it does.
+     */
+    public static function of(array $activeJobs, TaskRegistry $registry, WholeLibraryFolders $libraries, ?WorkPauseReason $pause = null): self
     {
         $now = time();
+        if ($pause === WorkPauseReason::ProgramReplacement) {
+            $lines = [];
+            foreach ($activeJobs as $job) {
+                if ($job->status === JobLifecycle::Queued->value && !self::waitsForLaterStart($job, $now)) {
+                    $lines[$job->id] = $pause->queueLine();
+                }
+            }
+
+            return new self($lines);
+        }
         $byId = $activeJobs;
         usort($byId, static fn(TaskJob $a, TaskJob $b): int => $a->id <=> $b->id);
         $lines = [];

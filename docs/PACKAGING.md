@@ -1198,6 +1198,42 @@ install, because after an upgrade the old server may still run.
   package's changed desktop entry then makes the panel ask for the icon again. GNOME Shell
   rereads the theme by itself.
 
+### While a package replaces the program
+
+A package manager writes the new files while the old server still runs, and a process that starts in
+those seconds loads half of each version and fails. pacman even removes the old files before it writes
+the new ones. So the script each package runs before any file changes writes
+`/run/tabularr-replacing`, when the service runs, and waits two seconds for the runs that just
+started, and the script it runs last removes it through an `EXIT` trap, after the restart and however
+it ends:
+
+| Package | Writes it | Removes it |
+|---|---|---|
+| `.deb` | `preinst` | `postinst`, for `configure` and `abort-upgrade`, and `preinst abort-upgrade` |
+| `.rpm` | `%pre` | `%post` |
+| Arch | `pre_upgrade` | `post_upgrade` |
+
+While it stands, `App\Core\Process\ProgramReplacement` keeps the old server from starting a run or a
+script of `bin/`. A run waits in the queue with the line "Waiting for the update of Tabularr to
+finish.", the background runner runs no duty, a trigger's call is [kept](API.md#calls-that-arrive-while-tabularr-can-take-none),
+and the new server starts all of it. On Arch a trigger's call is answered 404 and lost while pacman
+has removed the old files and not written the new ones, about two seconds, because the web server
+finds no `web/index.php` then. Runs at work go on, and so do pages, with the two scripts that
+ask the disk for a page, `disk-answer.php` and `trash-survey.php`.
+
+Nothing holds the queue for good. The file is about no server that started after it was written,
+because `run-app.sh` hands its processes what it found there in `TABULARR_REPLACEMENT_SEEN`. It ends
+once the package manager's process it names has ended, which the `.rpm` and the Arch package name.
+apt runs dpkg twice, so the `.deb` names none. It ends 15 minutes after it was written,
+`PROGRAM_REPLACEMENT_LIMIT_SECONDS`, and `/run` is empty after a restart of the machine. `/run` is
+root's, so the service account can neither write the file nor put a link in its place.
+
+An update from a version before this one passes as it did, because the server that runs during an
+update is the old one. The Windows installer stops the server before it copies a file, the Mac app's
+server runs from a copy of its own, which an update leaves in place, and a new container brings its
+own program, so none of the three needs the file. `brew upgrade` deletes the old version's folder
+under the running server, and `run-app.sh` stops that server once it sees the link moved.
+
 ### Going back to an older package
 
 An older version stops in its package script at a `config.json` whose settings schema is newer

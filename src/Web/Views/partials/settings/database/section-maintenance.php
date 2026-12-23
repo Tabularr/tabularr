@@ -28,7 +28,7 @@ $taskKeyRoles = $taskKeyRoles ?? null;
         <div class="settings-row" data-setting-key="database.optimize">
             <div class="settings-row-key">
                 <strong>Optimize Databases</strong>
-                <span class="settings-row-desc">Checks the databases for damage, then rebuilds each file so reclaimable space returns to the disk. It also runs from its schedule on the <?= AppLink::html(SettingsDestination::SystemSchedules, setting: 'schedules.database_optimize', section: 'system-schedules') ?> page once a week by default, sooner after an upgrade that leaves much free space, and is never started automatically after adding or removing a library.</span>
+                <span class="settings-row-desc">Checks the databases for damage, then rebuilds each file so reclaimable space returns to the disk. It also runs from its schedule on the <?= AppLink::html(SettingsDestination::SystemSchedules, setting: 'schedules.database_optimize', section: 'system-schedules') ?> page once a week by default, where it rebuilds only a file that has a tenth of its size or more to give back, sooner after an upgrade that leaves much free space, and is never started automatically after adding or removing a library.</span>
             </div>
             <div class="settings-row-value">
                 <button id="database-optimize-btn" class="btn database-action-btn" type="button"
