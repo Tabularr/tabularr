@@ -617,7 +617,8 @@ A MOV copied into a MOV keeps the tags of its phone or camera, whose names start
 that has them. With that option ffmpeg writes the title, the artist, and the movie's other texts as
 tags of its own, where MediaInfo and QuickTime do not look for them, so `MovCopyFinisher` writes them
 again as QuickTime texts. It also gives a track ffmpeg knows no codec for, such as a phone's sensors,
-the source's description of its samples, which ffmpeg leaves out.
+the source's description of its samples, which ffmpeg leaves out. MediaInfo lists such a track, and a
+timecode, as no video, audio, or text, so no plan names it, and the writer maps a MOV's after the rest.
 
 A copy that needs any of this is written over once more by Tabularr when its index stands at the start
 of the file, because the picture and the sound move by as much as the index grows.

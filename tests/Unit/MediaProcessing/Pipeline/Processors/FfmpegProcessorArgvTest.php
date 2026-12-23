@@ -673,6 +673,17 @@ final class FfmpegProcessorArgvTest extends TestCase
 
     // applyTrackEdits
 
+    /** MediaInfo lists a phone's sensors and a timecode as no track an edit names, so a MOV's are mapped too. */
+    public function testATrackEditOfAMovKeepsTheTracksNoEditNames(): void
+    {
+        $kept = [['kind' => 'video', 'default' => null]];
+        foreach (['mov' => ['0:0', '0:d?'], 'mp4' => ['0:0']] as $extension => $maps) {
+            $this->processor->applyTrackEdits($this->taskRunFile('/media/movie.' . $extension, $extension), ['-map', '0:0'], $kept);
+            $argv = array_last($this->argvs) ?? [];
+            self::assertSame($maps, array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-map', true)));
+        }
+    }
+
     public function testTrackEditArgsAreCarriedThroughVerbatimBetweenInputAndOutput(): void
     {
         self::assertTrue($this->processor->applyTrackEdits($this->taskRunFile('/media/movie.mp4', 'mp4'), [

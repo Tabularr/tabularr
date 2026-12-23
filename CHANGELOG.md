@@ -63,8 +63,9 @@ All notable changes to this project are documented here. The format follows
   wrong colors. The copy now keeps the record, also beside PCM sound or the sensor tracks of a phone.
   If the record cannot be written, the file's row now says so.
 - **Tasks — A MOV from a phone or a camera keeps its tags and its sensor tracks.** Every task that wrote
-  such a MOV again, such as Edit Tracks, dropped the camera's model, the date, and the place, and left
-  the sensor tracks without the description that says what they hold. The copy now keeps both.
+  such a MOV again dropped the camera's model, the date, and the place. It also left the sensor tracks
+  without the description that says what they hold, and Edit Tracks left them out. The copy now keeps
+  both.
 - **Tasks — Convert Dolby Vision Profile 7 to 8.1 no longer marks an MP4 as Dolby Vision only.** It
   tagged the video `dvh1`, so a player without Dolby Vision could refuse a video whose HDR10 picture it
   could play, and the conversion of some MOVs failed. The video is now tagged `hvc1`.

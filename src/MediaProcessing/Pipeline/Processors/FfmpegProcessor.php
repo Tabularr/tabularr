@@ -411,7 +411,9 @@ class FfmpegProcessor implements RemuxProcessorInterface
 
     /**
      * The command of a track edit, its maps naming FFmpeg's stream indexes past the cover art, and
-     * the cover art mapped after the tracks when the caller names the streams it keeps.
+     * the cover art mapped after the tracks when the caller names the streams it keeps. A MOV's other
+     * tracks, such as the sensors of a phone and a timecode, follow them, because MediaInfo lists them as
+     * no video, sound, or text, so no caller names them.
      *
      * @param list<string> $args
      * @param list<int> $pictures the stream indexes of the cover art
@@ -426,6 +428,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         return $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-y', '-i', $taskRunFile->getRealPath(), '-c', 'copy')
             ->withAll($args)
+            ->withWhen($namesStreams && $this->tempExtension() === 'mov', '-map', '0:d?')
             ->with('-movflags', '+faststart', '-max_muxing_queue_size', '9999', $this->tempFile);
     }
 
