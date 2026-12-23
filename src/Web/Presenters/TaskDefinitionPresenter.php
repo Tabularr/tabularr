@@ -157,7 +157,7 @@ final class TaskDefinitionPresenter
         $payload['live_notices'] = TaskLiveNotices::has($definition->getClassName());
         // Words Run Task's search matches beside the name and the description, which nobody sees.
         $payload['search_terms'] = $definition->searchTerms();
-        $payload['options_schema'] = TaskOptionNames::marked(array_map($this->withConnectedChoices(...), self::shownFields($payload['options_schema'] ?? [])));
+        $payload['options_schema'] = TaskOptionNames::marked(array_map($this->withConnectedChoices(...), self::shownFields($payload['options_schema'])));
 
         return $payload + $this->standing($definition);
     }
@@ -177,7 +177,7 @@ final class TaskDefinitionPresenter
         return [
             'labels'               => TaskLabels::of($definition, $this->connectionPreflight?->connectedServices($definition) ?? []),
             'connection_refusal'   => $connectionRefusal,
-            'connection_fix'       => $connectionRefusal !== '' ? $this->connectionPreflight?->fix($definition) ?? '' : '',
+            'connection_fix'       => $connectionRefusal === '' ? '' : $this->connectionPreflight->fix($definition),
             'setting_refusal'      => $settingRefusal,
             'setting_refusal_link' => $settingRefusal === '' ? null : [
                 'page' => SettingsDestination::Scanning->label(),
