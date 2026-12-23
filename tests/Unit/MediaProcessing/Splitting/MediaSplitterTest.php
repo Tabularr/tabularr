@@ -433,6 +433,31 @@ final class MediaSplitterTest extends TestCase
         self::assertSame('segment 1', file_get_contents($result->getValue()[1]->tempPath));
     }
 
+    /** An exact cut that a time limit or a Stop ended is no failure of Exact Cuts, so the split ends with it and no keyframe cut starts. */
+    public function testAnExactSplitThatAStopEndedStartsNoKeyframeCut(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $stop = Result::commandFailure('Not started')->withFailureReason(\App\Core\Models\RunStop::Stop);
+        $cutter = self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->method('writePart')->willReturn(Result::commandFailure('Could not copy the video between the cuts')->withCause($stop));
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0, 1348.0)]);
+        $ran = 0;
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(static function () use (&$ran): Result {
+            $ran++;
+
+            return Result::success();
+        });
+
+        $result = $this->splitter($runner, exact: $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $plan));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(\App\Core\Models\RunStop::Stop, \App\Core\Models\WorkStops::in($result));
+        self::assertSame(\App\Core\Models\LogLevel::Info, $result->getLogLevel());
+        self::assertSame(0, $ran, 'no segment muxer ran');
+        self::assertSame([], $this->tmpFiles());
+    }
+
     /**
      * An exact cut that fails halfway leaves none of its working files, which are as large as a part's
      * video, and gives each name back before the keyframe cut starts.

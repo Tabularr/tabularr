@@ -76,9 +76,29 @@ final class MatroskaVideoMergeTest extends TestCase
         self::assertSame(['Sound', 'From the pieces', 'Lines'], $names);
     }
 
+    /** Clusters neither file has stand before those of their moment, and one at the end of the part after all of them. */
+    public function testTheClustersBesidesStandAtTheirTimes(): void
+    {
+        file_put_contents($this->dir . '/tracks.mkv', $this->tracksFile(Mkv::cluster(0, 'sound'), Mkv::cluster(500, 'sound')));
+        file_put_contents($this->dir . '/video.mkv', $this->videoFile(Mkv::cluster(0, 'picture'), Mkv::cluster(500, 'picture')));
+        $besides = array_map(static fn(int $time): array => ['time' => $time, 'bytes' => Mkv::cluster($time, 'line')], [0, 300, 900]);
+
+        self::assertTrue($this->merge()->merge($this->dir . '/tracks.mkv', $this->dir . '/video.mkv', 2, $this->dir . '/out.mkv', false, $besides)->isSuccess());
+
+        $held = [];
+        foreach ($this->segment() as $element) {
+            if ($element['id'] === 0x1F43B675) {
+                $fields = iterator_to_array(EbmlReader::children($element['data']), false);
+                $held[] = $fields[2]['data'] . ' ' . EbmlReader::unsignedInt($fields[1]['data']);
+            }
+        }
+        self::assertSame(['line 0', 'picture 0', 'sound 0', 'line 300', 'picture 500', 'sound 500', 'line 900'], $held);
+    }
+
     public function testTheVideosNumberIsReadFromTheFileOfTheTracks(): void
     {
         file_put_contents($this->dir . '/tracks.mkv', $this->tracksFile());
+        self::assertSame([3], $this->merge()->subtitleTrackNumbers($this->dir . '/tracks.mkv')->getValue());
         self::assertSame(2, $this->merge()->videoTrackNumber($this->dir . '/tracks.mkv')->getValue());
 
         file_put_contents($this->dir . '/none.mkv', Mkv::file(Mkv::element(Mkv::TRACKS, Mkv::track(1, 2))));

@@ -7,8 +7,8 @@ namespace App\MediaProcessing\Joining;
 /**
  * Builds the joined file's chapters from each part's own, as Matroska chapter XML.
  *
- * Each part's chapters move to where the part starts, and a part with no chapter at its start
- * gets `Part N` there. mkvmerge's own append is not used for this, because it writes `Part N`
+ * Each part's chapters move to where the part's own file starts, and a part with no chapter at its start
+ * gets `Part N` on its first picture, which comes later in a part whose video starts after its sound. mkvmerge's own append is not used for this, because it writes `Part N`
  * beside a chapter at the same moment and drops a chapter whose UID an earlier part has.
  */
 final class JoinedChapters
@@ -81,9 +81,10 @@ final class JoinedChapters
      * The joined file's chapter XML.
      *
      * @param list<list<PartChapter>> $chaptersByPart In part order.
-     * @param list<float> $starts Where each part starts in the joined file, in seconds.
+     * @param list<float> $starts Where each part's own file starts in the joined file, in seconds.
+     * @param list<float>|null $pictures Where the first picture of each part is, in seconds, or null where that is `$starts`.
      */
-    public static function xml(array $chaptersByPart, array $starts): string
+    public static function xml(array $chaptersByPart, array $starts, ?array $pictures = null): string
     {
         $atoms = '';
         foreach ($starts as $index => $startSeconds) {
@@ -94,8 +95,9 @@ final class JoinedChapters
                 static fn(PartChapter $chapter): bool => $start + $chapter->start < $end,
             ));
             usort($own, static fn(PartChapter $a, PartChapter $b): int => $a->start <=> $b->start);
-            if ($own === [] || $own[0]->start > self::AT_START) {
-                $atoms .= self::atom($start, 'Part ' . ($index + 1), 'eng');
+            $picture = $index === 0 ? 0 : max($start, (int) round(($pictures[$index] ?? $startSeconds) * self::NANOSECONDS));
+            if ($own === [] || $own[0]->start > max(self::AT_START, $picture - $start)) {
+                $atoms .= self::atom($picture, 'Part ' . ($index + 1), 'eng');
             }
             foreach ($own as $chapter) {
                 $atoms .= self::shifted($chapter->atom, $start);

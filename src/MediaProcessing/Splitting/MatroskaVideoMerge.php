@@ -56,6 +56,7 @@ class MatroskaVideoMerge
     private const int ID_CODEC_PRIVATE = 0x63A2;
 
     private const int VIDEO = 1;
+    private const int SUBTITLES = 17;
 
     private const string HEVC = 'V_MPEGH/ISO/HEVC';
 
@@ -92,6 +93,23 @@ class MatroskaVideoMerge
     }
 
     /**
+     * The number of each subtitle track of the Matroska file at `$path`, in the order it lists them.
+     *
+     * @return Result<list<int>>
+     */
+    public function subtitleTrackNumbers(string $path): Result
+    {
+        $file = $this->open($path);
+        if ($file->isFailure()) {
+            return $file;
+        }
+        ['handle' => $handle, 'entries' => $entries] = $file->getValue();
+        fclose($handle);
+
+        return Result::successWithArray(array_keys(array_filter($entries, static fn(array $entry): bool => $entry['type'] === self::SUBTITLES)), '', LogLevel::Debug);
+    }
+
+    /**
      * Writes `$output`, a new file, with every track of `$tracks` but the video track numbered
      * `$number`, which is taken from `$video` with its blocks.
      *
@@ -101,9 +119,13 @@ class MatroskaVideoMerge
      * of every keyframe of a transport stream, after the keyframe's own, so every frame after the
      * re-encoded ones was decoded with the wrong sets and its picture broke.
      *
+     * `$besides` holds clusters neither file has, which are the subtitle lines at the part's cuts, as
+     * {@see SubtitleLinesAtCuts::clusters()} gives them, in the order of their times.
+     *
+     * @param list<array{time: int, bytes: string}> $besides
      * @return Result<null>
      */
-    public function merge(string $tracks, string $video, int $number, string $output, bool $setsFromTheFrames = false): Result
+    public function merge(string $tracks, string $video, int $number, string $output, bool $setsFromTheFrames = false, array $besides = []): Result
     {
         $first = $this->open($tracks);
         if ($first->isFailure()) {
@@ -123,7 +145,7 @@ class MatroskaVideoMerge
             return Result::fileSystemFailure('Could not create ' . LogText::path($output) . ': ' . PhpErrorMessage::last('no reason was given'))
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $problem = $this->write($first->getValue(), $second->getValue(), $number, $out, $setsFromTheFrames);
+        $problem = $this->write($first->getValue(), $second->getValue(), $number, $out, $setsFromTheFrames, $besides);
         $closed = fclose($out);
         fclose($first->getValue()['handle']);
         fclose($second->getValue()['handle']);
@@ -141,9 +163,10 @@ class MatroskaVideoMerge
      * @param array{handle: resource, window: MediaFileWindow, path: string, segment: int, end: int, first: int, head: list<array{id: int, at: int, bytes: int}>, entries: array<int, array{type: int, bytes: string}>} $tracks
      * @param array{handle: resource, window: MediaFileWindow, path: string, segment: int, end: int, first: int, head: list<array{id: int, at: int, bytes: int}>, entries: array<int, array{type: int, bytes: string}>} $video
      * @param resource $out
+     * @param list<array{time: int, bytes: string}> $besides
      * @return ?string why it could not be written, or null
      */
-    private function write(array $tracks, array $video, int $number, $out, bool $setsFromTheFrames): ?string
+    private function write(array $tracks, array $video, int $number, $out, bool $setsFromTheFrames, array $besides): ?string
     {
         if (!isset($tracks['entries'][$number], $video['entries'][$number])) {
             return sprintf('the files do not both hold track %d', $number);
@@ -176,7 +199,7 @@ class MatroskaVideoMerge
                 return self::reason();
             }
         }
-        $problem = $this->clusters($tracks, $video, $out);
+        $problem = $this->clusters($tracks, $video, $out, $besides);
         if ($problem !== null) {
             return $problem;
         }
@@ -190,13 +213,14 @@ class MatroskaVideoMerge
 
     /**
      * Copies the clusters of both files in the order of their times, the video's first where two start
-     * at the same time.
+     * at the same time, with those of `$besides` before any that starts when they do or later.
      *
      * @param array{handle: resource, window: MediaFileWindow, path: string, segment: int, end: int, first: int, head: list<array{id: int, at: int, bytes: int}>, entries: array<int, array{type: int, bytes: string}>} $tracks
      * @param array{handle: resource, window: MediaFileWindow, path: string, segment: int, end: int, first: int, head: list<array{id: int, at: int, bytes: int}>, entries: array<int, array{type: int, bytes: string}>} $video
      * @param resource $out
+     * @param list<array{time: int, bytes: string}> $besides
      */
-    private function clusters(array $tracks, array $video, $out): ?string
+    private function clusters(array $tracks, array $video, $out, array $besides): ?string
     {
         $sound = $this->clusterAt($tracks, $tracks['first']);
         $picture = $this->clusterAt($video, $video['first']);
@@ -204,6 +228,12 @@ class MatroskaVideoMerge
             $left = $this->deadline->secondsLeft();
             if ($left !== null && $left <= 0.0) {
                 return self::OUT_OF_TIME;
+            }
+            $time = min(is_array($sound) ? $sound['time'] : PHP_INT_MAX, is_array($picture) ? $picture['time'] : PHP_INT_MAX);
+            while ($besides !== [] && $besides[0]['time'] <= $time) {
+                if (!Streams::write($out, array_shift($besides)['bytes'])) {
+                    return self::reason();
+                }
             }
             $takesPicture = is_array($picture) && (!is_array($sound) || $picture['time'] <= $sound['time']);
             $file = $takesPicture ? $video : $tracks;
@@ -216,6 +246,11 @@ class MatroskaVideoMerge
                 $picture = $next;
             } else {
                 $sound = $next;
+            }
+        }
+        foreach ($besides as $cluster) {
+            if (!Streams::write($out, $cluster['bytes'])) {
+                return self::reason();
             }
         }
 
@@ -352,7 +387,7 @@ class MatroskaVideoMerge
     }
 
     /** The ID and the size an element starts with, the size always in eight bytes. */
-    private static function element(int $id, int $size): string
+    public static function element(int $id, int $size): string
     {
         return ltrim(pack('N', $id), "\0") . self::size($size);
     }
