@@ -48,6 +48,10 @@ All notable changes to this project are documented here. The format follows
   cover could not be read, a file whose checksum could not be recorded, a leftover sample whose length
   is not known, and a subtitle track that cannot be written were listed with the files that needed
   nothing.
+- **Tasks — A file whose undetermined audio stays undetermined is listed as *Blocked*.** Set Languages
+  of Undetermined Audio Tracks listed a file whose tracks it could not tell the language of, or could
+  not confirm it, with the files that needed nothing, so *Retry Blocked* left it out. A file whose
+  audio tracks all name their language still needed nothing.
 
 ### Fixed
 
@@ -179,6 +183,22 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A join or a conversion to MKV that lost the video waits for a look.** mkvmerge says nothing
   of a track it cannot read, and Tabularr named only a missing audio or subtitle track. The row now
   says "mkvmerge left out 1 video track", and the file waits in Staged Files.
+- **Processing — A restored subtitle reads as checked only where you checked it.** When you checked
+  the version of a subtitle a task had made and then restored the earlier one, the earlier one read as
+  checked too, though nobody had checked it. It now waits in New Subtitles, unless you had checked that
+  version with that video, and the later version is checked again if you restore it. The same holds for
+  the subtitle tracks inside a restored video. A subtitle a restore renames back with its video also
+  stays in New Subtitles, which it left before.
+- **Tasks — A time limit or a Stop never leaves a split or a join half done with its tracks.** When one
+  ended the edit that sets again the region of each track's language and which tracks are turned off,
+  the new file was kept without them. The split or the join now ends as stopped, and the original stays.
+- **Tasks — A time limit or a Stop that ends the search for a break splits no file.** Split
+  Multi-Episode Files took a search that *Time Limit Per File*, *Time Limit Per Run*, or a Stop had
+  ended as one that found nothing, and cut the file at an even share of its length, or said that no
+  break was found. The file now ends as stopped, and the next run searches it again.
+- **UI — The button that puts a video back from Picture-in-Picture works with the keyboard.** Tab
+  reaches it, and it is named *Put the Video Back*, which a screen reader says and the button shows as
+  you point at it.
 - **Tasks — A subtitle line that runs across an exact cut is in both parts.** The rest of a line that
   started before a cut of Split Multi-Episode Files, or before a stretch that Trim at the Joins kept,
   was missing from the subtitle tracks inside the video. It now starts at the cut, for as long as it

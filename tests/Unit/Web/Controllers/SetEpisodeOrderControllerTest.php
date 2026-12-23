@@ -441,6 +441,29 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
+     * A server that is off after a rename: the dialog reads the server when it opens, so it says that
+     * the server could not be read, lists no file as missing, and asks for no scan of a library
+     * nobody can reach. The page is not told of a read, so the cell keeps what it says.
+     */
+    public function testTheDialogOfAServerThatIsOffSaysItCouldNotBeReadAndCountsNothing(): void
+    {
+        $this->orders->away = true;
+
+        foreach (['at 6:01 AM', ''] as $renamed) {
+            $this->renamed = $renamed;
+            $response = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']));
+            $html = $response->getBody();
+
+            self::assertStringContainsString('>What Plex Shows<', $html);
+            self::assertMatchesRegularExpression('~<div class="callout callout--warning callout--sm">.*Plex~s', $html);
+            foreach (['Scan the library', 'reads this series again', '>Missing</span>', '<table', 'holds no episode'] as $claim) {
+                self::assertStringNotContainsString($claim, str_replace('&nbsp;', ' ', $html));
+            }
+            self::assertArrayNotHasKey('HX-Trigger', $response->getHeaders());
+        }
+    }
+
+    /**
      * Round 2 item 6 (owner, 2026-12-12): while the server is still applying a new order, the dialog
      * reads nothing, says so and when Tabularr reads the series again, and lists no file and no count,
      * as the card's cell says. Once it reads the server, it tells the page, so the cell of that series

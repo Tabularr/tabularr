@@ -47,6 +47,9 @@ final class MediaSplitterTest extends TestCase
     /** The text of the part whose tracks a failed edit takes, or null. */
     private ?string $broken = null;
 
+    /** What ended that edit, or null for a cause of its own. */
+    private ?\App\Core\Models\WorkStop $stopped = null;
+
     /** @var list<array{string, string}> The source and the text of each part given its tracks' properties. */
     private array $restored = [];
 
@@ -356,7 +359,9 @@ final class MediaSplitterTest extends TestCase
         $properties->method('restore')->willReturnCallback(function (string $source, string $copy): Result {
             $this->restored[] = [basename($source), (string) file_get_contents($copy)];
 
-            return $this->broken === file_get_contents($copy) ? Result::fileSystemFailure('mkvpropedit left a copy without its tracks') : Result::success();
+            return $this->broken === file_get_contents($copy)
+                ? \App\Core\Models\WorkStops::mark(Result::fileSystemFailure('mkvpropedit left a copy without its tracks'), $this->stopped)
+                : Result::success();
         });
 
         return $properties;
@@ -474,6 +479,28 @@ final class MediaSplitterTest extends TestCase
         self::assertSame(\App\Core\Models\LogLevel::Info, $result->getLogLevel());
         self::assertSame(0, $ran, 'no segment muxer ran');
         self::assertSame([], $this->tmpFiles());
+    }
+
+    /**
+     * A time limit or a Stop that ends the edit of a part's tracks ends the split, whichever way it was
+     * cut: no part is kept, the exact cut starts no keyframe cut, and the original stays as it was.
+     */
+    public function testASplitWhoseTrackEditAStopEndedKeepsNoPart(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.72, 1353.0, 32, 1351.72, 0, 1348.0)]);
+        $this->stopped = \App\Core\Models\RunStop::TimeLimit;
+        foreach (['part 0' => $plan, 'segment 1' => null] as $broken => $exact) {
+            $this->broken = $broken;
+            $cutter = \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class));
+
+            $result = $this->splitter($this->ffmpegWriting(2), exact: $cutter)->cut($source, [1351.72], self::EPISODES, 2700.0, new SplitOptions(exact: $exact));
+
+            self::assertTrue($result->isFailure(), $broken);
+            self::assertSame(\App\Core\Models\RunStop::TimeLimit, \App\Core\Models\WorkStops::in($result));
+            self::assertSame([], $this->tmpFiles());
+            self::assertSame('original', file_get_contents($source));
+        }
     }
 
     /**

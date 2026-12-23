@@ -2276,7 +2276,10 @@ streams shows, every nearly black screen is one. `FaintCuts::$silentBlacks` hold
 breaks, while `$blacks` holds every one for the timeline. A cut found nowhere is in
 `SplitCutPlan::$missing`, and the task cuts there only when Split Evenly When No Break Is Found is on.
 `SplitCutPlan::$blacksOverSound` keeps the nearly black screen nearest such a cut that the sound went
-on through, which the row of a file left whole names.
+on through, which the row of a file left whole names. A search or a read that fails for a cause of its
+own goes on with what the others find, and the plan's notes say so. One that a time limit or a Stop
+ended makes the plan a failure with that as its cause, so the file ends as stopped and nothing is cut,
+because nobody finished looking.
 
 `SplitCutSearch::episodesHeld()` says a file may hold fewer episodes than its name gives only when
 two things agree: the file runs less than 0.6 of the runtimes Tabularr stores for its episodes, and

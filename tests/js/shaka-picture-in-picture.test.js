@@ -3,7 +3,8 @@ import {resolve} from "node:path";
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
 
 import {mountShakaControls} from "app/player-mount";
-import {WINDOW_EVENT} from "app/player-runtime";
+import {followPlayerWindow, WINDOW_EVENT} from "app/player-runtime";
+import {watchSizes} from "./support/player-window.js";
 
 /**
  * The bundled Shaka Player opens the Picture-in-Picture window as app/player-runtime needs it.
@@ -92,6 +93,22 @@ describe("Picture-in-Picture in the bundled Shaka Player", () => {
 
         expect(host.parentElement).toBe(place);
         expect(document.querySelector(".pip-placeholder")).toBeNull();
+    });
+
+    it("draws the icon app/player-runtime makes the button of, whose click puts the player back once", async () => {
+        watchSizes(window);
+        watchSizes(frame.contentWindow);
+        followPlayerWindow(/** @type {HTMLElement} */ (host.parentElement), host, /** @type {HTMLVideoElement} */ (host.querySelector("video")), {moved: () => undefined, resized: () => undefined});
+        await overlay.getControls().togglePiP();
+        const back = document.querySelector(".pip-placeholder > button.pip-icon-wrapper");
+        expect(back?.querySelectorAll("svg.shaka-ui-icon path")).toHaveLength(1);
+        const close = vi.spyOn(/** @type {*} */ (frame.contentWindow), "close");
+
+        back?.querySelector("svg")?.dispatchEvent(new MouseEvent("click", {bubbles: true}));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(host.ownerDocument).toBe(document);
     });
 
     it("keeps the window open when another stream follows, as after a change of the audio track", async () => {
