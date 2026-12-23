@@ -581,6 +581,21 @@ final class PrepareReleaseTest extends TestCase
         self::assertSame(['build' => '12600', 'commit' => 'abcdef012', 'server' => hash('sha256', self::serverTarball())], DiskImage::open($file)?->stamp());
     }
 
+    /**
+     * The image in the fixture is one `deploy/macos/assemble-app.sh --signed-app` made on the build
+     * rig, around an app that holds only the two files the stamp is read from. Its blocks have to be
+     * of a kind the tool unpacks, and libdmg-hfsplus packs with bzip2, which PHP reads only with an
+     * extension of its own, unless it is asked for zlib.
+     */
+    public function testTheStampOfAnImageMadeOnTheBuildRigIsRead(): void
+    {
+        self::assertSame(
+            ['build' => '12600', 'commit' => 'abcdef012', 'server' => str_repeat('5e', 32)],
+            DiskImage::open(self::REPOSITORY . '/tests/Fixtures/DiskImage/made-on-the-build-rig.dmg')?->stamp(),
+        );
+        self::assertStringContainsString('dmg --compression zlib build ', (string) file_get_contents(self::REPOSITORY . '/deploy/macos/assemble-app.sh'), 'The rig packs an image as it packed the one in the fixture.');
+    }
+
     /** The sources that ship must be of the runtime the release pins. */
     public function testSourcesOfAnotherRecipeAndAPendingRuntimeAreRefused(): void
     {
