@@ -122,7 +122,7 @@ final class NotificationFlushTest extends ControllerDatabaseTest
         self::assertSame([$this->libraryPath . '/Example/episode.mkv', $this->libraryPath . '/Other'], $this->field($webhook['task.finished'], 'data', 'targetPathsAfterRun'));
         self::assertSame('Remux', $this->field($webhook['file.changed'], 'data', 'taskName'));
         self::assertSame(['id' => 1, 'kind' => 'series', 'name' => 'Example & Friends', 'year' => 2026], $this->field($webhook['file.changed'], 'data', 'title'));
-        self::assertSame([['id' => 4, 'volumeNumber' => 1, 'number' => 26, 'name' => 'Footsteps']], $this->field($webhook['file.changed'], 'data', 'entries'));
+        self::assertSame([['id' => 4, 'volumeNumber' => 1, 'volumeRelease' => null, 'number' => 26, 'name' => 'Footsteps']], $this->field($webhook['file.changed'], 'data', 'entries'));
         self::assertSame(['key' => 'small', 'name' => 'Small library'], $this->field($webhook['file.changed'], 'data', 'library'));
         self::assertSame(['key' => 'small', 'name' => 'Small library'], $this->field($webhook['title.added'], 'data', 'library'));
         self::assertSame([['key' => 'small', 'name' => 'Small library']], $this->field($webhook['scan.finished'], 'data', 'libraries'), 'A library that is gone is left out.');
@@ -133,6 +133,29 @@ final class NotificationFlushTest extends ControllerDatabaseTest
             );
             self::assertSame([], $errors, $delivery->eventKind . " does not match its schema:\n  " . implode("\n  ", $errors));
         }
+    }
+
+    /** A song on another release's disc names that release, because the album holds that disc number twice. */
+    public function testAChangedSongNamesTheReleaseOfItsDisc(): void
+    {
+        $now = '2026-08-31 00:00:00';
+        $this->insert('media_volumes', ['id' => 3, 'media_title_id' => 1, 'number' => 1, 'edition' => '', 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_volumes', ['id' => 5, 'media_title_id' => 1, 'number' => 1, 'edition' => 'Deluxe Edition', 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_entries', ['id' => 4, 'media_volume_id' => 5, 'media_title_id' => 1, 'number' => 2, 'name' => 'Footsteps', 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_entry_items', ['media_item_id' => 10, 'media_entry_id' => 4, 'media_title_id' => 1, 'position' => 1, 'created_at' => $now]);
+        $this->service(NotificationOutbox::class)->raise(NotificationEvent::fileChanged('renamed', 7, TaskKeys::of(Remux::class), 'Remux', 'old.flac', 2, [1]));
+
+        $this->service(EventFlusher::class)->flush();
+
+        $delivery = $this->deliveries($this->webhookId)['file.changed'];
+        self::assertSame(
+            [['id' => 4, 'volumeNumber' => 1, 'volumeRelease' => 'Deluxe Edition', 'number' => 2, 'name' => 'Footsteps']],
+            $this->field($delivery, 'data', 'entries'),
+        );
+        self::assertSame([], OpenApiResponseValidator::schemaErrors(
+            json_decode($delivery->body, false, 512, JSON_THROW_ON_ERROR),
+            '/webhooks/file.changed/post/requestBody/content/application~1json/schema',
+        ));
     }
 
     /** A script runs on the server and reads its paths, and a webhook reads them through its own rules. */

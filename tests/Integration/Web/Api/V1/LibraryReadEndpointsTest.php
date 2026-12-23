@@ -144,6 +144,31 @@ final class LibraryReadEndpointsTest extends ControllerDatabaseTest
         self::assertSame(['validation_failed', 'knd', 'unknown_parameter'], $this->values($typo, 'code', 'errors.0.field', 'errors.0.code'));
     }
 
+    /** An album that holds two releases can hold disc 1 twice, and the release tells the two apart. */
+    public function testTwoDiscsOfOneNumberNameTheirReleases(): void
+    {
+        $now = '2026-09-01 00:00:00';
+        $release = '5b11f4ce-a62d-471e-81fc-a69a8278c7da';
+        $this->seedTitle(3, 'Two Releases', $this->libraryPath . '/Two Releases', ['kind' => 'album']);
+        $this->insert('media_volumes', ['id' => 31, 'media_title_id' => 3, 'number' => 1, 'edition' => '', 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_volumes', ['id' => 32, 'media_title_id' => 3, 'number' => 1, 'edition' => $release, 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_volumes', ['id' => 33, 'media_title_id' => 3, 'number' => 2, 'edition' => '', 'created_at' => $now, 'updated_at' => $now]);
+
+        $discs = $this->get('/api/v1/titles/3/volumes');
+        self::assertSame([[31, 32, 33], [1, 1, 2], [null, $release, null]], [$this->column($discs, 'id'), $this->column($discs, 'number'), $this->column($discs, 'release')]);
+        self::assertSame([null, $release], [
+            $this->responseValue($this->get('/api/v1/volumes/31'), 'data.release'),
+            $this->responseValue($this->get('/api/v1/volumes/32'), 'data.release'),
+        ]);
+        self::assertSame([null, $release, null], $this->values(
+            $this->get('/api/v1/titles/3', ['include' => 'volumes']),
+            'data.volumes.0.release',
+            'data.volumes.1.release',
+            'data.volumes.2.release',
+        ));
+        self::assertNull($this->responseValue($this->get('/api/v1/volumes/1'), 'data.release'), 'A season has no release.');
+    }
+
     public function testVolumesAndEntriesAnswerByNumber(): void
     {
         self::assertSame('Season 1', $this->responseValue($this->get('/api/v1/volumes/1'), 'data.name'));

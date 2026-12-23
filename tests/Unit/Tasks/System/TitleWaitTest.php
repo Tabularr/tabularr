@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Core\Platform\HostPlatform;
 use App\Library\FileUse\FileUseCause;
 use App\Library\FileUse\FileUseVerdict;
 use App\Tasks\System\TitleWait;
@@ -38,6 +39,22 @@ final class TitleWaitTest extends TestCase
         );
         self::assertSame(24, $wait->fileCount());
         self::assertSame(FileUseCause::IncompleteTail, $wait->firstVerdict()?->cause);
+    }
+
+    /** A folder or a file whose name holds a backslash is named whole on Linux and a Mac, where a backslash separates nothing. */
+    public function testANameWithABackslashIsNamedWhole(): void
+    {
+        $held = FileUseVerdict::inUse('mtime', 'modified 3 s ago', FileUseCause::RecentModification);
+        $wait = static fn(string $title, string $path, bool $folder, HostPlatform $host): TitleWait => new TitleWait($title, [['path' => $path, 'folder' => $folder, 'verdict' => $held]], $host);
+
+        foreach ([HostPlatform::Linux, HostPlatform::MacOs] as $host) {
+            $file = $wait('/tv/AC\\DC (2003)', '/tv/AC\\DC (2003)/Live\\Wire.mkv', false, $host);
+            self::assertSame('AC\\DC (2003)', $file->titleName());
+            self::assertStringStartsWith('AC\\DC (2003) waits for Live\\Wire.mkv, which is still being written.', $file->sentence(['Sonarr']));
+            self::assertStringContainsString('its folder Live\\Wire, where files were added', $wait('/tv/AC\\DC (2003)', '/tv/AC\\DC (2003)/Live\\Wire', true, $host)->sentence(['Sonarr']));
+        }
+        $windows = $wait('C:\\TV\\Show (2003)', 'C:\\TV\\Show (2003)\\Extra.mkv', false, HostPlatform::Windows);
+        self::assertStringStartsWith('Show (2003) waits for Extra.mkv,', $windows->sentence(['Sonarr']));
     }
 
     /** One file of a kind is named by its episode, and a file whose name holds none by its name. */

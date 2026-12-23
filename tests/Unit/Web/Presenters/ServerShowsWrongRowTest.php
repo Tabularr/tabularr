@@ -222,6 +222,27 @@ final class ServerShowsWrongRowTest extends TestCase
     }
 
     /**
+     * The file's title comes from its whole name where a server on Linux or a Mac gives a name with a
+     * backslash in it, and a server on Windows separates its folders with one. This holds for a file the
+     * server shows and for one it holds no episode of, whose name also gives its number.
+     */
+    public function testANameWithABackslashIsReadAsTheServersSystemReadsIt(): void
+    {
+        $shown = static function (string $path): array {
+            $rows = ServerShowsWrongRow::allOf(self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'Other', ids: ['tmdb' => ['9']], paths: [$path])));
+
+            return array_map(static fn(ServerShowsWrongRow $row): string => $row->fileTitle, $rows);
+        };
+        self::assertSame(['AC\\DC'], $shown('/tv/Show - S01E01 - AC\\DC.mkv'));
+        self::assertSame(['The Amber Gate'], $shown('D:\\TV\\Show - S01E01 - The Amber Gate.mkv'));
+
+        $show = new ServerShow('70', 'plex://show/1', 'Some Show', 2024, '7', 'TV', 'tmdbAiring', [], '', null, 0);
+        $plan = new EpisodeOrderPlan(1, [$show], 'tmdbAiring', ['70' => []], notHeldFiles: ['/tv/Show - S01E09 - AC\\DC.mkv' => []]);
+        $rows = ServerShowsWrongRow::allOf(new OrderPreview(1, 'Some Show', [$show], 'tmdbAiring', '', $plan));
+        self::assertSame([['S01E09', 'AC\\DC']], array_map(static fn(ServerShowsWrongRow $row): array => [$row->code, $row->fileTitle], $rows));
+    }
+
+    /**
      * A file name with no episode title says so in faded text, and nothing then reads Same. A series
      * Sonarr has no record of has no Sonarr column.
      */

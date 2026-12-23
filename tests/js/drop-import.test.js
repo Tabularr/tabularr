@@ -392,6 +392,12 @@ describe('a drop', () => {
         expect(toast.success).toHaveBeenCalled();
     });
 
+    it('names what was dropped whole, a backslash in a name of Linux or a Mac included', async () => {
+        await drop(['/home/ana/AC\\DC.mkv', 'C:\\Downloads\\Show']);
+
+        expect(JSON.stringify(confirmAsk.mock.calls[0]).replaceAll('\\\\', '\\')).toContain('From: \u2068AC\\DC.mkv\u2069, \u2068Show\u2069. 3 files in total.');
+    });
+
     it.each([
         ['copy', 'ok', 'Copying', 1, '1 file'],
         ['copy', 'ok', 'Copying', 2, '2 files'],

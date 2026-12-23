@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -45,6 +46,21 @@ final class TaskFileCardTest extends TestCase
         $registry = new TaskRegistry();
 
         return TaskFileCard::of(self::job($status), $registry->forClass($class), $row, $lane);
+    }
+
+    /** A name that holds a backslash is shown whole on Linux and a Mac, and on Windows a backslash separates names. */
+    public function testARenamedFileWithABackslashInItsNameIsNamedWhole(): void
+    {
+        $row = ['status' => 'completed', 'effect' => 'changed', 'file_path' => '/music/AC\\DC.mkv', 'new_file_path' => '/music/AC\\DC Live.mkv'];
+        $names = static function (HostPlatform $host) use ($row): array {
+            $card = TaskFileCard::of(self::job(), new TaskRegistry()->forClass(RenameFromMediaInfo::class), $row, 'updated', $host);
+
+            return [$card->oldName, $card->newName];
+        };
+
+        self::assertSame(['AC\\DC.mkv', 'AC\\DC Live.mkv'], $names(HostPlatform::Linux));
+        self::assertSame(['AC\\DC.mkv', 'AC\\DC Live.mkv'], $names(HostPlatform::MacOs));
+        self::assertSame(['DC.mkv', 'DC Live.mkv'], $names(HostPlatform::Windows));
     }
 
     public function testARenamedFileNamesItsOldNameAndItsNewName(): void

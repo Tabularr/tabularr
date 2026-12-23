@@ -49,6 +49,15 @@ final class PathNormalizerTest extends TestCase
         yield 'macOS' => [HostPlatform::MacOs];
     }
 
+    /** A path another program gave is read by its own start, whatever system Tabularr runs on. */
+    public function testTheNameInAnotherProgramsPathIsReadByThePathsStart(): void
+    {
+        self::assertSame('AC\\DC.mkv', PathNormalizer::serviceBaseName('/tv/AC\\DC.mkv'));
+        self::assertSame('Show', PathNormalizer::serviceBaseName('D:\\TV\\Show\\'));
+        self::assertSame('Show', PathNormalizer::serviceBaseName('\\\\nas\\TV\\Show'));
+        self::assertSame('', PathNormalizer::serviceBaseName(''));
+    }
+
     /** On Windows every backslash is a separator, as it was before. */
     public function testEveryBackslashIsASeparatorOnWindows(): void
     {

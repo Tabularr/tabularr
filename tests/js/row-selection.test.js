@@ -471,6 +471,16 @@ describe("getUnifiedSelection()", () => {
         ]);
     });
 
+    it("names a file whole whose name holds a backslash, which splits names on Windows alone", () => {
+        appState.selectedRowIds = new Set([9]);
+        appState.selectedFileIdToPath = new Map([[9, "/media/A/AC\\DC.mkv"]]);
+
+        expect(getUnifiedSelection()[0].name).toBe("AC\\DC.mkv");
+
+        appState.selectedFileIdToPath = new Map([[9, "C:\\media\\e9.mkv"]]);
+        expect(getUnifiedSelection()[0].name).toBe("e9.mkv");
+    });
+
     it("falls back to a generic name for a file it knows nothing about", () => {
         appState.selectedRowIds = new Set([9]);
 

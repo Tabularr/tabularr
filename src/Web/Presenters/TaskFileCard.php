@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
+use App\Core\Utils\PathNormalizer;
 use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -58,7 +60,7 @@ final readonly class TaskFileCard
      * @param array<mixed> $row the run's row for the file, as the task monitor reads it, or [] when the run has none
      * @param string $laneState the state the file's chip draws, or "" for one this card does not know
      */
-    public static function of(TaskJob $job, ?TaskDefinition $definition, array $row, string $laneState): self
+    public static function of(TaskJob $job, ?TaskDefinition $definition, array $row, string $laneState, ?HostPlatform $platform = null): self
     {
         $lifecycle = JobLifecycle::tryFrom($job->status);
         $runState = match (true) {
@@ -70,7 +72,7 @@ final readonly class TaskFileCard
 
         $problem = null;
         $report = FileReport::fromJson(isset($row['report_json']) ? Cast::toString($row['report_json']) : null, $problem);
-        [$oldName, $newName] = self::renamed($row);
+        [$oldName, $newName] = self::renamed($row, $platform);
 
         return new self(
             taskName: $definition?->getLabel() ?? 'A task',
@@ -141,10 +143,10 @@ final readonly class TaskFileCard
      * @param array<mixed> $row
      * @return array{string, string}
      */
-    private static function renamed(array $row): array
+    private static function renamed(array $row, ?HostPlatform $platform): array
     {
-        $old = basename(str_replace('\\', '/', Cast::toString($row['file_path'] ?? '')));
-        $new = basename(str_replace('\\', '/', Cast::toString($row['new_file_path'] ?? '')));
+        $old = PathNormalizer::baseName(Cast::toString($row['file_path'] ?? ''), $platform);
+        $new = PathNormalizer::baseName(Cast::toString($row['new_file_path'] ?? ''), $platform);
 
         return $old !== '' && $new !== '' && $old !== $new ? [$old, $new] : ['', ''];
     }

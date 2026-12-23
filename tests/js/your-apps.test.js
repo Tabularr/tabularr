@@ -104,6 +104,7 @@ describe("suggestedAppName()", () => {
         expect(suggestedAppName("/usr/bin/mousepad")).toBe("Mousepad");
         expect(suggestedAppName("/Applications/IINA.app")).toBe("IINA");
         expect(suggestedAppName("C:\\Tools\\MediaInfo.exe")).toBe("MediaInfo");
+        expect(suggestedAppName("/usr/bin/AC\\DC.sh")).toBe("AC\\DC");
     });
 });
 

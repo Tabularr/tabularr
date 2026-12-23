@@ -41,7 +41,7 @@ final class ConnectionDataClearsTest extends TestCase
         $this->runner = (new SqliteRunnerFactory())->createStatementRunner($this->db, $this->logger);
         $this->write("INSERT INTO connections (id, config_key, name, type, properties_json) VALUES
             (1, 'plex_a', 'Plex A', 'plex', '{\"plex.machine_identifier\":\"a\",\"watches_folders\":\"no\"}'),
-            (2, 'plex_b', 'Plex B', 'plex', '{}'), (3, 'sonarr', 'Sonarr', 'sonarr', '{}'), (4, 'tmdb', 'TMDB', 'themoviedb', '{\"change_feed_through\":\"x\"}')");
+            (2, 'plex_b', 'Plex B', 'plex', '{}'), (3, 'sonarr', 'Sonarr', 'sonarr', '{}'), (4, 'tmdb', 'TMDB', 'themoviedb', '{\"change_feed_through\":\"x\",\"change_feed_asked\":{\"series\":{\"last_title\":5,\"through\":\"y\"}}}')");
         foreach ([10, 11, 12] as $title) {
             $this->write("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES ({$title}, '/tv/{$title}', 'series', :now, :now)");
         }
@@ -130,7 +130,7 @@ final class ConnectionDataClearsTest extends TestCase
         self::assertCount(1, $this->rows('SELECT media_title_id FROM metadataprovider_title_choices'));
         self::assertSame(['themoviedb'], $this->column('SELECT first_source FROM media_title_metadata_choices'), 'A choice is the person\'s, and outlives the connection.');
         self::assertSame([5], $this->column("SELECT CAST(source AS INTEGER) FROM scan_owed_work_items WHERE reason = 'provider-fetch'"));
-        self::assertSame(['{}'], $this->column('SELECT properties_json FROM connections WHERE id = 4'), 'The change feed is read from the start.');
+        self::assertSame(['{}'], $this->column('SELECT properties_json FROM connections WHERE id = 4'), 'The change feed is read from the start, and no refresh goes on with its asks.');
     }
 
     /**

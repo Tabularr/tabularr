@@ -37,6 +37,7 @@ use App\MetadataProvider\Details\MetadataProviderDetailRows;
 use App\MetadataProvider\EpisodeMap\EpisodeIdConversions;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderAsk;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderLists;
+use App\MetadataProvider\Models\ChangeFeedAsks;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -277,7 +278,7 @@ class MetadataProviderTitleSync
         // A pass its scan stopped fetched only part of the library, which proves nothing about the
         // feed. A recheck leaves the mark as it is, as it leaves every fetch time it did not correct.
         if ($forceFetch && !$context->recheck && $context->coversEveryTitle && $context->stats->endedBy === null && !$context->pass->isStopped()) {
-            $this->markFeedCovered($context, $context->startedAt);
+            $this->markFeedCovered($context, $context->startedAt, forgetsAsks: true);
         }
         // A title of the owed list that a bounded pass worked and left owed, as one no source names
         // is left while no pass searches, goes to the back of the list, so the next scan's share
@@ -366,6 +367,10 @@ class MetadataProviderTitleSync
 
         $force = [];
         $firstUnread = null;
+        // The feed reaches no further back than its window, so the titles fetched before it are fetched
+        // again. They come before any ask, so the days count as read once the last series was asked.
+        $beforeWindow = $staleBefore === null ? Result::successWithArray([]) : $this->rows->titleIdsFetchedBefore($context->connectionId, $staleBefore)->log($this->resultHandler, __METHOD__);
+        $stale = $beforeWindow->isSuccess() ? array_fill_keys($beforeWindow->getValue(), true) : [];
         // The days each kind could not be listed in full, by kind, each with what the provider said of it.
         $unlisted = [];
         for ($day = $from; $day <= $today; $day = $day->modify('+1 day')) {
@@ -401,11 +406,23 @@ class MetadataProviderTitleSync
         }
         // A kind whose titles are fetched with no ask comes first, so they are fetched before the asks.
         uksort($unlisted, static fn(string $a, string $b): int => ($titles->titleChangeWindowDays(MediaKind::from($a)) !== null) <=> ($titles->titleChangeWindowDays(MediaKind::from($b)) !== null));
+        $kindsAsked = count(array_filter(array_keys($unlisted), static fn(string $kind): bool => $titles->titleChangeWindowDays(MediaKind::from($kind)) !== null));
         foreach ($unlisted as $kind => $days) {
             if ($context->pass->isOver()) {
                 break;
             }
-            $found = $this->unlistedDaysTitles($context, $titles, MediaKind::from($kind), $days, $force, $progress);
+            $readThrough = min($firstUnread ?? $today, $today)->modify('-1 day');
+            $found = $this->unlistedDaysTitles(
+                $context,
+                $titles,
+                MediaKind::from($kind),
+                $days,
+                $force + $stale,
+                $progress,
+                $from->format('Y-m-d'),
+                $readThrough < $from || $beforeWindow->isFailure() ? null : $readThrough->format('Y-m-d'),
+                $kindsAsked === 1,
+            );
             if ($found === null) {
                 $first = new \DateTimeImmutable($days[0]['day'], new \DateTimeZone('UTC'));
                 $firstUnread = $firstUnread === null ? $first : min($firstUnread, $first);
@@ -417,15 +434,16 @@ class MetadataProviderTitleSync
             }
         }
         $context->stats->feedTitles = count($force);
+        $force += $stale;
 
         // A title is fetched again before its data reaches the age TMDB's terms allow it to be kept.
         $limitDay = $today->modify('-' . SettingsRegistry::METADATA_PROVIDER_REFETCH_AGE_DAYS . ' days');
         $staleBefore = max($staleBefore ?? '', $limitDay->format('Y-m-d H:i:s'));
         if (!$context->pass->isOver()) {
-            $stale = $this->rows->titleIdsFetchedBefore($context->connectionId, $staleBefore)->log($this->resultHandler, __METHOD__);
-            foreach ($stale->isSuccess() ? $stale->getValue() : [] as $titleId) {
+            $aged = $this->rows->titleIdsFetchedBefore($context->connectionId, $staleBefore)->log($this->resultHandler, __METHOD__);
+            foreach ($aged->isSuccess() ? $aged->getValue() : [] as $titleId) {
                 $force[$titleId] = true;
-                $context->stats->staleTitles++;
+                $stale[$titleId] = true;
             }
             foreach ($this->agedSlice($context, $staleBefore, $limitDay) as $titleId) {
                 $force[$titleId] = true;
@@ -447,6 +465,7 @@ class MetadataProviderTitleSync
                 $force[$titleId] ??= false;
             }
         }
+        $context->stats->staleTitles = count($stale);
         $this->addOwed($context, $force);
 
         LineChange::before($progress);
@@ -455,7 +474,7 @@ class MetadataProviderTitleSync
         $due = array_diff_key($force, $context->fetchedTitles);
         $this->work($context, $titles, $due, $progress, count($force) - count($due));
         if (!$context->pass->isOver()) {
-            $this->markFeedCovered($context, $firstUnread === null ? $context->startedAt : $firstUnread->format('Y-m-d H:i:s'));
+            $this->markFeedCovered($context, $firstUnread === null ? $context->startedAt : $firstUnread->format('Y-m-d H:i:s'), forgetsAsks: $firstUnread === null);
             // A series that came before the conversions were asked gets them over the first refreshes, not at its next refetch.
             $progress->note('asking the episode links of series that have none');
             $this->episodeIds->askMissing($context);
@@ -550,27 +569,30 @@ class MetadataProviderTitleSync
         }
     }
 
-    /** @param array<int, bool> $force */
-    private function workChunk(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, array $force): void
+    /**
+     * @param array<int, bool> $force
+     * @return bool False when the database did not give or take what the titles need, so nothing says they were worked.
+     */
+    private function workChunk(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, array $force): bool
     {
         $titleIds = array_keys($force);
         $sources = $this->sourceIds->sourcesFor($titleIds, $context->sourceOrder)->log($this->resultHandler, __METHOD__);
         if ($sources->isFailure()) {
-            return;
+            return false;
         }
         $sources = $this->nfoIds->withFileIds($sources->getValue())->log($this->resultHandler, __METHOD__);
         $stored = $this->rows->rowsFor($context->connectionId, $titleIds)->log($this->resultHandler, __METHOD__);
         $confirmed = $this->choices->confirmedIds($context->connection->type, $titleIds)->log($this->resultHandler, __METHOD__);
         $declined = $this->choices->notOnProvider($context->connection->type, $titleIds)->log($this->resultHandler, __METHOD__);
         if ($sources->isFailure() || $stored->isFailure() || $confirmed->isFailure() || $declined->isFailure()) {
-            return;
+            return false;
         }
         $storedRows = $stored->getValue();
         $settled = array_values(array_diff($titleIds, array_keys($sources->getValue())));
         $episodeService = $this->episodesRegistry->forType($context->connection->type);
         $orders = $episodeService === null ? [] : $this->resolveOrders($context, $sources->getValue());
         if ($orders === null) {
-            return;
+            return false;
         }
 
         /** @var array<int, array{anchor: MetadataProviderAnchor, externalId: ?string}> $anchored */
@@ -830,7 +852,7 @@ class MetadataProviderTitleSync
             // titles stay owed, and the next scan asks once the database takes writes again.
             $context->pass->stop();
 
-            return;
+            return false;
         }
         $context->stats->noteWritten(array_map(static fn(MetadataProviderTitleWrite $write): int => $write->mediaTitleId, $writes));
         $context->stats->noteChanged($saved->getValue());
@@ -880,6 +902,8 @@ class MetadataProviderTitleSync
         $this->owed->settle($context->connectionId, array_values(array_diff($settled, $reowed)))->log($this->resultHandler, __METHOD__);
         $this->owed->keepOwed($context->connectionId, $passing)->log($this->resultHandler, __METHOD__);
         $this->countFailures($context, $failed);
+
+        return true;
     }
 
     /**
@@ -1443,15 +1467,30 @@ class MetadataProviderTitleSync
      *
      * The titles each chunk of asks found are fetched before the next chunk is asked, and the titles
      * of `$force` before the first, because a pass that ends while it asks, at a rate limit, a Stop,
-     * or a time limit, keeps only what it wrote. The days stay unread then, and the next refresh asks
-     * no title that this one fetched, because its fetch is later than the days.
+     * or a time limit, keeps only what it wrote. The titles are asked in the order of their IDs, and
+     * the last one asked is kept on the connection as {@see ChangeFeedAsks}, so the next refresh asks
+     * the titles after it first, over every day, and then the others about the days that came since.
+     * Once the last title was asked, the days asked count as read, even when the pass ends later.
      *
      * @param list<array{day: string, detail: string}> $days The days of the kind, oldest first, with what the provider said of each.
      * @param array<int, bool> $force The titles the refresh fetches already, which are not asked.
+     * @param string $firstDay The first day the refresh reads. Asks kept through an earlier day say nothing of its days.
+     * @param string|null $readThrough The last ended day before the first one whose list could not be read, or null for none.
+     *        A title asked about a later day still waits for the day that was not read.
+     * @param bool $marksDays Whether the titles of no other kind are asked, so the days count as read with this one.
      * @return list<int>|null
      */
-    private function unlistedDaysTitles(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, MediaKind $kind, array $days, array $force, WorkProgressListener $progress): ?array
-    {
+    private function unlistedDaysTitles(
+        MetadataProviderSyncContext $context,
+        MetadataProviderTitles $titles,
+        MediaKind $kind,
+        array $days,
+        array $force,
+        WorkProgressListener $progress,
+        string $firstDay,
+        ?string $readThrough,
+        bool $marksDays,
+    ): ?array {
         $dayNames = array_column($days, 'day');
         $lastEnd = self::dayEnd($dayNames[count($dayNames) - 1]);
         $held = $this->rows->providerIdsFetchedBefore($context->connectionId, $kind, $lastEnd)->log($this->resultHandler, __METHOD__);
@@ -1461,7 +1500,6 @@ class MetadataProviderTitleSync
         $held = array_diff_key($held->getValue(), $force);
         $window = $titles->titleChangeWindowDays($kind);
         $series = $kind === MediaKind::Series;
-        $titlesAsked = $series ? CountFormatter::withNoun(count($held), 'series', 'series') : CountFormatter::withNoun(count($held), 'movie', 'movies');
         $one = count($dayNames) === 1;
         $dayText = $one
             ? DateFormatter::storedDay($dayNames[0])
@@ -1474,68 +1512,72 @@ class MetadataProviderTitleSync
         );
         $ended = $one ? 'that day ended' : 'the last of those days ended';
         $details = implode(' ', array_column($days, 'detail'));
-        $this->logger->warning(
-            $window !== null
-                ? sprintf('%s, so Tabularr asks the %s it fetched before %s whether each changed %s. %s', $tooMany, $titlesAsked, $ended, $one ? 'that day' : 'in those days', $details)
-                : sprintf('%s, so Tabularr fetches again the %s it fetched before %s. %s', $tooMany, $titlesAsked, $ended, $details),
-            LogCategory::forClass(self::class),
-        );
+        $counted = static fn(int $count): string => $series ? CountFormatter::withNoun($count, 'series', 'series') : CountFormatter::withNoun($count, 'movie', 'movies');
         if ($window === null) {
+            $this->logger->warning(
+                sprintf('%s, so Tabularr fetches again the %s it fetched before %s. %s', $tooMany, $counted(count($held)), $ended, $details),
+                LogCategory::forClass(self::class),
+            );
             $context->stats->unlistedDayTitles += count($held);
 
             return array_keys($held);
         }
 
-        // Each title's windows, oldest first, from the first such day that ended after its fetch.
+        $asked = $this->rows->changeFeedAsks($context->connectionId, $kind)->log($this->resultHandler, __METHOD__);
+        $asked = $asked->isSuccess() ? $asked->getValue() : null;
+        $asked = $asked !== null && $asked->through >= $firstDay ? $asked : null;
+        // The titles that answered an earlier refresh that they changed are fetched with the others found before the asks.
+        $changed = array_values(array_filter($asked->changed ?? [], static fn(int $titleId): bool => isset($held[$titleId])));
+        $context->feedChanged += array_fill_keys($changed, true);
+        $force += array_fill_keys($changed, true);
+        $held = array_diff_key($held, $force);
+        // Each title's windows, oldest first, over the days that ended after its fetch and that it was not asked about.
+        ksort($held);
         $windows = [];
         foreach ($held as $titleId => $title) {
-            $windows[$titleId] = self::askWindows(array_values(array_filter($dayNames, static fn(string $day): bool => self::dayEnd($day) > $title['fetchedAt'])), $window);
+            $windows[$titleId] = self::askWindows(array_values(array_filter(
+                $dayNames,
+                static fn(string $day): bool => self::dayEnd($day) > $title['fetchedAt'] && $asked?->cover($titleId, $day) !== true,
+            )), $window);
         }
         $windows = array_filter($windows, static fn(array $asks): bool => $asks !== []);
+        $total = count($windows);
+        $this->logger->warning(sprintf(
+            '%s, so Tabularr asks the %s whether each changed %s. %s',
+            $tooMany,
+            $asked === null ? $counted(count($held)) . ' it fetched before ' . $ended : $counted($total) . ' it has not asked yet',
+            $one ? 'that day' : 'in those days',
+            $details,
+        ), LogCategory::forClass(self::class));
 
         $this->readConversionAbsences($context);
-        $this->fetchBeforeAsking($context, $titles, $force, $progress);
+        $keeps = $this->fetchBeforeAsking($context, $titles, $force, $progress);
 
         // The line leads with what the run does and its count, because the Task Dashboard's row
         // shows two lines of it, and the warning above gives the reason in the run's log.
         $note = 'Checking each ' . ($series ? 'series' : 'movie') . ' for ' . $dayText;
-        $total = count($windows);
         // The line says why before the first answer, because a chunk of titles takes seconds to ask.
         LineChange::before($progress);
         self::checkLine($progress, $note, $dayText, 0, $total, $kind);
-        $changed = [];
-        $done = 0;
         $context->stats->unlistedDayChecks += $total;
-        // A pass that ended stops at the next chunk, which every round with a title left has.
-        for ($round = 0; $windows !== []; $round++) {
-            // This round's ask of each title still undecided, grouped by its window.
-            $asks = [];
-            foreach ($windows as $titleId => $titleWindows) {
-                $asks[implode('..', $titleWindows[$round])][$titleId] = $held[$titleId]['providerId'];
-            }
-            foreach ($asks as $span => $ids) {
-                [$first, $last] = explode('..', $span);
-                foreach (array_chunk($ids, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true) as $chunk) {
-                    if ($context->pass->isOver()) {
-                        break 3;
-                    }
-                    $answered = $context->pass->answeredRequests();
-                    $found = [];
-                    foreach ($titles->changedBetween($context->connection, $kind, $chunk, $first, $last, $context->pass) as $titleId => $answer) {
-                        $lastWindow = count($windows[$titleId]) === $round + 1;
-                        if ($answer->isSuccess() ? $answer->getValue() === true : $answer->getFailureReason() !== MetadataProviderFailure::PassEnded) {
-                            $found[$titleId] = true;
-                        } elseif (!$lastWindow) {
-                            continue;
-                        }
-                        unset($windows[$titleId]);
-                        $done++;
-                    }
-                    $context->stats->requests += $context->pass->answeredRequests() - $answered;
-                    $changed = [...$changed, ...array_keys($found)];
-                    $this->fetchFound($context, $titles, $found);
-                    self::checkLine($progress, $note, $dayText, $done, $total, $kind);
-                }
+        $done = 0;
+        $check = static function (int $decided) use (&$done, $progress, $note, $dayText, $total, $kind): void {
+            $done += $decided;
+            self::checkLine($progress, $note, $dayText, $done, $total, $kind);
+        };
+        // The titles an earlier refresh did not reach come first, and with them its days are asked of
+        // every title. The titles it reached follow, about the days that came since.
+        $parts = $asked === null ? [[$windows, $readThrough, 0]] : [
+            [array_filter($windows, static fn(int $titleId): bool => $titleId > $asked->lastTitleId, ARRAY_FILTER_USE_KEY), $asked->through, $asked->lastTitleId],
+            [array_filter($windows, static fn(int $titleId): bool => $titleId <= $asked->lastTitleId, ARRAY_FILTER_USE_KEY), $readThrough, 0],
+        ];
+        foreach ($parts as [$partWindows, $through, $lastAsked]) {
+            $keeps = $keeps && $through !== null && $readThrough !== null && $through <= $readThrough;
+            $part = $this->askInOrder($context, $titles, $kind, $held, $partWindows, self::dayEnd($dayNames[count($dayNames) - 1]), $keeps ? $through : null, $lastAsked, $check);
+            $changed = [...$changed, ...$part['changed']];
+            $keeps = $keeps && $part['whole'] && $marksDays;
+            if ($keeps && $through !== null) {
+                $this->markFeedCovered($context, self::dayEnd($through), forgetsAsks: true);
             }
         }
         $context->stats->unlistedDayTitles += count($changed);
@@ -1544,44 +1586,163 @@ class MetadataProviderTitleSync
     }
 
     /**
+     * Asks titles whether they changed, a chunk at a time in the order given, each over all its
+     * windows before the next chunk starts, and fetches the ones that did.
+     *
+     * @param array<int, array{providerId: string, fetchedAt: string}> $held
+     * @param array<int, list<array{0: string, 1: string}>> $windows The windows of each title, by title ID in ascending order.
+     * @param string $daysEnd The instant the last of the days ended.
+     * @param string|null $keptThrough The day through which each title counts as asked once its windows were, or null to keep nothing.
+     * @param int $lastAsked The last title asked before these, or 0 for none.
+     * @param \Closure(int): void $check Takes the number of titles each ask decided.
+     * @return array{changed: list<int>, whole: bool} The titles that changed or whose answer failed, and whether every title was asked and each of those fetched.
+     */
+    private function askInOrder(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, MediaKind $kind, array $held, array $windows, string $daysEnd, ?string $keptThrough, int $lastAsked, \Closure $check): array
+    {
+        $changed = [];
+        $unfetched = [];
+        foreach (array_chunk($windows, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true) as $chunk) {
+            $open = $chunk;
+            // Only a pass that ended leaves a title undecided after its last window, and then no round follows.
+            for ($round = 0; $open !== [] && !$context->pass->isOver(); $round++) {
+                // This round's ask of each title still undecided, grouped by its window.
+                $asks = [];
+                foreach ($open as $titleId => $titleWindows) {
+                    $asks[implode('..', $titleWindows[$round])][$titleId] = $held[$titleId]['providerId'];
+                }
+                foreach ($asks as $span => $ids) {
+                    if ($context->pass->isOver()) {
+                        return ['changed' => $changed, 'whole' => false];
+                    }
+                    [$first, $last] = explode('..', $span);
+                    $answered = $context->pass->answeredRequests();
+                    $found = [];
+                    $decided = 0;
+                    foreach ($titles->changedBetween($context->connection, $kind, $ids, $first, $last, $context->pass) as $titleId => $answer) {
+                        // A failure as the pass ends tells of the provider rather than the title, which is asked again.
+                        if ($answer->isFailure() && ($answer->getFailureReason() === MetadataProviderFailure::PassEnded || $context->pass->isOver())) {
+                            continue;
+                        }
+                        if ($answer->isFailure() || $answer->getValue() === true) {
+                            $found[$titleId] = true;
+                        } elseif (count($open[$titleId]) !== $round + 1) {
+                            continue;
+                        }
+                        unset($open[$titleId]);
+                        $decided++;
+                    }
+                    $context->stats->requests += $context->pass->answeredRequests() - $answered;
+                    $changed = [...$changed, ...array_keys($found)];
+                    $unfetched += $this->fetchFound($context, $titles, $found, $daysEnd);
+                    // It is kept before the line is written, because a Stop ends the process there.
+                    if ($keptThrough !== null) {
+                        $lastAsked = self::lastBefore(array_keys($chunk), $open) ?? $lastAsked;
+                        $this->keepAsks($context, $kind, $lastAsked, $keptThrough, array_keys($unfetched));
+                    }
+                    $check($decided);
+                }
+            }
+            if ($context->pass->isOver()) {
+                return ['changed' => $changed, 'whole' => false];
+            }
+        }
+
+        return ['changed' => $changed, 'whole' => $unfetched === []];
+    }
+
+    /**
+     * The last title before the first one still to be asked, or null when that is the first of them.
+     *
+     * @param list<int> $titleIds
+     * @param array<int, mixed> $open The titles still to be asked, by title ID.
+     */
+    private static function lastBefore(array $titleIds, array $open): ?int
+    {
+        $last = null;
+        foreach ($titleIds as $titleId) {
+            if (isset($open[$titleId])) {
+                break;
+            }
+            $last = $titleId;
+        }
+
+        return $last;
+    }
+
+    /**
+     * Keeps on the connection how far the asks came, so the next refresh goes on after them.
+     *
+     * @param int $lastTitleId The last title asked, or 0 when none was asked whole, which keeps nothing.
+     * @param list<int> $changed The titles that changed and still wait to be fetched.
+     */
+    private function keepAsks(MetadataProviderSyncContext $context, MediaKind $kind, int $lastTitleId, string $through, array $changed): void
+    {
+        if ($lastTitleId === 0) {
+            return;
+        }
+        $this->connectionRepository->mergeProperties($context->connectionId, [
+            MetadataProviderTitleRepository::CHANGE_FEED_ASKED => [$kind->value => ['last_title' => $lastTitleId, 'through' => $through, 'changed' => $changed]],
+        ])->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * Fetches the titles a refresh has found before it asks others whether they changed, so a pass
      * that ends while it asks keeps them. Its line counts them, because a day of movies the provider
      * cannot list can name every movie of the library.
      *
      * @param array<int, bool> $force
+     * @return bool Whether every one of them was worked.
      */
-    private function fetchBeforeAsking(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, array $force, WorkProgressListener $progress): void
+    private function fetchBeforeAsking(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, array $force, WorkProgressListener $progress): bool
     {
         $due = array_diff_key($force, $context->fetchedTitles);
         if ($due === []) {
-            return;
+            return true;
         }
         $total = count($due);
         $done = 0;
+        $worked = true;
         LineChange::before($progress);
         self::fetchLine($progress, $done, $total);
         foreach (array_chunk($due, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true) as $chunk) {
             if ($context->pass->isOver()) {
-                return;
+                return false;
             }
-            $this->workChunk($context, $titles, $chunk);
+            $worked = $this->workChunk($context, $titles, $chunk) && $worked;
             $done += count($chunk);
             self::fetchLine($progress, $done, $total);
         }
+
+        return $worked && !$context->pass->isOver();
     }
 
     /**
-     * Fetches the titles one chunk of asks found, unless the pass ended with it.
+     * Fetches the titles one chunk of asks found, unless the pass ended with it, and gives back the
+     * ones that hold no answer since the days ended because the pass ended or the database failed, so
+     * the next refresh asks about them again. Any other the provider could not answer for is owed.
      *
      * @param array<int, true> $found
+     * @param string $daysEnd The instant the last of the days ended.
+     * @return array<int, true>
      */
-    private function fetchFound(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, array $found): void
+    private function fetchFound(MetadataProviderSyncContext $context, MetadataProviderTitles $titles, array $found, string $daysEnd): array
     {
         if ($found === [] || $context->pass->isOver()) {
-            return;
+            return $found;
         }
         $context->feedChanged += $found;
-        $this->workChunk($context, $titles, $found);
+        $worked = $this->workChunk($context, $titles, $found);
+        if ($worked && !$context->pass->isOver()) {
+            return [];
+        }
+        $rows = $this->rows->rowsFor($context->connectionId, array_keys($found))->log($this->resultHandler, __METHOD__);
+        $rows = $rows->isSuccess() ? $rows->getValue() : [];
+
+        return array_filter($found, static function (int $titleId) use ($rows, $daysEnd): bool {
+            $fetchedAt = ($rows[$titleId] ?? null)?->fetchedAt;
+
+            return $fetchedAt === null || min($fetchedAt, $rows[$titleId]->episodesFetchedAt ?? $fetchedAt) < $daysEnd;
+        }, ARRAY_FILTER_USE_KEY);
     }
 
     /** The line of the titles fetched before others are asked, with its own count, as {@see checkLine()} has. */
@@ -1754,9 +1915,11 @@ class MetadataProviderTitleSync
         return $due->isSuccess() ? $due->getValue() : [];
     }
 
-    private function markFeedCovered(MetadataProviderSyncContext $context, string $instant): void
+    /** @param bool $forgetsAsks Whether every title was asked about the days before the instant, so no refresh goes on with them. */
+    private function markFeedCovered(MetadataProviderSyncContext $context, string $instant, bool $forgetsAsks): void
     {
-        $this->connectionRepository->mergeProperties($context->connectionId, ['change_feed_through' => $instant])->log($this->resultHandler, __METHOD__);
+        $asks = $forgetsAsks ? [MetadataProviderTitleRepository::CHANGE_FEED_ASKED => null] : [];
+        $this->connectionRepository->mergeProperties($context->connectionId, ['change_feed_through' => $instant, ...$asks])->log($this->resultHandler, __METHOD__);
     }
 
     /** @return Result<MetadataProviderSyncStats> */

@@ -13,6 +13,7 @@ use App\Connections\Servarr\Updates\ServarrCommandProcessor;
 use App\Connections\Servarr\Updates\ServarrFileRenameProcessor;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerNoItemReason;
@@ -54,6 +55,9 @@ final class RenameInSonarrTest extends TestCase
     /** Whether Sonarr's Rename Episodes is checked, null where it did not say. */
     private ?bool $renames = true;
 
+    /** The system the paths are read as, and null is this computer's. */
+    private ?HostPlatform $host = null;
+
     public function testTheListHoldsSonarrsNewNameAndTheNameItKeeps(): void
     {
         $this->files = [self::file(102, 'S01E02 - Bo Fight.mkv'), self::file(103, 'S01E03 - Barefoot Pedaler.mkv')];
@@ -66,6 +70,16 @@ final class RenameInSonarrTest extends TestCase
             array_map(static fn(RenameInSonarrRow $row): array => [$row->fileId, $row->nameNow, $row->newNameText()], $preview->rows),
         );
         self::assertSame([[102], 'Rename 1 File', ''], [$preview->renamedIds(), $preview->buttonLabel(), $preview->emptyText()]);
+    }
+
+    /** A new name that holds a backslash, which Sonarr on Linux or a Mac can give, is listed whole. */
+    public function testANewNameWithABackslashIsListedWhole(): void
+    {
+        $this->host = HostPlatform::Linux;
+        $this->files = [self::file(102, 'S01E02 - Bo Fight.mkv')];
+        $this->plan = [self::FOLDER . 'S01E02 - Bo Fight.mkv' => MediaManagerFileRename::rename(9, self::FOLDER . 'S01E02 - Bo Fight.mkv', self::FOLDER . 'S01E02 - AC\\DC.mkv')];
+
+        self::assertSame(['S01E02 - AC\\DC.mkv'], array_map(static fn(RenameInSonarrRow $row): string => $row->newNameText(), $this->preview()->rows));
     }
 
     /**
@@ -151,7 +165,7 @@ final class RenameInSonarrTest extends TestCase
             return Result::successWithArray(['job_id' => 1]);
         });
 
-        return new RenameInSonarr($map, $paths, MediaManagerPorts::servarrTitles($commands, $logger), MediaManagerPorts::servarrRenamers($commands), $handler, new TaskRegistry(), new ResultHandler($logger));
+        return new RenameInSonarr($map, $paths, MediaManagerPorts::servarrTitles($commands, $logger), MediaManagerPorts::servarrRenamers($commands), $handler, new TaskRegistry(), new ResultHandler($logger), $this->host);
     }
 
     private static function file(int $id, string $name): FileNamedOtherwise

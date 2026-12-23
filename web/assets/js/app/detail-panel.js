@@ -734,7 +734,7 @@ function deriveParentPathFromFilePath(filePath) {
 
 /** @param {string} pathValue */
 function normalizeAutoScanPath(pathValue) {
-    return String(pathValue || "").trim().replace(/\\/g, "/").replace(/\/+$|\\+$/g, "");
+    return toForwardSlashes(String(pathValue || "").trim()).replace(/\/+$/, "");
 }
 
 /**
