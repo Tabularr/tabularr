@@ -142,4 +142,21 @@ final class SplitSubtitleCutterTest extends TestCase
         self::assertStringContainsString("00:00:00,000 --> 00:00:01,500\nTwo", (string) $cut->getValue()[1]);
         self::assertStringNotContainsString('One', (string) $cut->getValue()[1]);
     }
+
+    /**
+     * A part cut on keyframes starts on a picture a little before the time FFmpeg names, and shows it a little
+     * after its own start, so a line of the file beside it stands where the same line inside it does.
+     */
+    public function testASubtitleBesideAPartCutOnKeyframesStandsOnItsPicture(): void
+    {
+        $text = "1\n00:00:24,000 --> 00:00:28,000\nAcross\n\n2\n00:00:30,000 --> 00:00:31,000\nTwo\n";
+        $segments = [new SplitSegment('/tmp/a.mkv', '/tv/a.mkv', 0.0, 26.059), new SplitSegment('/tmp/b.mkv', '/tv/b.mkv', 26.059, 33.9, keyframeInFile: 26.0, pictureAt: 0.08)];
+        $cutter = \Tests\Support\SplitSubtitleCutters::under(sys_get_temp_dir());
+        $cut = $cutter->cut($text, 'srt', $segments);
+
+        self::assertTrue($cut->isSuccess(), $cut->getMessage());
+        self::assertStringContainsString("00:00:24,000 --> 00:00:26,000\nAcross", (string) $cut->getValue()[0]);
+        self::assertStringContainsString("00:00:00,080 --> 00:00:02,080\nAcross", (string) $cut->getValue()[1]);
+        self::assertStringContainsString("00:00:04,080 --> 00:00:05,080\nTwo", (string) $cut->getValue()[1]);
+    }
 }

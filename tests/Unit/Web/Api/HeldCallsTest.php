@@ -96,6 +96,10 @@ final class HeldCallsTest extends TestCase
         self::assertSame(503, $answer?->getStatusCode());
         self::assertSame((string) SettingsRegistry::API_COMPACTION_RETRY_AFTER_SECONDS, $answer->getHeaders()['Retry-After'] ?? null);
         self::assertLessThan(5.0, (hrtime(true) - $started) / 1e9);
+        self::assertSame(
+            'Tabularr is compacting its database, so it cannot save a change or start a task until that has finished. Nothing was saved or started. Send the request again after the time in Retry-After.',
+            Json::decodeObjectOrEmpty($answer->getBody())['detail'] ?? null,
+        );
         self::assertNull($this->gate($pause)->answer(new Request('POST', '/api/v1/files/search')));
         $holder->end();
     }

@@ -104,6 +104,9 @@ tabularr_configure() {
     fi
 }
 
+# Set when the system refused the restart of an upgrade.
+RESTART_FAILED=""
+
 # The missing media tools, then the summary, with $1 the state of a service that is turned off:
 # `new` on a fresh install, which prints how to start it, and `turned-off` after. A missing tool is
 # a note rather than a failure, because it is a supported configuration, and on Arch it is the
@@ -120,6 +123,8 @@ tabularr_report() {
     # program holds.
     if [ ! -d /run/systemd/system ]; then
         TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --state=no-systemd || true
+    elif [ -n "$RESTART_FAILED" ] && systemctl is-active --quiet tabularr.service; then
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr --state=restart-failed || true
     elif systemctl is-active --quiet tabularr.service; then
         TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr \
             --startup-issue=/run/tabularr/startup-issue.txt --wait-seconds=20 || true
@@ -219,6 +224,9 @@ post_upgrade() {
     tabularr_first_setup_is_owed && FIRST_SETUP=1
     tabularr_configure || {
         tabularr_configure_failed
+        # The old server still runs, with its own program file replaced, so every task it starts
+        # fails. The service is restarted all the same. See that script.
+        sh "$APP_DIR/deploy/restart-after-failed-setup.sh" arch || true
         return 1
     }
     if [ -d /run/systemd/system ]; then
@@ -231,7 +239,9 @@ post_upgrade() {
                 log "this is an older version than the one that was installed. If a newer version changed the data, the page offers the backup from before that update and changes nothing until you confirm."
             fi
             log "restarting the service"
-            systemctl try-restart tabularr.service || true
+            # A restart that the system refuses, as for a masked unit, leaves the old server running,
+            # which the report says.
+            systemctl try-restart tabularr.service || RESTART_FAILED=1
         fi
     fi
     tabularr_refresh_icons

@@ -102,6 +102,7 @@ server_predates_the_files() {
 
 # Ends a step that could not set the install up. The cause is printed by the step itself.
 not_set_up() {
+    SAID_HOW_TO_FINISH=1
     echo "Tabularr is installed but not set up$(on_a_first_install ', and it will not start')." >&2
     echo "Fix the cause above, then run:" >&2
     echo "    sudo dpkg --configure tabularr" >&2
@@ -161,11 +162,14 @@ closing_report() {
     UNIT_STATE="$(systemctl is-active tabularr.service 2>/dev/null || true)"
     case "$UNIT_STATE" in
     active | activating)
-        # An upgrade under a policy-rc.d that forbids a restart leaves the earlier version's
-        # server running from files dpkg has replaced. It answers the probe below, which would
-        # call this version running, so the report says which one runs and how to restart it.
-        if policy_forbids try-restart && server_predates_the_files; then
-            TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr --state=not-restarted || true
+        # An upgrade whose restart did not happen, as under a policy-rc.d that forbids it, leaves
+        # the earlier version's server running from files dpkg has replaced. It answers the probe
+        # below, which would call this version running, so the report says which one runs and how
+        # to restart it.
+        if server_predates_the_files; then
+            NOT_RESTARTED=restart-failed
+            ! policy_forbids try-restart || NOT_RESTARTED=not-restarted
+            TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr "--state=$NOT_RESTARTED" || true
             return 0
         fi
         # A non-zero exit means nothing answered, which the report has already said in
@@ -210,11 +214,29 @@ report_moves_behind_the_other_triggers() {
     other_triggers_are_pending && dpkg-trigger --no-await "$LAST_TRIGGER" 2>/dev/null
 }
 
+# Runs however this script ends.
+#
+# A step that failed leaves the old server running with its own program file replaced, so every task it
+# starts fails. The service is restarted then too, and the script still ends with its error. See
+# deploy/restart-after-failed-setup.sh. Nothing is restarted twice, so a step that fails after the
+# restart below leaves the new server alone.
+#
 # preinst said that the program is being replaced, and the server starts no run until this is taken
-# back, which happens however this script ends, after the restart below when there is one. A server
-# that starts meanwhile knows that the file is not about it. See deploy/debian/preinst.
+# back, after the restart. A server that starts meanwhile knows that the file is not about it. See
+# deploy/debian/preinst.
+SAID_HOW_TO_FINISH=""
+SERVICE_WAS_HANDLED=""
+at_the_end() {
+    STATUS=$?
+    if [ "$1" = configure ] && [ "$STATUS" != 0 ] && [ -z "$SERVICE_WAS_HANDLED" ]; then
+        [ -n "$SAID_HOW_TO_FINISH" ] || (not_set_up) || true
+        sh "$APP_DIR/deploy/restart-after-failed-setup.sh" deb || true
+    fi
+    rm -f /run/tabularr-replacing
+    exit "$STATUS"
+}
 case "$1" in
-configure | abort-upgrade) trap 'rm -f /run/tabularr-replacing' EXIT ;;
+configure | abort-upgrade) trap "at_the_end $1" EXIT ;;
 esac
 
 # The newer package's prerm leaves a copy of the script that puts config.json back in
@@ -246,6 +268,7 @@ abort-upgrade | abort-remove | abort-deconfigure)
 esac
 
 if [ ! -x "$FRANKENPHP" ]; then
+    SAID_HOW_TO_FINISH=1
     echo "This Tabularr package is incomplete: $FRANKENPHP is missing. Download the package again." >&2
     exit 1
 fi
@@ -283,7 +306,7 @@ as_account mkdir -p -m 0750 "$DATA_ROOT/logs" "$DATA_ROOT/runtime"
 # manual installs. It is idempotent, so a reinstall or an upgrade over an existing data root
 # leaves live keys untouched.
 if ! "$FRANKENPHP" php-cli "$APP_DIR/bin/clean-retired-task-files.php"; then
-    exit 1
+    not_set_up
 fi
 if ! as_account "$FRANKENPHP" php-cli "$PROVISION"; then
     not_set_up
@@ -409,6 +432,8 @@ if [ -d /run/systemd/system ]; then
         log "the service is turned off on this computer, so it was left stopped"
     fi
 fi
+
+SERVICE_WAS_HANDLED=1
 
 # A user who added the package repository holds its public keys in /etc/apt/keyrings. This
 # replaces that file when it is one the repository published earlier, so a new signing key

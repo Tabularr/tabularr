@@ -147,7 +147,7 @@ Each part's piece goes where the original's subtitle was. A subtitle in a `Subs`
 
 | Format | What the task does |
 |---|---|
-| SubRip (`.srt`), WebVTT (`.vtt`), and Advanced SubStation Alpha (`.ass` and `.ssa`) | It cuts the file at the parts' real starts, as FFmpeg reports them, and moves each cue's times so the part's subtitle starts at the part's start. A cue that runs across a cut is in both parts, ending at the cut in the first and starting at the cut in the second. A part whose stretch holds no cue gets no subtitle file. The styles of an ASS file are kept in each part. |
+| SubRip (`.srt`), WebVTT (`.vtt`), and Advanced SubStation Alpha (`.ass` and `.ssa`) | It cuts the file at the picture each part really starts on, and moves each cue's times so that the cue stands on the same picture in the part, where the same line of a subtitle track inside the part stands too. A cue that runs across a cut is in both parts, ending at the cut in the first and starting at the cut in the second. A part whose stretch holds no cue gets no subtitle file. The styles of an ASS file are kept in each part. |
 | Blu-ray PGS (`.sup`) | It cuts the file at the same starts and moves each picture's time the same way, and keeps every picture's bytes as they are. A picture on screen at a cut is in both parts, shown from the first moment of the second. A part whose stretch holds no picture gets no subtitle file. |
 | VobSub (an `.idx` with its `.sub`) | It cuts the pair the same way, so each part gets an `.idx` and a `.sub` of the pictures of its stretch, every language included, even when the `.sub` mixes the languages' pictures. A picture on screen at a cut shows from the first moment of the second part for as long as the original showed it. An `.idx` whose `.sub` is missing is treated as the next row describes. |
 | MicroDVD (`.sub` with no `.idx` beside it), and any other format | It cannot move the times of the format, so it treats the file like the original video: the file goes to the trash whole with the original, and no part gets it. The split waits in *Staged Files* for a check whatever *Finished Output* says, and the row says which file goes and why. |
@@ -297,6 +297,10 @@ With *Exact Cuts* off, the split is a stream copy, and a stream copy can only st
 ### An MP4 that hides its first frames
 
 A program that cuts the start off an MP4 without encoding it again can only cut at a keyframe, so it keeps the frames from the keyframe before and writes a list into the file that tells a player not to show them. The split keeps them hidden. With *Exact Cuts* on, the first part starts on the first picture the file shows, and the frames from it to the first keyframe are re-encoded. With it off, the first part keeps the hidden frames and such a list of its own. Every time on the row counts from the first picture shown, as a player counts it.
+
+### The timecode of a MOV
+
+A camera can write a timecode into a MOV, the clock time or the count of its first frame, from which an editing program numbers every other frame. FFmpeg copies it into the first part alone, so the task gives each later part a timecode of its own: the file's own plus the frames before the picture the part starts on, counted at the file's own rate. This holds with *Exact Cuts* on and off. With it off, each later part of such a file is copied once more for it. A file without a timecode gets none.
 
 ### Cuts less than a minute apart leave the file whole
 

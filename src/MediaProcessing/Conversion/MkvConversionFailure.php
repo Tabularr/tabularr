@@ -24,5 +24,8 @@ enum MkvConversionFailure
     /** The message holds the two durations. */
     case DurationDiffers;
 
+    /** The output is longer by the seconds the original's edit list hides at its start. The message says how many. */
+    case HiddenStart;
+
     case Install;
 }

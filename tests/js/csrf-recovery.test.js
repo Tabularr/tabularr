@@ -1,6 +1,7 @@
 /**
  * A request refused for a stale CSRF token is renewed and sent again once, with no word to the
- * user, and every other refusal reaches the caller as it arrived.
+ * user, and every other refusal reaches the caller as it arrived. A save the server refused while it
+ * compacts its database shows the server's sentence.
  *
  * Mirrors: web/assets/js/app/csrf-recovery.js
  */
@@ -8,7 +9,7 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
 import {appState} from "app/state";
 import {installFetchGuard} from "app/core";
-import {installHtmxCsrfRecovery, recoverStaleCsrfRefusal} from "app/csrf-recovery";
+import {installCompactionRefusal, installHtmxCsrfRecovery, recoverStaleCsrfRefusal} from "app/csrf-recovery";
 import {toast} from "app/toast";
 
 const STALE = "stale-token";
@@ -326,5 +327,47 @@ describe("csrf-recovery", () => {
             await vi.waitFor(() => expect(shown).toHaveBeenCalledWith("This request could not be verified. Reload the page and try again."));
             expect(issueRequest).not.toHaveBeenCalled();
         });
+    });
+});
+
+const SENTENCE = "Tabularr is compacting its database. Nothing was saved or started. Try again in a few minutes.";
+
+/**
+ * @param {number} status
+ * @param {Record<string, string>} headers
+ */
+function refuse(status, headers) {
+    document.body.dispatchEvent(new CustomEvent("htmx:responseError", {
+        bubbles: true,
+        detail: {xhr: {status, responseText: SENTENCE, getResponseHeader: (/** @type {string} */ name) => headers[name] ?? null}},
+    }));
+}
+
+describe("a save refused during a compaction", () => {
+    beforeAll(installCompactionRefusal);
+    afterEach(() => {
+        vi.restoreAllMocks();
+        document.body.innerHTML = "";
+    });
+
+    it("shows the sentence and leaves the form as it was", () => {
+        const said = vi.spyOn(toast, "error").mockImplementation(() => undefined);
+        document.body.innerHTML = '<form><input value=""></form>';
+        const input = /** @type {HTMLInputElement} */ (document.querySelector("input"));
+        input.value = "typed";
+
+        refuse(503, {"X-Tabularr-Not-Saved": "database_compaction"});
+
+        expect(said).toHaveBeenCalledExactlyOnceWith(SENTENCE);
+        expect(input.value).toBe("typed");
+    });
+
+    it("says nothing about another failure", () => {
+        const said = vi.spyOn(toast, "error").mockImplementation(() => undefined);
+
+        refuse(503, {});
+        refuse(500, {"X-Tabularr-Not-Saved": "database_compaction"});
+
+        expect(said).not.toHaveBeenCalled();
     });
 });

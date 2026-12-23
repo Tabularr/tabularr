@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Site\Content;
 
+use Site\Markdown\HeadingIds;
+
 /**
  * Holds the manual's task groups to one page per built-in task, each in the shape a task page
  * has.

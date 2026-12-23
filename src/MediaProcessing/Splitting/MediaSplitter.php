@@ -42,7 +42,8 @@ use App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties;
  * and one that is not share every step up to the install.
  *
  * What the segment muxer leaves out of a part is added by {@see SplitPartWriter}, and the subtitle lines
- * that run across a cut are given to the parts on both sides of it by {@see KeyframePartLines}.
+ * that run across a cut are given to the parts on both sides of it by {@see KeyframePartLines}. FFmpeg gives
+ * the timecode of a MOV to the first part alone, so each later part gets a {@see PartTimecode} of its own.
  *
  * A stream copy starts each part on the first keyframe at or after its cut, so a part's start
  * and length come from the segment list ffmpeg writes beside the segments, which names where
@@ -64,6 +65,9 @@ final class MediaSplitter
 {
     /** What the log says when the subtitle lines at the cuts could not be written. */
     private const string LINES_LOST = 'The subtitle lines that run across a cut could not be written, so each is whole in the part before the cut and missing from the part after it.';
+
+    /** What the log says when a later part could not be given a timecode. */
+    private const string TIMECODE_LOST = 'It has no timecode, because the copy that adds one could not be written.';
 
     /** The segment list beside the segments, named after the same temp prefix. */
     private const string LIST_SUFFIX = '_segments.csv';
@@ -131,7 +135,7 @@ final class MediaSplitter
         }
         $source = $read->getValue();
         try {
-            return $this->cutSource($source, $cutTimes, $episodes, $finalPaths, $options);
+            return $this->cutSource($source, $cutTimes, $episodes, $finalPaths, $options, $sidecarSuffixes !== []);
         } finally {
             $this->partWriter->discard($source);
         }
@@ -152,9 +156,10 @@ final class MediaSplitter
      * @param float[] $cutTimes
      * @param array<int|string, mixed> $episodes
      * @param list<string> $finalPaths
+     * @param bool $hasSubtitleFiles Whether the parts get subtitle files beside them, whose lines count from the picture each part starts on.
      * @return Result<list<SplitSegment>>
      */
-    private function cutSource(SplitSource $source, array $cutTimes, array $episodes, array $finalPaths, SplitOptions $options): Result
+    private function cutSource(SplitSource $source, array $cutTimes, array $episodes, array $finalPaths, SplitOptions $options, bool $hasSubtitleFiles): Result
     {
         $file = $source->path;
         $durationSeconds = $source->durationSeconds;
@@ -277,11 +282,17 @@ final class MediaSplitter
         $listed = $this->readSegmentList($listPath);
         $text = $streams->isFailure() ? $streams : $this->partLines->mp4Text($streams->getValue(), $file);
         $hasLines = $lineOptions !== [] || $text->isFailure() || $text->getValue() !== [];
-        $starts = !$hasLines ? Result::successWithArray([], '', LogLevel::Debug) : $this->partLines->starts(
+        $starts = !$hasLines && !$hasSubtitleFiles && $source->timecode === null ? Result::successWithArray([], '', LogLevel::Debug) : $this->partLines->starts(
             $file,
             array_map(static fn(int $part): ?float => $listed[$part][0] ?? null, range(0, count($episodes) - 1)),
             array_map(static fn(int $part): string => self::writtenSegment($prefix, $ext, $part), range(0, count($episodes) - 1)),
         );
+        if ($hasSubtitleFiles && $starts->isFailure()) {
+            $this->logger->notice("The subtitle files beside the parts can stand a tenth of a second early, because the picture each part starts on is not known.\n" . $starts->getMessage());
+        }
+        if ($source->timecode !== null && $starts->isFailure()) {
+            $this->logger->warning("The parts after the first have no timecode, because the picture each part starts on is not known.\n" . $starts->getMessage());
+        }
         $linesOf = function (int $position, string $written) use ($file, $streams, $text, $starts, $hasLines, $lineOptions, $linesPath, $files, $episodes): ?SplitPartLines {
             if (!$hasLines) {
                 return null;
@@ -331,20 +342,24 @@ final class MediaSplitter
             }
 
             $lines = $linesOf($position - 1, $written);
-            // Finished once, before a copy with the lines that can fail and be made again without them.
-            $finished = $lines === null ? null : $this->partWriter->finishPart($source, $written);
+            $keyframe = $starts->isFailure() ? null : $starts->getValue()[$position - 1] ?? null;
+            $pictureAt = $source->timecode === null || $keyframe === null ? null : $keyframe - $source->videoStart;
+            // Finished once, before a copy with the lines or the timecode that can fail and be made again without them.
+            $adds = $lines !== null || $pictureAt !== null;
+            $finished = !$adds ? null : $this->partWriter->finishPart($source, $written);
             $tempResult = match (true) {
                 $finished === null => null,
                 $finished->isFailure() => Result::commandFailure('Splitting failed: ' . $finished->getMessage())->withCause($finished),
-                default => $this->writtenAgain($source, $written, $final, $start, $end, lines: $lines, isFinished: true),
+                default => $this->writtenAgain($source, $written, $final, $start, $end, lines: $lines, isFinished: true, pictureAt: $pictureAt),
             };
             if ($tempResult !== null && $tempResult->isFailure() && $finished?->isSuccess() === true && WorkStops::in($tempResult) === null) {
-                $this->logger->warning(sprintf('Part %d: ', $position) . self::LINES_LOST . "\n" . $tempResult->getMessage());
+                $lost = [...$lines === null ? [] : [self::LINES_LOST], ...$pictureAt === null ? [] : [self::TIMECODE_LOST]];
+                $this->logger->warning(sprintf('Part %d: ', $position) . implode(' ', $lost) . "\n" . $tempResult->getMessage());
                 $tempResult = null;
             }
             $tempResult ??= $source->needsASecondPass()
-                ? $this->writtenAgain($source, $written, $final, $start, $end, isFinished: $lines !== null)
-                : $this->segmentTempFor($source, $written, $final, isFinished: $lines !== null);
+                ? $this->writtenAgain($source, $written, $final, $start, $end, isFinished: $adds)
+                : $this->segmentTempFor($source, $written, $final, isFinished: $adds);
             if ($lines !== null) {
                 $files->discard(...array_values(array_unique(array_column([...$lines->tracks, ...$lines->added], 'path'))));
             }
@@ -369,7 +384,16 @@ final class MediaSplitter
                 $this->outputTemps->release($anchor);
                 return $restored;
             }
-            $segments[] = new SplitSegment($tempResult->getValue(), $final, $startsFile ? $start : max(0.0, $start - $source->videoStart), max(0.0, $end - $start), videoStart: $source->videoStart);
+            $shown = !$hasSubtitleFiles || $keyframe === null ? null : $this->partLines->pictureAt($tempResult->getValue())->log($this->resultHandler, __METHOD__);
+            $segments[] = new SplitSegment(
+                $tempResult->getValue(),
+                $final,
+                $startsFile ? $start : max(0.0, $start - $source->videoStart),
+                max(0.0, $end - $start),
+                videoStart: $source->videoStart,
+                keyframeInFile: $hasSubtitleFiles ? $keyframe : null,
+                pictureAt: $shown === null || $shown->isFailure() ? 0.0 : $shown->getValue(),
+            );
         }
 
         $files->discardAll();
@@ -447,7 +471,7 @@ final class MediaSplitter
             $startInFile = $from === null ? 0.0 : $start + $source->videoStart;
             $endInFile = $to === null ? $source->durationSeconds : $plan->points[$to]->frame + $source->videoStart;
             $final = $finalPaths[$position];
-            $tempResult = $this->writtenAgain($source, $written, $final, $startInFile, $endInFile, exactly: true);
+            $tempResult = $this->writtenAgain($source, $written, $final, $startInFile, $endInFile, exactly: true, pictureAt: $from === null ? null : $start);
             if ($tempResult->isFailure()) {
                 $this->discard($segments);
                 return $tempResult;
@@ -562,14 +586,14 @@ final class MediaSplitter
      *
      * @return Result<string>
      */
-    private function writtenAgain(SplitSource $source, string $written, string $final, float $start, float $end, bool $exactly = false, ?SplitPartLines $lines = null, bool $isFinished = false): Result
+    private function writtenAgain(SplitSource $source, string $written, string $final, float $start, float $end, bool $exactly = false, ?SplitPartLines $lines = null, bool $isFinished = false, ?float $pictureAt = null): Result
     {
         $tempResult = $this->outputTemps->forSource($final)->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return $tempResult;
         }
         $temp = $tempResult->getValue();
-        $result = $this->partWriter->writePart($source, $written, $temp, $start, $end, $exactly, $lines, $isFinished);
+        $result = $this->partWriter->writePart($source, $written, $temp, $start, $end, $exactly, $lines, $isFinished, $pictureAt);
         if ($result->isFailure()) {
             if (is_file(WindowsLongPath::forPhp($temp)) && !@unlink(WindowsLongPath::forPhp($temp))) {
                 $this->logger->warning('Could not remove a split segment: ' . $temp);
