@@ -29,11 +29,11 @@ platforms:
     tested: Windows 10 and 11
     guide: guides/getting-started/windows-installer
     files:
-      - name: Tabularr.0.3.0.27264-beta.windows-x64-setup.exe
+      - name: Tabularr.0.3.0.27454-beta.windows-x64-setup.exe
         detail: 64-bit
-        size: 72855448
-        sha256: 0550b8a19d4f3855b883ee3418e9bb191dad2b6030477752de472463a03faa72
-        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27264-beta.windows-x64-setup.exe
+        size: 73061720
+        sha256: e34b9bbca32e3a71f6a2ac4ef95f9d5ab9464cc52095360faf7ee9cfccabe3d7
+        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27454-beta.windows-x64-setup.exe
     steps: |
       1. Run the installer. Its last page opens Tabularr.
       2. Open *Tabularr* from the Start menu, or go to `http://localhost:7676` in any browser.
@@ -48,11 +48,11 @@ platforms:
     tested: macOS 15 and 27
     guide: guides/getting-started/mac-app
     files:
-      - name: Tabularr.0.3.0.27264-beta.macos-arm64.dmg
+      - name: Tabularr.0.3.0.27454-beta.macos-arm64.dmg
         detail: Apple silicon
-        size: 225007722
-        sha256: 738d4553a541681050633eb482ff6487d68cba20a79715891c9b3a1566b77a6f
-        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27264-beta.macos-arm64.dmg
+        size: 211129310
+        sha256: 8380d47bd8e58d8f08b06aa181aee30458b2e9cddd590dd98fa881077de2de70
+        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27454-beta.macos-arm64.dmg
     steps: |
       1. Open the disk image and drag Tabularr onto the Applications shortcut beside it.
       2. Open Tabularr from Applications. macOS asks whether to open an app downloaded from the internet, so choose Open.
@@ -74,11 +74,11 @@ platforms:
     tested: Debian 12, Debian 13, and Ubuntu 24.04
     guide: guides/getting-started/debian-and-ubuntu
     files:
-      - name: Tabularr.0.3.0.27264-beta.amd64.deb
+      - name: Tabularr.0.3.0.27454-beta.amd64.deb
         detail: 64-bit Intel or AMD
-        size: 69999024
-        sha256: a8920fcfe4729277c7cd0f614e301a56e3ffad391bd34a868bf0f435334f6762
-        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27264-beta.amd64.deb
+        size: 70188364
+        sha256: fc94e0c116b7834f288d64d03f9a54d47574142f7142958f8e05cfdef8bce056
+        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27454-beta.amd64.deb
     steps: |
       <!-- repository -->
       1. Add the package repository, once.
@@ -113,11 +113,11 @@ platforms:
     tested: Fedora 44, Rocky 9, and Rocky 8
     guide: guides/getting-started/fedora-rocky-and-rhel
     files:
-      - name: Tabularr.0.3.0.27264-beta.x86_64.rpm
+      - name: Tabularr.0.3.0.27454-beta.x86_64.rpm
         detail: 64-bit Intel or AMD
-        size: 70522125
-        sha256: c66607c92495ab58d8ada6ee8c9d7bf3a9a961ad0a6e6498ca4942fee7f3ee6a
-        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27264-beta.x86_64.rpm
+        size: 70706733
+        sha256: 0e50908e80f8927853012ce200cf1e442e09a4b35400196f55e06db9b9babc7a
+        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27454-beta.x86_64.rpm
     steps: |
       <!-- repository -->
       1. Add the package repository, once.
@@ -151,11 +151,11 @@ platforms:
     tested: Leap 16.0 and Tumbleweed
     guide: guides/getting-started/opensuse
     files:
-      - name: Tabularr.0.3.0.27264-beta.x86_64.rpm
+      - name: Tabularr.0.3.0.27454-beta.x86_64.rpm
         detail: 64-bit Intel or AMD
-        size: 70522125
-        sha256: c66607c92495ab58d8ada6ee8c9d7bf3a9a961ad0a6e6498ca4942fee7f3ee6a
-        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27264-beta.x86_64.rpm
+        size: 70706733
+        sha256: 0e50908e80f8927853012ce200cf1e442e09a4b35400196f55e06db9b9babc7a
+        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27454-beta.x86_64.rpm
     steps: |
       <!-- repository -->
       1. Add the package repository, once.
@@ -184,11 +184,11 @@ platforms:
     tested: Arch Linux
     guide: guides/getting-started/arch-linux
     files:
-      - name: Tabularr.0.3.0.27264-beta.x86_64.pkg.tar.zst
+      - name: Tabularr.0.3.0.27454-beta.x86_64.pkg.tar.zst
         detail: 64-bit Intel or AMD
-        size: 74014867
-        sha256: b39315a4bc14ee200e8487bb8b4a591950850cf49300eae9236fac9d46718488
-        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27264-beta.x86_64.pkg.tar.zst
+        size: 74215546
+        sha256: 012836729916edbf9998feb5e5d3ac6bf9af0cb62830c592cbcd963e76e4a495
+        url: https://github.com/tabularr/tabularr/releases/download/v0.3.0-beta/Tabularr.0.3.0.27454-beta.x86_64.pkg.tar.zst
     steps: |
       1. Update the system, then install the package from the folder you saved it in.
 
