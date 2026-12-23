@@ -64,7 +64,7 @@ Tabularr gives a show and a movie these fields. Where TMDB or TVDB is the source
 | Studio | A show's first network, or a movie's first production company | A show's network, or a movie's studio |
 | Countries | The countries of origin | The country of origin |
 | Collection, for a movie | The collection the movie belongs to | Nothing, because TVDB has no collections |
-| Runtime | A show's episode runtime, or a movie's runtime | A show's average runtime, or a movie's runtime |
+| Runtime | The usual length of a show's episodes, or a movie's runtime | The usual length of a show's episodes, or a movie's runtime |
 | Cast, with the characters they play | The cast | The actors |
 | Directors, writers, and producers | The crew | The people in those roles |
 
