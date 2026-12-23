@@ -87,10 +87,11 @@ class MatroskaHeaderKeeper
 
             $after = $putBack?->getValue() ?? 0;
 
-            return Result::commandFailure($failure->getMessage() . "\n" . ($after === 0
-                ? 'The file was put back as it was before the edit.'
-                : 'The file was put back as it was before the edit, except for ' . CountFormatter::withNoun($after, 'byte', 'bytes') . ' that the edit added at its end and that could not be cut off.'), $failure->getLogLevel())
-                ->withCause($failure->getCause() ?? $failure)
+            // It comes before what the tool said, whose last words are that the file has been modified.
+            return Result::commandFailure('The edit failed, and the file was put back as it was before it' . ($after === 0
+                ? '.'
+                : ', except for ' . CountFormatter::withNoun($after, 'byte', 'bytes') . ' that the edit added at its end and that could not be cut off.'), $failure->getLogLevel())
+                ->withCause($failure)
                 ->withCategory(LogCategory::forClass(self::class));
         });
     }

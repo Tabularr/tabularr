@@ -24,9 +24,34 @@ All notable changes to this project are documented here. The format follows
   cover could not be read, a file whose checksum could not be recorded, a leftover sample whose length
   is not known, and a subtitle track that cannot be written were listed with the files that needed
   nothing.
+- **Tasks — A file that a stopped run had already changed says so.** Where a task changes a file in
+  several steps and the time limit per run or a Stop ended a later one, the file reads *Changed, but
+  not finished before the time limit per run*, or *before the run was canceled*, and counts with the
+  files the run modified. It was listed as stopped and counted as not reached. The next run takes the
+  file again, as before.
+- **UI — Reorder Files opens at once for a long series.** It built the list of episodes under *Set To*
+  of every file as it opened, which took 16.5 seconds for 500 files on a busy computer and takes 0.2
+  seconds now. Each list is built when you use it.
+- **UI — The last pages of the Folder view of every library load fast.** A block far down it read
+  every folder before it again, 0.4 seconds in a library of 74,000 folders and about 20 ms now.
+- **UI — A portrait video in Edit Subtitles takes at most half of the column at *Small*.** In a window
+  about 800 pixels high it lay over the buttons below it, and scrolling did not bring them back.
 
 ### Fixed
 
+- **Tasks — An edit of an MKV that fails leaves the file as it was.** Edit Tracks and the other tasks
+  that change the titles, languages, flags, or track statistics of an MKV write into the file itself.
+  When a full disk, a time limit, or a Cancel ended such an edit partway, the file could be left with
+  no track. Tabularr now keeps the bytes the edit can change and puts them back. Where it cannot, the
+  file's row says so and names the file.
+- **Tasks — A subtitle track that arrived with a video reaches New Subtitles after a task made a new
+  file of the video.** With *List Embedded Subtitles* on, the tracks of a video that waited for its
+  MediaInfo were never listed when a task, a rename, or a restore came first.
+- **Tasks — The file a canceled run was reading says that the run was working on it.** When Cancel came
+  in the first seconds of a long checksum read, the file read *Not reached before the run was canceled*.
+- **UI — Staged Files no longer calls the video of a file cut exactly unchanged.** *Changes* said so
+  under a row that names the seconds that were re-encoded. In Adjust Cuts, the *Exact Cuts* switch of a
+  file that cannot be cut exactly now stands at off.
 - **Connections — Tabularr on Linux finds a file that Plex names with backslashes.** Tabularr's
   metadata provider answered that it knows no such movie or series when Plex named the file with the
   backslashes of Windows. This is for a Plex that runs on Windows while Tabularr runs on Linux or in

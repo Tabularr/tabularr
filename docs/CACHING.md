@@ -287,7 +287,8 @@ so a set either worker built is warm on both:
 - the filter sets of `FilterSetMaterializer`, and a rule that came back over its key cap, which
   holds no keys but is remembered as over it, so the other worker does not read it again to find out,
 - the rollups of calculated fields that `CalculatedRollupMaterializer` reads,
-- the folders of a filtered Folder view by name that `FolderStructureKeeper` keeps,
+- the folders of a filtered Folder view by name that `FolderStructureKeeper` keeps, and one in 200 of
+  a view with no filter once a block far down it is read,
 - the order of a Folder view by a column that `FolderSetMaterializer` keeps,
 - the matches of a filter whose other files Additional Files shows, which
   `AdditionalFilesMaterializer` keeps,

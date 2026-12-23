@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Pipeline\Services;
 
+use App\Core\Files\FileTransfer;
 use App\Core\Models\Result;
 use App\Core\Models\RunStop;
 use App\Core\Models\WorkStops;
@@ -59,7 +60,8 @@ final class MatroskaHeaderKeeperTest extends TestCase
 
         self::assertTrue($result->isFailure());
         $this->assertFileAsItWas();
-        self::assertSame("mkvpropedit exited with code 2\nThe file was put back as it was before the edit.", $result->getMessage());
+        self::assertSame('The edit failed, and the file was put back as it was before it.', $result->getMessage());
+        self::assertSame('mkvpropedit exited with code 2', $result->getCause()?->getMessage());
         self::assertNull($result->getFailureReason());
     }
 
@@ -120,6 +122,22 @@ final class MatroskaHeaderKeeperTest extends TestCase
         self::assertStringContainsString('My Movie.mkv', explode("\n", $row->getMessage())[0]);
         self::assertSame(HeaderLoss::NotPutBack, $row->getFailureReason());
         self::assertNull(WorkStops::in($row));
+    }
+
+    /** A full disk can refuse to cut a file inside a block, so up to a block of the edit stays after the file's end. */
+    public function testBytesThatCouldNotBeCutOffAreNamed(): void
+    {
+        $transfer = $this->createStub(FileTransfer::class);
+        $transfer->method('putBackPieces')->willReturn(Result::successWithInt(636));
+
+        $result = MatroskaHeaderKeeperFactory::create($transfer)->edit($this->file, function (): Result {
+            file_put_contents($this->file, $this->bytes . str_repeat('x', 636));
+
+            return Result::commandFailure('mkvpropedit exited with code 2');
+        });
+
+        self::assertSame('The edit failed, and the file was put back as it was before it, except for 636 bytes that the edit added at its end and that could not be cut off.', $result->getMessage());
+        self::assertNull($result->getFailureReason());
     }
 
     /** A file whose header does not read is still edited, and a failure that changed it says so. */
