@@ -25,6 +25,36 @@ final readonly class PartTrackComparison
     private const array DEPTH_CODECS = ['PCM', 'FLAC', 'ALAC'];
 
     /**
+     * The audio mkvmerge appends no track of, by the name it gives each. The numbers are those an AVI gives a format
+     * mkvmerge cannot read there. mkvmerge 92 appended every other kind of audio and subtitle track FFmpeg could
+     * make on a lab guest on 2026-12-23.
+     */
+    private const array NOT_JOINED = [
+        'FLAC' => 'FLAC', self::UNREAD . '0xf1ac)' => 'FLAC',
+        self::UNREAD . '0x0160)' => 'WMA', self::UNREAD . '0x0161)' => 'WMA', self::UNREAD . '0x0162)' => 'WMA', self::UNREAD . '0x0163)' => 'WMA',
+    ];
+
+    /** How mkvmerge names the format of a track it cannot read, before its number. */
+    private const string UNREAD = 'unsupported (';
+
+    /**
+     * The first format among a part's audio tracks that mkvmerge cannot append, '' for one with no name here, or
+     * null when it appends each. The parts have the same formats once {@see difference()} found none.
+     *
+     * @param list<PartTrack> $tracks
+     */
+    public static function audioNotJoined(array $tracks): ?string
+    {
+        foreach ($tracks as $track) {
+            if ($track->type === 'audio' && (isset(self::NOT_JOINED[$track->codec]) || str_starts_with($track->codec, self::UNREAD))) {
+                return self::NOT_JOINED[$track->codec] ?? '';
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The first difference that keeps the parts from being joined, or null.
      *
      * @param array<int, list<PartTrack>> $tracksByPart By part number, part 1 first.

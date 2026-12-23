@@ -3298,6 +3298,22 @@ class FileTransfer
         return null;
     }
 
+    /**
+     * Waits until the disk holds what was written into the file, and says whether the system refused that.
+     * Windows syncs a file only through a handle that may write, so a file that does not open so is left alone.
+     */
+    public function syncToDisk(string $path): bool
+    {
+        $handle = @fopen(WindowsLongPath::forPhp($path), HostPlatform::current() === HostPlatform::Windows ? 'r+b' : 'rb');
+        if ($handle === false) {
+            return true;
+        }
+        $synced = @fsync($handle);
+        fclose($handle);
+
+        return $synced;
+    }
+
     /** True when both paths name one file by device and inode. A filesystem that numbers no files says no. */
     public static function isSameInode(string $first, string $second): bool
     {
@@ -3319,22 +3335,15 @@ class FileTransfer
      *
      * The rename is what a power cut can lose, and Linux and macOS keep it with the folder, so the
      * folder is synced too. A folder some filesystems will not sync is no failure, because the
-     * system does not say which refusal that was. Windows syncs a file only through a handle that
-     * may write, so a file that will not open for writing is left as the copy loop synced it.
+     * system does not say which refusal that was. A file that will not open is left as the copy loop
+     * synced it, as {@see syncToDisk()} says.
      */
     protected function syncPlaced(string $destination): ?string
     {
-        $phpDestination = WindowsLongPath::forPhp($destination);
-        $windows = HostPlatform::current() === HostPlatform::Windows;
-        $handle = @fopen($phpDestination, $windows ? 'r+b' : 'rb');
-        if ($handle !== false) {
-            $synced = @fsync($handle);
-            fclose($handle);
-            if (!$synced) {
-                return 'the system would not write it to disk';
-            }
+        if (!$this->syncToDisk($destination)) {
+            return 'the system would not write it to disk';
         }
-        if ($windows) {
+        if (HostPlatform::current() === HostPlatform::Windows) {
             return null;
         }
 

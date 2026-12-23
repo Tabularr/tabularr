@@ -888,14 +888,18 @@ class FileRestoreService
      * which their keys pair with the tracks of the restored video. Without it a track that waits
      * would leave the page unchecked, because its row would name a file that is in the trash. A listing
      * a scan owes for the video it replaced goes to the restored one too, whose tracks all arrived with it.
+     * A video that went to the trash while its own listing was owed kept that listing, so its tracks are
+     * listed now, because the restore has just read them and no later scan reads them again.
      */
-    private function takeTrackRowsBack(int $supersededId, int $restoredId): void
+    private function takeTrackRowsBack(?int $supersededId, int $restoredId): void
     {
         $record = $this->mediaInfo?->findRecordByMediaFileId($restoredId)->log($this->resultHandler, __METHOD__);
         $restored = $record !== null && $record->isSuccess() ? $record->getValue() : null;
         $tracks = $restored->textTracks ?? [];
-        $this->embeddedTrackChecks?->owedListingFollows($supersededId, [$restoredId], null)->log($this->resultHandler, __METHOD__);
-        if ($tracks !== []) {
+        if ($supersededId !== null) {
+            $this->embeddedTrackChecks?->owedListingFollows($supersededId, [$restoredId], null)->log($this->resultHandler, __METHOD__);
+        }
+        if ($supersededId !== null && $tracks !== []) {
             $this->embeddedTrackChecks?->videoRestored($supersededId, $restoredId, $tracks)
                 ->log($this->resultHandler, __METHOD__);
         }
@@ -942,9 +946,7 @@ class FileRestoreService
         foreach ($sidecarIds as $sidecarId) {
             $this->subtitleChecks?->subtitleRestored(null, $sidecarId)->log($this->resultHandler, __METHOD__);
         }
-        if ($supersededId !== null && $supersededId > 0) {
-            $this->takeTrackRowsBack($supersededId, $version->id);
-        }
+        $this->takeTrackRowsBack($supersededId !== null && $supersededId > 0 ? $supersededId : null, $version->id);
 
         // The event's direction mirrors every other lineage edge in the table, where
         // media_file_id is the version being superseded and new_media_file_id the one that

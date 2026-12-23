@@ -95,6 +95,11 @@ final class FileRestoreServiceTest extends TestCase
 
     private ?WaitingOutputs $waitingOutputs = null;
 
+    /** What lists the subtitle tracks inside a restored video, with the MediaInfo it reads them from, in a test that has them. */
+    private ?\App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks $trackChecks = null;
+
+    private ?\App\MediaInfo\Database\MediaInfoRepository $mediaInfo = null;
+
     private string $tempDir;
     private string $libraryDir;
     private string $trashDir;
@@ -343,6 +348,28 @@ final class FileRestoreServiceTest extends TestCase
         $payload = $result->getValue();
         self::assertNull($payload['superseded_media_file_id']);
         self::assertSame([], $this->history->kept, 'A restore with no successor retires no version.');
+    }
+
+    /**
+     * A video whose track listing was owed when it went to the trash is read by its restore, and no later
+     * scan reads it again, so the restore lists its tracks.
+     */
+    public function testARestoredVideoHasTheListingItWasOwed(): void
+    {
+        $db = $this->freshDb();
+        $itemId = $this->seedChain($db, $this->tempDir . '/Series/Show');
+        $trashedPath = $this->trashDir . '/a.mkv';
+        file_put_contents($trashedPath, 'ORIGINAL');
+        $fileId = $this->insertFile($db, $itemId, $this->libraryDir . '/a.mkv', deletedAt: $this->now, reason: DeleteReason::TRASHED, trashedPath: $trashedPath);
+        $tracks = [new \App\MediaInfo\Models\MediaInfoText(streamOrder: 2, format: 'UTF-8')];
+        $this->mediaInfo = self::createStub(\App\MediaInfo\Database\MediaInfoRepository::class);
+        $this->mediaInfo->method('findRecordByMediaFileId')->willReturn(Result::successWithNullableObject(new \App\MediaInfo\Models\MediaInfoRecord(textTracks: $tracks), \App\MediaInfo\Models\MediaInfoRecord::class));
+        $this->trackChecks = $this->createMock(\App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks::class);
+        $this->trackChecks->expects(self::once())->method('listOwed')->with($fileId, $tracks)->willReturn(Result::successWithInt(1));
+        $this->trackChecks->expects(self::never())->method('owedListingFollows');
+        $this->trackChecks->expects(self::never())->method('videoRestored');
+
+        self::assertTrue($this->service()->restore($fileId, TrashFolder::of('FileRestoreSystemTask'))->isSuccess());
     }
 
     /** A restored video asks for the NFO files Move to Trash took with it, once it is back. */
@@ -1603,6 +1630,8 @@ final class FileRestoreServiceTest extends TestCase
             $this->nfoFiles ?? self::createStub(\App\Library\Restore\RestoredNfoFiles::class),
             $this->waitingOutputs ?? self::createStub(WaitingOutputs::class),
             new \App\Library\Files\LiveFileFinder($files ?? new MediaFileRepository($mainDatabase, $logger, $runnerFactory), new MediaFileEventRepository($mainDatabase, $runnerFactory, $logger), $logger),
+            embeddedTrackChecks: $this->trackChecks,
+            mediaInfo: $this->mediaInfo,
         );
     }
 

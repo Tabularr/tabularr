@@ -438,6 +438,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Tasks\System\WatchPutBackDuty::class),
                         self::resolve($container, \App\Tasks\System\OwedTrashRecordDuty::class),
                         self::resolve($container, \App\Tasks\System\StoppedRenamesDuty::class),
+                        self::resolve($container, \App\MediaProcessing\Pipeline\Services\StoppedMkvEditsDuty::class),
                         self::resolve($container, \App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty::class),
                         self::resolve($container, \App\Tasks\System\StatisticsWriterBackfillDuty::class),
                         self::resolve($container, \App\Tasks\System\MediaInfoDerivationDuty::class),

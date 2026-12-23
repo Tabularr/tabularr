@@ -771,6 +771,72 @@ final class MediaSplitterTest extends TestCase
         self::assertSame(array_map(static fn(SplitSegment $segment): string => basename($segment->tempPath), $result->getValue()), $this->tmpFiles());
     }
 
+    /** The subtitle files beside the parts are cut from the picture each part starts on, which is read only for a video that has such files. */
+    public function testAPartWithASubtitleFileBesideItNamesThePictureItStartsOn(): void
+    {
+        $this->partLines = $this->createMock(\App\MediaProcessing\Splitting\KeyframePartLines::class);
+        $this->partLines->method('mp4Text')->willReturn(Result::successWithArray([]));
+        $this->partLines->expects(self::once())->method('starts')->willReturn(Result::successWithArray([null, 1351.7]));
+        $this->partLines->expects(self::once())->method('pictureAt')->willReturn(Result::successWithFloat(0.08));
+        $list = ["part_000.mkv,0.000000,1351.759000\n", "part_001.mkv,1351.759000,2700.000000\n"];
+        $source = $this->source('Show - S01E01-E02.mkv');
+
+        $beside = $this->splitter($this->ffmpegWriting(2, segmentList: $list))->cut($source, [1351.0], self::EPISODES, 2700.0, new SplitOptions(), ['.en.srt']);
+        self::assertTrue($beside->isSuccess(), $beside->getMessage());
+        [$first, $second] = $beside->getValue();
+        $this->splitter($this->ffmpegWriting(2, segmentList: $list))->discard($beside->getValue());
+        $alone = $this->splitter($this->ffmpegWriting(2, segmentList: $list))->cut($source, [1351.0], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertSame([0.0, 0.0], [$first->startInFile(), $first->pictureAt]);
+        self::assertSame([1351.7, 0.08, 1351.759], [$second->startInFile(), $second->pictureAt, $second->startSeconds]);
+        self::assertTrue($alone->isSuccess(), $alone->getMessage());
+        self::assertSame(1351.759, $alone->getValue()[1]->startInFile());
+    }
+
+    /**
+     * A later part of a MOV with a timecode is copied once more for its own, from the picture it starts on rather than
+     * the time FFmpeg names, both ways of cutting. A copy that fails leaves a part without one, and the log says so.
+     */
+    public function testALaterPartOfAFileWithATimecodeIsToldThePictureItStartsOn(): void
+    {
+        $timecode = \App\MediaProcessing\Splitting\PartTimecode::of([
+            ['codec_type' => 'video', 'avg_frame_rate' => '24/1'],
+            ['codec_type' => 'data', 'codec_tag_string' => 'tmcd', 'avg_frame_rate' => '24/1', 'tags' => ['timecode' => '01:00:00:00']],
+        ]);
+        $list = ["part_000.mov,0.000000,1351.759000\n", "part_001.mov,1351.759000,2700.000000\n"];
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.5, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.2, 1353.0, 32, 1351.2, 0, 1348.0)]);
+        $source = $this->source('Show - S01E01-E02.mov');
+        $run = function (?\App\MediaProcessing\Splitting\ExactCutPlan $exact, ?Result $fails, SpyLogger $logger) use ($timecode, $list, $source): array {
+            $asked = [];
+            $writer = self::createStub(SplitPartWriter::class);
+            $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', true, videoStart: 0.5, timecode: $timecode)));
+            $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+            $writer->method('streams')->willReturn(Result::successWithArray([]));
+            $writer->method('finishPart')->willReturn(Result::success());
+            $writer->method('writePart')->willReturnCallback(static function (SplitSource $of, string $part, string $output, float $start, float $end, bool $exactly, mixed $lines, bool $isFinished, ?float $pictureAt) use (&$asked, $fails): Result {
+                $asked[] = $pictureAt;
+                file_put_contents($output, 'copied');
+
+                return $fails ?? Result::success();
+            });
+            $asked2 = [];
+            $this->partLines = $this->linesAcross([], $asked2);
+            $cut = $this->splitter($this->ffmpegWriting(2, segmentList: $exact === null ? $list : []), null, $writer, $exact === null ? null : \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class)), $logger)
+                ->cut($source, [1351.2], self::EPISODES, 2700.0, new SplitOptions(exact: $exact));
+            self::assertTrue($cut->isSuccess(), $cut->getMessage());
+            $written = array_map(static fn(SplitSegment $segment): string => (string) file_get_contents($segment->tempPath), $cut->getValue());
+            array_map(static fn(SplitSegment $segment): bool => unlink($segment->tempPath), $cut->getValue());
+
+            return [$asked, $written];
+        };
+
+        self::assertSame([[1351.2], ['segment 0', 'copied']], $run(null, null, new SpyLogger()));
+        self::assertSame([null, 1351.2], $run($plan, null, new SpyLogger())[0]);
+        $logger = new SpyLogger();
+        self::assertSame([[1351.2], ['segment 0', 'segment 1']], $run(null, Result::commandFailure('No space left on device'), $logger));
+        self::assertStringContainsString('Part 2: It has no timecode, because the copy that adds one could not be written.', implode("\n", $logger->messagesAt(\App\Core\Models\LogLevel::Warning)));
+    }
+
     /** A copy with the lines that fails leaves the split as it was before, and the log says so. A time limit or a Stop still ends the split. */
     public function testAPartWhoseLinesCannotBeWrittenIsKeptAsItWasCut(): void
     {

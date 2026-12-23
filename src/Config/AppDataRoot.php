@@ -222,6 +222,9 @@ final class AppDataRoot
     public const string WAVEFORM_LOCKS_FOLDER = 'waveform-locks';
     public const string WAVEFORM_READS_FOLDER = 'waveform-reads';
     public const string PAGE_READS_FOLDER = 'page-reads';
+
+    /** The headers of the MKVs that are edited where they stand, which {@see \App\MediaProcessing\Pipeline\Services\KeptHeaderFiles} keeps. */
+    public const string MKV_EDITS_FOLDER = 'mkv-edits';
     public const string HELD_CALLS_FOLDER = 'held-calls';
 
     /** The file in {@see HELD_CALLS_FOLDER} that keeps room on the disk for calls. */
@@ -418,6 +421,7 @@ final class AppDataRoot
                 self::SCAN_WALKS_FOLDER => 'scanwalks', self::SHARED_SETS_FOLDER => 'sharedsets',
                 self::ADDRESS_CHECK_RECEIPTS_FOLDER => 'receipts', self::WAVEFORM_LOCKS_FOLDER => 'waveformlocks',
                 self::WAVEFORM_READS_FOLDER => 'waveformreads', self::PAGE_READS_FOLDER => 'pagereads', self::HELD_CALLS_FOLDER => 'heldcalls',
+                self::MKV_EDITS_FOLDER => 'mkvheaders',
             ],
         ],
         'runtimelog' => ['files' => ['(' . self::BACKGROUND_RUNNER_LOG . '|(scheduler|library-watcher|worker-{number}).log)[.{number}|' . self::SPAWN_OUTPUT_SUFFIX . ']']],
@@ -427,6 +431,7 @@ final class AppDataRoot
         'waveformreads' => ['files' => [self::LOCK_SUFFIX, '{number}.json']],
         'heldcalls' => ['files' => [self::HELD_CALLS_ROOM, '{number}-{hex:12}.(part|{number}.json)']],
         'pagereads' => ['files' => ['{number}-{hex:12}.(path|lock|stop)']],
+        'mkvheaders' => ['files' => ['{hex:40}.header']],
         'live' => ['files' => ['job-{number}.(log[.1]|watch|children.log|active)']],
         'hashes' => ['files' => ['{hex:40}[.(lock|json)][.{name}.tmp]']],
         'php' => ['files' => [self::PHP_INI, self::TRUSTED_ROOTS . '[.{hex:8}.tmp]']],

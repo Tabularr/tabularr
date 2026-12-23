@@ -6,6 +6,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
+  audio, and AVI parts with WMA audio, failed with "mkvmerge could not join the parts" after the task
+  had started its work. They are left alone now, in a dry run too, and the row says what to do first.
+- **Tasks — Convert to MKV says when an MP4 hides its start.** An MP4 can hold seconds at its start
+  that a player leaves out, which an MKV would show, so the conversion is refused and the original
+  stays. The row said only that the durations differ. It now says how many seconds the file hides.
+
+### Fixed
+
+- **Processing — A power cut in the middle of an edit of an MKV is undone.** Edit Tracks and the
+  other tasks that change an MKV where it stands could leave it with no tracks when the power went,
+  or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file
+  an edit changes to its own disk first. When it starts again, it puts a file whose edit had not
+  finished back as it was, and Settings → Events names the file.
+- **Library — A video restored from the trash has its subtitle tracks listed.** With List Embedded
+  Subtitles on, a new video that went to the trash before a scan had read its tracks never had them
+  on the New Subtitles page after its restore.
+- **Tasks — A subtitle file beside a split part stands on its picture with Exact Cuts off.** The lines
+  of the file beside each later part came about a tenth of a second before the same lines inside the
+  part. Both now stand on the same picture.
+- **Tasks — Every part of a split MOV has a timecode.** Only the first part kept the timecode of the
+  file. Each later part now has its own, the file's plus the frames before the part.
+- **Tasks — Fix IsStreamable works on a MOV file.** It failed with "The output is still not
+  streamable", because Remux wrote the index of a MOV at its end. Fix AAC 5.1 Channel Layout and
+  Repair Duration Mismatch put the index of a MOV at its start now too.
+- **Tasks — Convert to MKV takes an H.265 MP4 that starts on no keyframe.** It counted the frames
+  before the first keyframe as missing, though no player can show them and mkvmerge leaves them out.
+  A file that lacks a frame after its first keyframe is still refused.
+
 ## [0.3.0-beta] - 2026-12-23
 
 0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside
