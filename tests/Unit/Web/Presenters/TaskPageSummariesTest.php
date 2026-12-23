@@ -15,6 +15,7 @@ use App\Core\Cache\VersionedCache;
 use App\Core\Files\NfoWriteGate;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
+use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\SpokenLanguage\SpokenLanguageListener;
 use App\MediaTable\Presets\UiPreset;
@@ -85,8 +86,7 @@ final class TaskPageSummariesTest extends TestCase
         $built = $this->connectionReads;
         self::assertGreaterThan(0, $built);
 
-        self::assertSame($first, $list());
-        self::assertSame($first, $list());
+        self::assertSame([$first, $first], [$list(), $list()]);
         self::assertSame($built, $this->connectionReads, 'A later request built the list again although nothing changed.');
     }
 
@@ -158,11 +158,11 @@ final class TaskPageSummariesTest extends TestCase
     public function testAModelThatIsInstalledDropsTheListWithoutAnyWrite(): void
     {
         [$list] = $this->worker();
-        self::assertStringContainsString('The speech language model is not installed', (string) $this->row($list(), SetUndeterminedAudioLanguages::class)['needs_notice']);
+        self::assertStringContainsString('The speech language model is not installed', Cast::toString($this->row($list(), SetUndeterminedAudioLanguages::class)['needs_notice']));
 
         $this->speechModel = true;
 
-        self::assertStringNotContainsString('The speech language model is not installed', (string) $this->row($list(), SetUndeterminedAudioLanguages::class)['needs_notice']);
+        self::assertStringNotContainsString('The speech language model is not installed', Cast::toString($this->row($list(), SetUndeterminedAudioLanguages::class)['needs_notice']));
     }
 
     /**
@@ -265,6 +265,6 @@ final class TaskPageSummariesTest extends TestCase
         self::assertIsArray($field);
         self::assertIsArray($field['options']);
 
-        return array_values(array_map(static fn(mixed $value): string => (string) $value, array_column($field['options'], 'value')));
+        return array_values(array_map(Cast::toString(...), array_column($field['options'], 'value')));
     }
 }

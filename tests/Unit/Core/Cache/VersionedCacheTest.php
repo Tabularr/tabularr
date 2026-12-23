@@ -339,8 +339,10 @@ final class VersionedCacheTest extends TestCase
         $calls = 0;
         $read = static function (string $state) use ($cache, &$calls): void {
             $cache->beginRequest();
-            $cache->getWhileUnchanged(['first_ns', 'second_ns'], 'key', $state, static function () use (&$calls): int {
-                return ++$calls;
+            $cache->getWhileUnchanged(['first_ns', 'second_ns'], 'key', $state, static function () use (&$calls): string {
+                $calls++;
+
+                return 'loaded';
             });
         };
 
@@ -372,8 +374,10 @@ final class VersionedCacheTest extends TestCase
         $calls = 0;
         $read = static function () use ($cache, &$calls): void {
             $cache->beginRequest();
-            $cache->getWhileUnchanged(['first_ns'], 'key', '', static function () use (&$calls): int {
-                return ++$calls;
+            $cache->getWhileUnchanged(['first_ns'], 'key', '', static function () use (&$calls): string {
+                $calls++;
+
+                return 'loaded';
             });
         };
         $read();

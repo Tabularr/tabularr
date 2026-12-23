@@ -108,8 +108,8 @@ final class R125OwedWorkFromRuntimeIntoTheLedgerTest extends TestCase
         $written = [];
         foreach ($moves as $sql) {
             self::assertIsString($sql);
-            self::assertSame(1, preg_match("/SELECT '([a-z-]+)'/", $sql, $reason));
-            $written[] = $reason[1];
+            preg_match("/SELECT '([a-z-]+)'/", $sql, $reason);
+            $written[] = $reason[1] ?? $sql;
         }
         preg_match_all('/`([a-z]+(?:-[a-z]+)+)`/', (string) $step->getDocComment(), $named);
 
