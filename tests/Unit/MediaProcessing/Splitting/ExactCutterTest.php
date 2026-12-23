@@ -772,6 +772,20 @@ final class ExactCutterTest extends TestCase
         self::assertSame([['time' => 0, 'bytes' => 'the line']], $this->besides);
     }
 
+    /** The page of a DVB track can stand across the cut that starts a part and the one that ends it, as a PGS picture can, so the track is read up to the end of the part. */
+    public function testADvbTrackIsReadForBothCutsOfAPart(): void
+    {
+        $plan = new ExactCutPlan(['index' => 0, 'codec_name' => 'h264', 'profile' => 'High'], [], 0.0, 0.0, [new ExactCutPoint(60.2, 62.4, 55, 60.2, 0, 57.6), new ExactCutPoint(120.0, 120.0, 0, 120.0, 0, 115.2)]);
+        $streams = [['index' => 0, 'codec_type' => 'video'], ['index' => 1, 'codec_type' => 'subtitle', 'codec_name' => 'dvb_subtitle', 'time_base' => '1/90000']];
+        foreach ([[null, 0, '60.204000'], [0, 1, '120.004000']] as [$from, $to, $until]) {
+            $this->ran = [];
+            $result = $this->cutter()->writePart('/media/Show.ts', $plan, $from, $to, $streams, $this->createTemporaryDirectory('exact-cutter') . '/part.ts.tabularr-part', $this->files());
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertStringContainsString("noise=drop='gt(pts*tb\\," . $until . ")'", implode(' ', $this->command('-lines.mkv')));
+        }
+        self::assertSame([null, 60.2], array_map(static fn(array $read): ?float => $read[0][0]['from'], $this->linesRead));
+    }
+
     /** An ARIB caption is drawn from the packets before it in a way of its own, and a file without a subtitle has no line. */
     public function testATrackWithoutLinesOfItsOwnIsCopiedAsItIs(): void
     {

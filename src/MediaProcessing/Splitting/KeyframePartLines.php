@@ -142,9 +142,12 @@ class KeyframePartLines
             }
             $at = $time - $videoStart;
             $near = $this->ffprobe->videoPackets($source, $at - self::LISTED_LATE, $at + 0.5)->log($this->resultHandler, __METHOD__);
+            if ($near->isFailure()) {
+                return Result::commandFailure('Could not read the keyframe a part starts on')->withCause($near);
+            }
             $own = $this->ffprobe->videoPackets($parts[$position], null, 0.5)->log($this->resultHandler, __METHOD__);
-            if ($near->isFailure() || $own->isFailure()) {
-                return Result::commandFailure('Could not read the keyframe a part starts on')->withCause($near->isFailure() ? $near : $own);
+            if ($own->isFailure()) {
+                return Result::commandFailure('Could not read the first picture of a part')->withCause($own);
             }
             $bytes = $own->getValue()['places'][0][1] ?? null;
             $found = null;
@@ -201,9 +204,12 @@ class KeyframePartLines
             return Result::successWithNullableObject(null, SplitPartLines::class, '', LogLevel::Debug);
         }
         $written = $this->ffprobe->streamData($part, true)->log($this->resultHandler, __METHOD__);
+        if ($written->isFailure()) {
+            return Result::commandFailure('Could not read the tracks of a part')->withCause($written);
+        }
         $picture = $this->firstPicture($part);
-        if ($written->isFailure() || $picture->isFailure()) {
-            return Result::commandFailure('Could not read a part')->withCause($written->isFailure() ? $written : $picture);
+        if ($picture->isFailure()) {
+            return Result::commandFailure('Could not read the first picture of a part')->withCause($picture);
         }
         $placeOf = self::placesInPart($streams, $written->getValue());
         if ($placeOf === null) {
