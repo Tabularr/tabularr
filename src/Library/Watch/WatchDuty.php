@@ -2079,7 +2079,8 @@ class WatchDuty implements BackgroundDuty
      * on which the caller leaves a path out.
      *
      * Each line logs under the backend's name. "Setting up watches" and "Watches established"
-     * are inotifywait's routine startup notices, logged at debug. The upper-limit failure is
+     * are inotifywait's routine startup notices, and inotifywait 4.26 also names each folder it
+     * adds a watch for, so all three are logged at debug. The upper-limit failure is
      * noted, and only for a backend with a watch limit, because the caller warns about the
      * path it leaves out. Anything else is logged at warning, or at debug during a streak of failed starts,
      * whose first failure already warned.
@@ -2099,6 +2100,10 @@ class WatchDuty implements BackgroundDuty
                 continue;
             }
             if (stripos($line, 'Watches established') !== false) {
+                $this->logger->debug($line, $category);
+                continue;
+            }
+            if (str_starts_with($line, 'Watching new ')) {
                 $this->logger->debug($line, $category);
                 continue;
             }

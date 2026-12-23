@@ -53,6 +53,9 @@ final class MercureTransport
     /** Consecutive connectivity failures, meaning a curl error or no response. */
     private int $consecutiveFailures = 0;
 
+    /** When the first of those failures was, on the monotonic clock. */
+    private float $firstFailureAt = 0.0;
+
     /** Unix timestamp until which the circuit stays open. 0.0 means closed. */
     private float $circuitOpenUntil = 0.0;
 
@@ -168,8 +171,9 @@ final class MercureTransport
         // A refusal from the server's own hub is a start or a stop, and only the breaker
         // warns when it lasts. See MercureSettings::ownHubIsNotListening().
         if ($outcome['response'] === false || $outcome['error'] !== '') {
-            $this->recordConnectivityFailure();
-            $level = $this->settings->ownHubIsNotListening($outcome['errno']) ? LogLevel::Debug : LogLevel::Warning;
+            $ownHubIsNotListening = $this->settings->ownHubIsNotListening($outcome['errno']);
+            $this->recordConnectivityFailure($ownHubIsNotListening);
+            $level = $ownHubIsNotListening ? LogLevel::Debug : LogLevel::Warning;
             $this->logger->log($level, 'cURL publish failure (topic=' . LogText::name($topicLabel) . ', event_type=' . LogText::name($eventTypeLabel) . '): ' . $outcome['error'], LogChannel::MERCURE_DIAGNOSTICS);
             return Result::runtimeFailure('Publish failed: ' . $outcome['error'], $level)->withCategory(LogCategory::forClass(self::class));
         }
@@ -318,14 +322,27 @@ final class MercureTransport
         return true;
     }
 
-    private function recordConnectivityFailure(): void
+    /**
+     * Counts one failure to reach the hub, and opens the circuit at the threshold. The server's own
+     * hub refuses connections until the server listens, which several updates in one moment of a
+     * start would count as an outage, so its refusals open the circuit only once they have lasted
+     * {@see SettingsRegistry::MERCURE_TRANSPORT_OWN_HUB_START_SECONDS}.
+     */
+    private function recordConnectivityFailure(bool $ownHubIsNotListening): void
     {
+        $now = $this->monotonicClock->now();
+        if ($this->consecutiveFailures === 0) {
+            $this->firstFailureAt = $now;
+        }
         $this->consecutiveFailures++;
         if ($this->consecutiveFailures < SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD) {
             return;
         }
+        if ($ownHubIsNotListening && $now - $this->firstFailureAt < SettingsRegistry::MERCURE_TRANSPORT_OWN_HUB_START_SECONDS) {
+            return;
+        }
 
-        $this->circuitOpenUntil = $this->monotonicClock->now() + SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_COOLDOWN_SECONDS;
+        $this->circuitOpenUntil = $now + SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_COOLDOWN_SECONDS;
         $this->logger->warning(sprintf(
             'Circuit opened after %d consecutive publish failures; suppressing publishes for %s.',
             $this->consecutiveFailures,

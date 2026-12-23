@@ -340,6 +340,25 @@ final class MercureTransportTest extends TestCase
         yield 'remote hub refuses' => ['https://hub.example.net/.well-known/mercure', CURLE_COULDNT_CONNECT, LogLevel::Warning];
     }
 
+    /**
+     * The background runner sends several updates in the moment before the server of a start listens.
+     * They opened the circuit, which wrote a warning and dropped the live updates of the next 30 seconds.
+     */
+    public function testAnOwnHubThatIsStillStartingLeavesTheCircuitClosed(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('warning');
+        $transport = new MercureTransport($this->clock, new MercureSettings('http://127.0.0.1:7676/.well-known/mercure', 'token', 'key', true), $logger, new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)));
+        for ($i = 0; $i < 2 * SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD; $i++) {
+            MercureCurlScript::$responses = [['body' => false, 'error' => 'refused', 'code' => 0, 'errno' => CURLE_COULDNT_CONNECT]];
+            self::assertTrue($transport->publish([MercureTopics::events()], $this->event())->isFailure());
+        }
+
+        $this->clock->advance(1.0);
+        MercureCurlScript::$responses = [['body' => 'accepted', 'error' => '', 'code' => 200]];
+        self::assertTrue($transport->publish([MercureTopics::events()], $this->event())->isSuccess(), 'The first update after the start goes out.');
+    }
+
     /** An own hub that stays down still opens the circuit, which warns. */
     public function testAnOwnHubThatStaysDownStillWarnsThroughTheCircuit(): void
     {
@@ -347,6 +366,9 @@ final class MercureTransportTest extends TestCase
         $logger->expects(self::once())->method('warning')->with(self::stringContains('Circuit opened'));
         $transport = new MercureTransport($this->clock, new MercureSettings('http://127.0.0.1:7676/.well-known/mercure', 'token', 'key', true), $logger, new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)));
         for ($i = 0; $i < SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD; $i++) {
+            if ($i === SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD - 1) {
+                $this->clock->advance(SettingsRegistry::MERCURE_TRANSPORT_OWN_HUB_START_SECONDS);
+            }
             MercureCurlScript::$responses = [['body' => false, 'error' => 'refused', 'code' => 0, 'errno' => CURLE_COULDNT_CONNECT]];
             self::assertSame(LogLevel::Debug, $transport->publish([MercureTopics::events()], $this->event())->getLogLevel());
         }

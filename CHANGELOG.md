@@ -27,6 +27,16 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Tasks that ask Sonarr or Radarr about a file find it when the app runs on Windows and
   Tabularr on Linux.** Set Audio Languages in Media Manager and the tasks that read a file's release
   group found no record of a file in a season folder. They find each file again.
+- **Diagnostics — Monitor for Changes no longer writes a warning for each new folder on Arch Linux.**
+  `inotifywait` 4.26, which Arch Linux ships, says each folder it starts to watch, and each one
+  became a warning on the Events page, the folders a task works in included. They are now in the log
+  at the debug level alone. A new folder that `inotifywait` cannot watch is still a warning.
+- **Diagnostics — A start of Tabularr no longer writes warnings about its own web server.** The
+  background runner starts beside the web server and asks it to give memory back before the server
+  listens, so the Events page of any install could get three warnings at a start. A web server that
+  is still silent five minutes later is a warning, as before.
+- **UI — Live updates work right after a start.** Several live updates sent in the moment before the
+  web server listens could stop all of them for 30 seconds, with a warning on the Events page.
 
 ## [0.3.0-beta] - 2026-12-22
 
