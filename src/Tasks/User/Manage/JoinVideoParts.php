@@ -17,6 +17,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
@@ -222,6 +223,9 @@ class JoinVideoParts extends AbstractBatchProcessor
     #[SkipReason(when: 'A part with a subtitle file starts more than ten hours into the joined file, which is the most a subtitle\'s times can be moved by.', blocked: true)]
     private const string SUBTITLE_TOO_LATE = '{file} would start more than ten hours in, so the parts are not joined';
 
+    /** What a join fails with when another program changed or replaced a part of it meanwhile. */
+    private const string CHANGED_WHILE_JOINED = 'A part changed while the parts were joined';
+
     /** @var array<string, string> The joined name of each later part this batch consumed. */
     private array $joinedInto = [];
 
@@ -415,7 +419,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         $before = self::fingerprints([...$parts, ...$subtitles->paths()]);
         $joinedResult = $this->partJoiner->join($parts, array_values($identified))->log($this->resultHandler, __METHOD__);
         if ($joinedResult->isFailure()) {
-            return Result::commandFailure('Could not join the parts')->withCause($joinedResult);
+            return self::changedOr($before, 'Could not join the parts', $joinedResult);
         }
         $joined = $joinedResult->getValue();
         // Trim at the Joins cuts the stretches a person marked out of the joined file, and the
@@ -426,7 +430,7 @@ class JoinVideoParts extends AbstractBatchProcessor
             $trimmed = $this->partJoiner->trim($joined, $parts, $trims, $exactCuts)->log($this->resultHandler, __METHOD__);
             if ($trimmed->isFailure()) {
                 $this->partJoiner->discard($joined->tempPath);
-                return Result::commandFailure('Could not cut the marked stretches out of the joined file')->withCause($trimmed);
+                return self::changedOr($before, 'Could not cut the marked stretches out of the joined file', $trimmed);
             }
             $joined = $trimmed->getValue();
         }
@@ -441,7 +445,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         // The parts must still be the files that were read, because they go to the trash.
         if (self::changedSince($before)) {
             $this->discard($files);
-            return Result::logicFailure('A part changed while the parts were joined')->withCategory(LogCategory::forClass(self::class));
+            return Result::logicFailure(self::CHANGED_WHILE_JOINED)->withCategory(LogCategory::forClass(self::class));
         }
 
         $report = $this->joinedReport($joined, $parts, $installedPath, array_values($subtitlePaths), $labels)
@@ -650,6 +654,21 @@ class JoinVideoParts extends AbstractBatchProcessor
         }
 
         return $found;
+    }
+
+    /**
+     * The failure of a join: that a part was replaced meanwhile, which a person needs to know of whatever
+     * failed because of it, or `$message`. One that a time limit or a Stop caused stays that.
+     *
+     * @param array<string, FileStamp|null> $before
+     * @param Result<mixed> $cause
+     * @return Result<never>
+     */
+    private static function changedOr(array $before, string $message, Result $cause): Result
+    {
+        return WorkStops::in($cause) === null && self::changedSince($before)
+            ? Result::logicFailure(self::CHANGED_WHILE_JOINED)->withCategory(LogCategory::forClass(self::class))
+            : Result::commandFailure($message)->withCause($cause);
     }
 
     /**

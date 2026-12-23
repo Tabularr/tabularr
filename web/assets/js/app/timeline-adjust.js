@@ -422,7 +422,7 @@ function writtenSides(index = dialog.selected) {
  * What Exact Cuts re-encodes at a place of the selected cut, in seconds of the file: from the first of
  * the few frames before the cut that need a frame past it, to the keyframe the copy goes on from, which
  * is where the file ends when none follows the cut before that, and Infinity when none of those read
- * does. Null while the part does not start exactly at the cut, where no read tells whether it does, while the keyframes there are being read, and where nothing is re-encoded.
+ * does. A stretch re-encoded whole is all of it, as {@link reencodedWhole} says. Null while the part does not start exactly at the cut, where no read tells whether it does, while the keyframes there are being read, and where nothing is re-encoded.
  * @param {number} cut
  * @param {number} [key] the read whose keyframes the strip shows
  * @returns {{from: number, to: number}|null}
@@ -434,10 +434,42 @@ function reencoded(cut, key = keyOf(cut)) {
         return null;
     }
     const sides = writtenSides();
+    const whole = reencodedWhole(cut);
+    if (whole !== null) {
+        return whole;
+    }
     const first = (dialog.reencodedFrom.get(key) ?? []).find(([frame]) => frame >= cut - 0.0005)?.[1] ?? cut;
     const from = sides.before ? Math.min(first, cut) : cut;
     const to = sides.after ? Math.max(times.find((time) => time >= cut - 0.0005) ?? place[3] ?? Infinity, cut) : cut;
     return to - from < 0.0005 ? null : {from, to};
+}
+
+/**
+ * The stretch a trim keeps beside the selected mark, from the mark that starts it to the one that ends it,
+ * when no keyframe lies in it, so no frame of it can be copied and the run re-encodes it whole. Null for
+ * a stretch that holds a keyframe or that starts or ends with the file, and for a split, whose parts are
+ * all long enough to hold one.
+ * @param {number} cut where the selected mark is
+ * @returns {{from: number, to: number}|null}
+ */
+function reencodedWhole(cut) {
+    const sides = writtenSides();
+    if (!dialog.data?.removes || sides.before === sides.after) {
+        return null;
+    }
+    // Stretches kept in a row are written as one, up to the next mark beside one that is cut out.
+    let other = dialog.selected;
+    do {
+        other += sides.after ? 1 : -1;
+    } while (dialog.cuts[other] !== undefined && dialog.keeps[other] && dialog.keeps[other + 1]);
+    const mark = dialog.cuts[other];
+    if (mark === undefined) {
+        return null;
+    }
+    const [from, to] = sides.after ? [cut, mark] : [mark, cut];
+    // Exact Cuts cuts only where a keyframe lies within 15 seconds before a mark, so a longer stretch holds one.
+    const holdsOne = to - from > STRETCH_SECONDS || [...dialog.keyframes.values()].some((times) => times.some((time) => time >= from - 0.0005 && time < to - 0.0005));
+    return holdsOne || to <= from ? null : {from, to};
 }
 
 /**
@@ -933,6 +965,9 @@ function whatIsReencoded(data, cut) {
     }
     const span = reencoded(cut);
     const words = span === null ? "" : amountWords(span.to - span.from);
+    if (span !== null && reencodedWhole(cut) !== null) {
+        return `${words} re-encoded, the whole of ${sides.after ? after : before}, so it ${sides.after ? "starts" : "ends"} exactly at the ${mark}.`;
+    }
     if (!sides.after) {
         return span === null
             ? `Nothing is re-encoded, and ${before} ends exactly at the ${mark}.`
