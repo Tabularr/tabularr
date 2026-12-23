@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\ValueObjects\ScanGates;
 
@@ -64,12 +65,18 @@ class RefreshedTitlePictures
         if ($folder === '') {
             return [];
         }
+        // The folder and each folder above it, so the titles around it are looked up by their paths
+        // rather than every title's path compared with it.
+        $above = [$folder];
+        for ($end = strrpos($folder, '/'); $end !== false && $end > 0; $end = strrpos(substr($folder, 0, $end), '/')) {
+            $above[] = substr($folder, 0, $end);
+        }
         $rows = $this->sqliteStatementRunner->fetchAll(
-            "SELECT id FROM media_titles WHERE title_path = :path OR (title_path > :from AND title_path < :before)
-             UNION SELECT id FROM media_titles WHERE title_path <> '' AND :path > title_path || '/' AND :path < title_path || '0'
-             LIMIT :most",
+            'SELECT id FROM media_titles WHERE title_path IN (SELECT value FROM json_each(:paths))
+             UNION SELECT id FROM media_titles WHERE title_path > :from AND title_path < :before
+             LIMIT :most',
             [
-                ':path'   => [$folder, SQLITE3_TEXT],
+                ':paths'  => [Json::encodeStored($above), SQLITE3_TEXT],
                 ':from'   => [$folder . '/', SQLITE3_TEXT],
                 ':before' => [$folder . '0', SQLITE3_TEXT],
                 ':most'   => [SettingsRegistry::MEDIA_ARTWORK_ASK_TITLES_MAX + 1, SQLITE3_INTEGER],

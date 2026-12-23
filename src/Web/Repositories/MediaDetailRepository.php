@@ -191,8 +191,8 @@ class MediaDetailRepository
                     WHERE mil.media_title_id = mt.id
                     LIMIT 1) AS library_name,
                 COUNT(DISTINCT mf.id) AS file_count,
-                COUNT(DISTINCT CASE WHEN mf.id IS NOT NULL THEN mv.id END) AS season_count,
-                COUNT(DISTINCT CASE WHEN mf.id IS NOT NULL THEN me.id END) AS episode_count,
+                COUNT(DISTINCT CASE WHEN mf.id IS NOT NULL AND " . MediaItemKind::holdsItsEntriesSql('mi') . " THEN mv.id END) AS season_count,
+                COUNT(DISTINCT CASE WHEN mf.id IS NOT NULL AND " . MediaItemKind::holdsItsEntriesSql('mi') . " THEN me.id END) AS episode_count,
                 'unknown' AS media_type
             FROM media_titles mt
             LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id
@@ -556,8 +556,8 @@ class MediaDetailRepository
                 mmt.connection_id,
                 mt.kind,
                 COUNT(DISTINCT mf.id) AS file_count,
-                COUNT(DISTINCT CASE WHEN mf.id IS NOT NULL THEN mv.id END) AS season_count,
-                COUNT(DISTINCT CASE WHEN mf.id IS NOT NULL THEN me.id END) AS episode_count,
+                COUNT(DISTINCT CASE WHEN mf.id IS NOT NULL AND " . MediaItemKind::holdsItsEntriesSql('mi') . " THEN mv.id END) AS season_count,
+                COUNT(DISTINCT CASE WHEN mf.id IS NOT NULL AND " . MediaItemKind::holdsItsEntriesSql('mi') . " THEN me.id END) AS episode_count,
                 'unknown' AS media_type
             FROM media_titles mt
             LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id
