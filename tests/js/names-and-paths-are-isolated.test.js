@@ -4,7 +4,7 @@
  *
  * A right-to-left name, or one that holds a direction override, otherwise turns the rest of its
  * sentence around, a number beside it to its other side, and a path the rest of the path.
- * `tests/support/isolated-values.js` reads each template literal of a module and finds a shown name
+ * `tests/js/support/isolated-values.js` reads each template literal of a module and finds a shown name
  * or a shown path that none of the helpers wraps: in a template that writes HTML, a name alone
  * counts, as a chip or a heading shows one, and in a template of plain text, a name with words
  * beside it. A value that only looks like one, such as a count of files or a request path, is

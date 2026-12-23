@@ -14,6 +14,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -376,18 +377,23 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     /**
      * The exact cuts at `$cuts` when the run asks for them, a plan that says why the file keeps the
      * cuts a stream copy makes, or null when the run does not ask for them or the file could not be
-     * read for them, which the log says.
+     * read for them, which the log says. A read that a time limit or a Stop ended is a failure, because
+     * what would follow it would be stopped too.
      *
      * @param list<float> $cuts
+     * @return Result<ExactCutPlan|null>
      */
-    private function exactPlan(string $filePath, array $cuts): ?ExactCutPlan
+    private function exactPlan(string $filePath, array $cuts): Result
     {
         if (!$this->exactCuts()) {
-            return null;
+            return Result::successWithNullableObject(null, ExactCutPlan::class);
         }
         $planned = $this->exactCutter->plan($filePath, $cuts)->log($this->resultHandler, __METHOD__);
+        if ($planned->isFailure() && WorkStops::in($planned) !== null) {
+            return Result::commandFailure('Could not read the keyframes at the cuts')->withCause($planned);
+        }
 
-        return $planned->isFailure() ? null : $planned->getValue();
+        return Result::successWithNullableObject($planned->isFailure() ? null : $planned->getValue(), ExactCutPlan::class);
     }
 
     /**
@@ -595,7 +601,11 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             }
             // A person's cut is sent to the thousandth, as the person set it.
             $cutTimes = $plan->cuts;
-            $exact = $this->exactPlan($filePath, $cutTimes);
+            $exactPlan = $this->exactPlan($filePath, $cutTimes);
+            if ($exactPlan->isFailure()) {
+                return $exactPlan;
+            }
+            $exact = $exactPlan->getValue();
         } else {
             $this->logger->verbose('Calculating multi-episode split...');
             $plan = $this->cutFinder->find($filePath, $durationSeconds, $episodeCount, $this->cutSearch($found->runtimes, $this->seriesEpisodeSeconds($taskRunFile, $season)), $options);
@@ -604,7 +614,11 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             // sent where it was found, because its part starts there.
             $exact = null;
             if ($plan->crowdedCuts() === null && ($plan->missing === [] || $this->splitsEvenly())) {
-                $exact = $this->exactPlan($filePath, array_map(static fn(float $cut): float => round($cut, 3), $plan->cuts));
+                $exactPlan = $this->exactPlan($filePath, array_map(static fn(float $cut): float => round($cut, 3), $plan->cuts));
+                if ($exactPlan->isFailure()) {
+                    return $exactPlan;
+                }
+                $exact = $exactPlan->getValue();
                 if ($exact === null || $exact->refusal !== null) {
                     $plan = $this->cutFinder->keyframeCuts($filePath, $plan);
                 }

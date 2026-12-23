@@ -174,7 +174,7 @@ final class CommandRunnerDataOutputTest extends TestCase
         return new CommandRunner(
             new SystemMonotonicClock(),
             $this->logger,
-            ToolAvailabilityFactory::configured(['ffmpeg' => $this->program('ffmpeg')]),
+            ToolAvailabilityFactory::configured(['ffmpeg' => $this->program('ffmpeg'), 'tesseract' => $this->program('tesseract')]),
             TempPathProviderFactory::under($this->createTemporaryDirectory('data-output-temp')),
             new NoCommandDeadline(),
         );

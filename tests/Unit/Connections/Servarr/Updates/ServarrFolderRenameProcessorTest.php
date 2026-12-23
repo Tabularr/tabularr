@@ -798,11 +798,13 @@ final class ServarrFolderRenameProcessorTest extends TestCase
     /** A suggested folder that is not one folder name never reaches the media manager. */
     public function testASuggestedFolderThatIsNotOneNameIsRefused(): void
     {
-        foreach (['../../Outside (2020)', 'Shows/Other (2020)', 'Shows\\Other (2020)', '..'] as $folder) {
+        // A backslash is part of a folder name between a media manager and a Tabularr that both run on Linux.
+        $windows = new ServarrContext($this->context()->getMeta(), '/media/Series/Old Folder', 'http://host', 'api-key', pathMappings: [['remote' => 'D:\\TV', 'local' => '/media/Series']]);
+        foreach (['../../Outside (2020)' => $this->context(), 'Shows/Other (2020)' => $this->context(), 'Shows\\Other (2020)' => $windows, '..' => $this->context()] as $folder => $context) {
             $this->put = [];
             $sut = $this->makeProcessor(mediaKind: MediaKind::Series, lookup: ['folder' => $folder], currentFolder: 'Old Folder');
 
-            self::assertTrue($sut->renameTitleDirectory($this->context(), ['id' => 5, 'tvdbId' => 1, 'tmdbId' => 1, ...$this->resolvedItem])->isFailure(), $folder);
+            self::assertTrue($sut->renameTitleDirectory($context, ['id' => 5, 'tvdbId' => 1, 'tmdbId' => 1, ...$this->resolvedItem])->isFailure(), $folder);
             self::assertSame([], $this->put, $folder);
         }
     }

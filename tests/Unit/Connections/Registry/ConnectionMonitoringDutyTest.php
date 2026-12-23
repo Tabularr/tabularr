@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Registry;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionHealthLedger;
 use App\Connections\Registry\ConnectionHealthTransition;
@@ -276,7 +277,7 @@ final class ConnectionMonitoringDutyTest extends TestCase
 
     private function makeDue(): void
     {
-        (new ReflectionProperty(ConnectionMonitoringDuty::class, 'lastTickAt'))->setValue($this->duty, 0);
+        (new ReflectionProperty(ConnectionMonitoringDuty::class, 'lastTickAt'))->setValue($this->duty, hrtime(true) / 1_000_000_000 - SettingsRegistry::CONNECTION_MONITOR_CYCLE_SECONDS);
     }
 
     public function testFingerprintsDistinguishEveryEndpointFieldAndNormalizeSpelling(): void

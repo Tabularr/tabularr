@@ -73,8 +73,41 @@ landing does, and it also runs the tests that need Windows, which are skipped on
   runner has SQLite 3.50, so the image builds the release that `deploy/linux/frankenphp-build.json`
   gives the app's runtime. A move of that pin moves the Dockerfile with it.
 - The container runs as the account that owns the checkout, because a test of a refused read passes
-  nothing as root.
+  nothing as root. The window's tests in `window.yml` do too, because the window trusts what root
+  runs. `GithubChecksTest` holds both.
+- `run.sh` takes away the file by which Tabularr knows that it runs in a container, because the tests
+  expect what it says on a computer. A test about a container says so itself.
+- `window.yml` reads the Rust version from `desktop/rust-toolchain.toml` and hands it to the image,
+  which has none of its own. `ImageBuildsPassTheirArgumentsTest` fails on Windows too when a workflow, a
+  script, or a doc builds an image without an argument its recipe demands.
+- The PHP tests run in four jobs, because a runner has four processors and the whole suite takes one
+  longer than a pull request should wait. `.github/ci/php-tests.php` runs one part, and
+  `Tests\Support\Ci\PhpTestParts` divides the files by the seconds each one took, which
+  `.github/ci/php-test-seconds.json` keeps. A file it does not name counts as a fast one, so a new
+  test needs no entry, and `PhpTestPartsTest` holds that every test file is in exactly one part. When
+  the parts end far apart, run the whole suite in the container with ParaTest's `--log-junit`, and give the log to
+  `php .github/ci/php-tests.php --seconds <log>`, which writes the file again.
+- ParaTest names a failed test only once every test has ended. `FailuresAsTheyHappenExtension` writes
+  each failure to a file when it happens, and `php-tests.php` prints it, so a job that GitHub ends at
+  its limit has named the tests that had failed by then.
 - `.github/ci/check-signoff.sh` wants a `Signed-off-by` line with the address of the commit's author.
+
+## A test that runs on Windows and on Linux
+
+A landing runs the tests on Windows and GitHub runs them on Linux, so a test expects what each system
+does. These differ, and each has failed a test on Linux that passed on Windows.
+
+| What differs | What the test does |
+|---|---|
+| A backslash separates folders on Windows and is part of a name on Linux and macOS | It writes a Windows path with its drive, such as `D:\media\tv`, which every system reads the same way, or gives the answer of each system |
+| Linux finds a file only by its exact capitals | It spells the file as `git ls-files` does. `RepositoryPathsUseTheCapitalsOnDiskTest` fails on Windows too |
+| Linux lists a folder in no order | It sorts, or reads the order from the disk |
+| Linux runs a script by its name only when it is marked as a program | It calls `chmod()` on the script it wrote |
+| `escapeshellarg()` and the name limit are the system's own | It asks for the system's own form |
+| A test beside it, or before it, shares the machine | It uses no process number another program can have, no clock from the machine's start, and no memory limit below what the process already uses |
+
+A test is left out on Linux only when what it checks exists on Windows alone, with
+`#[RequiresOperatingSystemFamily('Windows')]`, whose message says so.
 
 ## What a test must prove
 

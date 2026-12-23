@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
@@ -45,7 +46,9 @@ use App\MediaProcessing\Splitting\ExactCutter;
  *
  * The tracks are copied, with the titles, languages, and flags of part 1, which
  * {@see MkvSourceTracks} reads where mkvmerge does not. mkvmerge marks each part's start with a chapter, which is the only
- * exact account of where a part begins, and {@see JoinedChapters} then writes the final list.
+ * exact account of where a part begins, and {@see JoinedChapters} then writes the final list. The
+ * chapter stands on the part's first picture, so the times in a part's own chapters and subtitles count from
+ * as long before it as the part's video starts after its file does.
  * An output whose tracks or whose length do not add up is deleted and the join fails.
  */
 class PartJoiner
@@ -204,7 +207,8 @@ class PartJoiner
             return $tempResult;
         }
         $temp = $tempResult->getValue();
-        $fileStarts = array_map($this->fileStartOf(...), $paths);
+        $timings = array_map($this->timingOf(...), $paths);
+        $fileStarts = array_column($timings, 'fileStart');
 
         $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)
             ->with('-o', $temp, '--generate-chapters', 'when-appending', '--generate-chapters-name-template', 'Part <NUM>');
@@ -228,7 +232,7 @@ class PartJoiner
             return $unread;
         }
 
-        $checked = $this->checkedOutput($temp, $paths, $identified, $records->getValue(), $warnings, $fileStarts);
+        $checked = $this->checkedOutput($temp, $paths, $identified, $records->getValue(), $warnings, $timings);
         if ($checked->isFailure()) {
             $this->discard($temp);
         }
@@ -271,7 +275,7 @@ class PartJoiner
         $note = '';
         if ($exactCuts) {
             $exact = $this->trimExactly($joined, $paths, $kept);
-            if ($exact->isSuccess()) {
+            if ($exact->isSuccess() || WorkStops::in($exact) !== null) {
                 return $exact;
             }
             $note = $exact->getMessage();
@@ -400,7 +404,8 @@ class PartJoiner
 
     /**
      * The join with the stretches `$kept` cut exactly at their marks, or a failure whose message is
-     * the sentence the join's row gives for cutting them on keyframes instead.
+     * the sentence the join's row gives for cutting them on keyframes instead. A failure that a time limit
+     * or a Stop caused has it as its cause, and the join then ends, because keyframe cuts would be stopped too.
      *
      * @param non-empty-list<string> $paths
      * @param list<array{float, float}> $kept Each stretch kept, a start and an end in seconds.
@@ -419,6 +424,9 @@ class PartJoiner
         ksort($marks, SORT_NUMERIC);
         $marks = array_values($marks);
         $planned = $this->exactCutter->plan($joined->tempPath, $marks)->log($this->resultHandler, __METHOD__);
+        if ($planned->isFailure() && WorkStops::in($planned) !== null) {
+            return $this->stopped($planned);
+        }
         if ($planned->isFailure() || $planned->getValue()->refusal !== null) {
             return Result::logicFailure(sprintf(
                 'Each stretch starts and ends on a keyframe, %s.',
@@ -429,36 +437,31 @@ class PartJoiner
         $chapters = $this->chapterXmlOf($joined->tempPath, $joined->tempPath)->log($this->resultHandler, __METHOD__);
         $streams = $this->ffprobe->streamData($joined->tempPath, true)->log($this->resultHandler, __METHOD__);
         if ($chapters->isFailure() || $streams->isFailure()) {
-            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not read the chapters or the tracks of the joined file, so the stretches are cut on keyframes.'), LogCategory::forClass(self::class));
-
-            return Result::logicFailure(NameMark::fromStars(self::EXACT_FAILED));
+            return $this->cutOnKeyframes(NameMark::fromStars('*Exact Cuts* could not read the chapters or the tracks of the joined file, so the stretches are cut on keyframes.'), self::EXACT_FAILED, $chapters->isFailure() ? $chapters : $streams);
         }
         $written = $this->exactStretches($joined, $paths, $plan, $marks, $kept, $streams->getValue());
         if ($written->isFailure()) {
-            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not write the stretches at their marks, so they are cut on keyframes: ') . $written->getMessage(), LogCategory::forClass(self::class));
-
-            return Result::logicFailure(NameMark::fromStars(self::EXACT_FAILED));
+            return $this->cutOnKeyframes(NameMark::fromStars('*Exact Cuts* could not write the stretches at their marks, so they are cut on keyframes: ') . $written->getMessage(), self::EXACT_FAILED, $written);
         }
         ['temp' => $temp, 'landed' => $landed] = $written->getValue();
-        $playsOn = $this->playsOnAcrossMarks($temp, $plan, $landed);
-        if ($playsOn->isFailure()) {
+        $placed = $this->placesOfStretches($temp, $plan, $landed);
+        if ($placed->isFailure()) {
             $this->discard($temp);
-            $this->logger->warning($playsOn->getMessage(), LogCategory::forClass(self::class));
 
-            return Result::logicFailure(NameMark::fromStars($playsOn->isLogicFailure() ? self::EXACT_HELD : self::EXACT_UNSOUND));
+            return $this->cutOnKeyframes($placed->getMessage(), $placed->isLogicFailure() ? self::EXACT_HELD : self::EXACT_UNSOUND, $placed);
         }
-        $output = $this->recordOf($temp);
+        $read = $this->mediaInfo->getMediaInfoForPathInMemory($temp)->log($this->resultHandler, __METHOD__);
+        $output = $read->isFailure() ? null : $read->getValue();
         $duration = $output === null ? 0.0 : self::lengthOf($output);
         $expected = array_sum(array_map(static fn(array $stretch): float => $stretch[1] - $stretch[0], $landed));
         if ($output === null || abs($duration - $expected) > self::SECONDS_OFF_PER_PART * count($landed)) {
             $this->discard($temp);
-            $this->logger->warning(sprintf(
+
+            return $this->cutOnKeyframes(sprintf(
                 NameMark::fromStars('*Exact Cuts* wrote a trimmed file %s long, while the stretches kept are %s together, so the stretches are cut on keyframes.'),
                 DurationFormatter::position($duration),
                 DurationFormatter::position($expected),
-            ), LogCategory::forClass(self::class));
-
-            return Result::logicFailure(NameMark::fromStars(self::EXACT_UNSOUND));
+            ), self::EXACT_UNSOUND, $read);
         }
         // A mark that starts a stretch kept re-encodes the seconds after it, and one that ends a stretch
         // kept the frames before it that need a frame past it. A mark that re-encoded nothing goes unsaid.
@@ -472,16 +475,45 @@ class PartJoiner
                 $each[] = sprintf('%s at %s', self::secondsWords($seconds), DurationFormatter::cutTenths($point->frame));
             }
         }
-        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : NameMark::fromStars('*Exact Cuts* re-encoded ') . ListWords::joined($each) . '.', $plan->start);
+        $trimmed = $joined->trimmedTo($temp, $landed, $duration, $each === [] ? '' : NameMark::fromStars('*Exact Cuts* re-encoded ') . ListWords::joined($each) . '.', $plan->start, $placed->getValue());
         $chaptered = $this->withChapters($trimmed, $chapters->getValue());
         if ($chaptered->isFailure()) {
-            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not write the chapters of the trimmed file, so the stretches are cut on keyframes.'), LogCategory::forClass(self::class));
-
-            return Result::logicFailure(NameMark::fromStars(self::EXACT_FAILED));
+            return $this->cutOnKeyframes(NameMark::fromStars('*Exact Cuts* could not write the chapters of the trimmed file, so the stretches are cut on keyframes.'), self::EXACT_FAILED, $chaptered);
         }
         $this->discard($joined->tempPath);
 
         return Result::successWithObject($trimmed, 'Cut the stretches out of the joined file at their marks.', LogLevel::Debug);
+    }
+
+    /**
+     * The failure that has the stretches cut on keyframes, which the log says with `$warning` and the join's row
+     * with `$note`, or, where a time limit or a Stop caused it, the failure that ends the join.
+     *
+     * @param Result<mixed> $cause
+     * @return Result<never>
+     */
+    private function cutOnKeyframes(string $warning, string $note, Result $cause): Result
+    {
+        if ($cause->isFailure() && WorkStops::in($cause) !== null) {
+            return $this->stopped($cause);
+        }
+        $this->logger->warning($warning, LogCategory::forClass(self::class));
+
+        return Result::logicFailure(NameMark::fromStars($note));
+    }
+
+    /**
+     * The failure of an exact cut that a time limit or a Stop ended, which the log says at Info, because
+     * Exact Cuts did not fail.
+     *
+     * @param Result<mixed> $cause
+     * @return Result<never>
+     */
+    private function stopped(Result $cause): Result
+    {
+        $this->logger->info(NameMark::fromStars('*Exact Cuts* was stopped before it had cut the stretches at their marks.'), LogCategory::forClass(self::class));
+
+        return Result::commandFailure(NameMark::fromStars('*Exact Cuts* was stopped'))->withCause($cause);
     }
 
     /**
@@ -559,20 +591,27 @@ class PartJoiner
     }
 
     /**
-     * Whether the picture of the trimmed file at `$path` plays on from each stretch kept to the next,
-     * which the length of the file does not tell, because a picture that stands still for a second
+     * Where each stretch kept starts in the trimmed file at `$path`, in seconds from its start, or a failure
+     * when the picture does not play on from one stretch to the next, which the length of the file does not tell, because a picture that stands still for a second
      * adds no more to it than the sound past the last picture may.
      *
      * The packets of the video near each place two stretches meet are read. The last picture of the
      * stretch stands as far after the stretch's first as in the joined file, and the picture after
      * it is due once it was shown for as long as there. Each stretch is timed from its own first
-     * picture as it was found, so the sound past one mark is not counted at the next.
+     * picture as it was found, so the sound past one mark is not counted at the next. A stretch from the
+     * first picture on holds what the file has before it too, so it starts with the file.
      *
      * @param list<array{float, float}> $landed Each stretch kept, a start and an end in seconds from the start of the joined file's video.
-     * @return Result<null>
+     * @return Result<list<float>>
      */
-    private function playsOnAcrossMarks(string $path, ExactCutPlan $plan, array $landed): Result
+    private function placesOfStretches(string $path, ExactCutPlan $plan, array $landed): Result
     {
+        $timing = $this->ffprobe->videoTiming($path)->log($this->resultHandler, __METHOD__);
+        if ($timing->isFailure()) {
+            return Result::commandFailure(NameMark::fromStars('*Exact Cuts* could not read where the video of the trimmed file starts, so the stretches are cut on keyframes.'))->withCause($timing);
+        }
+        $videoStart = $timing->getValue()['start'];
+        $placed = [($landed[0][0] ?? 0.0) <= ExactCutPoint::SAME_FRAME ? 0.0 : $videoStart];
         $first = 0.0;
         foreach (array_slice($landed, 0, -1) as [$from, $to]) {
             $mark = DurationFormatter::cutTenths($to);
@@ -580,7 +619,7 @@ class PartJoiner
             $last = $first + ($before ?? $to) - $from;
             $read = $before === null ? null : $this->ffprobe->videoPackets($path, $last - 1.0, $last + self::HOLD_WINDOW_SECONDS)->log($this->resultHandler, __METHOD__);
             if ($before === null || $read === null || $read->isFailure()) {
-                return Result::commandFailure(sprintf(NameMark::fromStars('*Exact Cuts* could not read the pictures of the trimmed file at the mark at %s, so the stretches are cut on keyframes.'), $mark));
+                return Result::commandFailure(sprintf(NameMark::fromStars('*Exact Cuts* could not read the pictures of the trimmed file at the mark at %s, so the stretches are cut on keyframes.'), $mark))->withCause($read ?? Result::logicFailure('The plan names no frame before the mark'));
             }
             // Both files hold a time to the thousandth, so the last picture can stand a thousandth or two off.
             $after = array_filter(array_column($read->getValue()['packets'], 0), static fn(float $time): bool => $time > $last + 0.002);
@@ -595,9 +634,10 @@ class PartJoiner
                 ));
             }
             $first = $next;
+            $placed[] = $videoStart + $next;
         }
 
-        return Result::success('', LogLevel::Debug);
+        return Result::successWithArray($placed, '', LogLevel::Debug);
     }
 
     /** Seconds re-encoded at a mark in words, to the tenth, such as "1.2 seconds" or "1 second". */
@@ -662,12 +702,22 @@ class PartJoiner
         return (int) round($seconds * 1000) . 'ms';
     }
 
-    /** Where a part starts in its own times, in seconds, or 0 for one that starts before zero or whose start cannot be read, which the log says. */
-    private function fileStartOf(string $path): float
+    /**
+     * Where a part starts in its own times, in seconds, or 0 for one that starts before zero, and how long
+     * after that its video starts. Both are 0 for a part whose start cannot be read, which the log says.
+     *
+     * @return array{fileStart: float, videoAfter: float}
+     */
+    private function timingOf(string $path): array
     {
         $timing = $this->ffprobe->videoTiming($path)->log($this->resultHandler, __METHOD__);
+        if ($timing->isFailure()) {
+            return ['fileStart' => 0.0, 'videoAfter' => 0.0];
+        }
+        ['start' => $start, 'fileStart' => $fileStart] = $timing->getValue();
+        $fileStart = max(0.0, $fileStart);
 
-        return $timing->isFailure() ? 0.0 : max(0.0, $timing->getValue()['fileStart']);
+        return ['fileStart' => $fileStart, 'videoAfter' => max(0.0, round($start - $fileStart, 6))];
     }
 
     /**
@@ -759,10 +809,10 @@ class PartJoiner
      * @param list<array<array-key, mixed>> $identified
      * @param list<MediaInfoRecord> $records
      * @param list<string> $warnings
-     * @param list<float> $fileStarts Where each part starts in its own times, in seconds.
+     * @param list<array{fileStart: float, videoAfter: float}> $timings Each part's, as {@see timingOf()} reads them.
      * @return Result<JoinedParts>
      */
-    private function checkedOutput(string $temp, array $paths, array $identified, array $records, array $warnings, array $fileStarts): Result
+    private function checkedOutput(string $temp, array $paths, array $identified, array $records, array $warnings, array $timings): Result
     {
         $written = $this->mkvMerge->readFresh($temp)->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
@@ -782,6 +832,8 @@ class PartJoiner
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $starts[0] = 0.0;
+        // mkvmerge marks a part at its first picture, and the part's own times count from its file's start.
+        $zeros = array_map(static fn(float $start, int $index): float => $index === 0 ? 0.0 : max(0.0, $start - ($timings[$index]['videoAfter'] ?? 0.0)), $starts, array_keys($starts));
 
         $output = $this->recordOf($temp);
         $duration = $output === null ? 0.0 : self::lengthOf($output);
@@ -794,14 +846,14 @@ class PartJoiner
             ))->withCategory(LogCategory::forClass(self::class));
         }
 
-        $chapters = $this->writeChapters($temp, $paths, $identified, $starts, $fileStarts);
+        $chapters = $this->writeChapters($temp, $paths, $identified, $starts, $zeros, array_column($timings, 'fileStart'));
         if ($chapters->isFailure()) {
             return $chapters;
         }
 
         $leftOut = array_filter(array_map(static fn(MediaInfoRecord $record): string => TracksLeftOut::between($record, $output), $records));
 
-        return Result::successWithObject(new JoinedParts($temp, $starts, $duration, $warnings, array_first($leftOut) ?? ''), 'Joined ' . count($paths) . ' parts.', LogLevel::Debug);
+        return Result::successWithObject(new JoinedParts($temp, $starts, $duration, $warnings, array_first($leftOut) ?? '', zeros: $zeros), 'Joined ' . count($paths) . ' parts.', LogLevel::Debug);
     }
 
     /**
@@ -810,11 +862,12 @@ class PartJoiner
      *
      * @param non-empty-list<string> $paths
      * @param list<array<array-key, mixed>> $identified
-     * @param list<float> $starts
+     * @param list<float> $starts Where the first picture of each part is in the joined file, in seconds.
+     * @param list<float> $zeros Where the start of each part's own file is there, in seconds.
      * @param list<float> $fileStarts Where each part starts in its own times, in seconds, which its chapters are in.
      * @return Result<null>
      */
-    private function writeChapters(string $temp, array $paths, array $identified, array $starts, array $fileStarts): Result
+    private function writeChapters(string $temp, array $paths, array $identified, array $starts, array $zeros, array $fileStarts): Result
     {
         $byPart = [];
         foreach ($paths as $index => $path) {
@@ -829,7 +882,7 @@ class PartJoiner
         }
 
         $file = TempDirectoryNames::besideWaiting($temp, self::CHAPTER_FILE_SUFFIX);
-        $saved = $this->fileTransfer->writeFile($file, JoinedChapters::xml($byPart, $starts), TransferOptions::labeled('joined-chapters'))
+        $saved = $this->fileTransfer->writeFile($file, JoinedChapters::xml($byPart, $zeros, $starts), TransferOptions::labeled('joined-chapters'))
             ->log($this->resultHandler, __METHOD__);
         $edited = $saved->isFailure() ? $saved : $this->execCommand
             ->run($this->toolPaths->commandLine(ExternalTool::MkvPropEdit)->with($temp, '--chapters', $file))

@@ -63,8 +63,8 @@ final class UntrackedFileCounterTest extends TestCase
         file_put_contents($root . '/Season/Tracked.mkv', 'media');
         file_put_contents($root . '/Season/cover.jpg', 'cover');
         file_put_contents($root . '/.tmp/staging.mkv', 'temporary');
-        $trackedPath = str_replace('/', '\\', $root . '/Season/Tracked.mkv');
-        $tracked = [DIRECTORY_SEPARATOR === '\\' ? strtoupper($trackedPath) : $trackedPath];
+        $trackedPath = $root . '/Season/Tracked.mkv';
+        $tracked = [DIRECTORY_SEPARATOR === '\\' ? strtoupper(str_replace('/', '\\', $trackedPath)) : $trackedPath];
 
         $result = $this->counter($this->scope($tracked))->count([$root]);
 

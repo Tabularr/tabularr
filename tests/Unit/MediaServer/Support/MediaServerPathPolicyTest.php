@@ -111,12 +111,12 @@ final class MediaServerPathPolicyTest extends TestCase
     /** Trailing slashes and backslashes must not defeat the match. */
     public function testPathsAreNormalizedBeforeMatching(): void
     {
-        $policy = MediaServerPathPolicy::fromLibraryPathRows([self::row('/media/Series/ANIME/', [1])]);
+        $policy = MediaServerPathPolicy::fromLibraryPathRows([self::row('D:/media/Series/ANIME/', [1])]);
 
-        self::assertSame(['/media/Series/ANIME'], $policy->pathsFor(1));
+        self::assertSame(['D:/media/Series/ANIME'], $policy->pathsFor(1));
         self::assertSame(
-            ['\\media\\Series\\ANIME\\Some Show'],
-            $policy->filterScope(1, ['\\media\\Series\\ANIME\\Some Show']),
+            ['D:\\media\\Series\\ANIME\\Some Show'],
+            $policy->filterScope(1, ['D:\\media\\Series\\ANIME\\Some Show']),
         );
     }
 

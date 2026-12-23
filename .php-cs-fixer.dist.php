@@ -71,6 +71,15 @@ $scope = (static function (array $argv, string $views): string {
 
 putenv('CODE_STYLE_SCOPE=' . $scope);
 
+// PHP CS Fixer holds the whole list of files in memory before it checks the first one, which on Linux
+// alone passes PHP's default limit of 128 MB. Every run and every parallel worker loads this file
+// first, so `composer cs`, `composer cs:fix`, and an editor's run get the memory on every system. A
+// limit that is higher already, or none, stays.
+$limit = ini_parse_quantity((string) ini_get('memory_limit'));
+if ($limit > 0 && $limit < ini_parse_quantity('2G')) {
+    ini_set('memory_limit', '2G');
+}
+
 if ($scope === 'views') {
     $finder = Finder::create()->in($views)->name('*.php');
     $per = new RuleSet(['@PER-CS3x0' => true]);

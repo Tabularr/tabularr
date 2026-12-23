@@ -2240,12 +2240,26 @@ next keyframe, and end with no error, and a part that lacks them fails the same 
 VOB or MPG file, and a file whose frames near a cut have none, as an AVI's have not, is cut on keyframes too. The other
 tracks are copied between the two cuts, and a subtitle line that runs past the end of its part or stretch is
 ended at the cut by FFmpeg's `setts` filter, because mkvmerge starts the next stretch of a trim only where
-the longest track of the one before it ends, and the last picture would stand still until then. A PGS line
-carries no length, so it stays on the screen until the next one of its track. After a trim's stretches are
-joined, `PartJoiner::playsOnAcrossMarks()` reads the pictures around each mark, and a picture that stands
+the longest track of the one before it ends, and the last picture would stand still until then. A line that
+runs into a part from before its cut starts at the cut, for as long as it had left, though FFmpeg leaves out a
+packet that starts before the cut. In an MP4 the `setts` filter moves it there. In every other file the copy of
+the video, which reads the whole file, also writes the subtitle packets to a working file, and
+`SubtitleLinesAtCuts` makes the lines at the cuts from it, which `MatroskaVideoMerge` puts into the part. A PGS
+line carries no length and leaves the screen with the next packet of its track, so the class draws the one on
+the screen at the start of a part there, and writes an empty picture at the cut that ends the part. DVB
+subtitles and ARIB captions are copied as they are. A track FFmpeg writes into no Matroska file, such as
+teletext, keeps the whole file on keyframes, and `ExactCutTracks` tells it from the streams before anything is
+encoded. The first part of an MP4 keeps a sound packet that starts just before zero, which an encoder writes
+and the edit list hides only in part. After a trim's stretches are
+joined, `PartJoiner::placesOfStretches()` reads the pictures around each mark, and a picture that stands
 there over 0.15 seconds longer than in the joined file puts the trim on keyframes, with the reason in the
 row and the mark and the time in the log. The sound's last packet can hold the picture for almost its own
-length, measured as 0.03 seconds with AAC and 0.1 with the longest packets of Opus, 0.12 seconds. A cut with no
+length, measured as 0.03 seconds with AAC and 0.1 with the longest packets of Opus, 0.12 seconds. The chapters
+and the subtitle files of the trimmed file are placed by the first picture of each stretch it read, so those
+hundredths do not add up over the marks. The chapters and the subtitle files of a later part count from where
+the part's own file starts in the join, `JoinedParts::ownStarts()`, which comes before the first picture, where
+mkvmerge marks the part, when its video starts after its sound. An exact cut that a time limit or a Stop ends
+logs it at Info and starts no keyframe cut, which would be stopped too. A cut with no
 keyframe within 15 seconds on one side puts the whole file on keyframes too, as `ExactCutPoint::inRead()`
 answers for the run. The dialog's read of the packets near a cut asks the same function about every place in
 it, through `TimelineKeyframes::places()`, and the answer's `exact_places` lets the callout say what the run

@@ -210,17 +210,20 @@ class SubtitlePartJoiner
      * The joined subtitle `$text` with the stretches a trim cut out of the joined file cut out of it
      * too: each stretch kept, `$kept`, a start and an end in seconds from the start of the parts joined
      * whole, as {@see JoinedParts::keptInFile()} gives them, is cut from the text and joined again after
-     * the stretches before it, as the trimmed file plays them. A cue that crosses into a stretch cut out keeps its part in the stretch kept.
+     * the stretches before it, as the trimmed file plays them, at the time {@see JoinedParts::$placed} gives
+     * it where the trim found it in the file. A cue that crosses into a stretch cut out keeps its part in the stretch kept.
      *
      * @param list<array{float, float}> $kept
+     * @param list<float> $placed
      * @return Result<string>
      */
-    public function trimmed(string $text, array $kept, string $extension, string $name = ''): Result
+    public function trimmed(string $text, array $kept, string $extension, string $name = '', array $placed = []): Result
     {
         $pieces = [];
         $starts = [];
         $at = 0.0;
-        foreach ($kept as [$from, $to]) {
+        foreach ($kept as $index => [$from, $to]) {
+            $at = $placed[$index] ?? $at;
             $window = $this->retimer->retime($text, strtolower($extension), SubtitleSyncChange::window((int) round($from * 1000), (int) round($to * 1000)));
             if ($window->isFailure()) {
                 return Result::parsingFailure('The joined subtitle cannot be cut at the stretches the trim keeps.')->withCause($window);

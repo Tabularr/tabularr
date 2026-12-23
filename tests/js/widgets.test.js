@@ -8,7 +8,7 @@
  * Mirrors: web/assets/js/app/widgets.js
  */
 
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest';
 
 const CARD = { id: 7, title: 'Fix Subtitle Files', scope: 'user', percent: 25, status: 'running' };
 
@@ -25,6 +25,13 @@ beforeAll(async () => {
     // Let seedChips' fetch->render chain settle.
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
+});
+
+// The module looks for the chips again up to a second after it draws them. A busy machine ended the
+// page before that, and the late look then failed the run although every test had passed.
+afterAll(async () => {
+    document.body.innerHTML = '';
+    await new Promise((resolve) => setTimeout(resolve, 1100));
 });
 
 describe('memory widget', () => {

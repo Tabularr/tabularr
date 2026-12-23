@@ -508,13 +508,13 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         $db = $this->createInMemoryDb();
         $this->insertMediaTitle($db, [
             'id'         => 302,
-            'title_path' => '/media/Series/Slash Show (2024) {tvdb-444444}',
+            'title_path' => 'D:/media/Series/Slash Show (2024) {tvdb-444444}',
             'title'      => 'Slash Show',
         ]);
 
         $repository = $this->createRepository($db);
 
-        $result = $repository->findTitleByPath('\\media\\Series\\Slash Show (2024) {tvdb-444444}\\');
+        $result = $repository->findTitleByPath('D:\\media\\Series\\Slash Show (2024) {tvdb-444444}\\');
         self::assertTrue($result->isSuccess());
         self::assertNotNull($result->getValue());
     }

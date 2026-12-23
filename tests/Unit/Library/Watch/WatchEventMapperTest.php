@@ -70,7 +70,8 @@ final class WatchEventMapperTest extends TestCase
     public function testBackslashesAreNormalizedBeforeMatching(): void
     {
         $folder = WatchEventMapper::mapToScanFolder('\\media\\Movies\\Arrival (2016)\\a.mkv', $this->targets);
-        self::assertSame('/media/Movies/Arrival (2016)', $folder);
+        // On Linux and macOS a backslash is part of a name, so this path is outside the library there.
+        self::assertSame(DIRECTORY_SEPARATOR === '\\' ? '/media/Movies/Arrival (2016)' : null, $folder);
     }
 
     public function testEmptyEventPathReturnsNull(): void

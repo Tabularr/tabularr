@@ -48,7 +48,8 @@ final class MediaLocationMoveTest extends TestCase
         self::assertSame([
             'Z:',
             'Z:/Music/Album/01.flac',
-            'Z:/Music',
+            // On Linux and macOS a backslash is part of a name, so that path lies elsewhere.
+            DIRECTORY_SEPARATOR === '\\' ? 'Z:/Music' : null,
             null,
             null,
             null,
@@ -64,7 +65,7 @@ final class MediaLocationMoveTest extends TestCase
         self::assertFalse($move->covers('/srv/library/mediaX'));
     }
 
-    /** A stored value keeps its tail as written, and one spelled with backslashes is normalized. */
+    /** A stored value keeps its tail as written, and on Windows one spelled with backslashes is normalized. */
     public function testAStoredValueKeepsItsTailAsWritten(): void
     {
         $move = self::assertSucceeded(MediaLocationMove::fromInput('/srv/library/media', 'Z:'));
@@ -73,7 +74,7 @@ final class MediaLocationMoveTest extends TestCase
             'Z:',
             'Z:/Music/.*\\.flac$',
             'Z:/Music/',
-            'Z:/Music',
+            DIRECTORY_SEPARATOR === '\\' ? 'Z:/Music' : null,
             null,
         ], [
             $move->rewriteStored('/srv/library/media'),

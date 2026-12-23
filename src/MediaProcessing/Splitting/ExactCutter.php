@@ -104,6 +104,7 @@ class ExactCutter
         private readonly ResultHandler $resultHandler,
         private readonly FileTransfer $fileTransfer,
         private readonly MatroskaVideoMerge $merge,
+        private readonly SubtitleLinesAtCuts $linesAtCuts,
     ) {}
 
     /**
@@ -124,6 +125,13 @@ class ExactCutter
         $refusal = ExactCutEncoder::refusal($stream, $sideData, $format) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
         if ($refusal !== null) {
             return Result::successWithObject(ExactCutPlan::refused($refusal), '', LogLevel::Debug);
+        }
+        $tracks = $this->tracksRefusal($path, $format);
+        if ($tracks->isFailure()) {
+            return $tracks;
+        }
+        if ($tracks->getValue()['refusal'] !== null) {
+            return Result::successWithObject(ExactCutPlan::refused($tracks->getValue()['refusal']), '', LogLevel::Debug);
         }
         $opened = $this->opening($path);
         if ($opened->isFailure()) {
@@ -202,7 +210,27 @@ class ExactCutter
         }
         ['stream' => $stream, 'sideData' => $sideData, 'format' => $format] = $facts->getValue();
 
-        return ExactCutEncoder::refusal($stream, $sideData, $format) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
+        $refusal = ExactCutEncoder::refusal($stream, $sideData, $format) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
+        $tracks = $refusal === null ? $this->tracksRefusal($path, $format) : null;
+
+        return $tracks === null || $tracks->isFailure() ? $refusal : $tracks->getValue()['refusal'];
+    }
+
+    /**
+     * Why a track of the file at `$path` keeps the whole file from being cut exactly, as {@see ExactCutTracks}
+     * says, or null when none does. The parts of an MP4 are not written through Matroska, and a Matroska
+     * file's own tracks can be.
+     *
+     * @return Result<array{refusal: ?string}>
+     */
+    private function tracksRefusal(string $path, string $format): Result
+    {
+        if (str_contains($format, 'matroska') || in_array(strtolower(FileExtension::of($path)), VideoContainers::MP4_FAMILY, true)) {
+            return Result::successWithArray(['refusal' => null], '', LogLevel::Debug);
+        }
+        $streams = $this->ffprobe->streamData($path, true)->log($this->resultHandler, __METHOD__);
+
+        return $streams->isFailure() ? $streams : Result::successWithArray(['refusal' => ExactCutTracks::refusal($streams->getValue())], '', LogLevel::Debug);
     }
 
     /**
@@ -217,6 +245,8 @@ class ExactCutter
      * tracks stored in the order of time, because FFmpeg reads that and the other containers as stored.
      * A part the caller copies into a transport stream takes the settings of its video from the frames
      * alone, as {@see MatroskaVideoMerge::merge()} says.
+     * A subtitle line that runs into the part from before its cut starts at the cut, and a PGS picture on
+     * the screen where the part ends is cleared there, as {@see SubtitleLinesAtCuts} explains.
      * The start of `$output` is read once it is written, as {@see startsAsPlanned()} says.
      *
      * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
@@ -225,15 +255,28 @@ class ExactCutter
      */
     public function writePart(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $streams, string $output, ExactCutFiles $files, ?callable $prepare = null): Result
     {
-        $video = $this->writeVideo($source, $plan, $from, $to, $output, $files->record(...));
+        $isMp4 = in_array(strtolower(FileExtension::of($output)), VideoContainers::MP4_FAMILY, true);
+        $crossed = self::tracksWithLinesAtCuts($streams, $from, $to, $isMp4);
+        $lines = TempDirectoryNames::besideWaiting($output, '-lines.mkv');
+        if ($crossed !== []) {
+            $files->record($lines);
+        }
+        $video = $this->writeVideo($source, $plan, $from, $to, $output, $files->record(...), $crossed === [] ? [] : self::linesOutput($plan, $from, $to, $crossed, $lines));
         if ($video->isFailure()) {
             return $video;
         }
         ['list' => $list, 'pieces' => $pieces, 'early' => $early] = $video->getValue();
-        $isMp4 = in_array(strtolower(FileExtension::of($output)), VideoContainers::MP4_FAMILY, true);
         $tracks = $isMp4 ? $output : TempDirectoryNames::besideWaiting($output, '-tracks.mkv');
+        $pictures = $isMp4 && $crossed !== [] ? $this->linesAtCuts->vobSubPictures($lines, self::linesFrom($plan, $from, $early, $crossed))->log($this->resultHandler, __METHOD__) : Result::successWithArray([]);
+        if ($pictures->isFailure()) {
+            return $pictures;
+        }
+        $shown = [];
+        foreach ($pictures->getValue() as $position => $picture) {
+            $shown[$crossed[$position]['place']] = $picture;
+        }
         $command = $isMp4
-            ? $this->partCommand($source, $plan, $from, $to, $streams, $list, $output, $early)
+            ? $this->partCommand($source, $plan, $from, $to, $streams, $list, $output, $early, array_keys($shown))
             : $this->tracksCommand($source, $plan, $from, $to, $streams, $tracks, $early);
         $prepared = $prepare === null ? Result::successWithObject($command) : $prepare($command);
         if ($prepared->isFailure()) {
@@ -244,9 +287,10 @@ class ExactCutter
         }
         $copied = $this->run($prepared->getValue(), 'Could not copy the tracks between the cuts');
         if ($copied->isFailure() || $isMp4) {
-            $files->discard($list, ...$pieces);
+            $files->discard($list, $lines, ...$pieces);
+            $drawn = $copied->isFailure() ? $copied : $this->drawnFromTheCut($output, $shown);
 
-            return $copied->isFailure() ? $copied : $this->startsAsPlanned($output, $plan, $from);
+            return $drawn->isFailure() ? $drawn : $this->startsAsPlanned($output, $plan, $from);
         }
         $number = $this->merge->videoTrackNumber($tracks)->log($this->resultHandler, __METHOD__);
         if ($number->isFailure()) {
@@ -259,11 +303,155 @@ class ExactCutter
         if ($joined->isFailure()) {
             return $joined;
         }
+        $atCuts = $crossed === [] ? Result::successWithArray([]) : $this->linesAtCuts($plan, $from, $to, $crossed, $lines, $tracks, $early);
+        if ($atCuts->isFailure()) {
+            return $atCuts;
+        }
         $setsFromTheFrames = in_array(strtolower(FileExtension::of($output)), VideoContainers::TRANSPORT_STREAM, true);
-        $merged = $this->merge->merge($tracks, $picture, $number->getValue(), $output, $setsFromTheFrames)->log($this->resultHandler, __METHOD__);
-        $files->discard($tracks, $picture);
+        $merged = $this->merge->merge($tracks, $picture, $number->getValue(), $output, $setsFromTheFrames, $atCuts->getValue())->log($this->resultHandler, __METHOD__);
+        $files->discard($tracks, $picture, $lines);
 
         return $merged->isFailure() ? $merged : $this->startsAsPlanned($output, $plan, $from);
+    }
+
+    /**
+     * The subtitle tracks whose lines at the part's cuts are written by {@see SubtitleLinesAtCuts}, each with
+     * its place among the subtitle tracks of the part. A line of text or a VobSub picture can run into the
+     * part from before the cut that starts it, and a PGS picture can also stay on the screen at the cut that
+     * ends it. The pages of a DVB subtitle and an ARIB caption are drawn from the packets before them in
+     * ways of their own, so those tracks are copied as they are. FFmpeg starts the lines of an MP4 at the
+     * cut itself, as {@see mp4Lines()} says, but for VobSub pictures.
+     *
+     * @param list<array<string, mixed>> $streams
+     * @return list<array{index: int, place: int, codec: string, tick: float}>
+     */
+    private static function tracksWithLinesAtCuts(array $streams, ?int $from, ?int $to, bool $isMp4): array
+    {
+        $tracks = [];
+        $place = 0;
+        foreach ($streams as $position => $stream) {
+            if (($stream['codec_type'] ?? null) !== 'subtitle') {
+                continue;
+            }
+            $codec = Cast::toString($stream['codec_name'] ?? '');
+            $isCrossed = match (true) {
+                $isMp4 => $from !== null && $codec === SubtitleLinesAtCuts::VOBSUB,
+                $codec === SubtitleLinesAtCuts::PGS => $from !== null || $to !== null,
+                default => $from !== null && !in_array($codec, ['dvb_subtitle', 'arib_caption'], true),
+            };
+            if ($isCrossed) {
+                $tick = preg_match('~^([1-9]\d*)/([1-9]\d*)$~', Cast::toString($stream['time_base'] ?? ''), $parts) === 1 ? (int) $parts[1] / (int) $parts[2] : 0.001;
+                $tracks[] = ['index' => Cast::toIntOrNull($stream['index'] ?? null) ?? $position, 'place' => $place, 'codec' => $codec, 'tick' => $tick];
+            }
+            $place++;
+        }
+
+        return $tracks;
+    }
+
+    /**
+     * The options that write those tracks to `$output` beside the copy of the video, which reads the whole
+     * file, with the times {@see SubtitleLinesAtCuts} reads. A track of text or of VobSub pictures is
+     * written up to the cut that starts the part, and a PGS track up to the one that ends it.
+     *
+     * @param list<array{index: int, place: int, codec: string, tick: float}> $tracks
+     * @return list<string>
+     */
+    private static function linesOutput(ExactCutPlan $plan, ?int $from, ?int $to, array $tracks, string $output): array
+    {
+        $options = [];
+        foreach ($tracks as $track) {
+            array_push($options, '-map', '0:' . $track['index']);
+        }
+        array_push($options, '-c', 'copy');
+        $finer = sprintf("max(0\,PTS%+.6F/TB)*%d", -$plan->formatStart, SubtitleLinesAtCuts::FINER);
+        foreach ($tracks as $position => $track) {
+            $until = $track['codec'] === SubtitleLinesAtCuts::PGS ? $to : $from;
+            // A little past the cut, because the times written tell which packet starts before it.
+            $drop = $until === null ? '' : sprintf("noise=drop='gt(pts*tb\,%.6F)',", $plan->points[$until]->frame + $plan->start + self::SAME_TIME);
+            array_push($options, '-bsf:s:' . $position, $drop . sprintf("setts=pts='%1\$s':dts='%1\$s':duration=DURATION*%2\$d", $finer, SubtitleLinesAtCuts::FINER));
+        }
+
+        return [...$options, '-map_chapters', '-1', '-avoid_negative_ts', 'disabled', $output];
+    }
+
+    /**
+     * The clusters with the lines at the part's cuts, for the tracks as `$tracksPath` numbers them.
+     *
+     * @param list<array{index: int, place: int, codec: string, tick: float}> $crossed
+     * @return Result<list<array{time: int, bytes: string}>>
+     */
+    private function linesAtCuts(ExactCutPlan $plan, ?int $from, ?int $to, array $crossed, string $lines, string $tracksPath, float $early): Result
+    {
+        $numbers = $this->merge->subtitleTrackNumbers($tracksPath)->log($this->resultHandler, __METHOD__);
+        if ($numbers->isFailure()) {
+            return $numbers;
+        }
+        $tracks = [];
+        foreach (self::linesFrom($plan, $from, $early, $crossed) as $track) {
+            $number = $numbers->getValue()[$track['number'] - 1] ?? null;
+            if ($number === null) {
+                return Result::logicFailure('The working file of a part lacks a subtitle track of the source');
+            }
+            $tracks[] = ['number' => $number, 'codec' => $track['codec'], 'from' => $track['from']];
+        }
+
+        return $this->linesAtCuts->clusters(
+            $lines,
+            $tracks,
+            self::beginning($plan, $from, $early) - $plan->formatStart,
+            $to === null ? null : $plan->points[$to]->frame + $plan->start - $plan->formatStart,
+        )->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Those tracks with the time the part takes their packets from, in seconds from the start of the file.
+     * FFmpeg leaves out what starts before the cut, which it rounds to a tick of the track. A track's
+     * number is its place among the subtitle tracks, from 1.
+     *
+     * @param list<array{index: int, place: int, codec: string, tick: float}> $crossed
+     * @return list<array{number: int, codec: string, from: float|null}>
+     */
+    private static function linesFrom(ExactCutPlan $plan, ?int $from, float $early, array $crossed): array
+    {
+        $begin = self::beginning($plan, $from, $early);
+
+        return array_map(static fn(array $track): array => [
+            'number' => $track['place'] + 1,
+            'codec' => $track['codec'],
+            'from' => $from === null ? null : round($begin / $track['tick']) * $track['tick'] - $plan->formatStart,
+        ], $crossed);
+    }
+
+    /**
+     * Gives each VobSub picture an MP4 part starts with, by the place of its track among the subtitle
+     * tracks, the time it is cleared at counted from the cut. The part holds it as the source does,
+     * in as many bytes, so it is changed where it stands.
+     *
+     * @param array<int, array{was: string, becomes: string}> $pictures
+     * @return Result<null>
+     */
+    private function drawnFromTheCut(string $path, array $pictures): Result
+    {
+        foreach ($pictures as $place => ['was' => $was, 'becomes' => $becomes]) {
+            $ran = $this->runner->run($this->toolPaths->commandLine(ExternalTool::Ffprobe)
+                ->with('-v', 'error', '-select_streams', 's:' . $place, '-read_intervals', '%+#1', '-show_entries', 'packet=pos', '-of', 'csv=p=0', $path), logDebug: false)
+                ->log($this->resultHandler, __METHOD__);
+            $at = Cast::toIntOrNull(rtrim(trim($this->runner->stdout()), ','));
+            $this->runner->clearOutput();
+            if ($ran->isFailure()) {
+                return Result::commandFailure('Could not read the subtitle picture at the cut in a part')->withCause($ran);
+            }
+            if ($at === null) {
+                return Result::commandFailure('FFprobe named no place of the subtitle picture at the cut in a part');
+            }
+            $replaced = $this->linesAtCuts->replace($path, $at, $was, $becomes)->log($this->resultHandler, __METHOD__);
+            if ($replaced->isFailure()) {
+                return $replaced;
+            }
+        }
+
+        return Result::success('', LogLevel::Debug);
     }
 
     /**
@@ -309,10 +497,14 @@ class ExactCutter
      * frame stands in the pieces, in seconds and below zero, or 0, because a cut is known to the
      * thousandth and a frame of a rate such as 23.976 stands between two of them.
      *
+     * `$besides` holds the options of one more output, which is written with the copy of the video, or by
+     * a command of its own for a part of which nothing is copied.
+     *
      * @param callable(string): void $written
+     * @param list<string> $besides
      * @return Result<array{list: string, pieces: list<string>, early: float}>
      */
-    public function writeVideo(string $source, ExactCutPlan $plan, ?int $from, ?int $to, string $beside, callable $written): Result
+    public function writeVideo(string $source, ExactCutPlan $plan, ?int $from, ?int $to, string $beside, callable $written, array $besides = []): Result
     {
         $start = $from === null ? $plan->opening : $plan->points[$from];
         $end = $to === null ? null : $plan->points[$to];
@@ -330,7 +522,7 @@ class ExactCutter
         if (!$toTheEnd) {
             $copy = TempDirectoryNames::besideWaiting($beside, '-copy.ts');
             $written($copy);
-            $copied = $this->run($this->copyCommand($source, $plan, $copyFrom, $copyTo, $copy), 'Could not copy the video between the cuts');
+            $copied = $this->run($this->copyCommand($source, $plan, $copyFrom, $copyTo, $copy)->withAll($besides), 'Could not copy the video between the cuts');
             if ($copied->isFailure()) {
                 return $copied;
             }
@@ -340,6 +532,11 @@ class ExactCutter
             $expected = ($copyFrom ?? ($this->firstPacketTime($source) ?? $plan->start) - $plan->start) + self::OFFSET;
             $shown = $this->firstPacketTime($copy);
             $shift = $shown === null ? 0.0 : $shown - $expected;
+        } elseif ($besides !== []) {
+            $read = $this->run($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts', '-i', $source)->withAll($besides), 'Could not copy the subtitle lines at the cuts');
+            if ($read->isFailure()) {
+                return $read;
+            }
         }
         if ($start !== null && $start->headFrames > 0) {
             $head = TempDirectoryNames::besideWaiting($beside, '-head.ts');
@@ -377,10 +574,17 @@ class ExactCutter
      * video copied between the two cuts, and the video from the pieces in `$list`, each track where the
      * source has it. The output stays the last argument, so the caller can add what a part needs besides.
      *
+     * An encoder can write the first sound packet of a file a little before zero, and the file's edit list
+     * then hides only what of it stands there. The first part keeps such a packet at its own time, so its
+     * edit list hides as much, and leaves out a packet that is hidden whole. A subtitle line that is shown
+     * at the cut starts at it, for as long as it had left. FFmpeg reads that line whatever its length,
+     * because it seeks each track of an MP4 to the sample shown at the time it is asked for.
+     *
      * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
      * @param float $early How far before the cut the part starts, as {@see writeVideo()} gives it.
+     * @param list<int> $shownPictures The places, among the subtitle tracks, of the VobSub tracks with a picture shown at the cut.
      */
-    public function partCommand(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $streams, string $list, string $output, float $early = 0.0): CommandLine
+    public function partCommand(string $source, ExactCutPlan $plan, ?int $from, ?int $to, array $streams, string $list, string $output, float $early = 0.0, array $shownPictures = []): CommandLine
     {
         $videoIndex = Cast::toInt($plan->stream['index'] ?? 0);
         $command = $this->withSource($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-y', '-copyts'), $source, $plan, $from, $early);
@@ -388,7 +592,8 @@ class ExactCutter
         foreach (self::indexes($streams) as $index) {
             $command = $command->with('-map', $index === $videoIndex ? '1:v:0' : '0:' . $index);
         }
-        $command = $command->withAll(self::videoTags($streams, $videoIndex, 'v:0'))->with('-map_chapters', '-1', '-c', 'copy')->withAll(self::FROM_THE_CUT_ON);
+        $command = $command->withAll(self::videoTags($streams, $videoIndex, 'v:0'))->with('-map_chapters', '-1', '-c', 'copy')->withAll(self::FROM_THE_CUT_ON)
+            ->withWhen($from === null && self::has('audio', $streams), '-copypriorss:a', '1', '-bsf:a', "noise=drop='lt(pts\,0)*lte(pts+duration\,0)'");
         if (Cast::toString($plan->stream['codec_tag_string'] ?? '') === 'hvc1') {
             $command = $command->with('-tag:v', 'hvc1');
         }
@@ -397,7 +602,7 @@ class ExactCutter
             $command = $command->with('-bsf:v', self::DOLBY_VISION_RECORD, '-strict', 'unofficial');
         }
 
-        return $command->withAll(self::length($plan, $from, $to, $streams, $early))->with('-avoid_negative_ts', 'make_zero', $output);
+        return $command->withAll(self::mp4Lines($plan, $from, $to, $streams, $early, $shownPictures))->with('-avoid_negative_ts', $from === null ? 'disabled' : 'make_zero', $output);
     }
 
     /**
@@ -462,7 +667,8 @@ class ExactCutter
      * The other tracks are read from the frame at the cut, in the file's own times, which a seek by
      * timestamp takes as they are, so a file that starts before or after zero is read from the same
      * place. Every track, the pieces of the video included, is moved back by as much, so all of them
-     * start at zero together, and a packet of the other tracks before the cut is left out. The first
+     * start at zero together, and a packet of the other tracks before the cut is left out, but for a
+     * subtitle line that is still shown at it. The first
      * part is read from the file's first packet, and a file that starts below zero, as a transport
      * stream does whose clock starts again within its first minute, is moved to start at zero, because
      * Matroska holds no time below it.
@@ -516,10 +722,50 @@ class ExactCutter
         if ($to === null) {
             return [];
         }
-        $end = self::seconds($plan->points[$to]->frame + $plan->start - self::beginning($plan, $from, $early));
-        $hasLines = array_any($streams, static fn(array $stream): bool => ($stream['codec_type'] ?? null) === 'subtitle');
+        $end = self::endOf($plan, $from, $to, $early);
 
-        return [...($hasLines ? ['-bsf:s', sprintf("setts=duration='min(DURATION\,max(0\,%s/TB-PTS))'", $end)] : []), '-t', $end];
+        return [...(self::has('subtitle', $streams) ? ['-bsf:s', sprintf("setts=duration='min(DURATION\,max(0\,%s/TB-PTS))'", $end)] : []), '-t', $end];
+    }
+
+    /**
+     * The options that end an MP4 part at its next cut, as {@see length()} does, and that start a line
+     * shown at the cut that starts the part at that cut. A VobSub picture whose sample reaches past the
+     * cut can have been cleared before it, and is then left out.
+     *
+     * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
+     * @param list<int> $shownPictures
+     * @return list<string>
+     */
+    private static function mp4Lines(ExactCutPlan $plan, ?int $from, ?int $to, array $streams, float $early, array $shownPictures): array
+    {
+        if ($from === null || !self::has('subtitle', $streams)) {
+            return self::length($plan, $from, $to, $streams, $early);
+        }
+        $cleared = [];
+        foreach (self::tracksWithLinesAtCuts($streams, $from, $to, true) as $track) {
+            if (!in_array($track['place'], $shownPictures, true)) {
+                array_push($cleared, '-copypriorss:s:' . $track['place'], '0');
+            }
+        }
+        $until = $to === null ? 'PTS+DURATION' : sprintf('min(PTS+DURATION\,%s/TB)', self::endOf($plan, $from, $to, $early));
+
+        return [
+            '-copypriorss:s', '1', ...$cleared,
+            '-bsf:s', sprintf("noise=drop='lt(pts\,0)*lte(pts+duration\,0)',setts=pts='max(0\,PTS)':dts='max(0\,PTS)':duration='max(0\,%s-max(0\,PTS))'", $until),
+            ...($to === null ? [] : ['-t', self::endOf($plan, $from, $to, $early)]),
+        ];
+    }
+
+    /** How long the part from cut `$from` to cut `$to` is, in seconds as FFmpeg is given them. */
+    private static function endOf(ExactCutPlan $plan, ?int $from, int $to, float $early): string
+    {
+        return self::seconds($plan->points[$to]->frame + $plan->start - self::beginning($plan, $from, $early));
+    }
+
+    /** @param list<array<string, mixed>> $streams */
+    private static function has(string $type, array $streams): bool
+    {
+        return array_any($streams, static fn(array $stream): bool => ($stream['codec_type'] ?? null) === $type);
     }
 
     /**

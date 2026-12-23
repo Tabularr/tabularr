@@ -173,7 +173,9 @@ final class SystemCertificateStoreTest extends TestCase
         $first = SystemCertificateStore::trustedRootsStamp($file);
 
         self::assertNotSame('', $first);
-        self::assertSame($first, SystemCertificateStore::trustedRootsStamp(str_replace('/', '\\', $file)), 'A Windows path reads as the same file.');
+        if (DIRECTORY_SEPARATOR === '\\') {
+            self::assertSame($first, SystemCertificateStore::trustedRootsStamp(str_replace('/', '\\', $file)), 'A Windows path reads as the same file.');
+        }
         self::assertSame($first, SystemCertificateStore::trustedRootsStamp($file), 'A file nobody wrote again keeps its stamp.');
 
         file_put_contents($file, "-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----\n");

@@ -38,7 +38,7 @@ final class EntryPointScopeTest extends TestCase
     public function testSurroundingSlashesAndWindowsSeparatorsAreIgnored(): void
     {
         self::assertTrue(EntryPointScope::containsFile('C:\\repo\\bin\\run.php', ['/bin/'], 'C:/repo'));
-        self::assertTrue(EntryPointScope::containsFile('/repo/web/index.php', ['\\web\\'], '/repo'));
+        self::assertTrue(EntryPointScope::containsFile('/repo/web/index.php', [DIRECTORY_SEPARATOR . 'web' . DIRECTORY_SEPARATOR], '/repo'));
     }
 
     public function testNoDirectoriesPutNothingInScope(): void

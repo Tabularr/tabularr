@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Http;
 
-use App\Core\Utils\ProcessUtils;
 use App\Web\Http\FileHolder;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -16,12 +15,6 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class FileHolderTest extends TestCase
 {
     use CreatesTemporaryDirectories;
-
-    /** The app looks for bash once a process, and an earlier test may have asked under a PATH of its own. */
-    protected function setUp(): void
-    {
-        (new \ReflectionProperty(ProcessUtils::class, 'bashPath'))->setValue(null, null);
-    }
 
     /** The script keeps descriptors 0 to 3 and closes every other one before the holder starts. */
     public function testTheScriptKeepsOnlyTheFileAndTheStandardDescriptors(): void

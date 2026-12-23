@@ -97,9 +97,10 @@ final class ToolInstallerFactoryTest extends TestCase
         $process->run();
 
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-        // Tesseract comes from the system's own packages, so the list names every other package.
+        // The list names every package this machine can install from the catalog. Tesseract, and on
+        // Linux and macOS the media tools too, come from the system's own packages.
         foreach (ToolPackage::cases() as $package) {
-            if ((new ToolDownloadCatalog())->find($package) === null) {
+            if (!(new ToolDownloadCatalog())->offersOnThisHost($package)) {
                 self::assertStringNotContainsString($package->value, $process->getOutput());
                 continue;
             }
