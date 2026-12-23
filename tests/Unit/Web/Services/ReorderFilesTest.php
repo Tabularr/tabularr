@@ -449,8 +449,7 @@ final class ReorderFilesTest extends TestCase
             $started = $this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::PARTS);
 
             self::assertSame($refusal === '', $started->isSuccess());
-            self::assertCount(1, $this->owedWhenAnswered);
-            $owed = $this->owedWhenAnswered[0];
+            $owed = $this->owedReorder();
             self::assertSame([30, '/tv/Show', 'themoviedb', $this->answered], [$owed->titleId, $owed->titlePath, $owed->service, $owed->answers]);
             self::assertSame([[701, 702]], ChosenEpisodes::fromText($owed->chosenParts)->parts);
             self::assertSame(getmypid(), $owed->writer->pid);
@@ -467,6 +466,14 @@ final class ReorderFilesTest extends TestCase
         self::assertIsString($text);
 
         return ChosenEpisodes::fromText($text);
+    }
+
+    /** What was written down when the choices were kept, which is one row. */
+    private function owedReorder(): OwedReorder
+    {
+        self::assertCount(1, $this->owedWhenAnswered);
+
+        return array_values($this->owedWhenAnswered)[0];
     }
 
     /** The ledger the service writes what a person reorders down in. */

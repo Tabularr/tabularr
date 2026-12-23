@@ -209,6 +209,8 @@ final class TrackEditorController
     {
         $fileIds = $this->selectionResolver->extractIds(RequestJson::decodeArrayOrEmpty(Cast::toString($request->getBodyParam('file_ids', ''))));
         if ($fileIds === []) {
+            $this->logger->notice('A detailed read from the track editor names no file', LogCategory::forClass(self::class));
+
             return Response::json(['ok' => false, 'error' => 'No files selected.'], 400);
         }
         $read = $this->detailedReads->read($fileIds)->log($this->resultHandler, __METHOD__);

@@ -515,6 +515,7 @@ final class ServarrFolderRenameProcessorTest extends TestCase
     /** The caller hears of the new path right before the request goes, and never where none does, so it can write the move down first. */
     public function testTheCallerHearsOfTheNewPathBeforeTheRequestGoes(): void
     {
+        /** @var list<array{string, bool}> $heard */
         $heard = [];
         $beforeRequest = function (string $newPath) use (&$heard): void {
             $heard[] = [$newPath, isset($this->put['url'])];
@@ -526,7 +527,7 @@ final class ServarrFolderRenameProcessorTest extends TestCase
 
         $heard = [];
         self::assertTrue($asks->moveTitleDirectory($this->context(), $item, 'Chosen', $beforeRequest)->isSuccess());
-        self::assertSame('/media/Series/Chosen', $heard[0][0]);
+        self::assertSame(['/media/Series/Chosen'], array_column($heard, 0));
 
         $heard = [];
         $matches = $this->makeProcessor(MediaKind::Series, ['folder' => 'Old Folder'], 'Old Folder');

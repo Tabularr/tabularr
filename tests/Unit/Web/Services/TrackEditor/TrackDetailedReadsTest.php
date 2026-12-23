@@ -74,6 +74,7 @@ final class TrackDetailedReadsTest extends TestCase
         $service = self::createStub(MediaInfoService::class);
         $service->method('readDetailedFiles')->willReturnCallback(function (\Closure $nextFiles, int $total, SilentShareBudget $shares, \Closure $onRead, \Closure $stopRequested): Result {
             self::assertFalse($stopRequested());
+            /** @var \Closure(): array<int, string> $nextFiles */
             while (($files = $nextFiles()) !== []) {
                 self::assertCount($total, $files);
                 foreach ($files as $id => $path) {

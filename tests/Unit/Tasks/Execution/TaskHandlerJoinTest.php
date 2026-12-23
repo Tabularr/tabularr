@@ -415,7 +415,7 @@ final class TaskHandlerJoinTest extends TestCase
         }
         self::assertGreaterThan(0, $this->drains);
         self::assertGreaterThan(time() + 3600, (int) $this->startOf($queue['webhook']));
-        self::assertTrue($duty->tick()->isNoOp());
+        self::assertGreaterThan(60, $duty->secondsUntilNextTick(), 'nothing is left for the duty to do');
     }
 
     /** A run that went back to the queue looks again when its own work falls due, so the startup wait has no part in its start. */

@@ -12,6 +12,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashLocations;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
+use App\Library\Rename\OwedTitleFolderMove;
 use App\Library\Rename\OwedTitleFolderMoveRepository;
 use App\Library\Rename\StoppedRename;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -111,7 +112,7 @@ final class StoppedTitleFolderMovesTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->moves->all()->getValue());
 
         $stopped->end($stopped->begin($this->old, $this->new), false);
-        self::assertSame(0, ($this->moves->all()->getValue()[0] ?? null)?->writer->pid);
+        self::assertSame([0], array_map(static fn(OwedTitleFolderMove $move): int => $move->writer->pid, $this->owed()));
     }
 
     public function testTheNoteWaitsWhileTheLibraryFolderDoesNotAnswer(): void
@@ -125,9 +126,15 @@ final class StoppedTitleFolderMovesTest extends LibraryMutationDatabaseTest
 
         $why = 'the folder ' . \App\Core\Logging\LogText::path(dirname($this->old)) . ' does not answer';
         self::assertSame(['Rename #41 ended before the library had the new name of the title folder Show, because ' . $why . '. Tabularr tries again by itself.'], StoppedRenameSentences::of('Rename #41', $renames));
-        self::assertSame($why, ($this->moves->all()->getValue()[0] ?? null)?->note->why);
+        self::assertSame([$why], array_map(static fn(OwedTitleFolderMove $move): string => $move->note->why, $this->owed()));
         self::assertCount(1, $this->finish(time() + 120), 'and the next attempt finishes it once the folder answers');
         self::assertSame([['title_path' => $this->new]], $this->rows('SELECT title_path FROM media_titles WHERE id = 2'));
+    }
+
+    /** @return list<OwedTitleFolderMove> */
+    private function owed(): array
+    {
+        return $this->moves->all()->getValue();
     }
 
     /** The run wrote the move down and asked for it, and its worker was killed. */

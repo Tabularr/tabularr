@@ -99,7 +99,7 @@ final class ReorderRenameDuty implements BackgroundDuty
     {
         $presence = $this->presenceOf !== null ? ($this->presenceOf)($reorder->writer) : $reorder->writer->presence();
 
-        return $presence === ProcessPresence::Gone || time() - $reorder->writtenAt > self::LONGEST_REQUEST_SECONDS;
+        return $presence === ProcessPresence::Gone || $reorder->writtenAt + self::LONGEST_REQUEST_SECONDS < time();
     }
 
     private function finish(OwedReorder $reorder): void

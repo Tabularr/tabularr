@@ -102,7 +102,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     // hiding the option keeps a run from turning it on.
     hiddenSharedOptions: ['update_version_tag'],
     takesFilesOut: true,
-    removesFilesTitle: 'Puts the converted subtitle in place of the original subtitle file, which goes to the trash. With Keep Original Subtitle on, the original stays.',
+    removesFilesTitle: 'Puts the converted subtitle in place of the original subtitle file, which goes to the trash. With ' . NameMark::OPEN . 'Keep Original Subtitle' . NameMark::CLOSE . ' on, the original stays.',
 )]
 class ConvertSubtitles extends AbstractBatchProcessor
 {

@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\ResultStatus;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
 use App\Core\Utils\DbClock;
@@ -60,9 +61,9 @@ final class ReorderRenameDutyTest extends TestCase
         $duty = $this->duty();
 
         self::assertTrue($duty->tick()->isSuccess());
-        self::assertTrue($duty->tick()->isNoOp(), 'the next look comes later');
+        self::assertSame(30, $duty->secondsUntilNextTick(), 'the next look comes later');
         $this->clock->advance(30);
-        self::assertTrue($duty->tick()->isNoOp());
+        self::assertSame(ResultStatus::NoOp, $duty->tick()->getStatus());
 
         self::assertCount(1, $this->carriedOut);
         self::assertSame([30, '/tv/Show', 'themoviedb', [51 => ['e3'], 52 => ['e5']], '{"parts":[[1,2]]}'], [$this->carriedOut[0]->titleId, $this->carriedOut[0]->titlePath, $this->carriedOut[0]->service, $this->carriedOut[0]->answers, $this->carriedOut[0]->chosenParts]);

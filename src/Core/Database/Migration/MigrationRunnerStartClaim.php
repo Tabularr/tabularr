@@ -102,7 +102,7 @@ final class MigrationRunnerStartClaim
         });
     }
 
-    /** @param array<mixed> $record */
+    /** @param array<string, mixed> $record */
     private function isGone(array $record): bool
     {
         $runner = new ProcessIdentity(Cast::toInt($record['pid'] ?? 0), Cast::toString($record['start_mark'] ?? ''));
@@ -117,7 +117,7 @@ final class MigrationRunnerStartClaim
      * Runs `$work` on the record while this process alone holds the file, and gives its answer, or null
      * when the file cannot be opened or locked.
      *
-     * @param \Closure(array<mixed>, \Closure(array<string, mixed>): void): ?int $work
+     * @param \Closure(array<string, mixed>, \Closure(array<string, mixed>): void): ?int $work
      */
     private function withRecord(\Closure $work): ?int
     {

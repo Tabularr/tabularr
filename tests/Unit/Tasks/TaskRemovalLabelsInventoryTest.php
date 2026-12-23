@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskClassScanner;
 use App\Tasks\Execution\TaskRegistry;
@@ -129,7 +130,7 @@ final class TaskRemovalLabelsInventoryTest extends TestCase
                 continue;
             }
             self::assertNotSame(TaskLabels::REMOVES_FILES_TITLE, $titles[TaskLabels::REMOVES_FILES], $task . ' declares removesFilesTitle, because the general sentence is for a script.');
-            $shown[$task] = $titles[TaskLabels::REMOVES_FILES];
+            $shown[$task] = NameMark::plain($titles[TaskLabels::REMOVES_FILES]);
         }
         ksort($shown);
 

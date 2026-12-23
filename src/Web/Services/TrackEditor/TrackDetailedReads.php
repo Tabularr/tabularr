@@ -11,6 +11,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Services\MediaInfoService;
@@ -73,7 +74,7 @@ class TrackDetailedReads
             new SilentShareBudget(),
             function (int $fileId, string $path, Result $read): void {
                 if ($read->isFailure()) {
-                    $this->logger->info('The Detailed MediaInfo of ' . LogText::path($path) . ' could not be read for Edit Tracks: ' . ReaderMessage::of($read), LogCategory::forClass(self::class));
+                    $this->logger->info(NameMark::fromStars('*Edit Tracks* could not read the *Detailed MediaInfo* of ') . LogText::path($path) . ': ' . ReaderMessage::of($read), LogCategory::forClass(self::class));
                 }
             },
             fn(): bool => $this->clock->now() >= $endsAt,
