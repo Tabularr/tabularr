@@ -467,7 +467,7 @@ needs anyway.
   empty folder there. Convert
   Embedded Image-Based Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks ask it
   for the temp folder's room by the track's stream size before they copy a VobSub or DVB track
-  there, and record the copy, so Stop removes it at once. `TesseractReader` asks it for the folder
+  there, though not for the VobSub track of a DVD's VOB file, whose size nothing states, and record the copy, so Stop removes it at once. `TesseractReader` asks it for the folder
   of cue pictures, an `ocr-*` folder of `temp_dir` sized by its largest batch, before it draws them,
   and records the folder, so Stop deletes it at once too.
 - `roomToCopyAll()` asks for one copy of several files, as Copy Files copies a video with its

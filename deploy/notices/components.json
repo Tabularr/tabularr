@@ -263,7 +263,7 @@
       "title": "Data Tabularr reads",
       "rpm": true,
       "intro": [
-        "Every package. The file below sits under src/Web/Security/CommonPasswords/ unchanged, and Tabularr reads it to refuse a new password that is on it."
+        "Every package. The first file below sits under src/Web/Security/CommonPasswords/ unchanged, and Tabularr reads it to refuse a new password that is on it. The second holds two short lists cut from a list of English words, by which Tabularr tells a misread word of a subtitle from a name."
       ],
       "components": [
         {
@@ -282,6 +282,28 @@
           "texts": [
             {
               "file": "texts/probable-wordlists.License.txt"
+            }
+          ]
+        },
+        {
+          "name": "SCOWL, the American English word list",
+          "version": "2020.12.07",
+          "what": "Tells an English word whose capital I was read as a small L, as in lnspector, from a name, when the text of a subtitle is repaired.",
+          "where": "src/MediaProcessing/Subtitles/Fixing/EnglishWordsReadWithL.php",
+          "license": "SCOWL's own permissive license, with the notices of the lists it is made from",
+          "spdx": "HPND-sell-variant AND WordNet AND BSD-3-Clause",
+          "url": "http://wordlist.aspell.net",
+          "copyright": [
+            "Copyright 2000-2011 by Kevin Atkinson",
+            "WordNet 1.6 Copyright 1997 by Princeton University",
+            "Copyright 1993, Geoff Kuenning, Granada Hills, CA"
+          ],
+          "notes": [
+            "Tabularr changes the list: it carries 1,390 of its words, those that start with I or follow I in typed subtitles, cut from the file american-english of Debian's package wamerican 2020.12.07-4. The text below is that package's copyright file."
+          ],
+          "texts": [
+            {
+              "file": "texts/scowl.copyright"
             }
           ]
         }
