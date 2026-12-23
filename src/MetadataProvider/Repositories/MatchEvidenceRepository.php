@@ -157,7 +157,9 @@ class MatchEvidenceRepository
     }
 
     /**
-     * The durations of each title's video files that are not deleted, in seconds, by title.
+     * The durations of each title's video files that are not deleted, in seconds, by title: a film's
+     * video files, and the files that hold an episode. A file nothing identified yet has a line of
+     * the same kind that links no episode, so it is left out, because it may be a loose trailer.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, list<float>>>
@@ -166,14 +168,18 @@ class MatchEvidenceRepository
     {
         $allocator = new SqlPlaceholderAllocator();
         $in = SqlBoundList::in('mi.media_title_id', $titleIds, $allocator);
-        $kinds = SqlFragment::inList('mi.kind', ['title', 'entry'], $allocator);
+        $kind = SqlFragment::inList('mi.kind', [MediaItemKind::MEDIA], $allocator);
+        $film = SqlFragment::inList('mt.kind', [MediaKind::Movie->titleKind()], $allocator);
         $rows = $this->runner->fetchAll(
             'SELECT mi.media_title_id AS title_id, g.duration
                FROM media_items mi
+               JOIN media_titles mt ON mt.id = mi.media_title_id
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
                JOIN mediainfo_general_tracks g ON g.media_file_id = mf.id
-              WHERE ' . $in->sql . ' AND ' . $kinds->sql . ' AND g.video_count > 0 AND g.duration > 0',
-            [...$in->bindings, ...$kinds->bindings],
+              WHERE ' . $in->sql . ' AND ' . $kind->sql . '
+                AND (' . $film->sql . ' OR EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id))
+                AND g.video_count > 0 AND g.duration > 0',
+            [...$in->bindings, ...$kind->bindings, ...$film->bindings],
             'match evidence file durations',
             LogCategory::forClass(self::class),
         );
