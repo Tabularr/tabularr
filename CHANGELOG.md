@@ -175,8 +175,8 @@ All notable changes to this project are documented here. The format follows
   ended while it asked began again at the first series the next time, so a very large library might
   never reach its last one. The next run now asks the series that were not reached.
 - **Performance — The Tags page opens faster on a large library.** It counted the titles of every tag
-  to show one page. On a library of 69,658 titles and 632 tags, a sort by name took 147 ms and now
-  takes 5 ms. A sort by the number of titles still counts them all.
+  to show one page. On a library of 69,658 titles and 632 tags, reading the tags by name took 147 ms
+  and now takes 5 ms. A sort by the number of titles still counts them all.
 - **UI — A file or folder name with a backslash is shown whole on Linux and a Mac.** There a backslash
   is an ordinary character, but a few places showed only the end of such a name, so AC\DC.mkv read
   DC.mkv. They are the card of a file's task result, *Rename in Sonarr*, the dialog of what is wrong on a
