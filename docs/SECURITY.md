@@ -892,6 +892,12 @@ no override.
   line say to send the token as a header.
 - A revoked or expired token fails authentication, so its triggers stop firing until another
   token is chosen. A trigger with no token cannot be fired by anyone.
+- A call that arrives while Tabularr can take none is written to `runtime/held-calls` with its
+  headers, so its token stands in a file of mode 0600 until the call is taken up, which is minutes
+  at most while the server runs. It is kept before its token is checked, because that check needs the
+  database, and it is checked when it is taken up, so a call with a wrong token starts nothing.
+  `HELD_CALLS_MAX` and `HELD_CALLS_MAX_BYTES` bound what a stranger can make Tabularr keep.
+  [API.md](API.md#calls-that-arrive-while-tabularr-can-take-none) has the rest.
 - The line a refused call logs names the route, and no part of the path its caller chose but a
   number, so the calls of one route are one row on Events.
 - A refused call is counted for the health list only when its sender is no stranger, and the
@@ -2334,7 +2340,8 @@ caller, or behind a reverse proxy that Trusted Proxies does not name, therefore 
 itself, fifty wrong tokens from anyone who reaches that proxy stop no webhook or script that
 has called in the window, and guessing many tokens from one address stays slow, because a
 guess has never verified. Whether a token verified is a success row under its fingerprint,
-written at most once a minute for each token, which replaces the token's earlier row so each
+written at most once a minute for each token, and not while Optimize Databases compacts a database,
+which replaces the token's earlier row so each
 token keeps one, and it is read before the token is looked up,
 for the presented token's own fingerprint only, so it tells a caller nothing about any token it
 does not hold. The fingerprint is an HMAC-SHA256 of the

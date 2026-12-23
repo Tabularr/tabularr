@@ -189,13 +189,33 @@ post_install() {
     tabularr_report new
 }
 
+# Says that this package is about to replace the program, before pacman changes any file, so that the
+# running server starts no run while half of each version is on the disk. post_upgrade takes it back.
+# The file holds the time in seconds and the process ID of pacman, which runs the whole transaction,
+# so a server knows when that has ended without post_upgrade. Root writes it directly in /run, which
+# only root can write in, so no link the tabularr account made is followed. See
+# deploy/debian/preinst and App\Core\Process\ProgramReplacement.
+pre_upgrade() {
+    if [ -d /run/systemd/system ] && systemctl is-active --quiet tabularr.service; then
+        echo "$(date +%s) $PPID" >/run/tabularr-replacing.new &&
+            chmod 0644 /run/tabularr-replacing.new &&
+            mv -f /run/tabularr-replacing.new /run/tabularr-replacing
+        # A run that started a moment ago gets the time to load its classes.
+        sleep 2
+    fi
+}
+
 # An upgrade restarts a running service and leaves a stopped one stopped.
 #
 # The restart is not optional the way it is for most Arch packages. The server keeps the old
 # code in memory while every task worker it spawns reads the new files, so a server left
 # running would run two versions of the app side by side. try-restart does nothing to a
 # stopped unit, so the administrator's choice to keep it off is kept.
+#
+# However this ends, the program is no longer being replaced, so the trap takes back what pre_upgrade
+# said.
 post_upgrade() {
+    trap 'rm -f /run/tabularr-replacing' EXIT
     tabularr_first_setup_is_owed && FIRST_SETUP=1
     tabularr_configure || {
         tabularr_configure_failed
@@ -246,6 +266,7 @@ post_remove() {
     rmdir /opt/tabularr 2>/dev/null || true
     # What the root updater made, which exists only once an update ran from the app.
     rm -rf /var/lib/tabularr-update /var/cache/tabularr-update /run/tabularr-update
+    rm -f /run/tabularr-replacing
     if [ -d "$DATA_ROOT" ]; then
         echo "Tabularr was removed. Your library database, settings, logs, backups, and the"
         echo "tools Tabularr downloaded are still in $DATA_ROOT, so a later install"

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Execution;
 
 use App\Config\Config;
+use App\Core\Background\WorkPause;
+use App\Core\Database\DatabaseCompaction;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -28,6 +30,7 @@ use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Background\HeldWorkPause;
 use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
@@ -46,6 +49,7 @@ use Tests\Support\ToolAvailabilityFactory;
 final class TaskHandlerResumeTest extends TestCase
 {
     use \Tests\Support\AssertsResults;
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
 
     /**
      * The library this test's paths are in. TaskHandler refuses a launch naming a target
@@ -172,7 +176,51 @@ final class TaskHandlerResumeTest extends TestCase
         self::assertTrue($deferred->isFailure());
     }
 
-    private function handler(?TaskQueueRepository $queue = null): TaskHandler
+    /**
+     * A launch somebody asked for waits until the database is compacted before it writes anything,
+     * so it queues its run rather than fail with "database is locked", and a launch a page makes as
+     * it is drawn does not hold the page up.
+     */
+    public function testALaunchWaitsUntilTheDatabaseIsCompacted(): void
+    {
+        $lock = $this->createTemporaryDirectory('launch-pause') . '/compaction.lock';
+        $script = dirname($lock) . '/hold.php';
+        file_put_contents($script, '<?php $lock = fopen($argv[1], "c"); flock($lock, LOCK_EX); echo "held\n"; sleep(1);');
+        $holder = proc_open([PHP_BINARY, $script, $lock], [1 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($holder);
+        self::assertSame("held\n", fgets($pipes[1]));
+        $compaction = new DatabaseCompaction($lock);
+        $underWay = [];
+        $this->launcher->expects(self::never())->method('launch');
+        $this->lifecycleRepo->expects(self::exactly(2))->method('reconcileOrphanedActiveJobs')->willReturnCallback(static function () use ($compaction, &$underWay): Result {
+            $underWay[] = $compaction->isUnderWay();
+
+            return Result::databaseFailure('The launch goes no further in this test.');
+        });
+        $handler = $this->handler(workPause: new WorkPause($compaction));
+
+        self::assertTrue($handler->launchDeferred(['task_key' => 'test-task'])->isFailure());
+        self::assertTrue($handler->launch(['task_key' => 'test-task'])->isFailure());
+        proc_close($holder);
+
+        self::assertSame([true, false], $underWay);
+    }
+
+    /** A launch from a page is told of a compaction that takes long, rather than hold a web worker through it. */
+    public function testALaunchFromAPageIsToldOfALongCompaction(): void
+    {
+        [$pause, $holder] = HeldWorkPause::compacting($this->createTemporaryDirectory('launch-told'), sinceSeconds: 60);
+        $this->lifecycleRepo->expects(self::never())->method('reconcileOrphanedActiveJobs');
+        $this->launcher->expects(self::never())->method('launch');
+
+        $answer = $this->handler(workPause: $pause)->launch(['task_key' => 'test-task']);
+        $holder->end();
+
+        self::assertTrue($answer->isFailure());
+        self::assertSame('Tabularr is compacting its database, so it cannot take a new task until that has finished. Try again in a few minutes.', $answer->asAnswer()->getMessage(), 'the page shows the reason rather than that the database reported an error');
+    }
+
+    private function handler(?TaskQueueRepository $queue = null, ?WorkPause $workPause = null): TaskHandler
     {
         $publisher = self::createStub(MercurePublisher::class);
         $publisher->method('publishJobQueued')->willReturn(Result::success());
@@ -198,6 +246,7 @@ final class TaskHandlerResumeTest extends TestCase
             new LaunchOptionSanitizer(self::createStub(LoggerInterface::class)),
             self::createStub(WorkFolderService::class),
             new NoWaitingScans(),
+            workPause: $workPause,
         );
     }
 

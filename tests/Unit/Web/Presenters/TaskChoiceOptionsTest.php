@@ -119,6 +119,26 @@ final class TaskChoiceOptionsTest extends TestCase
         self::assertSame([], $wrong, 'A type line in ' . $title . ' names an action none of its tasks takes.');
     }
 
+    /**
+     * The Convert type also holds the two tasks for Dolby Vision, so a person who looks for one finds
+     * the type by its line. A schedule can run neither Remux nor Extract Video, so its line names
+     * what is left.
+     */
+    public function testTheConvertTypeNamesWhatItsDolbyVisionTasksDo(): void
+    {
+        $lines = [];
+        foreach (self::dialogs() as $name => [$title, $given, $offers]) {
+            $tasks = TaskChoiceOptions::tasks(array_filter((new TaskRegistry())->all(), $offers));
+            $kinds = $given === [] ? TaskChoiceOptions::kinds($tasks, $title) : TaskChoiceOptions::kinds($tasks, $title, $given);
+            $lines[$name] = array_column($kinds, 'line', 'key')['convert'] ?? '';
+        }
+
+        self::assertSame([
+            'New Preset'   => 'Remux files, change their container, convert or remove their Dolby Vision, or pull their video into a file of its own.',
+            'Add Schedule' => 'Change the container of video files to MKV or MP4, and convert or remove their Dolby Vision.',
+        ], $lines);
+    }
+
     private function definition(string $key, string $label, string $category, string $icon, string $description): TaskDefinition
     {
         $definition = self::createStub(TaskDefinition::class);

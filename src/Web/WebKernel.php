@@ -1098,6 +1098,15 @@ class WebKernel
             return $bodyRefusal;
         }
 
+        // A call of another app that arrives while a database is compacted or a package replaces
+        // the program is kept, or told to come back. See HeldCallGate.
+        $held = $this->resolve($container, \App\Web\Api\HeldCalls\HeldCallGate::class)->answer($request);
+        if ($held !== null) {
+            $this->logRequestTiming($container, $reqStart, $request, $held->getStatusCode());
+
+            return $held;
+        }
+
         // Plex keeps asking an address that was replaced until Add to Plex gives it the new one.
         // Answered here, each request starts no session and meets neither AuthGuard nor CsrfGuard,
         // which would write a warning line for each one where nobody signs in. Last Asked notes it

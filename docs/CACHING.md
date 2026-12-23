@@ -95,6 +95,23 @@ by `AppFileBoundary::writeBoundaryKey()`, which names the data root, the program
 each resolves to, the temp folder, and `tools.trusted_folders`. A change to any of them reads a
 new entry, so nothing older is ever served.
 
+### An answer that several namespaces shape
+
+`getWhileUnchanged($namespaces, $key, $state, $loader)` serves an answer that more than one namespace
+goes into, and that something outside the database can change as well. The entry stands while every
+namespace it names keeps its version and `$state` stays the same text, and a changed one takes its
+place, so one entry is held per key. `$state` is worked out at every read, so it holds only what is
+cheap to ask.
+
+The list of Run Task that the Media Table, a title page, and the Tasks page carry is kept this way, by
+`TaskDefinitionPresenter::pageSummaries()`. It names `APP_SETTINGS`, `CONFIG_GLOBAL`,
+`CONFIG_CONNECTIONS`, and `SCRIPT_TASKS`, and its state is `TaskNeeds::state()`, which says which tools
+and models are missing, because one of them can be installed or removed without any write of Tabularr's.
+The list names no preset, so no save of a preset drops it. The options of the tasks, which name the
+presets, are read again each time Run Task first opens in a tab. A new input of the list, such as
+another setting in `TaskDefinitionPresenter::standing()`, is covered by these four namespaces or by the
+state, or it is added to one of them.
+
 ## `LruMemoryCache`
 
 A client walking a library asks for one record per series, movie, or album. An unbounded

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use App\Core\Database\DatabaseCompaction;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -372,8 +373,11 @@ class ApiTokenService
             return Result::invalidArgumentFailure('API token has expired.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        // A best-effort audit stamp. A failure here must not block a valid caller.
-        $this->apiTokenRepository->touchLastUsed($token->id)->log($this->resultHandler, __METHOD__);
+        // A best-effort audit stamp. A failure here must not block a valid caller, and nor must the
+        // wait for the database while Optimize Databases compacts it, so a call then leaves no stamp.
+        if (!(new DatabaseCompaction())->isUnderWay()) {
+            $this->apiTokenRepository->touchLastUsed($token->id)->log($this->resultHandler, __METHOD__);
+        }
 
         return Result::successWithObject($token, 'Token verified.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

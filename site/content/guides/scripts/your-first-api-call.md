@@ -292,6 +292,7 @@ The PowerShell that comes with Windows shows only the status line, here `The rem
 | `403` | `forbidden` | The token lacks the scope the call needs. A token's permissions never change, so create one with that box checked. |
 | `403` | `remote_access_refused` | The script runs outside your local network while {setting:security_network_access} is *Local Network Only*. [Reach it from outside your network](../getting-started/sign-in-and-secure-it.md#reach-it-from-outside-your-network) covers the choice. |
 | `429` | `throttled` | The same token was refused ten times within fifteen minutes, or fifty tokens from one address were. Wait the seconds `Retry-After` names, then fix the token. |
+| `503` | `unavailable` | Tabularr is compacting its database, so it can change nothing for the moment. Wait the seconds `Retry-After` names, then send the call again. |
 
 When the request never reaches Tabularr at all, the address or the port is wrong, or Tabularr is not running. [Errors](../../api/start-here/errors.md) lists every code.
 

@@ -21,7 +21,7 @@ final class ConnectionChangeHelp
             ConnectionChange::EpisodeOrders => 'Lets ' . OptionName::html('Set Episode Order in Media Servers') . ' and ' . OptionName::html('Pin to TVDB')
                 . ' change which order a series follows, and ask for its refresh.',
             ConnectionChange::LibraryAgents => 'Lets ' . OptionName::html('Add to Plex') . ', in ' . ViewEscape::escape(SettingsPath::Metadata->value)
-                . ', give the libraries you check another agent and refresh them.',
+                . ', give the libraries you check another agent.',
             ConnectionChange::MetadataLocks => 'Lets ' . OptionName::html('Lock Titles and Summaries in Media Servers') . ' and ' . OptionName::html('Unlock Titles and Summaries in Media Servers')
                 . ' lock and unlock titles and summaries. Neither writes any text.',
             ConnectionChange::FileQualities => 'Lets ' . OptionName::html('Rename from MediaInfo') . ' give each file it renames the quality its new name carries, such as SDTV,'

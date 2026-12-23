@@ -170,6 +170,8 @@ The supervisor and the app exchange process state through files under the data r
 | `runtime/startup/startup-issue.txt` | The Windows installer and supervisor | Carries the current startup diagnosis. Setup lets the local Users group read the `startup` folder and what it holds, while the rest of the data root stays private, so the report needs no entry of its own. Launchers accept it only when its modification time follows their start request. |
 | `/run/tabularr/startup-issue.txt` | `run-app.sh` under systemd | The same for the Linux window, outside the data root, where every account may read it. It holds the port report and the supervisor's own sentences alone. It is removed once the server listens, so its presence says the server is not up. |
 | `runtime/startup/served` | The Windows supervisor | Marks when the server last bound its port alone. Every reader ignores a startup report older than it, because any local account may hold the report open, and a report held open can be neither replaced nor removed. A marker held open too gets its time through a handle that changes attributes alone, which no sharing mode refuses. |
+| `runtime/database-compaction.lock` | Optimize Databases | Locked while it compacts a database, so every other process waits. See [DATABASE.md](DATABASE.md#while-a-database-is-compacted). |
+| `runtime/held-calls/` | The server and the background runner | The webhooks that arrived while Tabularr could take none, until they are taken up. See [API.md](API.md#calls-that-arrive-while-tabularr-can-take-none). |
 
 ## Stored processes
 
@@ -389,6 +391,10 @@ starts its own runner at once, whatever the file says.
 On Windows the pid is the runner's own, except under `php -S`, where it is that of the `cmd.exe`
 that runs it and ends with it. A host whose probe needs a program, `tasklist`, asks it only about a
 launch that is a minute old.
+
+No runner starts while [a database is compacted](DATABASE.md#while-a-database-is-compacted), which
+keeps the running one from renewing its lease, nor while
+[a package replaces the program](PACKAGING.md#while-a-package-replaces-the-program).
 
 ### Liveness of the lease holder
 

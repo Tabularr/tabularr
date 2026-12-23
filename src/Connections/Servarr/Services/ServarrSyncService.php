@@ -16,6 +16,7 @@ use App\Connections\Servarr\Resolution\ServarrTitlePath;
 use App\Connections\Servarr\ServarrModule;
 use App\Connections\Servarr\Sync\LidarrSyncAdapter;
 use App\Connections\Servarr\Sync\RadarrSyncAdapter;
+use App\Connections\Servarr\Sync\ServarrFilesOnDisk;
 use App\Connections\Servarr\Sync\ServarrSyncAdapter;
 use App\Connections\Servarr\Sync\ServarrSyncNames;
 use App\Connections\Servarr\Sync\ServarrSyncPass;
@@ -102,6 +103,7 @@ class ServarrSyncService implements MediaManagerScanSync
         private readonly ServarrOwedPathSender   $owedPaths,
         private readonly MediaManagerOwedReads   $owedReads,
         private readonly ServarrTitleVerdicts    $verdicts,
+        private readonly ServarrFilesOnDisk      $filesOnDisk,
         SonarrSyncAdapter                        $sonarr,
         RadarrSyncAdapter                        $radarr,
         LidarrSyncAdapter                        $lidarr,
@@ -1038,8 +1040,10 @@ class ServarrSyncService implements MediaManagerScanSync
      * it translates to the title's folder, by its stored ID as by every other lookup, so a mapping
      * that is wrong for a folder leaves its titles unmatched, and {@see warnIfNoTitleMatched()}
      * names the folder and the path the manager has them under. What is left is a mapping that
-     * translates a title's folder and not its files, and a file the manager lists that this app
-     * has not indexed yet.
+     * translates a title's folder and not its files, and a file the manager lists that no library
+     * scan has added yet, as when Get Recent Changes reads a title moments after its import. The
+     * disk tells the two apart: {@see ServarrFilesOnDisk} finds the second at its mapped path. It
+     * needs no word but a debug line, because the scan that adds the file reads its title again.
      *
      * It is silent when nothing was fetched, because a Radarr with no files for the titles in
      * scope is an ordinary, correct outcome and warning about it would train the user to
@@ -1063,13 +1067,34 @@ class ServarrSyncService implements MediaManagerScanSync
             return;
         }
 
+        $records = CountFormatter::withNoun($fetched, 'file record', 'file records');
+        $onDisk = $this->filesOnDisk->anyIsThere($stats->getUnmatchedFiles());
+        if ($onDisk === true) {
+            $this->logger->debug(sprintf(
+                'None of %s from Sonarr/Radarr/Lidarr matches a file in the library yet, and the files are on the disk where Tabularr looks for them. The library scan that adds them stores their quality, custom formats, and release groups.',
+                $records,
+            ), LogCategory::forClass(self::class));
+
+            return;
+        }
+        if (is_string($onDisk)) {
+            $this->logger->warning(sprintf(
+                'None of %s from Sonarr/Radarr/Lidarr matches a file in the library, and the disk did not answer when Tabularr looked for %s. '
+                . 'No quality, custom-format, or release-group data is stored.',
+                $records,
+                LogText::path($onDisk),
+            ), LogCategory::forClass(self::class));
+
+            return;
+        }
+
         $this->logger->warning(sprintf(
-            'None of %s from Sonarr/Radarr/Lidarr matches an indexed file. '
+            'None of %s from Sonarr/Radarr/Lidarr matches a file in the library, and none of the files is on the disk where Tabularr looks for it. '
             . 'No quality, custom-format, or release-group data is stored. '
             . 'The usual cause is a missing or wrong path mapping. The connection reports paths '
             . 'from its own machine, which need translation to the paths Tabularr indexes. Check '
             . SettingsPath::Connections->then('Path Mappings') . '. The debug log lists each path checked.',
-            CountFormatter::withNoun($fetched, 'file record', 'file records'),
+            $records,
         ), LogCategory::forClass(self::class));
     }
 
