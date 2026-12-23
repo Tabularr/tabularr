@@ -54,7 +54,6 @@ All notable changes to this project are documented here. The format follows
   read the renamed files there itself.
 - **UI — A subtitle you upload is previewed with the audio of its own language.** The preview in the
   Upload step of Edit Subtitles started on the video's default audio.
-### Fixed
 
 - **Diagnostics — Monitor for Changes no longer writes a warning for each new folder on Arch Linux.**
   `inotifywait` 4.26, which Arch Linux ships, says each folder it starts to watch, and each one
