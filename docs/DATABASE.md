@@ -897,6 +897,11 @@ first index to the last database (`DatabaseCompaction`), and whoever would write
 operating system frees the lock when its holder ends, so a compaction that was killed leaves nobody
 waiting. Reads go on, because the databases are in WAL mode.
 
+A `VACUUM` writes every page to the write-ahead log before it commits, and on a disk without room for
+that it fails and leaves the log at the size it reached, which keeps the disk full for every write after
+it. `WriteAheadLog::vacuum()` therefore empties the log before each vacuum and again when one fails, so a
+compaction that ran out of room gives back all it took.
+
 | Who | What it does meanwhile |
 |---|---|
 | The background runner, and with it every duty, the schedules, and the folder watcher | Runs no duty and renews no lease until the lock is free, and then renews the lease and does what fell due |

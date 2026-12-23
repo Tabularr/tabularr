@@ -997,8 +997,9 @@ database. The new tasks are:
 - **Tasks — An edit of an MKV that fails leaves the file as it was.** Edit Tracks and the other
   tasks that change the titles, languages, flags, or track statistics of an MKV write into the file
   itself. When a full disk, a time limit, or a Cancel ended such an edit partway, the file could be
-  left with no track. Tabularr now keeps the bytes the edit can change and puts them back. Where it
-  cannot, the file's row names the file and says so.
+  left with no track. Tabularr now keeps the bytes the edit can change and puts them back, but never
+  into a file that Sonarr or another program put in its place meanwhile. Where it cannot, the file's
+  row says so.
 - **UI — The title of File History, Folder History, and Title History stays on one line.** Beside a
   long folder path it broke into two lines. The path now ends in an ellipsis sooner instead. In Save
   as Preset and in the dialog of a preset collection, a long name beside the title broke both of
@@ -1103,6 +1104,10 @@ database. The new tasks are:
   is locked". They now wait, and Tabularr takes up a webhook from Sonarr, Radarr, Lidarr, or Bazarr
   when the task ends. A script that changes something through the API is told when to come back, and
   a task you start on a page in a long compaction says at once why it cannot start.
+- **Tasks — An Optimize Databases that runs out of disk space gives back all it took.** On a disk
+  with less free space than the database needs, the task failed and left the disk full, so Tabularr
+  could record no webhook and write no log line until you made room. It still fails there, and
+  Tabularr goes on working. Webhooks that arrive while the disk is full are kept as well.
 - **Connections — A file no library scan has added yet is no longer blamed on the path mappings.**
   When Get Recent Changes read a title moments after its import, a warning said that a wrong path
   mapping is the usual cause. Tabularr now looks for the file on the disk first and warns only when

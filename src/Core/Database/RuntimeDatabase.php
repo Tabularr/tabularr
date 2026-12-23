@@ -493,8 +493,9 @@ class RuntimeDatabase
      */
     public function vacuum(SqliteConnection $main): Result
     {
-        if ($main->exec('VACUUM "runtime"') === false) {
-            return Result::databaseFailure('VACUUM of runtime.db failed: ' . $main->lastErrorMsg())
+        $failure = WriteAheadLog::vacuum($main, self::SCHEMA_ALIAS);
+        if ($failure !== null) {
+            return Result::databaseFailure('VACUUM of runtime.db failed: ' . $failure)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

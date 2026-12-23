@@ -216,7 +216,7 @@ which `RequestLogContext` holds for the logger, and only these answers send it b
 | `429` | `throttled` | Too many refusals of one token, or of any token from one address, with `Retry-After` |
 | `500` | `internal_error` | The database or the disk failed a read or a write, and the log names the request ID |
 | `503` | `auth_misconfigured` | Sign-in is on with no account to sign in with |
-| `503` | `unavailable` | The install lacks what the request needs, such as the API description, or the drive that holds a file's bytes does not answer |
+| `503` | `unavailable` | The install lacks what the request needs, such as the API description, the drive that holds a file's bytes does not answer, or Optimize Databases compacts a database |
 
 A create answers `201` with the resource and its `Location`, and a delete answers `204` with
 no body. An edit is a `PATCH` with a JSON Merge Patch, RFC 7396, sent as
@@ -979,7 +979,8 @@ takes seconds. `App\Web\Api\HeldCalls\HeldCallGate` answers for it, before the t
   Radarr, Lidarr, and Bazarr send a webhook once. `HeldCallsDuty`, the background runner's first
   duty, takes each one up afterwards, the oldest first, with the address and the token it came with,
   so the token is checked, the receipt is written, and the run starts then. A call that ends in an
-  error is tried three times. At most `HELD_CALLS_MAX` calls and `HELD_CALLS_MAX_BYTES` bytes are
+  error is tried three times. A compaction can fill a small disk for some seconds, so the duty keeps a
+  file of 2 MB beside the calls, `room`, which gives way to a call that finds the disk full. At most `HELD_CALLS_MAX` calls and `HELD_CALLS_MAX_BYTES` bytes are
   kept, and a call past either is answered `503` with `Retry-After`.
 - A request of `/api/v1` that changes something waits for the
   compaction only during its first `WEB_COMPACTION_WAIT_SECONDS`, so one of a small database goes

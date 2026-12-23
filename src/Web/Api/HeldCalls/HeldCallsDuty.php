@@ -69,6 +69,7 @@ final class HeldCallsDuty implements BackgroundDuty
             }
             $taken += $this->takeUp($name) ? 1 : 0;
         }
+        $this->calls->keepRoom();
 
         return $taken === 0 ? Result::noOp() : Result::success(
             sprintf('Took up %s of other apps that waited while Tabularr could take none.', CountFormatter::withNoun($taken, 'call', 'calls')),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\DatabaseCompaction;
 use App\Core\Database\DatabaseDamageHealthCheck;
 use App\Core\Database\DatabaseDamageMarker;
@@ -24,6 +25,7 @@ use App\MetadataProvider\Repositories\MetadataProviderLookupSweep;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\History\TaskRunHistory;
 use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\DatabaseOptimizeSystemTask;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\Stub;
@@ -296,6 +298,16 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertMatchesRegularExpression('/^The main database gave \d+ KB back to the disk\. The runtime database stays as it is, because it would give back only \d+ KB, less than a tenth of its size\. /', $result->getMessage());
         self::assertStringEndsWith('1 of 2 databases compacted.', $result->getMessage());
+    }
+
+    /** Add Schedule shows the task's description, so it says that a scheduled run can leave a database as it is. */
+    public function testTheDescriptionSaysWhatTheScheduledRunLeaves(): void
+    {
+        self::assertSame(0.1, SettingsRegistry::OPTIMIZE_COMPACT_MIN_FREE_SHARE, 'The description says a tenth.');
+        self::assertStringContainsString(
+            'A scheduled run vacuums only a database whose file is a tenth free or more.',
+            (new TaskRegistry())->get('a5f0a296')?->getDescription() ?? '',
+        );
     }
 
     /** @return iterable<string, array{string}> */
