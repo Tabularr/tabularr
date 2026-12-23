@@ -344,7 +344,7 @@
     /* A picture taller than 4:3 takes at most half of the column, its Audio row included, so what
        scrolls under it can always be reached. The whole picture shows in it at its own shape. A 16:9 and
        a 4:3 picture keep the height their width gives them. */
-    .sm-vl[data-video-size="small"] .sm-vl-slot:has(> .sm-step-player[data-tall]) {
+    .sm-vl[data-video-size="small"] .sm-step-player[data-tall] {
         max-height: 50cqh;
     }
 

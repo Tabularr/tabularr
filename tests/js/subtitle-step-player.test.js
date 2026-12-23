@@ -74,6 +74,23 @@ describe('the optional video of step 2', () => {
         expect(player.video.pause).toHaveBeenCalled();
     });
 
+    it('marks a picture taller than 4:3 once the video says its size, and takes the mark back from a wider one', async () => {
+        const root = drawPanel();
+        showVideo(root, true);
+        await settle();
+        await settle();
+        const host = /** @type {HTMLElement} */ (root.querySelector('[data-step-player]'));
+        const marked = [host.hasAttribute('data-tall')];
+
+        for (const [videoWidth, videoHeight] of [[1080, 1920], [640, 480], [480, 480], [1920, 1080]]) {
+            Object.assign(player.video, {videoWidth, videoHeight});
+            player.video.dispatchEvent(new Event(marked.length === 1 ? 'loadedmetadata' : 'resize'));
+            marked.push(host.hasAttribute('data-tall'));
+        }
+
+        expect(marked).toEqual([false, true, false, true, false]);
+    });
+
     it('starts on the audio in the language of the subtitle and draws the audio track menu', async () => {
         const audio = [
             {index: 0, language: 'ja', language_name: 'Japanese', display_format: 'AAC', channels: 2, is_default: true},
