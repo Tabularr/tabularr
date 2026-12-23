@@ -80,7 +80,7 @@ final class WindowOpensAgainAfterSetupTest extends TestCase
 
         self::assertIsArray($answer);
         self::assertSame($install . '\\deploy\\windows\\shell\\Tabularr After Update.lnk', $answer['path']);
-        self::assertSame(strtolower($install . '\\deploy\\windows\\shell\\TabularrShell.exe'), strtolower((string) $answer['target']));
+        self::assertSame(strtolower($install . '\\deploy\\windows\\shell\\TabularrShell.exe'), is_string($answer['target']) ? strtolower($answer['target']) : '');
         self::assertSame('--after-update=window', $answer['arguments']);
         self::assertSame('Tabularr Window S-1-5-21-1-2-3-1001', $answer['task']);
         self::assertStringContainsString('AFTER_UPDATE_FLAG: &str = "--after-update"', self::read('desktop/src/args.rs'));
@@ -126,7 +126,7 @@ final class WindowOpensAgainAfterSetupTest extends TestCase
     {
         self::assertSame(1, preg_match('/^' . preg_quote($start, '/') . '\(.*?^end;/ms', $iss, $matches), $start);
 
-        return $matches[0];
+        return $matches[0] ?? '';
     }
 
     private function sweep(string $install, string ...$arguments): void
