@@ -141,8 +141,8 @@ They stay in the main database, beside the data they describe.
 `FolderGroupCountCacheRepository` stores the media table's totals for states whose filter
 reads only files, paths, libraries, and the identity chain. Each row carries the stamp read
 before the count ran. A new file raises the stamp of every row, so after a scan that added files
-the first page of a view counted it again, about 300 ms for every library on a library of a
-million files. The task run that wrote counts the default Folder view again as it ends, through
+the first page of a view counted it again, about 300 ms for every library on a library of more
+than 500,000 files. The task run that wrote counts the default Folder view again as it ends, through
 `DefaultFolderViewCount` and `SharedCountRefresher::refreshAfterRun()`, so that page reads the
 stored count. The default view is every library with no filter and no search, as the Media Table
 first opens, and it is counted only when a page counted it before, so its row is in the table. A
@@ -180,7 +180,7 @@ and a write from outside the app cannot leave a stale count.
 
 Each commit of a library scan moves the stamp and the change counts above, so without more, every
 Folder view page opened while a scan runs counted its view again, about 2 seconds for a filter on a
-library of a million files. `KeptFolderViews` keeps such a view instead: `runtime.db` holds the
+library of more than 500,000 files. `KeptFolderViews` keeps such a view instead: `runtime.db` holds the
 number of the view's files in each folder, spelled byte for byte, and the folder each of its files
 was counted in. A page reads the files that changed since the view was last read from the change
 journal, which DATABASE.md "Change journal" describes, and from the `media_files` IDs above the
@@ -202,7 +202,7 @@ leaves the number of files the same.
 A view is built as a task run starts, before the run's first write, when a page read it in the
 last day, the first time it is counted while a task run is running otherwise, and as a run ends for
 the default Folder view, because a build reads every file of the view once, about 1 to 5 seconds on
-a library of a million files, and with no run writing, the stored counts answer as fast. A page
+a library of more than 500,000 files, and with no run writing, the stored counts answer as fast. A page
 writes down that it read a view, at most once an hour for each worker, in
 `cache_folder_view_reads` with the two membership queries, and
 `KeptFolderViews::buildBeforeRun()` builds or brings up to date each view read within a day, the
@@ -254,7 +254,7 @@ and the background runner stores the owed series again, as
 
 A Flat view that no index of `media_files` pages, such as one filtered to series or sorted by Audio
 Bit Depth, sorted every file it shows again for each block of 200 the grid read, 0.8 to 1.9 seconds
-for the series files of a library of a million files and 1.2 to 11 seconds for that
+for the series files of a library of more than 500,000 files and 1.2 to 11 seconds for that
 library by Audio Bit Depth. `KeptFlatOrders` keeps the order instead: `cache_flat_orders` and
 `cache_flat_order_files` in `runtime.db` hold each view's file IDs by position, with the journal
 mark the order was built at, so a later block reads its 200 IDs by position and their rows by ID,
@@ -422,7 +422,7 @@ and it is not served when the source does not answer.
 
 **A title's poster is saved before a page asks for it.** The final merge of a library scan, and of a
 Get Latest run, names the titles it merged in a file under `runtime/poster-saves-owed/`, through
-`PosterSavesOwed`, which took 8 ms for 69,613 titles, so no scan waits for a poster.
+`PosterSavesOwed`, which took 8 ms for every title of a large library, so no scan waits for a poster.
 `SavePostersDuty` in the background runner reads the files every 15 seconds and starts Save Posters,
 a system task, once one of the titles has a poster a page would wait for. The file says whether a person
 started the run that wrote it, because the posters of a person's run wait for no startup wait. A title whose poster the
@@ -451,8 +451,8 @@ one. A nearly full disk ends all saving, and nothing is dropped for it.
 No run starts for titles without room, and they are no longer owed, because every later run would find the same
 full cache, and neither are the titles of a run a person stopped, nor those of a connection that did
 not answer. A page fetches the posters of all of these when it first shows them. A run that a library scan, its
-time limit, or a restart ended leaves its files, and the next run goes on with them. On a library of
-69,613 titles, every poster would take about 5 GB, so about the newest 25,000 are saved.
+time limit, or a restart ended leaves its files, and the next run goes on with them. On a large library
+every poster would take about 5 GB, so about the newest 25,000 are saved.
 
 A Get Latest run over particular folders marks their titles with a `.due` file each. The images and
 misses of a marked title are asked about at their next look, whatever their age. `RefreshedTitlePictures`

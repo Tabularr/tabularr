@@ -91,7 +91,7 @@ final class ServarrResponseCacheIdentityTest extends TestCase
     }
 
     /**
-     * API shape drift is reported once per (connection, field set) so a 300k-file walk
+     * API shape drift is reported once per (connection, field set) so a walk of a large library
      * cannot flood the log with one line. "Once" must not mean once for the whole process:
      * the second connection is a different server, possibly on a different version, and its
      * drift is news.

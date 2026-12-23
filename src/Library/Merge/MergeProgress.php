@@ -17,7 +17,7 @@ use App\Library\Identity\ChangedRows;
  *
  * The counter is the only thing distinguishing a slow merge from a hung one. A caller that
  * announces the pass and passes no `$onChunk` callback leaves the line frozen for its whole
- * duration, and on the reference library one chunk is about 111 s. This class is the shape
+ * duration, and on a large library one chunk is about 111 s. This class is the shape
  * that cannot be half-implemented, because saying to merge and saying where the merge is are
  * one call.
  *
@@ -151,7 +151,7 @@ final class MergeProgress
      * A note is sticky, because `ScanProgressReporter::advance()` carries the previous detail
      * forward whenever it is called without one, which is every file. An uncleared label rides
      * the rest of the phase describing work that ended minutes ago, and one such label rode
-     * about 18,000 files, which read as a scan stuck on music.
+     * thousands of files, which read as a scan stuck on music.
      */
     private static function clear(WorkProgressListener $progress): void
     {

@@ -297,8 +297,8 @@ file"](METADATA_PROVIDERS.md#an-id-from-an-nfo-file) is the rule.
 
 ## What it costs
 
-Measured on 2026-11-24 on a guest with 2 cores and 2 GB of memory, with production's 372,201 movie and
-series files and 382,090 made-up NFO files of a usual size, from a cold file cache. SMB had 0.25 ms of
+Measured on 2026-11-24 on a guest with 2 cores and 2 GB of memory, with the movie and series
+files of a large library and a made-up NFO file of a usual size for each, from a cold file cache. SMB had 0.25 ms of
 delay each way.
 
 | Scan | Local disk | SMB |
@@ -311,7 +311,7 @@ delay each way.
 | Get Latest from NFO Files | 188 s | 1,199 s, 3.1 ms a file |
 
 - A local row compares processor time, because the guest's disk gave the same scan 28 to 67 s.
-- The memory is the scan's peak. Reading adds about 70 MB for 382,090 files that are known already.
+- The memory is the scan's peak. Reading adds about 70 MB for the files that are known already.
 - The tables took about 345 MB with their indexes, and the database grew from 5,030 MB to 5,363 MB.
 
 Music was measured on 2026-11-25 on a guest with 2 cores and 4 GB, with 23,000 made-up albums of 3,211 artists, 230,000

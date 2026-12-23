@@ -1150,7 +1150,7 @@ final class CalculatedFieldCatalog
         // Container bytes no track accounts for, so a bloated remux shows up here. It is
         // guarded, because it means something only when at least one track reports a
         // stream size. Without the guard, an unscanned file, or one whose container omits
-        // per-stream sizes, which is 4,400 files on the reference library, reports its whole
+        // per-stream sizes, which is 4,400 files on a large library, reports its whole
         // file size as overhead and turns a > filter into a list of false positives. NULL
         // means not measurable, as it does for the other mediainfo-derived averages.
         'calc_general.container_overhead_bytes'     => [

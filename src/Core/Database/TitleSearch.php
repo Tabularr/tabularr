@@ -70,7 +70,7 @@ final readonly class TitleSearch
      * other path keeps its backslashes, because a Linux or macOS folder may hold one in its
      * name. The whole path is tested first, because the folder
      * name is part of it and building the name costs far more than the test, so the name is built
-     * only for the few paths that hold the word. Over the 69,556 titles of a large library, that
+     * only for the few paths that hold the word. Over the titles of a large library, that
      * brought a search of a Missing view from 150 to 195 ms down to 21 to 35 ms, which is no
      * slower than the view without a search.
      */

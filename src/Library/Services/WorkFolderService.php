@@ -215,7 +215,7 @@ class WorkFolderService
      * remove again, and a removed work folder never leaves rows behind it. It purges by the
      * work folder's one path, which removes the rows a purge of the library would, because
      * nothing nests in a work folder. The path range reads an index where the library affinity
-     * reads every file: 1 ms against 7 s on a 710,000-row library, measured 2026-09-30.
+     * reads every file: 1 ms against 7 s on a large library, measured 2026-09-30.
      *
      * @return Result<string>
      */

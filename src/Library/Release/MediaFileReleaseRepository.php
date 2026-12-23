@@ -337,8 +337,8 @@ class MediaFileReleaseRepository
      * The streaming service codes live files carry, most used first.
      *
      * The CROSS JOIN keeps the releases table outer, so the query walks the
-     * `streaming_service` index rather than every live file: 1.4 ms against 42 ms on the
-     * live copy on 2026-10-03.
+     * `streaming_service` index rather than every live file: 1.4 ms against 42 ms on a copy of a large
+     * library on 2026-10-03.
      *
      * @return Result<list<string>>
      */

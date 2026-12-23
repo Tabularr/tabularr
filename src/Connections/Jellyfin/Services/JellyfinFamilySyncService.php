@@ -121,7 +121,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      *
      * Every entry is non-empty, because {@see JellyfinFamilyApiClient::getItems()} rejects an
      * empty type list: an unfiltered recursive listing does not return on a large library,
-     * measured at over 40 s against 1.0 s on the 296k-track music library.
+     * measured at over 40 s against 1.0 s on a large music library.
      *
      * @var array<string, array{title: string, volume: string|null, entry: string}>
      */
@@ -477,7 +477,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      *
      * A narrowed walk stamped only the items it fetched, so it never joins the sweep scope.
      * Sweeping it would delete every satellite row the filter legitimately skipped, about
-     * 296,000 per music library.
+     * every track of a music library.
      *
      * A listing that moves while a walk pages through it is read once more rather than failing
      * the library; see {@see MediaServerSatelliteWriter::eachPage()}. A move in the artist-scoped
@@ -702,8 +702,8 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      *
      * The freshness probe makes an unchanged library cost one request only on a plain scan.
      * A force refresh never probes, and a library that did change is walked in full.
-     * Measured on the production server, refreshing three files walked Emby's entire TV
-     * library, 2,700 titles and 91,000 files, in about 200 requests and 5m 18s, to decorate
+     * Measured on a production server, refreshing three files walked Emby's entire TV
+     * library in about 200 requests and 5m 18s, to decorate
      * one show.
      *
      * A targeted show is three requests, for the series item, its seasons and its episodes,
@@ -864,7 +864,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         }
         $unknown = $this->entryRepository->episodesWithUnknownMarkers($run->connectionId, $libraryIds, $titleIds, $run->sweep);
         // A plain pass fills the titles the scan found or changed and leaves every other title's
-        // empty columns for Scan & Update, so one new episode in a library of 90,000 costs the
+        // empty columns for Scan & Update, so one new episode in a large library costs the
         // segment requests of its own show and not 90,000.
         if (!$run->updateScope->coversEveryTitle()) {
             $unknown = array_filter($unknown, fn(?int $titleId): bool => $titleId !== null && $this->writer->updatesTitle($run, $titleId));
@@ -1400,7 +1400,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      * the library's items goes to the full walk at once, because the full walk reads the whole library about as fast
      * as the filtered walk reads that part of it, and the count check would send it there after.
      * While a server saved its whole library again, TV Shows spent 6 minutes on a filtered walk
-     * of 60,000 items before it walked all 92,783.
+     * of two thirds of the items before it walked them all.
      *
      * @param array{total: int, server_time: int}|null $baseline
      */
@@ -1595,9 +1595,9 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      *
      * A music library needs its own narrowing. The incremental walk narrows by time, and a
      * first sync has no watermark to narrow with, so the run that costs the most is the one
-     * with no filter available. Measured on the production server on 2026-08-11, seeding
+     * with no filter available. Measured on a production server on 2026-08-11, seeding
      * three libraries from empty: the music scan spent 87 of its 90 minutes inside two
-     * media-server walks, enumerating 296,000 tracks to keep the 3,300 that belong to the
+     * media-server walks, enumerating every track to keep the few that belong to the
      * seven artist folders it had just scanned. Plex did the same work in 79 seconds, so
      * this per-item cost is the Jellyfin family's alone.
      *
@@ -1619,7 +1619,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      * list yet, so the pass does not wait for it. Its files stay without a row of this server,
      * and the scan records them waiting on the server's next scan of the library, as it does a
      * new movie's files, see {@see \App\MediaServer\Sync\MediaServerOwedReads::recordMisses()}.
-     * Waiting for it would send a library of 296,295 tracks to the full walk at every scan that
+     * Waiting for it would send a large music library to the full walk at every scan that
      * reads the album until the server scans it. An album older than the scan time still sends
      * the library to the walk, because its absence then means the server dropped it or credits
      * it to another artist. An artist folder the server has no artist for walks the library the
@@ -2859,7 +2859,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             },
             $batchPageWrites,
             static fn(array $item): ?string => JellyfinFamilyItemMapper::remoteId($item['Id'] ?? null),
-            // Emitted per page rather than per item. About 593 notes across a 296,000-track
+            // Emitted per page rather than per item. Hundreds of notes across a large
             // walk is a rate the dashboard can absorb. The fraction is what moves the bar
             // rather than only the line, because this phase counts libraries and a music
             // library is one unit that takes about 593 pages to cross.

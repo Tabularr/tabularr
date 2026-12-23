@@ -13,8 +13,8 @@ final class ProgressCountTest extends TestCase
     /** The units read are held to the total, because a walk counts by whole pages and its last page passes the total. */
     public function testTheFigureHoldsTheUnitsReadToTheTotal(): void
     {
-        self::assertSame('149,000 of 296,000 tracks', (new ProgressCount('Music', 149000, 296000, 'tracks'))->figure());
-        self::assertSame('296,000 of 296,000 tracks', (new ProgressCount('Music', 296500, 296000, 'tracks'))->figure());
+        self::assertSame('30,500 of 59,200 tracks', (new ProgressCount('Music', 30500, 59200, 'tracks'))->figure());
+        self::assertSame('59,200 of 59,200 tracks', (new ProgressCount('Music', 59700, 59200, 'tracks'))->figure());
         self::assertSame('500 tracks', (new ProgressCount('Music', 500, 0, 'tracks'))->figure());
         self::assertSame('0 of 3 titles', (new ProgressCount('', -1, 3, 'titles'))->figure());
     }

@@ -386,7 +386,7 @@ class BatchProcessor
         // A task that relocates the files a run names one by one, as Move Files and Accept Staged
         // Output do with the files their plan names, keeps its whole list, because the run holds
         // the named files already, so a working table saves it no memory, and a real move of
-        // 12,183 files took 3 to 12% longer by pages. Files named by reference, as a Run for Real
+        // many files took 3 to 12% longer by pages. Files named by reference, as a Run for Real
         // on a dry run's found files names them, still go a page at a time.
         if ($this->processorInterface instanceof RelocatesSourcesInterface && $this->runOptions->getFiles() !== []) {
             return false;

@@ -934,7 +934,7 @@ final class PathActionControllerTest extends TestCase
      *
      * Opening it used to resolve the folders one at a time, and each of those
      * lookups was a full walk of the live media_files table. ~145 ms apiece on
-     * the reference library, twice per folder, so a 30-folder selection sat on an
+     * a large library, twice per folder, so a 30-folder selection sat on an
      * 11-second modal. The fix is structural on two axes: the lookup is now
      * index-visible (pinned in MediaFileRepositoryLookupTest), and the whole
      * selection resolves in ONE call. This pins the second axis, because a

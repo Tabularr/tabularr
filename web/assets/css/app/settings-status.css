@@ -327,12 +327,15 @@
 }
 
 /* What the versions up to an available release ask a person to do before they update, above the
-   install button on the Updates card, so it is read before the button acts. */
+   install button on the Updates card, so it is read before the button acts. The block stands below
+   the card's facts rather than in them, so it takes their size itself. */
 .status-update-before {
     padding: var(--space-4) var(--space-5);
     border: 1px solid var(--border);
     border-left: 3px solid var(--warning);
     border-radius: var(--radius-md);
+    font-size: var(--text-label);
+    line-height: 1.5;
 }
 
 .status-update-before__title {
@@ -341,7 +344,12 @@
 }
 
 .status-update-before__list {
-    margin: 0 0 var(--space-2);
+    margin: 0 0 var(--space-3);
+}
+
+/* An entry can wrap to a second line, so the space between two entries is what tells them apart. */
+.status-update-before__list > li + li {
+    margin-top: var(--space-2);
 }
 
 .status-update-before > .settings-fact-caption {

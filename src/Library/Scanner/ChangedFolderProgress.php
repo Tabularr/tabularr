@@ -19,7 +19,7 @@ use Override;
  * The walk is a reconcile of its own, which reports to a reporter of its own, {@see walk()}, so
  * its counts never touch the scan's Files row. This object listens to that reporter and moves the
  * row's count with it, and the NFO read reports to this object directly. It also times the two
- * steps, which the absorber's log line names. Production's first scan walked those folders for a
+ * steps, which the absorber's log line names. A large library's first scan walked those folders for a
  * long stretch while the monitor showed nothing moving. See {@see ScanChangeAbsorber}.
  */
 final class ChangedFolderProgress implements ScanProgressListener, WorkProgressListener

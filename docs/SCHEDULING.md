@@ -443,7 +443,7 @@ describes. A stale heartbeat whose holder still runs on this
 host, for a server that has not ended, is waited out for up to
 `BACKGROUND_UNRESPONSIVE_SECONDS`, 1,800, because a runner cannot renew its lease while
 another process holds the database. While Optimize Databases vacuums it, which took six minutes on
-a library of about a million files, and while a Linux package replaces the program, the supervisor
+a library of more than 500,000 files, and while a Linux package replaces the program, the supervisor
 starts no runner at all. The supervisor logs that wait once per holder, and past that limit it starts a
 new runner, which the old one finds at its next renewal and exits for. A runner exits when the server that launched it
 has ended, as

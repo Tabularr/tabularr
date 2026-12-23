@@ -302,7 +302,7 @@ final class ServarrSyncServiceTest extends TestCase
     }
 
     /**
-     * `rating_community` was NULL for every Radarr movie. 35,000 rows, and a column the
+     * `rating_community` was NULL for every Radarr movie, a column the
      * media table and the detail panel both surface as "Community". Sonarr answers one
      * flat `ratings.value`; Radarr has no such key, so the mapper hardcoded null for it.
      * Radarr's community score is `ratings.trakt` (present on 94.2% of a production catalog,
@@ -1891,7 +1891,7 @@ final class ServarrSyncServiceTest extends TestCase
      * an artist's whole set of on-disk albums to run the trackfile->title join, but it must not
      * *write* the ones the caller never asked about. It used to, which is why adding a music
      * library made every plain scan re-sync entire discographies (and drove the field_population
-     * counter past 2.1M against a 700k-file library).
+     * counter past 2.1M against a large library).
      */
     // The trackfile → title join, mutant by mutant
     //
@@ -2971,7 +2971,7 @@ final class ServarrSyncServiceTest extends TestCase
     //
     // An album whose candidate artist Lidarr lists, and whose folder none of that artist's
     // track files reach, is an answer. Without a probe row the owed read pass selects it
-    // again on every scan, which on the production library was 2,591 albums and 478 artist
+    // again on every scan, which on a large library was 2,591 albums and 478 artist
     // calls per Scan & Update.
 
     public function testALidarrAlbumNoTrackFileReachesIsRecordedSoTheSweepStopsSelectingIt(): void

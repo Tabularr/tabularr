@@ -24,7 +24,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * Holds each request a person waits on to the statements it runs now, so a change that makes a
  * page read more, or count again what a kept count answers, fails here before it ships rather than
- * in the live server's slow request lines. A statement count does not move with the machine's load,
+ * in a live server's slow request lines. A statement count does not move with the machine's load,
  * which is why the gate can hold it where it cannot hold a time.
  *
  * Two kernels on one data root stand for the two FrankenPHP workers of production. The first

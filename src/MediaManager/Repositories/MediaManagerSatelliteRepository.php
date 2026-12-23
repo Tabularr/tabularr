@@ -706,7 +706,7 @@ class MediaManagerSatelliteRepository
      * {@see \App\Connections\Servarr\Resolution\LidarrArtistResolver} uses it to tell a Lidarr artist
      * whose `path` corresponds to something on disk from one whose does not, which orders its
      * track-file probe. It is streamed rather than fetched whole, because the album titles
-     * are library-sized, 4,600 on the production server, while their distinct parents are
+     * are library-sized, 4,600 on a production server, while their distinct parents are
      * about 740, and only the parents are kept.
      *
      * The music title kind, `album`, is the music discriminator and the only music kind in
@@ -943,7 +943,7 @@ class MediaManagerSatelliteRepository
      * entries that had files, every title in the library reported 0 missing and 100%
      * complete.
      *
-     * Creating these rows leaves unreachable series entries behind, 54,000 of them measured,
+     * Creating these rows leaves unreachable series entries behind, tens of thousands of them measured,
      * unless the purge can reach them. `purgeFileIds()` widens its candidate set to the
      * file-less entries and volumes of the titles in scope; see docs/MEDIA_IDENTITY.md, "The
      * candidate set is the scope". They are reaped with everything else.

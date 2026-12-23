@@ -1026,7 +1026,7 @@ final class MediaServerOwedReadsTest extends TestCase
     /**
      * The check of the changed files against the folders a server holds keys each folder once, so
      * its time does not grow with the number of folders. It compared each file with each folder and
-     * keyed both every time, which made a lab guest's check of 570,523 changed files against one
+     * keyed both every time, which made a lab guest's check of hundreds of thousands of changed files against one
      * server's folders take 237 s. The two runs are compared with each other rather than with a
      * clock, so a busy machine slows both alike.
      */
@@ -2699,7 +2699,7 @@ final class MediaServerOwedReadsTest extends TestCase
     }
 
     /**
-     * As on production's sixth purge, a restart cut off the first scan after its walk of Shows, before
+     * As on a large library's sixth purge, a restart cut off the first scan after its walk of Shows, before
      * any media server phase, so Shows holds files, its path has started its first scan with no
      * stamp, and no server has a record of it. A trigger scan of one folder then reads only its
      * own titles on each server: it owes no file of the rest of Shows, adds no path to any

@@ -237,7 +237,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
  * "Which of these has finished?" is the easy half; the one someone actually opens
  * this panel to ask is "which one is it on?". And on this task the answer matters
  * most exactly when it is hardest to guess, because the biggest library (138,716
- * files on the production server) is the one long enough to make a reader wonder
+ * files on a production server) is the one long enough to make a reader wonder
  * whether anything is happening. So a row is activated before the work starts, and
  * the spinner is handed straight on as each library finishes.
  */

@@ -725,10 +725,10 @@ class FilterConditionBuilder
         $fieldMeta = FilterValueConditions::resolveFilterFieldMeta($source, $field);
 
         // A title-grain equality is the one plain-column shape that is reliably narrow,
-        // matching a handful of the 69K titles, so it compiles as a semi-join on
+        // matching a handful of the titles, so it compiles as a semi-join on
         // mf.media_item_id rather than as a predicate on the LEFT-JOINed `mt` alias.
         // buildMediaItemSemiJoin() says why that is the only term the planner can seek on.
-        // Measured per count query on the production copy, `title.title_path eq` went from
+        // Measured per count query on a copy of a large library, `title.title_path eq` went from
         // 364 ms to 0.1 ms and `title.artist eq` from 754 ms to 31 ms, both of which are
         // top-search suggestion links. The worst case, `title.status eq 'ended'`, matches
         // 68K of 138K files and yields an id list too big to help, and it is a 2.6% wash
@@ -738,7 +738,7 @@ class FilterConditionBuilder
         // the rewrite, because they keep matching files whose LEFT JOIN produced no title row.
         //
         // A page of known files reads the joined title row instead, because the semi-join lists
-        // every item of the matching titles. On the production copy `title.original_language eq`
+        // every item of the matching titles. On a copy of a large library `title.original_language eq`
         // in the 101 languages of a style's Only When took 279 to 588 ms per 200-row page as
         // semi-joins and 2 to 4 ms as joined rows.
         if ($source === 'title' && $field === 'release_date' && $operator === 'eq' && !$onePage) {
@@ -850,7 +850,7 @@ class FilterConditionBuilder
     /**
      * A Library Folder rule through ranges of the folders' paths, which an index seeks, rather
      * than through the folder each file's path names, which reads every file of the library on every
-     * request: on a library of about a million files the count took about 13 to 17 seconds, and an
+     * request: on a library of more than 500,000 files the count took about 13 to 17 seconds, and an
      * empty Media Table with the rule about a minute, against 1 to 240 ms. Each form answers what
      * {@see LibraryOfPathSql::libraryFolderIdOf()} answers. Null for an operator it has no form for,
      * which leaves the plain comparison.
@@ -886,7 +886,7 @@ class FilterConditionBuilder
      *
      * A style on a General-grain JSON column cannot be answered from the rendered cell: the
      * projection caps it at {@see MediaColumnReferenceCatalog::JSON_BLOB_DISPLAY_CAP}
-     * characters, and on the production library 518 of the 607 `"IsTruncated"` keys sit past
+     * characters, and on a large library 518 of the 607 `"IsTruncated"` keys sit past
      * that cap. The match set is computed in SQL against the full column instead, and this
      * is the seam that keeps it compiling through the private builder the filter uses, so a
      * filter and a style spelling the same rule cannot drift into answering it

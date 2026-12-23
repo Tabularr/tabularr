@@ -88,8 +88,8 @@ final class FolderGroupQueryBuilder
      * confirms that SQLite does not extend its optimization for a GROUP BY output that
      * already satisfies a separate ORDER BY on the same value through a generated column,
      * though it does for the same query against a raw-expression index. It adds a temp
-     * B-tree sort over every distinct directory, which is about 56K groups on the reference
-     * library and takes the query from about 120 ms to about 570 ms. No reformulation of the
+     * B-tree sort over every distinct directory, which is tens of thousands of groups on
+     * a large library and takes the query from about 120 ms to about 570 ms. No reformulation of the
      * query text avoids it: a subquery wrap, a positional ORDER BY and an explicit COLLATE
      * each still add the temp B-tree, and sorting the group rows in PHP is far slower than
      * SQLite's own sort. This one query therefore keeps the raw expression form and a
@@ -214,9 +214,9 @@ final class FolderGroupQueryBuilder
      * | scope                      | files   | without the band | with it        |
      * |----------------------------|---------|------------------|----------------|
      * | `Series/COMEDY-SD/`        | 1,434   | 0.93 / 0.75 ms   | 0.22 / 0.20 ms |
-     * | `Music/Various Artists/`   | 40,000  | 46 / 169 ms      | 0.23 / 7.4 ms  |
-     * | `Videos/`                  | 36,000  | 147 / 160 ms     | 0.02 / 10.7 ms |
-     * | `Series/`                  | 333,000 | 55 / 179 ms      | 0.06 / 122 ms  |
+     * | `Music/Various Artists/`   | many    | 46 / 169 ms      | 0.23 / 7.4 ms  |
+     * | `Videos/`                  | many    | 147 / 160 ms     | 0.02 / 10.7 ms |
+     * | `Series/`                  | most    | 55 / 179 ms      | 0.06 / 122 ms  |
      *
      * The band never decides which rows the query returns. The `file_path` range stays and
      * is exact; the band is a wider superset of it that the index can seek, so every
@@ -355,7 +355,7 @@ final class FolderGroupQueryBuilder
      * index over a 2+-library scope scans every leaf of a library-sized expression
      * index to count a much smaller set (measured 140 ms warm / multi-second
      * cold). Forcing `idx_media_files_group_dir_by_library` instead seeks one
-     * contiguous range per selected library (42 ms warm for a 75K-file two-library
+     * contiguous range per selected library (42 ms warm for a two-library
      * scope. `$forCount` therefore widens the library-scoped branch from one library to
      * any non-empty `activeLibraryIds`, and still only when there are no joins. Two or more
      * libraries with joins stay planner-free, matching the structure query.
@@ -376,14 +376,14 @@ final class FolderGroupQueryBuilder
      *
      * The count query drains every group, so it leaves the planner alone through a join,
      * unless `$hasDirectoryBand` says the query carries a seekable range on the grouping
-     * expression. A band plus a join left planner-free measured 318 to 414 ms on the live
-     * copy against 0.03 ms with the hint, because the planner prefers the join's own index
+     * expression. A band plus a join left planner-free measured 318 to 414 ms on a copy of a large
+     * library against 0.03 ms with the hint, because the planner prefers the join's own index
      * and re-derives the grouping order in a temp B-tree.
      *
      * A materialized filter set, a media-item semi-join or an Also Show mode membership is
      * a seekable term, and the planner keeps those, because a narrow set seeks its rows and
      * groups them in a few milliseconds where a walk reads the index until it finds them.
-     * In Whole folder, files over 4 GB showed 6,325 files in 9 ms planner-free and needed
+     * In Whole folder, files over 4 GB showed its files in 9 ms planner-free and needed
      * 106 ms walked for the first page. `$walks` says the structure query groups more
      * files than {@see SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS}, and such a set is
      * dense enough that the walk wins there too. Measured for files under five minutes,
@@ -502,16 +502,16 @@ final class FolderGroupQueryBuilder
      * Returns a single aggregate row: total file count and total distinct
      * directory count, respecting the same filters as the data/count queries.
      * Used by fetchFolderInterleavedRows() to compute total_rows without
-     * materialising all 55K+ group rows in PHP.
+     * materialising all the group rows in PHP.
      *
      * Shares buildGroupStructureQuery()'s documented exception to "always use the
      * `directory` column" (see its docblock): the inner GROUP BY uses the raw
      * directory expression so it can stream a grouping index, and the outer aggregate adds up
      * each group's folders, which differ only in capital letters, instead of one
      * COUNT(DISTINCT) over them all.
-     * The previous COUNT(1) + COUNT(DISTINCT mf.directory) form built a 366K-entry
+     * The previous COUNT(1) + COUNT(DISTINCT mf.directory) form built an entry-per-file
      * temp B-tree per call and scanned a page-scattered directory index. Benchmarked on a
-     * 366K-file / 53.8K-dir production
+     * large
      * copy, where both forms return identical results, it went from 236 ms to 60 ms warm,
      * and cold, with the OS file cache purged, from 2570 ms to 553 ms as it stands and from
      * 460 ms to 60 ms after a VACUUM.
@@ -519,8 +519,8 @@ final class FolderGroupQueryBuilder
      * The index choice is not the structure query's. The count drains the whole scope, so a
      * filter over two or more libraries forces `idx_media_files_group_dir_by_library`, which
      * seeks each library's range, rather than the global `_sorted` index the structure query
-     * wants for streamed group order. Measured on the reference library for two libraries, which
-     * hold 75K files across 4K directories, a forced `_sorted` took 140 ms warm against 42 ms
+     * wants for streamed group order. Measured on a large library for two libraries, which
+     * hold tens of thousands of files across a few thousand directories, a forced `_sorted` took 140 ms warm against 42 ms
      * for by_library. See `$forCount` on {@see folderGroupIndexFor()}.
      *
      * A path scope adds the directory band {@see buildGroupDirectoryBand()} builds, which
@@ -537,7 +537,7 @@ final class FolderGroupQueryBuilder
      * still says how broad the filter is after a write made that total stale. Past
      * {@see SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS} the count walks the grouping index
      * as the structure query does, because a filter that seeks that many files groups them all
-     * in a temp B-tree first: a series rule, 336,000 files of the live copy, counted in 1,345 ms
+     * in a temp B-tree first: a series rule on a copy of a large library counted in 1,345 ms
      * that way and in 405 ms walked.
      *
      * @param string[] $visibleColumnKeys
@@ -568,7 +568,7 @@ final class FolderGroupQueryBuilder
      * With `$changedOnly` the rows are those of the files whose ids {@see KeptFolderViews} put in
      * the TEMP table it names, and the planner seeks each one by its id, so the query reads only
      * the files that changed. Each rule then tests the row of each file, as a folder slice's rules
-     * do, rather than listing every item it matches: a title's kind listed 734,000 items of a
+     * do, rather than listing every item it matches: a title's kind listed every item of a
      * series in about 220 ms for each page during a scan.
      *
      * @param string[] $visibleColumnKeys
@@ -663,7 +663,7 @@ final class FolderGroupQueryBuilder
      * about 10 ms for a rule that matches more than the limit, on a copy of 138,000 files. A
      * media item holds about one file, so its items say how broad the filter is.
      * The count then walks the grouping index rather than seeking every file it matches, and
-     * Series, which matches 67,000 files there, counted in about 70 ms rather than 150 ms. A filter
+     * Series, counted there in about 70 ms rather than 150 ms. A filter
      * that names titles, leaves files out, or matches few enough keys for a filter set has no
      * such count, and neither has a view that a scope, a search, or a folder narrows.
      *
@@ -731,7 +731,7 @@ final class FolderGroupQueryBuilder
      *
      * Walking the grouping index tests the rule on every file of the library, and seeking the
      * extension reads only the files the rule keeps and groups them in a temporary B-tree. On the
-     * copy of 215,000 files, File Extension is srt, 180 files, counted its folders in about 120 ms
+     * copy of a large library, File Extension is srt, with 180 files, counted its folders in about 120 ms
      * walked and 2 ms sought, and the walk took about 0.4 to 1.2 s on a live server. A rule that
      * keeps most of the library, as mkv or nfo there, keeps the walk, because it finds every page's
      * folders early in the grouping order.

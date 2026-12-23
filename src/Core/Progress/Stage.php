@@ -38,7 +38,7 @@ final readonly class Stage
      *        with, which is what makes a historical job readable.
      * @param string $figure The count of a stage with no total of its own, or ''. A finished
      *        stage keeps what it did there, as in `71 titles, 3,707 files`, and a media server
-     *        that walks one library shows that walk's count, as in `149,000 of 296,000 tracks`.
+     *        that walks one library shows that walk's count, as in `30,500 of 59,200 tracks`.
      *        It is drawn in the counter cell, where a counted stage shows `done / total`.
      */
     public function __construct(

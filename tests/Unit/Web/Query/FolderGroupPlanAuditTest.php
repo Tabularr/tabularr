@@ -31,7 +31,7 @@ use Tests\Support\Logging\SpyLogger;
  *    cache-guarded by FolderGroupCountCacheRepository.
  *  - The structure query only looks like a full read: the paginator stops the cursor
  *    from PHP via `fetchUntil()` (0.18ms for a first page). But its deep-page variant
- *    really does drain all ~77K groups (~193ms), so it stays unmarked and keeps raising
+ *    really does drain all the groups (~193ms), so it stays unmarked and keeps raising
  *    the advisory. A marker here would hide a real regression, which is exactly what
  *    {@see \App\MediaServer\Repositories\MediaServerTargetRepository::hasLiveFilesAddedSince()}
  *    records the cost of.

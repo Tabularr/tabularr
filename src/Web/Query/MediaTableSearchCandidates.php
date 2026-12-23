@@ -17,7 +17,7 @@ use App\MetadataProvider\Support\ShownTitleIdentity;
  * finds rather than every file of the library.
  *
  * {@see MediaTableSearchCondition} tests each file's name and title with LIKE, and LIKE with a
- * word in the middle reads every row: a search for `batman` read all 1,072,115 files of a large
+ * word in the middle reads every row: a search for `batman` read every file of a large
  * library, 0.7 s to its first rows warm and 7.2 s on a first load. This condition stands beside
  * that one, `mf.id IN (...)`, and holds at least every file it finds: the files whose name the
  * trigram index of the file names finds for each spelling of a word, and the files of the titles

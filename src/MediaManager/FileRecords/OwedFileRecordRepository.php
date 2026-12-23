@@ -32,7 +32,7 @@ final readonly class OwedFileRecordRepository
      * statistics SQLite keeps for it are often those of a table of one row, and on them SQLite would read
      * the rows of the reason in the order of their IDs, to save sorting the one row it expects. A run
      * reads one path for each file it renames, so without the index each read goes through every record
-     * the run wrote before it: 5.2 ms a file, and 279 seconds of a move of 51,791 files on a lab copy.
+     * the run wrote before it: 5.2 ms a file, and 279 seconds of a move of tens of thousands of files on a lab copy.
      */
     private const string PATH_INDEX = 'idx_scan_owed_work_items_path';
 

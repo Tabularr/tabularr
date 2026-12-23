@@ -473,7 +473,7 @@ A statement error is never swallowed.
   column with a value, a placeholder, a number, or a text, or with a list of them, such as
   `IN (SELECT value FROM json_each(:ids))`, because a join's `ON d.id = m.dir_id` compares it
   with every row of another table, and `IN (SELECT id FROM temp.changed)` with as many rows as
-  that table holds. A kept Folder view's catch-up read 316,000 rows through both and ran a web
+  that table holds. A kept Folder view's catch-up read every changed row through both and ran a web
   worker out of its 256 MB. Otherwise stream it with `fetchUntil()` and keep only what you need,
   or do the work in SQLite over a TEMP table, so the rows never reach PHP. A read that is
   bounded by something the SQL cannot show, such as a PHP-side count guard or a projection so
@@ -600,7 +600,7 @@ of `CalculatedFieldCatalog`, a filter, a sort, or anything they share, such as `
 [TABLE_BENCHMARK.md](TABLE_BENCHMARK.md#when-a-change-is-timed) says how.
 
 A speedup carries a check that runs in the gate and fails when the speedup is undone, because a
-slowdown found in the live server's slow request lines has already made a person wait. A timing
+slowdown found in a live server's slow request lines has already made a person wait. A timing
 cannot be that check, since it moves with the machine's load, so the check is one of four things
 that do not:
 
@@ -1846,7 +1846,10 @@ and want one thing: what the code does, or the constraint that the code does not
 - Present tense, about the code as it is. History belongs in `CHANGELOG.md` and git, apart
   from a date that pins a measurement.
 - A measurement is one line of quantity, unit, and condition, as in "0.76 s per 200-row chunk
-  on a 136k-row library".
+  on a 136k-row library". It never gives the size of the maintainer's own library or server, or a
+  count of what they hold, exact or rounded, and never names them, as "the live server" or "the
+  reference library" does. It says "a large library", or "a library of more than" a round number
+  where the measured time needs one to be true.
 - One reason per constraint. A reason that needs a paragraph goes in a topic doc under
   `docs/`, and the comment names its heading.
 - No narration of how the writer worked, and none of "silently", "quietly", "genuinely",
@@ -1894,6 +1897,9 @@ manual, the guides, and the websites, and it comes before every other rule in th
   such as a count or a yes or no, is short, as `A:Tracks` and `S & E` are, because its tooltip holds
   the column's full name. `ShippedTemplatesSayWhatTheyShowTest` holds the shipped column templates
   to it.
+
+A text never refers to the maintainer's own library or server, or gives a size or a count that comes
+from them, exact or rounded. It says "a large library" instead, and an example shows made-up counts.
 
 Say only what the person needs where the text stands. This chooses which facts a text holds,
 and it never cuts words from the sentences that hold them.
@@ -2698,7 +2704,7 @@ caches survive across requests, so a config write in worker A is invisible to B/
 - Never bump from a per-row write funnel, and invalidate where the data changes wholesale. A
   bump is an upsert on the shared library DB, so one per scanned file is a write storm that
   contends for the writer lock the scan needs, and `field_population` reached 2.1M on a
-  700k-file library that way. A coalescing `bumpDeferred()` does not help, because
+  large library that way. A coalescing `bumpDeferred()` does not help, because
   `beginRequest()` flushes unconditionally and every worker-loop iteration calls it, so during
   background work it collapses back to about one write per iteration. Bump at a coarse
   boundary instead, such as a completed unscoped library scan that changed something or a

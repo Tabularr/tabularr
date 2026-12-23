@@ -1145,7 +1145,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         /** @var array<int, int> $artistKeyByAlbumKey parent albumRatingKey to grandparent artistRatingKey */
         $artistKeyByAlbumKey = [];
         // Batched, because track leaves write no people. This is the largest write pass in
-        // the app, 296k tracks on the production server.
+        // the app on a large music library.
         $this->eachItem($run, $ctx, 10, function (array $leaf) use ($run, $ctx, &$titleIdByAlbumKey, &$artistKeyByAlbumKey): void {
             $this->processTrackLeaf($run, $ctx, $leaf, $titleIdByAlbumKey, $artistKeyByAlbumKey);
         }, batchPageWrites: true);
@@ -1263,7 +1263,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
      * {@see PlexApiClient::getSectionTracksOfAlbums()}, so a part of the feed that names 430
      * albums across hundreds of artist folders costs a few requests, where the read by artist
      * folder stops at {@see SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS} folders and
-     * walks the whole section, 296,000 tracks on a large library. Only tracks inside the pass's
+     * walks the whole section. Only tracks inside the pass's
      * scope are written, as the read by artist folder writes them.
      *
      * The read is not used, and the caller reads by artist folder or walks as before, when an
@@ -1410,7 +1410,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
      * whether it did, which is when the section walk is not needed.
      *
      * One changed album otherwise walks the whole section, the artists, the albums and every
-     * track, about 1,900 tracks in ten pages on the lab's 23 artists and 296,000 on a large
+     * track, about 1,900 tracks in ten pages on the lab's 23 artists and every track on a large
      * library. A changed album's artist folder is a few requests: the tracks Plex holds under
      * the folder, through {@see PlexApiClient::getSectionTracksUnderFolder()}, then their
      * albums and artists in one metadata batch each. Only tracks inside the pass's scope are

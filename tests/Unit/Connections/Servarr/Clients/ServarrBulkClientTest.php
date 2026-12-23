@@ -108,7 +108,7 @@ final class ServarrBulkClientTest extends TestCase
                 ],
                 'images'     => [['coverType' => 'poster']],
                 // Sonarr's variant shape differs from Radarr's, and it repeats a title once
-                // per scene-mapping row. Six identical entries is a real answer from the
+                // per scene-mapping row. Six identical entries is a real answer from a
                 // production server. The projection keeps titles only; deduplication is the
                 // reader's job ({@see \App\Connections\Servarr\Models\ServarrTitleNames}).
                 'alternateTitles' => [

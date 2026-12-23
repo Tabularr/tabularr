@@ -16,7 +16,7 @@ use App\Tasks\System\RebuildTitleMetadataSystemTask;
  * Single launch authority for the canonical-metadata re-merge task.
  *
  * The merge cannot run inline. Calling `MetadataMergeService::mergeAll()` from
- * `POST /settings/metadata/save` takes about 7 seconds against the reference library of
+ * `POST /settings/metadata/save` takes about 7 seconds against a large library of
  * 14,000 titles and 136,000 entries even when the merge writes nothing, and longer when a
  * changed precedence rewrites canonical rows. PHP's `files` session handler holds an
  * exclusive lock on the session file for the whole request, so those 7 seconds freeze

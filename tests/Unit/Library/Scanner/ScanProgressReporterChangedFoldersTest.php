@@ -19,7 +19,7 @@ use Tests\Support\Scanner\ScanPhases;
 
 /**
  * The task monitor's Changed Folders row, which a full scan shows while it walks again the folders
- * that changed while it ran. Production's first scan of 1.3 million files spent a long stretch on
+ * that changed while it ran. A large library's first scan spent a long stretch on
  * that walk while the monitor showed one note on a MediaInfo row whose count was full, and the
  * lanes of every media manager and media server said they waited for media info.
  */

@@ -12,7 +12,7 @@ namespace App\Core\Logging;
  * terminal, and its stdout is a file descriptor pointed at a log, so the CLI SAPI does not
  * mean somebody is watching.
  *
- * On the live server on 2026-08-23, `runtime/worker-bootstrap.log` held 321 MB of
+ * On a live server on 2026-08-23, `runtime/worker-bootstrap.log` held 321 MB of
  * successfully-completed jobs. {@see \App\Tasks\Execution\WorkerBootstrapLog} documents that
  * file as the record of a worker that died before it could log. Every worker's console
  * stream landed there, including task banners, `[ScanMemory]` phase lines and per-file

@@ -872,7 +872,7 @@ final class MediaColumnReferenceCatalogTest extends TestCase
 
     /**
      * A single General row can carry a 322 KB `extra` or an 829 KB `misc` (music tag dumps.
-     * measured on the production library), so the projection caps the cell. Filters still
+     * measured on a large library), so the projection caps the cell. Filters still
      * match the full column; only the rendered preview is trimmed.
      */
     public function testGeneralJsonColumnsProjectACappedPreview(): void

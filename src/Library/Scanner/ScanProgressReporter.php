@@ -43,7 +43,7 @@ use Override;
  * {@see step()}. The bar of a scan that walks the files is spent by time once the walk's first
  * slice returns, {@see sizeWalk()}: {@see ScanTimeline} sums the steps' predicted and earned
  * seconds over the plan, with the steps that run at the same time as the lanes of one
- * {@see ScanLaneGroup}, and the bar is the time earned over the time predicted. On production's
+ * {@see ScanLaneGroup}, and the bar is the time earned over the time predicted. On a large library's
  * first scans, one walk whole and one in 12 slices with the media servers' count, it stays within
  * 3 and 5 points of the elapsed time, and on its Scan & Update within 2. Every other scan shape
  * spends {@see ScanPlan}'s weights.

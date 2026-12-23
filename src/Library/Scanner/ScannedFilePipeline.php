@@ -550,7 +550,7 @@ class ScannedFilePipeline
             // companion finds its episode and never creates one, and the walk sorts
             // `Show - S01E01.en.srt` before `Show - S01E01.mkv`. In that order the subtitle
             // created the title's item and the companion pass emptied it, 58 times on
-            // production's first scan. A slice never splits a folder's own files, so a first
+            // a large library's first scan. A slice never splits a folder's own files, so a first
             // scan places every companion at its first resolve.
             foreach ([true, false] as $mediaPass) {
                 foreach ($scannedFiles as $filePath) {

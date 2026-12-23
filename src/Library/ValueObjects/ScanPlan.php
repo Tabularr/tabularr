@@ -515,7 +515,7 @@ final readonly class ScanPlan
             // bar by the time each step is predicted to take, from the walk's own files and
             // titles. See ScanProgressReporter::sizeWalk() and the scan steps it sizes.
             //
-            // Each weight is the time the phase added to production's first scan of 138,000
+            // Each weight is the time the phase added to a large library's first scan of 138,000
             // files: reconcile about 1 h 4 min, media info about 1 h 33 min and wave 2 about 20 min.
             return [
                 ScanPhase::reconcile()->value => 36,
@@ -534,7 +534,7 @@ final readonly class ScanPlan
     /**
      * Whether the gates make a scan whose bar is spent by time: a walk, as a plain scan,
      * Scan & Update, and a deep scan make, that does not re-read every file's media info. A
-     * plain scan's costs are the ones production's first scans measured, and a forced pass's
+     * plain scan's costs are the ones a large library's first scans measured, and a forced pass's
      * are its type's cost per title or file in scope.
      */
     private static function spendsByTimeFor(ScanGates $gates): bool

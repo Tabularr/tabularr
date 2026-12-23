@@ -45,7 +45,7 @@ final class MediaManagerFileRecordTest extends TestCase
 
     /**
      * A real sparse row (id 366225). Every nullable column actually null, which is the
-     * common case: 359,000 of 630,000 live rows have no release_group at all.
+     * common case: more than half of the live rows have no release_group at all.
      *
      * @return array<string, mixed>
      */
@@ -107,7 +107,7 @@ final class MediaManagerFileRecordTest extends TestCase
 
     public function testEditionIsNullWhenTheColumnIsNull(): void
     {
-        // All but about 700 of 630,000 live rows are in this state.
+        // Almost all of the live rows are in this state.
         $this->assertNull(self::assertSucceeded(MediaManagerFileRecord::fromRow($this->liveRowSparse()))->edition);
     }
 
@@ -269,7 +269,7 @@ final class MediaManagerFileRecordTest extends TestCase
 
     /**
      * The one measured place the round-trip is NOT byte-identical: RowCast::nullableString()
-     * trims, and 14,000 of 630,000 live rows carry a release_group with a trailing space
+     * trims, and about 2% of the live rows carry a release_group with a trailing space
      * (Sonarr/Radarr emit e.g. "NEXT "). The dump now shows the trimmed name. This is
      * recorded as intended normalization rather than left to be discovered.
      */

@@ -789,7 +789,7 @@ final class LoggerTest extends TestCase
     }
 
     /**
-     * A debug line no channel writes still marks that its run works, because on the live server
+     * A debug line no channel writes still marks that its run works, because on a live server
      * on 2026-11-28 a run that logged only such lines read as hung on its card.
      */
     public function testALineNoChannelWritesStillMarksTheRunActive(): void

@@ -128,7 +128,7 @@ final class CacheNamespace
      *    stale marker misinforms nobody past opening the field.
      *  - The invalidation was expensive. Bumping it from the write funnels cost a
      *    `cache_versions` upsert and a read-back per committed row. The counter passed 2.1M
-     *    on a 700k-file library, contended for the writer lock a scan needs, and invalidated
+     *    on a large library, contended for the writer lock a scan needs, and invalidated
      *    the cache often enough during background work to pay the multi-second cold
      *    recompute repeatedly.
      *

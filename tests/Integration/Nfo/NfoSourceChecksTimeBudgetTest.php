@@ -23,7 +23,7 @@ final class NfoSourceChecksTimeBudgetTest extends TestCase
 {
     use BootsTheAppOnItsOwnRoot;
 
-    /** About the 383,871 NFO files of the large library SPEED-HUNT measured. */
+    /** As many NFO files as a large library holds. */
     private const int NFO_FILES = 400_000;
 
     /** The most milliseconds the checks may take together, for the three a media panel makes. */

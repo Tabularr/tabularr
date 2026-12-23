@@ -169,6 +169,7 @@
     flex: 0 1 auto;
     min-width: 0;
     max-width: 50%;
+    font-size: var(--text-sm);
 }
 
 /* The line that says how a section's change went, before the section's buttons. */
@@ -263,6 +264,10 @@
     gap: var(--space-4);
     min-width: 0;
     max-width: var(--settings-path-width, 400px);
+
+    /* A value that is bare text, such as a link on About or a value on Developer, is as large as
+       the controls it stands among rather than as the page. */
+    font-size: var(--text-sm);
 }
 
 /* A stacked value area, such as a textarea over its token reference. */

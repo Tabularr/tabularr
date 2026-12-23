@@ -88,7 +88,7 @@ class MediaServerSweepRepository implements ConnectionTypeChangePurge
      * {@see sweepStale()} would delete. A failed read answers true, the safe direction.
      *
      * It proves a sweepless walk left nothing behind. Every row of the connection is read
-     * when none is stale, 3.5 s for a music library of 296,000 rows on the reference library.
+     * when none is stale, 3.5 s for a large music library.
      */
     public function hasStaleRows(int $connectionId, string $runNow, string $libraryId): bool
     {

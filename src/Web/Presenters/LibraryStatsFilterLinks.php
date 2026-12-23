@@ -18,7 +18,7 @@ use App\MediaTable\Fields\MediaTableMetadata;
  * than in either partial.
  *
  * Only a dimension with an exact filter representation is mapped. Each mapping is checked
- * against the reference library by comparing the filter's row count with its SQL count.
+ * against a large library by comparing the filter's row count with its SQL count.
  *
  * Service-kind rows carry their raw abbreviation or a flag marker behind the label. The
  * abbreviation compiles to an exact token match and the markers target the boolean columns.

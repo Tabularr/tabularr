@@ -477,7 +477,7 @@ final class MediaInfoRepositoryTest extends TestCase
      * records a mediainfo version and nothing else. Was indistinguishable from one that
      * had been read. It was never re-queued, and since the row's source_size/source_mtime
      * match the file on disk the refresh check skipped it too: a permanent, silent hole.
-     * On the reference library a mediainfo bug left 365 such rows (319 of them MP3s, whose
+     * On a large library a mediainfo bug left 365 such rows (319 of them MP3s, whose
      * huge ID3v2 tags blew the parse deadline), and fixing the underlying bug could not
      * recover them because nothing ever asked for those files again.
      */
@@ -496,7 +496,7 @@ final class MediaInfoRepositoryTest extends TestCase
 
     /**
      * Artwork legitimately has no duration and no A/V streams. It must not be dragged
-     * back into the populate queue on every single scan. 20,000 JPEGs on the reference
+     * back into the populate queue on every single scan. 20,000 JPEGs on a large
      * library would be, if `image_count` were left out of the emptiness test.
      */
     public function testArtworkWithNoDurationIsNotTreatedAsAFailedProbe(): void

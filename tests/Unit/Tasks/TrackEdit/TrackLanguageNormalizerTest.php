@@ -75,7 +75,7 @@ final class TrackLanguageNormalizerTest extends TestCase
     }
 
     /**
-     * Every original language name `media_title_details` held on the live copy of
+     * Every original language name `media_title_details` held on a copy of a large library of
      * 2026-10-02 maps to a code.
      */
     public function testEveryOriginalLanguageNameOfTheLiveCopyNormalizes(): void

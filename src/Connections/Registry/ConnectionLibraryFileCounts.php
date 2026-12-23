@@ -11,7 +11,7 @@ use App\Core\Models\Result;
  * the server names them, for the guided setup's first scan estimate.
  *
  * A library costs one or two count requests and lists no item. A media manager has no such
- * count: its one answer is the whole catalog, 165.9 MB for production's 37,000 Radarr movies.
+ * count: its one answer is the whole catalog, 165.9 MB for a large library's Radarr movies.
  */
 interface ConnectionLibraryFileCounts extends ConnectionPort
 {

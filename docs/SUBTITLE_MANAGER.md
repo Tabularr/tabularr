@@ -2375,7 +2375,7 @@ wait for their video's tracks to be extracted for the timing comparison, two ext
 | The web worker's answer to the New Subtitles list | A median of 10 ms with no run and 11 ms with a run, 21 ms at the 95th percentile |
 | A library scan that starts while a run reads | It starts at once and never waits for the run. The run ends 2 seconds later, between two batches, and the next run starts 5 seconds after the scan |
 
-On a copy of a large library's database, 451,143 rows of New Subtitles, the page with the Alerts
+On a copy of a large library's database, with every subtitle in New Subtitles, the page with the Alerts
 menu takes 1.65 seconds, of which the menu's counts take 0.37 seconds, and a filtered page takes
 1.7 to 2.4 seconds, the most for No Alerts, which matches half the rows.
 

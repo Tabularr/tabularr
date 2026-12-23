@@ -10,7 +10,7 @@ namespace App\Tasks\TrackEdit;
  * The compiler and the builder's tips both read these rules, so a tip describes what the
  * engine does. Matching ignores case. A word matches when no letter touches it on either
  * side, so `[CC]`, `CC_DSNP` and `SDH2` match while `McCaleb` does not. The word lists are
- * measured against the reference library.
+ * measured against a large library.
  */
 final class TrackRoleDetector
 {

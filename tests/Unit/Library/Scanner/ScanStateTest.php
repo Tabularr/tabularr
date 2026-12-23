@@ -281,7 +281,7 @@ final class ScanStateTest extends TestCase
     }
 
     /**
-     * The gap fill queues the walk's own files again with no class. Production's first scan of
+     * The gap fill queues the walk's own files again with no class. A large library's first scan of
      * 2026-11-17 lost every audio flag that way, and its bar ran 9 points ahead.
      */
     public function testAFileQueuedAgainKeepsItsClass(): void

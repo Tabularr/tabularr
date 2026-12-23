@@ -174,7 +174,7 @@ final class MediaWriteTransactionTest extends TestCase
      *  THE FENCE (write side). Every commit here is one committed row; during a scan
      * that is once per file. This class used to bump the field-population cache namespace
      * at exactly that rate. A `cache_versions` upsert *plus* a read-back per file, which
-     * drove the counter past 2.1M on a 700k-file library while contending for the same
+     * drove the counter past 2.1M on a large library while contending for the same
      * writer lock the scan needed. A coalescing `bumpDeferred()` was tried and collapsed
      * back to roughly one write per worker-loop iteration, because `beginRequest()`
      * flushes unconditionally and every iteration calls it.

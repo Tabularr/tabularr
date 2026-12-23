@@ -47,7 +47,7 @@ final class SchemaDdlOperations
      * `CREATE INDEX IF NOT EXISTS` alone is not enough here. A freshly added index has no
      * entry in sqlite_stat1, and without statistics the planner keeps whatever index it
      * already picked for a given WHERE shape rather than estimating covering against
-     * non-covering I/O cost. On a 387K-row table the correlated EXISTS subqueries of
+     * non-covering I/O cost. On a large table the correlated EXISTS subqueries of
      * `buildMultiTrackRuleCondition` stayed on the old non-covering index at about 1650 ms
      * until ANALYZE ran, and then took about 250 ms. Running ANALYZE only on first creation
      * keeps every subsequent boot cheap, which is the contract the other helpers here
