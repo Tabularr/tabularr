@@ -335,9 +335,10 @@ shot("set-episode-order", {viewport: {width: 1440, height: 1100}}, async (page) 
     }
     const offer = page.locator("[data-match-target]").filter({hasText: "Slam Dunk"})
         .locator('[data-reach="server"] [data-action="set-episode-order.open-dialog"]:visible').first();
-    if (await offer.count() === 0) {
+    // A click on an order clears the panels until the card is drawn again, so the button arrives after the highlight.
+    await offer.waitFor().catch(() => {
         throw new Error("Saga Española on Slam Dunk's card offers no Set in Plex….");
-    }
+    });
     await offer.click();
     const modal = dialog(page);
     await modal.locator("tbody tr").first().waitFor({timeout: 30_000});
