@@ -345,8 +345,16 @@ class DistinctFilterValueRepository
             $likeClause = ' AND LOWER(CAST(' . $quotedField . ' AS TEXT)) LIKE \'%\' || LOWER(:q) || \'%\' ESCAPE \'\\\'';
         }
 
+        // The extensions of the library's files are few, so a read stops only at the last file. Their
+        // index holds the files that are not deleted, which are the ones the table shows.
+        $index = '';
+        if ($source === 'file' && $safeField === 'file_extension') {
+            $index = ' INDEXED BY idx_media_files_sort_file_extension';
+            $sourceScope .= ' AND deleted_at IS NULL';
+        }
+
         $sql = "SELECT DISTINCT CAST({$quotedField} AS TEXT) AS value
-                   FROM {$quotedTable}
+                   FROM {$quotedTable}{$index}
                    WHERE {$quotedField} IS NOT NULL
                      AND TRIM(CAST({$quotedField} AS TEXT)) != ''
                      {$sourceScope}

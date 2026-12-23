@@ -559,6 +559,30 @@ final class MediaDetailRepositoryTest extends TestCase
         self::assertSame(2, $file['episode_count']);
     }
 
+    /**
+     * A subtitle that names no video holds its episode for its History, and it is no episode on the
+     * disk, so the title counts the episodes and seasons its files count, by ID and by folder.
+     */
+    public function testASubtitleAloneIsNoEpisodeOfTheTitle(): void
+    {
+        $now = '2026-08-31 00:00:00';
+        $this->seedTitle(1, 'The Show', '/media/tv/The Show', ['kind' => 'series']);
+        $this->seedFile(100, 1, '/media/tv/The Show/S01E01.mkv');
+        $this->linkEpisode(10);
+        $this->insert('media_volumes', ['id' => 2, 'media_title_id' => 1, 'number' => 2, 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_entries', ['id' => 2, 'media_volume_id' => 2, 'media_title_id' => 1, 'number' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_items', ['id' => 11, 'media_title_id' => 1, 'kind' => 'companion', 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_entry_items', ['media_entry_id' => 2, 'media_item_id' => 11, 'media_title_id' => 1, 'position' => 1, 'created_at' => $now]);
+        $this->insert('media_files', ['id' => 101, 'media_item_id' => 11, 'file_path' => '/media/tv/The Show/S02E01.en.srt', 'filename' => 'S02E01.en.srt', 'file_extension' => 'srt', 'file_size' => 10, 'file_mtime' => 1, 'created_at' => $now]);
+
+        $byFile = $this->successArray($this->repository->fetchDetailByMediaFileId(100));
+        self::assertSame([1, 1], [$byFile['season_count'], $byFile['episode_count']]);
+        $byId = $this->successArray($this->repository->fetchTitleById(1));
+        self::assertSame([1, 1, 2], [$byId['season_count'], $byId['episode_count'], $byId['file_count']]);
+        $byPath = $this->nested($this->successArray($this->repository->fetchTitleByPath('/media/tv/The Show')), '0');
+        self::assertSame([1, 1, 2], [$byPath['season_count'], $byPath['episode_count'], $byPath['file_count']]);
+    }
+
     // fetchTitleByPath
 
     public function testAnEmptyTitlePathLookupIsASuccessfulEmptyList(): void

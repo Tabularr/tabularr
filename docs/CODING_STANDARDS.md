@@ -610,7 +610,9 @@ that do not:
   `Tests\Support\Database\LiveLibraryStatistics` and plans the real statement: one a builder
   makes, or every statement a repository runs, recorded with `SqliteConnection::recordingStatements()`.
   A plan test on a table of a few rows says less, because SQLite seeks almost anything in a small
-  table, and an index copied into the test passes while the schema lacks it. A table that is a queue,
+  table, and an index copied into the test passes while the schema lacks it. A plan names a table by
+  the alias the statement gives it, so a test that refuses `SCAN media_titles` also refuses the scan
+  of each alias, such as `SCAN kept`. A table that is a queue,
   such as the owed work ledger `scan_owed_work_items`, is also planned on the statistics of a table of
   one row, because a queue is often analyzed while it is nearly empty, and on them SQLite reads a
   whole reason in the order of its IDs to save sorting the one row it expects. A read that a run

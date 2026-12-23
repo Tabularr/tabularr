@@ -7,12 +7,15 @@ namespace Tests\Integration\Core\Database;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\TitleSearch;
+use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
+use App\Library\Artwork\RefreshedTitlePictures;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\Library\Identity\TitleMergeRepository;
 use App\Library\Libraries\LibraryPathCache;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Owed\RenamedFileReads;
@@ -23,6 +26,7 @@ use App\Library\TitleTags\State\TitleTagChanges;
 use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\State\TitleTagSendStatus;
 use App\Library\TitleTags\State\TitleTagSource;
+use App\Library\ValueObjects\ScanGates;
 use App\MediaManager\FileRecords\OwedFileRecordRepository;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
@@ -42,6 +46,7 @@ use App\Web\Query\SharedTitleSets;
 use App\Web\Query\TitleTagHistoryQuery;
 use App\Web\Repositories\CompareProvidersRepository;
 use App\Web\Repositories\CompareSites;
+use App\Web\Repositories\DistinctFilterValueRepository;
 use App\Web\Repositories\FileHistoryIdentities;
 use App\Web\Repositories\MediaDetailRepository;
 use App\Web\Services\TitleManagerLinks;
@@ -317,7 +322,46 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         self::assertStringContainsString('idx_media_files_sort_file_path', $this->naming($plans, 'media_files'));
         self::assertStringContainsString('idx_media_titles_title_path', $this->naming($plans, 'media_titles'));
         self::assertStringContainsString('(file_path=?)', $this->naming($plans, 'media_file_shortened_names'));
-        self::assertStringNotContainsString('SCAN media_', $this->naming($plans, 'media_files') . $this->naming($plans, 'media_titles') . $this->naming($plans, 'media_file_shortened_names'));
+        $titles = $this->naming($plans, 'media_titles');
+        self::assertDoesNotMatchRegularExpression('/SCAN (media_|kept|t\b)/', $this->naming($plans, 'media_files') . $titles . $this->naming($plans, 'media_file_shortened_names'), $titles);
+    }
+
+    /**
+     * A library scan and a refresh look up titles by what they know of them: the ids a title shares
+     * with another, the folders a run was narrowed to and the folders above them, and the titles that
+     * merged ones ended up in. Each lookup seeks an index, because each once read every title, for
+     * every title that emptied or every folder of the run.
+     */
+    public function testTheTitlesOfAnIdAFolderAndAMergeAreFoundWithoutReadingEveryTitle(): void
+    {
+        $young = $this->naming($this->plansOfWhatRuns(fn(): bool => $this->service(TitleMergeRepository::class)->findYoungTitlesSharingAnId(7, '2026-11-01 00:00:00')->isSuccess()), 'media_titles');
+        self::assertStringContainsString('SEARCH s USING COVERING INDEX idx_media_titles_tvdb_id (tvdb_id=?)', $young);
+        self::assertStringContainsString('SEARCH s USING COVERING INDEX idx_media_titles_tmdb_id (tmdb_id=?)', $young);
+        self::assertStringContainsString('SEARCH s USING COVERING INDEX idx_media_titles_musicbrainz_release_group (musicbrainz_release_group_id=?)', $young);
+        self::assertDoesNotMatchRegularExpression('/SCAN (p|s|t|media_titles)\b/', $young);
+
+        $around = $this->naming($this->plansOfWhatRuns(function (): bool {
+            $this->service(RefreshedTitlePictures::class)->askAgain(ScanGates::fromString('force-populate-servarr'), ['/tv/Some Show/Season 01']);
+
+            return true;
+        }), 'media_titles');
+        self::assertStringContainsString('idx_media_titles_title_path (title_path=?)', $around);
+        self::assertStringNotContainsString('SCAN media_titles', $around);
+
+        $merged = $this->naming($this->plansOfWhatRuns(fn(): bool => $this->service(MediaLocationMoveRepository::class)->withMergedTitlesAside('/tv/Some Show', '/tv/Some Show X', static fn(): Result => Result::successWithBool(true))->isSuccess()), 'media_titles');
+        self::assertDoesNotMatchRegularExpression('/SCAN (kept|t|media_titles)\b/', $merged);
+    }
+
+    /**
+     * The Extension filter lists the few extensions the library's files have, so its read ends only
+     * at the last file. It reads their index and not every file row, as a person waits on the list.
+     */
+    public function testTheExtensionsAFilterOffersAreReadFromTheirIndex(): void
+    {
+        foreach (['', 'mk'] as $typed) {
+            $plan = $this->naming($this->plansOfWhatRuns(fn(): bool => $this->service(DistinctFilterValueRepository::class)->fetchDistinctFilterValues('file', 'file_extension', 100, $typed)->isSuccess()), 'media_files');
+            self::assertStringContainsString('SCAN media_files USING INDEX idx_media_files_sort_file_extension', $plan);
+        }
     }
 
     /**
