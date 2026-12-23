@@ -165,6 +165,18 @@ describe("the video while its player stands in the window", () => {
         expect([videoIn(place), placeInPage(player.video)]).toEqual([player.video, player.video]);
     });
 
+    it("is still found when the window of another player says only then that it closed", () => {
+        const first = openWindow(playerInPage());
+        const place = document.createElement("section");
+        document.body.append(place);
+        const second = playerInPage(place);
+        openWindow(second);
+
+        first.view.close();
+
+        expect(videoIn(place)).toBe(second.video);
+    });
+
     it("is heard in the page and in the window", () => {
         vi.stubGlobal("documentPictureInPicture", new EventTarget());
         const heard = vi.fn((/** @type {Event} */ event) => event.target);

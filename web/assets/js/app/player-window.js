@@ -154,7 +154,10 @@ export function followPlayerWindow(root, host, video, {moved, resized}) {
         moved();
         watchSize(view);
         view.addEventListener("pagehide", () => {
-            open = null;
+            // The window of another player can have opened before this one said it closed.
+            if (open?.host === host) {
+                open = null;
+            }
             host.removeAttribute("tabindex");
             // A person who went on in the page meanwhile keeps the focus where it is.
             if (host.isConnected && (document.activeElement === null || document.activeElement === document.body)) {
