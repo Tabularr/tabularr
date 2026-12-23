@@ -1092,7 +1092,8 @@ idle release.
 - After the release it reads the runner's own memory, and the runner restarts when that is at
   least `RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES`, 24 MB, more than it read at its first
   look, once every duty had run once, and the runner has been busy at least once since it
-  started. The first look lets go of the cache too before it reads, so both figures are read
+  started. The services the duties make once they first have work count as growth, about 10 MB
+  when every one is made. The first look lets go of the cache too before it reads, so both figures are read
   after a release, because a fresh runner whose cache its first passes filled read about 15 MB
   more than right after a release. Its own memory is its anonymous memory from `/proc/self/smaps`, through
   `ProcessMemoryReader::selfMappingTotals()`, which holds PHP's heap, SQLite's pages, and the
@@ -1136,9 +1137,9 @@ burst of 300 new files under a watched folder with each scan, and Get Recent Cha
 Managers and Servers against servers that answered, grew its anonymous memory from 99.5 MB to
 105.3 MB, most of it the cache its first passes filled, and on Windows 30 minutes of tasks grew
 its private memory by nothing. The live server's runner read 105.8 and 106.4 MB of PSS an hour
-apart. The margin of 24 MB is therefore far more than the runner's own work leaves, so a restart
-comes only when something grew the runner well beyond its work, such as a leak, and gives that
-back. A production runner once read about 60 MB of anonymous memory above a fresh one, but that
+apart. The margin of 24 MB is therefore more than the runner's own work leaves, the services its duties
+make once they first have work included, about 10 MB, so a restart comes only when something grew
+the runner well beyond its work, such as a leak, and gives that back. A production runner once read about 60 MB of anonymous memory above a fresh one, but that
 was its SQLite page cache of 64 MB before the cache was held to 8 MB, which the release now
 gives back without a restart. With the margin at nothing, so that each idle release restarted
 the runner, the successor took the lease 0.22 s after the recycle line and read 130.1 to 131.3

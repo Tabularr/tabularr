@@ -270,7 +270,11 @@ reads no file either: version 2 moves the common video and audio fields that a r
   same second as the duty's own leaves the time of the last write unchanged for, so it compares the
   hash of the values too, and a writer read stored over values the duty changed meanwhile is left to
   `StatisticsWriterBackfillDuty` the same way. It
-  waits while a library scan runs or waits, as `StatisticsWriterBackfillDuty` does, and it writes no
+  waits while a library scan runs or waits, as `StatisticsWriterBackfillDuty` does, and while any
+  other task is at work it rests for `MediaInfoDerivationDuty::REST_MILLISECONDS`, 100, after each batch, so the task keeps
+  most of its speed and the pass still goes on. On a guest with 2 cores, a move of 3,000 files took 22 s
+  alone, 46 s beside a pass without the rest, and 30 s with it, and a pass of 300,000 files takes about
+  50 s, or about 11 minutes when tasks run the whole time. It writes no
   MediaInfo History snapshot, because nothing was read again. Over a large library of about 134,000
   files, every file took about 40 s on a development machine, and a transaction held the database
   4 ms at the median and 56 ms at the longest. On a Linux machine with 2 cores and 2 GB of memory,

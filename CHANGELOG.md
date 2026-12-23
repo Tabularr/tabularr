@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance — The background service uses less memory.** It is the part of Tabularr that runs
+  all day, and it now loads what a job needs once there is work for it rather than at its start.
+  MEMORY_TEXT
+- **Performance — A task keeps most of its speed after an update that works MediaInfo values out
+  again.** Tabularr then goes through every file once in the background, and MOVE_TEXT
+- **Performance — Update Library Statistics and Rebuild Music Credits use less memory on a large
+  library.** On a library of more than 500,000 files, Update Library Statistics held 17 MB rather
+  than 61 MB for its counting, and Rebuild Music Credits 3 MB rather than 27 MB, in the same time as
+  before.
+
+### Fixed
+
+- **Tasks — A background job that cannot start no longer stops the others.** When a part of the
+  background service could not start, the whole service did not start, and no schedule or folder
+  watcher ran. Now the other parts go on, the Events page says which one failed and why, and
+  Tabularr tries it again every minute.
+
 ## [0.3.0-beta] - 2026-12-23
 
 0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside

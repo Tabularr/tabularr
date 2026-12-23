@@ -63,7 +63,11 @@ final class MediaInfoDerivationDuty implements BackgroundDuty, DutyWithBacklog
     public const int BATCH = 50;
 
     /**
-     * How long the duty rests after each batch while a task is at work, in milliseconds.
+     * How long the duty rests after each batch while a task is at work, in milliseconds. On a
+     * Debian 13 guest with 2 cores, a move of 3,000 files took 22 s alone, 46 s beside a pass that
+     * never rested, 30 s with a rest of 100 ms, and 27 s with one of 400 ms. A pass of 300,000 files
+     * takes about 50 s there without a rest, about 11 minutes with 100 ms, and about 41 minutes with
+     * 400 ms, when tasks run the whole time.
      */
     public const int REST_MILLISECONDS = 100;
 

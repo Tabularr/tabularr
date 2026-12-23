@@ -127,7 +127,7 @@ final class BackgroundDutiesTest extends TestCase
         $clock->advance(5);
         foreach ($duties as $duty) {
             $made = $duty->made();
-            self::assertNotNull($made);
+            self::assertInstanceOf(BackgroundDuty::class, $made);
             self::assertSame($made->secondsUntilNextTick(), $duty->secondsUntilNextTick(), 'Each duty is asked again when it asks to be.');
         }
     }
