@@ -358,6 +358,22 @@ final class SplitPartWriterTest extends TestCase
         self::assertStringEndsWith('-map_metadata 0 -map_chapters 1 -c copy -disposition:0 default ' . $this->dir . '/out.ts', $options);
     }
 
+    /** A Matroska part FFmpeg attached the cover to already shows it as a picture, which is attached again and no track. */
+    public function testACoverOfAPartWithLinesIsAttachedAgainAndNoTrack(): void
+    {
+        $streams = [self::stream(0, 'video'), self::stream(1, 'subtitle', 'subrip'), self::stream(2, 'video', 'mjpeg', ['filename' => 'cover.jpg', 'mimetype' => 'image/jpeg'], ['attached_pic'])];
+        $writer = $this->writer($streams);
+        $source = $this->read($writer, '/media/a.mkv');
+        $lines = new \App\MediaProcessing\Splitting\SplitPartLines([1 => ['path' => '/tmp/lines.mkv', 'stream' => 0]], 0.0, 0.0, $streams, [['path' => '/tmp/lines.mkv', 'stream' => 1, 'source' => []]]);
+
+        self::assertTrue($writer->writePart($source, '/tmp/part.mkv', $this->dir . '/out.mkv', 26.0, 40.0, lines: $lines)->isSuccess());
+
+        $argv = array_last($this->commands) ?? [];
+        self::assertSame(['0:0', '2:0', '2:1'], array_values(array_map(static fn(int $at): string => $argv[$at + 1], array_keys($argv, '-map', true))));
+        self::assertContains('-disposition:2', $argv, 'the added track is the third');
+        self::assertContains($source->covers[0]['file'], $argv);
+    }
+
     /** An MP4 takes its cover from the source as well, so the files of the lines come after that. */
     public function testAnMp4PartWithACoverTakesItsLinesFromTheInputAfterTheSource(): void
     {

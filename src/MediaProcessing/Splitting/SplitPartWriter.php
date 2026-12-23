@@ -294,10 +294,12 @@ class SplitPartWriter
         $argv = array_slice($command->argv(), 1);
         $options = [];
         $inputOf = static fn(string $path, int $stream): string => sprintf('%d:%d', $firstInput + (int) array_search($path, $files, true), $stream);
-        foreach (self::indexes($lines->streams) as $output => $index) {
-            $track = $lines->tracks[$index] ?? null;
+        // An MP4's copy can leave a track out, such as one it writes chapters from, so the outputs are read from the command.
+        $outputs = FfmpegStreamMap::outputs($command, $lines->streams);
+        foreach ($outputs as $output => $index) {
+            $track = $lines->tracks[$index ?? -1] ?? null;
             $at = $track === null ? null : array_find_key($argv, static fn(string $argument, int $position): bool => $argument === '0:' . $index && ($argv[$position - 1] ?? '') === '-map');
-            if ($track === null || $at === null) {
+            if ($track === null || $at === null || $index === null) {
                 continue;
             }
             $argv[$at] = $inputOf($track['path'], $track['stream']);
@@ -306,7 +308,7 @@ class SplitPartWriter
         }
         $command = FfmpegStreamMap::withOutputOptions($command->withoutArguments()->withAll(array_values($argv)), $options);
         // A track the part lacks comes after all of its own, the covers of an MP4 among them.
-        $next = count(array_keys($argv, '-map', true));
+        $next = count($outputs);
         foreach ($lines->added as $track) {
             $command = self::beforeOutput($command, ['-map', $inputOf($track['path'], $track['stream']), ...self::asTheSource($track['source'], $next++)]);
         }
@@ -328,12 +330,22 @@ class SplitPartWriter
     }
 
     /**
+     * The index of each track of a part. A cover is none, because a Matroska part gets it attached again, and
+     * FFmpeg would write it as a video track.
+     *
      * @param list<array<string, mixed>> $streams
      * @return list<int>
      */
     private static function indexes(array $streams): array
     {
-        return array_map(static fn(array $stream, int $position): int => Cast::toIntOrNull($stream['index'] ?? null) ?? $position, $streams, array_keys($streams));
+        $indexes = [];
+        foreach ($streams as $position => $stream) {
+            if (!FfmpegStreamMap::isCover($stream)) {
+                $indexes[] = Cast::toIntOrNull($stream['index'] ?? null) ?? $position;
+            }
+        }
+
+        return $indexes;
     }
 
     /**

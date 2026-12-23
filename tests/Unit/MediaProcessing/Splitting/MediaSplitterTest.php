@@ -743,6 +743,20 @@ final class MediaSplitterTest extends TestCase
         self::assertSame([], $this->tmpFiles());
     }
 
+    /** Where the next part starts is where a part's lines end, so without it the part stays as it was cut rather than take every line to the end of the file. */
+    public function testAPartWhoseEndIsNotKnownIsKeptAsItWasCut(): void
+    {
+        $asked = $copied = $commands = [];
+        $this->partLines = $this->linesAcross([0, 1], $asked, [null, null]);
+        $logger = new SpyLogger();
+
+        $result = $this->splitter($this->segmentsAndLines($commands), writer: $this->writerWithSubtitles($copied), logger: $logger)->cut($this->source('Show - S01E01-E02.mkv'), [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([[], []], [$asked, $copied]);
+        self::assertSame(2, substr_count(implode("\n", $logger->messagesAt(\App\Core\Models\LogLevel::Warning)), 'Where the part starts or ends is not known'));
+    }
+
     /** A command that cannot write the lines beside the parts, as on a disk with room for the parts alone, is run again without them. */
     public function testASplitThatCannotWriteTheLinesIsMadeWithoutThem(): void
     {
@@ -763,12 +777,13 @@ final class MediaSplitterTest extends TestCase
      *
      * @param list<int> $crossed
      * @param list<array{float|null, float|null}> $asked
+     * @param list<float|null> $starts Where each part was found to start.
      */
-    private function linesAcross(array $crossed, array &$asked): \App\MediaProcessing\Splitting\KeyframePartLines
+    private function linesAcross(array $crossed, array &$asked, array $starts = [null, 1351.7]): \App\MediaProcessing\Splitting\KeyframePartLines
     {
         $lines = self::createStub(\App\MediaProcessing\Splitting\KeyframePartLines::class);
         $lines->method('mp4Text')->willReturn(Result::successWithArray([]));
-        $lines->method('starts')->willReturn(Result::successWithArray([null, 1351.7]));
+        $lines->method('starts')->willReturn(Result::successWithArray($starts));
         $lines->method('ofPart')->willReturnCallback(static function (string $source, array $streams, ?string $path, array $text, string $part, ?float $from, ?float $to, \App\MediaProcessing\Splitting\ExactCutFiles $files) use ($crossed, &$asked): Result {
             $asked[] = [$from, $to];
             if (!in_array($from === null ? 0 : 1, $crossed, true)) {

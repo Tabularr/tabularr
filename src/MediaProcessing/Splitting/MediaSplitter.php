@@ -282,14 +282,15 @@ final class MediaSplitter
             array_map(static fn(int $part): ?float => $listed[$part][0] ?? null, range(0, count($episodes) - 1)),
             array_map(static fn(int $part): string => self::writtenSegment($prefix, $ext, $part), range(0, count($episodes) - 1)),
         );
-        $linesOf = function (int $position, string $written) use ($file, $streams, $text, $starts, $hasLines, $lineOptions, $linesPath, $files): ?SplitPartLines {
+        $linesOf = function (int $position, string $written) use ($file, $streams, $text, $starts, $hasLines, $lineOptions, $linesPath, $files, $episodes): ?SplitPartLines {
             if (!$hasLines) {
                 return null;
             }
             $lines = match (true) {
                 $text->isFailure() => $text,
                 $starts->isFailure() => $starts,
-                $position > 0 && ($starts->getValue()[$position] ?? null) === null => Result::commandFailure('Where the part starts is not known'),
+                $position > 0 && ($starts->getValue()[$position] ?? null) === null,
+                $position < count($episodes) - 1 && ($starts->getValue()[$position + 1] ?? null) === null => Result::commandFailure('Where the part starts or ends is not known'),
                 default => $this->partLines->ofPart($file, $streams->getValue(), $lineOptions === [] ? null : $linesPath, $text->getValue(), $written, $starts->getValue()[$position] ?? null, $starts->getValue()[$position + 1] ?? null, $files),
             };
             if ($lines->isFailure()) {
