@@ -106,7 +106,10 @@ class Mp4DolbyVision
         $options = Mp4VideoTags::options($command, $streams, $movWriter);
         if ($container === 'mov' && self::hasCameraTags($tags)) {
             $format['movflags'] = self::WRITE_CAMERA_TAGS;
-            $options = [...self::NO_BRAND_TAGS, ...self::cameraTitles($command, $tags), ...$options];
+            // FFmpeg reads the timecode of a track as a tag of the file too. Written as one, it would give a
+            // later part of a split a timecode track that starts where the whole file does.
+            $hasTimecode = array_any($streams, static fn(array $stream): bool => ($stream['codec_tag_string'] ?? null) === 'tmcd');
+            $options = [...self::NO_BRAND_TAGS, ...($hasTimecode ? ['-metadata', 'timecode='] : []), ...self::cameraTitles($command, $tags), ...$options];
         }
         // The segment muxer, which cuts a file into parts, hands the muxer of each part only the
         // options named for it, as the lab guest measured.

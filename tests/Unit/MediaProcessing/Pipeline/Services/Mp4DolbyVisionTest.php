@@ -153,6 +153,16 @@ final class Mp4DolbyVisionTest extends TestCase
         );
     }
 
+    /** FFmpeg reads a timecode track as a tag of the file too, from which a later part of a split would get a track of its own. */
+    public function testTheTimecodeOfATrackIsNotWrittenAsATagOfTheFile(): void
+    {
+        $tags = ['com.apple.quicktime.make' => 'x', 'timecode' => '01:00:00:00'];
+        $h264 = self::stream(0, 'video', 'h264', 'avc1', '01:00:00:00');
+
+        self::assertContains('timecode=', self::copied([$h264, self::stream(1, 'data', null, 'tmcd', '01:00:00:00')], ['-map', '0'], tags: $tags, part: true)[0]);
+        self::assertNotContains('timecode=', self::copied([$h264], ['-map', '0'], tags: $tags)[0], 'A MOV with the tag alone keeps it.');
+    }
+
     /** @return iterable<string, array{list<array<string, mixed>>, 1?: bool}> */
     public static function whatTheMp4WriterWouldLose(): iterable
     {
