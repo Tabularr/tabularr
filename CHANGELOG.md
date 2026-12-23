@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format follows
   Docker, and on a Mac, a URL Base typed as \sonarr was saved in a form that no app answers. It is
   now read as /sonarr, and a connection saved that way before works after the update without a
   change.
+- **UI — The Rename dialog takes a backslash in a file name on Linux and a Mac.** There a backslash
+  is an ordinary character, so a file such as AC\DC.mkv can keep it. The dialog refused such a name
+  in List mode, and typed no backslash in a name you edit. On Windows, a backslash still separates
+  folders and is refused.
 
 ## [0.3.0-beta] - 2026-12-22
 
