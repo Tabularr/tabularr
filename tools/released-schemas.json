@@ -364,7 +364,7 @@
         },
         {
             "version": "0.3.0-beta",
-            "main": 375,
+            "main": 376,
             "runtime": 129,
             "config": 5,
             "steps": {
@@ -432,7 +432,8 @@
                 "Steps/V372LiveFileCountsPerLine": "a5c67e30d4fc7fbb",
                 "Steps/V373EpisodeMapTitles": "e655ba564457e27c",
                 "Steps/V374PlanEntriesAsRows": "573d22a4c2c76a85",
-                "Steps/V375SourceJudgmentTables": "31ac95c1a8f89c46"
+                "Steps/V375SourceJudgmentTables": "31ac95c1a8f89c46",
+                "Steps/V376SeriesRuntimesOfEpisodes": "5367674ca2666ce6"
             }
         }
     ]
