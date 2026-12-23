@@ -22,6 +22,7 @@ use App\Library\Services\LiveFileRegistrar;
 use App\Library\TitleTags\TitleTagPolicyService;
 use App\MediaInfo\Services\FilterEvaluator;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
+use App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
@@ -92,6 +93,7 @@ class BatchItemProcessorFactory
         private readonly TaskPlanRegistry         $taskPlanRegistry,
         private readonly TrashedWithMoves         $trashedWithMoves,
         private readonly RunStopWrites            $runStopWrites,
+        private readonly LostDolbyVisionRecords   $lostDolbyVisionRecords,
     ) {}
 
     /**
@@ -196,6 +198,7 @@ class BatchItemProcessorFactory
                 $jobId,
             ),
             trashedWithMoves: $this->trashedWithMoves,
+            lostDolbyVisionRecords: $this->lostDolbyVisionRecords,
         );
     }
 }

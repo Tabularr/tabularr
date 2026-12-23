@@ -9,8 +9,8 @@ use App\Core\Process\CommandLine;
 
 /**
  * What an FFmpeg stream copy of or into an MP4, M4V, or MOV file needs beyond its own maps: the
- * chapter text streams left out and written again, and the track titles, the languages, and the
- * Dolby Vision record kept.
+ * chapter text streams left out and written again, the track titles, the languages, and the Dolby
+ * Vision record kept, and an H.265 video tagged as Apple asks.
  */
 class Mp4StreamCopy
 {
@@ -43,7 +43,7 @@ class Mp4StreamCopy
     }
 
     /**
-     * The command with the source's Dolby Vision record kept and nothing else changed, for a writer
+     * The command with the source's Dolby Vision record kept and its H.265 video tagged, for a writer
      * that places the chapters, the titles, and the languages of its copy itself, as the subtitle
      * track rewrite does from the tracks it planned. {@see prepare()} and {@see prepareSplit()} keep
      * the record with the rest.
@@ -88,6 +88,6 @@ class Mp4StreamCopy
 
         $spoken = $titled->isFailure() ? $titled : $this->languages->prepare($titled->getValue(), $sourcePath, $outputContainer);
 
-        return $spoken->isFailure() ? $spoken : $this->keepDolbyVision($spoken->getValue(), $sourcePath, $outputContainer);
+        return $spoken->isFailure() ? $spoken : $this->dolbyVision->prepare($spoken->getValue(), $sourcePath, $outputContainer, part: true);
     }
 }

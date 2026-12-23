@@ -110,6 +110,7 @@ final class BatchItemProcessorFactoryTest extends TestCase
             new \App\Tasks\Plans\TaskPlanRegistry(),
             self::createStub(\App\Library\Files\TrashedWithMoves::class),
             new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class)),
+            new \App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords(),
         );
     }
 

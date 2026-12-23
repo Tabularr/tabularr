@@ -359,7 +359,8 @@ final class SplitCutFinderTest extends TestCase
         $runner->method('run')->willReturnCallback(function (CommandLine $command) use (&$output, $blacks, $faint, $scenes, $silences, $faintFails, $blackFails, $sound): Result {
             $argv = $command->argv();
             $this->commands[] = implode(' ', $argv);
-            $from = (float) $argv[(int) array_search('-ss', $argv, true) + 1];
+            $sought = array_search('-ss', $argv, true);
+            $from = $sought === false ? 0.0 : (float) $argv[$sought + 1];
             $line = implode(' ', $argv);
             $lines = [];
             if (str_contains($line, 'scdet')) {
@@ -427,7 +428,7 @@ final class SplitCutFinderTest extends TestCase
         self::assertSame([100.0], $black->chapters, 'the mark at the start of the file is before the video');
         // The window of the video is read, 590 to 870 seconds of it, which starts half a second later in the file.
         self::assertSame([[590.0, 870.0]], $black->windows);
-        self::assertStringContainsString('-ss 590.5 ', $this->commands[0]);
+        self::assertStringContainsString('trim=start=590.500000:end=870.500000,', $this->commands[0]);
 
         self::assertSame([735.0], $find($this->finder(chapters: [11535.5], videoStart: 10800.5, fileStart: 10800.0))->cuts);
 
@@ -435,7 +436,7 @@ final class SplitCutFinderTest extends TestCase
         self::assertSame([735.1], $faint->cuts);
         self::assertSame([[735.0, 735.2]], $faint->faint);
         self::assertSame([740.0], $faint->scenes);
-        self::assertStringContainsString('-ss 590.5 ', $this->commands[1]);
+        self::assertStringContainsString('trim=start=590.500000:end=870.500000,', $this->commands[1]);
         self::assertSame([740.0], $find($this->finder(scenes: [[740.5, 30.0]], silences: [[740.0, 741.0]], videoStart: 10800.5, fileStart: 10800.0))->cuts);
     }
 
@@ -446,5 +447,41 @@ final class SplitCutFinderTest extends TestCase
 
         self::assertSame([732.0], $plan->cuts);
         self::assertSame([100.0], $plan->chapters);
+    }
+
+    /**
+     * A seek to the window lands on the keyframe after it in an MPEG transport stream, so both searches
+     * are sought to a second before the keyframe the window's first picture is decoded from, however far
+     * back that stands, and FFmpeg leaves out the pictures before the window.
+     */
+    public function testTheSearchIsSoughtToBeforeTheKeyframeBeforeItsWindow(): void
+    {
+        $find = function (float ...$keyframes): string {
+            $plan = $this->finder(faint: [[735.5, 735.7]], silences: [[734.0, 741.0]], keyframes: array_values($keyframes), videoStart: 10800.5, fileStart: 10800.0)
+                ->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions());
+            self::assertSame([735.1], $plan->cuts, 'The times count from the seek, wherever it is.');
+            self::assertCount(2, $this->commands);
+
+            return implode("\n", $this->commands);
+        };
+
+        $near = $find(580.0, 588.0, 592.0);
+        self::assertSame(2, substr_count($near, '-ss 587.5 -i '));
+        self::assertSame(2, substr_count($near, '-t 283 '), 'The search ends where the window does.');
+        self::assertSame(2, substr_count($near, 'trim=start=3.000000:end=283.000000,'));
+
+        self::assertSame(2, substr_count($find(100.0, 592.0), '-ss 99.5 -i '), 'Keyframes can stand minutes apart.');
+        self::assertStringNotContainsString('-ss ', $find(0.4, 592.0), 'A keyframe in the first second is read from the start of the file.');
+        self::assertStringNotContainsString('-ss ', $find());
+    }
+
+    /** A file whose keyframes cannot be read is searched all the same, from the window's own start. */
+    public function testAFileWhoseKeyframesCannotBeReadIsSoughtToTheWindow(): void
+    {
+        $plan = $this->finder(blacks: [[731.0, 733.0]], keyframesFail: true)->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions());
+
+        self::assertSame([732.0], $plan->cuts);
+        self::assertStringContainsString('-ss 590 -i ', $this->commands[0]);
+        self::assertStringNotContainsString('trim=', $this->commands[0]);
     }
 }

@@ -34,6 +34,7 @@ use App\Library\TitleTags\TitleTagRunEffect;
 use App\MediaInfo\Services\FilterEvaluator;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\LostDolbyVisionRecords;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\HasReportMode;
@@ -62,6 +63,7 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\JobFileEffect;
+use App\Tasks\Batch\Results\LostDolbyVisionReport;
 use App\Tasks\Batch\Results\MediaMutationFact;
 use App\Tasks\Batch\Results\MediaMutationKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -261,6 +263,8 @@ class BatchItemProcessor
         private readonly ?MovedFileFollower $movedFileFollower = null,
         /** Records the files the batch moved to the trash with another file, or null for a processor built without it. */
         private readonly ?TrashedWithMoves $trashedWithMoves = null,
+        /** Names the files whose copy into a MOV lost its Dolby Vision record, or null for a processor built without it. */
+        private readonly ?LostDolbyVisionRecords $lostDolbyVisionRecords = null,
     ) {
         $this->holdingShare = $holdingShare;
         $this->unitTracker = $unitTracker;
@@ -381,6 +385,7 @@ class BatchItemProcessor
         // map would otherwise take the IDs of a file of the batch before and write its result
         // on that file's row.
         $this->runHistoryIds = [];
+        $this->lostDolbyVisionRecords?->forgetAll();
 
         $taskRunFiles = [];
         $skippedItems = [];
@@ -1601,6 +1606,10 @@ class BatchItemProcessor
             $settled = $this->stagedOutputHolder->settle($taskRunFile, $batchContext->getOutcome($taskRunFile));
             if ($settled !== null) {
                 $batchContext->setOutcome($taskRunFile, $settled);
+            }
+            $outcome = $batchContext->getOutcome($taskRunFile);
+            if ($this->lostDolbyVisionRecords?->take($taskRunFile->getRealPath()) === true && $outcome !== null) {
+                $batchContext->setOutcome($taskRunFile, LostDolbyVisionReport::annotate($outcome));
             }
         }
 
