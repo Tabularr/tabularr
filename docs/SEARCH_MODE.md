@@ -154,7 +154,9 @@ and spellings, and these cases come before the mode:
   On Linux a folder whose parent lists no entry of its exact spelling takes the one entry that
   matches it apart from letter case, because an ext4 casefold folder, a CIFS share, and an NTFS
   disk mounted there find a folder in any case too. An exact entry still wins, and a name two
-  entries match apart from case keeps its spelling. Each directory is listed once however many
+  entries match apart from case keeps its spelling. A folder there that names the library's own
+  folder in another case is the library's when the disk says that both spellings are one folder,
+  which `storedFolderInOtherCase()` asks. Each directory is listed once however many
   of the run's folders sit in it. A report built
   from the library's history, such as List Library File History, reads its folders the same way.
 - A `filesystem` run of named folders or `run_all` on Automatic, started by a person, a
