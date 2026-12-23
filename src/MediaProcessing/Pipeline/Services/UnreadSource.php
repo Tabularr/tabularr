@@ -167,6 +167,18 @@ class UnreadSource
     }
 
     /**
+     * The frames of each video track of a file mkvmerge wrote, in its own order, or none for a file
+     * whose counts cannot be trusted.
+     *
+     * @param array<array-key, mixed> $identified
+     * @return list<int>
+     */
+    public static function videoFrames(array $identified): array
+    {
+        return array_column(array_filter(self::frames($identified), static fn(array $track): bool => $track['type'] === 'video'), 'frames');
+    }
+
+    /**
      * The frames of files joined end to end, under the first file's track UIDs, or null for files
      * whose tracks do not line up.
      *

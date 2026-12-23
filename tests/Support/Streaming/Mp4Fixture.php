@@ -60,6 +60,32 @@ final class Mp4Fixture
         return self::box('ftyp', 'isom' . pack('N', 512) . 'isom') . ($moovAtTheEnd ? $media . $moov : $moov . $media);
     }
 
+    /**
+     * An MP4 of these video tracks, each with the frames its own table lists, those each fragment
+     * lists, and the start of each entry of its edit list, in ticks. Tracks are numbered from 1.
+     *
+     * @param list<array{frames: int, fragments?: list<int>, edits?: list<int>, long?: bool}> $videos
+     */
+    public static function videos(array $videos): string
+    {
+        $tracks = '';
+        $fragments = '';
+        foreach ($videos as $index => $video) {
+            $long = $video['long'] ?? false;
+            $head = self::box('tkhd', $long ? "\x01\0\0\0" . pack('JJN', 1, 1, $index + 1) . str_repeat("\0", 72) : pack('NNNN', 0, 1, 1, $index + 1) . str_repeat("\0", 68));
+            $edits = $video['edits'] ?? null;
+            $list = implode('', array_map(static fn(int $start): string => $long ? pack('JJN', 1000, $start, 65536) : pack('NNN', 1000, $start & 0xFFFFFFFF, 65536), $edits ?? []));
+            $edts = $edits === null ? '' : self::box('edts', self::box('elst', ($long ? "\x01\0\0\0" : pack('N', 0)) . pack('N', count($edits)) . $list));
+            $table = self::box('stbl', self::box('stsz', pack('NNN', 0, 100, $video['frames'])));
+            $tracks .= self::box('trak', $head . $edts . self::box('mdia', self::box('hdlr', pack('NN', 0, 0) . 'vide' . str_repeat("\0", 13)) . self::box('minf', $table)));
+            foreach ($video['fragments'] ?? [] as $frames) {
+                $fragments .= self::box('moof', self::box('traf', self::box('tfhd', pack('NN', 0, $index + 1)) . self::box('trun', pack('NN', 0, $frames)))) . self::box('mdat', 'media');
+            }
+        }
+
+        return self::box('ftyp', 'isom' . pack('N', 512) . 'isom') . self::box('moov', self::header('mvhd', 1000, false) . $tracks) . self::box('mdat', 'media') . $fragments;
+    }
+
     /** A box whose size takes eight bytes when $wide, which is how a box past 4 GB is written. */
     public static function box(string $type, string $payload, bool $wide = false): string
     {

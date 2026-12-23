@@ -71,6 +71,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — An H.265 film keeps its end when an MP4, M4V, or MOV becomes an MKV.** mkvmerge left out the
+  last seconds of the video, 8 of them in a test, when the subtitles or a sound track ended earlier
+  than the video, and Tabularr said nothing and moved the original to the trash. Convert to MKV, Edit
+  Tracks, Embed Subtitles, Fix Audio Sync Delay, and Join Video Parts now keep every frame. A joined
+  file could also have the chapter of a later part in the wrong place. Each of these tasks now counts
+  the frames before the original goes, and when some are missing, the original stays and the file's
+  row says how many. If you converted or joined such a video before, the original may still be in the
+  trash, from which you can restore it.
 - **Tasks — An edit of an MKV that fails leaves the file as it was.** Edit Tracks and the other tasks
   that change the titles, languages, flags, or track statistics of an MKV write into the file itself.
   When a full disk, a time limit, or a Cancel ended such an edit partway, the file could be left with

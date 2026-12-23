@@ -14,6 +14,10 @@ enum MkvConversionFailure
     case OriginalWithoutDuration;
 
     case Remux;
+
+    /** The output lacks frames of the video that could not be put back. The message says how many. */
+    case FramesMissing;
+
     case OutputUnread;
     case OutputWithoutDuration;
 

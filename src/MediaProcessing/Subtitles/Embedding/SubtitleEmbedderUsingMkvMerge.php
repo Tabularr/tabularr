@@ -19,6 +19,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
+use App\MediaProcessing\Conversion\Mp4VideoEnd;
 use App\MediaProcessing\Metadata\MkvMergeIdentifyProblem;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -44,6 +45,7 @@ class SubtitleEmbedderUsingMkvMerge
         private readonly LanguageUtils $languages,
         private readonly UnreadSource $unreadSource,
         private readonly MkvMergeProvider $mkvMerge,
+        private readonly Mp4VideoEnd $videoEnd,
     ) {
         $this->execCommand = $execCommand;
     }
@@ -127,6 +129,13 @@ class SubtitleEmbedderUsingMkvMerge
             $this->subtitleHelper->deleteTempFiles($taskRunFile, null);
             return Result::fileSystemFailure('Embedding failed: mkvmerge wrote no output file.');
         }
+        $kept = $this->videoEnd->kept($taskRunFile->getRealPath(), $tempFile)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->subtitleHelper->deleteTempFiles($taskRunFile, null);
+            return $kept;
+        }
+        $tempFile = $kept->getValue();
+        $this->subtitleHelper->addTempFile($tempFile);
         foreach ($placeholders as $placeholder) {
             @unlink(WindowsLongPath::forPhp($placeholder));
         }

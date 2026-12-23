@@ -667,8 +667,8 @@ taken, and neither is a WMV, an ASF, a WMX, or a DV file, because mkvmerge reads
 so rather than one that names the option.
 
 - `TrackEditConverter` runs one mkvmerge command that converts and edits, through `MkvConversion`,
-  the service Convert to MKV uses. So the same rules hold: nothing is encoded, the duration is
-  checked, a track mkvmerge left out holds the output in Staged Files, and on any failure the
+  the service Convert to MKV uses. So the same rules hold: nothing is encoded, the duration
+  and the frames of an MP4, M4V, or MOV are checked, a track mkvmerge left out holds the output in Staged Files, and on any failure the
   original is where it was.
 - The edit is judged against the MKV the file would become, `TrackFileSnapshot::asMkv()`, because a
   flag an AVI cannot state gets a value there. A video the edit leaves as that MKV would be is not

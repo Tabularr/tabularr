@@ -111,7 +111,7 @@ The added start is pink noise at a level far below hearing, not digital silence.
 
 ### What each container gives the MKV
 
-A track of the MKV has what the source's container can say about it, as the table of [Convert to MKV](/manual/convert-tasks/convert-to-mkv) lists. A WMV file fails, because mkvmerge cannot read it. mkvmerge drops the delay of an OGM file, so that file is left as it is. While a file is converted, the folder needs free space for two copies of it.
+A track of the MKV has what the source's container can say about it, as the table of [Convert to MKV](/manual/convert-tasks/convert-to-mkv) lists. A WMV file fails, because mkvmerge cannot read it. mkvmerge drops the delay of an OGM file, so that file is left as it is. While a file is converted, the folder needs free space for two copies of it. An MP4, M4V, or MOV whose MKV would not hold the whole video fails and stays as it was, as step 5 of [Convert to MKV](/manual/convert-tasks/convert-to-mkv#how-it-works) describes.
 
 ### A run finds only scanned videos
 

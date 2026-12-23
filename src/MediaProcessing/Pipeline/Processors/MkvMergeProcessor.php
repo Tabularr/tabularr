@@ -11,10 +11,12 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Conversion\Mp4VideoEnd;
 use App\MediaProcessing\Pipeline\Contracts\RemuxProcessorInterface;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
@@ -54,6 +56,7 @@ class MkvMergeProcessor implements RemuxProcessorInterface
         private readonly ToolPathResolver $toolPaths,
         private readonly MkvSourceTracks $sourceTracks,
         private readonly UnreadSource $unreadSource,
+        private readonly Mp4VideoEnd $videoEnd,
     ) {}
 
     // Public setters for the arguments.
@@ -163,6 +166,17 @@ class MkvMergeProcessor implements RemuxProcessorInterface
         $unread = $this->ignoreErrors ? null : $this->unreadSource->failure($toolOutput, [$taskRunFile->getRealPath()], $this->tempFile);
         if ($unread !== null && !$isRepair) {
             return $unread;
+        }
+        if (!$this->ignoreErrors && $unread === null) {
+            $kept = $this->videoEnd->kept($taskRunFile->getRealPath(), $this->tempFile, $this->trackEditOrder)->log($this->resultHandler, __METHOD__);
+            if ($kept->isFailure()) {
+                if (WorkStops::in($kept) !== null) {
+                    $this->cleanup();
+                }
+
+                return $kept;
+            }
+            $this->tempFile = $kept->getValue();
         }
         if ($this->finalize) {
             $finalizeResult = $this->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
