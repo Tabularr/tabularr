@@ -11,6 +11,8 @@ use App\Connections\Servarr\Models\ServarrTypeMeta;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Services\ServarrSyncService;
 use App\Core\Http\HttpClient;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Utils\RowCast;
 use App\MediaManager\MediaManagerSyncStats;
 use App\MediaManager\SonarrFilePlacer;
@@ -18,6 +20,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Library\EpisodeLibraryTest;
 use Tests\Support\Library\StandInSonarr;
+use Tests\Support\Logging\SpyLogger;
 
 /**
  * A file is on the episode Sonarr has it on, whatever its name says, as soon as a sync has read it there, and
@@ -711,6 +714,57 @@ final class SonarrPlacedFilesTest extends EpisodeLibraryTest
         $this->scan();
 
         self::assertSame(['S01E02'], $this->places()[self::GUEST]);
+    }
+
+    /**
+     * Get Recent Changes can read a title moments after its import, before a library scan added the
+     * file. The path mappings are right then, so nothing blames them, and the file gets its quality,
+     * its custom formats, and its release group once the scan has added it.
+     */
+    public function testAFileNoScanHasAddedYetIsNotBlamedOnThePathMappingsAndGetsItsReleaseOnceAScanAddsIt(): void
+    {
+        $this->add('Goedam S01E01.mkv', 'the file the import replaced');
+        $this->scan();
+        unlink($this->season . '/Goedam S01E01.mkv');
+        $this->add(self::GUEST, 'the import');
+        $this->has(self::GUEST, ['S01E02']);
+
+        $stats = $this->sync();
+
+        self::assertSame([1, 0], [$stats->getFilesFetched(), $stats->getFilesMatched()]);
+        self::assertSame([], $this->linesNaming(LogLevel::Warning, 'path mapping'));
+        self::assertCount(1, $this->linesNaming(LogLevel::Debug, 'the files are on the disk where Tabularr looks for them'));
+
+        $this->scan();
+        $this->sync();
+        self::assertSame(
+            [['filename' => self::GUEST, 'quality_name' => 'Bluray-1080p', 'release_group' => 'STANDIN', 'custom_format' => 'Remaster']],
+            $this->rows('SELECT mf.filename, m.quality_name, m.release_group, f.name AS custom_format FROM mediamanager_files m JOIN media_files mf ON mf.id = m.media_file_id
+                LEFT JOIN mediamanager_file_custom_formats l ON l.mediamanager_file_id = m.id LEFT JOIN mediamanager_custom_formats f ON f.id = l.mediamanager_custom_format_id WHERE mf.deleted_at IS NULL'),
+        );
+    }
+
+    /** A file that is not on the disk where the path mappings point is what a wrong path mapping looks like. */
+    public function testAFileThatIsNotOnTheDiskAtItsMappedPathIsStillBlamedOnThePathMappings(): void
+    {
+        $this->add('Goedam S01E01.mkv', 'a file Sonarr does not list');
+        $this->scan();
+        $this->sonarr()->has($this->season . '/' . self::GUEST, 100, ['S01E02']);
+
+        $this->sync();
+
+        $warnings = $this->linesNaming(LogLevel::Warning, 'path mapping');
+        self::assertCount(1, $warnings);
+        self::assertStringStartsWith('None of 1 file record from Sonarr/Radarr/Lidarr matches a file in the library, and none of the files is on the disk where Tabularr looks for it. ', $warnings[0]);
+    }
+
+    /** @return list<string> */
+    private function linesNaming(LogLevel $level, string $words): array
+    {
+        $logger = $this->container()->get(LoggerInterface::class);
+        self::assertInstanceOf(SpyLogger::class, $logger);
+
+        return array_values(array_filter($logger->messagesAt($level), static fn(string $line): bool => str_contains($line, $words)));
     }
 
     private function swappedOutsideSonarr(): void
