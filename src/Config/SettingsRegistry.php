@@ -4432,6 +4432,12 @@ final class SettingsRegistry
     public const int MERCURE_TRANSPORT_TIMEOUT_SECONDS = 5;
     /** Failures in a row after which the app stops sending live updates for a while. */
     public const int MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD = 5;
+    /**
+     * How long, in seconds, Tabularr's own hub may refuse connections before those failures count
+     * as an outage. The background runner starts beside the web server that serves the hub, and
+     * its first live updates go out before the server listens.
+     */
+    public const int MERCURE_TRANSPORT_OWN_HUB_START_SECONDS = 10;
     /** Seconds before the app tries sending live updates again after that. */
     public const int MERCURE_TRANSPORT_CIRCUIT_COOLDOWN_SECONDS = 30;
 
