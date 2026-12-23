@@ -73,12 +73,15 @@ function fakeGrid(rows) {
 }
 
 beforeEach(() => {
+    // The clock stands still, because a label counts from now, and a busy machine lets time pass between two lines.
+    vi.spyOn(performance, "now").mockReturnValue(60_000);
     laneStateByFileId.clear();
     pendingJobStatusMap.clear();
     document.body.innerHTML = "<div id=\"task-log-modal-anchor\"></div>";
 });
 
 afterEach(() => {
+    vi.restoreAllMocks();
     grid = null;
     vi.unstubAllGlobals();
 });
@@ -111,7 +114,7 @@ describe("a grid row's lane", () => {
         await Promise.resolve();
         expect(grid.store.get(7).laneLabelAt).toBeGreaterThan(0);
         // The second change finds the label open from the first and keeps it open from now.
-        expect(grid.store.get(7).laneLabelMs).toBeCloseTo(1500, 0);
+        expect(grid.store.get(7).laneLabelMs).toBe(1500);
     });
 
     it("reads the server's facts from the held row for the hover text", () => {
@@ -290,7 +293,7 @@ describe("the task label on hover", () => {
         rest({index: 0, row, columnKey: "__select", part: "lane", act: null, tip: null});
         await Promise.resolve();
         expect(grid.store.get(5).laneLabelAt).toBeGreaterThan(0);
-        expect(grid.store.get(5).laneLabelMs).toBeCloseTo(1500, 0);
+        expect(grid.store.get(5).laneLabelMs).toBe(1500);
     });
 
     it("keeps an open label open from now rather than growing it again, and opens a closed one", async () => {
@@ -312,7 +315,7 @@ describe("the task label on hover", () => {
         rest({index: 0, row, columnKey: "__select", part: "lane", act: null, tip: null});
         await Promise.resolve();
         expect(grid.store.get(5).laneLabelAt).toBeGreaterThanOrEqual(now);
-        expect(grid.store.get(5).laneLabelMs).toBeCloseTo(1500, 0);
+        expect(grid.store.get(5).laneLabelMs).toBe(1500);
     });
 
     it("leaves a row with no task label alone", async () => {
