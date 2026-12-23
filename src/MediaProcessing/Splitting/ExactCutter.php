@@ -330,7 +330,7 @@ class ExactCutter
             $command = $command->with('-bsf:v', self::DOLBY_VISION_RECORD, '-strict', 'unofficial');
         }
 
-        return $command->withAll(self::length($plan, $from, $to))->with('-avoid_negative_ts', 'make_zero', $output);
+        return $command->withAll(self::length($plan, $from, $to, $streams))->with('-avoid_negative_ts', 'make_zero', $output);
     }
 
     /**
@@ -349,7 +349,7 @@ class ExactCutter
 
         return $command
             ->with('-map_chapters', '-1', '-c', 'copy', '-copypriorss', '0', '-bsf:v:0', self::NO_BLOCKS)
-            ->withAll(self::length($plan, $from, $to))
+            ->withAll(self::length($plan, $from, $to, $streams))
             ->withAll(MatroskaVideoMerge::CLUSTERS)
             ->with('-avoid_negative_ts', 'disabled', $output);
     }
@@ -419,15 +419,24 @@ class ExactCutter
      * the cut. An input's length counted from a seek with the times kept was not kept to: a part between
      * two cuts held the sound to the end of the file, as a lab guest measured.
      *
+     * The length drops a packet that starts after the cut and keeps the whole of one that starts before
+     * it. A subtitle line is one packet and can last for seconds, and mkvmerge appends a stretch only
+     * where the longest track of the one before it ends, so the last picture stood still until the line
+     * ended. Each line that runs past the cut is therefore ended at it. A track whose lines carry no
+     * length, such as PGS, holds nothing past the cut and is left as it is.
+     *
+     * @param list<array<string, mixed>> $streams The source's streams, as ffprobe reports them.
      * @return list<string>
      */
-    private static function length(ExactCutPlan $plan, ?int $from, ?int $to): array
+    private static function length(ExactCutPlan $plan, ?int $from, ?int $to, array $streams): array
     {
         if ($to === null) {
             return [];
         }
+        $end = self::seconds($from === null ? $plan->points[$to]->frame + $plan->start : $plan->points[$to]->frame - $plan->points[$from]->frame);
+        $hasLines = array_any($streams, static fn(array $stream): bool => ($stream['codec_type'] ?? null) === 'subtitle');
 
-        return ['-t', self::seconds($from === null ? $plan->points[$to]->frame + $plan->start : $plan->points[$to]->frame - $plan->points[$from]->frame)];
+        return [...($hasLines ? ['-bsf:s', sprintf("setts=duration='min(DURATION\,max(0\,%s/TB-PTS))'", $end)] : []), '-t', $end];
     }
 
     /**
