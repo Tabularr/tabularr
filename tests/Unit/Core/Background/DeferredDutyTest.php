@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Background;
 
+use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundDuty;
 use App\Core\Background\DeferredDuty;
 use App\Core\Background\DeferredService;
-use App\Core\Background\DutyThatRecyclesTheRunner;
 use App\Core\Background\DutyServiceNotMade;
+use App\Core\Background\DutyThatRecyclesTheRunner;
 use App\Core\Background\DutyWithBacklog;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -68,13 +69,13 @@ final class DeferredDutyTest extends TestCase
         $failed = $duty->tick();
         self::assertTrue($failed->isFailure());
         self::assertSame('The background duty "broken" could not start, so Tabularr tries it again every minute while its other background work goes on: offline', $failed->getMessage());
-        self::assertSame(DeferredDuty::RETRY_SECONDS, $duty->secondsUntilNextTick());
+        self::assertSame(SettingsRegistry::BACKGROUND_DUTY_RETRY_SECONDS, $duty->secondsUntilNextTick());
         self::assertSame(0, $duty->tick()->isFailure() ? 1 : 0);
         self::assertSame(1, $attempts, 'It is not made at every pass.');
 
-        $this->clock->advance(DeferredDuty::RETRY_SECONDS);
+        $this->clock->advance(SettingsRegistry::BACKGROUND_DUTY_RETRY_SECONDS);
         self::assertTrue($duty->tick()->isNoOp(), 'The same reason is not logged a second time.');
-        $this->clock->advance(DeferredDuty::RETRY_SECONDS);
+        $this->clock->advance(SettingsRegistry::BACKGROUND_DUTY_RETRY_SECONDS);
         self::assertTrue($duty->tick()->isSuccess());
         self::assertSame(3, $attempts);
         self::assertSame(0, $duty->secondsUntilNextTick());
@@ -102,7 +103,7 @@ final class DeferredDutyTest extends TestCase
 
         self::assertTrue($duty->tick()->isFailure());
         self::assertSame(1, $made[0]->shutdowns, 'What the duty held is let go.');
-        $this->clock->advance(DeferredDuty::RETRY_SECONDS);
+        $this->clock->advance(SettingsRegistry::BACKGROUND_DUTY_RETRY_SECONDS);
         self::assertTrue($duty->tick()->isSuccess());
         self::assertTrue($duty->tick()->isNoOp());
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Background;
 
+use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use Closure;
@@ -15,16 +16,13 @@ use Throwable;
  * that cannot be made fails alone.
  *
  * A failure to make the duty, or a service it deferred, see {@see DeferredService}, is a failed
- * tick, which the runner logs, and the duty is made anew after {@see RETRY_SECONDS}, so a duty
+ * tick, which the runner logs, and the duty is made anew after {@see SettingsRegistry::BACKGROUND_DUTY_RETRY_SECONDS}, so a duty
  * that looks only once after the start looks again. A failure that repeats is logged once. In
  * every other respect the duty runs as it does without this class: it is asked at every pass and
  * names its own next tick.
  */
 final class DeferredDuty implements BackgroundDuty, DutyWithBacklog, DutyThatRecyclesTheRunner
 {
-    /** How long a duty that could not be made waits before it is made again. */
-    public const int RETRY_SECONDS = 60;
-
     private const string NOT_MADE = 'The background duty "%s" could not start, so Tabularr tries it again every minute while its other background work goes on: %s';
 
     private ?BackgroundDuty $duty = null;
@@ -118,7 +116,7 @@ final class DeferredDuty implements BackgroundDuty, DutyWithBacklog, DutyThatRec
     {
         $duty = $this->duty;
         $this->duty = null;
-        $this->retryAt = $this->clock->now() + self::RETRY_SECONDS;
+        $this->retryAt = $this->clock->now() + SettingsRegistry::BACKGROUND_DUTY_RETRY_SECONDS;
         $duty?->shutdown();
         if ($this->reported === $failure->getMessage()) {
             return Result::noOp();

@@ -4173,6 +4173,11 @@ final class SettingsRegistry
      */
     public const int BACKGROUND_STALE_SECONDS = 90;
     /**
+     * How long a duty of the background runner that could not be made waits before it is made
+     * again, see {@see \App\Core\Background\DeferredDuty}.
+     */
+    public const int BACKGROUND_DUTY_RETRY_SECONDS = 60;
+    /**
      * How long a runner that still runs on this host may go without checking in before a new
      * runner replaces it. A runner cannot renew its lease while Optimize Databases vacuums the
      * database, which took six minutes on a library of about a million files, so a late
