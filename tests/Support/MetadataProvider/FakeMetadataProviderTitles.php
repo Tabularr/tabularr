@@ -76,6 +76,9 @@ final class FakeMetadataProviderTitles implements MetadataProviderTitles
     /** @var list<string> each fetched `kind:id` whose request asked for credits */
     public array $creditRequests = [];
 
+    /** @var list<string> each fetched `kind:id` whose request asked for the lengths of its episodes */
+    public array $episodeLengthRequests = [];
+
     /** @var list<string> each converted `kind:scheme:id` */
     public array $converted = [];
 
@@ -158,6 +161,9 @@ final class FakeMetadataProviderTitles implements MetadataProviderTitles
             $this->locale = $request['locale'];
             if ($request['credits'] ?? false) {
                 $this->creditRequests[] = $key;
+            }
+            if ($request['episodeLengths'] ?? false) {
+                $this->episodeLengthRequests[] = $key;
             }
             $failure = $this->failures[$key] ?? null;
             $title = $this->inLanguage[$key . ':' . $request['locale']->language] ?? $this->titles[$key] ?? null;
