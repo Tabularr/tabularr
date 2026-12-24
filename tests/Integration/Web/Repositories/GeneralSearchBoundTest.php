@@ -11,6 +11,7 @@ use App\Web\Config\GeneralSearchTypeCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Sqlite\RowCountingSqliteConnection;
 use Tests\Support\Sqlite\StatementCount;
+use Tests\Support\Temp\TemporaryDirectory;
 use Tests\Support\Web\SearchDatabaseTest;
 
 /**
@@ -27,9 +28,38 @@ final class GeneralSearchBoundTest extends SearchDatabaseTest
     /** Far more names of each kind than any limit here. */
     private const int NAMES = 30_000;
 
+    /** The folder of the library every test searches, which the first test of a process fills. */
+    private static ?string $library = null;
+
+    /** The library takes longer to fill than a search does, so the tests share one, and what a test writes is taken back. */
     protected function setUp(): void
     {
-        parent::setUp();
+        $filled = self::$library !== null;
+        self::$library ??= TemporaryDirectory::create('search-bound');
+        $this->openDatabase(self::$library);
+        if (!$filled) {
+            $this->fill();
+        }
+        self::assertSame(self::NAMES, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'), 'a test before this one left something behind');
+        self::assertTrue($this->db->exec('BEGIN'));
+        $this->db->forget();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->exec('ROLLBACK');
+        $this->db->close();
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        gc_collect_cycles();
+        TemporaryDirectory::remove((string) self::$library);
+        self::$library = null;
+    }
+
+    private function fill(): void
+    {
         $names = self::NAMES;
         $n = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {$names})";
         foreach ([

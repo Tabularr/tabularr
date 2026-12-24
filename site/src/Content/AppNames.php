@@ -80,11 +80,29 @@ final readonly class AppNames
     public const string KEY = '/^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$/';
 
     /**
+     * The names of each list that the app fills in. They are few, so a name a page marks is held
+     * against them alone and not against the whole list.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $filled;
+
+    /**
      * @param NamesArray $names
      */
     public function __construct(
         private array $names,
-    ) {}
+    ) {
+        $filled = [];
+        foreach ($names as $list => $entries) {
+            foreach (array_keys($entries) as $name) {
+                if (str_contains((string) $name, UiControls::SLOT)) {
+                    $filled[$list][] = (string) $name;
+                }
+            }
+        }
+        $this->filled = $filled;
+    }
 
     /**
      * Reads the names file. A missing or unreadable file holds no name, and every
@@ -259,13 +277,8 @@ final readonly class AppNames
         if (isset($this->names[$list][$name])) {
             return true;
         }
-        foreach (array_keys($this->names[$list] ?? []) as $filled) {
-            if (UiNames::fills((string) $filled, $name)) {
-                return true;
-            }
-        }
 
-        return false;
+        return array_any($this->filled[$list] ?? [], static fn(string $filled): bool => UiNames::fills($filled, $name));
     }
 
     /**

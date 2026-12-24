@@ -37,6 +37,8 @@ final class GateProcess
 {
     private ?int $exit = null;
     private float $ended = 0.0;
+    /** What Windows counts of the process and of everything it starts, when it could be asked to. */
+    private ?object $account = null;
 
     /** @param resource $process */
     private function __construct(
@@ -67,7 +69,10 @@ final class GateProcess
             throw new GateRefusal('could not start ' . implode(' ', array_slice($command, 0, 3)));
         }
 
-        return new self($process, proc_get_status($process)['pid'], microtime(true), $output);
+        $started = new self($process, proc_get_status($process)['pid'], microtime(true), $output);
+        $started->account = GateJob::account($started->pid);
+
+        return $started;
     }
 
     /**
@@ -110,6 +115,12 @@ final class GateProcess
     public function seconds(): float
     {
         return ($this->exit === null ? microtime(true) : $this->ended) - $this->started;
+    }
+
+    /** The processor seconds of it and of everything it started, or null when the system does not say. */
+    public function processor(): ?float
+    {
+        return $this->account === null ? null : GateJob::spentBy($this->account);
     }
 
     /** Ends it and everything it started. */
@@ -282,6 +293,51 @@ final class GateJob
         return ['user' => round($used->TotalUserTime / 1e7, 1), 'kernel' => round($used->TotalKernelTime / 1e7, 1)];
     }
 
+    /**
+     * Counts a process and everything it starts from now on, inside the job this process is in, or
+     * returns null off Windows and when Windows refuses.
+     *
+     * It is counted from an instant after its start, when it has started nothing yet, because PHP and
+     * Node take longer than that to begin. The count has no limit on it and ends nothing.
+     */
+    public static function account(int $pid): ?object
+    {
+        $kernel32 = DIRECTORY_SEPARATOR === '\\' ? self::kernel32() : null;
+        // PROCESS_SET_QUOTA and PROCESS_TERMINATE, which entering a job takes.
+        $process = $kernel32?->OpenProcess(0x0100 | 0x0001, 0, $pid);
+        if ($kernel32 === null || $process === null) {
+            return null;
+        }
+        $job = $kernel32->CreateJobObjectW(null, null);
+        $entered = $job !== null && $kernel32->AssignProcessToJobObject($job, $process) !== 0;
+        $kernel32->CloseHandle($process);
+        if (!$entered) {
+            $job === null || $kernel32->CloseHandle($job);
+
+            return null;
+        }
+
+        return new class ($kernel32, $job) {
+            public function __construct(public readonly FFI $kernel32, public readonly FFI\CData $job) {}
+
+            public function __destruct()
+            {
+                $this->kernel32->CloseHandle($this->job);
+            }
+        };
+    }
+
+    /** The processor seconds of what {@see account()} counts, or null when Windows does not say. */
+    public static function spentBy(object $account): ?float
+    {
+        $kernel32 = $account->kernel32 ?? null;
+        $used = $kernel32 instanceof FFI ? $kernel32->new('ACCOUNTING') : null;
+
+        return $used === null || $kernel32->QueryInformationJobObject($account->job, 1, FFI::addr($used), FFI::sizeof($used), null) === 0
+            ? null
+            : ($used->TotalUserTime + $used->TotalKernelTime) / 1e7;
+    }
+
     /** The processor seconds of everything on the machine since it started, or null when that is not known. */
     public static function machine(): ?float
     {
@@ -315,11 +371,12 @@ final class GateJob
 
     private static function kernel32(): ?FFI
     {
-        if (!extension_loaded('ffi')) {
-            return null;
+        static $kernel32 = null;
+        if ($kernel32 !== null || !extension_loaded('ffi')) {
+            return $kernel32;
         }
         try {
-            return FFI::cdef(
+            return $kernel32 = FFI::cdef(
                 'typedef struct {
                      int64_t PerProcessUserTimeLimit; int64_t PerJobUserTimeLimit; uint32_t LimitFlags;
                      size_t MinimumWorkingSetSize; size_t MaximumWorkingSetSize; uint32_t ActiveProcessLimit;
@@ -337,6 +394,8 @@ final class GateJob
                  int SetInformationJobObject(void *job, int cls, void *info, uint32_t length);
                  int AssignProcessToJobObject(void *job, void *process);
                  int TerminateJobObject(void *job, uint32_t exit);
+                 void *OpenProcess(uint32_t access, int inherit, uint32_t pid);
+                 int CloseHandle(void *handle);
                  void *GetCurrentProcess(void);',
                 'kernel32.dll',
             );

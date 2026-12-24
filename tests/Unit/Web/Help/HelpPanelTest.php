@@ -23,10 +23,9 @@ use App\Web\Presenters\ModalChrome;
 use App\Web\Security\CsrfService;
 use PHPUnit\Framework\TestCase;
 use Site\Content\ContentChecker;
+use Tests\Support\Help\BuiltHelp;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Web\CheckedViewRenderer;
-
-require_once __DIR__ . '/../../../../tools/build-help-core.php';
 
 /**
  * The topics a help page claims, the help button they draw, and the help panel's fragments.
@@ -34,8 +33,6 @@ require_once __DIR__ . '/../../../../tools/build-help-core.php';
 final class HelpPanelTest extends TestCase
 {
     use CreatesTemporaryDirectories;
-
-    private const string SITE = __DIR__ . '/../../../../site';
 
     private const string VIEWS = __DIR__ . '/../../../../src/Web/Views';
 
@@ -210,10 +207,7 @@ final class HelpPanelTest extends TestCase
 
     private function built(): HelpPages
     {
-        $out = $this->createTemporaryDirectory('help-panel');
-        self::assertSame([], \HelpBuild::build(self::SITE, $out)['problems']);
-
-        return new HelpPages($out);
+        return new HelpPages(BuiltHelp::folder());
     }
 
     private function controller(HelpPages $pages): HelpController

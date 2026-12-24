@@ -217,10 +217,18 @@ final class MediaInfoFieldNames
         };
     }
 
-    /** The model property that holds `$column`, such as `hdrFormat` for `hdr_format`. */
+    /**
+     * The model property that holds `$column`, such as `hdrFormat` for `hdr_format`.
+     *
+     * A filter asks it for every column of every track of every file it checks, so the name of
+     * each column, of which there are a few hundred, is worked out once in a process.
+     */
     public static function property(string $column): string
     {
-        return lcfirst(str_replace('_', '', ucwords($column, '_')));
+        /** @var array<string, string> $properties */
+        static $properties = [];
+
+        return $properties[$column] ??= lcfirst(str_replace('_', '', ucwords($column, '_')));
     }
 
     /** The MediaInfo key that fills `$column` on the group's tracks, or null for a worked-out column. */

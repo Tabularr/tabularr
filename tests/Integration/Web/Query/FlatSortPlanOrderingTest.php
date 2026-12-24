@@ -40,7 +40,8 @@ final class FlatSortPlanOrderingTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->createJobDatabase();
+        // Every test sorts the same library, so one process seeds it once.
+        $this->createJobDatabase('app with the sorted library', $this->seedLibrary(...));
     }
 
     protected function tearDown(): void
@@ -52,7 +53,6 @@ final class FlatSortPlanOrderingTest extends TestCase
     #[DataProvider('orderingProvider')]
     public function testSourcePlanOrdersRows(string $sort, string $direction, bool $materialized, bool $emptyText = false): void
     {
-        $this->seedLibrary();
         $this->seedSortValues($sort, $emptyText);
         $state = FlatSortPlanBuilderTest::state($sort, $direction);
         $builder = new MediaTableQueryBuilder();
@@ -104,7 +104,6 @@ final class FlatSortPlanOrderingTest extends TestCase
     /** Episode 1001 follows episode 1000 of its season, and the next season follows both. */
     public function testAnEpisodePast999SortsInsideItsSeason(): void
     {
-        $this->seedLibrary();
         foreach ([1 => [1, 1001], 2 => [1, 1000], 3 => [2, 1], 4 => [1, 999], 5 => [1, 2]] as $id => [$season, $episode]) {
             $this->db->exec("UPDATE media_volumes SET number = {$season} WHERE id = {$id}");
             $this->db->exec("UPDATE media_entries SET number = {$episode} WHERE id = {$id}");
@@ -125,7 +124,6 @@ final class FlatSortPlanOrderingTest extends TestCase
      */
     public function testAnEmptyNumberSortsLastInBothDirectionsAndZeroIsAValue(): void
     {
-        $this->seedLibrary();
         $this->seedSortValues('title.release_year', false);
 
         // Titles 1 and 3 hold 10, title 2 holds -2, title 5 holds 0, and title 4 and file 61 hold none.
@@ -139,7 +137,6 @@ final class FlatSortPlanOrderingTest extends TestCase
      */
     public function testAFileOfTwoEpisodesSortsByTheFilesOfBoth(): void
     {
-        $this->seedLibrary();
         $this->insert('media_entry_items', ['media_item_id' => 11, 'media_title_id' => 1, 'media_entry_id' => 11]);
         $this->insert('media_entry_items', ['media_item_id' => 11, 'media_title_id' => 1, 'media_entry_id' => 1, 'position' => 2]);
         $this->seedFile(71, 11, 10);
@@ -154,7 +151,6 @@ final class FlatSortPlanOrderingTest extends TestCase
      */
     public function testACodedColumnSortsByTheNamesAPersonReads(): void
     {
-        $this->seedLibrary();
         foreach ([1 => 1, 2 => 2, 3 => 5, 4 => null, 5 => 4] as $title => $code) {
             $this->seedProviderValue('themoviedb', 'title', 'metadataprovider_titles', 'series_kind', $title, $code, true);
         }
@@ -198,7 +194,6 @@ final class FlatSortPlanOrderingTest extends TestCase
      */
     public function testASortByAFilesOwnNumberReadsTheFilesOfThePageAlone(): void
     {
-        $this->seedLibrary();
         for ($id = 1000; $id < 1300; $id++) {
             $this->seedFile($id, null, $id, $id >= 1295 ? '2026-10-01 00:00:00' : null);
         }
@@ -246,7 +241,6 @@ final class FlatSortPlanOrderingTest extends TestCase
      */
     public function testTheKeyOfAFileWithNoSourceRowReadsNoRow(): void
     {
-        $this->seedLibrary();
         $read = 0;
         $this->db->createFunction('row_read', static function () use (&$read): int {
             $read++;
@@ -282,7 +276,6 @@ final class FlatSortPlanOrderingTest extends TestCase
     /** A list of the whole table holds the order of the ordinary sort, for the keys no source plan serves. */
     public function testAListOrdersRowsByEveryOtherKey(): void
     {
-        $this->seedLibrary();
         foreach ([11 => [480, 2, 90], 12 => [2160, 6, 0], 21 => [1080, 2, 12], 31 => [480, 8, 45], 51 => [720, 1, 90]] as $id => [$height, $channels, $seconds]) {
             $this->insert('mediainfo_video_tracks', ['media_file_id' => $id, 'stream_order' => 0, 'height' => $height, 'width' => $height * 2, 'bit_depth' => $channels]);
             $this->insert('mediainfo_audio_tracks', ['media_file_id' => $id, 'stream_order' => 1, 'channels' => $channels]);

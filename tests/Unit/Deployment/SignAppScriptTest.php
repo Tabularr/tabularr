@@ -53,20 +53,26 @@ final class SignAppScriptTest extends TestCase
 
         BASH;
 
+    /** The bash that runs the script, or '' when this host has none with openssl and od, which a process asks once. */
+    private static ?string $usable = null;
+
+    /** @var array<string, array{key: string, certificate: string}> what openssl made for each subject, because making a key takes longest */
+    private static array $certificates = [];
+
     private string $bash;
     private string $root;
+    /** The case's folder as PHP opens it. */
+    private string $folder;
 
     protected function setUp(): void
     {
-        $bash = self::findBash();
-        if ($bash === null) {
-            self::markTestSkipped('No bash on this host to run deploy/macos/sign-app.sh with.');
+        self::$usable ??= $this->findUsableBash();
+        if (self::$usable === '') {
+            self::markTestSkipped('No bash with openssl and od on this host to run deploy/macos/sign-app.sh with.');
         }
-        $this->bash = $bash;
-        $this->root = $this->bashPath($this->createTemporaryDirectory('sign-app'));
-        if (!$this->shell('command -v openssl >/dev/null && command -v od >/dev/null')->isSuccessful()) {
-            self::markTestSkipped('No openssl or od in this bash.');
-        }
+        $this->bash = self::$usable;
+        $this->folder = $this->createTemporaryDirectory('sign-app');
+        $this->root = $this->bashPath($this->folder);
 
         file_put_contents($this->native('rcodesign'), self::FAKE_RCODESIGN);
         chmod($this->native('rcodesign'), 0o755);
@@ -360,12 +366,25 @@ final class SignAppScriptTest extends TestCase
     /** A key and a self-signed certificate under `$folder`, with the subject Apple gives a Developer ID. */
     private function makeCertificate(string $folder, string $commonName, string $team): void
     {
+        $subject = "/UID={$team}/CN={$commonName}/OU={$team}/O=Test Signer/C=US";
+        $made = self::$certificates[$folder . $subject] ?? null;
+        if ($made !== null) {
+            mkdir($this->native($folder), 0o777, true);
+            file_put_contents($this->native($folder . '/key.pem'), $made['key']);
+            file_put_contents($this->native($folder . '/cert.pem'), $made['certificate']);
+
+            return;
+        }
         $this->shell(
             'mkdir -p "$1" && d="$(cygpath -m "$1" 2>/dev/null || printf "%s" "$1")" && '
             . 'MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$d/key.pem" -out "$d/cert.pem" -subj "$2" 2>/dev/null',
             $this->root . '/' . $folder,
-            "/UID={$team}/CN={$commonName}/OU={$team}/O=Test Signer/C=US",
+            $subject,
         )->mustRun();
+        self::$certificates[$folder . $subject] = [
+            'key' => (string) file_get_contents($this->native($folder . '/key.pem')),
+            'certificate' => (string) file_get_contents($this->native($folder . '/cert.pem')),
+        ];
     }
 
     /** @param array<string, string> $change */
@@ -470,20 +489,24 @@ final class SignAppScriptTest extends TestCase
     /** A path under the case's folder as PHP opens it. */
     private function native(string $relative): string
     {
-        return $this->nativeRoot() . '/' . $relative;
-    }
-
-    private function nativeRoot(): string
-    {
-        $process = new Process([$this->bash, '-c', 'cygpath -m "$1" 2>/dev/null || printf "%s" "$1"', $this->bash, $this->root]);
-        $process->mustRun();
-
-        return trim($process->getOutput());
+        return $this->folder . '/' . $relative;
     }
 
     private static function repoPath(): string
     {
         return str_replace('\\', '/', dirname(__DIR__, 3));
+    }
+
+    /** The bash to run the script with, or '' when there is none or it lacks a program the script calls. */
+    private function findUsableBash(): string
+    {
+        $bash = self::findBash();
+        if ($bash === null) {
+            return '';
+        }
+        $this->bash = $bash;
+
+        return $this->shell('command -v openssl >/dev/null && command -v od >/dev/null')->isSuccessful() ? $bash : '';
     }
 
     /** bash, which on Windows is Git for Windows' own, never the WSL launcher in System32. */

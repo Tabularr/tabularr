@@ -96,6 +96,18 @@ final class ToolLocator
     }
 
     /**
+     * Runs questions about several tools as one search, as {@see ExecutableSearch::inOnePass()} says.
+     *
+     * @template T
+     * @param callable(): T $questions
+     * @return T
+     */
+    public function inOnePass(callable $questions): mixed
+    {
+        return $this->search->inOnePass($questions);
+    }
+
+    /**
      * Where a tool will be executed from, or null when nothing will be.
      *
      * A configured path is checked as given, with no fallback. Falling back would show the

@@ -5,9 +5,15 @@ declare(strict_types=1);
 /** One program of a run: a group of tests, or a tool. */
 final class GateUnit
 {
-    /** The tiers, in the order they start: what fails most often, and then the longest. */
-    public const int FIRST = 0;
-    public const int REST = 1;
+    /**
+     * The tiers, in the order they start. The quick part is every fast class, the JavaScript tests,
+     * the linters, and the list of tests, which find half of what rejects a branch in a minute or
+     * two. PHPStan and the slow classes that fail most often follow, and with the quick part they
+     * are the first phase. The rest is the longest first.
+     */
+    public const int QUICK = 0;
+    public const int FIRST = 1;
+    public const int REST = 2;
 
     /** A tool says nothing until it is done. PHPStan takes 67 s without its cache, and alone. */
     public const float LIMIT_SECONDS = 600.0;
@@ -19,6 +25,8 @@ final class GateUnit
     public array $defects = [];
     public ?int $exit = null;
     public float $seconds = 0.0;
+    /** The processor seconds of it and of everything it started, or null when the system did not say. */
+    public ?float $processor = null;
     public bool $finished = false;
     /** Why it could not be run to its end, when that was not its own doing. */
     public ?string $cut = null;
@@ -67,6 +75,10 @@ final class GateUnit
         public readonly bool $slow = false,
         /** @var (Closure(GateTools): ?GateUnit)|null builds it again for a tree, when it does not run on the whole one */
         public readonly ?Closure $repeat = null,
+        /** What starts before the others of its tier: the higher number. For a test it is how often its classes rejected a landing. */
+        public readonly int $rank = 0,
+        /** Whether its PHP reads the compiled files its tree keeps, which pays for a process that loads most of the source. */
+        public readonly bool $compiled = false,
     ) {}
 
     /** Removes what a run of it left that was ended, so the next run is judged by its own. */
@@ -158,10 +170,11 @@ final class GateUnit
     }
 
     /** Takes the end of its process. */
-    public function close(int $exit, float $seconds): void
+    public function close(int $exit, float $seconds, ?float $processor = null): void
     {
         $this->exit = $exit;
         $this->seconds = $seconds;
+        $this->processor = $processor;
         if ($this->isTests()) {
             $this->readReport();
         }
@@ -172,7 +185,7 @@ final class GateUnit
 }
 
 /**
- * Runs units side by side, at most `$slots` at once, the lowest tier first and the longest first in it.
+ * Runs units side by side, at most `$slots` at once, the lowest tier first, and in it the highest rank and then the longest.
  *
  * `$room` is asked before a start for how many may run now, and units wait while it says none.
  */
@@ -181,13 +194,15 @@ final class GateRunner
     /** @var list<GateUnit> */
     private array $waiting = [];
 
-    /** @var array<int,array{unit: GateUnit, process: GateProcess, size: int, moved: float}> */
+    /** @var array<int,array{unit: GateUnit, process: GateProcess, size: int, moved: float, compiled: GateCompiled|null}> what a unit took is free again once its entry goes */
     private array $running = [];
 
     /** @var list<GateUnit> */
     public array $done = [];
 
     private int $next = 0;
+    /** The last tier that still starts, once {@see finishOnly()} named one. */
+    private int $last = GateUnit::REST;
 
     private readonly GateClock $clock;
     private float $looked = 0.0;
@@ -208,7 +223,7 @@ final class GateRunner
     public function add(GateUnit ...$units): void
     {
         array_push($this->waiting, ...array_values($units));
-        usort($this->waiting, static fn(GateUnit $a, GateUnit $b): int => [$a->tier, $b->expected] <=> [$b->tier, $a->expected]);
+        usort($this->waiting, static fn(GateUnit $a, GateUnit $b): int => [$a->tier, $b->rank, $b->expected] <=> [$b->tier, $a->rank, $a->expected]);
     }
 
     /** @param (Closure(): bool)|null $ends called with each turn of the loop, and ends the run when it says so */
@@ -259,6 +274,12 @@ final class GateRunner
         $this->add(...$waiting, ...$ended);
     }
 
+    /** Starts nothing any more of a tier after this one, though it still counts as waiting. */
+    public function finishOnly(int $tier): void
+    {
+        $this->last = $tier;
+    }
+
     /** @return list<GateUnit> */
     public function running(): array
     {
@@ -292,16 +313,18 @@ final class GateRunner
         $free = $slots - $this->taken();
         foreach ($this->waiting as $index => $unit) {
             // One that waits for room gets it before what comes after it.
-            if ($free <= 0 || ($unit->slots > $free && $this->running !== [])) {
+            if ($unit->tier > $this->last || $free <= 0 || ($unit->slots > $free && $this->running !== [])) {
                 return;
             }
             unset($this->waiting[$index]);
             $this->waiting = array_values($this->waiting);
             @mkdir($unit->work, 0777, true);
+            $compiled = $unit->compiled ? GateCompiled::take($this->tree) : null;
             $this->running[$this->next++] = [
+                'compiled' => $compiled,
                 'unit' => $unit,
                 'process' => GateProcess::start(
-                    $unit->command,
+                    $compiled === null ? $unit->command : [$unit->command[0], ...$compiled->arguments(), ...array_slice($unit->command, 1)],
                     $this->tree,
                     $unit->output(),
                     $unit->environment,
@@ -342,7 +365,7 @@ final class GateRunner
                 continue;
             }
             unset($this->running[$key]);
-            $unit->close($exit, $process->seconds());
+            $unit->close($exit, $process->seconds(), $process->processor());
             $this->done[] = $unit;
             if ($unit->whenDone !== null) {
                 ($unit->whenDone)($unit);
@@ -380,19 +403,13 @@ final class GateTests
     private const string WALKS = '/RecursiveDirectoryIterator|\bls-files\b|\bglob\(|\bscandir\(/';
     /** The longest single test takes about 25 s alone, and more beside the rest of a landing. */
     private const float QUIET_SECONDS = 300.0;
-    /** Compiled PHP older than this is emptied at the start of a landing or a check, so a tree's copy holds only what its recent runs compiled. */
-    public const int COMPILED_SECONDS = 7 * 86_400;
-    /** Compiled PHP larger than this is emptied at the start of a landing or a check, because nothing else bounds it. */
-    public const int COMPILED_BYTES = 300 * 1024 * 1024;
-    /** The file in the folder of compiled PHP that holds the time it was last emptied, which OPcache passes by. */
-    private const string COMPILED_STAMP = 'emptied-at';
 
     private int $count = 0;
     /** @var array<string,float> what each class takes on a quiet machine, or the least it took in the last run while it is measured */
     private array $times = [];
     /** @var array<string,float> the shortest run of each class that is being measured */
     private array $shortest = [];
-    /** @var array<string,true>|null */
+    /** @var array<string,int>|null */
     private ?array $rejected = null;
     /** @var array<string,bool>|null the test files whose text walks folders or asks git for the tree */
     private ?array $walks = null;
@@ -467,15 +484,15 @@ final class GateTests
         return isset($this->rejected()[$file]);
     }
 
-    /** @return array<string,true> the test files that rejected a landing lately */
+    /** @return array<string,int> the test files that rejected a landing lately, with how many each rejected */
     private function rejected(): array
     {
         if ($this->rejected === null) {
             $this->rejected = [];
             foreach (GateFile::tail($this->state . '/history.jsonl', 400) as $entry) {
                 if (($entry['result'] ?? null) === 'rejected' && preg_match_all('/^Tests\\\\[\w\\\\]+/m', (string) ($entry['text'] ?? ''), $match) > 0) {
-                    foreach ($match[0] as $class) {
-                        $this->rejected[self::fileOf($class)] = true;
+                    foreach (array_unique(array_map(self::fileOf(...), $match[0])) as $file) {
+                        $this->rejected[$file] = ($this->rejected[$file] ?? 0) + 1;
                     }
                 }
             }
@@ -619,6 +636,8 @@ final class GateTests
     /**
      * The fast classes as processes, those of the guards and of what changed first.
      *
+     * All of them are in the quick part, because together they take less than some slow classes do.
+     *
      * @param list<string> $files
      * @param array<string,string> $changed
      * @param int|null $groups how many processes the guards run in, and the rest too, or null for a landing's
@@ -627,22 +646,22 @@ final class GateTests
     public function fast(array $files, array $changed = [], ?int $groups = null): array
     {
         $guards = array_values(array_filter($files, fn(string $file): bool => isset($changed[$file]) || $this->isGuard($file)));
-        $first = $this->groups($guards, $groups ?? self::GUARD_GROUPS, 'fast guards', GateUnit::FIRST);
+        $first = $this->groups($guards, $groups ?? self::GUARD_GROUPS, 'fast guards', GateUnit::QUICK, 1);
 
-        return [...$first, ...$this->groups(array_values(array_diff($files, $guards)), $groups ?? self::FAST_GROUPS - count($first))];
+        return [...$first, ...$this->groups(array_values(array_diff($files, $guards)), $groups ?? self::FAST_GROUPS - count($first), tier: GateUnit::QUICK)];
     }
 
     /**
      * Fast classes in groups of about the same length, each one process.
      *
-     * A class that rejected a landing before comes first in its group.
+     * The classes that rejected most landings come first in their group.
      *
      * @param list<string> $files
      * @return list<GateUnit>
      */
-    public function groups(array $files, int $groups = self::FAST_GROUPS, string $name = 'fast tests', int $tier = GateUnit::REST): array
+    public function groups(array $files, int $groups = self::FAST_GROUPS, string $name = 'fast tests', int $tier = GateUnit::REST, int $rank = 0): array
     {
-        usort($files, fn(string $a, string $b): int => [isset($this->rejected()[$b]), $this->expected($b)] <=> [isset($this->rejected()[$a]), $this->expected($a)]);
+        usort($files, fn(string $a, string $b): int => [$this->rejected()[$b] ?? 0, $this->expected($b)] <=> [$this->rejected()[$a] ?? 0, $this->expected($a)]);
         $groups = max(1, min($groups, count($files)));
         $lists = array_fill(0, $groups, []);
         $lengths = array_fill(0, $groups, 0.0);
@@ -654,7 +673,7 @@ final class GateTests
         $units = [];
         foreach ($lists as $index => $list) {
             if ($list !== []) {
-                $units[] = $this->unit($name . ' ' . ($index + 1), $list, $lengths[$index] + 0.4, cached: true, tier: $tier);
+                $units[] = $this->unit($name . ' ' . ($index + 1), $list, $lengths[$index] + 0.4, cached: true, tier: $tier, rank: $rank);
             }
         }
 
@@ -671,12 +690,13 @@ final class GateTests
     {
         $seconds = $this->times[$file] ?? 5.0;
         $name = basename($file, '.php');
+        $rank = $this->rejected()[$file] ?? 0;
         $source = (string) file_get_contents($this->tree . '/' . $file);
         $parts = $seconds > self::SPLIT_SECONDS && count($ids) > 1 && !str_contains($source, '#[Depends') && !str_contains($source, '@depends')
             ? min(count($ids), (int) ceil($seconds / self::SPLIT_INTO_SECONDS))
             : 1;
         if ($parts === 1) {
-            return [$this->unit($name, [$file], $seconds, tier: $tier, slow: true)];
+            return [$this->unit($name, [$file], $seconds, tier: $tier, slow: true, rank: $rank)];
         }
         $units = [];
         for ($part = 0; $part < $parts; $part++) {
@@ -686,7 +706,7 @@ final class GateTests
                     $mine[] = $id;
                 }
             }
-            $units[] = $this->unit($name . ' (' . ($part + 1) . ' of ' . $parts . ')', [$file], $seconds / $parts, $mine, tier: $tier, slow: true);
+            $units[] = $this->unit($name . ' (' . ($part + 1) . ' of ' . $parts . ')', [$file], $seconds / $parts, $mine, tier: $tier, slow: true, rank: $rank);
         }
 
         return $units;
@@ -698,13 +718,13 @@ final class GateTests
      * @param list<string> $files
      * @param list<string> $ids
      */
-    public function unit(string $name, array $files, float $expected, array $ids = [], bool $cached = false, int $tier = GateUnit::REST, bool $slow = false): GateUnit
+    public function unit(string $name, array $files, float $expected, array $ids = [], bool $cached = false, int $tier = GateUnit::REST, bool $slow = false, int $rank = 0): GateUnit
     {
         $work = $this->work . '/unit-' . (++$this->count);
         @mkdir($work, 0777, true);
         $this->writePaths($work . '/files.txt', $files);
         $command = [
-            PHP_BINARY, '-d', 'auto_prepend_file=' . __DIR__ . '/record/prepend.php', ...($cached ? $this->compiled() : []), 'vendor/bin/phpunit',
+            PHP_BINARY, '-d', 'auto_prepend_file=' . __DIR__ . '/record/prepend.php', 'vendor/bin/phpunit',
             '--extension', 'GateReport', '--no-progress', '--colors=never', '--cache-directory', $work . '/cache',
             '--fail-on-risky', '--fail-on-deprecation', '--fail-on-incomplete',
             '--test-files-file', $work . '/files.txt',
@@ -730,6 +750,8 @@ final class GateTests
             ids: $ids,
             tier: $tier,
             slow: $slow,
+            rank: $rank,
+            compiled: $cached,
         );
     }
 
@@ -745,108 +767,6 @@ final class GateTests
         $limit = GateFile::read($this->state . '/limits.json')['quiet'] ?? null;
 
         return is_int($limit) || is_float($limit) ? (float) $limit : self::QUIET_SECONDS;
-    }
-
-    /**
-     * Keeps compiled PHP on disk for processes that load most of the source, which saves a sixth of their time.
-     *
-     * Each process loads the compiled files into shared memory of its own, named by a cache ID no
-     * other process has, so two processes never share one. With the file cache alone PHP keeps a
-     * loaded copy of a file for every include until the process ends, about 32 KB for each include
-     * of a view that calls functions, and a class that draws a view thousands of times then runs
-     * out of memory among the fast classes while it passes alone. The memory is sized for a group:
-     * one of 97 classes filled PHP's default 128 MB and 8 MB of strings with 4,713 files, and a full
-     * segment caches nothing more, so each file after it was kept for every include again.
-     *
-     * @return list<string>
-     */
-    private function compiled(): array
-    {
-        $folder = self::makeCompiledFolder($this->tree);
-
-        return is_dir($folder) && extension_loaded('Zend OPcache') ? [
-            '-d', 'opcache.enable_cli=1', '-d', 'opcache.file_cache=' . $folder, '-d', 'opcache.file_cache_only=0',
-            '-d', 'opcache.cache_id=gate-' . bin2hex(random_bytes(6)), '-d', 'opcache.memory_consumption=384',
-            '-d', 'opcache.interned_strings_buffer=32', '-d', 'opcache.max_accelerated_files=20000', '-d', 'opcache.validate_timestamps=1',
-            '-d', 'opcache.revalidate_freq=0', '-d', 'opcache.jit=disable',
-        ] : [];
-    }
-
-    /** Where the test processes of a tree keep their compiled PHP, which later processes of the tree read. */
-    public static function compiledFolder(string $tree): string
-    {
-        return rtrim(str_replace('\\', '/', $tree), '/') . '/var/local/opcache';
-    }
-
-    /**
-     * Empties the tree's compiled PHP when it was last emptied over a week ago or holds more than
-     * its limit, and says why, or returns null when it is kept.
-     *
-     * OPcache adds a file for each source file a test process compiles and never removes one, so
-     * the folder grows with every version of the source a tree has run. A folder without the
-     * stamp of its last emptying is of unknown age and is emptied, which also starts its week. A
-     * file another process still holds stays, and OPcache compiles again what it misses.
-     */
-    public static function boundCompiled(string $tree, ?int $now = null, int $limit = self::COMPILED_BYTES): ?string
-    {
-        $now ??= time();
-        $folder = self::compiledFolder($tree);
-        $stamp = $folder . '/' . self::COMPILED_STAMP;
-        if (!is_dir($folder)) {
-            // Made only by the first test process that needs it, because a landing's tree may not
-            // be checked out yet, and the gate refuses a folder in the place of its worktree.
-            return null;
-        }
-        $emptied = is_file($stamp) ? trim((string) @file_get_contents($stamp)) : '';
-        $bytes = self::bytesIn($folder);
-        if ($emptied === '' || !ctype_digit($emptied)) {
-            $why = 'it had no record of when it was last emptied';
-        } elseif ($now - (int) $emptied > self::COMPILED_SECONDS) {
-            $why = 'it was older than ' . intdiv(self::COMPILED_SECONDS, 86_400) . ' days';
-        } elseif ($bytes > $limit) {
-            $why = 'it was larger than ' . self::megabytes($limit);
-        } else {
-            return null;
-        }
-        foreach (scandir($folder) ?: [] as $name) {
-            if ($name !== '.' && $name !== '..') {
-                GateFile::removeTree($folder . '/' . $name);
-            }
-        }
-        @file_put_contents($stamp, (string) $now);
-
-        return 'emptied the compiled PHP in ' . $folder . ', ' . self::megabytes($bytes) . ', because ' . $why . '.';
-    }
-
-    /** Makes the tree's folder of compiled PHP when it is missing, with the stamp that starts its week, and returns it. */
-    public static function makeCompiledFolder(string $tree, ?int $now = null): string
-    {
-        $folder = self::compiledFolder($tree);
-        if (!is_dir($folder) && @mkdir($folder, 0777, true)) {
-            @file_put_contents($folder . '/' . self::COMPILED_STAMP, (string) ($now ?? time()));
-        }
-
-        return $folder;
-    }
-
-    /** The bytes of the files under a folder, which a file that goes while it is read leaves out. */
-    private static function bytesIn(string $folder): int
-    {
-        $bytes = 0;
-        foreach (scandir($folder) ?: [] as $name) {
-            if ($name === '.' || $name === '..') {
-                continue;
-            }
-            $path = $folder . '/' . $name;
-            $bytes += is_dir($path) && !is_link($path) ? self::bytesIn($path) : (int) @filesize($path);
-        }
-
-        return $bytes;
-    }
-
-    private static function megabytes(int $bytes): string
-    {
-        return round($bytes / 1024 / 1024) . ' MB';
     }
 
     /**
@@ -870,7 +790,9 @@ final class GateTests
             expected: 100,
             environment: ['XDEBUG_MODE' => 'off', 'TABULARR_QUEUED_RUN' => '1'],
             whenDone: $whenDone,
-            tier: GateUnit::FIRST,
+            tier: GateUnit::QUICK,
+            // Every slow class waits for it.
+            rank: PHP_INT_MAX,
         );
     }
 

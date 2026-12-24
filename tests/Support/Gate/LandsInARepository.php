@@ -161,9 +161,13 @@ trait LandsInARepository
      *
      * A check keeps its output under the system temp rather than in its tree, so the output of
      * every tree a test checked is removed here, or each run of these tests would leave folders there.
+     * On Windows a tree's compiled PHP holds junctions, which a plain walk of the tree cannot remove.
      */
     protected function tearDown(): void
     {
+        foreach ([...glob($this->root . '/*', GLOB_ONLYDIR) ?: [], ...glob($this->root . '/*/*', GLOB_ONLYDIR) ?: []] as $tree) {
+            \GateCompiled::forget($tree);
+        }
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS)) as $item) {
             if ($item instanceof \SplFileInfo && $item->isFile()) {
                 chmod($item->getPathname(), 0o666);

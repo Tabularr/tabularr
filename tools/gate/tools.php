@@ -163,6 +163,7 @@ final class GateTools
             slots: $workers,
             scripts: $files,
             shared: $shared,
+            tier: GateUnit::QUICK,
         );
     }
 
@@ -185,7 +186,7 @@ final class GateTools
             $this->work . '/eslint-' . bin2hex(random_bytes(3)),
             expected: 30,
             splitOutput: true,
-            tier: GateUnit::FIRST,
+            tier: GateUnit::QUICK,
         );
     }
 
@@ -197,7 +198,7 @@ final class GateTools
             $this->work . '/stylelint-' . bin2hex(random_bytes(3)),
             expected: 5,
             splitOutput: true,
-            tier: GateUnit::FIRST,
+            tier: GateUnit::QUICK,
         );
     }
 

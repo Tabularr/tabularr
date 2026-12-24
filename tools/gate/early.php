@@ -11,9 +11,10 @@ declare(strict_types=1);
  * alone. When nothing is confirmed, the processes that were ended start again, and the end of the run
  * asks every failure that has no answer.
  *
- * A landing lets its first phase finish after a confirmed failure, so its rejection names every failure
- * of that phase. The processes that were ended start again, no other failure is asked, and the run ends
- * once every unit of tier `GateUnit::FIRST` is done.
+ * A landing lets the phase of a confirmed failure finish, so its rejection names every failure of that
+ * phase. That is the quick part for a failure in it, and else the whole first phase. The processes of
+ * the phase that were ended start again, no other failure is asked, and the run ends once every unit
+ * of the phase is done.
  */
 final class GateEarly
 {
@@ -39,6 +40,8 @@ final class GateEarly
     private float $looked = 0.0;
     /** Whether a failure is confirmed, and the run waits only for its first phase to end. */
     private bool $finishing = false;
+    /** @var array<string,int> the tier each failure came from, by its name */
+    private array $tiers = [];
 
     /**
      * @param GateRunner $beside runs what is asked again beside the rest
@@ -64,7 +67,7 @@ final class GateEarly
     public function look(GateRunner $runner, GateOutcome $outcome): bool
     {
         if ($this->finishing) {
-            return !self::firstRemains($runner);
+            return !self::remains($runner, $outcome->endedAfter);
         }
         if ($this->endings >= self::ENDINGS) {
             return false;
@@ -121,13 +124,13 @@ final class GateEarly
     {
         foreach ($runner->running() as $unit) {
             foreach ($this->reported($unit) as $id => $message) {
-                $this->suspect($this->check->failureIn($unit, (string) $id, $message));
+                $this->suspect($this->check->failureIn($unit, (string) $id, $message), $unit->tier);
             }
         }
         for (; $this->judged < count($runner->done); $this->judged++) {
             $unit = $runner->done[$this->judged];
             foreach ($unit->name === GateTests::LIST ? [] : $this->check->failuresIn($unit) as $failure) {
-                $this->suspect($failure);
+                $this->suspect($failure, $unit->tier);
             }
         }
     }
@@ -161,13 +164,14 @@ final class GateEarly
     }
 
     /** A failure that names a test or a tool, met no limit, and is not known of the target branch is asked again. */
-    private function suspect(GateFailure $failure): void
+    private function suspect(GateFailure $failure, int $tier): void
     {
         $named = $failure->test !== null || ($failure->tool !== null && $failure->problems !== []);
         if (isset($this->seen[$failure->name]) || !$named || $failure->limited) {
             return;
         }
         $this->seen[$failure->name] = true;
+        $this->tiers[$failure->name] = $tier;
         // What the target branch is known to fail of a tool may hold a problem that is the branch's own.
         if (($failure->tool !== null && $failure->tool !== GateTools::VITEST) || !($this->isKnown)($failure)) {
             $this->waiting[] = $failure;
@@ -220,18 +224,20 @@ final class GateEarly
     /**
      * Takes a confirmed failure as the one the run ends at, and says whether it ends now.
      *
-     * While a unit of the first phase has not run to its end, a landing lets the processes that were
-     * ended start again and asks nothing more, so the end of that phase names every failure in it.
+     * While a unit of the failure's phase has not run to its end, a landing lets the processes of the
+     * phase that were ended start again and asks nothing more, so its end names every failure in it.
      *
      * @param bool $halted whether the processes were ended to ask it, which put the target branch's commit in the tree
      */
     private function end(GateFailure $failure, GateRunner $runner, GateOutcome $outcome, bool $halted): bool
     {
         $outcome->ended = $failure;
-        if (!$this->finishesFirstPhase || !self::firstRemains($runner)) {
+        $outcome->endedAfter = min(GateUnit::FIRST, $this->tiers[$failure->name] ?? GateUnit::FIRST);
+        if (!$this->finishesFirstPhase || !self::remains($runner, $outcome->endedAfter)) {
             return true;
         }
         $this->finishing = true;
+        $runner->finishOnly($outcome->endedAfter);
         $this->beside->stop();
         $this->asked = [];
         $this->waiting = [];
@@ -242,9 +248,9 @@ final class GateEarly
         return false;
     }
 
-    /** Whether a unit of the first phase waits or runs. */
-    private static function firstRemains(GateRunner $runner): bool
+    /** Whether a unit of a tier, or of one before it, waits or runs. */
+    private static function remains(GateRunner $runner, int $tier): bool
     {
-        return array_any([...$runner->waiting(), ...$runner->running()], static fn(GateUnit $unit): bool => $unit->tier === GateUnit::FIRST);
+        return array_any([...$runner->waiting(), ...$runner->running()], static fn(GateUnit $unit): bool => $unit->tier <= $tier);
     }
 }

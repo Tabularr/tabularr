@@ -272,6 +272,9 @@ both muxers write them last, so it stays `Incomplete`.
 ffmpeg reads the file as one of the formats `ToolInputFormats` lists, and the last 4 MB of what it
 writes are kept.
 
+On Windows the decode runs inside PowerShell, so the inspector answers `Unknown` without starting it
+when no ffmpeg can run.
+
 `Unknown` covers an extension outside `PROBEABLE_EXTENSIONS`, a missing ffmpeg, a timeout, an
 ffmpeg something else killed before the deadline, such as the OOM killer, and a spent budget of `FILE_USE_COMPLETENESS_PROBES_PER_RUN` checks. The inspector cannot see a
 live encode, whose container carries no duration yet and so decodes to whatever exists. The

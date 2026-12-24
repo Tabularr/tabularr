@@ -16,10 +16,8 @@ use App\Web\Routing\Router;
 use App\Web\Security\CsrfService;
 use App\Web\Security\PublicRouteRegistry;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Help\BuiltHelp;
 use Tests\Support\Web\CheckedViewRenderer;
-
-require_once __DIR__ . '/../../../../tools/build-help-core.php';
 
 /**
  * Every help address dispatched through the router, so the route that answers is the one that
@@ -30,10 +28,6 @@ require_once __DIR__ . '/../../../../tools/build-help-core.php';
  */
 final class HelpRoutesTest extends TestCase
 {
-    use CreatesTemporaryDirectories;
-
-    private const string SITE = __DIR__ . '/../../../../site';
-
     private const string VIEWS = __DIR__ . '/../../../../src/Web/Views';
 
     private const string SHOT = "\xFF\xD8\xFF\xE0 a shot \xFF\xD9";
@@ -42,8 +36,7 @@ final class HelpRoutesTest extends TestCase
 
     protected function setUp(): void
     {
-        $out = $this->createTemporaryDirectory('help-routes');
-        self::assertSame([], \HelpBuild::build(self::SITE, $out)['problems']);
+        $out = BuiltHelp::folder('the routes');
         // The build copies the shots the site's help pages show, so the folder may exist.
         if (!is_dir($out . '/shots/dark')) {
             mkdir($out . '/shots/dark', 0o777, true);
