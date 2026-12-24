@@ -908,12 +908,24 @@ compaction that ran out of room gives back all it took.
 | The check that starts a background runner | Starts none, although the lease reads as stale |
 | The queue | Claims no run. The Tasks page names Optimize Databases as what each run waits for |
 | A task worker, a notification sender, and every script of `bin/` | Waits in `SqliteBusyRetry` for as long as the compaction lasts, and its tries are not used up |
-| A change a person saves or a launch they make on a page | Waits during the first `WEB_COMPACTION_WAIT_SECONDS` of the compaction, 10, and is answered 503 after them with the sentence that nothing was saved or started and to try again in a few minutes, because a small machine has two web workers and each request that waited longer would hold one. The kernel asks `SaveDuringCompactionGate` before it routes the request, so nothing of it was done, and the page keeps what was typed |
+| A change a person saves or a launch they make on a page | Goes on while its database takes writes, as the paragraph below the table says. Otherwise it waits during the first `WEB_COMPACTION_WAIT_SECONDS` of the compaction, 10, and is answered 503 after them with the sentence that nothing was saved or started and to try again in a few minutes, because a small machine has two web workers and each request that waited longer would hold one. The kernel asks `SaveDuringCompactionGate` before it routes the request, so nothing of it was done, and the page keeps what was typed |
+| Cancel Task, on a page or through `/api/v1` | Stops Optimize Databases itself at once, because `TaskLifecycleService::cancel()` ends its process before it stores the cancel, and SQLite takes a compaction back when its process ends. For the run of another task the cancel cannot be stored, so the answer says that the task goes on and to press the button again |
 | A webhook under `/hooks/triggers/` | Is kept in `runtime/held-calls`, answered 200, and taken up by `HeldCallsDuty` afterwards, see [API.md](API.md#calls-that-arrive-while-tabularr-can-take-none) |
-| A change through `/api/v1` | Waits during the same 10 seconds and is answered 503 with `Retry-After` after them |
+| A change through `/api/v1` | Goes on while its database takes writes, and otherwise waits during the same 10 seconds and is answered 503 with `Retry-After` after them |
 | A read through `/api/v1` | Goes on, and leaves no mark of when its token was last used |
 | A request of a page that is not a read and saves nothing, such as the preview in a dialog, the test of a connection, or Restart | Goes on. `SaveDuringCompactionGate::SAVES_NOTHING` names its route, and any route it does not name counts as a save |
 | A read of a page that also writes, such as one that remembers the page size | Waits the busy timeout, as for any other writer, and then fails |
+
+The lock stands for all steps, so no run begins between two of them. What SQLite lets nobody write is less: the main
+database while its search indexes are rebuilt and while it is vacuumed, `runtime.db` while that is vacuumed, and neither
+between two steps or where a scheduled run leaves a database as it is. `DatabaseCompaction::locking()` says which in
+`runtime/database-compaction.json`, beside the lock because Windows lets nobody read a locked file. While the main database
+is held every save is refused. While `runtime.db` is held only the saves are that write it too or that lock both databases,
+which a transaction begun with `BEGIN IMMEDIATE` does, and `SaveDuringCompactionGate::WRITES_RUNTIME_TOO` names their
+routes. Of the 396 routes of a page that are not reads, a walk through the call graph of each handler found 116 that write no
+table, 90 that write the main database alone, 75 that launch or retry a task, whose row is in the main database, and the rest
+that the list names or that only put a count into a cache. A new route that writes `runtime.db` belongs in that list, because
+its save would otherwise wait for the busy timeout there.
 
 ## Invariants
 

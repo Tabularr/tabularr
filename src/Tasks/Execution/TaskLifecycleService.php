@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tasks\Execution;
 
 use App\Config\SettingsRegistry;
+use App\Core\Background\WorkPause;
+use App\Core\Background\WorkPauseReason;
 use App\Core\Files\EndedOutputTemps;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -86,6 +88,7 @@ class TaskLifecycleService
         private readonly ?DryRunFoundFiles $foundFiles = null,
         /** Where a retry of a run whose plan is read in pages copies its entries, see {@see PlanEntryDraft::fromRun()}. Optional for the tests that build the service without it, and the container names it. */
         private readonly ?PlanEntryDraft $planDraft = null,
+        private readonly WorkPause $pause = new WorkPause(),
     ) {}
 
     /**
@@ -896,6 +899,10 @@ class TaskLifecycleService
      * runs that wait through {@see TaskHandler::startWaitingRuns()}, because that worker
      * chains into no next run.
      *
+     * While Optimize Databases compacts a database, no cancel can be stored. Its own run is ended first then, because
+     * SQLite takes a compaction back when its process ends and the database takes writes again. The run of
+     * another task goes on, and the failure, whose reason is {@see WorkPauseReason::DatabaseCompaction}, says so.
+     *
      * @return Result<array<string, mixed>> Structured status the callers shape into JSON.
      */
     public function cancel(int $jobId): Result
@@ -922,6 +929,13 @@ class TaskLifecycleService
                 'already_terminal' => true,
                 'message'          => 'Task is already ' . $currentStatus . '.',
             ], 'Job already terminal.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        if ($this->pause->isCompactedBy($workerPid)) {
+            $this->terminateProcess($worker, $job->startedOnTheCommandLine());
+        } elseif ($this->pause->reason() === WorkPauseReason::DatabaseCompaction && !$this->pause->takesWrites($currentStatus !== 'queued')) {
+            return Result::runtimeFailure('Tabularr is compacting its database, so it cannot cancel this task until that has finished. The task goes on. Press ' . NameMark::of('Cancel Task') . ' again in a few minutes.', LogLevel::Notice)
+                ->withFailureReason(WorkPauseReason::DatabaseCompaction)->withCategory(LogCategory::forClass(self::class));
         }
 
         // An earlier cancel went unheeded, so this force-finalizes immediately.

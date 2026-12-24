@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Controllers;
 
+use App\Config\SettingsRegistry;
+use App\Core\Background\WorkPauseReason;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -218,7 +220,9 @@ final class JobsController
         $canceled = $this->taskLifecycleService->cancel($id)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($canceled->isFailure()) {
             $this->logger->notice('The API could not cancel job #' . $id . ': ' . $canceled->getMessage(), LogCategory::forClass(self::class));
-            return V1Responder::problem($request, new Problem(ErrorCode::InternalError, ReaderMessage::of($canceled)));
+            return V1Responder::problem($request, $canceled->getFailureReason() === WorkPauseReason::DatabaseCompaction
+                ? new Problem(ErrorCode::Unavailable, 'Tabularr is compacting its database, so it cannot cancel this task until that has finished. The task goes on. Send the request again after the time in Retry-After.', retryAfterSeconds: SettingsRegistry::API_COMPACTION_RETRY_AFTER_SECONDS)
+                : new Problem(ErrorCode::InternalError, ReaderMessage::of($canceled)));
         }
         $job = $this->jobAnswer->job($id);
 

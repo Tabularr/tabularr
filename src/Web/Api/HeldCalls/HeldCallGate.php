@@ -41,6 +41,9 @@ final readonly class HeldCallGate
     /** The largest body of a call that is kept. A larger one goes on as any call does. */
     private const int BODY_MAX_BYTES = 2 * 1024 * 1024;
 
+    /** The routes of the public API that write runtime.db as well. Every other one writes the main database alone. */
+    private const string TRIGGERS = '/api/v1/triggers';
+
     /** @var \Closure(): array{server: array<string, mixed>, post: array<string, mixed>, headers: array<string, mixed>|null, body: string} */
     private \Closure $raw;
 
@@ -63,7 +66,8 @@ final readonly class HeldCallGate
         if (str_starts_with($request->getPath(), PublicRouteRegistry::BEARER_PREFIX)
             && !in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true) && !str_ends_with($request->getPath(), '/search')
             && $this->pause->reason() === WorkPauseReason::DatabaseCompaction
-            && !$this->pause->waitForCompaction()) {
+            && !self::isStopOfATask($request->getPath())
+            && !$this->pause->takesWrites(str_starts_with($request->getPath(), self::TRIGGERS))) {
             return self::comeBack($request, SaveDuringCompactionGate::SENTENCE);
         }
 
@@ -81,6 +85,12 @@ final readonly class HeldCallGate
         $this->logger->debug('A call of another app waits until Tabularr can take it.', LogCategory::forClass(self::class));
 
         return V1Responder::data($request, ['held' => true, 'message' => 'Tabularr takes this call up in a moment.']);
+    }
+
+    /** Whether the call stops a task, which says for itself why it cannot, see {@see \App\Tasks\Execution\TaskLifecycleService::cancel()}. */
+    private static function isStopOfATask(string $path): bool
+    {
+        return preg_match('#^/api/v1/jobs/[^/]+/cancel$#', $path) === 1;
     }
 
     private static function comeBack(Request $request, string $why): Response
