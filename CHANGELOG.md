@@ -141,6 +141,9 @@ All notable changes to this project are documented here. The format follows
   the window closed by itself, so a window you had moved came back at its earlier place after an
   update, a power cut, or a sign-out. They are now written a moment after you stop moving or resizing
   it, for each open window.
+- **Desktop — An update on Windows no longer waits for a person who signed out.** When several people
+  were signed in and one signed out during the update, Setup waited 30 seconds for that person's tray
+  icon and 30 more for their window before it was done.
 - **Desktop — A maximized window gets its earlier size back.** After an update or a power cut, a
   window that comes back maximized still has the size it had before, and a minimized one comes back
   where you can see it.
@@ -174,8 +177,10 @@ All notable changes to this project are documented here. The format follows
   gives the command that puts it right.
 - **Deploy — A webhook that arrives while pacman replaces Tabularr's files is no longer lost.** For
   about two seconds of an update on Arch Linux the web server answered 404 to every request, and
-  Sonarr, Radarr, Lidarr, and Bazarr send a webhook once. Tabularr now keeps such a webhook and takes
-  it up when the new version has started. It helps updates from this version on.
+  Sonarr, Radarr, Lidarr, and Bazarr send a webhook once. Tabularr now keeps such a webhook and
+  takes it up when the new version has started. It helps updates from this version on. The same
+  holds when pacman was ended partway and the program's files are missing until you update again,
+  and the update after it restarts the server that still runs.
 - **Deploy — No task starts while `brew upgrade` replaces Tabularr.** A task that started in the moment
   between the new version's install and the restart was stopped or failed, because Homebrew deletes
   the old version's files. It now waits and starts on the new version.

@@ -451,7 +451,9 @@ So Setup opens the windows again itself, for each person who had one open.
 - At Setup's end, `OpenWindowsAgain()` in `tabularr.iss` runs `deploy/windows/open-windows-again.ps1`.
   It writes a shortcut that passes `--after-update=window` into the program folder, opens it in the
   session of each account through a one-time task, as `person-task.ps1` does for the tray icon, and
-  removes the shortcut. The person's own desktop starts the window, so it never runs elevated.
+  removes the shortcut. The person's own desktop starts the window, so it never runs elevated. A person
+  who signed out since is passed over, because Windows runs no task of theirs and waiting for one would
+  keep the others waiting, and `start-tray-again.ps1` does the same for the tray icons.
 - Where Setup runs in the person's own session, as `start-update.ps1` and the tray icon start it, it gets
   `/SILENT /NOCANCEL` and shows a small window with its progress, from before it stops Tabularr until the
   windows are open again. `ShowProgressWithoutTheKeyboard()` shows it earlier than Inno Setup would, with no
