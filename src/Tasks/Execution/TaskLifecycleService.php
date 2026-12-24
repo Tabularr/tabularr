@@ -899,7 +899,8 @@ class TaskLifecycleService
      * runs that wait through {@see TaskHandler::startWaitingRuns()}, because that worker
      * chains into no next run.
      *
-     * While Optimize Databases compacts a database, no cancel can be stored. Its own run is ended first then, because
+     * While Optimize Databases compacts a database, no cancel can be stored, because it writes the run in the main
+     * database and its line on the Events page in runtime.db. Its own run is ended first then, because
      * SQLite takes a compaction back when its process ends and the database takes writes again. The run of
      * another task goes on, and the failure, whose reason is {@see WorkPauseReason::DatabaseCompaction}, says so.
      *
@@ -933,7 +934,7 @@ class TaskLifecycleService
 
         if ($this->pause->isCompactedBy($workerPid)) {
             $this->terminateProcess($worker, $job->startedOnTheCommandLine());
-        } elseif ($this->pause->reason() === WorkPauseReason::DatabaseCompaction && !$this->pause->takesWrites($currentStatus !== 'queued')) {
+        } elseif ($this->pause->reason() === WorkPauseReason::DatabaseCompaction && !$this->pause->takesWrites(true)) {
             return Result::runtimeFailure('Tabularr is compacting its database, so it cannot cancel this task until that has finished. The task goes on. Press ' . NameMark::of('Cancel Task') . ' again in a few minutes.', LogLevel::Notice)
                 ->withFailureReason(WorkPauseReason::DatabaseCompaction)->withCategory(LogCategory::forClass(self::class));
         }

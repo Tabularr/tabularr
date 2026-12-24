@@ -424,6 +424,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
             return Result::commandFailure('Could not convert the video to MKV with its track edits')->withCause($result);
         }
         $converted = $result->getValue();
+        $report = $converted->note === '' ? $report : $report->withDetail(FileReportDetail::text($converted->note));
         if ($converted->leftOut === '') {
             return Result::successWithObject($this->changedOutcome($report));
         }

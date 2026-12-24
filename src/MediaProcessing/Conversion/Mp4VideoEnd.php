@@ -129,6 +129,15 @@ class Mp4VideoEnd
         return max([0.0, ...array_column($this->stated($path), 'hidden')]);
     }
 
+    /**
+     * How many frames of an H.265 video in an MP4 stand before its first keyframe, which no player shows and mkvmerge
+     * leaves out of an MKV, or 0 for a file that starts on a keyframe and for one of another kind.
+     */
+    public function framesBeforeAKeyframe(string $path): int
+    {
+        return array_sum(array_column($this->stated($path), 'lead'));
+    }
+
     /** Whether the file is an MP4, M4V, or MOV with a video, whose frames {@see kept()} compares. */
     public function concerns(string $path): bool
     {
@@ -203,7 +212,7 @@ class Mp4VideoEnd
      * The frames of each video track the source states, or none for a source that is no MP4 and for one
      * whose index cannot be read, which the log says.
      *
-     * @return list<array{frames: int, plays_parts: bool, hidden: float}>
+     * @return list<array{frames: int, plays_parts: bool, hidden: float, lead: int}>
      */
     private function stated(string $source): array
     {
@@ -216,7 +225,7 @@ class Mp4VideoEnd
      * The places of the videos that hold fewer frames than the source states. There is none where the
      * tracks do not line up, or where mkvmerge states no count.
      *
-     * @param list<array{frames: int, plays_parts: bool, hidden: float}> $stated
+     * @param list<array{frames: int, plays_parts: bool, hidden: float, lead: int}> $stated
      * @param list<WrittenVideo> $videos
      * @return list<int>
      */
@@ -235,7 +244,7 @@ class Mp4VideoEnd
      * @param list<WrittenVideo> $videos
      * @param list<int> $sourceIds
      * @param list<int> $short
-     * @param list<array{frames: int, plays_parts: bool, hidden: float}> $stated
+     * @param list<array{frames: int, plays_parts: bool, hidden: float, lead: int}> $stated
      * @return Result<string>
      */
     private function rewrite(string $source, string $output, array $videos, array $sourceIds, array $short, array $stated): Result
@@ -308,7 +317,7 @@ class Mp4VideoEnd
      *
      * @param list<WrittenVideo> $before
      * @param list<int> $short
-     * @param list<array{frames: int, plays_parts: bool, hidden: float}> $stated
+     * @param list<array{frames: int, plays_parts: bool, hidden: float, lead: int}> $stated
      * @return Result<null>
      */
     private function checked(string $temp, array $before, array $short, array $stated, int $trackCount): Result

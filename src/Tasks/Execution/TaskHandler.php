@@ -217,9 +217,10 @@ class TaskHandler
         }
 
         // The run is a row of the main database, which takes none while Optimize Databases compacts
-        // it, so a launch somebody asked for waits for a short compaction and is told of a long one.
+        // it, so a launch somebody asked for waits for a short compaction and is told of a long one. While
+        // runtime.db is compacted the run is queued, and it starts once that has finished.
         // A deferred launch, which a page makes as it is drawn, does not hold the page up.
-        if (!$this->deferDrainAndPublish && $this->workPause?->waitForCompaction() === false) {
+        if (!$this->deferDrainAndPublish && $this->workPause?->takesWrites(false) === false) {
             return Result::dependencyFailure(
                 'Tabularr is compacting its database, so it cannot take a new task until that has finished. Try again in a few minutes.',
                 LogLevel::Notice,

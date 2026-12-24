@@ -235,6 +235,9 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
         if ($leftOut !== '') {
             $report = $report->withDetail(FileReportDetail::text($leftOut));
         }
+        if ($made->note !== '') {
+            $report = $report->withDetail(FileReportDetail::text($made->note));
+        }
 
         // The install choke point recorded the replacement on the item, and the reconciler
         // derives the lineage from it. The task declares no path.

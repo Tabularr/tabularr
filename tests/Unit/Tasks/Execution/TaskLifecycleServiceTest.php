@@ -37,6 +37,7 @@ use App\Tasks\User\Check\CheckVideoIntegrity;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\ConvertToMp4;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -284,9 +285,10 @@ final class TaskLifecycleServiceTest extends TestCase
     }
 
     /** Nothing can store the cancel while the database is compacted, and the run goes on, so the answer says so at once. */
-    public function testACancelDuringACompactionSaysWhyItCannotBeMade(): void
+    #[DataProvider('databasesThatAreHeld')]
+    public function testACancelDuringACompactionSaysWhyItCannotBeMade(string $database): void
     {
-        [$pause, $holder] = HeldWorkPause::compacting($this->createTemporaryDirectory('cancel-while-compacting'), sinceSeconds: 60, database: 'main', pid: 99);
+        [$pause, $holder] = HeldWorkPause::compacting($this->createTemporaryDirectory('cancel-while-compacting'), sinceSeconds: 60, database: $database, pid: 99);
         $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'running', workerPid: self::DEAD_PID)));
         $this->lifecycleRepo->expects(self::never())->method('requestCancel');
         $this->lifecycleRepo->expects(self::never())->method('forceCancelFinalize');
@@ -299,10 +301,17 @@ final class TaskLifecycleServiceTest extends TestCase
         self::assertSame(NameMark::fromStars('Tabularr is compacting its database, so it cannot cancel this task until that has finished. The task goes on. Press *Cancel Task* again in a few minutes.'), $result->getMessage());
     }
 
-    /** A run that waits is stored in the main database alone, so its cancel is made while runtime.db is compacted. */
-    public function testACancelOfAWaitingRunIsMadeWhileOnlyTheRuntimeDatabaseIsCompacted(): void
+    /** @return iterable<string, array{string}> */
+    public static function databasesThatAreHeld(): iterable
     {
-        [$pause, $holder] = HeldWorkPause::compacting($this->createTemporaryDirectory('cancel-while-compacting'), sinceSeconds: 60, database: 'runtime', pid: 99);
+        yield 'the main database, which holds the run' => ['main'];
+        yield 'runtime.db, which holds the line on the Events page' => ['runtime'];
+    }
+
+    /** Between two steps of the compaction neither database is held, so the cancel is made then. */
+    public function testACancelIsMadeBetweenTwoStepsOfTheCompaction(): void
+    {
+        [$pause, $holder] = HeldWorkPause::compacting($this->createTemporaryDirectory('cancel-while-compacting'), sinceSeconds: 60, database: '', pid: 99);
         $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'queued')));
         $this->lifecycleRepo->expects(self::once())->method('requestCancel')->willReturn(Result::successWithInt(1));
         $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(0));
