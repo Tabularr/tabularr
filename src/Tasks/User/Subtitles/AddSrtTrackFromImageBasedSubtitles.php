@@ -135,7 +135,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
     #[SkipReason(when: 'No image-based subtitle track of the video can be read, and the tracks give different reasons, such as one tagged undetermined and one whose language has no installed model. A line for each track says which. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
     private const string NONE_READABLE = '{count} image-based subtitle tracks cannot be read, for {reasons} different reasons';
 
-    #[SkipReason(when: 'Every image-based subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither its language nor its colors, because a DVD keeps both in its IFO files.', blocked: true)]
+    #[SkipReason(when: 'Every image-based subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither its language nor its colors, because a DVD keeps both in its IFO files, and no IFO file that belongs to the video is beside it. The line under the result names the IFO file of a VOB.', blocked: true)]
     private const string PROGRAM_STREAM = 'The {container} file holds neither the language nor the colors of its VobSub subtitles, so Tabularr cannot read them';
 
     #[SkipReason(when: 'Every image-based subtitle track of the video is tagged undetermined, so Tabularr does not know which model to read it with. *Set Languages of Undetermined Subtitle Tracks* reads the language.', blocked: true)]

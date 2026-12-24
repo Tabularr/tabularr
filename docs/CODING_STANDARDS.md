@@ -3549,6 +3549,14 @@ header it cannot write as mkvextract does, another codec, another container, and
 far from 0 are read by the tool that read them before, over the whole file, so a caller never knows which way ran. Each read logs which way ran
 and why.
 
+The VobSub tracks of a DVD's VOB file are read by the reader's own `extractDvdTracks()`, because the
+VOB holds neither their language nor their colors, ffprobe lists only those that start in its first
+seconds, and mkvmerge lists none. `App\MediaProcessing\Subtitles\Dvd\DvdFolder` finds the IFO file of
+the title set beside the VOB, checks that each navigation pack at the start of the VOB says it lies
+where the IFO's map lists a unit of video, and gives each track its language and its colors.
+`DvdTitleSetInfo` checks every offset of the IFO against the size of the file, because the file may be
+damaged or made to do harm.
+
 - A caller that runs a tool its own way, such as with a limit on what it writes or a stop when a task
   moves the video, hands the reader how to run it, and the reader builds the command line.
 - A task that writes a new video still copies its subtitle tracks into it the way it did. The rule is

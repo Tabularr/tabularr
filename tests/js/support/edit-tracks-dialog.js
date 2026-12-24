@@ -51,6 +51,7 @@ const FILE_TEMPLATE = `
                     <span class="et-file-note"></span>
                 </span>
             </div>
+            <div data-fast-read hidden><button type="button" data-action="track-editor.read-detailed">Read Detailed MediaInfo</button></div>
             <div class="et-file-callouts" data-file-issues></div>
             <div data-held-edits hidden></div>
             <div data-analysis-region></div>

@@ -16,6 +16,7 @@ use App\Core\Utils\SettingsPath;
 use App\MediaInfo\Database\StoredSubtitleTracks;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Dvd\DvdSubtitleStream;
 use App\MediaProcessing\Subtitles\Extraction\PictureSubtitleExtractor;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
@@ -335,6 +336,32 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
             self::assertSame([], self::lines($outcome));
         }
         self::assertSame([], $this->reads);
+    }
+
+    /** The same track with its DVD's IFO file beside the VOB is read in the language of that file. */
+    public function testAVobSubTrackOfAVobWhoseIfoFileIsKnownIsRead(): void
+    {
+        $track = $this->track(1, 'en', 'idx');
+        $track->setDvdStream(new DvdSubtitleStream(0x20, 'en', array_fill(0, 16, 0), 576));
+
+        $outcome = $this->runOn('VTS_01_1.VOB', [$track]);
+
+        self::assertFalse($outcome->isSkipped());
+        self::assertSame('Read 1 image-based subtitle track as text', $outcome->report?->summary);
+        self::assertCount(1, $this->reads);
+    }
+
+    /** Where the track says why the DVD does not describe it, the row says that under its reason, so a person knows the file to look for. */
+    public function testTheRowOfAVobSubTrackNamesTheMissingIfoFile(): void
+    {
+        $track = $this->track(1, 'eng', 'idx');
+        $track->setDvdGap('VTS_01_0.IFO is not beside the VOB file.');
+
+        $outcome = $this->runOn('VTS_01_1.vob', [$track]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('The VOB file holds neither the language nor the colors of its VobSub subtitles, so Tabularr cannot read them', $outcome->report?->summary);
+        self::assertSame(['VTS_01_0.IFO is not beside the VOB file.'], self::lines($outcome));
     }
 
     public function testAnSrtFileOfTheSameNameIsLeftAndTheTrackIsNamed(): void

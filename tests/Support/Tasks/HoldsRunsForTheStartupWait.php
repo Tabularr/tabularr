@@ -8,6 +8,7 @@ use App\Core\Background\RunnerStartupWait;
 use App\Core\Models\Result;
 use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Jobs\TaskJob;
 use PHPUnit\Framework\MockObject\Stub;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -30,6 +31,9 @@ trait HoldsRunsForTheStartupWait
 
     /** @var list<int|null> The wait each launch was given, in order, null for one that starts at once. */
     private array $startDelays = [];
+
+    /** @var list<bool> Whether each launch carried the mark of a run the startup wait is for, which the recorded input leaves out. */
+    private array $marked = [];
 
     private ?string $runnerStartFile = null;
 
@@ -65,11 +69,15 @@ trait HoldsRunsForTheStartupWait
     {
         $handler->method('launch')->willReturnCallback(function (array $input) use ($record): Result {
             $this->startDelays[] = null;
+            $this->marked[] = isset($input[TaskJob::STARTUP_WAIT_OPTION]);
+            unset($input[TaskJob::STARTUP_WAIT_OPTION]);
 
             return $record($input);
         });
         $handler->method('launchDelayed')->willReturnCallback(function (array $input, int $delay) use ($record): Result {
             $this->startDelays[] = $delay;
+            $this->marked[] = isset($input[TaskJob::STARTUP_WAIT_OPTION]);
+            unset($input[TaskJob::STARTUP_WAIT_OPTION]);
 
             return $record($input);
         });

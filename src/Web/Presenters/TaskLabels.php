@@ -29,10 +29,11 @@ final class TaskLabels
     /** The label of a task whose run puts new tracks or files in the place of the tracks it takes out. */
     public const string REPLACES_TRACKS = 'Replaces Tracks';
 
-    /** The label of a task whose run can take files out of the library with nothing in their place. */
+    /** The label of a task whose run can take files out of the library with nothing in their place under their names. */
     public const string REMOVES_FILES = 'Removes Files';
 
-    public const string REMOVES_FILES_TITLE = 'Takes files or folders out of the library and puts nothing in their place under their names.';
+    /** The tooltip of a script task that says nothing more about the files it takes out. A built-in task declares its own. */
+    public const string REMOVES_FILES_TITLE = 'Can remove files or folders from the library.';
 
     public const string EXPERIMENTAL = 'Experimental';
 
@@ -65,7 +66,8 @@ final class TaskLabels
             $labels[] = self::label(self::REMOVES_TRACKS, BadgeTone::Danger, self::REMOVES_TRACKS_TITLE);
         }
         if ($definition->takesFilesOut()) {
-            $labels[] = self::label(self::REMOVES_FILES, BadgeTone::Danger, self::REMOVES_FILES_TITLE);
+            $title = $definition->removesFilesTitle();
+            $labels[] = self::label(self::REMOVES_FILES, BadgeTone::Danger, $title !== '' ? $title : self::REMOVES_FILES_TITLE);
         }
         if ($definition->isLossy()) {
             $labels[] = self::label(self::LOSSY, BadgeTone::Warning, self::LOSSY_TITLE);

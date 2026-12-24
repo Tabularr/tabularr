@@ -99,6 +99,7 @@ use App\Tasks\Execution\TaskRunOptions;
     ],
     mutatesFiles : true,
     removesFiles : true,
+    removesFilesTitle : 'Moves every file of the title to the trash and removes the folders left empty. Nothing takes their place.',
     // The media manager half of this task is the "Also remove from media manager" option
     // above, performed as a deletion once the files are in the trash. `afterBatch()`
     // therefore asks the media servers alone, and a "Rename in Media Managers" checkbox would be

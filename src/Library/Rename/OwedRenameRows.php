@@ -16,12 +16,13 @@ use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\RuntimeProcessContext;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\RowCast;
 use App\Library\Owed\OwedWorkLedger;
 
 /**
  * What the rows of unfinished renames of the owed work ledger have in common, the reasons
  * {@see OwedWorkLedger::NAME_TRADE}, {@see OwedWorkLedger::SIDECAR_MOVE}, {@see OwedWorkLedger::FILE_RECORD},
- * and {@see OwedWorkLedger::RENAME_RUN}: the process that holds a row, the attempts that could not finish
+ * {@see OwedWorkLedger::RENAME_RUN}, and {@see OwedWorkLedger::TITLE_FOLDER_MOVE}: the process that holds a row, the attempts that could not finish
  * it, and its end. The number that names a row is the ledger's and never names two, so it is enough for
  * every reason.
  */
@@ -60,6 +61,28 @@ final readonly class OwedRenameRows
     }
 
     /**
+     * The reasons that hold a row an attempt could not finish.
+     *
+     * @return Result<list<string>>
+     */
+    public function reasonsThatWait(): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT DISTINCT reason FROM scan_owed_work_items
+              WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run', 'title-folder-move') AND COALESCE(json_extract(detail, '$.why'), '') <> ''",
+            [],
+            'read which unfinished renames wait',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): string => RowCast::string($row['reason'] ?? ''), $rows->getValue()), 'The unfinished renames that wait are read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Deletes a row once nothing of it is left to do.
      *
      * @return Result<null>
@@ -67,7 +90,7 @@ final readonly class OwedRenameRows
     public function delete(int $id): Result
     {
         $deleted = $this->runner->execute(
-            "DELETE FROM scan_owed_work_items WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run') AND subject_id = :id",
+            "DELETE FROM scan_owed_work_items WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run', 'title-folder-move') AND subject_id = :id",
             [':id' => [$id, SQLITE3_INTEGER]],
             'delete a finished rename',
             LogCategory::forClass(self::class),
@@ -86,7 +109,7 @@ final readonly class OwedRenameRows
     {
         $changed = $this->runner->execute(
             "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.worker_pid', :pid, '$.worker_start_mark', :mark)
-              WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run') AND subject_id = :id
+              WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run', 'title-folder-move') AND subject_id = :id
                 AND json_extract(detail, '$.worker_pid') = :from_pid AND json_extract(detail, '$.worker_start_mark') = :from_mark",
             [
                 ':id'        => [$id, SQLITE3_INTEGER],
@@ -117,7 +140,7 @@ final readonly class OwedRenameRows
         $changed = $this->runner->execute(
             "UPDATE scan_owed_work_items
                 SET detail = json_set(detail, '$.unfinished_since', :since, '$.why', :why, '$.tries', :tries, '$.retry_at', :retry_at)
-              WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run') AND subject_id = :id",
+              WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run', 'title-folder-move') AND subject_id = :id",
             [
                 ':id'       => [$id, SQLITE3_INTEGER],
                 ':since'    => [$note->unfinishedSince > 0 ? $note->unfinishedSince : $now, SQLITE3_INTEGER],
@@ -141,7 +164,7 @@ final readonly class OwedRenameRows
     public function followed(int $id): Result
     {
         $changed = $this->runner->execute(
-            "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.followed', 1) WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run') AND subject_id = :id",
+            "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.followed', 1) WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run', 'title-folder-move') AND subject_id = :id",
             [':id' => [$id, SQLITE3_INTEGER]],
             'note that the library follows a finished rename',
             LogCategory::forClass(self::class),

@@ -29,6 +29,7 @@ use App\MediaInfo\Services\FfprobeFallbackProber;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\Services\MediaInfoWriteBatch;
 use App\MediaInfo\Services\StatisticsWriterReader;
+use App\MediaInfo\Services\StatisticsWriterRun;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Files\FixedHeldFileProbe;
@@ -267,6 +268,32 @@ final class MediaInfoWritesTogetherTest extends TestCase
             $count++;
         }
         self::assertSame(5, $count);
+    }
+
+    /** A scan reads MediaInfo in several calls, and once one writer read of it has hung, its later calls read none. */
+    public function testTheCallsOfOneScanShareTheEndOfTheWriterReads(): void
+    {
+        $ids = $this->seedFiles(4);
+        $run = new StatisticsWriterRun();
+        $calls = [];
+        $writers = self::createStub(StatisticsWriterReader::class);
+        $writers->method('readMany')->willReturnCallback(function (array $paths, int $atOnce, int $seconds, ?StatisticsWriterRun $given) use (&$calls, $run): array {
+            self::assertSame($run, $given);
+            $calls[] = count($paths);
+            $given->endAfter('/a.mkv', 45, self::createStub(LoggerInterface::class));
+
+            return array_map(static fn(): Result => Result::commandFailure('ffprobe timed out'), $paths);
+        });
+        $copied = '{"creatingLibrary":{"name":"MediaInfoLib","version":"25.04"},"media":{"@ref":"x","track":['
+            . '{"@type":"General","VideoCount":"1","Format":"Matroska","Duration":"60.000","OverallBitRate":"9229977","Encoded_Application":"HandBrake 1.9.2 2025022400"},'
+            . '{"@type":"Video","Format":"AVC","Width":"1920","Height":"1080","Duration":"60.000","BitRate":"5500000","StreamSize":"41250000"}]}}';
+        $service = $this->service(new SettableMonotonicClock(), answer: $copied, writers: $writers);
+
+        self::assertSame(2, $service->populateForMediaFileIds(array_slice($ids, 0, 2), writerRun: $run)['refreshed']);
+        self::assertSame(2, $service->populateForMediaFileIds(array_slice($ids, 2), writerRun: $run)['refreshed']);
+
+        self::assertSame([2], $calls);
+        self::assertSame(4, $this->db->querySingle('SELECT COUNT(*) FROM mediainfo_video_tracks WHERE statistics_writer IS NULL'), 'every file stays owed its read');
     }
 
     private function service(MonotonicClock $clock, ?\Tests\Support\Realtime\RecordingMercurePublisher $publisher = null, string $answer = self::ANSWER, ?StatisticsWriterReader $writers = null): MediaInfoService
