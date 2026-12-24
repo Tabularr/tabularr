@@ -59,6 +59,22 @@ final readonly class OwedReorder
         return clone($this, ['titlePath' => $titlePath]);
     }
 
+    /**
+     * The same choices for the title this series was merged into, whose own entries hold the files now. A
+     * choice for an entry the title does not have keeps its entry, so keeping it fails and says so.
+     *
+     * @param array<int, int> $entries The entry of that title at the number of each entry of this one.
+     */
+    public function ofTitle(int $titleId, array $entries): self
+    {
+        $answers = [];
+        foreach ($this->answers as $entryId => $episodes) {
+            $answers[$entries[$entryId] ?? $entryId] = $episodes;
+        }
+
+        return clone($this, ['titleId' => $titleId, 'answers' => $answers]);
+    }
+
     /** @return array<string, mixed> What the row's detail holds. */
     public function stored(): array
     {

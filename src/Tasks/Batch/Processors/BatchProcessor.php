@@ -164,8 +164,9 @@ class BatchProcessor
         $this->presenter->beginRun();
         $this->deadline->beginBatchRun($this->runOptions->getRunTimeLimitSeconds(), $this->runOptions->getFileTimeLimitSeconds());
         $this->libraryChangeBroadcaster->beginRun();
-        $this->libraryChangeBroadcaster->runAsksConnections($this->asksConnections ?? $this->runOptions->isAskConnectionsToRescan());
-        $this->runtimeProcessContext->beginRun($jobId, $this->runOptions->isAskConnectionsToRescan());
+        $asksConnections = $this->asksConnections ?? $this->runOptions->isAskConnectionsToRescan();
+        $this->libraryChangeBroadcaster->runAsksConnections($asksConnections);
+        $this->runtimeProcessContext->beginRun($jobId, $asksConnections);
         try {
 
             // Keep the current main processor class name available to TrashPathProvider, which

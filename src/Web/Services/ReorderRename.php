@@ -30,19 +30,31 @@ class ReorderRename
 
     /**
      * The request for the folder the series is in now, because the folder may have been renamed or moved
-     * since the person asked, or null when the library no longer has the series.
+     * since the person asked, and for the title it was merged into where the new folder's name made it
+     * another one, or null when the library no longer has a file of the series.
      *
      * @return Result<OwedReorder|null>
      */
     public function inItsFolderNow(OwedReorder $reorder): Result
     {
-        $title = $this->titles->title($reorder->titleId);
-        if ($title->isFailure()) {
-            return $title;
+        $where = $this->titles->whereNow($reorder->titleId);
+        if ($where->isFailure()) {
+            return $where;
         }
-        $folder = $title->getValue()['titlePath'] ?? '';
+        ['titleId' => $titleId, 'titlePath' => $folder] = $where->getValue() + ['titleId' => 0, 'titlePath' => ''];
+        if ($folder === '') {
+            return Result::success('The library no longer has the series.', LogLevel::Debug);
+        }
+        $now = $reorder->inFolder($folder);
+        if ($titleId !== $reorder->titleId) {
+            $entries = $this->titles->entriesAt($titleId, array_keys($reorder->answers));
+            if ($entries->isFailure()) {
+                return $entries;
+            }
+            $now = $now->ofTitle($titleId, $entries->getValue());
+        }
 
-        return $folder === '' ? Result::success('The library no longer has the series.', LogLevel::Debug) : Result::successWithObject($reorder->inFolder($folder), 'The series is read.', LogLevel::Debug);
+        return Result::successWithObject($now, 'The series is read.', LogLevel::Debug);
     }
 
     /** @return Result<mixed> The launch's answer, or why nothing was queued, with the choices taken back. */

@@ -79,7 +79,9 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
     protected function tearDown(): void
     {
         if (self::$folder !== '/tv/Some Show') {
-            array_map(unlink(...), (array) glob(self::$folder . '/*'));
+            foreach ((array) glob(self::$folder . '/*') as $file) {
+                unlink((string) $file);
+            }
             rmdir(self::$folder);
             self::$folder = '/tv/Some Show';
         }

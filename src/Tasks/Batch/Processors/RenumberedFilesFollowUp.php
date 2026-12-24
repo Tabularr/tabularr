@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
+use App\Core\Process\RuntimeProcessContext;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Scanner\CompanionItemReclaimer;
 use App\Library\ValueObjects\MovedEpisodes;
-use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MetadataProvider\EpisodeMap\RenumberedFileAnswers;
 
 /**
@@ -30,7 +30,7 @@ readonly class RenumberedFilesFollowUp
         private CompanionItemReclaimer $companions,
         private MediaIdentityRepository $identity,
         private MetadataMergeService $merge,
-        private LibraryChangeBroadcaster $broadcaster,
+        private RuntimeProcessContext $process,
         private ResultHandler $resultHandler,
     ) {}
 
@@ -54,6 +54,6 @@ readonly class RenumberedFilesFollowUp
             $paths[] = $title->isSuccess() ? RowCast::string($title->getValue()['title_path'] ?? null) : '';
         }
         $this->companions->reclaim(array_values(array_filter($paths, static fn(string $path): bool => $path !== '')))->log($this->resultHandler, __METHOD__);
-        $this->merge->mergeTitles($titles, judgeServers: !$this->broadcaster->asksConnections())->log($this->resultHandler, __METHOD__);
+        $this->merge->mergeTitles($titles, judgeServers: !$this->process->asksConnections())->log($this->resultHandler, __METHOD__);
     }
 }

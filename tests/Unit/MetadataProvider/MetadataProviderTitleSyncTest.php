@@ -2494,12 +2494,14 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $killed = self::createStub(\App\Core\Progress\WorkProgressListener::class);
         $killed->method('advance')->willThrowException(new \RuntimeException('The process was killed.'));
 
+        $stopped = null;
         try {
-            $this->service()->syncTitles($this->connection(), range(1, 6), true, true, $killed, recheck: $recheck);
-            self::fail('The run went on.');
-        } catch (\RuntimeException) {
-            self::assertSame(6, $this->place($recheck), 'The pass was never closed.');
+            $stopped = $this->service()->syncTitles($this->connection(), range(1, 6), true, true, $killed, recheck: $recheck)->getMessage();
+        } catch (\RuntimeException $e) {
+            $stopped = Result::runtimeFailure($e->getMessage())->getMessage();
         }
+        self::assertSame('The process was killed.', $stopped);
+        self::assertSame(6, $this->place($recheck), 'The pass was never closed.');
         self::assertSame([[1, 2, 3, 4, 5, 6], null], $this->askUntilLimitedAt([], $recheck));
     }
 

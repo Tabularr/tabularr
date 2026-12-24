@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Batch\Processors;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Process\RuntimeProcessContext;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
@@ -17,7 +18,6 @@ use App\Library\Merge\MetadataMergeService;
 use App\Library\Scanner\CompanionItemReclaimer;
 use App\Library\ValueObjects\MovedEpisodes;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
-use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MetadataProvider\EpisodeMap\RenumberedFileAnswers;
 use App\Tasks\Batch\Processors\RenumberedFilesFollowUp;
 use PHPUnit\Framework\TestCase;
@@ -51,12 +51,9 @@ final class RenumberedFilesFollowUpTest extends TestCase
             self::createStub(LoggerInterface::class),
             self::createStub(MusicTagIdentityRefiner::class),
         );
-        $asks = true;
-        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
-        $broadcaster->method('asksConnections')->willReturnCallback(static function () use (&$asks): bool {
-            return $asks;
-        });
-        $followUp = new RenumberedFilesFollowUp(new RenumberedFileAnswers($map), $reclaimer, $identity, $merge, $broadcaster, new ResultHandler(self::createStub(LoggerInterface::class)));
+        $process = new RuntimeProcessContext();
+        $process->beginRun(5, true);
+        $followUp = new RenumberedFilesFollowUp(new RenumberedFileAnswers($map), $reclaimer, $identity, $merge, $process, new ResultHandler(self::createStub(LoggerInterface::class)));
 
         $followUp->after([]);
         self::assertSame([], $merged);
@@ -64,7 +61,7 @@ final class RenumberedFilesFollowUpTest extends TestCase
         $followUp->after([9 => new MovedEpisodes(7, [71], [72])]);
         self::assertSame([[[7], false]], $merged);
 
-        $asks = false;
+        $process->beginRun(6, false);
         $followUp->after([9 => new MovedEpisodes(7, [71], [72])]);
         self::assertSame([[[7], false], [[7], true]], $merged);
     }

@@ -341,7 +341,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         $this->onPlex();
         $this->asksToRescan = false;
 
-        $this->runTask([]);
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
 
         self::assertSame([true], $this->judged);
         self::assertSame([false], array_column($this->told, 1));
