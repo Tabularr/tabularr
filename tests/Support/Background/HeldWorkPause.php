@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support\Background;
 
-use App\Core\Background\WorkPause;
 use App\Config\AppDataRoot;
+use App\Core\Background\WorkPause;
 use App\Core\Database\DatabaseCompaction;
 use App\Core\Process\ProgramReplacement;
 use PHPUnit\Framework\TestCase;

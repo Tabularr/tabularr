@@ -608,9 +608,9 @@ fn main() {
 
             // A cut still on the clipboard dies with this process unless it is flushed first.
             if let tauri::RunEvent::Exit = event {
+                paste_witness::flush_on_exit();
                 // The plugin has written the last places by now, because Tauri asks the plugins first.
                 window_place::written(app);
-                paste_witness::flush_on_exit();
             }
         });
 }

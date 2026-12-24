@@ -33,7 +33,7 @@ final class SetupPortDialogTest extends TestCase
     {
         $iss = $this->iss();
 
-        self::assertMatchesRegularExpression('/if not WizardSilent then\s+StartBringingSetupToFront\(\);/', $this->routine($iss, 'InitializeWizard'));
+        self::assertMatchesRegularExpression('/if not WizardSilent then\s+StartBringingSetupToFront\(\)\s+else if ShowsProgressAlone\(\) then/', $this->routine($iss, 'InitializeWizard'));
         $front = $this->routine($iss, 'BringSetupToFront');
         self::assertMatchesRegularExpression('/if not IsWindowVisible\(WizardForm\.Handle\) then.*StopFrontTimer\(\);.*SetWindowPos\(WizardForm\.Handle, HwndTopmost.*SetWindowPos\(WizardForm\.Handle, HwndNotTopmost.*SetForegroundWindow\(WizardForm\.Handle\)/s', $front);
         self::assertStringContainsString('StopFrontTimer();', $this->routine($iss, 'DeinitializeSetup'));
