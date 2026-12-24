@@ -261,6 +261,55 @@ final class ExecutableSearchTest extends TestCase
         self::assertSame('No program of that name is on PATH.', $search->whyNotExecutable('gone'));
     }
 
+    //  Several searches in one pass
+
+    /** A pass finds what searches of their own find, along the same folders in the same order. */
+    public function testAPassAnswersAsSearchesOfTheirOwnDo(): void
+    {
+        $first = $this->directory('first');
+        $second = $this->directory('second');
+        $suffix = DIRECTORY_SEPARATOR === '\\' ? '.exe' : '';
+        foreach ([$first . '/ffmpeg', $second . '/ffmpeg', $second . '/ffprobe'] as $program) {
+            file_put_contents($program . $suffix, PortableExecutable::bytes(PortableExecutable::SUBSYSTEM_CONSOLE));
+            chmod($program . $suffix, 0o755);
+        }
+        putenv('PATH=' . implode(PATH_SEPARATOR, [$first, $this->root . '/gone', $second]));
+        putenv('PATHEXT=.COM;.EXE');
+        $search = new ExecutableSearch();
+        $ask = static fn(): array => array_map($search->locate(...), ['ffmpeg', 'FFPROBE', 'mkvmerge']);
+
+        $alone = $ask();
+
+        self::assertSame($alone, $search->inOnePass($ask));
+        self::assertSame(realpath($first . '/ffmpeg' . $suffix), $alone[0]);
+        self::assertNull($alone[2]);
+    }
+
+    /**
+     * On Windows a pass reads what a folder holds once, because a name for each PATHEXT suffix in
+     * each folder of a long PATH took half a second. The list ends with the pass, so a program
+     * installed later is found.
+     */
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testAPassReadsAFolderOnceAndForgetsItAtItsEnd(): void
+    {
+        $dir = $this->directory('bin');
+        putenv('PATH=' . $dir);
+        putenv('PATHEXT=.EXE');
+        $search = new ExecutableSearch();
+
+        $during = $search->inOnePass(static function () use ($search, $dir): ?string {
+            self::assertNull($search->locate('ffprobe'));
+            file_put_contents($dir . '\\ffmpeg.exe', PortableExecutable::bytes(PortableExecutable::SUBSYSTEM_CONSOLE));
+
+            return $search->locate('ffmpeg');
+        });
+
+        self::assertNull($during, 'the folder was read before the program came');
+        self::assertSame((string) realpath($dir . '\\ffmpeg.exe'), $search->locate('ffmpeg'));
+        self::assertSame((string) realpath($dir . '\\ffmpeg.exe'), $search->inOnePass(static fn() => $search->locate('ffmpeg')));
+    }
+
     //  PATHEXT
 
     /**

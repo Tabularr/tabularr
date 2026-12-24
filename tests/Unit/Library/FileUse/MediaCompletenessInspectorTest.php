@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\FileUse\RecordingCommandExecutor;
 use Tests\Support\FileUse\SequencedCommandExecutor;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\PortableExecutable;
 use Tests\Support\Streaming\MatroskaFixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
@@ -216,6 +217,17 @@ final class MediaCompletenessInspectorTest extends TestCase
         self::assertSame([], $this->commands(), 'no process should be spawned for a non-media file');
     }
 
+    /** On Windows the decode runs inside PowerShell, whose start costs more than the answer it cannot give. */
+    public function testOnWindowsAFileIsAnsweredWithoutPowerShellWhenFfmpegCannotRun(): void
+    {
+        $this->executor = new RecordingCommandExecutor(self::OUTPUT_COMPLETE_VIDEO, 0);
+        $missing = ToolPaths::configured(['ffmpeg' => __DIR__ . '/no-such-folder/ffmpeg']);
+        $inspector = new MediaCompletenessInspector($this->executor, $missing, new SpyLogger(), new MatroskaKeyframeIndex(new SpyLogger()), HostPlatform::Windows);
+
+        self::assertSame(CompletenessVerdict::Unknown, $inspector->inspect('/media/show.mkv'));
+        self::assertSame([], $this->commands());
+    }
+
     // The per-run budget
 
     /**
@@ -286,7 +298,11 @@ final class MediaCompletenessInspectorTest extends TestCase
         self::assertStringStartsWith('{ echo ' . SettingsRegistry::MEDIA_TOOL_OOM_SCORE . ' > /proc/self/oom_score_adj; } 2>/dev/null; timeout ', $command);
 
         $executor = new RecordingCommandExecutor(self::OUTPUT_COMPLETE_VIDEO, 0, 0.2);
-        (new MediaCompletenessInspector($executor, ToolPaths::offPath(), new SpyLogger(), new MatroskaKeyframeIndex(new SpyLogger()), HostPlatform::Windows))->inspect('C:/media/show.mkv');
+        // On Windows a program must be there, so the case brings one of its own.
+        $ffmpeg = $this->createTemporaryDirectory('completeness') . '/ffmpeg.exe';
+        file_put_contents($ffmpeg, PortableExecutable::bytes(PortableExecutable::SUBSYSTEM_CONSOLE));
+        chmod($ffmpeg, 0o755);
+        (new MediaCompletenessInspector($executor, ToolPaths::configured(['ffmpeg' => $ffmpeg]), new SpyLogger(), new MatroskaKeyframeIndex(new SpyLogger()), HostPlatform::Windows))->inspect('C:/media/show.mkv');
         self::assertStringContainsString(' -Formats ' . escapeshellarg(ToolInputFormats::MEDIA), $executor->commands[0]);
         $script = (string) file_get_contents(dirname(__DIR__, 4) . '/bin/windows/run-tail-decode.ps1');
         self::assertMatchesRegularExpression('/\'-format_whitelist\', \$Formats,.*?\'-i\',/s', $script);

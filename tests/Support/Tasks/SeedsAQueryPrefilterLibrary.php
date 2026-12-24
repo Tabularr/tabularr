@@ -46,12 +46,26 @@ trait SeedsAQueryPrefilterLibrary
     private SqliteConnection $prefilterDb;
     private MediaInfoRepository $prefilterMediaInfo;
     private string $prefilterRoot = '';
+    /** @var array<string, string> the folder the stored paths of each kind of seeded library are under, which holds no file */
+    private static array $prefilterLibraries = [];
+    private string $prefilterKind = '';
     private string $prefilterNow = '2026-11-21 10:00:00';
 
-    /** Builds the migrated database. Call it from setUp(). */
-    private function createPrefilterLibrary(): void
+    /**
+     * Builds the migrated database. Call it from setUp().
+     *
+     * @param string $kind the library that `$seed` writes, which names its kept files
+     * @param (callable(): void)|null $seed writes the library every test of a class reads, for the first test of a process alone
+     */
+    private function createPrefilterLibrary(string $kind = '', ?callable $seed = null): void
     {
         $this->prefilterRoot = $this->createTemporaryDirectory('query-prefilter');
+        $this->prefilterKind = $kind;
+        $files = 'prefilter ' . $kind;
+        MigratedDatabaseFiles::putInto($this->prefilterRoot, $files);
+        if ($kind !== '') {
+            self::$prefilterLibraries[$kind] ??= $this->prefilterRoot;
+        }
         $config = self::createStub(Config::class);
         $config->method('getDbDir')->willReturn($this->prefilterRoot);
         $logger = self::createStub(LoggerInterface::class);
@@ -73,6 +87,10 @@ trait SeedsAQueryPrefilterLibrary
             new SqliteRunnerFactory(),
             self::createStub(ScanExclusionPolicyFactory::class),
         );
+        if ($seed !== null && !MigratedDatabaseFiles::holds($files)) {
+            $seed();
+        }
+        MigratedDatabaseFiles::keep($this->prefilterRoot, $this->prefilterDb, $files);
     }
 
     /** Closes the database so the temporary directory can go. Call it from tearDown(). */
@@ -127,7 +145,7 @@ trait SeedsAQueryPrefilterLibrary
 
     private function prefilterPath(string $name): string
     {
-        return str_replace('\\', '/', $this->prefilterRoot) . '/library/' . $name;
+        return str_replace('\\', '/', self::$prefilterLibraries[$this->prefilterKind] ?? $this->prefilterRoot) . '/library/' . $name;
     }
 
     private function prefilterFilePath(int $fileId): string

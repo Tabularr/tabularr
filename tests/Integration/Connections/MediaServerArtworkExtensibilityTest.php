@@ -33,6 +33,7 @@ use App\Web\Controllers\PersonPhotoController;
 use App\Web\Http\Request;
 use App\Web\Models\GeneralSearchResult;
 use App\Web\Models\MediaQueryState;
+use App\Web\Presenters\LibraryVocabulary;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Repositories\GeneralSearchRepository;
 use App\Web\Services\TitleArtworkUrls;
@@ -64,6 +65,7 @@ final class MediaServerArtworkExtensibilityTest extends TestCase
     /** The memoized folds of the catalog, which a test that changes the catalog must reset. */
     private const array MEMOIZED_CATALOGS = [
         MediaColumnReferenceCatalog::class,
+        LibraryVocabulary::class,
         MediaTableMetadata::class,
         MetadataMergeService::class,
     ];

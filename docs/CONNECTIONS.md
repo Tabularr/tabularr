@@ -339,8 +339,8 @@ again also brings the warnings up to date with the connections.
   `window.mediaUiBootstrap.mediaServers`, and `app/service-icons` reads them for the browser's
   media server menu rows.
 
-`MediaColumnReferenceCatalog`, `MediaTableMetadata`, and `MetadataMergeService` memoize folds of
-the catalog for the process. A test that installs another catalog resets their `…Memo`
+`MediaColumnReferenceCatalog`, `MediaTableMetadata`, `LibraryVocabulary`, and `MetadataMergeService`
+memoize folds of the catalog for the process. A test that installs another catalog resets their `…Memo`
 properties before and after, as `ConnectionTypeExtensibilityTest` does.
 
 Migration steps never read the catalog. A step keeps the type literals it was written with,

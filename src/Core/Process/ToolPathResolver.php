@@ -68,6 +68,12 @@ final class ToolPathResolver
         return $program === $tool->value ? $program : escapeshellarg($program);
     }
 
+    /** Whether the tool can run at all, for a caller whose command is a script around it. */
+    public function canRun(ExternalTool $tool): bool
+    {
+        return $this->availability->isAvailable($tool);
+    }
+
     /**
      * The raw program, for an argv array passed to `proc_open()`.
      *

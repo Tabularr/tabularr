@@ -113,9 +113,16 @@ final class CurrentSchema
 
     /**
      * Builds the full current schema on a fresh (empty) database.
+     *
+     * The tables that {@see apply()} adds columns to are made whole first, because adding them one
+     * at a time makes SQLite read the whole schema again for each, as {@see SchemaDraft} describes.
      */
     public function create(): void
     {
+        foreach (SchemaDraft::wholeTables($this->ddl) as $sql) {
+            /* sql-identifier: SchemaDraft::wholeTables() returns the literal DDL of apply(), as SQLite keeps it */
+            $this->db->exec($sql);
+        }
         $this->apply();
     }
 

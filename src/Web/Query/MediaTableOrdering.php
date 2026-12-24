@@ -354,13 +354,9 @@ final class MediaTableOrdering
         if (self::indexedSortKey($normalizedSortKey) === 'duration') {
             return 'general.duration';
         }
-        foreach (MediaColumnReferenceCatalog::columns() as $columnMeta) {
-            if (Cast::toString($columnMeta['sort_key'] ?? '') === $normalizedSortKey) {
-                return Cast::toString($columnMeta['key'] ?? '');
-            }
-        }
+        $columnMeta = MediaColumnReferenceCatalog::columnSortedBy($normalizedSortKey);
 
-        return null;
+        return $columnMeta === null ? null : Cast::toString($columnMeta['key'] ?? '');
     }
 
     /**
@@ -369,28 +365,17 @@ final class MediaTableOrdering
      */
     public static function resolveSortColumnMeta(string $sortKey): ?array
     {
-        $normalizedSortKey = strtolower(trim($sortKey));
-        if ($normalizedSortKey === '') {
+        $columnMeta = MediaColumnReferenceCatalog::columnSortedBy(strtolower(trim($sortKey)));
+        if ($columnMeta === null) {
             return null;
         }
 
-        foreach (MediaColumnReferenceCatalog::columns() as $columnMeta) {
-            if (Cast::toString($columnMeta['sort_key'] ?? '') !== $normalizedSortKey) {
-                continue;
-            }
+        // Multi-track video, audio and text columns are excluded from the main SELECT
+        // (see baseSelectSql()), so there is no alias to order by. They sort through
+        // multiTrackSortColumn() instead, and here they report no meta, so no caller
+        // builds an ORDER BY or a flat sort plan on a missing alias.
+        $key = Cast::toString($columnMeta['key'] ?? '');
 
-            // Multi-track video, audio and text columns are excluded from the main SELECT
-            // (see baseSelectSql()), so there is no alias to order by. They sort through
-            // multiTrackSortColumn() instead, and here they report no meta, so no caller
-            // builds an ORDER BY or a flat sort plan on a missing alias.
-            $key = Cast::toString($columnMeta['key'] ?? '');
-            if (MediaColumnReferenceCatalog::partitionMultiTrackKeys([$key])['other'] === []) {
-                return null;
-            }
-
-            return $columnMeta;
-        }
-
-        return null;
+        return MediaColumnReferenceCatalog::partitionMultiTrackKeys([$key])['other'] === [] ? null : $columnMeta;
     }
 }

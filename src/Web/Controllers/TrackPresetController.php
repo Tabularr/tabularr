@@ -623,7 +623,9 @@ final class TrackPresetController
     }
 
     /**
-     * The ids of the files Edit Tracks shows, from a comma-separated list.
+     * The ids of the files Edit Tracks shows, from a comma-separated list. It holds each file a
+     * person has open there, which can be hundreds of thousands, and is read only as far as the
+     * samples need.
      *
      * @return list<int>
      */
@@ -632,12 +634,15 @@ final class TrackPresetController
         $ids = [];
         foreach (explode(',', $list) as $part) {
             $id = (int) trim($part);
-            if ($id > 0 && !in_array($id, $ids, true)) {
-                $ids[] = $id;
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+            if (count($ids) >= self::MAX_SAMPLE_FILES) {
+                break;
             }
         }
 
-        return array_slice($ids, 0, self::MAX_SAMPLE_FILES);
+        return array_values($ids);
     }
 
     /** @return list<array<string, string>> */

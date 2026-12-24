@@ -82,7 +82,8 @@ final class GateEarlyTest extends TestCase
     #[DataProvider('failures')]
     public function testALandingIsRejectedAtItsFirstConfirmedFailure(array $files, string $named): void
     {
-        // On develop with a time, so it runs with the rest, which the confirmed failure ends.
+        // A slow class, so it runs with the rest, which the confirmed failure ends.
+        $this->isSlow('tests/Unit/ThreeTest.php');
         $this->commit(['node_modules/vitest/vitest.mjs' => self::VITEST, 'tests/js/one.test.js' => "// passes\n", 'tests/Unit/ThreeTest.php' => "<?php // SLEEPS\n"], 'JavaScript');
         $head = $this->head();
         $this->branch('a', $files);
@@ -102,7 +103,8 @@ final class GateEarlyTest extends TestCase
 
     public function testARejectedLandingNamesEveryFailureOfItsFirstPhase(): void
     {
-        // On develop with a time, so it runs with the rest, which the landing still ends early.
+        // A slow class, so it runs with the rest, which the landing still ends early.
+        $this->isSlow('tests/Unit/ThreeTest.php');
         $this->commit(['tests/Unit/ThreeTest.php' => "<?php // SLEEPS\n"], 'a sleeper');
         // A file that holds glob( walks folders, so both are guards. The second hangs in its first run,
         // so it is still at work when the first is confirmed, and it fails when it starts again.
@@ -122,6 +124,24 @@ final class GateEarlyTest extends TestCase
         self::assertStringContainsString("Tests\Unit\GuardThreeTest::testIt\ndevelop is known to fail it.\nit fails", $result['out']);
         self::assertFileDoesNotExist($this->root . '/runs-ThreeTest.php');
         self::assertSame(['rejected'], array_column(\GateFile::tail($this->state('history.jsonl'), 5), 'result'));
+    }
+
+    /** A failure of the quick part waits for no slow class, not even for one that starts early because it rejected a landing. */
+    public function testAFailureOfAFastClassEndsTheLandingOnceTheQuickPartIsDone(): void
+    {
+        $this->isSlow('tests/Unit/ThreeTest.php');
+        $this->commit(['tests/Unit/ThreeTest.php' => "<?php // SLEEPS\n"], 'a sleeper');
+        \GateFile::append($this->state('history.jsonl'), ['result' => 'rejected', 'text' => "1 failure\n\nTests\\Unit\\ThreeTest::testIt\nit fails"]);
+        // The second hangs in its first run, so it is still at work when the first is confirmed.
+        $this->branch('a', ['tests/Unit/OneTest.php' => "<?php // FAILS\n", 'tests/Unit/TwoTest.php' => "<?php // HANGS 1 FAILS\n"]);
+
+        $result = $this->land('a', '--no-verify');
+
+        self::assertSame(1, $result['exit'], $result['out']);
+        self::assertStringContainsString("1 failure the target branch does not have:\n\nTests\Unit\OneTest::testIt\nit fails", $result['out']);
+        self::assertStringContainsString("These also failed in the quick part of the first phase, which ran to its end, and did not run again alone:\n\nTests\Unit\TwoTest::testIt\n", $result['out']);
+        self::assertStringContainsString('1 of 1 slow classes', $result['out']);
+        self::assertFileDoesNotExist($this->root . '/runs-ThreeTest.php');
     }
 
     public function testAFailureThatPassesOnlyWithNothingBesideItStartsTheRestAgain(): void
@@ -204,7 +224,13 @@ final class GateEarlyTest extends TestCase
         self::assertFileExists($this->root . '/runs-AsleepTest.php');
     }
 
-    public function testTheGuardsAndTheAnalyzersStartBeforeTheRest(): void
+    /** Gives a class the time of a slow one, as a landing would have measured it. */
+    private function isSlow(string $file): void
+    {
+        \GateFile::write($this->state('quiet-times.json'), [$file => 5.0] + \GateFile::read($this->state('quiet-times.json')));
+    }
+
+    public function testTheGuardsStartBeforeTheOtherFastClassesAndPhpstanBeforeTheSlowOnes(): void
     {
         foreach (['tests/Unit/OneTest.php' => "<?php // glob('*')\n", 'tests/Unit/TwoTest.php' => "<?php\n", 'tests/Unit/ThreeTest.php' => "<?php\n"] as $path => $text) {
             file_put_contents($this->root . '/repo/' . $path, $text);
@@ -214,15 +240,16 @@ final class GateEarlyTest extends TestCase
 
         $units = $tests->fast(['tests/Unit/OneTest.php', 'tests/Unit/TwoTest.php', 'tests/Unit/ThreeTest.php']);
 
-        $tiers = array_map(static fn(\GateUnit $unit): array => [$unit->tier, $unit->files], $units);
+        $tiers = array_map(static fn(\GateUnit $unit): array => [$unit->tier, $unit->rank, $unit->files], $units);
         self::assertSame([
-            [\GateUnit::FIRST, ['tests/Unit/ThreeTest.php']],
-            [\GateUnit::FIRST, ['tests/Unit/OneTest.php']],
-            [\GateUnit::REST, ['tests/Unit/TwoTest.php']],
+            [\GateUnit::QUICK, 1, ['tests/Unit/ThreeTest.php']],
+            [\GateUnit::QUICK, 1, ['tests/Unit/OneTest.php']],
+            [\GateUnit::QUICK, 0, ['tests/Unit/TwoTest.php']],
         ], $tiers);
-        self::assertSame(\GateUnit::FIRST, $tests->fast(['tests/Unit/TwoTest.php'], ['tests/Unit/TwoTest.php' => 'M'])[0]->tier);
+        self::assertSame(1, $tests->fast(['tests/Unit/TwoTest.php'], ['tests/Unit/TwoTest.php' => 'M'])[0]->rank);
         self::assertSame(\GateUnit::FIRST, new \GateTools($this->root . '/repo', $this->root . '/work', $this->root)->phpstan()->tier);
         self::assertSame(\GateUnit::REST, $tests->slow('tests/Unit/TwoTest.php', [])[0]->tier);
+        self::assertSame([0, 1], [$tests->slow('tests/Unit/TwoTest.php', [])[0]->rank, $tests->slow('tests/Unit/ThreeTest.php', [])[0]->rank]);
     }
 
     public function testAUnitThatWaitsForRoomIsNotPassedByALaterOne(): void
