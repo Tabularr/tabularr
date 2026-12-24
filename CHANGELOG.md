@@ -163,7 +163,8 @@ All notable changes to this project are documented here. The format follows
   moved every file.
 - **Tasks — Reorder Files always renames the files you set.** For a series no media manager manages,
   a restart in the moment after you chose the episodes kept your choices and started no rename.
-  Tabularr now queues the rename once it runs again.
+  Tabularr now queues the rename once it runs again, also when the folder of the series was renamed or
+  moved in the meantime.
 - **Tasks — A restart holds the tasks Tabularr had queued by itself for five minutes too.** A task
   that still waited when Tabularr restarted could start in the first minutes after the restart. It
   now waits as the others do, and a task you started keeps its start.
@@ -208,8 +209,12 @@ All notable changes to this project are documented here. The format follows
   wrong episode. The count is right again by itself once the server lists the files.
 - **Connections — An Emby or Jellyfin library that uses both TheTVDB and TMDB is read from the one it
   puts first.** The *Episode Matching* card took every such library for one that reads TMDB, so it said
-  that TheTVDB's orders cannot be set there. A library that holds both series and movies is read in
-  the same way now.
+  that TheTVDB's orders cannot be set there. An Emby library that uses neither is no longer taken for
+  one that reads TheTVDB.
+- **UI — A card in an old tab no longer says Saved for a series that was merged.** After a series was
+  merged into another title, or lost its last file, *Set in Tabularr* and *Undo* on its old card said
+  that the order was saved or undone, and nothing changed. The card now says that the series holds no
+  files any more, and keeps nothing.
 - **Connections — A media server that is off no longer shows renamed files as missing.** After files
   of a series were renamed, a server that did not answer said "1 missing" on the series' *Episode
   Matching* card, though Tabularr had not read it since. Its cell now says *Not read yet*, and its
