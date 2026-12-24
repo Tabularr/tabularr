@@ -48,9 +48,9 @@ A locked title downloads nothing else. When its group skips an episode or stops 
 
 A run that stops between the tag and the profile leaves a tag that locks nothing yet, and the next run adds the profile. Tabularr searches for nothing and downloads nothing again.
 
-### Unlock a title
+### Undo
 
-To unlock one title, take its `lock-` tag off in the title's edit dialog in Sonarr or Radarr. A later run of this task locks it again, so also give it the *Opt-Out Tag* when it should stay unlocked.
+The task changes no file. To unlock one title, take its `lock-` tag off in the title's edit dialog in Sonarr or Radarr. A later run of this task locks it again, so also give it the *Opt-Out Tag* when it should stay unlocked.
 
 To unlock every title of a group at once, turn off the release profile in Sonarr or Radarr. Tabularr never turns it on again. If you delete the profile instead, the next run adds a new one.
 
