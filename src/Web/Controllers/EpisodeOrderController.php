@@ -219,10 +219,11 @@ final class EpisodeOrderController
         // A card in an old tab undoes only the Set it shows, never an order chosen since, so the choice that Set saved comes with the press.
         $set = $request->getStringInputIfSent('chosen');
         $now = $set === null ? null : $this->choices->chosenValue($titleId)->log($this->resultHandler, __METHOD__);
-        if ($now !== null && $now->isSuccess() && $now->getValue() !== $set) {
+        if ($now !== null && ($now->isFailure() || $now->getValue() !== $set)) {
             $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
+            $notice = $now->isFailure() ? EpisodeOrderCards::CHOICE_NOT_READ : EpisodeOrderCards::CHANGED_SINCE_SET;
 
-            return $this->cards->answerOutdated($titleId, $row->isSuccess() ? $row->getValue() : null, $request->getStringInput('card_order'), $request->getStringInput('view_group'), EpisodeOrderCards::CHANGED_SINCE_SET);
+            return $this->cards->answerOutdated($titleId, $row->isSuccess() ? $row->getValue() : null, $request->getStringInput('card_order'), $request->getStringInput('view_group'), $notice);
         }
         // An empty first source is the default that Use moved, which the Undo puts back, and only
         // a first source left out means that Use moved none.

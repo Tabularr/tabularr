@@ -1012,6 +1012,11 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('data-done-notice="The order was changed in Tabularr after this card was drawn, so nothing was undone." data-done-tone="error"', $answer->getBody());
         self::assertStringContainsString('data-card-panels', $answer->getBody());
 
+        $unread = $this->createMock(EpisodeOrderChoices::class);
+        $unread->method('chosenValue')->willReturn(Result::databaseFailure('database is locked'));
+        $unread->expects(self::never())->method('undoUse');
+        self::assertStringContainsString('data-done-notice="The order of this series could not be read, so nothing was undone." data-done-tone="error"', $this->controller($orders, choices: $unread)->undoUse($this->post($vals))->getBody());
+
         $same = $this->createMock(EpisodeOrderChoices::class);
         $same->method('chosenValue')->willReturn(Result::successWithString('themoviedb|alternate:g1'));
         $same->expects(self::once())->method('undoUse')->willReturn(Result::successWithString('Undone.'));

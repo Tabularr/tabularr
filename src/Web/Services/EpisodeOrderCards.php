@@ -29,6 +29,9 @@ final readonly class EpisodeOrderCards
     /** What it says of an Undo of Set in Tabularr that another choice followed. */
     public const string CHANGED_SINCE_SET = 'The order was changed in Tabularr after this card was drawn, so nothing was undone.';
 
+    /** What it says of that Undo where the order in use now could not be read, so nothing says that it is still the one to undo. */
+    public const string CHOICE_NOT_READ = 'The order of this series could not be read, so nothing was undone.';
+
     public function __construct(
         private EpisodeOrderReview $orders,
         private SetEpisodeOrderPreview $keptReads,

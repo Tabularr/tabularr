@@ -5309,8 +5309,8 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     }
 
     /**
-     * A series library's listing says which provider it reads its episodes from, by the sources the server
-     * has installed, and a movie library asks for none. A request that fails says nothing, so the stored
+     * The listing of a library that holds series, also one that mixes them with movies, says which provider
+     * it reads its episodes from, by the sources the server has installed, and a movie library asks for none. A request that fails says nothing, so the stored
      * provider stays.
      */
     public function testASeriesLibrarySaysWhichProviderItReadsItsEpisodesFrom(): void
@@ -5329,6 +5329,9 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         self::assertSame(['tvdb'], $listed([$shows], Result::successWithArray(['TheTVDB' => true, 'TheMovieDb' => false]), 1));
         self::assertSame([null], $listed([$shows], Result::dependencyFailure('No answer.'), 1));
         self::assertSame([null], $listed([$movies], Result::successWithArray(['TheMovieDb' => true]), 0));
+        foreach ([null, '', 'mixed'] as $type) {
+            self::assertSame(['tmdb'], $listed([['CollectionType' => $type] + $shows], Result::successWithArray(['TheMovieDb' => true]), 1), 'A library of series and movies.');
+        }
     }
 
     /** Libraries retain every usable location and normalize their id and collection type. */
