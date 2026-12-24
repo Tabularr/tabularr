@@ -22,6 +22,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Removes Files says what goes and what takes its place.** The tooltip of the red label in
+  Run Task said the same for every task, that nothing takes the place of a file. Each task now has a
+  sentence of its own, such as "Puts a new file for each episode in place of the original video,
+  which goes to the trash." for Split Multi-Episode Files. A script task can word its own with
+  `removesFilesTitle`.
 - **Tasks — A run that renames title folders says how many it looked at.** Rename Title Folders to
   Match Media Manager and Rename Title Folders from Template end with both numbers, as in "2 of 12
   title folders would be renamed", in a dry run and in a real one.
@@ -36,21 +41,6 @@ All notable changes to this project are documented here. The format follows
   half the time.
 - **Performance — A library scan no longer has Unplaced Albums counted again.** The count is made
   again only when a scan writes or settles a read that a media manager owes.
-
-### Fixed
-
-- **Processing — A subtitle track you checked is checked again when its video comes back.** In New
-  Subtitles, a track without an ID of its own, as in an MP4, waited after you restored a version that
-  a task had retimed or cut, although you had checked it in that very version. A check that an earlier
-  version of Tabularr made without a record of the track's place still leaves the track waiting.
-- **Processing — The update deletes the subtitles that Tabularr's own tasks had listed in New
-  Subtitles.** 0.2.0-beta listed them, and the page has left them out since 0.3.0-beta, which made the
-  count in the top bar slow where there were thousands. A subtitle that you checked or ignored stays.
-- **Tasks — Removes Files says what goes and what takes its place.** The tooltip of the red label in
-  Run Task said the same for every task, that nothing takes the place of a file. Each task now has a
-  sentence of its own, such as "Puts a new file for each episode in place of the original video,
-  which goes to the trash." for Split Multi-Episode Files. A script task can word its own with
-  `removesFilesTitle`.
 - **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
   audio, and AVI parts with WMA audio, failed with "mkvmerge could not join the parts" after the task
   had started its work. They are left alone now, in a dry run too, and the row says what to do first.
@@ -124,6 +114,13 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A restart holds the tasks Tabularr had queued by itself for five minutes too.** A task
   that still waited when Tabularr restarted could start in the first minutes after the restart. It
   now waits as the others do, and a task you started keeps its start.
+- **Processing — A subtitle track you checked is checked again when its video comes back.** In New
+  Subtitles, a track without an ID of its own, as in an MP4, waited after you restored a version that
+  a task had retimed or cut, although you had checked it in that very version. A check that an earlier
+  version of Tabularr made without a record of the track's place still leaves the track waiting.
+- **Processing — The update deletes the subtitles that Tabularr's own tasks had listed in New
+  Subtitles.** 0.2.0-beta listed them, and the page has left them out since 0.3.0-beta, which made the
+  count in the top bar slow where there were thousands. A subtitle that you checked or ignored stays.
 - **Tasks — A clock set back does not hold a task that waits for the first five minutes.** On a small
   computer that finds the time only after it started, such a task waited for as long as the clock
   went back.
