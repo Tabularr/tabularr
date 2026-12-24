@@ -6,7 +6,6 @@ namespace App\MediaProcessing\Conversion;
 
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -98,7 +97,7 @@ class MkvConversion
 
         // The sizes are read before the install replaces the source.
         $leftOut = TracksLeftOut::between($original, $output, $changes->removedAudio, $changes->removedSubtitles);
-        $converted = new MkvConverted($tempFile, self::sizeOf($taskRunFile->getRealPath()), self::sizeOf($tempFile), $leftOut, self::withoutItsLead($this->videoEnd->framesBeforeAKeyframe($taskRunFile->getRealPath())));
+        $converted = new MkvConverted($tempFile, self::sizeOf($taskRunFile->getRealPath()), self::sizeOf($tempFile), $leftOut, $this->videoEnd->leadNote($taskRunFile->getRealPath()));
         if ($leftOut !== '') {
             $taskRunFile->setHoldsOutput(true);
         }
@@ -109,15 +108,6 @@ class MkvConversion
         }
 
         return Result::successWithObject($converted);
-    }
-
-    /** What the row says of a video whose first frames no player shows, because the keyframe they were cut from is not in the file. */
-    private static function withoutItsLead(int $frames): string
-    {
-        return $frames === 0 ? '' : sprintf(
-            'The original does not start on a keyframe, so the MKV leaves out its first %s, which no player can show.',
-            CountFormatter::withNoun($frames, 'frame', 'frames'),
-        );
     }
 
     /** Deletes what a conversion that failed wrote. An installed or held output is under another name. */

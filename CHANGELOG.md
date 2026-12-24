@@ -172,7 +172,8 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Convert to MKV takes an H.265 MP4 that starts on no keyframe.** It counted the frames
   before the first keyframe as missing, though no player can show them and mkvmerge leaves them out.
   A file that lacks a frame after its first keyframe is still refused. The file's row says how many
-  frames the MKV leaves out, and the same holds for Edit Tracks when it converts a video.
+  frames the MKV leaves out, and the same holds for Edit Tracks and Embed Subtitles when they convert a
+  video.
 - **Deploy — A stop or an update with a page open keeps Tabularr closed about 5 seconds less.** The
   live connection of an open page never ends by itself, so each stop waited 5 seconds for it and then
   wrote errors with long stack traces into the service's log, although nothing was wrong. The server

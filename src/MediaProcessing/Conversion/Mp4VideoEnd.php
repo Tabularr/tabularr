@@ -138,6 +138,17 @@ class Mp4VideoEnd
         return array_sum(array_column($this->stated($path), 'lead'));
     }
 
+    /** What the row of an MKV made from the file says of those frames, or '' for a file without any. */
+    public function leadNote(string $path): string
+    {
+        $frames = $this->framesBeforeAKeyframe($path);
+
+        return $frames === 0 ? '' : sprintf(
+            'The original does not start on a keyframe, so the MKV leaves out its first %s, which no player can show.',
+            CountFormatter::withNoun($frames, 'frame', 'frames'),
+        );
+    }
+
     /** Whether the file is an MP4, M4V, or MOV with a video, whose frames {@see kept()} compares. */
     public function concerns(string $path): bool
     {
