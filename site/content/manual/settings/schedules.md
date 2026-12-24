@@ -45,6 +45,7 @@ One of these happened, and the row says which:
 - Tabularr wasn't running at the time. [When a run does not happen](../../guides/tasks/schedules.md#when-a-run-does-not-happen) covers each case.
 
 ### A schedule is Off and cannot be turned on
+<!-- earlier name: a-schedule-of-add-release-group-tags-is-paused-after-an-update -->
 
 Its task can no longer run on a schedule, for one of these reasons:
 

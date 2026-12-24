@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Diagnostics;
 use App\Core\Diagnostics\CommandOutputReader;
 use App\Core\Process\CommandLine;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Process\OutlivingPhpChild;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -113,13 +114,15 @@ final class CommandOutputReaderTest extends TestCase
 
     /**
      * A command that runs past its time limit is stopped and reported as a failure that names
-     * the limit, so a caller on the way to a page never waits on it. The child writes a file
-     * after the limit has passed, and the file never appears, because the child was ended.
+     * the limit, so a caller on the way to a page never waits on it. The child would live for a
+     * minute and marks itself late on the way, and it is gone without its mark, because the reader
+     * ended it. How long the reader took is held against the child's life and not against the limit,
+     * because a busy computer took 1.8 seconds over a limit of half a second.
      */
     public function testACommandPastItsTimeLimitIsStoppedAndIsAFailure(): void
     {
-        $marker = $this->tempDir . '/still-running.txt';
-        $script = $this->childScript(sprintf('echo "started"; usleep(1500000); file_put_contents(%s, "x"); sleep(30);', var_export($marker, true)));
+        $child = new OutlivingPhpChild($this->tempDir);
+        $script = $this->childScript($child->code());
 
         $started = hrtime(true);
         $result = (new CommandOutputReader())->read($this->php($script), [], 0.5);
@@ -127,9 +130,8 @@ final class CommandOutputReaderTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('did not finish within 0.5 seconds', $result->getMessage());
-        self::assertLessThan(1.5, $seconds, 'the reader waited past the limit');
-        usleep(2_000_000);
-        self::assertFileDoesNotExist($marker, 'the command kept running after its time limit');
+        self::assertLessThan(OutlivingPhpChild::LATE_SECONDS, $seconds, 'the reader waited past the limit');
+        self::assertFalse($child->outlivedItsDeadline(), 'the command kept running after its time limit');
     }
 
     /**

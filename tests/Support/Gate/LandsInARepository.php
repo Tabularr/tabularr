@@ -10,7 +10,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * A repository whose branches land with the real command and stand-ins for PHPUnit and PHPStan.
  *
  * The stand-in PHPUnit fails a test file that holds `FAILS`, fails one that holds `LOAD` while
- * it runs beside another, and sleeps in one that holds `SLEEPS`, until a file `wake` is there. A file that holds `FAILS n` fails
+ * it runs beside another, and sleeps in one that holds `SLEEPS`, until a file `wake` is there. It sleeps for as long as a
+ * test waits for anything here, five minutes, because one that woke by itself after a minute let a landing go on that the
+ * test still held on a busy computer. A file that holds `FAILS n` fails
  * the first n runs, one that holds `HANGS n` hangs in them, and `HANGS` alone always hangs. One that
  * holds `BESIDE n` waits for a sleeper, fails the first n runs, or each, that have another PHPUnit process beside
  * them, and wakes the sleepers when it passes. One that holds `ENDS` ends the process before its test. One that holds `TWO` has a second test, which fails
@@ -73,14 +75,14 @@ trait LandsInARepository
             if ($only !== null && !in_array($id, $only, true)) { continue; }
             $ran++;
             $say('s', $id);
-            if (str_contains($text, 'SLEEPS')) { touch('../asleep'); for ($i = 0; $i < 600 && !is_file('../wake'); $i++) { usleep(100_000); clearstatcache(); } }
+            if (str_contains($text, 'SLEEPS')) { touch('../asleep'); for ($i = 0; $i < 3000 && !is_file('../wake'); $i++) { usleep(100_000); clearstatcache(); } }
             if (str_contains($text, 'CRASHES')) { exit(255); }
             $runs = getcwd() . '/../runs-' . basename($file);
             file_put_contents($runs, '.', FILE_APPEND);
             clearstatcache();
             $due = static fn(string $word): bool => preg_match('/' . $word . ' ?(\d*)/', $text, $match) === 1 && ($match[1] === '' || filesize($runs) <= (int) $match[1]);
             if ($due('HANGS')) { sleep(60); }
-            for ($i = 0; str_contains($text, 'BESIDE') && $i < 600 && !is_file('../asleep'); $i++) { usleep(100_000); clearstatcache(); }
+            for ($i = 0; str_contains($text, 'BESIDE') && $i < 3000 && !is_file('../asleep'); $i++) { usleep(100_000); clearstatcache(); }
             $isBesideNow = str_contains($text, 'BESIDE') && $isBeside();
             if (str_contains($text, 'BESIDE') && !($isBesideNow && $due('BESIDE'))) { touch('../wake'); }
             if (($isBesideNow && $due('BESIDE')) || $due('FAILS') || (str_contains($text, 'LOAD') && !in_array('--test-id-filter-file', $args, true))) {

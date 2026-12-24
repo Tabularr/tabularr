@@ -66,6 +66,8 @@ A scan, a purge, or a new library never starts it, because a vacuum locks the wh
 ## Pitfalls and quirks
 
 ### A change you save or a task you start while it runs may have to wait
+<!-- earlier name: tabularr-is-slow-while-it-runs -->
+<!-- earlier name: a-change-you-save-or-a-task-you-start-while-it-runs-can-fail -->
 
 A vacuum lets nothing else write to the database. On a large library that can take minutes. When you save a change or start a task during that time, Tabularr says that it is compacting its database and that nothing was saved or started. What you typed stays on the page, so save it or start the task again when the run has ended. Pages still open meanwhile, and a vacuum that ends within its first 10 seconds makes your change wait without a word.
 

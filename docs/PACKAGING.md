@@ -1394,6 +1394,10 @@ A file manager or SFTP does this by hand. `upload.sh --output <folder> --to user
 named, and refuses a folder without `published.json`. It refuses an `upload/` that is older than
 `public/`.
 
+The output folder is on a Windows drive, and Windows moves no folder that a program has open, such as
+one a File Explorer window shows. A build that meets one names the folder, leaves the layout from
+before as it was, and is run again once the window is closed.
+
 `repository.ps1 check` reads every file from the host as apt, dnf, and zypper would and compares it
 with `public/`. `-Full` compares every byte of the packages too.
 

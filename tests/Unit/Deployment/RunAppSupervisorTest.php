@@ -54,6 +54,7 @@ final class RunAppSupervisorTest extends TestCase
         idle() {
             naps=0
             while [ "$naps" -lt 1200 ]; do sleep 0.1; naps=$((naps + 1)); done
+            echo idled >> "$TABULARR_DATA_DIR/holds-idled"
             exit 0
         }
         echo "$PPID" > "$TABULARR_DATA_DIR/fake-parent"
@@ -452,6 +453,9 @@ final class RunAppSupervisorTest extends TestCase
      * starts on it within seconds of the edit, as on Windows. The supervisor read the setting only at
      * the end of each 30-second look at the port, and then started the server on the port the last
      * render had named, which was still held.
+     *
+     * A look at the port takes four minutes here and records when it was waited out, so a server that
+     * starts with no such record started because of the edit, however long a busy computer took.
      */
     public function testAServerPortChangedDuringTheWaitStartsTheServerOnTheNewPortWithinSeconds(): void
     {
@@ -466,7 +470,7 @@ final class RunAppSupervisorTest extends TestCase
                 'FAKE_RUN_EXIT_RUNS'               => '1',
                 'FAKE_PORT_HELD_CHECKS'            => '1000',
                 'FAKE_RENDER_ROOT'                 => self::ownWebRoot(),
-                'APP_LIFECYCLE_PORT_CHECK_SECONDS' => '40',
+                'APP_LIFECYCLE_PORT_CHECK_SECONDS' => '240',
                 'APP_LIFECYCLE_TCP_TABLES'         => $this->dataDir . '/no-tcp-table',
             ],
         );
@@ -478,12 +482,11 @@ final class RunAppSupervisorTest extends TestCase
         }
         self::assertSame(2, $this->recorded('checks-ready'), 'The supervisor never began to wait for the port. ' . $process->getOutput() . $process->getErrorOutput());
 
-        $edited = microtime(true);
         $this->writePortSetting(7677);
-        while ($this->recorded('runs') < 2 && $process->isRunning() && microtime(true) < $edited + 20) {
+        $deadline = microtime(true) + self::WAIT_SECONDS;
+        while ($this->recorded('runs') < 2 && $this->recorded('checks-waited-out') < 1 && $process->isRunning() && microtime(true) < $deadline) {
             usleep(100_000);
         }
-        $took = microtime(true) - $edited;
         if ($process->isRunning() && $this->recorded('runs') < 2) {
             $process->stop(1);
         }
@@ -491,7 +494,7 @@ final class RunAppSupervisorTest extends TestCase
         $output = $process->getOutput() . $process->getErrorOutput();
 
         self::assertSame(2, $this->recorded('runs'), 'The server did not start again after the edit. ' . $output);
-        self::assertLessThan(10.0, $took, 'The server started ' . round($took, 1) . ' s after the edit. ' . $output);
+        self::assertSame(0, $this->recorded('checks-waited-out'), 'The look at the old port was waited out before the server started. ' . $output);
         self::assertStringContainsString('server.port is now 7677, so the wait for port 7676 ends and the server starts on port 7677 once it is free', $output);
         self::assertSame(['render 7676', 'render 7677'], $this->recordedLines('renders'), 'The new port was not rendered before the start.');
         self::assertStringContainsString(":7677 {\n", (string) file_get_contents($this->caddyfile));
@@ -842,11 +845,11 @@ final class RunAppSupervisorTest extends TestCase
                 'APP_LIFECYCLE_TCP_TABLES'           => $this->writeTcpTable(sprintf('%04X', $port), '0A'),
             ],
         );
-        $process->setTimeout(60);
+        $process->setTimeout(self::WAIT_SECONDS);
         $process->start();
 
         $requests = [];
-        $deadline = microtime(true) + 30;
+        $deadline = microtime(true) + self::WAIT_SECONDS;
         while (count($requests) < 2 && microtime(true) < $deadline && $process->isRunning()) {
             $connection = @stream_socket_accept($listener, 1);
             if ($connection === false) {
@@ -1247,6 +1250,11 @@ Content-Type: application/json
      * The Mac app's launcher passes every stop signal on, but a SIGKILL ends it alone. launchd then
      * starts the agent again, and a supervisor left running beside the new one kept its own server,
      * so two servers ran, measured on macOS 27.
+     *
+     * The stand-in server records a stop it was asked for, and records in another place when it ended
+     * by itself after two minutes, as it does under a supervisor that missed its launcher's end. So
+     * the two records tell whether the supervisor stopped it, whatever a busy computer makes of the
+     * time that took.
      */
     public function testTheSupervisorStopsOnceTheMacAppsLauncherEnds(): void
     {
@@ -1263,19 +1271,19 @@ Content-Type: application/json
         $kill = new Process([$this->bash, '-c', 'kill -9 "$(cat "$TABULARR_DATA_DIR/supervisor.pid")"'], null, ['TABULARR_DATA_DIR' => $this->dataDir]);
         $kill->run();
         self::assertSame(0, $kill->getExitCode(), $kill->getErrorOutput());
-        $killed = microtime(true);
-        while ($this->recorded('holds-ended') < 1 && microtime(true) < $killed + 15) {
+        $deadline = microtime(true) + self::WAIT_SECONDS;
+        while ($this->recorded('holds-ended') + $this->recorded('holds-idled') < 1 && microtime(true) < $deadline) {
             $this->reap($process);
             usleep(100_000);
         }
         // The SIGKILL ended the stand-in launcher, which is this process itself, and outside Windows
         // wait() throws for a process a signal ended, so the test waits on its status instead.
-        while ($process->isRunning() && microtime(true) < $killed + 15) {
+        while ($process->isRunning() && microtime(true) < $deadline) {
             usleep(100_000);
         }
 
-        self::assertSame(1, $this->recorded('holds-ended'), 'The server ran on after its launcher ended.');
-        self::assertLessThan(10.0, microtime(true) - $killed);
+        self::assertSame(0, $this->recorded('holds-idled'), 'The server ran on after its launcher ended.');
+        self::assertSame(1, $this->recorded('holds-ended'), 'The supervisor never stopped its server.');
         self::assertStringNotContainsString('bootout', $this->launchctlCalls(), 'A supervisor whose launcher ended leaves the agent loaded, because launchd starts it again.');
     }
 
@@ -1407,7 +1415,9 @@ Content-Type: application/json
         $output = $process->getOutput() . $process->getErrorOutput();
 
         self::assertSame(0, $process->getExitCode(), $output);
-        self::assertSame(2, $this->recorded('runs'), $output);
+        // A third run means that the first server ended before the link moved, and the records say how.
+        self::assertSame(2, $this->recorded('runs'), $output . "\nThe first server was asked to stop " . $this->recorded('holds-ended')
+            . ' times, and ended by itself after two minutes ' . $this->recorded('holds-idled') . ' times.');
         self::assertStringContainsString('as after an upgrade; stopping server', $output);
         self::assertStringContainsString('handing over to the new version at ', $output);
         self::assertStringEndsWith('/v2', trim((string) preg_replace('/^.*handing over to the new version at (\S+).*$/s', '$1', $output)));
@@ -2444,7 +2454,7 @@ Content-Type: application/json
             null,
             ['HOME' => $home, 'FAKE_CALLER' => str_replace('@APP@', $app, $caller), 'TABULARR_DATA_DIR' => $this->dataDir],
         );
-        $process->setTimeout(60);
+        $process->setTimeout(self::WAIT_SECONDS);
         $process->run();
         $output = $process->getOutput() . $process->getErrorOutput();
 

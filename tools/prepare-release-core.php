@@ -2213,7 +2213,7 @@ final readonly class ReleaseWriter
 
             5. Put `tap/tabularr.rb` in the Homebrew tap.
 
-            6. Copy `site/` over the repository's `site/` folder, and land it as "Website: {$release}". Then check every link.
+            6. Copy `site/` over the repository's `site/` folder, run `php tools/published-headings.php`, which records the headings this website publishes, and land both as "Website: {$release}". Then check every link.
 
             ```
             php tools/prepare-release.php verify

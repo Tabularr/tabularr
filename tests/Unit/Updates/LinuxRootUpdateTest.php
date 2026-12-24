@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Tests\Unit\Updates;
 
 use App\Core\AppVersion;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\SystemMonotonicClock;
 use App\Updates\LinuxRootUpdate;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -104,24 +107,42 @@ final class LinuxRootUpdateTest extends TestCase
      */
     public function testTheWaitGoesOnWhileTheUpdaterSaysItIsAtWork(): void
     {
-        $update = $this->update(quietSeconds: 1, startWaitSeconds: 10);
+        // The updater says started at each half second of this clock for three seconds, three times
+        // the quiet time, and then checked. The clock moves only when the wait pauses, so the updater
+        // is never late, however busy the computer is.
+        $clock = new SettableMonotonicClock(0.0);
+        $token = '';
+        $said = -1;
+        $update = $this->update(quietSeconds: 1, startWaitSeconds: 10, clock: $clock, pause: function (int $microseconds) use ($clock, &$token, &$said): void {
+            $clock->advance($microseconds / 1e6);
+            $half = (int) floor($clock->now() / 0.5);
+            if ($half > $said) {
+                $said = $half;
+                $this->answer($half < 6 ? "started\n{$half}\n{$token}\n" : "checked\n0.3.0.200-beta\n{$token}\n");
+            }
+        });
         $token = (string) $update->request('beta')->getValue();
-        $file = $this->root . '/run-update/outcome-' . preg_replace('/[^A-Za-z0-9._-]/', '_', AppVersion::full()) . '.txt';
-        $started = "started\n%d\n" . $this->token() . "\n";
-        $checked = "checked\n0.3.0.200-beta\n" . $this->token() . "\n";
-        // An updater that says started every half second for three seconds, three times the quiet
-        // time, and then checked.
-        $code = 'for ($i = 0; $i < 6; $i++) { file_put_contents($argv[1] . ".new", sprintf($argv[2], $i)); rename($argv[1] . ".new", $argv[1]); usleep(500000); }'
-            . ' file_put_contents($argv[1] . ".new", $argv[3]); rename($argv[1] . ".new", $argv[1]);';
-        $updater = new \Symfony\Component\Process\Process([PHP_BINARY, '-r', $code, $file, $started, $checked]);
-        $updater->start();
-        $began = hrtime(true);
 
         $result = $update->awaitOutcome($token);
-        $updater->wait();
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertGreaterThan(2.5, (hrtime(true) - $began) / 1e9);
+        self::assertSame(3.0, $clock->now(), 'The wait ended at the answer, three times the quiet time after it began.');
+    }
+
+    /** The same wait ends once the updater has said nothing new for the quiet time, and no sooner. */
+    public function testTheWaitEndsWhenTheQuietTimeHasPassedSinceTheUpdaterLastSpoke(): void
+    {
+        $clock = new SettableMonotonicClock(0.0);
+        $update = $this->update(quietSeconds: 60, startWaitSeconds: 10, clock: $clock, pause: static function (int $microseconds) use ($clock): void {
+            $clock->advance($microseconds / 1e6);
+        });
+        $token = (string) $update->request('beta')->getValue();
+        $this->answer("started\n1\n" . $token . "\n");
+
+        $result = $update->awaitOutcome($token);
+
+        self::assertStringContainsString('has said nothing for 1 minutes', $result->getMessage());
+        self::assertSame(60.0, $clock->now());
     }
 
     public function testAnUpdaterThatFallsSilentIsGivenUpOn(): void
@@ -198,7 +219,7 @@ final class LinuxRootUpdateTest extends TestCase
         self::assertSame($token . "\n", file_get_contents($this->root . '/run-tabularr/update-stop'));
     }
 
-    private function update(bool $linux = true, int $quietSeconds = 600, int $startWaitSeconds = 0): LinuxRootUpdate
+    private function update(bool $linux = true, int $quietSeconds = 600, int $startWaitSeconds = 0, MonotonicClock $clock = new SystemMonotonicClock(), ?\Closure $pause = null): LinuxRootUpdate
     {
         return new LinuxRootUpdate(
             $this->root . '/run-tabularr/update-request',
@@ -208,6 +229,8 @@ final class LinuxRootUpdateTest extends TestCase
             startWaitSeconds: $startWaitSeconds,
             ownRequest: $this->root . '/own-request',
             quietSeconds: $quietSeconds,
+            clock: $clock,
+            pause: $pause,
         );
     }
 

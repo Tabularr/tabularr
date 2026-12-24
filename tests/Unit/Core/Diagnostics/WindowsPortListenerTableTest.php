@@ -6,8 +6,10 @@ namespace Tests\Unit\Core\Diagnostics;
 
 use App\Core\Diagnostics\CommandOutputReader;
 use App\Core\Diagnostics\IpHelperTcpListeners;
+use App\Core\Diagnostics\ProcessImagePath;
 use App\Core\Diagnostics\WindowsPortListenerTable;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Runtime\FakeCommandOutputReader;
 use Tests\Support\Runtime\SingleUseTasklistReader;
@@ -63,22 +65,34 @@ final class WindowsPortListenerTableTest extends TestCase
     {
         // Every answer here comes from netstat, the reader used where FFI cannot reach iphlpapi.
         IpHelperTcpListenersTest::setBinding(false);
-        // And every name from tasklist. A fixture's pid, such as 28148, can be a real process on
-        // the machine that runs the suite, whose program path kernel32 would answer in place of
-        // the name the fixture gives, and a busy machine runs many processes. A landing failed so
-        // when a php.exe held pid 28148.
-        ProcessImagePathTest::setBinding(false);
     }
 
     protected function tearDown(): void
     {
         IpHelperTcpListenersTest::setBinding(null);
-        ProcessImagePathTest::setBinding(null);
     }
 
-    private function table(CommandOutputReader $reader): WindowsPortListenerTable
+    /**
+     * A table that takes every name from tasklist and asks this computer about no process, because a
+     * fixture's pid, such as 28148, can be a real process on the computer that runs the suite, whose
+     * path would stand in place of the name the fixture gives. A landing failed so when a php.exe
+     * held pid 28148.
+     */
+    private function table(CommandOutputReader $reader, bool $asksForBoundSockets = false): WindowsPortListenerTable
     {
-        return new WindowsPortListenerTable($reader, new IpHelperTcpListeners());
+        return new WindowsPortListenerTable($reader, new IpHelperTcpListeners(), $asksForBoundSockets, new ProcessImagePath(HostPlatform::MacOs));
+    }
+
+    /** The pid of this very process stands for a fixture's pid that a real process holds. */
+    public function testAFixturesPidIsNeverLookedUpOnTheComputerThatRunsTheTests(): void
+    {
+        $pid = getmypid();
+        $reader = new FakeCommandOutputReader([
+            'netstat' => Result::successWithString("TCP 127.0.0.1:7676 0.0.0.0:0 LISTENING {$pid}\n"),
+            'tasklist' => Result::successWithString("\"fixture.exe\",\"{$pid}\"\r\n"),
+        ]);
+
+        self::assertSame("fixture.exe (pid {$pid})", $this->table($reader)->listenersOn(7676)->getValue()[0]->program());
     }
 
     /** The table netstat prints when the TCP table changed while it read it, measured with exit 0. */
@@ -120,7 +134,7 @@ final class WindowsPortListenerTableTest extends TestCase
             'netstat' => Result::successWithString(self::REAL_OUTPUT . "  TCP    0.0.0.0:{$port}        0.0.0.0:0              BOUND           812\r\n"),
             'tasklist' => Result::successWithString("\"php.exe\",\"812\"\r\n"),
         ]);
-        $result = (new WindowsPortListenerTable($reader, new IpHelperTcpListeners(), true))->listenersOn($port);
+        $result = $this->table($reader, true)->listenersOn($port);
 
         self::assertTrue($result->isSuccess());
         self::assertSame([812], array_map(static fn($listener): int => $listener->pid, $result->getValue()));
@@ -135,7 +149,7 @@ final class WindowsPortListenerTableTest extends TestCase
             'netstat TCPv6' => Result::successWithString("  TCP    [::]:{$port}             [::]:0                 BOUND           4320\r\n"),
             'tasklist' => Result::successWithString("\"php.exe\",\"4320\"\r\n"),
         ]);
-        $result = (new WindowsPortListenerTable($reader, new IpHelperTcpListeners(), true))->listenersOn($port);
+        $result = $this->table($reader, true)->listenersOn($port);
 
         self::assertTrue($result->isSuccess());
         self::assertSame([['[::]', 4320]], array_map(static fn($listener): array => [$listener->address, $listener->pid], $result->getValue()));
@@ -166,7 +180,7 @@ final class WindowsPortListenerTableTest extends TestCase
     {
         $port = $this->portIphlpapiFindsFree();
         $reader = new FakeCommandOutputReader(['netstat' => Result::commandFailure('"netstat" exited with status 1.')]);
-        $result = (new WindowsPortListenerTable($reader, new IpHelperTcpListeners(), true))->listenersOn($port);
+        $result = $this->table($reader, true)->listenersOn($port);
 
         self::assertTrue($result->isSuccess());
         self::assertSame([], $result->getValue());
@@ -177,7 +191,7 @@ final class WindowsPortListenerTableTest extends TestCase
     {
         $port = $this->portIphlpapiFindsFree();
         $reader = new FakeCommandOutputReader([]);
-        $result = (new WindowsPortListenerTable($reader, new IpHelperTcpListeners()))->listenersOn($port);
+        $result = $this->table($reader)->listenersOn($port);
 
         self::assertTrue($result->isSuccess());
         self::assertSame([[], []], [$result->getValue(), $reader->commands]);
