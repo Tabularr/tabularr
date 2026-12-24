@@ -2090,7 +2090,7 @@
         "9c14f09e": {
             "label": "Add Locking Tags",
             "description": "Sonarr or Radarr downloads each series or movie only from one release group or one streaming service, or only with a word you choose. Tabularr adds the tag and the release profile for it.",
-            "icon": "fa-lock"
+            "icon": "fa-anchor"
         },
         "a0c5135a": {
             "label": "Add AC3 Track from DTS or TrueHD",

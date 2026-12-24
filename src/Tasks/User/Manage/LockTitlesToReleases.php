@@ -87,7 +87,7 @@ use App\Tasks\Logging\BatchLogPresenter;
     triggerable  : Triggerable::Yes,
     changesConnectedApps : true,
     description  : 'Sonarr or Radarr downloads each series or movie only from one release group or one streaming service, or only with a word you choose. Tabularr adds the tag and the release profile for it.',
-    icon         : 'fa-lock',
+    icon         : 'fa-anchor',
     category     : 'connections',
     defaults     : [
         'include_extensions'      => ['avi', 'mp4', 'm4v', 'ts', 'mkv'],
