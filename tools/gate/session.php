@@ -193,7 +193,7 @@ final class GateSession
         }
         $work = self::workFolder($tree, sys_get_temp_dir());
         GateFile::removeTree($work);
-        $emptied = GateTests::boundCompiled($tree);
+        $emptied = GateCompiled::prune($tree);
         if ($emptied !== null) {
             echo 'gate: ', $emptied, "\n";
         }

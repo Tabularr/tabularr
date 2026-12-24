@@ -68,6 +68,7 @@ final class GateTree
             $record[$tool] = $inputs;
             if ($tool === 'composer') {
                 $record['classes'] = $this->classFiles($commit);
+                GateCompiled::forget($this->path);
             }
             GateFile::write($this->path . '/' . self::RECORD, $record);
         }
@@ -292,7 +293,7 @@ final class GateLanding
         $this->phase('checking out the merge');
         $tree->checkOut($candidate);
         // After the checkout, because the gate makes its worktree there and refuses a folder in its place.
-        $emptied = GateTests::boundCompiled($tree->path);
+        $emptied = GateCompiled::prune($tree->path);
         if ($emptied !== null) {
             echo 'gate: ', $emptied, "\n";
         }

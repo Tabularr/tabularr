@@ -77,6 +77,8 @@ final class GateUnit
         public readonly ?Closure $repeat = null,
         /** What starts before the others of its tier: the higher number. For a test it is how often its classes rejected a landing. */
         public readonly int $rank = 0,
+        /** Whether its PHP reads the compiled files its tree keeps, which pays for a process that loads most of the source. */
+        public readonly bool $compiled = false,
     ) {}
 
     /** Removes what a run of it left that was ended, so the next run is judged by its own. */
@@ -192,7 +194,7 @@ final class GateRunner
     /** @var list<GateUnit> */
     private array $waiting = [];
 
-    /** @var array<int,array{unit: GateUnit, process: GateProcess, size: int, moved: float}> */
+    /** @var array<int,array{unit: GateUnit, process: GateProcess, size: int, moved: float, compiled: GateCompiled|null}> what a unit took is free again once its entry goes */
     private array $running = [];
 
     /** @var list<GateUnit> */
@@ -317,10 +319,12 @@ final class GateRunner
             unset($this->waiting[$index]);
             $this->waiting = array_values($this->waiting);
             @mkdir($unit->work, 0777, true);
+            $compiled = $unit->compiled ? GateCompiled::take($this->tree) : null;
             $this->running[$this->next++] = [
+                'compiled' => $compiled,
                 'unit' => $unit,
                 'process' => GateProcess::start(
-                    $unit->command,
+                    $compiled === null ? $unit->command : [$unit->command[0], ...$compiled->arguments(), ...array_slice($unit->command, 1)],
                     $this->tree,
                     $unit->output(),
                     $unit->environment,
@@ -399,12 +403,6 @@ final class GateTests
     private const string WALKS = '/RecursiveDirectoryIterator|\bls-files\b|\bglob\(|\bscandir\(/';
     /** The longest single test takes about 25 s alone, and more beside the rest of a landing. */
     private const float QUIET_SECONDS = 300.0;
-    /** Compiled PHP older than this is emptied at the start of a landing or a check, so a tree's copy holds only what its recent runs compiled. */
-    public const int COMPILED_SECONDS = 7 * 86_400;
-    /** Compiled PHP larger than this is emptied at the start of a landing or a check, because nothing else bounds it. */
-    public const int COMPILED_BYTES = 300 * 1024 * 1024;
-    /** The file in the folder of compiled PHP that holds the time it was last emptied, which OPcache passes by. */
-    private const string COMPILED_STAMP = 'emptied-at';
 
     private int $count = 0;
     /** @var array<string,float> what each class takes on a quiet machine, or the least it took in the last run while it is measured */
@@ -726,7 +724,7 @@ final class GateTests
         @mkdir($work, 0777, true);
         $this->writePaths($work . '/files.txt', $files);
         $command = [
-            PHP_BINARY, '-d', 'auto_prepend_file=' . __DIR__ . '/record/prepend.php', ...($cached ? $this->compiled() : []), 'vendor/bin/phpunit',
+            PHP_BINARY, '-d', 'auto_prepend_file=' . __DIR__ . '/record/prepend.php', 'vendor/bin/phpunit',
             '--extension', 'GateReport', '--no-progress', '--colors=never', '--cache-directory', $work . '/cache',
             '--fail-on-risky', '--fail-on-deprecation', '--fail-on-incomplete',
             '--test-files-file', $work . '/files.txt',
@@ -753,6 +751,7 @@ final class GateTests
             tier: $tier,
             slow: $slow,
             rank: $rank,
+            compiled: $cached,
         );
     }
 
@@ -768,108 +767,6 @@ final class GateTests
         $limit = GateFile::read($this->state . '/limits.json')['quiet'] ?? null;
 
         return is_int($limit) || is_float($limit) ? (float) $limit : self::QUIET_SECONDS;
-    }
-
-    /**
-     * Keeps compiled PHP on disk for processes that load most of the source, which saves a sixth of their time.
-     *
-     * Each process loads the compiled files into shared memory of its own, named by a cache ID no
-     * other process has, so two processes never share one. With the file cache alone PHP keeps a
-     * loaded copy of a file for every include until the process ends, about 32 KB for each include
-     * of a view that calls functions, and a class that draws a view thousands of times then runs
-     * out of memory among the fast classes while it passes alone. The memory is sized for a group:
-     * one of 97 classes filled PHP's default 128 MB and 8 MB of strings with 4,713 files, and a full
-     * segment caches nothing more, so each file after it was kept for every include again.
-     *
-     * @return list<string>
-     */
-    private function compiled(): array
-    {
-        $folder = self::makeCompiledFolder($this->tree);
-
-        return is_dir($folder) && extension_loaded('Zend OPcache') ? [
-            '-d', 'opcache.enable_cli=1', '-d', 'opcache.file_cache=' . $folder, '-d', 'opcache.file_cache_only=0',
-            '-d', 'opcache.cache_id=gate-' . bin2hex(random_bytes(6)), '-d', 'opcache.memory_consumption=384',
-            '-d', 'opcache.interned_strings_buffer=32', '-d', 'opcache.max_accelerated_files=20000', '-d', 'opcache.validate_timestamps=1',
-            '-d', 'opcache.revalidate_freq=0', '-d', 'opcache.jit=disable',
-        ] : [];
-    }
-
-    /** Where the test processes of a tree keep their compiled PHP, which later processes of the tree read. */
-    public static function compiledFolder(string $tree): string
-    {
-        return rtrim(str_replace('\\', '/', $tree), '/') . '/var/local/opcache';
-    }
-
-    /**
-     * Empties the tree's compiled PHP when it was last emptied over a week ago or holds more than
-     * its limit, and says why, or returns null when it is kept.
-     *
-     * OPcache adds a file for each source file a test process compiles and never removes one, so
-     * the folder grows with every version of the source a tree has run. A folder without the
-     * stamp of its last emptying is of unknown age and is emptied, which also starts its week. A
-     * file another process still holds stays, and OPcache compiles again what it misses.
-     */
-    public static function boundCompiled(string $tree, ?int $now = null, int $limit = self::COMPILED_BYTES): ?string
-    {
-        $now ??= time();
-        $folder = self::compiledFolder($tree);
-        $stamp = $folder . '/' . self::COMPILED_STAMP;
-        if (!is_dir($folder)) {
-            // Made only by the first test process that needs it, because a landing's tree may not
-            // be checked out yet, and the gate refuses a folder in the place of its worktree.
-            return null;
-        }
-        $emptied = is_file($stamp) ? trim((string) @file_get_contents($stamp)) : '';
-        $bytes = self::bytesIn($folder);
-        if ($emptied === '' || !ctype_digit($emptied)) {
-            $why = 'it had no record of when it was last emptied';
-        } elseif ($now - (int) $emptied > self::COMPILED_SECONDS) {
-            $why = 'it was older than ' . intdiv(self::COMPILED_SECONDS, 86_400) . ' days';
-        } elseif ($bytes > $limit) {
-            $why = 'it was larger than ' . self::megabytes($limit);
-        } else {
-            return null;
-        }
-        foreach (scandir($folder) ?: [] as $name) {
-            if ($name !== '.' && $name !== '..') {
-                GateFile::removeTree($folder . '/' . $name);
-            }
-        }
-        @file_put_contents($stamp, (string) $now);
-
-        return 'emptied the compiled PHP in ' . $folder . ', ' . self::megabytes($bytes) . ', because ' . $why . '.';
-    }
-
-    /** Makes the tree's folder of compiled PHP when it is missing, with the stamp that starts its week, and returns it. */
-    public static function makeCompiledFolder(string $tree, ?int $now = null): string
-    {
-        $folder = self::compiledFolder($tree);
-        if (!is_dir($folder) && @mkdir($folder, 0777, true)) {
-            @file_put_contents($folder . '/' . self::COMPILED_STAMP, (string) ($now ?? time()));
-        }
-
-        return $folder;
-    }
-
-    /** The bytes of the files under a folder, which a file that goes while it is read leaves out. */
-    private static function bytesIn(string $folder): int
-    {
-        $bytes = 0;
-        foreach (scandir($folder) ?: [] as $name) {
-            if ($name === '.' || $name === '..') {
-                continue;
-            }
-            $path = $folder . '/' . $name;
-            $bytes += is_dir($path) && !is_link($path) ? self::bytesIn($path) : (int) @filesize($path);
-        }
-
-        return $bytes;
-    }
-
-    private static function megabytes(int $bytes): string
-    {
-        return round($bytes / 1024 / 1024) . ' MB';
     }
 
     /**

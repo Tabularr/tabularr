@@ -86,9 +86,23 @@ final readonly class LibraryVocabulary
 
     /**
      * Supplies column labels and group headings for table headers and builders.
+     *
+     * The columns are the catalog's own, which never change while a process lives, and the words
+     * depend only on which kinds of library there are. A page asks several times, so each of the
+     * three wordings is made once, as {@see MediaColumnReferenceCatalog::columns()} is.
+     *
      * @return list<array<string, mixed>>
      */
     public function columns(): array
+    {
+        /** @var array<string, list<array<string, mixed>>> $worded */
+        static $worded = [];
+
+        return $worded[($this->hasMusic ? 'music' : '') . ($this->hasSeries ? 'series' : '')] ??= $this->wordedColumns();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function wordedColumns(): array
     {
         $columns = [];
         foreach (MediaColumnReferenceCatalog::columns() as $column) {
