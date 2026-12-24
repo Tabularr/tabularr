@@ -198,11 +198,11 @@ final class SilentInstallerDialogTest extends TestCase
     public function testAFailedPostInstallStepEndsSetupWithANonZeroExitCode(): void
     {
         $routines = $this->routines();
-        $step = $routines['CurStepChanged'];
+        $step = $routines['ConfigureTheInstall'];
 
         self::assertFalse(
             self::callsPlainMsgBox($step),
-            'CurStepChanged calls MsgBox directly again. A silent install blocks on it, and setup '
+            'ConfigureTheInstall calls MsgBox directly again. A silent install blocks on it, and setup '
             . 'exits 0 over a failed post-install step. Report through ReportPostInstallFailure.',
         );
         self::assertSame(

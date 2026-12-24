@@ -436,7 +436,17 @@ fn main() {
                 })
                 .build(),
         )
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // After an update on Windows it restores no visibility, because it gives a window it shows the
+        // keyboard, and every window is shown anyway.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(if cfg!(windows) && launch.after_update.is_some() {
+                    tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE
+                } else {
+                    tauri_plugin_window_state::StateFlags::all()
+                })
+                .build(),
+        )
         // Windows says that a long conversion finished, because the app is behind something
         // else and cannot say it itself. The page decides when, in desktop-notify.js, which
         // never notifies while the window has focus, and this makes the command reachable.
@@ -556,7 +566,7 @@ fn main() {
                 return Ok(());
             }
 
-            let window = build_window(app.handle(), FIRST_WINDOW, selftest)?;
+            let window = build_window(app.handle(), FIRST_WINDOW, selftest, !cfg!(windows) || launch.after_update.is_none())?;
             #[cfg(windows)]
             if after_update {
                 raise_without_the_keyboard(&window);
@@ -717,7 +727,7 @@ fn start_in_the_tray(app: tauri::AppHandle, shell: Arc<Shell>) {
                 return;
             }
 
-            match build_window(&handle, FIRST_WINDOW, false) {
+            match build_window(&handle, FIRST_WINDOW, false, true) {
                 Ok(window) => watch_for_the_app(window, shell, None),
                 Err(error) => {
                     eprintln!("[shell] the window could not be opened: {error}");
@@ -1292,7 +1302,7 @@ fn open_window_at(
 
     // `selftest` is false here, because the probe reports through a fixed file and a second
     // window running it would overwrite the first window's verdict.
-    let window = build_window(app, &label, false)?;
+    let window = build_window(app, &label, false, true)?;
 
     match at {
         Some(url) => {
@@ -1314,7 +1324,7 @@ fn open_window_at(
 fn open_the_windows_again(app: &tauri::AppHandle, shell: &Arc<Shell>) -> Result<bool, Box<dyn std::error::Error>> {
     let left = open_windows::left_open(app);
     for open_windows::OpenWindow { label, page } in &left {
-        let window = build_window(app, label, false)?;
+        let window = build_window(app, label, false, false)?;
         raise_without_the_keyboard(&window);
         watch_for_the_app(window, shell.clone(), Some(page.clone()));
     }
@@ -2062,12 +2072,17 @@ const SCREEN_MARGIN: f64 = 80.0;
 /// It is big enough for the media table's own 1200 px responsive breakpoint, and clamped so
 /// that a small laptop screen still gets a window that fits.
 ///
+/// A window that must leave the keyboard where it is asks for no focus as it is made, because tao
+/// otherwise presses and releases Alt to be allowed to take it, and that Alt goes to the program the
+/// person types in.
+///
 /// It takes no endpoint. The window opens on the bundled splash and `watch_for_the_app`
 /// navigates it to the app once the port answers, so there is nothing here to point at.
 fn build_window(
     app: &tauri::AppHandle,
     label: &str,
     selftest: bool,
+    takes_the_keyboard: bool,
 ) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
     // It is owned, because `on_new_window` outlives this call and may open a window of its
     // own.
@@ -2107,6 +2122,7 @@ fn build_window(
         .center()
         .decorations(title_bar::decorated(title_bar, true))
         .visible(true)
+        .focused(takes_the_keyboard)
         // Ctrl with plus, minus or 0 and Ctrl with the wheel zoom the page, as they do in a
         // browser tab. Tauri leaves them off by default. The drop target divides by
         // `devicePixelRatio`, which carries the zoom, so a drop still lands on the right row.

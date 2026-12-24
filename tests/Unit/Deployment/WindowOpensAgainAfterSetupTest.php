@@ -119,7 +119,7 @@ final class WindowOpensAgainAfterSetupTest extends TestCase
         self::assertStringContainsString("if not WizardSilent and (ProcessIdToSessionId(GetCurrentProcessId(), SessionId) <> 0) then", $open);
         self::assertStringContainsString("{app}\\deploy\\windows\\open-windows-again.ps1", $open);
         self::assertStringContainsString('ewWaitUntilTerminated', $open);
-        self::assertStringContainsString("    Exit;\n  FilesInstalled := True;\n", $this->routine($iss, 'procedure CurStepChanged'));
+        self::assertStringContainsString("begin\n  FilesInstalled := True;\n", $this->routine($iss, 'procedure ConfigureTheInstall'));
     }
 
     /**
@@ -141,10 +141,28 @@ final class WindowOpensAgainAfterSetupTest extends TestCase
         self::assertLessThan(strpos($prepare, 'Stop-Service'), $shown);
         self::assertGreaterThan(strpos($prepare, "ReportUpdateOutcome('checked', '')"), $shown);
         $steps = $this->routine($iss, 'procedure CurStepChanged');
-        self::assertMatchesRegularExpression('/ssDone\) and ShowsProgressAlone\(\) then\s+begin\s+[^;]+;\s+OpenWindowsAgain\(\);/', $steps);
+        // Inno Setup hides the window before ssDone, so the windows open within the step before it.
+        self::assertMatchesRegularExpression('/<> ssPostInstall then\s+Exit;.*ConfigureTheInstall\(\);\s+if ShowsProgressAlone\(\) and [^;]+;[^;]+;\s+OpenWindowsAgain\(\);/s', $steps);
         $show = $this->routine($iss, 'procedure ShowProgressWithoutTheKeyboard');
         self::assertStringContainsString('WizardForm.CancelButton.Visible := False;', $show);
-        self::assertStringContainsString('SetForegroundWindow(Foreground);', $show);
+        self::assertStringContainsString('StartLeavingTheKeyboard();', $show);
+        // Setup has the keyboard before its window shows, so there is no earlier window to remember.
+        self::assertStringContainsString('if IsAnothersWindow(Window) then', $this->routine($iss, 'procedure GiveTheKeyboardBack'));
+        self::assertStringContainsString('GiveTheKeyboardBack();', $this->routine($iss, 'procedure InitializeWizard'));
+    }
+
+    /**
+     * tao presses Alt to be allowed to take the keyboard, both when it makes a window that wants the focus and when
+     * the window state plugin shows one, and the next letters a person types then go to their program's menus.
+     */
+    public function testAWindowThatComesBackAsksForNoFocus(): void
+    {
+        $main = self::read('desktop/src/main.rs');
+
+        self::assertStringContainsString('build_window(app.handle(), FIRST_WINDOW, selftest, !cfg!(windows) || launch.after_update.is_none())', $main);
+        self::assertStringContainsString('let window = build_window(app, label, false, false)?;', $main);
+        self::assertStringContainsString("        .visible(true)\n        .focused(takes_the_keyboard)\n", $main);
+        self::assertStringContainsString("if cfg!(windows) && launch.after_update.is_some() {\n                    tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE\n", $main);
     }
 
     private function routine(string $iss, string $start): string
