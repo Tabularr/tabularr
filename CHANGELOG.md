@@ -229,7 +229,7 @@ All notable changes to this project are documented here. The format follows
   what happened to your data, had the title Uninstall. Its title is now Tabularr Uninstall, as on the
   messages before it.
 - **Tasks — A preset opens at once from Edit Tracks with many files.** The preset builder compared
-  each file in the list with every one before it, so it took a minute with 300,000 files. It now reads
+  each file in the list with every one before it, so 300,000 files took about 45 seconds. It now reads
   only as many as it shows samples of.
 
 ### Security
