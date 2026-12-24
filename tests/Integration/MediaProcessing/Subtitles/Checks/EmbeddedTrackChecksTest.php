@@ -793,6 +793,39 @@ Hello
         return ['checked in the restored video' => [true, 'checked'], 'checked in the video it replaced' => [false, null]];
     }
 
+    /**
+     * A track with no UID that New Subtitles listed in an earlier video than the restored one, and that a
+     * person checked in the restored one, is checked again once a restore undoes a retime of it, because
+     * the check keeps the number the track has in the video it was made with. The track beside it, which
+     * nobody checked there, waits, although it has the number the checked one had in the video before.
+     */
+    public function testACheckOfATrackWithNoUidComesBackWithTheVideoItWasMadeWith(): void
+    {
+        $french = static fn(int $number): MediaInfoText => self::text($number, 'fr', 'Francais', null, '');
+        $german = static fn(int $number): MediaInfoText => self::text($number, 'de', 'Deutsch', null, '');
+        $video = $this->video('Show - S01E01.mp4', 'video one');
+        $english = self::text(2, 'en', 'English', null, '');
+        self::assertSucceeded($this->tracks()->videoFound($video, [$english, $french(3), $german(4)]));
+        // An edit removes English, so French is track 2 of the video a person checks it in, and German track 3.
+        $edited = $this->replaceAtPath($video, 'video one without English');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $edited, VideoChange::KeptTiming, [$english, $french(3), $german(4)], [$french(2), $german(3)], new EmbeddedTrackFacts()));
+        $this->markTrack($edited, 2);
+        // A task then retimes both, twice, and the check of French follows it.
+        $retimed = $edited;
+        foreach (['video one retimed', 'video one retimed again'] as $content) {
+            $before = $retimed;
+            $retimed = $this->replaceAtPath($before, $content);
+            self::assertSucceeded($this->tracks()->videoRewritten($before, $retimed, VideoChange::Cut, [$french(2), $german(3)], [$french(2), $german(3)], new EmbeddedTrackFacts()));
+        }
+        self::assertSame([[$retimed, 2, 'embedded', 'new', 'checked'], [$retimed, 3, 'embedded', 'new', null]], $this->liveRows());
+
+        $this->softDelete($retimed, DeleteReason::ROLLED_BACK);
+        $this->db()->exec("UPDATE media_files SET deleted_at = NULL, deleted_reason = NULL WHERE id = {$edited}");
+        self::assertSucceeded($this->tracks()->videoRestored($retimed, $edited, [$french(2), $german(3)]));
+
+        self::assertSame([[$edited, 2, 'embedded', 'new', 'checked'], [$edited, 3, 'embedded', 'new', null]], $this->liveRows());
+    }
+
     /** Stores the text tracks MediaInfo read in a video, as a scan stores them. */
     private function storeTracks(int $video, string ...$rows): void
     {

@@ -147,8 +147,9 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
         $this->write('UPDATE connections SET deleted_at = :now WHERE id = 1', [':now' => ['2026-01-01 00:00:00', SQLITE3_TEXT]]);
         $before = $this->snapshot([...self::SERVER_TABLES, ...self::RUNTIME_TABLES]);
         $deletes = [];
-        $this->db->setAuthorizer(static function (int $action, ?string $table) use (&$deletes): int {
-            if ($action === \SQLite3::DELETE) {
+        $this->db->setAuthorizer(static function (int $action, ?string $table, ?string $detail = null, ?string $database = null, ?string $trigger = null) use (&$deletes): int {
+            // A trigger of the connections, such as the one that keeps the providers' years, purges nothing.
+            if ($action === \SQLite3::DELETE && $trigger === null) {
                 $deletes[] = $table;
                 return \SQLite3::DENY;
             }

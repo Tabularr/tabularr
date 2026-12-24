@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Query;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\MediaInfoTrackFigures;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
@@ -55,6 +56,7 @@ final class CalculatedFieldExecutionTest extends TestCase
         $db->exec('CREATE TABLE mediainfo_text_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER, language_normalized TEXT,
             format TEXT, stream_size INTEGER, title TEXT, "default" INTEGER, "forced" INTEGER)');
         $db->exec('CREATE TABLE mediainfo_video_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER, height INTEGER, hdr_format TEXT, stream_size INTEGER, format TEXT, extra_json TEXT, frame_count INTEGER)');
+        $db->exec(MediaInfoTrackFigures::DDL);
         $db->exec('CREATE TABLE media_title_people (media_title_id INTEGER, person_id INTEGER, role_kind TEXT, sort_order INTEGER, id INTEGER, provider_connection_id INTEGER, server_connection_id INTEGER)');
         $db->exec('CREATE TABLE connections (id INTEGER PRIMARY KEY, type TEXT, enabled INTEGER NOT NULL DEFAULT 1, deleted_at TEXT)');
         // The rule that picks a title's main provider reads the source order and a title's chosen first source.
@@ -100,6 +102,7 @@ final class CalculatedFieldExecutionTest extends TestCase
 
         $db->exec('INSERT INTO mediainfo_general_tracks (media_file_id, duration, overall_bit_rate, video_count, audio_count, text_count, image_count, menu_count, other_count)
                    VALUES (1, 100.0, 1000, 1, 2, 0, 0, 0, 0), (2, 300.0, 3000, 1, 1, 0, 0, 0, 0), (3, 50.0, 500, 1, 0, 0, 0, 0, 0)');
+        $db->exec(MediaInfoTrackFigures::writeSql('1 = 1'));
     }
 
     /** @param array<int, array<string, mixed>> $filterRules */
@@ -259,6 +262,7 @@ final class CalculatedFieldExecutionTest extends TestCase
         // File 1 (size 1000) gets measured streams: 200 + 100 audio bytes to 700 overhead.
         $db->exec('UPDATE mediainfo_audio_tracks SET stream_size = 200 WHERE id = 1');
         $db->exec('UPDATE mediainfo_audio_tracks SET stream_size = 100 WHERE id = 2');
+        $db->exec(MediaInfoTrackFigures::writeSql('1 = 1'));
 
         self::assertSame([1], $this->runFilter($db, 'calc_general', 'container_overhead_bytes', 'eq', '700'));
         self::assertSame([1], $this->runFilterValues($db, 'calc_general', 'container_overhead_bytes', 'is_not_null', []));

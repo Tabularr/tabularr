@@ -6,6 +6,7 @@ namespace App\MediaTable\Fields;
 
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionInUseSql;
+use App\Core\Database\MediaInfoTrackFigures;
 use App\Core\Files\FileTypeService;
 use App\Core\Utils\NameMark;
 use App\Library\Identity\MediaItemKind;
@@ -123,47 +124,49 @@ final class CalculatedFieldCatalog
      * @var array<string, array{from: string, where: string, count: string}>
      */
     private const array PER_FILE_ROWS = [
-        'calc_general.language_count_all' => [
-            'from'  => '(SELECT media_file_id, language_normalized FROM mediainfo_audio_tracks WHERE language_normalized IS NOT NULL
-                         UNION SELECT media_file_id, language_normalized FROM mediainfo_text_tracks WHERE language_normalized IS NOT NULL)',
-            'where' => '1 = 1',
-            'count' => 'COUNT(*)',
-        ],
         'calc_video.track_count'             => ['from' => 'mediainfo_video_tracks', 'where' => '1 = 1', 'count' => 'COUNT(*)'],
         'calc_video.hdr_track_count'         => ['from' => 'mediainfo_video_tracks', 'where' => "hdr_format IS NOT NULL AND hdr_format != ''", 'count' => 'COUNT(*)'],
         'calc_audio.language_count'          => ['from' => 'mediainfo_audio_tracks', 'where' => 'language_normalized IS NOT NULL', 'count' => 'COUNT(DISTINCT language_normalized)'],
         'calc_audio.undefined_language_count' => ['from' => 'mediainfo_audio_tracks', 'where' => 'language_normalized IS NULL', 'count' => 'COUNT(*)'],
         'calc_audio.format_count'            => ['from' => 'mediainfo_audio_tracks', 'where' => 'format IS NOT NULL', 'count' => 'COUNT(DISTINCT format)'],
         'calc_audio.default_count'           => ['from' => 'mediainfo_audio_tracks', 'where' => '"default" = 1', 'count' => 'COUNT(*)'],
-        'calc_audio.forced_count'            => ['from' => 'mediainfo_audio_tracks', 'where' => '"forced" = 1', 'count' => 'COUNT(*)'],
-        'calc_audio.commentary_count'        => ['from' => 'mediainfo_audio_tracks', 'where' => "LOWER(COALESCE(title, '')) LIKE '%commentary%'", 'count' => 'COUNT(*)'],
         'calc_text.language_count'           => ['from' => 'mediainfo_text_tracks', 'where' => 'language_normalized IS NOT NULL', 'count' => 'COUNT(DISTINCT language_normalized)'],
         'calc_text.undefined_language_count' => ['from' => 'mediainfo_text_tracks', 'where' => 'language_normalized IS NULL', 'count' => 'COUNT(*)'],
         'calc_text.format_count'             => ['from' => 'mediainfo_text_tracks', 'where' => 'format IS NOT NULL', 'count' => 'COUNT(DISTINCT format)'],
-        'calc_text.forced_count'             => ['from' => 'mediainfo_text_tracks', 'where' => '"forced" = 1', 'count' => 'COUNT(*)'],
         'calc_text.default_count'            => ['from' => 'mediainfo_text_tracks', 'where' => '"default" = 1', 'count' => 'COUNT(*)'],
-        'calc_text.sdh_count'                => [
-            'from'  => 'mediainfo_text_tracks',
-            'where' => "(LOWER(COALESCE(title, '')) LIKE '%sdh%' OR LOWER(COALESCE(title, '')) LIKE '%hearing%')",
-            'count' => 'COUNT(*)',
-        ],
     ];
 
     /**
-     * Every file's value of a field whose value is too dear to work out once a file: a statement
-     * that yields `media_file_id` and `value` for every file with a value, in one grouped pass. A
-     * rule on one asks it once. `CalculatedFieldRowsTest` holds each to its expression.
+     * The fields whose value {@see MediaInfoTrackFigures} stores for each file, each with the column
+     * that holds it, because working it out for every file read every track of the library. A rule on
+     * one reads the stored figures once for every file, through {@see VALUE_ROWS}.
+     *
+     * @var array<string, string>
+     */
+    private const array STORED_FIGURES = [
+        'calc_general.container_overhead_bytes' => 'stream_size_total',
+        'calc_general.language_count_all'       => 'language_count',
+        'calc_audio.commentary_count'           => 'commentary_count',
+        'calc_audio.forced_count'               => 'forced_audio_count',
+        'calc_text.forced_count'                => 'forced_text_count',
+        'calc_text.sdh_count'                   => 'sdh_count',
+    ];
+
+    /**
+     * Every file's value of a field a rule on which asks once for every file: a statement that yields
+     * `media_file_id` and `value` for each file with a value. `CalculatedFieldRowsTest` holds each to
+     * its expression.
      *
      * @var array<string, string>
      */
     private const array VALUE_ROWS = [
-        'calc_general.container_overhead_bytes' => 'SELECT f.id AS media_file_id, f.file_size - s.total AS value
-            FROM media_files f
-            JOIN (SELECT media_file_id, SUM(stream_size) AS total FROM (
-                    SELECT media_file_id, stream_size FROM mediainfo_video_tracks
-                    UNION ALL SELECT media_file_id, stream_size FROM mediainfo_audio_tracks
-                    UNION ALL SELECT media_file_id, stream_size FROM mediainfo_text_tracks)
-                  GROUP BY media_file_id HAVING COUNT(stream_size) > 0) s ON s.media_file_id = f.id',
+        'calc_general.container_overhead_bytes' => 'SELECT f.id AS media_file_id, f.file_size - t.stream_size_total AS value
+            FROM mediainfo_track_figures t JOIN media_files f ON f.id = t.media_file_id',
+        'calc_general.language_count_all'       => 'SELECT media_file_id, language_count AS value FROM mediainfo_track_figures',
+        'calc_audio.commentary_count'           => 'SELECT media_file_id, commentary_count AS value FROM mediainfo_track_figures',
+        'calc_audio.forced_count'               => 'SELECT media_file_id, forced_audio_count AS value FROM mediainfo_track_figures',
+        'calc_text.forced_count'                => 'SELECT media_file_id, forced_text_count AS value FROM mediainfo_track_figures',
+        'calc_text.sdh_count'                   => 'SELECT media_file_id, sdh_count AS value FROM mediainfo_track_figures',
     ];
 
     /** The placeholder for the quoted `media_titles.kind` of a movie, which {@see MediaKind} spells. */
@@ -1156,24 +1159,12 @@ final class CalculatedFieldCatalog
         'calc_general.container_overhead_bytes'     => [
             'label' => 'Container Overhead',
             'type'  => 'bytes',
-            'sql'   => '(CASE WHEN EXISTS (SELECT 1 FROM mediainfo_video_tracks _cox WHERE _cox.media_file_id = mf.id AND _cox.stream_size IS NOT NULL)
-                               OR EXISTS (SELECT 1 FROM mediainfo_audio_tracks _coy WHERE _coy.media_file_id = mf.id AND _coy.stream_size IS NOT NULL)
-                               OR EXISTS (SELECT 1 FROM mediainfo_text_tracks _coz WHERE _coz.media_file_id = mf.id AND _coz.stream_size IS NOT NULL)
-                         THEN mf.file_size
-                              - COALESCE((SELECT SUM(_cov.stream_size) FROM mediainfo_video_tracks _cov WHERE _cov.media_file_id = mf.id), 0)
-                              - COALESCE((SELECT SUM(_coa.stream_size) FROM mediainfo_audio_tracks _coa WHERE _coa.media_file_id = mf.id), 0)
-                              - COALESCE((SELECT SUM(_cot.stream_size) FROM mediainfo_text_tracks _cot WHERE _cot.media_file_id = mf.id), 0)
-                         ELSE NULL END)',
+            'sql'   => '(mf.file_size - (SELECT _cft.stream_size_total FROM mediainfo_track_figures _cft WHERE _cft.media_file_id = mf.id))',
         ],
         'calc_general.language_count_all'           => [
             'label' => 'Languages (Audio + Text)',
             'type'  => 'integer',
-            'sql'   => 'COALESCE(NULLIF((SELECT COUNT(*) FROM (
-                            SELECT _cla.language_normalized AS lang FROM mediainfo_audio_tracks _cla
-                            WHERE _cla.media_file_id = mf.id AND _cla.language_normalized IS NOT NULL
-                            UNION
-                            SELECT _clt.language_normalized FROM mediainfo_text_tracks _clt
-                            WHERE _clt.media_file_id = mf.id AND _clt.language_normalized IS NOT NULL)), 0), ' . self::ZERO_WHEN_ANALYZED . ')',
+            'sql'   => '(SELECT _cft.language_count FROM mediainfo_track_figures _cft WHERE _cft.media_file_id = mf.id)',
         ],
 
         // Video
@@ -1240,14 +1231,12 @@ final class CalculatedFieldCatalog
         'calc_audio.forced_count'                   => [
             'label' => 'Forced Audio Tracks',
             'type'  => 'integer',
-            'sql'   => 'COALESCE(NULLIF((SELECT COUNT(*) FROM mediainfo_audio_tracks _caq
-                         WHERE _caq.media_file_id = mf.id AND _caq."forced" = 1), 0), ' . self::ZERO_WHEN_ANALYZED . ')',
+            'sql'   => '(SELECT _cft.forced_audio_count FROM mediainfo_track_figures _cft WHERE _cft.media_file_id = mf.id)',
         ],
         'calc_audio.commentary_count'               => [
             'label' => 'Commentary Tracks',
             'type'  => 'integer',
-            'sql'   => "COALESCE(NULLIF((SELECT COUNT(*) FROM mediainfo_audio_tracks _cak
-                         WHERE _cak.media_file_id = mf.id AND LOWER(COALESCE(_cak.title, '')) LIKE '%commentary%'), 0), " . self::ZERO_WHEN_ANALYZED . ')',
+            'sql'   => '(SELECT _cft.commentary_count FROM mediainfo_track_figures _cft WHERE _cft.media_file_id = mf.id)',
         ],
         'calc_audio.total_stream_size'              => [
             'label' => 'Audio Stream Size',
@@ -1282,8 +1271,7 @@ final class CalculatedFieldCatalog
         'calc_text.forced_count'                    => [
             'label' => 'Forced Subtitle Tracks',
             'type'  => 'integer',
-            'sql'   => 'COALESCE(NULLIF((SELECT COUNT(*) FROM mediainfo_text_tracks _ctq
-                         WHERE _ctq.media_file_id = mf.id AND _ctq."forced" = 1), 0), ' . self::ZERO_WHEN_ANALYZED . ')',
+            'sql'   => '(SELECT _cft.forced_text_count FROM mediainfo_track_figures _cft WHERE _cft.media_file_id = mf.id)',
         ],
         'calc_text.default_count'                   => [
             'label' => 'Default Subtitle Tracks',
@@ -1294,10 +1282,7 @@ final class CalculatedFieldCatalog
         'calc_text.sdh_count'                       => [
             'label' => 'SDH Subtitle Tracks',
             'type'  => 'integer',
-            'sql'   => "COALESCE(NULLIF((SELECT COUNT(*) FROM mediainfo_text_tracks _cts
-                         WHERE _cts.media_file_id = mf.id
-                           AND (LOWER(COALESCE(_cts.title, '')) LIKE '%sdh%'
-                                OR LOWER(COALESCE(_cts.title, '')) LIKE '%hearing%')), 0), " . self::ZERO_WHEN_ANALYZED . ')',
+            'sql'   => '(SELECT _cft.sdh_count FROM mediainfo_track_figures _cft WHERE _cft.media_file_id = mf.id)',
         ],
         'calc_text.total_stream_size'               => [
             'label' => 'Subtitle Stream Size',
@@ -1393,6 +1378,17 @@ final class CalculatedFieldCatalog
     public static function valueRows(string $source, string $field): ?string
     {
         return self::VALUE_ROWS[$source . '.' . $field] ?? null;
+    }
+
+    /**
+     * What a stored figure of the file's tracks is worked out from, or null for a field no figure is
+     * stored for. {@see STORED_FIGURES} says which are.
+     */
+    public static function storedFrom(string $source, string $field): ?string
+    {
+        $figure = self::STORED_FIGURES[$source . '.' . $field] ?? null;
+
+        return $figure === null ? null : MediaInfoTrackFigures::definition($figure, 'mf.id');
     }
 
     /**

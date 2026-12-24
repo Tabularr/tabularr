@@ -717,9 +717,9 @@ class FolderInterleavedPaginator
     /**
      * The page's folder statement with the order Metadata Priority has now in place of every order it
      * could have, read here once for the page. The statement runs once for each folder, and it reads
-     * the order from the settings each time otherwise. A page that shows neither the Year nor the
-     * Release Date reads no order. When the order cannot be read, the statement stays as it was built
-     * and shows the same years and dates, only slower.
+     * the order from the settings each time otherwise. A page that does not show the Release Date
+     * reads no order. When the order cannot be read, the statement stays as it was built and shows
+     * the same dates, only slower.
      */
     private function inSavedYearOrder(FolderSliceQuery $slice): FolderSliceQuery
     {

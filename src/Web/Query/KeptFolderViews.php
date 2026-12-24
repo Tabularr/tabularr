@@ -367,6 +367,10 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
 
                 continue;
             }
+            // Each reader of such a table reads the row of the file it tests.
+            if (($schema === 'main' || $schema === '') && in_array($name, MediaChangeJournal::FOLLOWS_A_FILES_MEDIAINFO, true)) {
+                continue;
+            }
             $fixed[$table] = $columns;
         }
         if ($fixed === []) {

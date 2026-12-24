@@ -1205,15 +1205,19 @@ final class LibraryStatisticsCalculator
         }
 
         $quotedColumn = self::titleColumnSql($column);
-        $sql = "SELECT CAST({$quotedColumn} AS TEXT) AS val, COUNT(DISTINCT mt.id) AS cnt
-                FROM media_titles mt
-                LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id
-                INNER JOIN media_items mi ON mi.media_title_id = mt.id
-                INNER JOIN media_files mf ON mf.media_item_id = mi.id
-                WHERE {$libCond}mf.deleted_at IS NULL
-                  AND {$quotedColumn} IS NOT NULL
-                  AND CAST({$quotedColumn} AS TEXT) != ''
-                GROUP BY {$quotedColumn}
+        // Each title gives its value once, whatever its number of files, because a value such as the
+        // Year is worked out by a lookup, which a join of the files would repeat for every file.
+        $sql = "SELECT CAST(value AS TEXT) AS val, COUNT(*) AS cnt
+                FROM (SELECT {$quotedColumn} AS value
+                      FROM media_titles mt
+                      LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id
+                      WHERE mt.id IN (SELECT mi.media_title_id
+                                      FROM media_files mf
+                                      INNER JOIN media_items mi ON mi.id = mf.media_item_id
+                                      WHERE {$libCond}mf.deleted_at IS NULL))
+                WHERE value IS NOT NULL
+                  AND CAST(value AS TEXT) != ''
+                GROUP BY value
                 ORDER BY cnt DESC, val ASC
                 LIMIT " . $limit;
         /* sql-identifier: the column is quoted above and the library predicate is built by libraryScope() over bound values */

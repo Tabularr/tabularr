@@ -65,14 +65,14 @@ enum ScannedData implements Consequence
     {
         return match ($this) {
             self::FileRecords => ['media_file_checksums', 'media_file_events', 'media_file_first_mtimes', 'media_file_snapshots', 'media_file_unmonitored_items', 'media_files', 'media_item_live_files', 'media_item_live_files.live_files'],
-            self::MediaInfo => ['mediainfo_audio_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', 'mediainfo_text_tracks', 'mediainfo_video_tracks'],
+            self::MediaInfo => ['mediainfo_audio_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', 'mediainfo_text_tracks', 'mediainfo_track_figures', 'mediainfo_video_tracks'],
             self::ReleaseDetails => ['media_file_releases'],
             self::MediaManagerData => ['mediamanager_file_custom_formats', 'mediamanager_files'],
             self::MediaServerData => ['media_file_server_added_dates', 'mediaserver_files'],
             self::TaskHistory => ['runtime.job_listed_files', 'runtime.job_files', 'task_track_reverts'],
             self::HandledFiles => ['task_processed_files'],
             self::NewSubtitles => ['media_new_subtitles'],
-            self::Titles => ['media_entries', 'media_entry_items', 'media_entry_item_spans', 'media_entry_people', 'media_items', 'media_title_extras', 'media_title_details', 'media_title_names', 'media_title_people', 'media_titles', 'media_volumes', 'people', 'plexmatch_files.media_title_id'],
+            self::Titles => ['media_entries', 'media_entry_items', 'media_entry_item_spans', 'media_entry_people', 'media_items', 'media_title_extras', 'media_title_details', 'media_title_names', 'media_title_people', 'media_title_provider_years', 'media_title_provider_years.year', 'media_titles', 'media_volumes', 'people', 'plexmatch_files.media_title_id'],
             self::TitleSources => [
                 'mediamanager_entries', 'mediamanager_released_titles', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
                 'media_title_id_conflicts', 'mediaserver_entries', 'mediaserver_entry_nfo_echoes', 'mediaserver_titles', 'mediaserver_title_nfo_echoes', 'mediaserver_volumes', 'mediaserver_volume_nfo_echoes',

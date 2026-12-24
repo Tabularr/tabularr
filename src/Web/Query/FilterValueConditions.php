@@ -60,13 +60,13 @@ final class FilterValueConditions
         if (($operator === 'is_null' || $operator === 'is_not_null') && CalculatedFieldCatalog::neverEmpty($source, $field)) {
             return SqlFragment::raw($operator === 'is_null' ? 'mf.id IS NULL' : 'mf.id IS NOT NULL');
         }
-        // Only a count of the file's own track rows, whose expression reads nothing but the file.
+        $valueRows = CalculatedFieldCatalog::valueRows($source, $field);
+        // Only a value of the file's own tracks, whose expression reads nothing but the file.
         if ($onePage && in_array($operator, ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'], true)
-            && CalculatedFieldCatalog::perFileRows($source, $field) !== null
+            && ($valueRows !== null || CalculatedFieldCatalog::perFileRows($source, $field) !== null)
         ) {
             return self::buildExpressionCondition($expression, $operator, $values, self::resolveFilterFieldMeta($source, $field), $alloc);
         }
-        $valueRows = CalculatedFieldCatalog::valueRows($source, $field);
         if ($valueRows !== null && in_array($operator, ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'], true)) {
             $compared = self::buildNumericComparison('value', $operator, $values, self::resolveFilterFieldMeta($source, $field), $alloc);
 

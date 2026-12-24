@@ -896,7 +896,7 @@ class SubtitleChecks
         $now = DbClock::now();
 
         return $this->repository->atomically(function () use ($row, $onVideo, $id, $now): Result {
-            $check = $this->repository->saveCheck($row->mediaItemId, $row->trackNumber !== null, $row->subtitleHash, (string) $onVideo->edgeHash, $onVideo->size, SubtitleCheckKind::Carried, $now);
+            $check = $this->repository->saveCheck($row->mediaItemId, $row->trackNumber !== null, $row->subtitleHash, (string) $onVideo->edgeHash, $onVideo->size, SubtitleCheckKind::Carried, $now, $row->trackNumber);
 
             return $check->isFailure() ? $check : $this->saveOrAdd($row->checked($check->getValue(), $now), $id);
         });
@@ -957,7 +957,7 @@ class SubtitleChecks
         $now = DbClock::now();
         $written = $this->repository->atomically(function () use ($planned, $kind, $now): Result {
             foreach ($planned as [$row, $hash, $video]) {
-                $check = $this->repository->saveCheck($row->mediaItemId, $row->isTrack(), $hash, (string) $video->edgeHash, $video->size, $kind, $now);
+                $check = $this->repository->saveCheck($row->mediaItemId, $row->isTrack(), $hash, (string) $video->edgeHash, $video->size, $kind, $now, $row->trackNumber);
                 if ($check->isFailure()) {
                     return $check;
                 }
@@ -1104,7 +1104,7 @@ class SubtitleChecks
         if ($withHash->isFailure()) {
             return $withHash;
         }
-        $check = $this->checkOfTrack($withHash->getValue(), $video->mediaItemId, $trackHash, $held->subtitleHash);
+        $check = $this->checkOfTrack($withHash->getValue(), $video->mediaItemId, $trackNumber, $trackHash, $held->subtitleHash);
         if ($check->isFailure()) {
             return $check;
         }
@@ -1117,12 +1117,14 @@ class SubtitleChecks
     /**
      * The check that stands on one track of this video, or null. The track was checked under the key
      * its row had then, which is the one of this video, the one its row has kept since, or the one of
-     * an earlier video the track came from, which names the same UID. A stream order alone names
-     * another track once an edit removed one, so a key of an earlier video without a UID finds nothing.
+     * an earlier video the track came from. That one names the same UID, or, for a track without one,
+     * says nothing by itself, because a stream order names another track once an edit removed one, so
+     * the check is found by the number it keeps of the track in the very video it was made on. A check
+     * that keeps no number, as one made before Tabularr kept it can, leaves such a track waiting.
      *
      * @return Result<SubtitleCheck|null>
      */
-    private function checkOfTrack(CheckedFile $video, int $mediaItemId, string $trackHash, string $heldKey): Result
+    private function checkOfTrack(CheckedFile $video, int $mediaItemId, int $trackNumber, string $trackHash, string $heldKey): Result
     {
         foreach (array_unique([$trackHash, $heldKey]) as $key) {
             $found = $this->repository->findCheck($key, true, (string) $video->edgeHash, $video->size);
@@ -1132,7 +1134,7 @@ class SubtitleChecks
         }
         $uid = strstr($trackHash, ':uid:');
         if ($uid === false) {
-            return Result::successWithNullableObject(null, SubtitleCheck::class, 'No check stands on the track.', LogLevel::Debug);
+            return $this->repository->findCheckOfTrackNumber($mediaItemId, $trackNumber, (string) $video->edgeHash, $video->size);
         }
         $made = $this->repository->checksOfItem($mediaItemId);
         if ($made->isFailure()) {
@@ -1540,7 +1542,7 @@ class SubtitleChecks
         $now = DbClock::now();
 
         return $this->repository->atomically(function () use ($track, $trackHash, $video, $now): Result {
-            $check = $this->repository->saveCheck($track->mediaItemId, true, $trackHash, (string) $video->edgeHash, $video->size, SubtitleCheckKind::Embedded, $now);
+            $check = $this->repository->saveCheck($track->mediaItemId, true, $trackHash, (string) $video->edgeHash, $video->size, SubtitleCheckKind::Embedded, $now, $track->trackNumber);
             if ($check->isFailure()) {
                 return $check;
             }

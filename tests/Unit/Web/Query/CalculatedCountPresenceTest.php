@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Query;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\MediaInfoTrackFigures;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -95,6 +96,7 @@ final class CalculatedCountPresenceTest extends TestCase
         $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, misc_json, created_at, updated_at) VALUES (4, 0, 10, '{\"_ffprobe\":\"unreadable\"}', {$now}, {$now})");
         $this->exec("INSERT INTO mediainfo_video_tracks (media_file_id, stream_order, stream_kind_order, height, hdr_format) VALUES (1, 0, 0, 1080, 'HDR10'), (5, 0, 0, 720, NULL)");
         $this->exec("INSERT INTO mediainfo_audio_tracks (media_file_id, stream_order, stream_kind_order, format, language, language_normalized, \"default\") VALUES (1, 1, 0, 'AAC', 'en', 'EN', 1)");
+        $this->exec(MediaInfoTrackFigures::writeSql('1 = 1'));
     }
 
     protected function tearDown(): void

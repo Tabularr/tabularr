@@ -18,6 +18,7 @@ use App\Core\Database\Migration\Steps\V366OwedWorkFromRuntimeIndexes;
 use App\Core\Database\Migration\Steps\V370CastSourceChangesCounted;
 use App\Core\Database\Migration\Steps\V373EpisodeMapTitles;
 use App\Core\Database\Migration\Steps\V375SourceJudgmentTables;
+use App\Core\Database\Migration\Steps\V377StoredFigures;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -250,7 +251,7 @@ final class TableChangeCountsTest extends TestCase
         self::assertSame($start['main.metadataprovider_title_choices'] + 3, $this->counts()['main.metadataprovider_title_choices']);
     }
 
-    /** V279, V280, V284, V286, V288, V320, V365, V366, and V370 give a database without the counts the table, the rows and the triggers a fresh one has, and a second run changes nothing. */
+    /** V279, V280, V284, V286, V288, V320, V365, V366, V370, V373, V375, and V377 give a database without the counts the table, the rows and the triggers a fresh one has, and a second run changes nothing. */
     public function testTheStepGivesAnOlderDatabaseWhatAFreshOneHas(): void
     {
         $fresh = $this->countObjects();
@@ -262,7 +263,7 @@ final class TableChangeCountsTest extends TestCase
         self::assertTrue($this->db->exec('DROP TABLE main.app_table_changes'));
         // V279 counts the moved title pairs, which a database of its day held and V331 drops.
         self::assertTrue($this->db->exec('CREATE TABLE main.media_title_move_pairs (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, new_media_title_id INTEGER NOT NULL, found_at TEXT NOT NULL, kept_apart_at TEXT)'));
-        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted(), new V365FileFirstModifiedTimes(), new V366OwedWorkFromRuntimeIndexes(), new V370CastSourceChangesCounted(), new V373EpisodeMapTitles(), new V375SourceJudgmentTables()];
+        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted(), new V365FileFirstModifiedTimes(), new V366OwedWorkFromRuntimeIndexes(), new V370CastSourceChangesCounted(), new V373EpisodeMapTitles(), new V375SourceJudgmentTables(), new V377StoredFigures()];
         $logger = self::createStub(LoggerInterface::class);
         self::assertSame(279, $steps[0]->targetVersion());
 

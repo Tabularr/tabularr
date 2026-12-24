@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PresetSite\Preview;
 
+use App\Core\Database\MediaInfoTrackFigures;
 use App\Core\Database\SharedStrings;
 use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteConnection;
@@ -342,6 +343,10 @@ final class LibrarySeeder
             }
         }
         $this->storeVideoBitrates($id);
+        /* sql-identifier: MediaInfoTrackFigures::writeSql() builds the statement from its own constants, and the ID is an integer */
+        if ($this->db->exec(MediaInfoTrackFigures::writeSql('g.media_file_id = ' . $id)) === false) {
+            throw new RuntimeException(MediaInfoTrackFigures::TABLE . ': ' . $this->db->lastErrorMsg());
+        }
         $music = $this->map($data, 'music');
         if ($music !== []) {
             $place = $this->places[$this->text($data, 'title')]['data'];
