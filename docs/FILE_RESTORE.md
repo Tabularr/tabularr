@@ -403,11 +403,19 @@ after it, and then the file is deleted. The process that edits holds a lock on i
 the process ends in any way.
 
 `StoppedMkvEditsDuty` looks for such files when the background runner starts and every minute after, and the next edit of the
-same video looks for its own. `MatroskaHeaderKeeper::settle()` puts the bytes back only into the file they were
-read from, and only where `MatroskaLayout::isTornIn()` says that the edit did not finish: its header does not read
-whole, it lists fewer tracks, or a part that mkvpropedit takes out and writes again, such as the tags, is gone. An edit
-that had finished when the power went stays, and only its file is deleted. A worker that is killed leaves its mkvpropedit
-running, so the duty waits until neither the video nor the kept file was written for a minute. What was put back is one warning, which
+same video looks for its own, under another name of the video too. `MatroskaHeaderKeeper::settle()` puts the bytes back only into the
+file they were read from, and only where `MatroskaEditCheck` says that the edit stopped halfway. mkvpropedit takes a part out,
+writes it again, and only then has the SeekHead name its new place, so a kill between two of its writes leaves a SeekHead that names
+a place where the part no longer stands, a part that no SeekHead names, a file without its title part or its tracks, or bytes that
+are no element. An edit that takes a part out for good leaves a header that holds together. So an edit that had finished when the
+power went stays, and so does what a person took out of the file or changed in it since, as with MKVToolNix, and only the kept file
+is deleted. Two cases are left. A file that a stopped edit damaged and another program changed since, in a part the edit does not
+write, is left alone, and a warning names it. And where only the tags are gone and no SeekHead ever named them, a stopped edit and
+their removal leave the same bytes, so they go back only when the video was last written within ten seconds of the kept file.
+
+A worker that is killed leaves its mkvpropedit running, so the duty and the next edit wait until neither the video nor the kept file
+was written for a minute. A video that is no longer where it was edited is looked for where the library has it now, through
+`LiveFileFinder::placeOf()`: under the name that Sonarr, Radarr, or a person gave it, or in the trash. What was put back is one warning, which
 the Events page shows with the video's path. A video that cannot be read or written, as while its share is not
 mounted yet, is tried again after a minute and then after twice as long each time, up to an hour, and is forgotten once
 it has not been there for 30 days. An edit whose own process could not put the bytes back leaves its file too, so the

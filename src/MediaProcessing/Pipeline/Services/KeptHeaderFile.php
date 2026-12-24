@@ -78,10 +78,11 @@ final class KeptHeaderFile
      * Starts the file over for an edit of `$video`. The bytes follow with {@see add()}.
      *
      * @param array<int, string> $content What stands at {@see MatroskaLayout::contentPlaces()}, by the place.
+     * @param list<int> $writes The IDs of the parts the edit writes.
      */
-    public function begin(string $video, MatroskaLayout $layout, int $modifiedAt, array $content): bool
+    public function begin(string $video, MatroskaLayout $layout, int $modifiedAt, array $content, array $writes): bool
     {
-        $facts = Json::encodeStored(['video' => $video, 'modified_at' => $modifiedAt, 'content' => array_map(base64_encode(...), $content), 'layout' => $layout->toStored()]);
+        $facts = Json::encodeStored(['video' => $video, 'writes' => $writes, 'modified_at' => $modifiedAt, 'content' => array_map(base64_encode(...), $content), 'layout' => $layout->toStored()]);
         $this->failed = $facts === null || $this->handle === null || !@ftruncate($this->handle, 0);
 
         return $this->add(self::START . $facts . "\n") !== null;
@@ -163,9 +164,10 @@ final class KeptHeaderFile
         }
         $video = $facts['video'] ?? null;
         $modifiedAt = $facts['modified_at'] ?? null;
+        $writes = array_values(array_filter(is_array($facts['writes'] ?? null) ? $facts['writes'] : [], is_int(...)));
 
         return is_string($video) && $video !== '' && is_int($modifiedAt) && $layout !== null && $content !== []
-            ? [$video, KeptMatroskaHeader::ofFile($this, $layout, $modifiedAt, $content, strlen($line) + 1)]
+            ? [$video, KeptMatroskaHeader::ofFile($this, $layout, $modifiedAt, $content, $writes, strlen($line) + 1)]
             : null;
     }
 
@@ -173,6 +175,12 @@ final class KeptHeaderFile
     public function writtenAt(): int
     {
         return $this->handle === null ? 0 : fstat($this->handle)['mtime'] ?? 0;
+    }
+
+    /** Dates the file to now, before its bytes go back into the video, so a stop in the middle of that is known by its time. */
+    public function touch(): void
+    {
+        @touch($this->path);
     }
 
     /** Deletes the file, once nothing needs its bytes. It is emptied first, so one that cannot be deleted says nothing. */

@@ -116,6 +116,9 @@ final class WallClockElapsedRule implements Rule
         'Library/Statistics/LibraryStatisticsCache.php' => [
             'time() - (int) strtotime($computedAt)' => 'The statistics cache carries a persisted computed_at timestamp.',
         ],
+        'MediaProcessing/Pipeline/Services/MatroskaHeaderKeeper.php' => [
+            'time() - $written' => 'The age of a kept header and of its video compares with their modification times, which another process wrote.',
+        ],
         'MediaProcessing/Pipeline/Services/StoppedMkvEditsDuty.php' => [
             'time() - SettingsRegistry::STOPPED_MKV_EDIT_FORGET_SECONDS' => 'A kept header is aged by its modification time, written by the process whose edit was stopped.',
             'time() - $file->writtenAt()' => 'A kept header is aged by its modification time, written by the process whose edit was stopped.',

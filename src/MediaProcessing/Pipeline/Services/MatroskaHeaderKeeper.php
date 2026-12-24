@@ -21,7 +21,10 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\HeaderLoss;
 use App\MediaProcessing\Pipeline\Models\KeptMatroskaHeader;
 use App\MediaProcessing\Pipeline\Models\StoppedMkvEdit;
+use App\Streaming\MatroskaEditCheck;
+use App\Streaming\MatroskaEditTrace;
 use App\Streaming\MatroskaLayout;
+use App\Streaming\MatroskaSegment;
 use Closure;
 
 /**
@@ -87,29 +90,32 @@ class MatroskaHeaderKeeper
      * so nothing reads it as a file that a stop left as it was.
      *
      * @param Closure(): Result<null> $edit
+     * @param list<int> $writes The IDs of the parts `$edit` writes, so what another program changes after a stop is known.
      * @return Result<null>
      */
-    public function edit(string $path, Closure $edit): Result
+    public function edit(string $path, Closure $edit, array $writes = [MatroskaSegment::ID_INFO, MatroskaSegment::ID_TRACKS, MatroskaSegment::ID_TAGS]): Result
     {
-        return StopHold::during(function () use ($path, $edit): Result {
+        return StopHold::during(function () use ($path, $edit, $writes): Result {
             $file = $this->fileFor($path);
             $before = FreshFileStat::of($path);
-            $kept = $this->keep($path, $file);
+            $kept = $this->keep($path, $file, $writes);
             // Reading a large header over a slow share takes time, and a stop that came meanwhile is followed
             // before the file is touched.
+            $isOnItsDisk = true;
             $edited = StopHold::stopAsked()
                 ? Result::commandFailure('The run was stopped before the edit')->withCategory(LogCategory::forClass(self::class))
-                : InPlaceEdit::during(function () use ($path, $edit, $before, $kept): Result {
+                : InPlaceEdit::during(function () use ($path, $edit, $before, $kept, &$isOnItsDisk): Result {
                     $edited = $this->guarded($path, $edit, $before, $kept);
                     if ($edited->isSuccess()) {
                         // mkvpropedit leaves its writes to the system, which a loss of power now would still lose.
-                        $this->fileTransfer->syncToDisk($path);
+                        $isOnItsDisk = $this->fileTransfer->syncToDisk($path);
                     }
 
                     return $edited;
                 });
-            // A file that is still damaged is put back once it can be read and written again.
-            $edited->getFailureReason() === HeaderLoss::NotPutBack && $kept !== null ? $file?->leave() : $file?->delete();
+            // A file that is still damaged is put back once it can be read and written again, and one that its disk
+            // refused is looked at then.
+            $kept !== null && ($edited->getFailureReason() === HeaderLoss::NotPutBack || !$isOnItsDisk) ? $file?->leave() : $file?->delete();
 
             return $edited;
         });
@@ -118,11 +124,14 @@ class MatroskaHeaderKeeper
     /**
      * Puts the video whose header `$file` holds back as it was, where the process that edited it ended in the
      * middle of the edit. It is put back only when it is still the file the bytes were read from and
-     * {@see MatroskaLayout::isTornIn()} says that the edit did not finish, so an edit that had finished stays.
+     * {@see MatroskaEditCheck} says that the edit did not finish, so an edit that had finished stays, and so does what
+     * a person or another program changed in the file since.
      *
      * `$file` is deleted unless the answer is {@see StoppedMkvEdit::Later}, after which the caller lets go of it.
+     *
+     * @param string|null $at Where the video is now, or null for where it was edited.
      */
-    public function settle(KeptHeaderFile $file): StoppedMkvEdit
+    public function settle(KeptHeaderFile $file, ?string $at = null): StoppedMkvEdit
     {
         $read = $file->kept();
         if ($read === null) {
@@ -131,15 +140,25 @@ class MatroskaHeaderKeeper
             return StoppedMkvEdit::NothingOwed;
         }
         [$path, $kept] = $read;
+        $path = $at ?? $path;
         $isTheFile = self::holdsTheContent($path, $kept);
         if ($isTheFile === null) {
             return StoppedMkvEdit::Later;
         }
-        if ($isTheFile === false || !$kept->layout->isTornIn(MatroskaLayout::read($path))) {
+        $trace = $isTheFile ? MatroskaEditCheck::of($path, $kept->layout, $kept->writes) : MatroskaEditTrace::Whole;
+        if ($trace === MatroskaEditTrace::TornAndChangedSince) {
+            $file->delete();
+            $this->logger->warning('An edit of ' . LogText::path($path) . ' was stopped before it had finished, and another program changed the file since, so Tabularr put nothing back into it. The file may not play any more. Restore it from a backup, or get it again.', LogCategory::forClass(self::class));
+
+            return StoppedMkvEdit::NothingOwed;
+        }
+        $isTorn = $trace === MatroskaEditTrace::Torn || ($trace === MatroskaEditTrace::TagsGone && self::wasWrittenByTheEdit($file, $path));
+        if (!$isTorn) {
             $file->delete();
 
             return StoppedMkvEdit::NothingOwed;
         }
+        $file->touch();
         $putBack = $this->fileTransfer->putBackPieces($path, $kept->pieces(...), $kept->layout->fileBytes, $kept->modifiedAt, !self::isStillWritten($path, $kept))
             ->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
         if ($putBack->isFailure()) {
@@ -153,22 +172,70 @@ class MatroskaHeaderKeeper
     }
 
     /**
+     * Whether the last write into the video came at the time of its edit, which wrote within seconds of `$file`. A
+     * share whose clock is wrong says no, so what may be another program's work is left alone.
+     */
+    private static function wasWrittenByTheEdit(KeptHeaderFile $file, string $path): bool
+    {
+        $written = FreshFileStat::of($path)['mtime'] ?? null;
+
+        return $written !== null && abs($written - $file->writtenAt()) <= SettingsRegistry::STOPPED_MKV_EDIT_WRITE_SECONDS;
+    }
+
+    /**
      * The file that keeps the header of the video at `$path` during its edit, or null where there is none.
      * One that an earlier edit of the video left is settled first, and stays as it is while it cannot be.
      */
     private function fileFor(string $path): ?KeptHeaderFile
     {
+        $this->settleOneOfAnotherName($path);
         $file = $this->files->of($path);
         if ($file?->kept() === null) {
             return $file;
         }
-        if ($this->settle($file) === StoppedMkvEdit::Later) {
+        $this->waitForItsTool($file, $path);
+        if (StopHold::stopAsked() || $this->settle($file) === StoppedMkvEdit::Later) {
             $file->leave();
 
             return null;
         }
 
         return $this->files->of($path);
+    }
+
+    /**
+     * Settles what an edit left of this video under the name it had then. Nearly always no such file is there, so it
+     * costs the listing of an empty folder.
+     */
+    private function settleOneOfAnotherName(string $path): void
+    {
+        foreach ($this->files->all() as $left) {
+            $file = $this->files->isOf($left, $path) ? null : KeptHeaderFile::open($left, false);
+            [$video, $kept] = $file?->kept() ?? [null, null];
+            if ($file !== null && $video !== null && $kept !== null && !is_file(WindowsLongPath::forPhp($video)) && self::holdsTheContent($path, $kept) === true) {
+                $this->waitForItsTool($file, $path);
+                if (!StopHold::stopAsked()) {
+                    $this->settle($file, $path);
+                }
+            }
+            $file?->leave();
+        }
+    }
+
+    /**
+     * Waits until the mkvpropedit of a worker that was killed can no longer write into the video, because it
+     * outlives that worker. A stop of the run ends the wait.
+     */
+    private function waitForItsTool(KeptHeaderFile $file, string $path): void
+    {
+        $giveUpAt = $this->clock->now() + SettingsRegistry::STOPPED_MKV_EDIT_QUIET_SECONDS;
+        do {
+            $written = max($file->writtenAt(), FreshFileStat::of($path)['mtime'] ?? 0);
+            if (StopHold::stopAsked() || time() - $written >= SettingsRegistry::STOPPED_MKV_EDIT_QUIET_SECONDS) {
+                return;
+            }
+            ($this->pause)(self::PAUSE_MICROSECONDS);
+        } while ($this->clock->now() < $giveUpAt);
     }
 
     /**
@@ -261,8 +328,12 @@ class MatroskaHeaderKeeper
             ->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** What an edit can change in the file, written to `$file` as well, or null when its header does not read. */
-    private function keep(string $path, ?KeptHeaderFile $file): ?KeptMatroskaHeader
+    /**
+     * What an edit can change in the file, written to `$file` as well, or null when its header does not read.
+     *
+     * @param list<int> $writes
+     */
+    private function keep(string $path, ?KeptHeaderFile $file, array $writes): ?KeptMatroskaHeader
     {
         $stat = FreshFileStat::of($path);
         $layout = MatroskaLayout::read($path);
@@ -281,8 +352,8 @@ class MatroskaHeaderKeeper
 
             return null;
         }
-        $file?->begin($path, $layout, $stat['mtime'], $content);
-        $kept = new KeptMatroskaHeader($layout, $stat['mtime'], $content, $file);
+        $file?->begin($path, $layout, $stat['mtime'], $content, $writes);
+        $kept = new KeptMatroskaHeader($layout, $stat['mtime'], $content, $writes, $file);
         $whole = true;
         foreach ($layout->spans as $span) {
             for ($at = $span['start']; $whole && !StopHold::stopAsked() && $at < $span['end']; $at += KeptMatroskaHeader::CHUNK_BYTES) {

@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaProcessing\Pipeline\Services;
 
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
+use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogText;
@@ -13,11 +14,17 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessEnvironment;
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\DeleteReason;
+use App\Library\Files\LiveFileFinder;
+use App\Library\Files\MediaFileEventRepository;
+use App\Library\Files\MediaFileRepository;
 use App\MediaProcessing\Pipeline\Models\HeaderLoss;
 use App\MediaProcessing\Pipeline\Services\KeptHeaderFile;
 use App\MediaProcessing\Pipeline\Services\KeptHeaderFiles;
 use App\MediaProcessing\Pipeline\Services\StoppedMkvEditsDuty;
 use App\Streaming\MatroskaLayout;
+use App\Streaming\MatroskaSegment;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
@@ -27,6 +34,7 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MatroskaBytes as Mkv;
 use Tests\Support\MatroskaHeaderKeeperFactory;
+use Tests\Support\Subtitles\SeedsSubtitleLibrary;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -36,6 +44,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class StoppedMkvEditsDutyTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use SeedsSubtitleLibrary;
 
     private const int DATED = 1_700_000_000;
 
@@ -63,6 +72,13 @@ final class StoppedMkvEditsDutyTest extends TestCase
         touch($this->file, self::DATED);
         $this->logger = new SpyLogger();
         $this->clock = new SettableMonotonicClock();
+        $this->libraryDbDir = $this->folder . '/db';
+        mkdir($this->libraryDbDir);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->closeLibraryDatabases();
     }
 
     /** A kill leaves no time for anything to be put back, as a power cut does not, so only what is on the disk is left. */
@@ -141,9 +157,116 @@ final class StoppedMkvEditsDutyTest extends TestCase
         self::assertSame([], $this->warnings());
     }
 
+    /** MKVToolNix takes the tags or the chapters out of a file whose edit was stopped before its first write, and that is the person's work. */
+    #[DataProvider('partsAPersonTakesOut')]
+    public function testWhatAPersonTookOutOfTheFileSinceStaysOut(string $part): void
+    {
+        $this->bytes = Mkv::file(Mkv::element(Mkv::INFO, 'length'), Mkv::element(Mkv::TRACKS, Mkv::track(1, 1)), Mkv::element($part, 'a part of the file'), Mkv::cluster(0, str_repeat('picture', 200)));
+        file_put_contents($this->file, $this->bytes);
+        $theirs = str_replace(Mkv::element($part, 'a part of the file'), Mkv::empty(26), $this->bytes);
+        $this->stoppedEdit($theirs);
+        touch($this->files()->all()[0], time() - 3600);
+
+        self::assertFalse($this->duty()->tick()->isFailure());
+
+        self::assertSame(md5($theirs), md5_file($this->file));
+        self::assertSame([], $this->files()->all());
+        self::assertSame([], $this->warnings());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function partsAPersonTakesOut(): iterable
+    {
+        yield 'the tags' => [Mkv::TAGS];
+        yield 'the chapters' => [Mkv::CHAPTERS];
+        yield 'the attachments' => [Mkv::ATTACHMENTS];
+    }
+
+    /** Without a SeekHead a stopped edit of the tags leaves what their removal leaves, so the time of the last write says whose it was. */
+    public function testTagsThatTheEditItselfTookOutArePutBack(): void
+    {
+        $this->bytes = Mkv::file(Mkv::element(Mkv::INFO, 'length'), Mkv::element(Mkv::TRACKS, Mkv::track(1, 1)), Mkv::element(Mkv::TAGS, 'My own words'), Mkv::cluster(0, str_repeat('picture', 200)));
+        file_put_contents($this->file, $this->bytes);
+        touch($this->file, self::DATED);
+        $this->stoppedEdit(str_replace(Mkv::element(Mkv::TAGS, 'My own words'), Mkv::empty(20), $this->bytes));
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+
+        $this->assertFileAsItWas();
+    }
+
+    public function testATornFileThatAnotherProgramChangedSinceIsLeftAndNamed(): void
+    {
+        $this->bytes = Mkv::file(Mkv::element(Mkv::INFO, 'length'), Mkv::element(Mkv::TRACKS, Mkv::track(1, 1)), Mkv::element(Mkv::CHAPTERS, 'chapters'), Mkv::cluster(0, str_repeat('picture', 200)));
+        file_put_contents($this->file, $this->bytes);
+        $theirs = str_replace(Mkv::element(Mkv::CHAPTERS, 'chapters'), Mkv::empty(16), $this->torn());
+        $this->stoppedEdit($theirs);
+
+        self::assertFalse($this->duty()->tick()->isFailure());
+
+        self::assertSame(md5($theirs), md5_file($this->file));
+        self::assertSame([], $this->files()->all());
+        self::assertSame(['An edit of ' . LogText::path($this->file) . ' was stopped before it had finished, and another program changed the file since, so Tabularr put nothing back into it. The file may not play any more. Restore it from a backup, or get it again.'], $this->warnings());
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function placesOfAFileThatLeft(): iterable
+    {
+        yield 'Sonarr renamed it' => [false];
+        yield 'it went to the trash' => [true];
+    }
+
+    /** The library has the file under its new name or in the trash, and it is as torn there. */
+    #[DataProvider('placesOfAFileThatLeft')]
+    public function testAFileThatIsAtAnotherPlaceNowIsPutBackThere(bool $trashed): void
+    {
+        $place = PathNormalizer::normalize($this->folder . '/My Movie (2020).mkv');
+        $db = $this->libraryDatabase($this->folder . '/db')->getDb();
+        $this->seedVideo($db, $this->seedShow($db, 'A', $this->folder), $this->folder . '/Another.mkv', []);
+        self::assertTrue($db->exec('DELETE FROM media_files'));
+        $left = $this->seededAt;
+        $id = $this->seedFile($db, PathNormalizer::normalize($this->file), 1, deletedAt: $left);
+        self::assertTrue($db->exec("UPDATE media_files SET deleted_reason = '" . ($trashed ? DeleteReason::TRASHED : DeleteReason::MISSING) . "' WHERE id = " . $id));
+        $trashed
+            ? $this->insert($db, 'media_file_trash_entries', ['media_file_id' => $id, 'trashed_path' => $place])
+            : $this->seedFile($db, $place, 1);
+        $this->stoppedEdit($this->torn());
+        rename($this->file, $place);
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+
+        $this->file = $place;
+        $this->assertFileAsItWas();
+        self::assertSame([], $this->files()->all());
+        self::assertStringContainsString(LogText::path($place), $this->warnings()[0]);
+    }
+
+    /** The upgrade that took the file's place is another file, so nothing is written into it. */
+    public function testAnUpgradeUnderAnotherNameIsLeftAlone(): void
+    {
+        $upgrade = PathNormalizer::normalize($this->folder . '/My Movie 2160p.mkv');
+        $other = Mkv::file(Mkv::element(Mkv::TRACKS, Mkv::track(1, 1)), Mkv::cluster(0, str_repeat('another picture', 900)));
+        file_put_contents($upgrade, $other);
+        $db = $this->libraryDatabase($this->folder . '/db')->getDb();
+        $this->seedVideo($db, $this->seedShow($db, 'A', $this->folder), $this->folder . '/Another.mkv', []);
+        self::assertTrue($db->exec('DELETE FROM media_files'));
+        $id = $this->seedFile($db, PathNormalizer::normalize($this->file), 1, deletedAt: $this->seededAt);
+        self::assertTrue($db->exec("UPDATE media_files SET deleted_reason = '" . DeleteReason::MISSING . "' WHERE id = " . $id));
+        $this->seedFile($db, $upgrade, 1);
+        $this->stoppedEdit($this->torn());
+        unlink($this->file);
+        touch($upgrade, time() - 3600);
+
+        self::assertFalse($this->duty()->tick()->isFailure());
+
+        self::assertSame(md5($other), md5_file($upgrade));
+        self::assertSame([], $this->files()->all());
+    }
+
     /** After a power cut the server starts before its shares do, so a file that is not there is waited for. */
     public function testAFileThatIsNotThereYetIsTriedAgainUntilItIs(): void
     {
+        $this->libraryDatabase($this->folder . '/db');
         $this->stoppedEdit($this->torn());
         rename($this->file, $this->file . '.away');
         $duty = $this->duty();
@@ -163,6 +286,7 @@ final class StoppedMkvEditsDutyTest extends TestCase
     /** A file that is not there for a month was moved or deleted, and its header is not kept forever. */
     public function testAFileThatStaysAwayIsForgottenAfterAMonth(): void
     {
+        $this->libraryDatabase($this->folder . '/db');
         $this->stoppedEdit($this->torn());
         unlink($this->file);
         touch($this->files()->all()[0], time() - SettingsRegistry::STOPPED_MKV_EDIT_FORGET_SECONDS - 60);
@@ -233,6 +357,73 @@ final class StoppedMkvEditsDutyTest extends TestCase
         self::assertCount(1, $this->warnings());
     }
 
+    /** A task can edit the file under its new name before the runner looks. */
+    public function testTheNextEditUnderAnotherNamePutsTheFileBackFirst(): void
+    {
+        $this->stoppedEdit($this->torn());
+        $renamed = $this->folder . '/My Movie (2020).mkv';
+        rename($this->file, $renamed);
+        $seen = '';
+
+        $edited = MatroskaHeaderKeeperFactory::create(keptIn: $this->kept(), logger: $this->logger)->edit($renamed, static function () use (&$seen, $renamed): Result {
+            $seen = md5_file($renamed);
+
+            return Result::success();
+        });
+
+        self::assertTrue($edited->isSuccess());
+        self::assertSame(md5($this->bytes), $seen);
+        self::assertSame([], $this->files()->all());
+    }
+
+    /** The mkvpropedit of a worker that was killed goes on, and two of them in one file would damage it. */
+    public function testTheNextEditWaitsUntilTheKilledWorkersToolCanWriteNoMore(): void
+    {
+        $this->stoppedEdit($this->torn());
+        touch($this->files()->all()[0]);
+        $waited = 0;
+        $pause = function (int $microseconds) use (&$waited): void {
+            $waited += $microseconds;
+            $this->clock->advance($microseconds / 1_000_000);
+            self::assertSame(md5($this->torn()), md5_file($this->file));
+        };
+
+        $edited = MatroskaHeaderKeeperFactory::create(clock: $this->clock, pause: $pause, keptIn: $this->kept(), logger: $this->logger)->edit($this->file, static fn(): Result => Result::success());
+
+        self::assertTrue($edited->isSuccess());
+        self::assertGreaterThanOrEqual(SettingsRegistry::STOPPED_MKV_EDIT_QUIET_SECONDS * 1_000_000, $waited);
+        self::assertCount(1, $this->warnings());
+    }
+
+    /** A second stop, in the middle of putting the bytes back, leaves some of them written and the kept file whole. */
+    public function testAFileWhoseBytesWentBackOnlyInPartIsPutBackWhole(): void
+    {
+        $torn = $this->torn() . Mkv::element(Mkv::TRACKS, Mkv::track(1, 1) . Mkv::track(2, 2));
+        $front = (int) strpos($this->bytes, Mkv::TRACKS);
+        foreach ([4, $front, $front + 2] as $written) {
+            $this->stoppedEdit(substr($this->bytes, 0, $written) . substr($torn, $written));
+
+            self::assertTrue($this->duty()->tick()->isSuccess());
+
+            $this->assertFileAsItWas();
+            self::assertSame([], $this->files()->all());
+        }
+    }
+
+    /** The edit runs as it did before there was such a file, and nothing says that the file would be put back later. */
+    public function testAnEditRunsWhereTheDataRootTakesNoFile(): void
+    {
+        file_put_contents($this->kept(), 'a file where the folder would be');
+        $fullDisk = FileTransferFactory::crossDeviceWritingWith(static fn($out, string $chunk): false => false);
+        $keeper = MatroskaHeaderKeeperFactory::create($fullDisk, keptIn: $this->kept(), logger: $this->logger);
+
+        self::assertTrue($keeper->edit($this->file, static fn(): Result => Result::success())->isSuccess());
+        $failed = $keeper->edit($this->file, $this->tears(...));
+
+        self::assertSame(HeaderLoss::NotPutBack, $failed->getFailureReason());
+        self::assertStringNotContainsString('Tabularr puts it back', $failed->getMessage());
+    }
+
     /** An edit that ends by itself, well or not, leaves nothing behind, and one whose file could not be put back does. */
     public function testOnlyAnEditThatCouldNotPutItsFileBackLeavesItsHeader(): void
     {
@@ -269,7 +460,7 @@ final class StoppedMkvEditsDutyTest extends TestCase
         foreach ($layout->contentPlaces() as $place) {
             $content[$place['offset']] = substr($this->bytes, $place['offset'], $place['length']);
         }
-        self::assertTrue($file->begin($this->file, $layout, self::DATED, $content));
+        self::assertTrue($file->begin($this->file, $layout, self::DATED, $content, [MatroskaSegment::ID_TRACKS, MatroskaSegment::ID_INFO, MatroskaSegment::ID_TAGS]));
         foreach ($layout->spans as $span) {
             $file->add(substr($this->bytes, $span['start'], $span['end'] - $span['start']));
         }
@@ -302,6 +493,9 @@ final class StoppedMkvEditsDutyTest extends TestCase
 
     private function duty(?UnreachableRootGuard $guard = null, ?WritePolicy $policy = null): StoppedMkvEditsDuty
     {
+        $database = $this->openLibraryDatabase();
+        $runners = new SqliteRunnerFactory();
+
         return new StoppedMkvEditsDuty(
             $this->files(),
             MatroskaHeaderKeeperFactory::create(keptIn: $this->kept(), logger: $this->logger),
@@ -309,6 +503,8 @@ final class StoppedMkvEditsDutyTest extends TestCase
             $policy ?? FixedWritePolicy::readAndWrite(),
             $this->clock,
             $this->logger,
+            new LiveFileFinder(new MediaFileRepository($database, $this->logger, $runners), new MediaFileEventRepository($database, $runners, $this->logger), $this->logger),
+            new ResultHandler($this->logger),
         );
     }
 
