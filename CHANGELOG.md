@@ -15,6 +15,12 @@ All notable changes to this project are documented here. The format follows
   changes a profile you made. Each Sonarr and Radarr connection has a permission for it, *Allow Adding
   Release Profiles*, which is off until you turn it on. Add Release Group Tags and Add Streaming Service
   Tags still only tag.
+- **Processing — Tabularr reads the language of subtitles in 27 more languages.** Check Actual Subtitle
+  Language, the tasks that set the languages of undetermined subtitles, Embed Subtitles, and New
+  Subtitles now read Afrikaans, Albanian, Azerbaijani, Belarusian, Bosnian, Breton, Esperanto,
+  Faroese, Haitian Creole, Irish, Kazakh, Kurdish, Kyrgyz, Latin, Luxembourgish, Maltese, Maori,
+  Marathi, Nepali, Norwegian Nynorsk, Pashto, Swahili, Tajik, Urdu, Uzbek, Welsh, and Yiddish. The
+  language fields offer Faroese, Luxembourgish, and Pashto by name.
 - **Tasks — Eight more tasks can wait for your approval.** Embed Subtitles, Add Blank Forced Subtitle
   Tracks, Mark Commentary Tracks, Set Languages of Undetermined Audio Tracks, Set Languages of
   Undetermined Subtitle Tracks, Remove Words from Track Titles, Name Tracks from MediaInfo, and Set
@@ -127,6 +133,17 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Add Release Group Tags knows its own tag of a group with a dot in its name.** Sonarr and
   Radarr hold the group `E.N.D` as the tag `-e-n-d`, which the task did not recognize, so it tried to add
   the tag again on every run and could give the title a second group's tag.
+- **Processing — The language of a short subtitle is read far more often.** Tested on texts of 20
+  lines, about what a forced subtitle has, in the languages it already read, Tabularr is now sure of
+  the right language in 9 of 10, where it was sure in 1 of 3. Close languages such as Danish and
+  Norwegian, Croatian and Serbian, and Indonesian and Malay are told apart in shorter texts. After
+  the update, New Subtitles reads its rows once again, and a row you ignored stays ignored.
+- **Processing — A subtitle is no longer given the language next to its own.** Afrikaans was read as
+  Dutch, Yiddish as Hebrew, Assamese as Bengali, and Tigrinya as Amharic, and a task could write that
+  language into a file. A text in a language Tabularr does not read is now left alone.
+- **Processing — An old subtitle that is not UTF-8 is read in its own letters more often.** Hebrew was
+  read as Cyrillic unless the file name gave the language, and some Italian, Hungarian, and other
+  Central European subtitles got wrong accents.
 - **Docs — An old link into the manual still finds its heading.** When a heading of the manual or the
   guides got another name, a bookmark of its address opened the page at its top. An address with an
   earlier name now goes to the heading, on the website and in the app's help panel.

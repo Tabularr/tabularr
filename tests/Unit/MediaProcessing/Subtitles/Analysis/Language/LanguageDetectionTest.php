@@ -36,14 +36,28 @@ final class LanguageDetectionTest extends TestCase
         self::assertFalse($detection->agreesWith(null));
     }
 
-    public function testNorwegianTagsAgreeWithBokmal(): void
+    /** The Norwegian tag names both written forms, and a tag of one form does not name the other. */
+    public function testTheNorwegianTagAgreesWithBothWrittenForms(): void
     {
-        $detection = $this->detection('NB', 1.0);
+        foreach (['NB' => 'NN', 'NN' => 'NB'] as $form => $other) {
+            $detection = $this->detection($form, 1.0);
 
-        self::assertTrue($detection->agreesWith('NO'));
-        self::assertTrue($detection->agreesWith('NN'));
-        self::assertTrue($detection->agreesWith('NB'));
-        self::assertFalse($detection->agreesWith('DA'));
+            self::assertTrue($detection->agreesWith('NO'));
+            self::assertTrue($detection->agreesWith($form));
+            self::assertFalse($detection->agreesWith($other));
+            self::assertFalse($detection->agreesWith('DA'));
+        }
+    }
+
+    /** Serbian is also written with ije, as Bosnian is, while Croatian is not Bosnian. */
+    public function testATextThatReadsAsBosnianAgreesWithASerbianTagAndNotWithACroatianOne(): void
+    {
+        $detection = $this->detection('BS', 1.0);
+
+        self::assertTrue($detection->agreesWith('BS'));
+        self::assertTrue($detection->agreesWith('SR'));
+        self::assertTrue($detection->agreesWith('SH'));
+        self::assertFalse($detection->agreesWith('HR'));
     }
 
     public function testBosnianAndSerboCroatianTagsAgreeWithCroatianOrSerbian(): void
@@ -65,7 +79,7 @@ final class LanguageDetectionTest extends TestCase
     public function testAgreeingLanguagesOfAnUngroupedTagIsTheTagItself(): void
     {
         self::assertSame(['EN'], LanguageDetection::agreeingLanguages(' en '));
-        self::assertSame(['HR', 'SR'], LanguageDetection::agreeingLanguages('bs'));
+        self::assertSame(['BS', 'HR', 'SR'], LanguageDetection::agreeingLanguages('bs'));
     }
 
     private function detection(string $language, float $confidence): LanguageDetection

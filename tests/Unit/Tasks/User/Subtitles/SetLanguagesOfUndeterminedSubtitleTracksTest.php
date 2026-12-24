@@ -562,7 +562,8 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
 
     /**
      * Sixty cues that alternate English and Spanish: each English cue holds the text of two of the
-     * English fixture's cues, and each Spanish cue the text of one of the Spanish fixture's.
+     * English fixture's cues, and each Spanish cue is one word that Portuguese has too, so the whole text
+     * reads surely as English and only the count of the cues shows the second language.
      *
      * @return list<string>
      */
@@ -573,12 +574,12 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
             array_filter(preg_split('/\R\R+/', trim($srt)) ?: []),
         ));
         $english = $texts(self::english());
-        $spanish = $texts(self::spanish());
+        $spanish = ['Todo.', 'Está.', 'Nada.'];
         $cues = [];
         for ($i = 0; $i < 60; $i++) {
             $cues[] = $i % 2 === 0
                 ? $english[$i % count($english)] . "\n" . $english[($i + 1) % count($english)]
-                : $spanish[$i % count($spanish)];
+                : $spanish[intdiv($i, 2) % count($spanish)];
         }
 
         return $cues;
