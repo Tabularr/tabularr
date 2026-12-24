@@ -5268,6 +5268,7 @@ final class PlexSyncServiceTest extends TestCase
     private static function owedReadsStub(): \App\MediaServer\Repositories\MediaServerOwedReadRepository
     {
         $owedReads = self::createStub(\App\MediaServer\Repositories\MediaServerOwedReadRepository::class);
+        $owedReads->method('answered')->willReturn(Result::successWithArray([]));
         $owedReads->method('forgetConnection')->willReturn(\App\Core\Models\Result::successWithInt(0));
 
         return $owedReads;

@@ -177,6 +177,27 @@ final class EpisodeOrderPlannerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
+     * A server that holds the series and lists no episode of it, as Jellyfin does for a series new to it
+     * until its next library scan, holds none of its files, so each one is missing there. An empty
+     * answer said All correct in the cell, Done in the panel, and Jellyfin Shows Every File Right in
+     * the dialog (lab, 2026-12-23).
+     */
+    public function testEveryFileIsMissingOnAServerThatListsNoEpisodeOfTheSeries(): void
+    {
+        $this->orders->shown = ['900' => []];
+
+        $shownNow = $this->shownNow();
+        self::assertSame([], $shownNow->all());
+        self::assertSame(5, $shownNow->notHeld);
+
+        $cell = EpisodeServerShows::ofKeptRead($shownNow, 'Jellyfin', 'Jellyfin');
+        self::assertFalse($cell->allCorrect());
+        $show = array_values($shownNow->shows)[0];
+        $preview = new \App\Web\Presenters\OrderPreview(1, 'Some Show', [$show], '', '', $shownNow);
+        self::assertSame('Files Missing in Jellyfin', \App\Web\Presenters\ServerShowsWrongRow::title(\App\Web\Presenters\ServerShowsWrongRow::listOf($preview), 'Jellyfin', $preview));
+    }
+
+    /**
      * Sonarr moved the series to another library folder, and the server has scanned neither library
      * yet, so it lists every file at the old folder, which is gone. The old library folder is there,
      * so its files are not on disk and count as no file, and each file at the new folder is missing.

@@ -215,6 +215,31 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame('', $this->best($emby, $show), 'Emby\'s Aired, which is TMDB\'s aired order for a series Emby reads from TMDB, and not Emby\'s DVD.');
     }
 
+    /** A Jellyfin whose library reads its episodes from TMDB gives them TVDB IDs alone, and the library says that it is TMDB. */
+    public function testAJellyfinLibraryThatReadsTmdbIsReadFromTmdbThoughItsEpisodesHoldTvdbIdsAlone(): void
+    {
+        $jellyfin = $this->readFrom(5, 'jellyfin', 'tvdb_id');
+        self::assertSame(ExternalIdScheme::Tvdb, $this->targets()->providerOf($jellyfin, 1)->getValue());
+
+        $this->exec("UPDATE mediaserver_titles SET remote_library_id = 'lib' WHERE connection_id = 5");
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at) VALUES (5, 'jellyfin', 'lib', 'Series', 'tvshows', '" . self::NOW . "', 'tmdb', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame(ExternalIdScheme::Tmdb, $this->targets()->providerOf($jellyfin, 1)->getValue());
+    }
+
+    /** Jellyfin's DVD shows TMDB's DVD group, so it is the best fit where that group is, and none is while TMDB has two. */
+    public function testAJellyfinSeriesReadFromTmdbIsOfferedTmdbsOnlyGroupOfItsKindThatFitsBest(): void
+    {
+        $jellyfin = $this->readFrom(5, 'jellyfin', 'tmdb_id');
+        $show = new ServerShow('j1', 'j1', 'Some Show', 2019, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 1, numbersByFile: true);
+        $this->counted('themoviedb', 'aired', '', 1);
+        $this->counted('themoviedb', 'dvd', '6463b4890f3655011907aac2', 14);
+
+        self::assertSame('dvd', $this->best($jellyfin, $show));
+
+        $this->counted('themoviedb', 'dvd', '6463b4890f3655011907aac3', 2);
+        self::assertSame('Jellyfin does not offer the TMDB order with the most files of this series at their own episode numbers.', $this->best($jellyfin, $show), 'Nothing says which of the two Jellyfin shows.');
+    }
+
     /** Plex reads this series' episodes from TMDB, so the best fit is TMDB's order by Plex's ID for it. */
     public function testAPlexSeriesIsOfferedTheTmdbOrderThatFitsBest(): void
     {

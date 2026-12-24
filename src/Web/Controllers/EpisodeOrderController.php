@@ -30,12 +30,11 @@ use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesViewName;
+use App\Web\Services\EpisodeOrderCards;
 use App\Web\Services\EpisodeOrderChoices;
 use App\Web\Services\EpisodeOrderReview;
-use App\Web\Services\EpisodeRenameOnCard;
 use App\Web\Services\NextEpisodeWarning;
 use App\Web\Services\ProviderMatchesNotifier;
-use App\Web\Services\SetEpisodeOrderPreview;
 use App\Web\Services\TitleModalArt;
 use App\Web\Services\WrongEpisodeReview;
 use App\Web\Templating\ViewRenderer;
@@ -59,8 +58,7 @@ final class EpisodeOrderController
         private readonly LoggerInterface $logger,
         private readonly DateFormatterFactory $dates,
         private readonly ProviderMatchesNotifier $matchesChanged,
-        private readonly SetEpisodeOrderPreview $keptReads,
-        private readonly EpisodeRenameOnCard $renameOnCard,
+        private readonly EpisodeOrderCards $cards,
     ) {}
 
     /**
@@ -208,14 +206,23 @@ final class EpisodeOrderController
      * POST /ui/title/{id}/episode-orders/undo-use, which takes back a Set in Tabularr on Metadata
      * Matches: it chooses again the order chosen before and saves again the first source Set in
      * Tabularr moved, and the card draws itself again with the Set in Tabularr button back where the
-     * Undo stood. Undo on a row of the Episode: Set by You view sends `refill`, and its page is drawn
-     * again in place instead.
+     * Undo stood. `chosen` is the choice that Set in Tabularr saved, and where the series has another
+     * one by now, as after a Set in a second tab, nothing is undone and the card says so. Undo on a
+     * row of the Episode: Set by You view sends `refill`, and its page is drawn again in place instead.
      */
     public function undoUse(Request $request): Response
     {
         $titleId = $request->getRouteId();
         if ($titleId === null) {
             return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        // A card in an old tab undoes only the Set it shows, never an order chosen since, so the choice that Set saved comes with the press.
+        $set = $request->getStringInputIfSent('chosen');
+        $now = $set === null ? null : $this->choices->chosenValue($titleId)->log($this->resultHandler, __METHOD__);
+        if ($now !== null && $now->isSuccess() && $now->getValue() !== $set) {
+            $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
+
+            return $this->cards->answerOutdated($titleId, $row->isSuccess() ? $row->getValue() : null, $request->getStringInput('card_order'), $request->getStringInput('view_group'), EpisodeOrderCards::CHANGED_SINCE_SET);
         }
         // An empty first source is the default that Use moved, which the Undo puts back, and only
         // a first source left out means that Use moved none.
@@ -247,8 +254,9 @@ final class EpisodeOrderController
         $used = self::used($chosen);
         $moved = $chosen->isSuccess() ? $chosen->getValue()->undo : null;
         // The order is saved even where its episodes wait, so Undo is offered whenever it is.
+        $saved = $chosen->isSuccess() ? $this->choices->chosenValue($titleId)->log($this->resultHandler, __METHOD__) : $before;
         $undo = $chosen->isSuccess() && $before->isSuccess()
-            ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved, 'at' => $at, 'used_service' => $service, 'used' => $order], static fn(?string $value): bool => $value !== null)
+            ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved, 'chosen' => $saved->isSuccess() ? $saved->getValue() : null, 'at' => $at, 'used_service' => $service, 'used' => $order], static fn(?string $value): bool => $value !== null)
             : null;
         $response = $this->card($titleId, $request->getStringInput('card_order'), $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo, $at, $service, $order, $request->getStringInput('view_group'));
 
@@ -282,16 +290,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine('The episode orders of this series could not be read.'), $row->isFailure() ? 500 : 404);
         }
 
-        $viewGroup = $request->getStringQuery('view_group');
-
-        $cardOrder = $request->getStringQuery('card_order');
-
-        return Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
-            'row' => $this->renameOnCard->forCard($this->keptReads->withKeptReads($row->getValue()), $cardOrder),
-            'cardOrder' => $cardOrder,
-            'viewGroup' => $viewGroup,
-            'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
-        ]));
+        return Response::html($this->cards->html($row->getValue(), $request->getStringQuery('card_order'), $request->getStringQuery('view_group')));
     }
 
     /**
@@ -318,36 +317,7 @@ final class EpisodeOrderController
             ])));
         }
 
-        return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
-            'row' => $this->renameOnCard->forCard($this->keptReads->withKeptReads($row->getValue()), $cardOrder),
-            'cardOrder' => $cardOrder,
-            'viewGroup' => $viewGroup,
-            'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
-            'done' => ['notice' => $notice, 'failed' => $failed, 'undo' => $undo, 'at' => $at, 'usedService' => $usedService, 'used' => $usedOrder],
-        ])));
-    }
-
-    /**
-     * The half of Media Server: No Match that lists the series now, `switch` or `needs`, or '' when
-     * neither half lists it, for a card drawn for a half of that page, so the card says where its
-     * series now belongs. It is null for a card of any other view and when the halves cannot be read,
-     * and then the card says nothing of a move. The halves are the ones the page lists from, which
-     * {@see EpisodeOrderReview::serverGroups()} keeps until a table they are read from changes.
-     */
-    private function serverHalfNow(int $titleId, string $viewGroup): ?string
-    {
-        return str_starts_with($viewGroup, 'server-') ? $this->serverHalfOf($titleId) : null;
-    }
-
-    /**
-     * The half of Media Server: No Match that lists the series, `switch` or `needs`, or '' when
-     * neither half lists it, or null when the halves cannot be read.
-     */
-    private function serverHalfOf(int $titleId): ?string
-    {
-        $halves = $this->orders->serverGroups($this->wrong->kinds())->log($this->resultHandler, __METHOD__);
-
-        return $halves->isSuccess() ? $halves->getValue()[$titleId] ?? '' : null;
+        return $this->matchesChanged->answer(Response::html($this->cards->html($row->getValue(), $cardOrder, $viewGroup, ['notice' => $notice, 'failed' => $failed, 'undo' => $undo, 'at' => $at, 'usedService' => $usedService, 'used' => $usedOrder])));
     }
 
     /**
@@ -563,7 +533,7 @@ final class EpisodeOrderController
             'titleId' => $titleId,
             'row'     => $row->getValue(),
             'wrong'   => $wrong->isSuccess() ? $wrong->getValue() : '',
-            'serverHalf' => EpisodeOrderGroup::tryFrom($this->serverHalfOf($titleId) ?? ''),
+            'serverHalf' => EpisodeOrderGroup::tryFrom($this->cards->serverHalfOf($titleId) ?? ''),
             'dates'   => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
         ]));
     }

@@ -20,8 +20,10 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DueTime;
+use App\Core\Utils\FolderRoots;
 use App\Core\Utils\RowCast;
 use App\Library\Owed\OwedWorkLedger;
+use App\Library\Owed\RenamedFileReads;
 
 /**
  * The files a scan changed that a media server had not listed when the scan read their titles,
@@ -440,8 +442,8 @@ class MediaServerOwedReadRepository
     public function forgetConnection(int $connectionId): Result
     {
         return $this->sqliteStatementRunner->execute(
-            'DELETE FROM scan_owed_work_items WHERE reason = :reason AND source = :cid',
-            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':cid' => [(string) $connectionId, SQLITE3_TEXT]],
+            'DELETE FROM scan_owed_work_items WHERE reason IN (:reason, :ended) AND source = :cid',
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':ended' => [OwedWorkLedger::MEDIA_SERVER_UNANSWERED, SQLITE3_TEXT], ':cid' => [(string) $connectionId, SQLITE3_TEXT]],
             'forgetConnection',
             LogCategory::forClass(self::class),
         );
@@ -1092,8 +1094,8 @@ class MediaServerOwedReadRepository
 
     /**
      * Moves clock rows whose read did not happen to `$retryAt`, without counting a read, and marks
-     * them as unanswered until a later read answers, because a server that cannot be read holds back
-     * nothing of what a page says, see {@see \App\Library\Owed\RenamedFileReads}.
+     * them as unanswered until a later read answers, because a page says of such a server that it has
+     * not been read, see {@see RenamedFileReads}.
      *
      * @param list<OwedRead> $rows
      * @return Result<int> the rows moved
@@ -1116,6 +1118,160 @@ class MediaServerOwedReadRepository
 
             return Result::successWithInt($moved);
         }, 'retry');
+    }
+
+    /**
+     * Keeps which of these clock rows the end of a wait may not forget: those of a file that was renamed
+     * in a series the server showed before the rename, because what Tabularr holds of that series there
+     * is of the old file names until the server answers. Each goes on under
+     * {@see OwedWorkLedger::MEDIA_SERVER_UNANSWERED} with no due time, so no read is planned for it, and
+     * leaves the rows of the owed reads.
+     *
+     * @param list<array{connection_id: int, media_file_id: int}> $rows
+     * @return Result<int> the rows kept
+     */
+    public function keepUnanswered(array $rows): Result
+    {
+        if ($rows === []) {
+            return Result::successWithInt(0);
+        }
+
+        return $this->ledger->write(function (int $seq) use ($rows): Result {
+            $kept = 0;
+            foreach ($rows as $row) {
+                $result = $this->sqliteStatementRunner->execute(
+                    /* sql-identifier: madeByARename() is literal SQL over the literal alias mf */
+                    "UPDATE OR REPLACE scan_owed_work_items
+                        SET reason = :ended, due_at = NULL, written_seq = :seq, detail = json_set(detail, '$.unanswered', 1)
+                      WHERE reason = :reason AND source = :cid AND subject_id = :fid AND json_extract(detail, '$.remote_library_id') IS NULL
+                        AND EXISTS (SELECT 1 FROM media_files mf
+                                      JOIN media_items mi ON mi.id = mf.media_item_id
+                                      JOIN media_entries me ON me.media_title_id = mi.media_title_id
+                                      JOIN mediaserver_entries se ON se.media_entry_id = me.id AND se.connection_id = CAST(:cid AS INTEGER)
+                                     WHERE mf.id = :fid AND mf.deleted_at IS NULL AND " . RenamedFileReads::madeByARename() . ')',
+                    RenamedFileReads::renameBindings() + [
+                        ':ended'  => [OwedWorkLedger::MEDIA_SERVER_UNANSWERED, SQLITE3_TEXT],
+                        ':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
+                        ':seq'    => [$seq, SQLITE3_INTEGER],
+                        ':cid'    => [(string) $row['connection_id'], SQLITE3_TEXT],
+                        ':fid'    => [$row['media_file_id'], SQLITE3_INTEGER],
+                    ],
+                    'keepUnanswered',
+                    LogCategory::forClass(self::class),
+                );
+                if ($result->isFailure()) {
+                    return $result;
+                }
+                $kept += $result->getValue();
+            }
+
+            return Result::successWithInt($kept);
+        }, 'keepUnanswered');
+    }
+
+    /**
+     * Ends "no answer" for the renamed files a pass got the server's answer for, and returns their
+     * series, which are judged again. The pass read the series of `$titleIds` by themselves, or every
+     * series whose folder `$folders` holds, and started at `$startedAt`. A file renamed at that time or
+     * later is left, because the read may have come first. A file the server lists needs no more
+     * reads. One it does not list waits as a file of any server that answers, because a server that was off
+     * lists the file at its old name until it scans the folder. Where the wait had ended, it starts again
+     * with a read that is due now, which has that server asked for the scan.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<int>>
+     */
+    public function answered(int $connectionId, array $titleIds, FolderRoots $folders, string $startedAt): Result
+    {
+        if ($titleIds === [] && $folders->isEmpty()) {
+            return Result::successWithArray([]);
+        }
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            "SELECT /* bulk-read-allow: only the renamed files the server gave no answer for, which one connection holds few of */
+                    p.subject_id AS media_file_id, p.subject_path AS title_path, mi.media_title_id
+               FROM scan_owed_work_items p
+               JOIN media_files mf ON mf.id = p.subject_id
+               JOIN media_items mi ON mi.id = mf.media_item_id
+              WHERE p.reason IN (:reason, :ended) AND p.source = :cid AND json_extract(p.detail, '$.unanswered') = 1
+                AND mf.created_at < :started",
+            [
+                ':reason'  => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
+                ':ended'   => [OwedWorkLedger::MEDIA_SERVER_UNANSWERED, SQLITE3_TEXT],
+                ':cid'     => [(string) $connectionId, SQLITE3_TEXT],
+                ':started' => [$startedAt, SQLITE3_TEXT],
+            ],
+            'answered',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $read = array_fill_keys($titleIds, true);
+        $files = [];
+        $titles = [];
+        foreach ($rows->getValue() as $row) {
+            $titleId = RowCast::int($row['media_title_id'] ?? null);
+            if (isset($read[$titleId]) || $folders->holds(RowCast::string($row['title_path'] ?? null))) {
+                $files[] = RowCast::int($row['media_file_id'] ?? null);
+                $titles[$titleId] = true;
+            }
+        }
+        if ($files === []) {
+            return Result::successWithArray([]);
+        }
+        $ended = $this->ledger->write(function (int $seq) use ($connectionId, $files): Result {
+            foreach ($files as $fileId) {
+                $where = [':cid' => [(string) $connectionId, SQLITE3_TEXT], ':fid' => [$fileId, SQLITE3_INTEGER]];
+                $reasons = [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':ended' => [OwedWorkLedger::MEDIA_SERVER_UNANSWERED, SQLITE3_TEXT]];
+                foreach ([
+                    ['DELETE FROM scan_owed_work_items WHERE reason = :ended AND source = :cid AND subject_id = :fid
+                         AND EXISTS (SELECT 1 FROM mediaserver_files f WHERE f.media_file_id = :fid AND f.connection_id = CAST(:cid AS INTEGER))', [':ended' => $reasons[':ended']]],
+                    ["UPDATE scan_owed_work_items SET written_seq = :seq, written_at = datetime('now'), detail = json_set(detail, '$.resumed', 1)
+                       WHERE reason IN (:reason, :ended) AND source = :cid AND subject_id = :fid AND written_at < datetime('now', :aged)", $reasons + [':aged' => ['-' . SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS . ' days', SQLITE3_TEXT], ':seq' => [$seq, SQLITE3_INTEGER]]],
+                    ["UPDATE OR REPLACE scan_owed_work_items SET reason = :reason, due_at = COALESCE(due_at, datetime('now')), written_seq = :seq, detail = json_remove(detail, '$.unanswered')
+                       WHERE reason IN (:reason, :ended) AND source = :cid AND subject_id = :fid", $reasons + [':seq' => [$seq, SQLITE3_INTEGER]]],
+                ] as [$sql, $bindings]) {
+                    $result = $this->sqliteStatementRunner->execute($sql, $where + $bindings, 'answered', LogCategory::forClass(self::class));
+                    if ($result->isFailure()) {
+                        return $result;
+                    }
+                }
+            }
+
+            return Result::successWithInt(count($files));
+        }, 'answered');
+
+        return $ended->isFailure() ? $ended : Result::successWithArray(array_keys($titles));
+    }
+
+    /**
+     * Makes the read of the renamed files of one series that a server gave no answer for due now,
+     * because the server answered a read a person asked for at `$readAt`, which stores nothing a sync
+     * stores. A row whose wait had ended is owed again, so {@see \App\Tasks\System\FinishMediaServerReadsDuty}
+     * reads the series within its next look, and the marks and the lists follow the answer. A file
+     * renamed at `$readAt` or later is left as it is.
+     *
+     * @return Result<int> the rows made due
+     */
+    public function readAnsweredNow(int $connectionId, int $titleId, string $readAt, string $now): Result
+    {
+        return $this->ledger->write(fn(int $seq): Result => $this->sqliteStatementRunner->execute(
+            "UPDATE OR REPLACE scan_owed_work_items SET reason = :reason, due_at = :now, written_seq = :seq
+              WHERE reason IN (:reason, :ended) AND source = :cid AND json_extract(detail, '$.unanswered') = 1
+                AND subject_id IN (SELECT mf.id FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
+                                    WHERE mi.media_title_id = :title AND mf.deleted_at IS NULL AND mf.created_at < :read_at)",
+            [
+                ':reason'  => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
+                ':ended'   => [OwedWorkLedger::MEDIA_SERVER_UNANSWERED, SQLITE3_TEXT],
+                ':now'     => [$now, SQLITE3_TEXT],
+                ':seq'     => [$seq, SQLITE3_INTEGER],
+                ':cid'     => [(string) $connectionId, SQLITE3_TEXT],
+                ':title'   => [$titleId, SQLITE3_INTEGER],
+                ':read_at' => [$readAt, SQLITE3_TEXT],
+            ],
+            'readAnsweredNow',
+            LogCategory::forClass(self::class),
+        ), 'readAnsweredNow');
     }
 
     /**

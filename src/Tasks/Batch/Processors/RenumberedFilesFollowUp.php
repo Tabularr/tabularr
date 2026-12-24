@@ -51,6 +51,6 @@ readonly class RenumberedFilesFollowUp
             $paths[] = $title->isSuccess() ? RowCast::string($title->getValue()['title_path'] ?? null) : '';
         }
         $this->companions->reclaim(array_values(array_filter($paths, static fn(string $path): bool => $path !== '')))->log($this->resultHandler, __METHOD__);
-        $this->merge->mergeTitles($titles)->log($this->resultHandler, __METHOD__);
+        $this->merge->mergeTitles($titles, judgeServers: false)->log($this->resultHandler, __METHOD__);
     }
 }

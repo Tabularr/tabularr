@@ -725,6 +725,18 @@ final class EpisodeOrderReaches
         return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::ACTION, $why, EpisodeOrderPanelAction::CorrectOnSite, url: $url, linkLabel: $label);
     }
 
+    /**
+     * Whether the order on line `$card` is the one in use that the task of a panel's button acts for:
+     * the order Plex shows the series in for Write .plexmatch Files, on every Plex server Tabularr has
+     * read it of, and the order Tabularr numbers the series by for Rename Files to Episode Order.
+     */
+    public static function isInUseFor(EpisodeOrderReviewRow $row, EpisodeOrderPanelAction $action, int $card): bool
+    {
+        return $action === EpisodeOrderPanelAction::WritePlexmatch
+            ? array_all(self::servers($row), static fn(EpisodeOrderUser $user): bool => $user->kind !== EpisodeOrderUser::SHOW_ORDER || $user->orderUnread || $user->line === $card)
+            : self::tabularrUser($row)?->line === $card;
+    }
+
     /** Tabularr's own icon among the apps that use an order of the series, or null. */
     private static function tabularrUser(EpisodeOrderReviewRow $row): ?EpisodeOrderUser
     {

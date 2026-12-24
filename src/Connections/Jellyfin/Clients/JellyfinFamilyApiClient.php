@@ -147,6 +147,33 @@ class JellyfinFamilyApiClient
     }
 
     /**
+     * GET /Libraries/AvailableOptions, each source of episode metadata the server has installed, in its
+     * order, and whether a series library that chooses none uses it.
+     *
+     * @return Result<array<string, bool>>
+     */
+    public function getEpisodeSources(string $baseUrl, #[\SensitiveParameter] string $token): Result
+    {
+        $result = $this->getJson($baseUrl, $token, '/Libraries/AvailableOptions?libraryContentType=tvshows');
+        if ($result->isFailure()) {
+            return $result;
+        }
+        $types = $result->getValue()['TypeOptions'] ?? null;
+        $sources = [];
+        foreach (is_array($types) ? $types : [] as $type) {
+            $fetchers = is_array($type) && ($type['Type'] ?? '') === 'Episode' ? $type['MetadataFetchers'] ?? null : null;
+            foreach (is_array($fetchers) ? $fetchers : [] as $fetcher) {
+                $name = is_array($fetcher) ? Cast::toString($fetcher['Name'] ?? '') : '';
+                if ($name !== '') {
+                    $sources[$name] = ($fetcher['DefaultEnabled'] ?? false) === true;
+                }
+            }
+        }
+
+        return Result::successWithArray($sources, 'Episode sources read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Notify Jellyfin or Emby about path-scoped library changes.
      *
      * Both families accept the same `/Library/Media/Updated` body and the shared

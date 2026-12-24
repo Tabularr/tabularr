@@ -54,6 +54,50 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         self::assertEquals($first->badges(), $again->badges());
     }
 
+    /**
+     * MEDIA-SERVER-MATCHING-KEEPS-ITS-MARKS-WHILE-A-SERVER-IS-OFF: the dialog's own read stores nothing the
+     * lists read, so a server that gave no answer after a rename and answers the dialog is read for the
+     * series right away, also once the wait had ended. A kept read asks the server nothing and moves nothing.
+     */
+    public function testAReadOfAServerThatGaveNoAnswerAfterARenameMakesItsOwedReadDue(): void
+    {
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (901, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (908, 901, '/tv/new.mkv', 'new.mkv', 'mkv', 1, 1, '2026-11-24 12:00:00')");
+        $owed = "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, attempts, due_at, written_at, written_seq) VALUES ('media-server-unanswered', '2', 908, '/tv/Some Show', '{\"app_change\":1,\"remote_library_id\":null,\"unanswered\":1}', 0, NULL, '2026-11-24 12:00:00', 1)";
+        $this->exec($owed);
+
+        $this->read('order:tvdbDvd');
+        self::assertSame(['media-server-read', true], $this->owedRow(), 'Read again now.');
+
+        $this->exec('DELETE FROM scan_owed_work_items');
+        $this->exec($owed);
+        $this->read('order:tvdbDvd');
+        self::assertSame(['media-server-unanswered', false], $this->owedRow(), 'A kept read is no answer of the server.');
+    }
+
+    /** @return array{string, bool} the owed row's reason, and whether it is due */
+    private function owedRow(): array
+    {
+        $row = $this->rows('SELECT reason, due_at FROM scan_owed_work_items')[0] ?? [];
+
+        return [\App\Core\Utils\RowCast::string($row['reason'] ?? null), ($row['due_at'] ?? null) !== null];
+    }
+
+    /**
+     * The dialog of the files a server shows wrong says what the server shows now. It drew a read kept 100
+     * seconds before, and listed 16 files as wrong that both servers showed right by then (lab, 2026-12-23).
+     */
+    public function testAFreshReadAsksTheServerWhateverIsKept(): void
+    {
+        $this->read('order:tvdbDvd');
+        $this->forgetReads();
+
+        $fresh = $this->service()->read($this->plex(), 1, OrderWish::of('order:tvdbDvd'), fresh: true);
+        self::assertTrue($fresh->isSuccess(), $fresh->getMessage());
+        self::assertFalse($fresh->getValue()->kept);
+        self::assertContains('episodes 900', $this->orders->reads);
+    }
+
     public function testASeriesThatChangedInPlexIsReadAgain(): void
     {
         $this->read('order:tvdbDvd');

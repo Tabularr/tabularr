@@ -943,6 +943,14 @@ final readonly class EpisodeOrderReviewRow
         return EpisodeOrderReaches::of($this, $card, $dates);
     }
 
+    /** Whether the order `$cardOrder` names is the one in use that a panel's button acts for, see {@see EpisodeOrderReaches::isInUseFor()}. */
+    public function isInUseFor(EpisodeOrderPanelAction $action, string $cardOrder): bool
+    {
+        $card = $this->lineOf($cardOrder);
+
+        return $card !== null && EpisodeOrderReaches::isInUseFor($this, $action, $card);
+    }
+
     /**
      * What the card's info callout says of the series that its season table cannot show: that TVDB
      * lists the series in a random order while files of that order wait for it, then what keeps the

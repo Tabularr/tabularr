@@ -14,6 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
@@ -35,6 +36,7 @@ use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\SameShowCheck;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
+use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
@@ -67,6 +69,7 @@ class SetEpisodeOrderPreview
         private readonly LoggerInterface $logger,
         private readonly ShowRefresh $refresher,
         private readonly SameShowCheck $sameShow,
+        private readonly MediaServerOwedReadRepository $owedReads,
         private readonly ?ConnectionReach $reach = null,
     ) {}
 
@@ -136,13 +139,13 @@ class SetEpisodeOrderPreview
 
     /**
      * One series in the order asked for, or with no order chosen, from its kept read where one
-     * holds and from Plex otherwise.
+     * holds and from Plex otherwise. With `$fresh` the server is always asked, whatever read is kept.
      *
      * @return Result<OrderPreview>
      */
-    public function read(Connection $connection, int $titleId, ?OrderWish $wish): Result
+    public function read(Connection $connection, int $titleId, ?OrderWish $wish, bool $fresh = false): Result
     {
-        $read = $this->readMany($connection, [$titleId => $wish]);
+        $read = $this->readMany($connection, [$titleId => $wish], fresh: $fresh);
 
         return $read->isFailure() ? $read : $read->getValue()[$titleId];
     }
@@ -236,7 +239,7 @@ class SetEpisodeOrderPreview
         $shows = $at === '' ? $shows : $shows->withApplying($at);
         // A read from before the rename knew the old file names, and the server has not answered since.
         $unreadAt = $this->review->unansweredReadAt($titleId, $rowId->getValue(), $state->readAt);
-        $shows = $unreadAt === '' ? $shows : $shows->withUnread($unreadAt);
+        $shows = $unreadAt === null ? $shows : $shows->withUnread($unreadAt);
 
         return $renamedAt === '' ? $shows : $shows->withRenamed($renamedAt);
     }
@@ -472,6 +475,8 @@ class SetEpisodeOrderPreview
             $serverId = $kept->serverId ?? $this->serverId($round, $plain);
             if ($serverId !== '') {
                 $this->kept->keep($round->rowId, $target->titleId, new KeptOrderRead($serverId, $orders->readAt(), $shows->getValue(), $orders->episodesRead()))->log($this->resultHandler, __METHOD__);
+                // A server that gave no answer since files of the series were renamed answered this read, so its owed read follows now.
+                $this->owedReads->readAnsweredNow($round->rowId, $target->titleId, DbClock::fromTimestamp($orders->readAt()), DbClock::now())->log($this->resultHandler, __METHOD__);
             }
         }
         $this->kept->summarize($round->rowId, $target->titleId, $orders->readAt(), $target->summaryKey($wish?->toString() ?? ''), $preview->summary())->log($this->resultHandler, __METHOD__);

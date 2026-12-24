@@ -1122,6 +1122,7 @@ sequence.
 | `title-left` | A title that a video or audio file left for another title, with the file's line as the subject path and the last row the file had when its line left as the detail, which `TitleMerges` reads to find a title that moved whole. A file that a run recorded at its new folder before the run was stopped is written down too, because the run never gave its title that folder | `LeftTitleRepository::note()`, in the transaction that moves the line | Nothing, and a row older than 7 days is deleted by the next scan's merges |
 | `media-manager-read` | A read of a title folder by its media manager after a scan changed a file of it, with the reads that did not answer as the attempts | `MediaManagerOwedReadRepository` | `syncOwedTitles()` in each media manager pass |
 | `media-server-read` | A read of a file's title folder by a media server connection that did not list the file, with the reads as the attempts and the library it waits on in the detail | `MediaServerOwedReads` | The media-server phases of a plain scan |
+| `media-server-unanswered` | Nothing is owed: a renamed file whose `media-server-read` row ended because the server gave no answer in 14 days, so what Tabularr holds of its series there is of the old file names. The row keeps its detail and has no due time | `MediaServerOwedReadRepository::keepUnanswered()` | The first pass that finds the file, among those that read the series or its whole library on that server, `answered()`. One that does not find it, and Set Episode Order's own read, turn the row back into a `media-server-read` row that is due, `readAnsweredNow()` |
 | `sidecar-move` | The sidecar moves that follow a video a task moves, written before the video moves, with the number of the write as the subject | `SidecarFiles::writeDown()` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedSidecarMoves` |
 | `name-trade` | Files that trade names, with the one that waits in a hidden folder, written before each step, with the number of the write as the subject | `NameTrades` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedNameTrades` |
 | `file-record` | What Sonarr, Radarr, or Lidarr records for a file a task renames, written before the rename, with the number of the write as the subject | `KeptFileRecords::keep()` | The run itself, or Finish Stopped Renames, through `StoppedFileRecords` |
@@ -1729,13 +1730,15 @@ A read counts only when it read every page of its connection. `MediaServerOwedRe
 takes the connections whose pass read in full, from `readKeysOf()`, and a row of any other
 connection did not get its read. Such a timed row keeps its read count and is due again after
 its own age, between one minute and an hour, and its detail says `unanswered` until a read answers, so an
-Episode Matching card shows its count of that server meanwhile. A library row stays as it was. An outage therefore
-spends none of a file's reads.
+Episode Matching card says Not read yet for that server meanwhile. Any pass that reads the title or its
+whole library in full is such an answer. A library row stays as it was. An outage therefore spends none
+of a file's reads.
 
 Every row ends by `SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS`, 14 days from when
 it was recorded, whatever its server does. An aged row ends with one notice per title and
 connection and records the server's answer, so a server that never scans or never answers
-costs a bounded number of reads and leaves the title to the name matcher.
+costs a bounded number of reads and leaves the title to the name matcher. For a renamed file of a
+series the server showed before, the row goes on as `media-server-unanswered`, which plans no read.
 
 The server has seen the file when its record of the title lists that file's path, which is
 the only evidence Plex, Jellyfin, and Emby all give. A read that lists it writes the file's

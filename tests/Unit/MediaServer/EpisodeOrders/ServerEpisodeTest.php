@@ -96,6 +96,24 @@ final class ServerEpisodeTest extends TestCase
         self::assertFalse((new ServerEpisode('p-1', 1, 1, 'local://p-1', 'Episode 1', '2024-01-29'))->identified(), 'Plex shows an episode it matched to nothing as no episode.');
     }
 
+    /** Jellyfin shows an episode it reads from TMDB under its TVDB ID alone, which no ID of TMDB's list compares with. */
+    public function testEpisodesWithIdsOfDifferentProvidersAreOneWhereTheTitleAtTheNumberAgrees(): void
+    {
+        $listed = new ServerEpisode('', 1, 1, 'tmdb://62', 'Serenity', '2002-12-20', ['tmdb' => ['62']]);
+        $shown = static fn(int $number, string $title): ServerEpisode => new ServerEpisode('jf-1', 1, $number, 'tvdb://297999', $title, '2002-12-20', ['tvdb' => ['297999']], byFile: true);
+
+        self::assertTrue($shown(1, 'Serenity')->isSameAs($listed));
+        self::assertFalse($shown(1, 'The Train Job')->isSameAs($listed), 'A title of another episode.');
+        self::assertFalse($shown(2, 'Serenity')->isSameAs($listed), 'Another number.');
+        $known = new ServerEpisode('', 1, 1, 'tmdb://62', 'Serenity', '2002-12-20', ['tmdb' => ['62'], 'tvdb' => ['297991']]);
+        self::assertTrue($shown(1, 'Serenity')->isSameAs($known), 'The TVDB match of the file is another episode, and the order is TMDB\'s.');
+        self::assertFalse($shown(1, 'The Train Job')->isSameAs($known));
+        self::assertFalse(
+            new ServerEpisode('p-1', 1, 1, 'plex://episode/a', 'Serenity', '2002-12-20')->isSameAs(new ServerEpisode('', 1, 1, 'plex://episode/b', 'Serenity', '2002-12-20')),
+            'Two GUIDs of Plex tell two episodes apart.',
+        );
+    }
+
     /** A file the server truly shows as another episode is never taken for the one the order lists. */
     public function testAFileTheServerShowsAsAnotherEpisodeIsNotTheListedOne(): void
     {
