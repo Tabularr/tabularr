@@ -610,10 +610,17 @@ Rename Title Folders to Match Media Manager writes no Undo list, and Sonarr or R
 it writes each move down as a `title-folder-move` row right before it asks for the move, through
 `StoppedTitleFolderMoves::begin()`, and deletes the row once the library has the new folder. A run that is
 stopped in between leaves the row, and a move the run did not see through, because Sonarr or Radarr had not
-finished it in time, is handed on with no process. The pass has the library follow the folder when
-`RenameMoveList::folderMoveOnDisk()` shows it moved, and deletes the row when it does not. The first attempt
-is due half a minute after the row was written, because the media manager can still be moving the folder when
-the run is stopped, so a stopped move is finished within a minute. No other app is asked anything for it.
+finished it in time or the database did not take the new path, is handed on with no process. The pass has
+the library follow the folder when `RenameMoveList::folderMoveOnDisk()` shows it moved. The first attempt
+is due half a minute after the row was written, so a stopped move is usually finished within a minute. While
+the folder is still at its old path, the pass looks again after 30 seconds and then after twice the wait
+before, because the request can wait behind the media manager's other work, and after
+`SettingsRegistry::STOPPED_FOLDER_MOVE_LOOKS` looks, about 45 minutes, the row goes. The row also waits,
+and Settings → Status says why, while the database does not take the new path and while both folders are there
+and the library holds no title at the new one, as when the media manager copies the folder file by file. A
+folder at neither path was moved again or deleted, so the row goes and the next library scan finds the files.
+No other app is asked anything for it. A task that moves a folder and wrote no such row leaves one, through
+`MovedTitleFolder::followLater()`, when the database does not take the new path.
 
 The row waits while a library folder of the files does not answer or is not there, as
 `StoppedRenameFolders::whyLibraryAway()` reads it. The row keeps the volume of each library and work folder

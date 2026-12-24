@@ -1953,13 +1953,15 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   media server in use on the order it shows the series in. Plex shows the order its show is set to
   or else its library's, each named by the ID `ServerShow::orderIdOf()` gives a provider's order,
   and Jellyfin and Emby show the display order the series sets, a kind alone, from the provider the
-  server reads the series' episodes from. `appOrders()` reads that provider as `reads_from`, TMDB when
-  any of the server's episodes of the series carries a TMDB ID and else TheTVDB when one carries a
-  TheTVDB ID, unless the series' library reads its episodes from TMDB. Jellyfin's own TMDB source gives
-  an episode its TheTVDB ID and no TMDB ID, so the IDs alone would take every Jellyfin with only that
-  source for one that reads TheTVDB. `JellyfinFamilyEpisodeSource` finds the library's provider from the
+  server reads the series' episodes from. `appOrders()` reads that provider as `reads_from`, by
+  `LibraryEpisodeProvider::sql()`. The provider the series' library puts first counts, where the server's
+  episodes of the series carry an ID that provider gives. Where no listing has said it, the IDs decide, a
+  TMDB ID before a TheTVDB ID. The IDs alone would not do: Jellyfin's own TMDB source gives an episode its
+  TheTVDB ID and no TMDB ID, and with both sources on, the episodes carry the IDs of both, whichever comes
+  first. A library that puts TheTVDB first and whose episodes carry no TheTVDB ID reads from TMDB, because
+  TheTVDB did not know the series and the next source answered. `JellyfinFamilyEpisodeSource` finds the library's provider from the
   episode sources the server has installed, `/Libraries/AvailableOptions`, and the ones the library
-  uses in their order, and each listing keeps it in `mediaserver_libraries.episode_order`. The icon stands on that provider's row of the kind, or the aired order when the
+  uses in their order, for a library of series and for one that mixes series and movies, and each listing keeps it in `mediaserver_libraries.episode_order`. The icon stands on that provider's row of the kind, or the aired order when the
   series sets none. A server that names neither provider stands on the first row of the kind,
   TMDB's before TheTVDB's. A
   row lists only the apps that use its order, centered side by side in the order Tabularr, then the
@@ -2023,7 +2025,14 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) says of `media-server-read`, and the server lists
   it nowhere. A row that waits on the server's own library scans and one on a connection no timed read
   can confirm hold back nothing, so the cell gives its count, and it never says Updating once the last
-  timed read has run. Where the last read of a row got no answer, as from a server that is off, the cell
+  timed read has run. In that count a renamed file is missing on a server whose library lists it at no path
+  it has now, `ShownEpisodeRepository::notListed()`, because the rows Tabularr holds of that server are of the
+  old file names and would be judged against the files that have those numbers now. The dialog of the cell,
+  which asks the server, says the same. The rule holds for each library of a server on its own, so
+  a library that has not scanned since the rename says nothing of a file another library lists, and it holds
+  for renamed files alone, so a file Sonarr replaced keeps its count until the next sync. `EpisodeGuard`
+  marks no such row either, so Media Server Matching and the notifications name no file for it, and the
+  count is right again with the first read that finds the file. Where the last read of a row got no answer, as from a server that is off, the cell
   says Not read yet instead, `EpisodeServerShows::unread()`, because the count of the server's last read
   knew the old file names. `RenamedFileReads::unanswered()` finds these rows, and the cell's tooltip and
   the server's line in the warning say that Tabularr could not read the server and when it tries again.
@@ -2041,7 +2050,7 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   them renamed, the reads are not recorded yet, and `RenamedSeriesReads::duringRuns()` has the cell say
   that the read follows that run. The server's line in the warning and its panel say no count either,
   and `EpisodeGuard` sets no mark on the series there and takes off one set since the rename, both while
-  the cell says Updating and while it says Not read yet, so the
+  the cell says Updating and while it says Not read yet, `RenamedSeriesReads::heldSince()`, so the
   series stays in the half of Media Server: No Match it was in and no notification names it.
   `RenamedSeriesEnds` judges the series again as each read is settled and names it in the live update
   `server_reads`, which draws the cards that hold `data-reads-waiting` and no other. The dialog the cell

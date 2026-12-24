@@ -132,11 +132,15 @@ The columns of the TVDB and TMDB episode match groups show the result. *State* i
 
 ### A refused key ends the run early
 
-When TVDB refuses the key, the run stops and says so, because every later request would be refused too. No title counts as failed, and every title keeps what Tabularr holds of it. {page:Settings.Status} shows the refusal until a run finishes. Enter a key of your own on the connection, and the next run carries on.
+When TVDB refuses the key, the run stops and says so, because every later request would be refused too. No title counts as failed, and every title keeps what Tabularr holds of it. {page:Settings.Status} shows the refusal until a run finishes. Enter a key of your own on the connection, and the next run [goes on where this one stopped](#a-run-that-ends-early-goes-on-the-next-time).
 
 ### TVDB throttles a run that sends too many requests
 
-TVDB answers 429 Too Many Requests when it gets more requests than it allows, and the run waits before it asks again. A run that keeps getting 429 after every retry stops, and the next run carries on. {page:Settings.Status} warns about a run that stopped this way or that got 20 or more of them, until a run finishes with fewer.
+TVDB answers 429 Too Many Requests when it gets more requests than it allows, and the run waits before it asks again. A run that keeps getting 429 after every retry stops, and the next run goes on where it stopped. {page:Settings.Status} warns about a run that stopped this way or that got 20 or more of them, until a run finishes with fewer.
+
+### A run that ends early goes on the next time
+
+When TVDB ends a run early, or you cancel it, the next run of this task starts with the titles after the last one TVDB answered for and then goes round to the first ones, so every title gets its turn also when each run ends early. It makes no difference whether you or a schedule starts the next run. A canceled run goes back at most 300 titles. A run of some folders keeps its own place, apart from the runs of the whole library.
 
 ## Examples
 
