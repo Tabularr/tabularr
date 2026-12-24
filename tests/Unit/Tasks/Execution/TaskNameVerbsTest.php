@@ -92,6 +92,13 @@ final class TaskNameVerbsTest extends TestCase
     ];
 
     /**
+     * The former names that name another task now, with that task's key. The schema steps read a
+     * stored row by its task's key and never by a name alone, so a row of either task keeps its own.
+     * Add Locking Tags adds the release profile too, which the task that had the name never did.
+     */
+    private const array NAMES_USED_AGAIN = ['Add Locking Tags' => '9c14f09e'];
+
+    /**
      * Every rename of the catalog is in the schema step's table, which renames what the app
      * stored under the former name, so a former name names no task and a new name is the
      * task's label. Shorten Filenames became Shorten Long Filenames on its own branch and is
@@ -106,6 +113,11 @@ final class TaskNameVerbsTest extends TestCase
         $labels = self::labels();
         foreach ([...array_map(null, array_keys(V254TaskCatalogNames::LABELS), V254TaskCatalogNames::LABELS), ...array_map(null, array_keys(V271LockTaskNames::LABELS), V271LockTaskNames::LABELS), ...array_map(null, array_keys(V302ShortenLongPaths::LABELS), V302ShortenLongPaths::LABELS), ...array_map(null, array_keys(V310EpisodeOrderGroupRules::TASK_LABELS), V310EpisodeOrderGroupRules::TASK_LABELS)] as [$key, [$former, $name]]) {
             self::assertSame(self::RENAMED_AGAIN[$key] ?? V310EpisodeOrderGroupRules::TASK_LABELS[$key][1] ?? V302ShortenLongPaths::LABELS[$key][1] ?? $name, $registry->get($key)?->getLabel(), $key);
+            if (isset(self::NAMES_USED_AGAIN[$former])) {
+                self::assertNotSame($key, self::NAMES_USED_AGAIN[$former]);
+                self::assertSame($former, $registry->get(self::NAMES_USED_AGAIN[$former])?->getLabel());
+                continue;
+            }
             self::assertNotContains($former, $labels, 'A former name names a task again.');
         }
 

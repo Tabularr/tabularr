@@ -29,7 +29,7 @@ use App\Tasks\Execution\TaskOptionRequirements;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     changesConnectedApps : true,
-    description  : 'The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. The tag alone locks nothing, and Add Locking Tags locks a title.',
+    description  : 'The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. The tag alone locks nothing, and ' . NameMark::OPEN . 'Add Locking Tags' . NameMark::CLOSE . ' locks a title.',
     icon         : 'fa-tag',
     category     : 'connections',
     defaults     : [

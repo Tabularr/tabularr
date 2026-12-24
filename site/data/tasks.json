@@ -10838,7 +10838,7 @@
         },
         "5184af5c": {
             "label": "Add Release Group Tags",
-            "description": "The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. The tag alone locks nothing, and Add Locking Tags locks a title.",
+            "description": "The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. The tag alone locks nothing, and *Add Locking Tags* locks a title.",
             "notice": "",
             "category": "connections",
             "labels": [
@@ -16550,7 +16550,7 @@
         },
         "ae01d58d": {
             "label": "Add Streaming Service Tags",
-            "description": "The streaming service in each filename becomes a tag on its series or movie in Sonarr or Radarr. The tag alone locks nothing, and Add Locking Tags locks a title.",
+            "description": "The streaming service in each filename becomes a tag on its series or movie in Sonarr or Radarr. The tag alone locks nothing, and *Add Locking Tags* locks a title.",
             "notice": "",
             "category": "connections",
             "labels": [
