@@ -51,7 +51,7 @@ final readonly class FolderSliceQuery
     ) {}
 
     /**
-     * This page's query with each title's Year and Release Date read from the providers in the order
+     * This page's query with each title's Release Date read from the providers in the order
      * numbered `$order` alone, which the page has just read, see
      * {@see ShownTitleIdentity::inSavedOrder()}. A page that keeps no query past its own request
      * shows a changed order on the next one.

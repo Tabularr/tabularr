@@ -258,7 +258,7 @@ final class TimelineAdjustmentTest extends TestCase
 
         $read = self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: \Tests\Support\ExactCutterFactory::refusing($refusal), ffprobe: $this->packetReader())->keyframes(4, 0, 1350.0));
 
-        self::assertSame(['times' => [1348.0, 1352.0], 'frame' => 0.04, 'video_start' => 0.5, 'exact_refusal' => $refusal, 'reencoded_from' => [], 'exact_places' => [], 'indexed' => null], $read);
+        self::assertSame(['times' => [1348.0, 1352.0], 'frame' => 0.04, 'video_start' => 0.5, 'exact_refusal' => $refusal, 'lost_before' => [], 'reencoded_from' => [], 'exact_places' => [], 'indexed' => null], $read);
     }
 
     /** A file whose frames near the cut have no time is cut on keyframes by the run, so the dialog says so too, from the same read. */
@@ -300,6 +300,35 @@ final class TimelineAdjustmentTest extends TestCase
         self::assertTrue($wide['indexed']);
         // The file ends at 59.04 seconds, so a cut near its end is exact, and its part is re-encoded to there.
         self::assertSame([[24.999, 45.0, 'because no keyframe lies within 15 seconds after the cut at {cut}', null], [45.0, 55.0, null, 59.04]], $wide['exact_places']);
+    }
+
+    /** The start of an MP4 can keep the whole file on keyframes, which the dialog asks once, with the read it opens with. */
+    public function testTheReadTheDialogOpensWithAsksAboutTheStartOfTheFile(): void
+    {
+        $cutter = $this->createMock(\App\MediaProcessing\Splitting\ExactCutter::class);
+        $cutter->expects(self::once())->method('openingRefusal')->willReturn('because no keyframe lies within the first 15 seconds of the file');
+        $read = fn(bool $opens): array => self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: $cutter, ffprobe: $this->packetReader())->keyframes(4, 0, 1350.0, opens: $opens));
+
+        $first = $read(true);
+        self::assertSame(['because no keyframe lies within the first 15 seconds of the file', []], [$first['exact_refusal'], $first['exact_places']]);
+        self::assertNull($read(false)['exact_refusal']);
+    }
+
+    /** Each keyframe that shows pictures before itself says how many a cut on it leaves out, unless the pictures play as they are. */
+    public function testTheKeyframesSayHowManyFramesACutOnEachLeavesOut(): void
+    {
+        $packets = [[1348.0, true], [1347.92, false], [1347.96, false], [1348.2, false], [1352.0, true], [1351.96, false], [1352.2, false]];
+        $lost = function (bool $need) use ($packets): mixed {
+            $ffprobe = self::createStub(FfprobeClient::class);
+            $ffprobe->method('videoPackets')->willReturn(Result::successWithArray(['start' => 0.5, 'fileStart' => 0.0, 'frame' => 0.04, 'untimed' => 0, 'packets' => $packets]));
+            $leading = $this->createMock(\App\MediaProcessing\Splitting\LeadingPictures::class);
+            $leading->expects(self::once())->method('needEarlier')->with(self::anything(), 1352.0, [1351.96], 0.5)->willReturn(Result::successWithArray([$need]));
+
+            return self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), exactCutter: self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class), ffprobe: $ffprobe, leading: $leading)->keyframes(4, 0, 1350.5))['lost_before'];
+        };
+
+        self::assertSame([[1348.0, 2], [1352.0, 1]], $lost(true));
+        self::assertSame([], $lost(false));
     }
 
     /** Reads, once, a keyframe out of reach, a keyframe, a frame decoded before the one shown before it, and a keyframe. */
@@ -349,7 +378,7 @@ final class TimelineAdjustmentTest extends TestCase
      * @param array<string, mixed> $skipTimeline
      * @param array<string, mixed> $jobOptions The options of the run that staged or skipped the file.
      */
-    private function adjustment(?StagedOutput $row, array $skipTimeline = [], bool $waiting = false, bool $latestSkipped = false, int $latestJob = 9, array $jobOptions = [], ?\App\MediaProcessing\Splitting\ExactCutter $exactCutter = null, ?FfprobeClient $ffprobe = null): TimelineAdjustment
+    private function adjustment(?StagedOutput $row, array $skipTimeline = [], bool $waiting = false, bool $latestSkipped = false, int $latestJob = 9, array $jobOptions = [], ?\App\MediaProcessing\Splitting\ExactCutter $exactCutter = null, ?FfprobeClient $ffprobe = null, ?\App\MediaProcessing\Splitting\LeadingPictures $leading = null): TimelineAdjustment
     {
         $staged = self::createStub(StagedOutputRepository::class);
         $staged->method('find')->willReturn(Result::successWithNullableObject($row, StagedOutput::class));
@@ -396,7 +425,7 @@ final class TimelineAdjustmentTest extends TestCase
         $guard = self::createStub(UnreachableRootGuard::class);
         $guard->method('fileExists')->willReturn(true);
 
-        return new TimelineAdjustment($staged, $history, $jobs, new TaskRegistry(), $rerun, $handler, $files, $ffprobe ?? self::createStub(FfprobeClient::class), $guard, self::createStub(ResultHandler::class), $exactCutter ?? \Tests\Support\ExactCutterFactory::unread());
+        return new TimelineAdjustment($staged, $history, $jobs, new TaskRegistry(), $rerun, $handler, $files, $ffprobe ?? self::createStub(FfprobeClient::class), $guard, self::createStub(ResultHandler::class), $exactCutter ?? \Tests\Support\ExactCutterFactory::unread(), $leading ?? \Tests\Support\LeadingPicturesFactory::none());
     }
 
     /** The value at `$path` inside `$value`, asserting that each step on the way is an array. */

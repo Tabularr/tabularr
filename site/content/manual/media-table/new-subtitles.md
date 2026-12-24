@@ -115,7 +115,7 @@ The heading of each group names the movie, or the show and its season, so each r
 | From Bazarr | Was downloaded by Bazarr, which told Tabularr through its trigger. With a Bazarr connection, a second line names the provider the subtitle came from and Bazarr's score for it |
 | Uploaded | Was uploaded in *Edit Subtitles* or with {task:8dd9d4f9}, or was brought in with {task:70f261a3} |
 | From a script | Was written by a [script task](../settings/script-tasks.md) of your own |
-| Extracted, or From a task | Was listed by version 0.2.0-beta, which also listed what some tasks of Tabularr wrote. No subtitle is listed that way now, and the page leaves out every one of them that nobody checked and that Tabularr can tell was its own work |
+| Extracted, or From a task | Was listed by version 0.2.0-beta, which also listed what some tasks of Tabularr wrote. No subtitle is listed that way now, and an update took every one of them that nobody checked, and that Tabularr can tell was its own work, off the page |
 | Already in the library | Was listed by *List Existing Subtitles* |
 | Checked in *Edit Subtitles* | Was added to the page as checked by a timing change you saved in *Edit Subtitles*. A timing change leaves a subtitle waiting now, so only a subtitle the page listed that way earlier shows it |
 

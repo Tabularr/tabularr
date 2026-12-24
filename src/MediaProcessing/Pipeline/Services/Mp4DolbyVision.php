@@ -21,10 +21,9 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
  * verify/exact-cuts-edit-lists-room-and-dolby-vision-copies-2026-12-22). Its MOV writer writes no
  * record with the option either, so a Dolby Vision MOV is written by the MP4 writer under its own name,
  * which keeps the tracks, languages, titles, chapters, timecode, and QuickTime tags, as a guest measured
- * too (the private verify/video-writers-and-the-search-for-breaks-2026-12-22). The MP4 writer needs two
- * things for that. It refuses to copy a timecode track, and makes one itself from the timecode the video
- * carries, so the track is left out. And it writes no cover with the option below, as the MOV writer
- * never does.
+ * too (the private verify/video-writers-and-the-search-for-breaks-2026-12-22). The MP4 writer refuses to copy a
+ * timecode track, which {@see Mp4Timecode} settles in every copy, and it writes no cover with the option below, as the
+ * MOV writer never does.
  *
  * A MOV that holds something the MP4 writer cannot write as it is keeps the MOV writer, whose copy has
  * no record until {@see MovCopyFinisher} puts it there, which {@see LostDolbyVisionRecords} is told.
@@ -102,13 +101,14 @@ class Mp4DolbyVision
         $movWriter = $container === 'mov' && $writtenAsMp4 === null;
         $command = $writtenAsMp4 ?? $command;
         $segments = self::after($command, '-f') === 'segment';
+        $command = Mp4Timecode::prepare($command, $streams, $movWriter, $part);
         $format = $keeps && !$movWriter && ($segments || $strict === null) ? ['strict' => 'unofficial'] : [];
         $options = Mp4VideoTags::options($command, $streams, $movWriter);
         if ($container === 'mov' && self::hasCameraTags($tags)) {
             $format['movflags'] = self::WRITE_CAMERA_TAGS;
             // FFmpeg reads the timecode of a track as a tag of the file too. Written as one, it would give a
             // later part of a split a timecode track that starts where the whole file does.
-            $hasTimecode = array_any($streams, static fn(array $stream): bool => ($stream['codec_tag_string'] ?? null) === 'tmcd');
+            $hasTimecode = array_any($streams, Mp4Timecode::isTimecode(...));
             $options = [...self::NO_BRAND_TAGS, ...($hasTimecode ? ['-metadata', 'timecode='] : []), ...self::cameraTitles($command, $tags), ...$options];
         }
         // The segment muxer, which cuts a file into parts, hands the muxer of each part only the
@@ -215,7 +215,7 @@ class Mp4DolbyVision
         // A stream of another input is a new subtitle or a video written again, which every MP4 holds.
         foreach (array_filter(FfmpegStreamMap::outputs($command, $streams), is_int(...)) as $index) {
             $stream = $byIndex[$index];
-            if (($stream['codec_tag_string'] ?? null) === 'tmcd') {
+            if (Mp4Timecode::isTimecode($stream)) {
                 $timecodes[$index] = self::timecodeOf($stream);
                 continue;
             }
@@ -231,11 +231,6 @@ class Mp4DolbyVision
         }
         if ($timecodes !== [] && ($part || $carried === [] || array_unique([...$timecodes, ...$carried]) !== [array_first($carried)])) {
             return null;
-        }
-        // The last track first, so each earlier one keeps its number until it is left out itself.
-        krsort($timecodes);
-        foreach (array_keys($timecodes) as $index) {
-            $command = FfmpegStreamMap::without($command, $streams, $index);
         }
         $segments = self::after($command, '-f') === 'segment';
 

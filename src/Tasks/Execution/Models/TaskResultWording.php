@@ -64,6 +64,12 @@ final readonly class TaskResultWording
     public const string WORD_NOUNS = 'nouns';
 
     /**
+     * The noun of a task that counts title folders. Its run's sentence gives how many title folders
+     * the run looked at beside the ones it changed, as {@see partOfWhole()} says.
+     */
+    public const string TITLE_FOLDER = 'title folder';
+
+    /**
      * What one row of a run that reports by file stands for when it is no file, such as "folder"
      * for a task that removes folders, so the task monitor counts "3 of 3 folders" and offers Run
      * for Real on 2 Folders. A task whose rows are files declares none. It is apart from `noun`,
@@ -147,12 +153,16 @@ final readonly class TaskResultWording
     /**
      * A part of a whole beside a verb, as "3 of 10 files modified" or "1 of 12 titles changed",
      * collapsing to "10 files modified" when the part is the whole, which is the most common
-     * case. A task that counts in its own noun, as "2 title folders renamed", leaves the whole
-     * out, because the whole counts the files it read. A user task's results and a system task's
-     * count are both worded here, so the two cannot drift apart.
+     * case. A run that counts title folders always gives both numbers, as "2 of 2 title folders
+     * renamed", so a person sees how many it looked at. A task whose own noun is not what the whole
+     * counts, as "2 .plexmatch files written", leaves the whole out. A user task's results and a
+     * system task's count are both worded here, so the two cannot drift apart.
      */
     public function partOfWhole(int $part, int $whole, string $verb): string
     {
+        if ($this->unit === ReportUnit::Title && $this->noun === self::TITLE_FOLDER) {
+            return CountFormatter::format($part) . ' of ' . $this->items(max($part, $whole)) . ' ' . $verb;
+        }
         $counted = $this->counted(CountFormatter::format($part), $part);
         if ($counted !== '') {
             return $counted . ' ' . $verb;

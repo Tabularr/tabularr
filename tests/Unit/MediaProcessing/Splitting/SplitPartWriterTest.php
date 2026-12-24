@@ -214,9 +214,47 @@ final class SplitPartWriterTest extends TestCase
         self::assertTrue($writer->writePart($source, '/tmp/part.mov', $this->dir . '/two.mov', 50.059, 100.0, pictureAt: 50.0)->isSuccess());
 
         self::assertNotContains('-metadata:s:v:0', $this->commands[0]);
-        self::assertSame(['-metadata:s:v:0', 'timecode=01:00:50:00', $this->dir . '/two.mov'], array_slice($this->commands[1], -3));
+        self::assertSame(['-metadata:s:v:0', 'timecode=01:00:50:00', '-r:v:0', '12288/512', $this->dir . '/two.mov'], array_slice($this->commands[1], -5));
+        self::assertTrue($source->keepsItsTimecodeInTheFirstPart());
         self::assertNull($this->read($this->writer([$video, $track]), '/media/a.mkv')->timecode);
         self::assertNull($this->read($this->writer([$video]), '/media/a.mov')->timecode);
+    }
+
+    /**
+     * FFmpeg copies no timecode track into an MP4, so each part of one gets its own in its second copy, the first too.
+     */
+    public function testEachPartOfAnMp4WithATimecodeGetsItsOwn(): void
+    {
+        foreach (['mp4', 'm4v'] as $extension) {
+            $before = count($this->commands);
+            $writer = $this->writer([
+                [...self::stream(0, 'video', 'h264', ['timecode' => '01:00:00:00'], ['default']), 'avg_frame_rate' => '24/1', 'start_time' => '0.000000'],
+                [...self::stream(1, 'data', '', ['timecode' => '01:00:00:00']), 'codec_tag_string' => 'tmcd', 'avg_frame_rate' => '24/1', 'start_time' => '0.000000'],
+            ]);
+            $source = $this->read($writer, '/media/a.' . $extension);
+
+            self::assertFalse($source->keepsItsTimecodeInTheFirstPart());
+            self::assertTrue($writer->writePart($source, '/tmp/part.' . $extension, $this->dir . '/one.' . $extension, 0.0, 50.0, pictureAt: 0.0)->isSuccess());
+            self::assertContains('timecode=01:00:00:00', $this->commands[$before] ?? []);
+        }
+    }
+
+    /** An exact part of an MP4 is written with a tag that keeps the settings of its two pieces, and its second copy gives it the tag of the file, or the one Apple asks for. */
+    public function testAnExactPartOfAnMp4GetsTheTagOfItsFileBack(): void
+    {
+        foreach (['hvc1' => 'hvc1', 'hev1' => 'hev1', 'dvh1' => 'hvc1'] as $tag => $expected) {
+            $before = count($this->commands);
+            $writer = $this->writer([[...self::stream(0, 'video', 'hevc'), 'codec_tag_string' => $tag]]);
+            $source = $this->read($writer, '/media/a.mp4');
+            self::assertTrue($writer->writePart($source, '/tmp/part.mp4', $this->dir . '/one.mp4', 0.0, 50.0, exactly: true)->isSuccess());
+            self::assertTrue($writer->writePart($source, '/tmp/part.mp4', $this->dir . '/two.mp4', 0.0, 50.0)->isSuccess());
+
+            [$exact, $plain] = [$this->commands[$before] ?? [], $this->commands[$before + 1] ?? []];
+            self::assertSame($expected, $exact[(int) array_search('-tag:v:0', $exact, true) + 1] ?? null);
+            self::assertNotContains('-tag:v:0', $plain);
+        }
+        self::assertNull($this->read($this->writer([self::stream(0, 'video', 'h264')]), '/media/a.mp4')->exactTag);
+        self::assertNull($this->read($this->writer([self::stream(0, 'video', 'hevc')]), '/media/a.mkv')->exactTag);
     }
 
     /** FFmpeg keeps an MP4's cover with the first packets of the file, so each part takes it from the file. */

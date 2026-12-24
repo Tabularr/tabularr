@@ -28,7 +28,7 @@ enum RetiredFiles implements Consequence
     {
         return match ($this) {
             self::TableRows => ['media_file_first_mtimes', 'media_item_live_files', 'media_item_live_files.live_files', 'media_files.deleted_at', 'media_files.deleted_reason'],
-            self::MediaInfo => ['mediainfo_audio_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', 'mediainfo_text_tracks', 'mediainfo_video_tracks'],
+            self::MediaInfo => ['mediainfo_audio_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', 'mediainfo_text_tracks', 'mediainfo_track_figures', 'mediainfo_video_tracks'],
             self::ReleaseDetails => ['media_file_releases'],
             self::AppData => ['media_file_server_added_dates', 'mediamanager_file_custom_formats', 'mediamanager_files', 'mediaserver_files'],
         };

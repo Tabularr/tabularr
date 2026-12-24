@@ -19,6 +19,7 @@ use App\Library\Files\MediaFileRepository;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Splitting\ExactCutEncoder;
 use App\MediaProcessing\Splitting\ExactCutter;
+use App\MediaProcessing\Splitting\LeadingPictures;
 use App\MediaProcessing\Splitting\TimelineKeyframes;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Contracts\StagedAdjustment;
@@ -74,6 +75,7 @@ class TimelineAdjustment
         private readonly UnreachableRootGuard      $rootGuard,
         private readonly ResultHandler             $resultHandler,
         private readonly ExactCutter               $exactCutter,
+        private readonly LeadingPictures           $leadingPictures,
     ) {}
 
     /**
@@ -212,19 +214,26 @@ class TimelineAdjustment
      * {@see TimelineKeyframes::places()} says, all from one read of the packets.
      *
      * With `$wide` the packets are read from twice as far, for a place an earlier read could not tell, and
-     * `$indexed` is what that read told of how the file is read.
+     * `$indexed` is what that read told of how the file is read. `$opens` says that the dialog opens with this read,
+     * which then also reads the start of an MP4, M4V, or MOV once, because it can keep the whole file from being cut exactly.
      *
-     * @return Result<array{times: list<float>, frame: float, video_start: float, exact_refusal: ?string, reencoded_from: list<array{float, float}>, exact_places: list<array{float, float, ?string, ?float}>, indexed: ?bool}>
+     * `lost_before` holds each keyframe there that is shown after pictures stored behind it, with how many of those a
+     * cut on it leaves out, as {@see LeadingPictures} says. Whether they need the pictures before the keyframe is asked of the
+     * one nearest `$at` alone, because an encoder writes the groups of a file alike.
+     *
+     * @return Result<array{times: list<float>, frame: float, video_start: float, exact_refusal: ?string, lost_before: list<array{float, int}>, reencoded_from: list<array{float, float}>, exact_places: list<array{float, float, ?string, ?float}>, indexed: ?bool}>
      */
-    public function keyframes(int $stagedId, int $mediaFileId, float $at, bool $wide = false, ?bool $indexed = null): Result
+    public function keyframes(int $stagedId, int $mediaFileId, float $at, bool $wide = false, ?bool $indexed = null, bool $opens = false): Result
     {
+        $removes = false;
         if ($stagedId > 0) {
             $staged = $this->stagedRow($stagedId);
             if ($staged->isFailure()) {
                 return $staged;
             }
             $row = $staged->getValue()['row'];
-            $output = $staged->getValue()['adjustment']->flag('removes') ? self::replacementIndex($row) : null;
+            $removes = $staged->getValue()['adjustment']->flag('removes');
+            $output = $removes ? self::replacementIndex($row) : null;
             $inTrash = $output === null ? $this->originalInTrash($row) : null;
             $path = match (true) {
                 $output !== null => $row->files[$output]->tempPath,
@@ -253,19 +262,48 @@ class TimelineAdjustment
         ['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame, 'packets' => $packets, 'untimed' => $untimed] = $read->getValue();
         // Why the file keeps the cuts a stream copy makes with Exact Cuts on, which the dialog says
         // under the strips, or null when it is cut exactly.
-        $refusal = $this->exactCutter->refusal($path) ?? ($untimed > 0 ? ExactCutEncoder::untimed() : null);
+        $refusal = $this->exactCutter->refusal($path) ?? ($untimed > 0 ? ExactCutEncoder::untimed() : null) ?? ($opens ? $this->exactCutter->openingRefusal($path) : null);
 
         return Result::successWithArray([
             'times' => TimelineKeyframes::times($packets, $from ?? 0.0, $to),
             'frame' => $frame,
             'video_start' => round($start - $fileStart, 6),
             'exact_refusal' => $refusal,
+            'lost_before' => $this->lostBefore($path, $packets, $at, $start - $fileStart, $removes),
             'reencoded_from' => $refusal === null ? TimelineKeyframes::reencodedFrom($packets, $from ?? 0.0, $to) : [],
             'exact_places' => $refusal === null
                 ? TimelineKeyframes::places($packets, $from, $to, max(0.0, $at - self::KEYFRAME_REACH_SECONDS), $at + self::KEYFRAME_REACH_SECONDS, $wide ? null : $at, $indexed)
                 : [],
             'indexed' => $indexed ?? TimelineKeyframes::startsOnAKeyframe($packets, $from),
         ], 'keyframes', LogLevel::Debug);
+    }
+
+    /**
+     * How many pictures a cut on each keyframe among `$packets` leaves out, as {@see keyframes()} gives it. A trim
+     * leaves out every one the keyframe shows before itself, because what follows the mark is cut out.
+     *
+     * @param list<array{float, bool}> $packets
+     * @return list<array{float, int}>
+     */
+    private function lostBefore(string $path, array $packets, float $at, float $videoStart, bool $removes): array
+    {
+        $leading = [];
+        $nearest = null;
+        foreach ($packets as [$time, $isKeyframe]) {
+            $before = $isKeyframe ? LeadingPictures::of($packets, $time) : [];
+            if ($before !== []) {
+                $leading[] = [$time, $before];
+                $nearest = $nearest === null || abs($time - $at) < abs($nearest[0] - $at) ? [$time, $before] : $nearest;
+            }
+        }
+        if ($nearest !== null && !$removes) {
+            $need = $this->leadingPictures->needEarlier($path, $nearest[0], $nearest[1], $videoStart)->log($this->resultHandler, __METHOD__);
+            if ($need->isFailure() || !in_array(true, $need->getValue(), true)) {
+                return [];
+            }
+        }
+
+        return array_map(static fn(array $keyframe): array => [$keyframe[0], count($keyframe[1])], $leading);
     }
 
     /**

@@ -202,7 +202,7 @@ final class ExactCutterTest extends TestCase
         // What mkvmerge measured over the whole file is not true of a part.
         self::assertSame([], array_values(array_intersect(['BPS=1', 'DURATION=1'], $argv)));
         // The part ends at the next cut on the output's own times, never on the input's.
-        self::assertSame(['-copypriorss', '0', '-copypriorss:v:0', '1', '-tag:v', 'hvc1', '-copypriorss:s', '1', '-bsf:s', "noise=drop='lt(pts\\,0)*lte(pts+duration\\,0)',setts=pts='max(0\\,PTS)':dts='max(0\\,PTS)':duration='max(0\\,min(PTS+DURATION\\,59.760000/TB)-max(0\\,PTS))'", '-t', '59.760000', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -15));
+        self::assertSame(['-copypriorss', '0', '-copypriorss:v:0', '1', '-tag:v', 'hev1', '-copypriorss:s', '1', '-bsf:s', "noise=drop='lt(pts\\,0)*lte(pts+duration\\,0)',setts=pts='max(0\\,PTS)':dts='max(0\\,PTS)':duration='max(0\\,min(PTS+DURATION\\,59.760000/TB)-max(0\\,PTS))'", '-t', '59.760000', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -15));
         self::assertSame(1, count(array_keys($argv, '-t', true)));
     }
 
@@ -937,7 +937,7 @@ final class ExactCutterTest extends TestCase
         return implode("\n", $lines) . "\nframe=   55 fps=0.0 q=-1.0 Lsize=     100KiB time=00:00:02.20";
     }
 
-    private function cutter(?FfprobeClient $ffprobe = null): ExactCutter
+    private function cutter(?FfprobeClient $ffprobe = null, ?\App\MediaProcessing\Splitting\Hdr10PlusFrames $hdr10Plus = null): ExactCutter
     {
         $last = '';
         $told = '';
@@ -971,7 +971,82 @@ final class ExactCutterTest extends TestCase
             return $told;
         });
 
-        return new ExactCutter($ffprobe ?? $this->readsTheStartOfAPart(), $runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), FileTransferFactory::sameDevice(), $this->merge(), $this->lines());
+        return new ExactCutter($ffprobe ?? $this->readsTheStartOfAPart(), $runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), FileTransferFactory::sameDevice(), $this->merge(), $this->lines(), $hdr10Plus ?? self::createStub(\App\MediaProcessing\Splitting\Hdr10PlusFrames::class));
+    }
+
+    /**
+     * The dialog asks before a run whether the start of an MP4 keeps the file on keyframes. It gives up on a read that
+     * takes long or fails, and asks nothing of another container.
+     */
+    public function testTheDialogIsToldThatNoKeyframeIsInReachOfTheFirstPicture(): void
+    {
+        $seconds = [];
+        $ffprobe = self::createStub(FfprobeClient::class);
+        $ffprobe->method('hidesFirstFrames')->willReturnCallback(static function (string $path, ?int $within) use (&$seconds): Result {
+            $seconds[] = $within;
+
+            return str_contains($path, 'slow') ? Result::commandFailure('Command timed out after 3s') : Result::successWithBool(!str_contains($path, 'plain'));
+        });
+        $ffprobe->method('videoPackets')->willReturnCallback(static fn(string $path, ?float $from, float $to, ?int $within): Result => Result::successWithArray(['start' => 0.0, 'fileStart' => 0.0, 'frame' => 0.04, 'untimed' => 0, 'places' => [],
+            'packets' => [[-1.28, true], [0.0, false], [0.04, false], ...str_contains($path, 'near') ? [[3.52, true]] : []]]));
+        $cutter = $this->cutter($ffprobe);
+
+        self::assertSame('because no keyframe lies within the first 15 seconds of the file', $cutter->openingRefusal('/media/far.mp4'));
+        self::assertNull($cutter->openingRefusal('/media/near.MOV'));
+        self::assertNull($cutter->openingRefusal('/media/plain.m4v'));
+        self::assertNull($cutter->openingRefusal('/media/slow.mp4'));
+        self::assertSame([3, 3, 3, 3], $seconds);
+        self::assertNull($cutter->openingRefusal('/media/far.mkv'));
+        self::assertCount(4, $seconds);
+    }
+
+    /** An HDR10+ file is cut exactly only where the x265 of the FFmpeg that runs writes the metadata, and each re-encoded frame is compared with its original. */
+    public function testAnHdr10PlusFileIsCutExactlyWhereTheMetadataOfEachFrameIsKept(): void
+    {
+        $facts = static fn(int $frame): array => ['average_maxrgb' => [$frame . '/100000']];
+        $originals = array_map($facts, range(1, 87));
+        $carrier = function (?bool $writes, array $written) use ($originals): \App\MediaProcessing\Splitting\Hdr10PlusFrames {
+            $hdr = $this->createMock(\App\MediaProcessing\Splitting\Hdr10PlusFrames::class);
+            $hdr->method('isWritten')->willReturn($writes);
+            $hdr->method('read')->willReturnCallback(static fn(string $path, ?float $seek, float $from, float $to): Result => Result::successWithArray(array_slice($originals, 0, (int) round(($to - $from) / 0.04))));
+            $hdr->method('write')->willReturn(Result::successWithString('/tmp/frames.json'));
+            $hdr->method('readAll')->willReturn(Result::successWithArray($written));
+            $hdr->expects(self::exactly($written === [] ? 0 : 1))->method('delete')->with('/tmp/frames.json');
+
+            return $hdr;
+        };
+        $plan = new ExactCutPlan(
+            ['index' => 0, 'codec_name' => 'hevc', 'profile' => 'Main 10'],
+            [\App\MediaProcessing\Splitting\ExactCutEncoder::HDR10_PLUS => ['num_windows' => 1]],
+            0.0,
+            0.0,
+            [new ExactCutPoint(25.32, 28.8, 87, 25.32, 0, 24.0)],
+        );
+        $dir = $this->createTemporaryDirectory('exact-hdr10plus');
+        $write = fn(array $written): Result => $this->cutter(null, $carrier(true, $written))->writeVideo('/media/a.mkv', $plan, 0, null, $dir . '/part.mkv.tabularr-part', static function (): void {});
+
+        $kept = $write($originals);
+        self::assertTrue($kept->isSuccess(), $kept->getMessage());
+        self::assertStringContainsString("dhdr10-info='/tmp/frames.json'", implode(' ', array_merge(...$this->ran)));
+        $lost = $write([[], ...array_slice($originals, 1)]);
+        self::assertTrue($lost->isFailure());
+        self::assertStringContainsString('1 of 87 frames carry other HDR10+ metadata than the original', $lost->getMessage());
+
+        $refusal = fn(?bool $writes): ?string => $this->cutter($this->hdr10PlusFile(), $carrier($writes, []))->refusal('/media/a.mkv');
+        self::assertSame('because the FFmpeg Tabularr runs cannot keep the HDR10+ metadata of this file in the seconds it re-encodes', $refusal(false));
+        self::assertNull($refusal(true));
+        self::assertNull($refusal(null), 'A question a Stop ended says nothing of the FFmpeg.');
+    }
+
+    private function hdr10PlusFile(): FfprobeClient
+    {
+        $ffprobe = self::createStub(FfprobeClient::class);
+        $ffprobe->method('videoFacts')->willReturn(Result::successWithArray([
+            'stream' => ['index' => 0, 'codec_name' => 'hevc', 'profile' => 'Main 10'], 'format' => 'matroska,webm', 'formatStart' => 0.0, 'formatEnd' => 60.0, 'streamCount' => 1,
+            'sideData' => [\App\MediaProcessing\Splitting\ExactCutEncoder::HDR10_PLUS => ['num_windows' => 1, 'fraction_bright_pixels' => '0/1000']],
+        ]));
+
+        return $ffprobe;
     }
 
     /**

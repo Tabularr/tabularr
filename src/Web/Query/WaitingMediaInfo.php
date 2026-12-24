@@ -265,7 +265,8 @@ final class WaitingMediaInfo
 
     /**
      * The latest version that changed a column a calculated field reads, from the SQL the catalog
-     * holds for it, or 0 when it reads none.
+     * holds for it and, for a stored figure, from what the figure is worked out from, or 0 when it
+     * reads none.
      */
     private static function calculatedVersion(string $group, string $field): int
     {
@@ -273,6 +274,7 @@ final class WaitingMediaInfo
         $sql = implode(' ', [
             CalculatedFieldCatalog::expression($group, $field) ?? '',
             CalculatedFieldCatalog::valueRows($group, $field) ?? '',
+            CalculatedFieldCatalog::storedFrom($group, $field) ?? '',
             $rows === null ? '' : $rows['from'] . ' ' . $rows['where'],
             ...array_map(static fn(string $derived): string => implode(' ', CalculatedFieldCatalog::materializationStatements($derived) ?? []), CalculatedFieldCatalog::derivedTablesFor($group, $field)),
         ]);

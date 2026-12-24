@@ -59,11 +59,33 @@ All notable changes to this project are documented here. The format follows
 - **UI — Edit Tracks and Edit Subtitles say which edits do not wait.** With Finished Output at Always
   Wait, the note beside Apply says that new titles, languages, and flags of an MKV are written into
   the file right away, and that File History can restore the old ones.
+- **Tasks — An HDR10+ video is cut exactly where FFmpeg can keep its metadata.** Split Multi-Episode
+  Files and Trim at the Joins cut every HDR10+ file on keyframes. With the FFmpeg that Media Tools
+  installs on Windows, and any other whose x265 encoder has HDR10+, Exact Cuts now cuts such a file at
+  its cuts, and each frame it re-encodes keeps the HDR10+ metadata it had. With another FFmpeg the file
+  is cut on keyframes as before, and the row says why.
+- **Tasks — A split or a trim with Exact Cuts off says which frames it leaves out.** Many videos store
+  the few frames before a keyframe so that they cannot be shown without it, so a cut there loses them.
+  The row, Adjust Cuts, and Trim at the Joins now say about how many, and that Exact Cuts keeps them.
 - **Tasks — Removes Files says what goes and what takes its place.** The tooltip of the red label in
   Run Task said the same for every task, that nothing takes the place of a file. Each task now has a
   sentence of its own, such as "Puts a new file for each episode in place of the original video,
   which goes to the trash." for Split Multi-Episode Files. A script task can word its own with
   `removesFilesTitle`.
+- **Tasks — A run that renames title folders says how many it looked at.** Rename Title Folders to
+  Match Media Manager and Rename Title Folders from Template end with both numbers, as in "2 of 12
+  title folders would be renamed", in a dry run and in a real one.
+- **Performance — Six sorts of the Media Table open five to nine times as fast on a large library.**
+  Container Overhead, Languages (Audio + Text), Commentary Tracks, Forced Audio Tracks, Forced
+  Subtitle Tracks, and SDH Subtitle Tracks are stored when a file's MediaInfo is read. On a library
+  of more than 500,000 files, the first page of such a sort took 1.2 to 2.2 seconds and takes 0.2 to
+  0.4 seconds now.
+- **Performance — The Release Year chart and a sort by Year are faster where only TMDB or TheTVDB
+  knows the years.** On a library of more than 500,000 files whose titles neither Sonarr, Radarr, nor
+  a media server dates, the chart is counted in 0.3 seconds rather than 1.1, and a sort by Year takes
+  half the time.
+- **Performance — A library scan no longer has Unplaced Albums counted again.** The count is made
+  again only when a scan writes or settles a read that a media manager owes.
 - **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
   audio, and AVI parts with WMA audio, failed with "mkvmerge could not join the parts" after the task
   had started its work. They are left alone now, in a dry run too, and the row says what to do first.
@@ -86,6 +108,29 @@ All notable changes to this project are documented here. The format follows
   background service could not start, the whole service did not start, and no schedule or folder
   watcher ran. Now the other parts go on, the Events page says which one failed and why, and
   Tabularr tries it again every minute.
+- **Tasks — Exact Cuts no longer breaks the later parts of an H.265 MP4 on Windows.** With FFmpeg 9.1, which
+  Media Tools installs on Windows, each part after the first of an H.265 MP4, M4V, or MOV showed a
+  broken picture after its first seconds. A part that was split before this version is not mended: reject it
+  in Staged Files, or restore the original from the trash, and split the file again. Parts of an MKV, a
+  TS, and an M2TS, and H.264 parts, were right.
+- **Tasks — A part or a stretch cut on a keyframe no longer starts with a broken picture.** With Exact
+  Cuts off, a later part of many H.265, H.264, and MPEG-2 videos, and a stretch kept by Trim at the
+  Joins, started with a few frames that need pictures from before the cut, which a player could show
+  broken for about 0.16 seconds. Those frames are left out now.
+- **Tasks — The subtitle file beside an exact part of an MP4 stands on its picture.** Its lines came
+  0.08 seconds before the same lines inside the part. They now come at the same time.
+- **Tasks — Adjust Cuts says beforehand that an MP4 is cut on keyframes for its start.** An MP4 that hides
+  its first frames and has no keyframe in the next 15 seconds is cut on keyframes with Exact Cuts on, but
+  the dialog said that it is cut exactly.
+- **Processing — An MP4 with a timecode can be split, remuxed, and edited.** Every task that writes an
+  MP4 or an M4V again failed on one with a timecode, which many cameras write, with "Could not find tag for
+  codec none", or skipped it. The new file now has the timecode, and each part of a split has its own.
+- **Processing — A copy of a MOV keeps how its timecode counts.** At 29.97 and 59.94 frames a second a
+  timecode can leave numbers out to keep up with the clock. A copy lost that mark, so 01:09:40;10 read
+  as 01:09:36:04, and an editing program placed the picture up to 3.6 seconds an hour off.
+- **Processing — The bytes a failed edit leaves on a full btrfs disk are removed later.** btrfs refuses to
+  cut off the last few hundred bytes an edit had added to an MKV while the disk is full. They did no harm
+  and stayed for good. Tabularr now removes them once the disk has room.
 - **Processing — A capital I that OCR read as a small L is repaired at the start of any common English
   word.** OCR reads "I want" as `lwant`, "It's" as `lt's`, and "Inspector" as `lnspector`. Repair Text
   Errors of the Fix tasks and the tasks that read image-based subtitles now write such words right, by
@@ -168,6 +213,13 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A restart holds the tasks Tabularr had queued by itself for five minutes too.** A task
   that still waited when Tabularr restarted could start in the first minutes after the restart. It
   now waits as the others do, and a task you started keeps its start.
+- **Processing — A subtitle track you checked is checked again when its video comes back.** In New
+  Subtitles, a track without an ID of its own, as in an MP4, waited after you restored a version that
+  a task had retimed or cut, although you had checked it in that very version. A check that an earlier
+  version of Tabularr made without a record of the track's place still leaves the track waiting.
+- **Processing — The update deletes the subtitles that Tabularr's own tasks had listed in New
+  Subtitles.** 0.2.0-beta listed them, and the page has left them out since 0.3.0-beta, which made the
+  count in the top bar slow where there were thousands. A subtitle that you checked or ignored stays.
 - **Tasks — A clock set back does not hold a task that waits for the first five minutes.** On a small
   computer that finds the time only after it started, such a task waited for as long as the clock
   went back.

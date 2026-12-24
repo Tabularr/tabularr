@@ -38,9 +38,9 @@ enum NewDatabase implements Consequence
     {
         return match ($this) {
             self::Index => [
-                'media_titles', 'media_title_details', 'media_title_id_conflicts', 'media_title_names', 'media_title_people', 'media_volumes', 'media_entries',
+                'media_titles', 'media_title_details', 'media_title_id_conflicts', 'media_title_names', 'media_title_people', 'media_title_provider_years', 'media_volumes', 'media_entries',
                 'media_entry_items', 'media_entry_item_spans', 'media_entry_people', 'media_items', 'media_title_extras', 'media_files', 'media_file_first_mtimes', 'media_item_live_files', 'media_file_releases', 'media_file_server_added_dates',
-                'mediainfo_audio_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', 'mediainfo_text_tracks', 'mediainfo_video_tracks',
+                'mediainfo_audio_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', 'mediainfo_text_tracks', 'mediainfo_track_figures', 'mediainfo_video_tracks',
                 'mediamanager_auto_tag_rules', 'mediamanager_empty_tag_catalogs', 'mediamanager_entries', 'mediamanager_file_custom_formats', 'mediamanager_files',
                 'mediamanager_released_titles', 'mediamanager_tags', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
                 'mediaserver_collections', 'mediaserver_entries', 'mediaserver_entry_nfo_echoes', 'mediaserver_files', 'mediaserver_labels', 'mediaserver_libraries',

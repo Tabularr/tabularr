@@ -673,12 +673,13 @@
     text-align: right;
 }
 
-/* One clause per line, with the ellipsis moved down to the clause.
+/* One clause per line.
    A result sentence is a list of independent facts joined by semicolons, such as one
    file processed and then no changes needed. This column is narrow enough that
    clipping the whole string as one line threw away the conclusion, which is the half
-   a reader is looking for. Each clause fits on its own line, and the joined sentence
-   stays on their wrapper's `title`.
+   a reader is looking for. Each clause has a line of its own and wraps where it is
+   longer than the column, as "2 of 12 title folders would be renamed" is, because a
+   clipped clause loses its verb. The joined sentence stays on their wrapper's `title`.
 
    The live progress path in task-activity-refresh.js writes a plain text node here
    on every event, which collapses the stack back to one line. That is correct,
@@ -686,9 +687,7 @@
 .td-summary-line {
     display: block;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 /* A run's files still waiting in Staged files, one click from the page filtered to it. */

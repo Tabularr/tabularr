@@ -13,7 +13,7 @@ use App\Core\Models\Result;
  * Every track keeps its position, kind and properties. A copied track keeps its codec, and
  * on Matroska every track keeps its UID and a subtitle keeps its compression. Attachments,
  * chapters and the segment UID are unchanged. An MP4 chapter track is left out of the
- * comparison, because ffmpeg writes it again from the chapter list.
+ * comparison, because ffmpeg writes it again from the chapter list, and so is a timecode, which must only be there.
  *
  * A Matroska file mkvmerge cannot read whole is written with ffmpeg, which keeps no mkvmerge
  * property by itself, so its proof also compares each attachment by its file name and MIME type,
@@ -31,8 +31,8 @@ final class RewriteVerifier
      */
     public function verify(ContainerLayout $source, array $plan, ContainerLayout $output): Result
     {
-        $planned = array_values(array_filter($plan, static fn(PlannedTrack $track): bool => $track->source->kind !== TrackKind::Chapters));
-        $written = array_values(array_filter($output->tracks, static fn(ContainerTrack $track): bool => $track->kind !== TrackKind::Chapters));
+        $planned = array_values(array_filter($plan, static fn(PlannedTrack $track): bool => !$track->source->kind->isMadeAgain()));
+        $written = array_values(array_filter($output->tracks, static fn(ContainerTrack $track): bool => !$track->kind->isMadeAgain()));
 
         $problems = [];
         if (count($planned) !== count($written)) {
@@ -41,6 +41,11 @@ final class RewriteVerifier
             foreach ($planned as $position => $track) {
                 $problems = [...$problems, ...$this->trackProblems($position, $track, $written[$position], $output->format)];
             }
+        }
+
+        $hasTimecode = static fn(ContainerLayout $layout): bool => array_any($layout->tracks, static fn(ContainerTrack $track): bool => $track->kind === TrackKind::Timecode);
+        if ($hasTimecode($source) && !$hasTimecode($output)) {
+            $problems[] = 'it has no timecode where the source has one';
         }
 
         // A layout ffprobe read names each attachment and chapter, which {@see ffprobeProblems()} compares one by one.

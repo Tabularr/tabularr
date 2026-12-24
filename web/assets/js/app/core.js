@@ -264,6 +264,17 @@ export function plainText(text) {
 }
 
 /**
+ * An option's name in its mark, for a sentence a script builds that {@link markedHtml} draws, as
+ * `App\Core\Utils\NameMark::of()` marks one in PHP.
+ *
+ * @param {string} name
+ * @returns {string}
+ */
+export function markedName(name) {
+    return NAME_MARK_OPEN + name + NAME_MARK_CLOSE;
+}
+
+/**
  * A text the server sent, such as a task's reason for a file, escaped, with each name it carries in
  * its mark drawn as `optionNameHtml()` draws one, as `App\Web\Presenters\OptionName::marked()`
  * draws it in PHP. The words between the marks are drawn by `between`, which escapes them unless a

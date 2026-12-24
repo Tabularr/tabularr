@@ -93,6 +93,9 @@ class ExactCutter
      */
     private const float READ_PAST_END = 3.0;
 
+    /** How long each read of the start of a file may take while a person waits for the dialog, in seconds. */
+    private const int OPENING_READ_SECONDS = 3;
+
     /** The bitstream filter that takes every packet out of a track and leaves the track. */
     private const string NO_BLOCKS = 'noise=drop=1';
 
@@ -114,6 +117,7 @@ class ExactCutter
         private readonly FileTransfer $fileTransfer,
         private readonly MatroskaVideoMerge $merge,
         private readonly SubtitleLinesAtCuts $linesAtCuts,
+        private readonly Hdr10PlusFrames $hdr10Plus,
     ) {}
 
     /**
@@ -131,7 +135,7 @@ class ExactCutter
             return $facts;
         }
         ['stream' => $stream, 'sideData' => $sideData, 'formatStart' => $formatStart, 'formatEnd' => $formatEnd, 'streamCount' => $streamCount, 'format' => $format] = $facts->getValue();
-        $refusal = ExactCutEncoder::refusal($stream, $sideData, $format) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
+        $refusal = ExactCutEncoder::refusal($stream, $sideData, $format) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), $sideData);
         if ($refusal !== null) {
             return Result::successWithObject(ExactCutPlan::refused($refusal), '', LogLevel::Debug);
         }
@@ -183,19 +187,20 @@ class ExactCutter
      * and that picture is no keyframe, so the frames from it to the next keyframe are re-encoded. A
      * file that hides nothing, or whose first picture is a keyframe, needs none. A file with no
      * keyframe within reach of its first picture keeps the cuts a stream copy makes, as `refusal` says.
+     * `$withinSeconds` is how long each read may take, or null for a run, which waits.
      *
      * @return Result<array{opening: ?ExactCutPoint, refusal: ?string}>
      */
-    private function opening(string $path): Result
+    private function opening(string $path, ?int $withinSeconds = null): Result
     {
-        $hides = $this->ffprobe->hidesFirstFrames($path)->log($this->resultHandler, __METHOD__);
+        $hides = $this->ffprobe->hidesFirstFrames($path, $withinSeconds)->log($this->resultHandler, __METHOD__);
         if ($hides->isFailure()) {
             return $hides;
         }
         if (!$hides->getValue()) {
             return Result::successWithArray(['opening' => null, 'refusal' => null], '', LogLevel::Debug);
         }
-        $read = $this->ffprobe->videoPackets($path, null, self::REACH_SECONDS)->log($this->resultHandler, __METHOD__);
+        $read = $this->ffprobe->videoPackets($path, null, self::REACH_SECONDS, $withinSeconds)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return $read;
         }
@@ -219,10 +224,26 @@ class ExactCutter
         }
         ['stream' => $stream, 'sideData' => $sideData, 'format' => $format] = $facts->getValue();
 
-        $refusal = ExactCutEncoder::refusal($stream, $sideData, $format) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), ExactCutEncoder::dolbyVisionProfile($sideData) !== null);
+        $refusal = ExactCutEncoder::refusal($stream, $sideData, $format) ?? $this->unsupported(Cast::toString($stream['codec_name'] ?? ''), $sideData);
         $tracks = $refusal === null ? $this->tracksRefusal($path, $format) : null;
 
         return $tracks === null || $tracks->isFailure() ? $refusal : $tracks->getValue()['refusal'];
+    }
+
+    /**
+     * Why the start of an MP4, M4V, or MOV keeps the whole file from being cut exactly, as {@see plan()} finds it
+     * before a run, or null when it does not. A person waits for this answer, so a read that fails or takes longer than
+     * {@see OPENING_READ_SECONDS} gives null too, and the run then says it.
+     */
+    public function openingRefusal(string $path): ?string
+    {
+        // No other container has an edit list, which hides the first frames.
+        if (!in_array(strtolower(FileExtension::of($path)), VideoContainers::MP4_FAMILY, true)) {
+            return null;
+        }
+        $opened = $this->opening($path, self::OPENING_READ_SECONDS);
+
+        return $opened->isFailure() ? null : $opened->getValue()['refusal'];
     }
 
     /**
@@ -757,8 +778,11 @@ class ExactCutter
         }
         $command = $command->withAll(self::tagsOf($streams, $videoIndex, 'v:0'))->with('-map_chapters', '-1', '-c', 'copy')->withAll(self::FROM_THE_CUT_ON)
             ->withWhen($from === null && self::has('audio', $streams), '-copypriorss:a', '1', '-bsf:a', "noise=drop='lt(pts\,0)*lte(pts+duration\,0)'");
-        if (Cast::toString($plan->stream['codec_tag_string'] ?? '') === 'hvc1') {
-            $command = $command->with('-tag:v', 'hvc1');
+        // The re-encoded pictures and the copied ones each carry the settings they are decoded with. FFmpeg 9.1
+        // takes those out of an H.265 video tagged `hvc1` as it writes the pieces into an MP4, and every copied picture then broke, as
+        // a lab guest measured. This tag keeps them, and the copy the caller makes gives the part its own.
+        if (Cast::toString($plan->stream['codec_name'] ?? '') === 'hevc') {
+            $command = $command->with('-tag:v', 'hev1');
         }
         // FFmpeg writes the Dolby Vision record into an MP4 only when told to, as a lab guest measured.
         if (ExactCutEncoder::dolbyVisionProfile($plan->sideData) !== null) {
@@ -992,13 +1016,16 @@ class ExactCutter
     /**
      * Why the FFmpeg Tabularr runs cannot cut exactly, as the end of a sentence, or null when it
      * can: it needs the `noise` and `setts` bitstream filters, the `concatf` protocol, and the
-     * encoder of the file's codec, and for Dolby Vision, with `$dolbyVision`, a libx265 that writes
-     * it and the `dovi_rpu` filter, as FFmpeg 7.1 has. The answer is kept for the FFmpeg it came from.
+     * encoder of the file's codec, for Dolby Vision a libx265 that writes
+     * it and the `dovi_rpu` filter, as FFmpeg 7.1 has, and for HDR10+ a libx265 that was built with it. The answer is kept for the FFmpeg it came from.
      * A time limit or a Stop that ends the question gives no answer about FFmpeg, so none is kept, and
      * the file's next command says what stopped it.
+     *
+     * @param array<string, array<string, mixed>> $sideData The HDR side data of the video by type.
      */
-    private function unsupported(string $codec, bool $dolbyVision = false): ?string
+    private function unsupported(string $codec, array $sideData = []): ?string
     {
+        $dolbyVision = ExactCutEncoder::dolbyVisionProfile($sideData) !== null;
         $encoder = $codec === 'hevc' ? 'libx265' : 'libx264';
         $probe = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-hide_banner');
         $key = $probe->render() . ' ' . $encoder . ($dolbyVision ? ' dolby-vision' : '');
@@ -1022,7 +1049,9 @@ class ExactCutter
             };
         }
 
-        return $this->support[$key];
+        return $this->support[$key] ?? (isset($sideData[ExactCutEncoder::HDR10_PLUS]) && $this->hdr10Plus->isWritten() === false
+            ? 'because the FFmpeg Tabularr runs cannot keep the HDR10+ metadata of this file in the seconds it re-encodes'
+            : null);
     }
 
     /** What an FFmpeg listing command prints, "" when it does not run, or null when a time limit or a Stop ended it. */
@@ -1068,11 +1097,27 @@ class ExactCutter
      */
     private function encode(string $source, ExactCutPlan $plan, float $from, float $until, int $frames, float $keyframeBefore, float $shift, string $output, string $failure): Result
     {
-        $ran = $this->run($this->encodeCommand($source, $plan, $from, $frames, $keyframeBefore, $shift, $output), $failure);
+        $metadata = $this->hdr10PlusOf($source, $plan, $from, $until, $frames, $keyframeBefore);
+        if ($metadata->isFailure()) {
+            return Result::commandFailure($failure)->withCause($metadata);
+        }
+        ['frames' => $originals, 'file' => $file] = $metadata->getValue();
+        $ran = $this->run($this->encodeCommand($source, $plan, $from, $frames, $keyframeBefore, $shift, $output, $file), $failure);
+        if ($file !== null) {
+            $this->hdr10Plus->delete($file);
+        }
         if ($ran->isFailure()) {
             return $ran;
         }
-        $times = array_map(static fn(float $time): float => $time - $plan->start, self::shownTimes($this->runner->output()));
+        $shown = self::shownTimes($this->runner->output());
+        if ($file !== null) {
+            $written = $this->hdr10Plus->readAll($output);
+            $difference = $written->isFailure() ? 'their metadata could not be read' : Hdr10PlusFrames::difference($originals, $written->getValue());
+            if ($difference !== null) {
+                return Result::commandFailure($failure . ' with its HDR10+ metadata: ' . $difference);
+            }
+        }
+        $times = array_map(static fn(float $time): float => $time - $plan->start, $shown);
         if (count($times) === min(2, $frames) && abs($times[0] - $from) <= self::SAME_TIME && $times[count($times) - 1] < $until - self::SAME_TIME) {
             return $ran;
         }
@@ -1085,6 +1130,30 @@ class ExactCutter
             $from,
             $until,
         ));
+    }
+
+    /**
+     * The HDR10+ metadata of the frames {@see encode()} re-encodes and the file x265 reads it from, or none for a
+     * video without it.
+     *
+     * @return Result<array{frames: list<array<string, list<string>>>, file: string|null}>
+     */
+    private function hdr10PlusOf(string $source, ExactCutPlan $plan, float $from, float $until, int $frames, float $keyframeBefore): Result
+    {
+        if (!isset($plan->sideData[ExactCutEncoder::HDR10_PLUS])) {
+            return Result::successWithArray(['frames' => [], 'file' => null], '', LogLevel::Debug);
+        }
+        $seek = $keyframeBefore + $plan->start - self::SEEK_BEFORE_KEYFRAME;
+        $read = $this->hdr10Plus->read($source, $seek <= $plan->formatStart ? null : $seek, $from + $plan->start, $until + $plan->start);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        if (count($read->getValue()) !== $frames) {
+            return Result::logicFailure(sprintf('FFprobe read the HDR10+ metadata of %d frames in place of %d', count($read->getValue()), $frames));
+        }
+        $file = $this->hdr10Plus->write($read->getValue());
+
+        return $file->isFailure() ? $file : Result::successWithArray(['frames' => $read->getValue(), 'file' => $file->getValue()], '', LogLevel::Debug);
     }
 
     /**
@@ -1114,7 +1183,7 @@ class ExactCutter
      * verify/exact-cuts-in-ts-files-and-cuts-counted-from-the-video-2026-12-22). Every file is sought
      * this way, because its container's name does not tell where a seek lands.
      */
-    private function encodeCommand(string $source, ExactCutPlan $plan, float $from, int $frames, float $keyframeBefore, float $shift, string $output): CommandLine
+    private function encodeCommand(string $source, ExactCutPlan $plan, float $from, int $frames, float $keyframeBefore, float $shift, string $output, ?string $hdr10Plus = null): CommandLine
     {
         $raw = $from + $plan->start;
         $anchor = $from + self::OFFSET + $shift;
@@ -1132,7 +1201,7 @@ class ExactCutter
             // guest measured.
             ->with('-y', '-copyts')->withAll($seek)->with('-i', $source, '-map', '0:v:0')
             ->with('-vf', sprintf("select='gte(t\\,%.6F)',%s", $raw - self::BEFORE_FRAME, $told), '-fps_mode', 'passthrough', '-frames:v', (string) $frames)
-            ->withAll(ExactCutEncoder::arguments($plan->stream, $plan->sideData, $frames))
+            ->withAll(ExactCutEncoder::arguments($plan->stream, $plan->sideData, $frames, $hdr10Plus))
             // A fine time base keeps the first frame's time to the microsecond, where the frame rate's would round it.
             ->with('-enc_time_base:v', '1/90000', '-bsf:v', sprintf('setts=pts=PTS-STARTPTS+%1$.6F/TB:dts=DTS-STARTPTS+%1$.6F/TB', $anchor))
             ->withAll(self::transportStream($output));

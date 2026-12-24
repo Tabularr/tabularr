@@ -11,6 +11,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\DetailsKept;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\MediaInfoTrackFigures;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -733,6 +734,7 @@ final class NegativeOperatorTest extends TestCase
                 self::fill($table, 'Alpha', ['media_file_id' => $id, 'stream_kind_order' => 1, 'title' => 'Third', 'width' => 3840, 'height' => 2160]);
             }
         }
+        self::assertTrue(self::$db->exec(MediaInfoTrackFigures::writeSql('g.media_file_id = ' . $id)));
         self::fill('mediamanager_titles', $word, ['connection_id' => 2, 'service' => 'sonarr'] + $title);
         self::fill('mediamanager_volumes', $word, ['media_volume_id' => $id, 'connection_id' => 2, 'service' => 'sonarr']);
         self::fill('mediamanager_files', $word, ['id' => $id, 'media_file_id' => $id, 'connection_id' => 2, 'service' => 'sonarr']);
