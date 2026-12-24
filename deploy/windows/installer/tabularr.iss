@@ -1665,6 +1665,10 @@ begin
       Result := True;
 end;
 
+var
+  KeyboardGivenBack: Boolean;
+  RefusingHolder: HWND;
+
 // Whether a window is one a person could have typed in: an ordinary window of another program that is on the
 // screen. Windows keeps the windows of sleeping apps as visible ones and cloaks them.
 function IsAnothersWindow(Window: HWND): Boolean;
@@ -1692,24 +1696,42 @@ end;
 //
 // Windows gives it to Setup as Setup starts, before its window shows, so there is no earlier window to
 // remember. The program that had it stands on top of the others, so the first ordinary window below Setup's own
-// gets it.
+// gets it. Windows refuses that to a program that does not have the keyboard itself, as when the hidden window
+// that started Setup has it, unless the two share their input for the moment.
 procedure GiveTheKeyboardBack();
 var
+  Holder: HWND;
   Window: HWND;
   ProcessId: Cardinal;
+  HolderThread: Cardinal;
+  Attached: Boolean;
 begin
-  Window := GetForegroundWindow();
+  Holder := GetForegroundWindow();
   ProcessId := 0;
-  if Window <> 0 then
-    GetWindowThreadProcessId(Window, ProcessId);
-  if (Window <> 0) and (ProcessId <> GetCurrentProcessId()) and IsWindowVisible(Window) then
+  HolderThread := 0;
+  if Holder <> 0 then
+    HolderThread := GetWindowThreadProcessId(Holder, ProcessId);
+  if (Holder <> 0) and (ProcessId <> GetCurrentProcessId()) and IsWindowVisible(Holder) then
+    Exit;
+  // Windows flashes the taskbar button of a window it refuses the keyboard, so it is asked once.
+  if (Holder <> 0) and (Holder = RefusingHolder) then
     Exit;
   Window := GetTopWindow(0);
   while Window <> 0 do
   begin
     if IsAnothersWindow(Window) then
     begin
-      SetForegroundWindow(Window);
+      Attached := (HolderThread <> 0) and (HolderThread <> GetCurrentThreadId())
+        and AttachThreadInput(GetCurrentThreadId(), HolderThread, True);
+      if not SetForegroundWindow(Window) then
+        RefusingHolder := Holder
+      else if not KeyboardGivenBack then
+      begin
+        KeyboardGivenBack := True;
+        Log('Setup left the keyboard with the window below its own.');
+      end;
+      if Attached then
+        AttachThreadInput(GetCurrentThreadId(), HolderThread, False);
       Exit;
     end;
     Window := GetWindow(Window, GwHwndNext);

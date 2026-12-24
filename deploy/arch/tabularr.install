@@ -179,7 +179,12 @@ tabularr_refresh_icons() {
 # A fresh install leaves the service disabled and stopped. An Arch package never enables or
 # starts a service, so the administrator does, with the command the report prints. The .deb and
 # the .rpm start it, which is what their distributions expect.
+#
+# A server that runs already is restarted, as an upgrade restarts it. pacman runs this script rather than
+# post_upgrade when its record of the package is gone, as after a pacman that was killed halfway, and the old
+# server would run on beside the new files, where every run it starts fails.
 post_install() {
+    trap 'rm -f /run/tabularr-replacing' EXIT
     FIRST_SETUP=1
     tabularr_configure || {
         tabularr_configure_failed
@@ -190,7 +195,12 @@ post_install() {
         systemctl enable --now tabularr-update.path >/dev/null 2>&1 || true
     fi
     tabularr_refresh_icons
-    tabularr_port_check
+    if [ -d /run/systemd/system ] && systemctl is-active --quiet tabularr.service; then
+        log "restarting the service"
+        systemctl try-restart tabularr.service || RESTART_FAILED=1
+    else
+        tabularr_port_check
+    fi
     tabularr_report new
 }
 
