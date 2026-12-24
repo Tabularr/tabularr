@@ -23798,7 +23798,7 @@
                 },
                 {
                     "reason": "The video has a data stream that cannot be preserved by this remux",
-                    "when": "An MP4 or M4V holds a data stream, such as a timecode or chapter text track, which the remux would drop."
+                    "when": "An MP4 or M4V holds a data stream that is no timecode, such as the GPS track of an action camera, which the remux would drop."
                 },
                 {
                     "reason": "The video already has a forced subtitle track",

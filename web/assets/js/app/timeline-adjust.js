@@ -50,7 +50,7 @@
 import {registerActions} from "app/actions";
 import {createComboBox} from "app/combobox";
 import {escapeHtml, markedHtml, markedName, nameHtml} from "app/core";
-import {position} from "app/count-formatter";
+import {countText, position} from "app/count-formatter";
 import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
 import {modalCloseHtml, modalHelpHtml, modalTitleHtml} from "app/modal-chrome";
@@ -956,7 +956,7 @@ function whatIsLost(data, keyframe) {
     }
     const subject = data.removes ? `Stretch ${dialog.selected + 1} leaves out` : "The parts leave out";
     const kept = dialog.refusal === "" ? ` ${markedName("Exact Cuts")} keeps such frames.` : "";
-    return ` ${subject} about ${lost} ${lost === 1 ? "frame" : "frames"} before that keyframe, because such a frame cannot be shown without it.${kept}`;
+    return ` ${subject} about ${countText(lost, "frame", "frames")} before that keyframe, because such a frame cannot be shown without it.${kept}`;
 }
 
 /**
