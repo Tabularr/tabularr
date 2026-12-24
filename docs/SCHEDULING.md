@@ -410,6 +410,25 @@ runner after every pass, and each duty waits its first look again in the new one
 exiting would take its neighbors down with it. A duty is wrapped against `Throwable`, which
 becomes a logged failure, and the loop continues.
 
+The runner is always there and keeps the code of every class it loaded, so it makes a duty's
+services only when the duty has work for them:
+
+- `BackgroundDuties` lists the duties, and `DeferredDuty` makes each one at its first tick, which is
+  in the runner's first pass. A duty is due at that pass and then names its own next tick, so it
+  runs as often as it asks to.
+- A service that a duty needs only for its work is `deferred()` in the duty's own definition. The duty
+  holds a stand-in, and the first use makes the service. The duty first asks what has work with
+  a service that costs little, such as a repository, so `FinishMediaServerReadsDuty` asks whether any
+  file waits before it plans a read with the whole media server sync.
+- A duty that changes something before it uses a deferred service calls `DeferredService::make()`
+  first, so a service that cannot be made never leaves its work done in part.
+- A duty or a deferred service that cannot be made fails alone. The failure is logged once, the duty
+  lets go of what it holds, and it is made anew a minute later, while the others go on.
+
+`BackgroundDutiesTest` holds the whole list to this: the wait of every duty, that every deferred
+service can be made, and how many classes a runner with nothing to do loads. A duty that is added
+names its wait there.
+
 - One lease. `ProcessLeaseRepository` holds the `background` role, claimed atomically. A
   process that cannot claim it exits, so at most one runner fires anything.
 - Renewal. The runner renews the lease before a duty once 30 seconds have passed, and exits

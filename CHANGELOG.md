@@ -22,6 +22,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The background service uses less memory.** It is the part of Tabularr that runs
+  all day, and it now loads what a job needs once there is work for it rather than at its start. On
+  a Debian computer with a small library, it held 116 MB of memory after its start rather than 139
+  MB.
+- **Performance — A task keeps most of its speed after an update that works MediaInfo values out
+  again.** Tabularr then goes through every file once in the background, and a task beside that work
+  took up to twice as long. The work now rests while a task runs. On a computer with 2 cores, a move
+  of 3,000 files took 46 seconds beside it and now takes 30, where it takes 22 with nothing beside
+  it. The work itself ends later when tasks run meanwhile.
+- **Performance — Update Library Statistics and Rebuild Music Credits use less memory on a large
+  library.** On a library of more than 500,000 files, Update Library Statistics held 17 MB rather
+  than 61 MB for its counting, and Rebuild Music Credits 3 MB rather than 27 MB, in the same time as
+  before.
 - **Tasks — Removes Files says what goes and what takes its place.** The tooltip of the red label in
   Run Task said the same for every task, that nothing takes the place of a file. Each task now has a
   sentence of its own, such as "Puts a new file for each episode in place of the original video,
@@ -42,6 +55,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A background job that cannot start no longer stops the others.** When a part of the
+  background service could not start, the whole service did not start, and no schedule or folder
+  watcher ran. Now the other parts go on, the Events page says which one failed and why, and
+  Tabularr tries it again every minute.
 - **Processing — A capital I that OCR read as a small L is repaired at the start of any common English
   word.** OCR reads "I want" as `lwant`, "It's" as `lt's`, and "Inspector" as `lnspector`. Repair Text
   Errors of the Fix tasks and the tasks that read image-based subtitles now write such words right, by

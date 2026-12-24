@@ -422,6 +422,42 @@ final class LibraryStatisticsCalculatorTest extends TestCase
     }
 
     /**
+     * 966 4: the titles are folded into their figures a row at a time, so what the statistics hold does
+     * not grow with the library. The rows of 4,000 titles whose lists of genres all differ took several MB
+     * when they were held together.
+     */
+    public function testTheTitlesAreCountedWithoutHoldingThemAll(): void
+    {
+        $libraryId = $this->seedLibrary('Films');
+        $titles = 4_000;
+        $numbers = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {$titles})";
+        $now = "'2026-07-17T10:00:00Z'";
+        foreach ([
+            "INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) {$numbers} SELECT i, 'Film ' || i, '/films/Film ' || i, 'movie', {$now}, {$now} FROM n",
+            "INSERT INTO media_title_details (media_title_id, status, genres_json) {$numbers} SELECT i, 'released', (SELECT json_group_array('A genre with quite a long name ' || b.value) FROM json_each('[0,1,2,3,4,5,6,7,8,9,10,11]') b WHERE (n.i >> b.value) & 1) FROM n",
+            "INSERT INTO media_items (id, media_title_id, created_at, updated_at) {$numbers} SELECT i, i, {$now}, {$now} FROM n",
+            "INSERT INTO media_files (media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, created_at) {$numbers} SELECT i, {$libraryId}, '/films/Film ' || i || '/Film.mkv', 'Film.mkv', 'mkv', 1000, 1748000000, {$now} FROM n",
+        ] as $sql) {
+            self::assertTrue($this->db->exec($sql), $this->db->lastErrorMsg());
+        }
+        $this->calculator->computeStats($this->seedLibrary('Empty'));
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        $stats = $this->calculator->computeStats($libraryId);
+
+        $held = (memory_get_peak_usage() - $before) / 1_048_576;
+        self::assertLessThan(3.0, $held, sprintf('It held %.1f MB.', $held));
+        self::assertSame($titles, $stats['title_count']);
+        self::assertIsArray($stats['title_stats']);
+        self::assertIsArray($stats['title_stats']['genres']);
+        // Of the numbers 1 to 4,000, 2,000 are odd, and each odd one gives its title the first genre.
+        self::assertContains(['label' => 'A genre with quite a long name 0', 'value' => 'A genre with quite a long name 0', 'count' => 2_000], $stats['title_stats']['genres']);
+        self::assertCount(12, $stats['title_stats']['genres']);
+    }
+
+    /**
      * How many statements read `media_files.deleted_at` while $work runs. That is, how
      * many times the breakdown's expensive join is walked.
      *

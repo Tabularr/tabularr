@@ -81,7 +81,8 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
      * release restarts it. On a Debian 13 guest with a copy of a large library, 55 minutes of work
      * the runner dispatched, a Library Scan of every library every four minutes with a burst of
      * new files under a watched folder, grew its anonymous memory by 5.8 MB, and on Windows 30
-     * minutes of tasks grew its private memory by nothing. The margin is far more than the
+     * minutes of tasks grew its private memory by nothing. The services that duties make once they
+     * first have work add about 10 MB when every one is made. The margin is more than the
      * runner's own work leaves, so a runner restarts only when something grew it well beyond
      * that, such as a leak, and the restart gives a noticeable amount back.
      */
