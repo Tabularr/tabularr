@@ -35,6 +35,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Convert Image-Based Subtitles to SRT Tracks'   => Schedulable::Yes,
         'Mark Commentary Tracks'                       => Schedulable::Yes,
         'Set Languages of Undetermined Audio Tracks'   => Schedulable::Yes,
+        'Add Locking Tags'                             => Schedulable::Yes,
         'Add Release Group Tags'                       => Schedulable::Yes,
         'Add Streaming Service Tags'                   => Schedulable::Yes,
         'Add Titles Back to Media Manager'             => Schedulable::UndoesAChoice,

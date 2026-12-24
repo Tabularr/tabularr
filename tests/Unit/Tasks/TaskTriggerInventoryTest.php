@@ -33,6 +33,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Convert Image-Based Subtitles to SRT Tracks'    => Triggerable::Yes,
         'Mark Commentary Tracks'                        => Triggerable::Yes,
         'Set Languages of Undetermined Audio Tracks'    => Triggerable::Yes,
+        'Add Locking Tags'                              => Triggerable::Yes,
         'Add Release Group Tags'                        => Triggerable::Yes,
         'Add Streaming Service Tags'                    => Triggerable::Yes,
         'Add Titles Back to Media Manager'              => Triggerable::UndoesAChoice,
