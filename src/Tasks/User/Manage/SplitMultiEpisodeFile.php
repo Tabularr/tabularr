@@ -31,6 +31,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Splitting\ExactCutPlan;
 use App\MediaProcessing\Splitting\ExactCutSentence;
 use App\MediaProcessing\Splitting\ExactCutter;
+use App\MediaProcessing\Splitting\LostFramesSentence;
 use App\MediaProcessing\Splitting\MediaSplitter;
 use App\MediaProcessing\Splitting\SeriesEpisodeLength;
 use App\MediaProcessing\Splitting\SplitCompanionFiles;
@@ -395,6 +396,18 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     }
 
     /**
+     * What the row says of the frames before each cut that no copy keeps, or null when there are none. Exact Cuts
+     * is named only for a file it can cut.
+     *
+     * @param list<array{int, float}> $lost How many frames before each cut, and the cut's time in seconds.
+     */
+    private function lostNote(string $filePath, array $lost, bool $isDryRun = false): ?string
+    {
+        return array_sum(array_column($lost, 0)) === 0 ? null
+            : LostFramesSentence::ofParts($lost, !$this->exactCuts() && $this->exactCutter->refusal($filePath) === null, $isDryRun);
+    }
+
+    /**
      * What the row says of how the parts were cut: the seconds each exact cut re-encoded, such as
      * "Exact Cuts re-encoded 2.2 seconds at 1:00.2.", why a file kept the cuts a stream copy makes,
      * or that an exact split fell back to a stream copy. A dry run says what it would re-encode.
@@ -694,7 +707,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                 $report = $report->withDetail(self::othersDetail($others));
             }
             // Before the split nobody knows yet how far a part with no keyframe near its cut lands.
-            $dryNote = self::joinedReasons([$cutNote, ...$plan->farCutNotes(null), self::exactNote($exact, null)]);
+            $dryNote = self::joinedReasons([$cutNote, ...$plan->farCutNotes(null), self::exactNote($exact, null), $exact === null || $exact->refusal !== null ? $this->lostNote($filePath, $this->mediaSplitter->lostAt($filePath, array_values($cutTimes)), isDryRun: true) : null]);
             if ($dryNote !== null) {
                 $report = $report->withDetail(FileReportDetail::text($dryNote));
             }
@@ -752,7 +765,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         // the segment list says where, so its row says how far. A cut a person set says where the
         // file was cut when a stream copy cut it at a later keyframe.
         $partStarts = array_map(static fn(SplitSegment $segment): float => $segment->startSeconds, $cutResult->getValue());
-        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : self::setCutsNote($plan->cuts, $partStarts), ...$plan->farCutNotes($partStarts), self::exactNote($exact, $cutResult->getValue())]);
+        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : self::setCutsNote($plan->cuts, $partStarts), ...$plan->farCutNotes($partStarts), self::exactNote($exact, $cutResult->getValue()), $this->lostNote($filePath, array_map(static fn(SplitSegment $segment): array => [$segment->lostBefore, $segment->startSeconds], $cutResult->getValue()))]);
 
         $subtitleParts = [];
         $timeless = [];

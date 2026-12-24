@@ -2,16 +2,15 @@
 
 declare(strict_types=1);
 
-namespace App\MediaProcessing\Splitting;
+namespace App\MediaProcessing\Pipeline\Services;
 
 use App\Core\Utils\Cast;
-use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 
 /**
- * The timecode track of a MOV, from which each later part of a split gets one of its own.
+ * The timecode track of a MOV or an MP4, from which a copy FFmpeg cannot give the track itself gets one of its own.
  *
  * Such a track holds one number, for the first frame of the file, so FFmpeg copies it into the first part
- * alone. A later part starts at that number plus the frames before it, counted at the rate the
+ * of a split MOV alone, and it copies none into an MP4, as {@see Mp4Timecode} explains. A later part starts at that number plus the frames before it, counted at the rate the
  * track itself counts at, which need not be the video's: a camera can count 25 a second beside 50 pictures.
  * A track that drops frame numbers, as 29.97 a second does to keep up with the clock, goes on dropping them.
  */
@@ -28,7 +27,7 @@ final readonly class PartTimecode
      * @param bool $drops Whether the track leaves numbers out at the start of a minute.
      * @param string $rate The frames of a second as FFmpeg reads them, such as `30000/1001`.
      * @param float $startsAt When the track starts, in seconds after the start of the video.
-     * @param bool $isTheVideos Whether the track counts the frames of the video.
+     * @param string $reel The name of the reel the track holds, or an empty text.
      */
     private function __construct(
         private int $first,
@@ -37,7 +36,7 @@ final readonly class PartTimecode
         private string $rate,
         private float $framesASecond,
         private float $startsAt,
-        private bool $isTheVideos,
+        private string $reel,
     ) {}
 
     /**
@@ -47,7 +46,7 @@ final readonly class PartTimecode
      */
     public static function of(array $streams): ?self
     {
-        $track = array_find($streams, static fn(array $stream): bool => ($stream['codec_tag_string'] ?? null) === 'tmcd');
+        $track = array_find($streams, Mp4Timecode::isTimecode(...));
         $video = array_find($streams, static fn(array $stream): bool => ($stream['codec_type'] ?? null) === 'video' && !FfmpegStreamMap::isCover($stream));
         $rate = self::rate($track);
         $code = Cast::toString(is_array($track['tags'] ?? null) ? $track['tags']['timecode'] ?? '' : '');
@@ -66,20 +65,26 @@ final readonly class PartTimecode
             Cast::toString($track['avg_frame_rate'] ?? ''),
             $rate,
             Cast::toFloat($track['start_time'] ?? 0) - Cast::toFloat($video['start_time'] ?? 0),
-            abs((self::rate($video) ?? 0.0) - $rate) < 0.001,
+            Mp4Timecode::reelOf($track ?? []),
         );
     }
 
     /**
      * The FFmpeg options that give a part the timecode of the picture it starts on, which is shown `$seconds`
      * after the start of the video. FFmpeg makes the track from a tag of the video and counts it at the
-     * rate the video is said to have, so another rate is said for it, which changes no time of a picture.
+     * rate the video is said to have, which it works out from the pictures of a part and gets a little wrong, so the rate of the
+     * track is said, which changes no time of a picture. Its MOV writer
+     * writes the name of the reel into the track too, and its MP4 writer leaves that out.
      *
      * @return list<string>
      */
     public function options(float $seconds): array
     {
-        return ['-metadata:s:v:0', 'timecode=' . $this->at($seconds), ...$this->isTheVideos ? [] : ['-r:v:0', $this->rate]];
+        return [
+            '-metadata:s:v:0', 'timecode=' . $this->at($seconds),
+            ...$this->reel === '' ? [] : ['-metadata:s:v:0', 'reel_name=' . $this->reel],
+            '-r:v:0', $this->rate,
+        ];
     }
 
     /** The timecode of the picture shown `$seconds` after the start of the video, such as `01:23:45:12`. */

@@ -49,7 +49,7 @@
 
 import {registerActions} from "app/actions";
 import {createComboBox} from "app/combobox";
-import {escapeHtml, markedHtml, nameHtml} from "app/core";
+import {escapeHtml, markedHtml, markedName, nameHtml} from "app/core";
 import {position} from "app/count-formatter";
 import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
@@ -108,15 +108,17 @@ const MINIMUM_TRIM_SECONDS = 1;
  * from after a time up to another, why the run cuts the whole file on keyframes for a cut there, or null where
  * it cuts exactly, and where the file ends when no keyframe follows. `indexed` is what an answer told of how
  * the file is read, which the next question hands back, and `asked` the questions made about places the
- * first read could not tell.
+ * first read could not tell. `opens` holds whether the start of the file was asked about, which one question does, and why it
+ * keeps the whole file from being cut exactly, or "". `lostBefore` holds each keyframe read before which a cut on
+ * keyframes leaves frames out, with how many.
  *
- * @type {{places: [number, number, string|null, number|null][], indexed: boolean|null, asked: Set<string>, reencodedFrom: Map<number, number[][]>, data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
+ * @type {{opens: {asked: boolean, refusal: string}, lostBefore: [number, number][], places: [number, number, string|null, number|null][], indexed: boolean|null, asked: Set<string>, reencodedFrom: Map<number, number[][]>, data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
  *     frame: number, applying: boolean, opener: HTMLElement|null, dragging: number, dragged: boolean, playhead: number, follows: boolean,
  *     shown: number|null, stream: import("app/timeline-preview").StreamKind|null, exact: boolean|null, refusal: string|null, unread: boolean,
  *     moved: {from: number, to: number}|null, snap: {index: number, at: number, nearest: boolean}|null, reading: Set<number>, videoStart: number, opened: Promise<void>}}
  */
 const dialog = {
-    reencodedFrom: new Map(), places: [], indexed: null, asked: new Set(),
+    opens: {asked: false, refusal: ""}, lostBefore: [], reencodedFrom: new Map(), places: [], indexed: null, asked: new Set(),
     data: null, cuts: [], episodes: [], keeps: [true], selected: 0, keyframes: new Map(), frame: DEFAULT_FRAME_SECONDS, applying: false, opener: null, dragging: -1,
     dragged: false, playhead: 0, follows: true, shown: null, stream: null, exact: null, refusal: null, unread: false, moved: null, snap: null, reading: new Set(), videoStart: 0, opened: Promise.resolve(),
 };
@@ -184,6 +186,8 @@ async function open(url, opener) {
     dialog.stream = null;
     dialog.exact = typeof data.exact_cuts === "boolean" ? data.exact_cuts : null;
     dialog.refusal = null;
+    dialog.opens = {asked: false, refusal: ""};
+    dialog.lostBefore = [];
     dialog.unread = false;
     dialog.moved = null;
     dialog.snap = null;
@@ -528,9 +532,16 @@ async function readKeyframes(cut = dialog.cuts[dialog.selected]) {
     if (dialog.indexed !== null) {
         query.set("indexed", dialog.indexed ? "1" : "0");
     }
+    // The start of the file is read once, with the first answer, because it can keep the whole file from being cut exactly.
+    const opens = !dialog.opens.asked;
+    if (opens) {
+        dialog.opens.asked = true;
+        query.set("opens", "1");
+    }
     const response = await requestJson(`/ui/timeline/keyframes?${query}`);
     dialog.reading.delete(around);
     if (!response.ok) {
+        dialog.opens.asked = dialog.opens.asked && !opens;
         dialog.keyframes.delete(around);
         dialog.asked.delete(askedKey(around, wide));
         dialog.unread = true;
@@ -547,7 +558,11 @@ async function readKeyframes(cut = dialog.cuts[dialog.selected]) {
     dialog.videoStart = Math.max(0, Number(response.data?.data?.video_start || 0));
     preview?.setVideoStart(dialog.videoStart, frame);
     const refusal = response.data?.data?.exact_refusal;
-    dialog.refusal = typeof refusal === "string" ? refusal : "";
+    if (opens && typeof refusal === "string") {
+        dialog.opens.refusal = refusal;
+    }
+    dialog.refusal = typeof refusal === "string" ? refusal : dialog.opens.refusal;
+    dialog.lostBefore.push(...(Array.isArray(response.data?.data?.lost_before) ? response.data.data.lost_before : []));
     dialog.unread = false;
     dialog.keyframes.set(around, times);
     dialog.reencodedFrom.set(around, Array.isArray(response.data?.data?.reencoded_from) ? response.data.data.reencoded_from : []);
@@ -886,7 +901,7 @@ function saysHtml(data, cut) {
     if (dialog.exact === null || !data.keyframes || cut === undefined) {
         return "";
     }
-    // The reason a file keeps the cuts a copy makes names Exact Cuts with its marks, which markedHtml draws.
+    // The sentences name Exact Cuts with its marks, which markedHtml draws.
     return calloutHtml(markedHtml(howItStarts(data, cut)), {tone: "info", icon: "status-info", small: true, markup: true, attributes: {role: "status"}});
 }
 
@@ -907,7 +922,7 @@ function howItStarts(data, cut) {
     if (exact() && isMade(dialog.selected)) {
         const reason = farReason();
         if (reason !== null) {
-            return `${data.removes ? "Each stretch starts and ends" : "Each part starts"} on a keyframe, ${reason}. ${whereOnKeyframes(data, cut)}`;
+            return `${data.removes ? "Each stretch starts and ends" : "Each part starts"} on a keyframe, ${reason}. ${whereOnKeyframes(data, cut)}${whatIsLost(data, landing(cut))}`;
         }
         if (placeOf(cut) === undefined) {
             return readAgain(cut) !== null ? `Reading the keyframes near the ${mark}…` : `The keyframes near the ${mark} could not be read, so where ${part.toLowerCase()} starts is not known.`;
@@ -924,7 +939,24 @@ function howItStarts(data, cut) {
     const moved = dialog.moved !== null && Math.abs(dialog.moved.to - cut) < 0.0005
         ? `The ${mark} moved from ${at(dialog.moved.from)} to the keyframe at ${at(dialog.moved.to)}. `
         : "";
-    return `${moved}${where}${why}.`;
+    return `${moved}${where}${why}.${whatIsLost(data, start)}`;
+}
+
+/**
+ * The frames before the keyframe a cut lands on that neither side of it can keep, as a sentence that follows
+ * another, or "" when there are none. Exact Cuts is named only for a file it can cut.
+ * @param {TimelineData} data
+ * @param {number|null} keyframe
+ * @returns {string}
+ */
+function whatIsLost(data, keyframe) {
+    const lost = keyframe === null || !writtenSides().before ? 0 : Number(dialog.lostBefore.find(([time]) => Math.abs(time - keyframe) < 0.0005)?.[1] ?? 0);
+    if (lost === 0) {
+        return "";
+    }
+    const subject = data.removes ? `Stretch ${dialog.selected + 1} leaves out` : "The parts leave out";
+    const kept = dialog.refusal === "" ? ` ${markedName("Exact Cuts")} keeps such frames.` : "";
+    return ` ${subject} about ${lost} ${lost === 1 ? "frame" : "frames"} before that keyframe, because such a frame cannot be shown without it.${kept}`;
 }
 
 /**

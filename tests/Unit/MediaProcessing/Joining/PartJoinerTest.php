@@ -109,6 +109,10 @@ final class PartJoinerTest extends TestCase
     /** Counts the frames of the parts and of the joined file, or null for parts whose frames are not counted. */
     private ?Mp4VideoEnd $videoEnd = null;
 
+    private ?\App\MediaProcessing\Joining\StretchLeadingPictures $takesOut = null;
+
+    private ?\App\MediaProcessing\Splitting\LeadingPictures $leading = null;
+
     /** The ranges mkvmerge was told to cut on keyframes, or '' before it was. */
     private string $ranges = '';
 
@@ -552,6 +556,8 @@ final class PartJoinerTest extends TestCase
             $properties,
             $lineEnds,
             $this->videoEnd ?? Mp4VideoEndFactory::reading(),
+            $this->takesOut ?? \Tests\Support\LeadingPicturesFactory::takingNone(),
+            $this->leading ?? \Tests\Support\LeadingPicturesFactory::none(),
         );
     }
 
@@ -1066,6 +1072,41 @@ final class PartJoinerTest extends TestCase
         // The chapter at 9 seconds of the file stands half a second into the second stretch, which starts on the picture at 8.5.
         self::assertStringContainsString('00:00:04.530000000', $this->writtenChapters);
         self::assertSame([basename($result->getValue()->tempPath)], self::namesIn($this->folder . '/.tmp'), 'the files of the stretches are gone');
+    }
+
+    /**
+     * The pictures the keyframe of a later stretch shows before itself belong to what was cut out and showed broken, so they are
+     * taken out, and those before the keyframe a stretch ends on are lost, which the row says. The start of the file is left alone.
+     */
+    public function testAStretchOnKeyframesStartsWithoutBrokenPictures(): void
+    {
+        $taken = [];
+        $this->takesOut = self::createStub(\App\MediaProcessing\Joining\StretchLeadingPictures::class);
+        $this->takesOut->method('takeOut')->willReturnCallback(static function (string $path) use (&$taken): Result {
+            $taken[] = substr($path, -29);
+
+            return Result::successWithInt(4);
+        });
+        $this->leading = \Tests\Support\LeadingPicturesFactory::finding(before: [3.92, 3.84, 3.88, 3.96]);
+        $trim = function (bool $exact, ?string $refusal): string {
+            $joined = new JoinedParts($this->folder . '/.tmp/joined.mkv', [0.0, 10.026], 18.55, []);
+            file_put_contents($joined->tempPath, 'joined');
+            $this->keyframes = [0.0, 4.0, 8.0, 12.0, 16.0];
+            $this->lengths['output'] = 8.55;
+            $this->trimmedPackets = [[0, 3.96, false], [1, 3.95, true], [0, 4.03, true], [1, 3.99, true], [0, 4.07, false]];
+            $cutter = $refusal === null ? null : \Tests\Support\ExactCutterFactory::refusing($refusal);
+            $result = $this->joiner(exact: $cutter)->trim($joined, [$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'], [[3000, 7000], [11000, 15000]], $exact);
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+
+            return $result->getValue()->trimNote;
+        };
+        $lost = 'The trimmed file leaves out about 4 frames before the mark at 0:04.0 and about 4 frames before the mark at 0:12.0, because such a frame cannot be shown without the keyframe after it, which was cut out.';
+
+        self::assertSame($lost . ' ' . \App\Core\Utils\NameMark::of('Exact Cuts') . ' keeps such frames.', $trim(false, null));
+        self::assertSame(['stretch.mkv-002.tabularr-part', 'stretch.mkv-003.tabularr-part'], $taken);
+        // Exact Cuts is not named for a file it does not cut.
+        self::assertSame($lost, $trim(false, 'because the video of this file is interlaced'));
+        self::assertSame('Each stretch starts and ends on a keyframe, because the video of this file is interlaced. ' . $lost, $trim(true, 'because the video of this file is interlaced'));
     }
 
     /** @return list<list<string>> The commands that had mkvmerge write a file. */

@@ -141,14 +141,14 @@ final class Mp4DolbyVisionTest extends TestCase
 
     /**
      * The MP4 writer refuses to copy a timecode track and makes one from the timecode the video
-     * carries, so the track is left out and the options of the tracks after it follow their tracks.
+     * is given, so the track is left out and the options of the tracks after it follow their tracks.
      */
     public function testTheTimecodeTrackIsMadeAgainFromTheVideosTimecode(): void
     {
-        $streams = [self::video(timecode: '01:00:00:00'), self::stream(1, 'data', null, 'tmcd', '01:00:00:00'), self::stream(2, 'audio', 'aac', 'mp4a')];
+        $streams = [self::video(timecode: '01:00:00:00'), ['avg_frame_rate' => '24/1'] + self::stream(1, 'data', null, 'tmcd', '01:00:00:00'), self::stream(2, 'audio', 'aac', 'mp4a')];
 
         self::assertSame(
-            [['-strict', 'unofficial', '-f', 'mp4', '-metadata:s:0', 'title=Picture', '-metadata:s:1', 'title=English', '-map', '0', '-c', 'copy', '-map', '-0:1'], false],
+            [['-strict', 'unofficial', '-metadata:s:v:0', 'timecode=01:00:00:00', '-r:v:0', '24/1', '-f', 'mp4', '-metadata:s:0', 'title=Picture', '-metadata:s:1', 'title=English', '-map', '0', '-c', 'copy', '-map', '-0:1'], false],
             self::copied($streams, ['-metadata:s:0', 'title=Picture', '-metadata:s:1', 'handler_name=', '-metadata:s:2', 'title=English', '-map', '0', '-c', 'copy']),
         );
     }

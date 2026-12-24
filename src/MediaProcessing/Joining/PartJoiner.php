@@ -41,6 +41,8 @@ use App\MediaProcessing\Splitting\ExactCutPlan;
 use App\MediaProcessing\Splitting\ExactCutPoint;
 use App\MediaProcessing\Splitting\ExactCutSentence;
 use App\MediaProcessing\Splitting\ExactCutter;
+use App\MediaProcessing\Splitting\LeadingPictures;
+use App\MediaProcessing\Splitting\LostFramesSentence;
 
 /**
  * Joins the parts of one title end to end into one Matroska temp file with mkvmerge, and checks
@@ -111,6 +113,8 @@ class PartJoiner
         private readonly MatroskaTrackProperties $trackProperties,
         private readonly StretchLineEnds        $lineEnds,
         private readonly Mp4VideoEnd $videoEnd,
+        private readonly StretchLeadingPictures $leadingPictures,
+        private readonly LeadingPictures $picturesAtKeyframes,
     ) {}
 
     /**
@@ -326,7 +330,8 @@ class PartJoiner
      * milliseconds of the parts joined whole. mkvmerge copies the streams and cuts only before a
      * keyframe, so each stretch kept starts and ends on the first keyframe at or after the time
      * asked, which ffprobe reads first and the join keeps in {@see JoinedParts::$kept}, and the
-     * joined subtitles are cut at the same times. The chapters move with the stretches, a chapter
+     * joined subtitles are cut at the same times. The pictures the keyframe that starts a stretch shows before
+     * itself are left out of it, and those before the one that ends it are lost, which the join's note says. The chapters move with the stretches, a chapter
      * in a stretch cut out to where the next stretch kept starts, and both are placed by the first
      * picture of each stretch, read from the trimmed file. A trim that fails, or whose times step back
      * where two stretches meet, leaves the join as it was and its temp file in place.
@@ -404,6 +409,11 @@ class PartJoiner
             $note = trim($note . ' ' . implode(' ', $moved));
         }
         $landed = array_map(static fn(array $stretch): array => [$stretch[0], $stretch[1]], $landed);
+        $lost = $this->lostAtEnds($joined, $landed);
+        if (array_sum(array_column($lost, 0)) > 0) {
+            // Exact Cuts is named only for a file it can cut.
+            $note = trim($note . ' ' . LostFramesSentence::ofStretches($lost, !$exactCuts && $this->exactCutter->refusal($joined->tempPath) === null));
+        }
         if ($landed === []) {
             return Result::invalidArgumentFailure('Every stretch of the joined file would be cut out, so nothing is left to keep.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -677,6 +687,27 @@ class PartJoiner
     }
 
     /**
+     * How many frames each stretch lacks before the keyframe it ends on, which mkvmerge stores after that
+     * keyframe, and when that keyframe is shown. One whose packets cannot be read, which the log says, goes unsaid.
+     *
+     * @param list<array{float, float}> $landed
+     * @return list<array{int, float}>
+     */
+    private function lostAtEnds(JoinedParts $joined, array $landed): array
+    {
+        $lost = [];
+        foreach ($landed as $position => [, $to]) {
+            $goesOn = isset($landed[$position + 1]) && $landed[$position + 1][0] <= $to + ExactCutPoint::SAME_FRAME;
+            $read = $goesOn || $to >= $joined->durationSeconds - ExactCutPoint::SAME_FRAME ? null : $this->picturesAtKeyframes->before($joined->tempPath, $to)->log($this->resultHandler, __METHOD__);
+            if ($read?->isSuccess() === true) {
+                $lost[] = [count($read->getValue()), $to];
+            }
+        }
+
+        return $lost;
+    }
+
+    /**
      * Cuts the stretches `$landed`, which start and end on keyframes, out of the joined file into a new
      * temp file with mkvmerge, and returns its path.
      *
@@ -737,6 +768,13 @@ class PartJoiner
         $problem = $cut->isFailureOrNoOp() || !array_all($written, static fn(string $path): bool => is_file(WindowsLongPath::forPhp($path)))
             ? Result::commandFailure('mkvmerge could not cut the stretches out of the joined file')->withCause($cut)
             : null;
+        foreach ($problem === null ? $written : [] as $piece => $path) {
+            // The file's own start is as it was, whatever its first keyframe shows before itself.
+            $taken = $pieces[$piece][0] <= ExactCutPoint::SAME_FRAME ? null : $this->leadingPictures->takeOut($path)->log($this->resultHandler, __METHOD__);
+            if ($taken?->isFailure() === true) {
+                $this->logger->warning('A stretch can start with broken pictures, because those its first keyframe shows before itself could not be taken out.');
+            }
+        }
         if ($problem === null && count($pieces) > 1) {
             $appended = $this->appendedStretches($temp, $written, $pieces);
             $problem = $appended->isFailure() ? $appended : null;

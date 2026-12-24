@@ -175,6 +175,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             exactCutter: $exactCutter ?? \Tests\Support\ExactCutterFactory::unread(),
             trackProperties: \Tests\Support\TrackPropertiesFactory::none(),
             partLines: \Tests\Support\KeyframePartLinesFactory::none(),
+            leadingPictures: $this->leadingPictures ?? \Tests\Support\LeadingPicturesFactory::none(),
         );
 
         $runOptions = new TaskRunOptions();
@@ -578,6 +579,25 @@ final class SplitMultiEpisodeFileTest extends TestCase
             ['Cut at 30:00, at half of the file\'s length. Each part starts on a keyframe, because ' . NameMark::of('Exact Cuts') . ' re-encodes only H.264 and H.265 video, and the video of this file is VP9.'],
             $details(\Tests\Support\ExactCutterFactory::refusing('because ' . NameMark::of('Exact Cuts') . ' re-encodes only H.264 and H.265 video, and the video of this file is VP9')),
         );
+    }
+
+    private ?\App\MediaProcessing\Splitting\LeadingPictures $leadingPictures = null;
+
+    /** A cut on a keyframe that loses frames says how many, and names Exact Cuts only where the option is off and can cut the file. */
+    public function testTheRowSaysHowManyFramesACutOnAKeyframeLeavesOut(): void
+    {
+        $this->leadingPictures = \Tests\Support\LeadingPicturesFactory::finding([['keyframe' => 1800.4, 'lost' => [1800.24, 1800.28, 1800.32, 1800.36]]]);
+        $row = fn(bool $exactCuts, \App\MediaProcessing\Splitting\ExactCutter $cutter): string => implode(' ', array_map(
+            static fn($detail): string => (string) $detail->text,
+            $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: true, options: ['exact_cuts' => $exactCuts], exactCutter: $cutter)->processItem(new TaskRunFile($this->twoEpisodes))->getValue()->report->details ?? [],
+        ));
+        $lost = 'The parts would leave out about 4 frames before the cut at 30:00.4, because such a frame cannot be shown without the keyframe that starts the next part.';
+        $refusal = 'because the video of this file is interlaced';
+
+        self::assertStringEndsWith($lost . ' ' . NameMark::of('Exact Cuts') . ' keeps such frames.', $row(false, \Tests\Support\ExactCutterFactory::unread()));
+        self::assertStringEndsWith($lost, $row(false, \Tests\Support\ExactCutterFactory::refusing($refusal)));
+        self::assertStringEndsWith('Each part starts on a keyframe, ' . $refusal . '. ' . $lost, $row(true, \Tests\Support\ExactCutterFactory::refusing($refusal)));
+        self::assertStringNotContainsString('leave out', $row(true, self::exactCutterAt(1800.0, 1805.0)));
     }
 
     /** A split that Exact Cuts could not cut, which the splitter cut as a copy, says so on its row. */

@@ -261,8 +261,9 @@ final class MovIndexBytes
     /** @param array{type: string, at: int, size: int, header: int} $stsd */
     private function described(array $stsd, MovTrackEdit $edit): string
     {
-        if ($edit->description !== null) {
-            return $edit->description->descriptions;
+        $whole = $edit->descriptions ?? $edit->description?->descriptions;
+        if ($whole !== null) {
+            return $whole;
         }
         $at = $stsd['at'] + $stsd['header'] + 8;
         $entries = substr($this->moov, $at - 8, 8);
