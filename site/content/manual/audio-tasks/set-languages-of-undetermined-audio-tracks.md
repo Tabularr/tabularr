@@ -43,7 +43,7 @@ Many releases outside the United States carry only a dubbed track, such as a Ger
 2. It reads the title's original language from the library, and the languages Sonarr or Radarr lists for the file.
 3. With the speech language model installed, it listens to each undetermined track, as [Hear the language with the speech language model](#hear-the-language-with-the-speech-language-model) says.
 4. For each undetermined track it finds the language and whether it is confirmed, as [What it decides](#what-it-decides) says.
-5. It sets each confirmed language, and with *Allow Unconfirmed Languages* on, each one nothing confirms and nothing contradicts. An MKV is edited where it stands with mkvpropedit, and an MP4, an M4V, or a MOV is written again by FFmpeg with every stream copied as it is. A MOV keeps only the languages of QuickTime's own list, so a MOV whose language is not on it, such as Zulu, is skipped with "A MOV file cannot hold the language Zulu. Convert this video to MKV first".
+5. It sets each confirmed language, and with *Allow Unconfirmed Languages* on, each one nothing confirms and nothing contradicts. An MKV is edited where it stands with mkvpropedit, and an MP4, an M4V, or a MOV is written again by FFmpeg with every stream copied as it is. That new file takes the old one's place, unless *Finished Output* is *Always Wait*. A MOV keeps only the languages of QuickTime's own list, so a MOV whose language is not on it, such as Zulu, is skipped with "A MOV file cannot hold the language Zulu. Convert this video to MKV first".
 
 The task monitor reports "Set the language of 1 audio track to Japanese", with a line for each track it left.
 
@@ -79,7 +79,9 @@ Without the model, a run says once in its log that installing it lets the task c
 
 ### Undo
 
-An MKV's languages are recorded before the edit, and *Restore* in its [File History](/manual/tasks/file-history) writes them back. An MP4's old copy is in [the trash](/manual/tasks/trash), and *Restore* puts it back.
+An MKV's languages are written into the file right away, whatever *Finished Output* says. They are recorded before the edit, and *Restore* in its [File History](/manual/tasks/file-history) writes them back.
+
+With *Finished Output* at *Always Wait*, a new MP4, M4V, or MOV waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use until you accept it. Once installed, an MP4's old copy is in [the trash](/manual/tasks/trash), and *Restore* puts it back.
 
 ## What it needs
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Background\WorkPause;
@@ -314,7 +315,13 @@ class TaskHandler
             $presets,
             $this->launchOptionSanitizer->sanitize($rawOptions, $definition),
         );
-        $jobOptions = $resolvedOptions->options;
+        // A Finished Output that equals the task's default came with every other value of the panel,
+        // so the run follows the setting. It is compared once the preset's value has been laid
+        // under the posted one, because a posted default still wins over what the preset chose.
+        $jobOptions = FinishedOutput::withoutDefault(
+            $resolvedOptions->options,
+            FinishedOutput::defaultOf($definition->getDefaultOptions(), $this->config->runOptions()->getFinishedOutputSettingValue()),
+        );
         $optionRefusal = $resolvedOptions->refusal;
         if ($optionRefusal !== null) {
             $this->logger->notice($optionRefusal, LogCategory::forClass(self::class));

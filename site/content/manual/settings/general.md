@@ -1,6 +1,6 @@
 ---
 title: General
-description: General decides whether Tabularr may change your files at all, how every page looks, and the address that notifications link back to.
+description: General decides whether Tabularr may change your files at all, whether the new versions tasks make wait for you, how every page looks, and the address that notifications link back to.
 order: 15
 where:
   - Settings → General
@@ -17,6 +17,7 @@ covers:
   - web/assets/js/app/help-tips.js
   - setting:library_read_only
   - setting:tasks_outside_libraries
+  - setting:tasks.default_finished_output
   - setting:general.theme
   - setting:ui.title_tag_style
   - setting:ui.thin_scrollbars
@@ -56,12 +57,23 @@ Click a folder to open it, and the arrow goes back up a level. *Choose This Fold
 
 ## Safety
 
-Safety is at the top of the page, in a card with a teal edge. Its two settings decide what Tabularr may do to your files, and each is a pair of large buttons. The line under the buttons says what the current choice does, such as "Nothing can change files in your libraries.", and it changes as soon as you pick the other one. Saving applies it.
+Safety is at the top of the page, in a card with a teal edge. Its three settings decide what Tabularr may do to your files, and each is a row of large buttons. The line under the buttons says what the current choice does, such as "Nothing can change files in your libraries.", and it changes as soon as you pick another one. Saving applies it.
 
 | Setting | What it does |
 |---|---|
 | {setting:library_read_only} | *Read Only* stops every task and action that creates, changes, moves, or deletes a file, and a refused task names this setting before it starts. Scans, metadata, playback, tags, and media server updates keep working. *Read and Write* lets tasks change files. |
 | {setting:tasks_outside_libraries} | *Allowed* lets a task run on a folder outside every library, which then appears as a work folder on {page:Settings.Libraries}. Drive roots, system folders, the trash, and Tabularr's own folders are still refused. *Refused* keeps every task inside your libraries and the work folders you already have. |
+| {setting:tasks.default_finished_output} | What happens to the new version of a file that a task makes. *Automatic*, the default, puts it in the original's place at once, except from the few tasks that make it wait. *Wait When Unsure* keeps it in [Staged Files](../tasks/staged-files.md) only when the task is unsure of it, by the measure [its page](../tasks/staged-files.md#hold-a-tasks-output) gives. *Always Wait* keeps every new version there until you accept or reject it. |
+
+The list under {setting:tasks.default_finished_output} names every task that can wait, with the value it runs with. A few tasks have a value of their own. {task:0dd0c39e}, {task:5819ec84}, {task:38fe7369}, {task:2cb5ac23}, {task:e3d29fdc}, and {task:fe2ebb3f} start at *Always Wait* whatever you choose here, and {task:0add3a7e}, {task:56e572fc}, and {task:8b800b18} start at *Wait When Unsure*. The stricter of the two values holds, so with *Always Wait* every task on the list waits. A value you choose for one run or in a preset wins over the setting. In [Run Task](../tasks/run-task.md) and in a preset, *Automatic* is named *Install*, because there it means that the files of that run take the originals' place.
+
+Three things happen right away whatever you choose here:
+
+- Edits that change only the titles, languages, or flags of an MKV are written into the file right away. *File History* can restore the old ones.
+- Renames, moves, and deletions, which make no new version.
+- NFO files, and the files a task takes out of a video, such as an extracted subtitle.
+
+*Always Wait* has a price. A new version that waits takes its disk space a second time, a scheduled run installs nothing until you come back, and until you decide, every other task that changes files skips the original.
 
 *Read Only* also protects the trash, so nothing a task trashed is deleted while it is on. [The trash](../tasks/trash.md#read-only-stops-the-deleting) explains it.
 

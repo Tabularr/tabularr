@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace Tests\Unit\Config;
 
 use App\Config\Config;
+use App\Library\Extensions\ExtensionGroupService;
+use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Audio\FixAudioDelay;
 use App\Tasks\User\Audio\FixIncompatibleAac;
+use App\Tasks\User\Convert\Remux;
+use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ExtractSubtitles;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -300,4 +306,38 @@ final class TaskOptionPrecedenceTest extends TestCase
         self::assertSame(100, $cli->runOptions()->getRunTimeLimitSeconds());
     }
 
+    /** @return iterable<string, array{class-string, string, string}> */
+    public static function finishedOutputs(): iterable
+    {
+        yield 'Always Wait holds for a task that waits when unsure' => [FixAudioDelay::class, 'always-wait', 'always-wait'];
+        yield 'a task that waits when unsure keeps that under Automatic' => [FixAudioDelay::class, 'install', 'wait-when-unsure'];
+        yield 'a task that always waits keeps that under Wait When Unsure' => [SplitMultiEpisodeFile::class, 'wait-when-unsure', 'always-wait'];
+        yield 'a task with no value of its own follows the setting' => [Remux::class, 'always-wait', 'always-wait'];
+    }
+
+    /**
+     * Finished Output is the one option whose setting can beat a task's own value: the stricter of
+     * the two holds, while a value of the run's own, which a preset gives too, still wins over both.
+     *
+     * @param class-string $task
+     */
+    #[DataProvider('finishedOutputs')]
+    public function testTheStricterFinishedOutputOfTheTaskAndTheSettingHolds(string $task, string $setting, string $expected): void
+    {
+        $definition = (new TaskRegistry())->forClass($task);
+        self::assertNotNull($definition);
+        $config = new Config([], $this->configPath);
+        $this->hydrate($config, ['tasks.default_finished_output' => $setting]);
+        $applier = new TaskOptionApplier($config->runOptions(), new TaskRunOptions(), self::createStub(ExtensionGroupService::class));
+        $defaults = array_intersect_key($definition->getDefaultOptions(), ['finished_output' => true]);
+
+        self::assertSame($expected, $applier->resolvedOptions($definition, [])['finished_output'] ?? null, 'What a command line run stores.');
+        self::assertSame($expected, $applier->defaultsInEffect($defaults)['finished_output']['value'] ?? null, 'What the task monitor compares with.');
+        self::assertTrue($applier->apply($defaults, [])->isSuccess());
+        self::assertSame($expected, $config->runOptions()->getFinishedOutputValue(), 'What the run does.');
+
+        $config->runOptions()->beginRun();
+        self::assertTrue($applier->apply($defaults, ['finished_output' => 'install'])->isSuccess());
+        self::assertSame('install', $config->runOptions()->getFinishedOutputValue(), 'A value chosen for the run wins.');
+    }
 }

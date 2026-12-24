@@ -27,6 +27,7 @@ use App\Web\Services\SettingsValueLabels;
  * @var array<string, string> $themes Theme id to name, from the theme discovery.
  * @var string $automaticTimezone What Automatic resolves the timezone to on this server.
  * @var string $dataDir The data directory this install runs from, for display.
+ * @var array<string, \App\Tasks\Execution\Models\TaskDefinition> $taskDefinitions Every task, for the list of what each does with a new version.
  * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  * @var WebServerSize|null $webServerSize What this process's environment and the settings give the web server.
  * @var bool $workerMode Whether the web server runs web workers at all.
@@ -37,6 +38,7 @@ $defaults = $defaults ?? [];
 $themes = is_array($themes ?? null) ? $themes : [];
 $automaticTimezone = Cast::toString($automaticTimezone ?? 'UTC');
 $dataDir = Cast::toString($dataDir ?? '');
+$taskDefinitions = $taskDefinitions ?? [];
 $csrf = Cast::toString($_SESSION['_csrf_token'] ?? '');
 $csrfEsc = ViewEscape::escape($csrf);
 
@@ -76,7 +78,7 @@ require __DIR__ . '/../../partials/settings/_advanced.php';
 $showAdvancedSettings = (bool) ($showAdvancedSettings ?? false);
 
 $shellSections = [
-        'safety' => ['title' => 'Safety', 'icon' => 'fa-shield', 'description' => 'Which files Tabularr may change.'],
+        'safety' => ['title' => 'Safety', 'icon' => 'fa-shield', 'description' => 'Which files Tabularr may change, and whether new versions wait for you.'],
         'appearance' => ['title' => 'Appearance', 'icon' => 'fa-display', 'description' => 'How colors, tag chips, scrollbars, and format names appear across Tabularr.'],
         'date-time' => ['title' => 'Date and Time', 'icon' => Icon::Time, 'description' => 'How times read, and the timezone they and the schedules follow.', 'help' => HelpSubject::DateAndTime->topic()],
         'install' => ['title' => 'This Install', 'icon' => 'fa-server', 'description' => 'Where this copy of Tabularr is reached, which updates it follows, and where it keeps its data.'],

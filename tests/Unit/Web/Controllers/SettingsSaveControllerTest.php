@@ -816,6 +816,20 @@ final class SettingsSaveControllerTest extends TestCase
         self::assertSame('_', $this->written[0]['value']);
     }
 
+    /** Safety stands on General, so General stores Finished Output and refuses a value no choice has. */
+    public function testTheGeneralSaveStoresAKnownFinishedOutputOnly(): void
+    {
+        $save = fn(string $value): string => strip_tags($this->controller->saveGeneralPage(new Request('POST', '/settings/general/save', body: [
+            '_csrf' => self::CSRF,
+            'tasks.default_finished_output' => $value,
+        ]))->getBody());
+
+        self::assertStringContainsString('Finished Output is not a recognized option.', $save('sometimes'));
+        self::assertSame([], $this->written);
+        self::assertStringContainsString('Settings saved.', $save('always-wait'));
+        self::assertSame(['tasks.default_finished_output', 'always-wait'], [$this->written[0]['key'], $this->written[0]['value']]);
+    }
+
     public function testTheTaskSaveStoresAKnownDismissAction(): void
     {
         $response = $this->controller->saveTaskConfigPage(new Request('POST', '/settings/tasks/save', body: [

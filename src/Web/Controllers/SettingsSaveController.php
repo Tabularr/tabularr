@@ -716,7 +716,7 @@ final class SettingsSaveController
             && HardLinkPolicy::tryFrom($request->getStringInput('tasks.hard_link_policy')) === null) {
             return NameMark::fromStars('*Hard-Linked Files* is not a recognized option.');
         }
-        if ($page === SettingsPage::Tasks && isset($fields[FinishedOutput::SETTING])
+        if ($page === SettingsPage::General && isset($fields[FinishedOutput::SETTING])
             && FinishedOutput::tryFrom($request->getStringInput(FinishedOutput::SETTING)) === null) {
             return NameMark::fromStars('*Finished Output* is not a recognized option.');
         }

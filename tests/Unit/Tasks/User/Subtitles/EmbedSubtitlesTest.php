@@ -21,6 +21,7 @@ use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\FileReplacement;
+use App\MediaProcessing\Pipeline\Models\HeldOutput;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageVocabulary;
@@ -49,6 +50,8 @@ use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleEmbedPlan;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\SubtitleApply\SubtitleEmbedPlanAdmission;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
 use PHPUnit\Framework\MockObject\Stub;
@@ -586,6 +589,7 @@ final class EmbedSubtitlesTest extends TestCase
         ?LoggerInterface $logger = null,
         ?CueListLoader $cueLoader = null,
         bool $keepsContainer = false,
+        bool $holds = false,
     ): array {
         $this->runOptions->method('isDryRun')->willReturn($dryRun);
         $this->taskRunOptions->initialize($options);
@@ -660,6 +664,9 @@ final class EmbedSubtitlesTest extends TestCase
         $installer->method('planNewVersionPath')->willReturn(Result::success());
         $installer->method('installNewVersion')->willReturnCallback(
             function (TaskRunFile $taskRunFile, string $tempFile, ?string $forcedExtension = null) use (&$installedExtension, $sidecars, $renameOnInstall, $outputState): Result {
+                if ($taskRunFile->holdsOutput()) {
+                    self::assertTrue($taskRunFile->holdOutput(new HeldOutput($tempFile, $taskRunFile->getRealPath()))->isSuccess());
+                }
                 if ($outputState === 'install-fail') {
                     return Result::fileSystemFailure('tool detail');
                 }
@@ -724,6 +731,7 @@ final class EmbedSubtitlesTest extends TestCase
         );
 
         $file = $this->item($video);
+        $file->setHoldsOutput($holds);
         if ($deniedClaim) {
             $this->denyMutation($task, $file);
         }
@@ -735,6 +743,36 @@ final class EmbedSubtitlesTest extends TestCase
             'installedExtension' => $installedExtension,
             'file' => $file,
         ];
+    }
+
+    /**
+     * With Always Wait the new video waits, and the subtitle files stay in the folder with the
+     * trash path Accept sends each one to, a VobSub index with its `.sub`.
+     */
+    public function testAnEmbedThatWaitsLeavesTheSubtitleFilesWhereTheyAre(): void
+    {
+        $this->idxLanguages = ['Movie.de.idx' => ['de']];
+        $run = $this->embedRun(['subtitle_extensions' => ['srt', 'idx']], ['Movie.en.srt', 'Movie.de.idx', 'Movie.de.sub'], contents: ['Movie.de.idx' => self::twoLanguages(3, 0)], holds: true);
+
+        $outcome = self::outcome($run['result']);
+        self::assertTrue($outcome->isStaged());
+        self::assertSame([], $outcome->outputs, 'Nothing is declared before Accept.');
+        self::assertSame(StagedFileRole::Replacement, $outcome->stagedFiles[0]->role);
+        self::assertEqualsCanonicalizing(['Movie.en.srt', 'Movie.de.idx'], array_map(static fn(EmbeddedSidecar $file): string => basename($file->path), $outcome->stagedFiles[0]->embeddedFiles), 'Accept moves the check of each file into its track.');
+        $archives = array_slice($outcome->stagedFiles, 1);
+        self::assertEqualsCanonicalizing(['Movie.en.srt', 'Movie.de.idx', 'Movie.de.sub'], array_map(static fn(StagedFile $file): string => basename($file->tempPath), $archives));
+        foreach ($archives as $archive) {
+            self::assertSame([StagedFileRole::Archive, OutputKind::TrashConsumed], [$archive->role, $archive->kind]);
+            self::assertFileExists($archive->tempPath, 'It stays until Accept.');
+            self::assertNotNull($archive->sourceStamp(), 'Accept tells a file that changed since.');
+        }
+    }
+
+    public function testAnEmbedThatWaitsAndKeepsTheFilesSendsNoneToTheTrash(): void
+    {
+        $outcome = self::outcome($this->embedRun(['keep_subtitle_files' => true], ['Movie.en.srt'], holds: true)['result']);
+
+        self::assertSame([StagedFileRole::Replacement], array_map(static fn(StagedFile $file): StagedFileRole => $file->role, $outcome->stagedFiles));
     }
 
     /** @param array<string, string> $planned */

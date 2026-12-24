@@ -99,7 +99,7 @@ The task history keeps a dry run's list of files for the days set on {page:Setti
 |---|---|
 | Writes, renames, moves, or deletes the file | Lists the file under *Would Change* |
 | Moves a replaced file to the trash | Leaves the trash as it is |
-| Holds output in {page:Staged} when *Finished Output* is *Always Wait* | Stages nothing, so the option is hidden |
+| Keeps a new version in {page:Staged} when *Finished Output* is *Always Wait*, which {setting:tasks.default_finished_output} on {page:Settings.General} can set for every task | Stages nothing, so the option is hidden |
 | Asks Sonarr, Radarr, and your media servers to rescan | Sends them nothing |
 | Remembers the file, so *Skip Processed Files* skips it next time | Remembers nothing, so the next run reads the file again |
 

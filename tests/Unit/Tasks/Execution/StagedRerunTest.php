@@ -9,6 +9,9 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Tasks\Execution\EditDryRunOptions;
+use App\Tasks\Execution\History\JobSettingsRepository;
+use App\Tasks\Execution\Models\RunSettingSource;
+use App\Tasks\Execution\RepeatedRunOptions;
 use App\Tasks\Execution\StagedRerun;
 use App\Tasks\Execution\TaskFirstScanGate;
 use App\Tasks\Execution\TaskHandler;
@@ -45,6 +48,9 @@ final class StagedRerunTest extends TestCase
 
     private bool $rejectFails = false;
 
+    /** The Finished Output the task had by default when the staging run started. */
+    private string $defaultThen = 'install';
+
     /** @var array<string, int> */
     private array $libraryFiles = ['/tv/Show S01E01-E02.mkv' => 40, '/tv/Movie part1.mkv' => 41, '/tv/Movie part2.mkv' => 42, '/tv/a.mkv' => 43];
 
@@ -63,6 +69,18 @@ final class StagedRerunTest extends TestCase
         self::assertSame(['type' => 'file', 'path' => '/tv/Show S01E01-E02.mkv', 'id' => 40], $form['targets'][0]);
         self::assertSame('always-wait', $form['options']['finished_output']);
         self::assertFalse($form['options']['dry_run']);
+    }
+
+    /** A run that held its task's default Finished Output follows the setting when it runs again. */
+    public function testARunThatHeldTheDefaultFollowsTheSettingAgain(): void
+    {
+        $this->defaultThen = 'always-wait';
+        $rerun = $this->rerun([$this->row(4, SplitMultiEpisodeFile::class, '/tv/Show S01E01-E02.mkv')]);
+
+        self::assertArrayNotHasKey('finished_output', self::assertSucceeded($rerun->form([4]))['options']);
+        self::assertSucceeded($rerun->launch([4], []));
+        self::assertIsArray($this->launches[0]['options']);
+        self::assertArrayNotHasKey('finished_output', $this->launches[0]['options']);
     }
 
     public function testALaunchNamesTheRowsItReplacesAndKeepsThePersonsOptions(): void
@@ -238,7 +256,16 @@ final class StagedRerunTest extends TestCase
         $gate = self::createStub(TaskFirstScanGate::class);
         $gate->method('pendingLibraries')->willReturnCallback(fn(): array => $this->firstScanPending);
 
-        return new StagedRerun($staged, $decisions, $jobs, new TaskRegistry(), $handler, $files, self::createStub(EditDryRunOptions::class), self::createStub(ResultHandler::class), $gate);
+        return new StagedRerun($staged, $decisions, $jobs, new TaskRegistry(), $handler, $files, self::createStub(EditDryRunOptions::class), self::createStub(ResultHandler::class), $gate, new RepeatedRunOptions(new TaskRegistry(), $this->jobSettings(), self::createStub(ResultHandler::class)));
+    }
+
+    /** The defaults the staging run recorded. */
+    private function jobSettings(): JobSettingsRepository
+    {
+        $settings = self::createStub(JobSettingsRepository::class);
+        $settings->method('forJob')->willReturn(Result::successWithArray(['finished_output' => ['value' => $this->defaultThen, 'source' => RunSettingSource::Settings]]));
+
+        return $settings;
     }
 
     /** The value at `$path` inside `$value`, asserting that each step on the way is an array. */

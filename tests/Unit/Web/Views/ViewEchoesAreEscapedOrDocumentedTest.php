@@ -125,7 +125,7 @@ final class ViewEchoesAreEscapedOrDocumentedTest extends TestCase
         // Scanning's New Subtitles header at 186, and Scanning's NFO Files header at 187, and the
         // Matches list that the layout draws in the sidebar of Metadata Matches at 188, and the
         // Subtitles page's Subtitle Cleaning header and rail at 189, and Settings → Backups' Set-Aside
-        // Files header at 190.
-        self::assertLessThan(191, $documented, "only ~44 echoes plus the shell's section headers and rails are taken on the author's word");
+        // Files header at 190, and Finished Output's cards in Setup's Safety step at 191.
+        self::assertLessThan(192, $documented, "only ~44 echoes plus the shell's section headers and rails are taken on the author's word");
     }
 }

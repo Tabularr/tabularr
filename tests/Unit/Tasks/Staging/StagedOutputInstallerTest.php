@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Staging;
 
+use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -184,6 +185,53 @@ final class StagedOutputInstallerTest extends TestCase
         self::assertTrue($outcome->changed);
         self::assertTrue($outcome->needsUpdate);
         self::assertTrue($outcome->writeRunHistory, 'a Restore follows the recorded replacement back to the original');
+    }
+
+    /**
+     * The subtitle files an embed took into the video go to the trash after the new version is in
+     * place, and keep their names while it takes one of its own. One that changed since stays beside
+     * the video, because the trash would take words the video does not hold, and one that is gone
+     * stops nothing.
+     */
+    public function testTheEmbeddedSubtitleFilesGoToTheTrashAfterTheNewVersion(): void
+    {
+        $replacement = new StagedFile($this->dir . '/.tmp/held.mkv', $this->source, StagedFileRole::Replacement);
+        $same = $this->embedded('Show - S01E01-E02.en.srt');
+        $changed = $this->embedded('Show - S01E01-E02.de.srt');
+        $gone = $this->embedded('Show - S01E01-E02.fr.srt');
+        file_put_contents($changed->tempPath, 'a better subtitle than before');
+        unlink($gone->tempPath);
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->expects($this->once())
+            ->method('installHeldVersion')
+            ->with(self::anything(), $replacement->tempPath, null, [$same->tempPath])
+            ->willReturnCallback(function () use ($same, $replacement): Result {
+                self::assertFileExists($same->tempPath, 'The subtitle file leaves only once the video holds it.');
+
+                return Result::successWithObject(FileReplacement::make($this->source, $replacement->finalPath, '/trash/x.mkv'));
+            });
+        $this->fileInstaller = $installer;
+
+        $outcome = $this->install([$replacement, $same, $changed, $gone], FileTransferFactory::sameDevice());
+
+        self::assertSame([[$same->tempPath, OutputKind::TrashConsumed]], self::declared($outcome));
+        self::assertFileDoesNotExist($same->tempPath);
+        self::assertFileExists($same->finalPath);
+        self::assertSame('a better subtitle than before', file_get_contents($changed->tempPath));
+        self::assertSame(
+            ['Show - S01E01-E02.de.srt changed after the output was staged, so it stays beside the video'],
+            array_column($outcome->report->details ?? [], 'text'),
+        );
+    }
+
+    /** A subtitle file in the folder as it was when the output was staged. */
+    private function embedded(string $name): StagedFile
+    {
+        $path = $this->dir . '/' . $name;
+        file_put_contents($path, 'words');
+        $stamp = FileStamp::of($path);
+
+        return new StagedFile($path, $this->dir . '/trash/' . $name, StagedFileRole::Archive, OutputKind::TrashConsumed, sourceSize: $stamp?->size, sourceMtime: $stamp?->mtime, sourceIdentity: $stamp?->identity, sourceEdges: StagedFile::edgesOf($stamp));
     }
 
     public function testAnInPlaceSubtitleInstallsAtTheOriginalPath(): void

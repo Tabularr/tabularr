@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Cache\CacheNamespace;
@@ -236,10 +237,10 @@ final class TaskDefinitionPresenter
         // The effective values, resolving the baseline, then the settings, then the
         // task's own defaults, so the panel opens showing what the run does. The task's
         // declared defaults win where it states one, which is why this merges under them
-        // rather than over.
+        // rather than over. Finished Output alone gives way to a stricter setting.
         $payload['default_options'] = array_merge(
             MasterOptions::resolveDefaults($definition->getDefaultOptions(), $this->runOptions, $definition->getHiddenMasterOptions()),
-            $definition->getDefaultOptions(),
+            FinishedOutput::underSetting($definition->getDefaultOptions(), $this->runOptions->getFinishedOutputSettingValue()),
         );
 
         return $payload;

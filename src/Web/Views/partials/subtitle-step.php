@@ -179,8 +179,10 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
     <?php endif; ?>
     <?php $stagedNoun = $step['stagedNoun'] ?? '';
     $stagedReplaces = $step['stagedReplaces'] ?? false;
-    if ($stagedNoun !== ''): ?>
-        <span class="sm-foot-note"><?= Icon::StatusInfo->html() ?> <span><?php include __DIR__ . '/_staged-output-note.php'; ?></span></span>
+    $stagedWaits = $step['stagedWaits'] ?? 0;
+    $stagedAtOnce = $step['stagedAtOnce'] ?? 0;
+    if ($stagedNoun !== '' || $stagedAtOnce > 0): ?>
+        <span class="sm-foot-note<?= $stagedAtOnce > 0 ? ' is-long' : '' ?>"><?= Icon::StatusInfo->html() ?> <span><?php include __DIR__ . '/_staged-output-note.php'; ?></span></span>
     <?php endif; ?>
     <?php // The Edit step's Save is pressed by Ctrl+S, the key of a builder's Save, through app/builder-keys.
     $savesByKey = $step['action'] === 'edit'; ?>

@@ -31,15 +31,17 @@ A player and a media server read a subtitle track's language from its tag. A tra
 5. A track Tabularr is not sure of keeps its tag, and the row says why: too little text, two languages in its lines, another language in more than a third of its cues, two close languages that read alike, or few words of a language Tabularr knows. The row names the language it reads most like. A track of one language with a few cues of another, such as a song, is still set.
 6. When *Languages to Set* lists languages and a track reads as another one, the track keeps its tag.
 7. For an MKV, it writes each language into the file's header with mkvpropedit, where the file stands.
-8. For an MP4, an M4V, or a MOV, it writes a new file with FFmpeg that copies every track and carries the new languages, and installs it in the original's place. A MOV keeps only the languages of QuickTime's own list, so a MOV whose subtitle reads as a language not on it, such as Zulu, is skipped with "A MOV file cannot hold the language Zulu. Convert this video to MKV first".
+8. For an MP4, an M4V, or a MOV, it writes a new file with FFmpeg that copies every track and carries the new languages, and installs it in the original's place, unless *Finished Output* is *Always Wait*. A MOV keeps only the languages of QuickTime's own list, so a MOV whose subtitle reads as a language not on it, such as Zulu, is skipped with "A MOV file cannot hold the language Zulu. Convert this video to MKV first".
 
 The task monitor's line says "Set the language of 2 subtitle tracks", with a tag for each track, such as "Subtitle 1: English", and a line for each track it left.
 
 ### Undo
 
-The task never holds its output in *Staged Files*, because a language it is not sure of is never written, so there is nothing to look at before it applies. An MKV is edited where it stands, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the track properties it changed, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes them back with mkvpropedit. An edit that is cut short, such as by a full disk or a power cut, is undone, as [Edit Tracks](/manual/edit-tasks/edit-tracks#undo) describes.
+An MKV is edited where it stands, right away and whatever *Finished Output* says, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the track properties it changed, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes them back with mkvpropedit. An edit that is cut short, such as by a full disk or a power cut, is undone, as [Edit Tracks](/manual/edit-tasks/edit-tracks#undo) describes.
 
-For an MP4, an M4V, or a MOV, the original moves to the trash and the new file takes its path, and *Restore* in *File History* puts the original back while the trash keeps it.
+With *Finished Output* at *Always Wait*, a new MP4, M4V, or MOV waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use until you accept it. *Reject* moves the new file to the trash.
+
+Once the new file is installed, the original is in the trash and the new file has its path, and *Restore* in *File History* puts the original back while the trash keeps it.
 
 ## What it needs
 

@@ -16,6 +16,8 @@ use App\Library\FileUse\FileUseVerdict;
 use App\MediaProcessing\Pipeline\Models\FileReplacement;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
@@ -162,6 +164,7 @@ final class AcceptStagedOutputTest extends TestCase
     {
         $held = $this->dir . '/.tmp/held.mkv';
         file_put_contents($held, 'converted');
+        $embedded = new EmbeddedSidecar($this->dir . '/Show S01E01-E02.de.srt', 'de', 412, 'c0ffee');
         $staged = new StagedOutput(
             id: 7,
             jobId: 12,
@@ -170,7 +173,7 @@ final class AcceptStagedOutputTest extends TestCase
             sourcePath: $this->source,
             sourceSize: 8,
             sourceMtime: 1_700_000_000,
-            files: [new StagedFile($held, $this->dir . '/Show S01E01-E02 [MBv1].mkv', StagedFileRole::Replacement)],
+            files: [new StagedFile($held, $this->dir . '/Show S01E01-E02 [MBv1].mkv', StagedFileRole::Replacement, embeddedFiles: [$embedded])],
             bytes: 9,
             stagedAt: '2026-09-24 10:00:00',
         );
@@ -212,6 +215,7 @@ final class AcceptStagedOutputTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->changed);
         self::assertSame([], $outcome->outputs, 'the reconciler follows the recorded replacement');
+        self::assertEquals([$embedded], EmbeddedTrackFacts::of($original)->sidecars, 'the subtitle rows of the new version follow the files it took in');
     }
 
     /**

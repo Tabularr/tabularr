@@ -22,7 +22,10 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Scanner\Parallel\ProviderLaneStateRepository;
 use App\Realtime\Mercure\Events\TaskJobsMutatedEvent;
 use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Execution\History\JobSettingsRepository;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
+use App\Tasks\Execution\Models\RunSettingSource;
+use App\Tasks\Execution\RepeatedRunOptions;
 use App\Tasks\Execution\Support\StoppedRunEvent;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Execution\TaskHandler;
@@ -124,6 +127,26 @@ final class TaskLifecycleServiceTest extends TestCase
         );
     }
 
+    /** A retry follows the setting where the run held its task's default Finished Output, and keeps a value a person chose. */
+    #[\PHPUnit\Framework\Attributes\TestWith(['install', null])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['always-wait', 'install'])]
+    public function testARetryRepeatsOnlyAChosenFinishedOutput(string $defaultThen, ?string $repeated): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'failed', options: ['finished_output' => 'install'])));
+        $launches = [];
+        $this->taskHandler->method('launch')->willReturnCallback(static function (array $input) use (&$launches): Result {
+            $launches[] = $input['options'] ?? null;
+            return Result::successWithArray(['job_id' => 8]);
+        });
+        $settings = self::createStub(JobSettingsRepository::class);
+        $settings->method('forJob')->willReturn(Result::successWithArray(['finished_output' => ['value' => $defaultThen, 'source' => RunSettingSource::Settings]]));
+        $repeatedOptions = new RepeatedRunOptions(new TaskRegistry(), $settings, self::createStub(ResultHandler::class));
+
+        self::assertTrue($this->service(repeatedOptions: $repeatedOptions)->retry(7)->isSuccess());
+
+        self::assertSame([$repeated === null ? [] : ['finished_output' => $repeated]], $launches);
+    }
+
     private TaskHandler&Stub $taskHandler;
     private TaskJobRepository&Stub $jobRepo;
     /** @var list<int> The real runs the job repository names for the dry run. */
@@ -151,6 +174,7 @@ final class TaskLifecycleServiceTest extends TestCase
         ?EndedOutputTemps $endedOutputs = null,
         ?LoggerInterface $logger = null,
         ?WorkPause $pause = null,
+        ?RepeatedRunOptions $repeatedOptions = null,
     ): TaskLifecycleService {
         return new TaskLifecycleService(
             $this->taskHandler,
@@ -173,6 +197,7 @@ final class TaskLifecycleServiceTest extends TestCase
             $laneStates ?? self::noProviderLaneStates(),
             endedOutputs: $endedOutputs,
             pause: $pause ?? new WorkPause(new DatabaseCompaction(__FILE__ . '/none.lock')),
+            repeatedOptions: $repeatedOptions,
         );
     }
 

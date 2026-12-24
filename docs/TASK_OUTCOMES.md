@@ -292,6 +292,11 @@ engine's. It is the shortest complete sentence, so a part that equals its whole 
 It claims nothing the counts do not support, so no sentence says "successfully" and a
 failure is a count or nothing.
 
+A run that skipped files because an output waits for them in Staged Files says so under the task's
+name on the Task Dashboard, through `TaskDashboardRowPresenter::waitingInStagedFilesLine()`, as
+"Skipped 3 files, because outputs of Convert to MKV were waiting in Staged Files", because `3 skipped`
+alone does not say that the person has something to accept.
+
 A canceled run's result reads `Canceled`, and its row on the Task Dashboard says under the task's
 name what the run did before it stopped, through `TaskResultPresenter::canceledSentence()`, in the
 task's own noun and change verb: `Canceled before any file was renamed.`, `Canceled after 2 series

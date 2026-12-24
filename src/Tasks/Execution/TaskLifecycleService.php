@@ -89,6 +89,8 @@ class TaskLifecycleService
         /** Where a retry of a run whose plan is read in pages copies its entries, see {@see PlanEntryDraft::fromRun()}. Optional for the tests that build the service without it, and the container names it. */
         private readonly ?PlanEntryDraft $planDraft = null,
         private readonly WorkPause $pause = new WorkPause(),
+        /** Reads which of the run's values nobody chose. Optional for the tests that build the service without it, and the container names it. */
+        private readonly ?RepeatedRunOptions $repeatedOptions = null,
     ) {}
 
     /**
@@ -788,12 +790,9 @@ class TaskLifecycleService
     {
         // A whole-scope run carries `run_all` and a scan carries `scan_gates` as launch keys,
         // which the launch writes back onto the job, so the option sanitizer never sees them.
-        $options = $job->taskOptions();
         // A new run of these options reads the defaults that changed since the run was saved,
         // as a run that waited in the queue does.
-        if ($job->optionsVersion !== null) {
-            $options = SavedTaskOptions::forRun($this->taskRegistry->get($job->taskKey), $options, $job->optionsVersion);
-        }
+        $options = $this->repeatedOptions?->of($job) ?? RepeatedRunOptions::atThisVersion($job, $this->taskRegistry);
         if ($job->taskKey === $this->taskRegistry->keyFor(EditTracks::class)) {
             // The saved plan holds the executable edits. Recipes are launch-time metadata.
             unset($options['track_recipes']);

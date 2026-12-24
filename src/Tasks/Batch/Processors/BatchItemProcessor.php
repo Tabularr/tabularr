@@ -1428,6 +1428,13 @@ class BatchItemProcessor
             $this->processState->recordProtected($outcome->protectedBy);
         }
 
+        // The run's own line says whose output its files wait for, because a person who chose Always
+        // Wait would otherwise read only that a later task skipped them.
+        if ($outcome->isSkipped() && $originalMediaFileId !== null
+            && ($outcome->report?->code === FileReport::CODE_STAGED_BY_OTHER_TASK || $outcome->report?->summary === FileReport::REASON_STAGED)) {
+            $this->processState->recordWaitingInStagedFiles($this->stagingSkipSet()->waitingFor($originalMediaFileId) ?? '');
+        }
+
         // A file the run limit stopped counts with the files it left unreached, because the run did
         // not go through it.
         if ($outcome->resolution === ItemResolution::Skipped

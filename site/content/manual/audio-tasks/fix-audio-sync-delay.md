@@ -45,7 +45,7 @@ The task removes the delay from the container. It puts that much near-silent sou
 
    A file that fails the check goes to the trash for you to look at, with `FAILED` in its name, and the original stays. {page:Settings.Trash} lists it as *Failed output*, and it expires with the rest of the trash.
 10. With *Convert Video to MKV*, a file that lost a track mkvmerge cannot read, such as the QuickTime text of a MOV file, waits in *Staged Files* whatever *Finished Output* says, and its row says "mkvmerge left out 1 subtitle track".
-11. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash. At *Wait When Unsure*, where *Finished Output* starts for this task, a file with a delay that only one of mkvmerge and MediaInfo reads waits in *Staged Files* instead, and its row names the track and the reader.
+11. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash. At *Wait When Unsure*, where *Finished Output* starts for this task unless {setting:tasks.default_finished_output} is *Always Wait*, a file with a delay that only one of mkvmerge and MediaInfo reads waits in *Staged Files* instead, and its row names the track and the reader.
 
 The task monitor reports "Removed a 0.5 s audio delay". With *Convert Video to MKV*, it reports "Fixed the audio delay and converted to MKV".
 
