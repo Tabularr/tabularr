@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Add Locking Tags keeps a series or movie to one release group, streaming service, or word.**
+  It adds a tag such as `lock-mark` to the title in Sonarr or Radarr, and the release profile that
+  requires MARK of every title with that tag, so later downloads come from the group most of its files
+  have. A title you locked with a release profile of your own keeps that lock, and Tabularr never
+  changes a profile you made. Each Sonarr and Radarr connection has a permission for it, *Allow Adding
+  Release Profiles*, which is off until you turn it on. Add Release Group Tags and Add Streaming Service
+  Tags still only tag.
 - **Tasks — Eight more tasks can wait for your approval.** Embed Subtitles, Add Blank Forced Subtitle
   Tracks, Mark Commentary Tracks, Set Languages of Undetermined Audio Tracks, Set Languages of
   Undetermined Subtitle Tracks, Remove Words from Track Titles, Name Tracks from MediaInfo, and Set
@@ -117,6 +124,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Add Release Group Tags knows its own tag of a group with a dot in its name.** Sonarr and
+  Radarr hold the group `E.N.D` as the tag `-e-n-d`, which the task did not recognize, so it tried to add
+  the tag again on every run and could give the title a second group's tag.
 - **Docs — An old link into the manual still finds its heading.** When a heading of the manual or the
   guides got another name, a bookmark of its address opened the page at its top. An address with an
   earlier name now goes to the heading, on the website and in the app's help panel.

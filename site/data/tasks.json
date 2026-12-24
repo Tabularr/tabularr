@@ -10853,7 +10853,7 @@
         },
         "5184af5c": {
             "label": "Add Release Group Tags",
-            "description": "The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. A tag locks nothing by itself until a release profile in Sonarr or Radarr requires the group for that tag.",
+            "description": "The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. The tag alone locks nothing, and *Add Locking Tags* locks a title.",
             "notice": "",
             "category": "connections",
             "labels": [
@@ -10963,6 +10963,10 @@
             ],
             "own_skips": [
                 {
+                    "reason": "{manager} records no release group for this file",
+                    "when": "Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so *Add Release Group Tags* has no group to tag."
+                },
+                {
                     "reason": "No media manager covers this title",
                     "when": "No Sonarr or Radarr connection has a root folder over the file's path."
                 },
@@ -10973,10 +10977,6 @@
                 {
                     "reason": "The media manager did not take the tag change",
                     "when": "Sonarr or Radarr answers the first tag change without applying it, as when it finds no title at the file's folder. Its answer follows the reason."
-                },
-                {
-                    "reason": "{manager} records no release group for this file",
-                    "when": "Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so *Add Release Group Tags* has no group to tag."
                 }
             ]
         },
@@ -15352,6 +15352,174 @@
             "requires_one_of": [],
             "skips": []
         },
+        "9c14f09e": {
+            "label": "Add Locking Tags",
+            "description": "Sonarr or Radarr downloads each series or movie only from one release group or one streaming service, or only with a word you choose. Tabularr adds the tag and the release profile for it.",
+            "notice": "A locked title downloads nothing else, so it can miss an episode that its release group never releases. To unlock a title, take its tag off in Sonarr or Radarr.",
+            "category": "connections",
+            "labels": [
+                {
+                    "text": "Connected apps",
+                    "tone": "neutral",
+                    "title": "Changes Sonarr, Radarr, Lidarr, or a media server, and no file."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Manage/LockTitlesToReleases.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "metadata"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": [
+                    "avi",
+                    "mp4",
+                    "m4v",
+                    "ts",
+                    "mkv"
+                ],
+                "required_connections": [
+                    [
+                        "Radarr",
+                        "Sonarr"
+                    ]
+                ]
+            },
+            "options": [
+                {
+                    "key": "release_groups",
+                    "label": "Release Groups to Lock",
+                    "type": "tag-input",
+                    "description": "A title is locked to the group in this list that most of its files come from, as Sonarr or Radarr records it.",
+                    "default": []
+                },
+                {
+                    "key": "streaming_services",
+                    "label": "Streaming Services to Lock",
+                    "type": "tag-input",
+                    "description": "A title is locked to the service in this list that most of its file names carry, such as AMZN.",
+                    "default": []
+                },
+                {
+                    "key": "words",
+                    "label": "Words to Lock",
+                    "type": "tag-input",
+                    "description": "A title is locked to the word in this list that most of its file names carry, such as 1080p or DUAL. The word has to stand in the names of the releases too.",
+                    "default": []
+                },
+                {
+                    "key": "opt_out_tag",
+                    "label": "Opt-Out Tag",
+                    "type": "text",
+                    "description": "A title carrying this tag in Sonarr or Radarr is skipped. Leave blank to lock every title that fits.",
+                    "default": "dont-auto-tag"
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "check_file_use": false,
+                "include_extensions": [
+                    "avi",
+                    "mp4",
+                    "m4v",
+                    "ts",
+                    "mkv"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "{manager} does not hold this title",
+                    "when": "Sonarr or Radarr has no series or movie at the title's folder."
+                },
+                {
+                    "reason": "Allow Adding Release Profiles is off in Tabularr's {manager} connection",
+                    "when": "*Allow Adding Release Profiles* is off in the connection. A dry run needs no permission."
+                },
+                {
+                    "reason": "The title is already locked to {value}",
+                    "when": "A release profile that is on already holds the title to one release group, streaming service, or word, whoever made it. The details name the profile."
+                },
+                {
+                    "reason": "The title is locked to {values} at once, so no release fits it",
+                    "when": "Two release profiles hold the title to two release groups or two streaming services, so every release fails one of them. Tabularr removes neither, because a person can have added both."
+                },
+                {
+                    "reason": "The release profile that locks the title to {value} is off",
+                    "when": "The title has the tag, and the release profile of that tag is off in Sonarr or Radarr. Tabularr never turns on a release profile a person turned off."
+                },
+                {
+                    "reason": "No file of the title fits the lists",
+                    "when": "None of the title's files comes from a release group or a streaming service in the lists, and no file name carries a word in them."
+                },
+                {
+                    "reason": "The tag {tag} already locks titles to {value}",
+                    "when": "Two names give the same tag, as `E.N.D` and `E-N-D` both give `lock-e-n-d`, and a release profile already uses the tag for the other one."
+                },
+                {
+                    "reason": "{manager} cannot hold a tag for {value}",
+                    "when": "A tag in Sonarr and Radarr holds only the letters A to Z, digits, and hyphens, and the name has none of them."
+                },
+                {
+                    "reason": "The run added no more release profiles to {manager}",
+                    "when": "Sonarr or Radarr kept a release profile without its tag earlier in the run, so Tabularr adds no more profiles there."
+                },
+                {
+                    "reason": "No media manager covers this title",
+                    "when": "No Sonarr or Radarr connection has a root folder over the file's path."
+                },
+                {
+                    "reason": "The title has the opt-out tag {tag}",
+                    "when": "The title carries the *Opt-Out Tag* in Sonarr or Radarr, compared without regard to case."
+                },
+                {
+                    "reason": "The media manager did not take the tag change",
+                    "when": "Sonarr or Radarr answers the first tag change without applying it, as when it finds no title at the file's folder. Its answer follows the reason."
+                }
+            ]
+        },
         "a0c5135a": {
             "label": "Add AC3 Track from DTS or TrueHD",
             "description": "An AC3 track made from the main DTS or TrueHD track is added beside it, because many TVs and soundbars cannot pass DTS or TrueHD to the speakers. MKV, MP4, M4V, and MOV files keep their container.",
@@ -16397,7 +16565,7 @@
         },
         "ae01d58d": {
             "label": "Add Streaming Service Tags",
-            "description": "The streaming service in each filename becomes a tag on its series or movie in Sonarr or Radarr.",
+            "description": "The streaming service in each filename becomes a tag on its series or movie in Sonarr or Radarr. The tag alone locks nothing, and *Add Locking Tags* locks a title.",
             "notice": "",
             "category": "connections",
             "labels": [
@@ -16517,10 +16685,6 @@
                 {
                     "reason": "The media manager did not take the tag change",
                     "when": "Sonarr or Radarr answers the first tag change without applying it, as when it finds no title at the file's folder. Its answer follows the reason."
-                },
-                {
-                    "reason": "{manager} records no release group for this file",
-                    "when": "Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so *Add Release Group Tags* has no group to tag."
                 }
             ]
         },

@@ -171,7 +171,7 @@ a season. No task works per library, so there is no library unit.
 | Unit | Tasks |
 |---|---|
 | `Season` | Find Mixed Audio Language, Find Mixed Release Groups, Find Mixed Resolution, Find Mixed Streaming Platforms, Find Mixed Video Quality |
-| `Title` | Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask Connections to Rescan, Delete Title, Lock Titles and Summaries in Media Servers, Unlock Titles and Summaries in Media Servers, Write .plexmatch Files, Remove .plexmatch Files, Write Artwork Files |
+| `Title` | Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask Connections to Rescan, Delete Title, Lock Titles and Summaries in Media Servers, Unlock Titles and Summaries in Media Servers, Write .plexmatch Files, Remove .plexmatch Files, Write Artwork Files, Add Locking Tags |
 | `File` | Every other task, including those that batch by season, title or folder for speed, such as Find Abnormal Episode Bitrate, Rename Files in Media Manager, and Rename Files to Episode Order |
 
 The task runner handles the unit, and no task groups its own rows.

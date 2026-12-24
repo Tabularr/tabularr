@@ -51,6 +51,12 @@ final readonly class MetadataChangeFact
         return new self(MetadataChangeKind::MediaManagerTagRemoved, $tag);
     }
 
+    /** A release profile of this name was added to the media manager of the title. */
+    public static function releaseProfileAdded(string $name): self
+    {
+        return new self(MetadataChangeKind::ReleaseProfileAdded, $name);
+    }
+
     /** A field on the Servarr file record was updated, such as `language`. */
     public static function mediaManagerFieldUpdated(string $field): self
     {

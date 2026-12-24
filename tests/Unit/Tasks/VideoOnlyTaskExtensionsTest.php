@@ -39,6 +39,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         'fe2ebb3f' => 'Convert Image-Based Subtitles to SRT Tracks',
         '1bc47f76' => 'Mark Commentary Tracks',
         'cf3a9da4' => 'Set Languages of Undetermined Audio Tracks',
+        '9c14f09e' => 'Add Locking Tags',
         '5184af5c' => 'Add Release Group Tags',
         'ae01d58d' => 'Add Streaming Service Tags',
         'f87fd7d4' => 'Check Browser Stream Skips',

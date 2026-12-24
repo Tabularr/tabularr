@@ -14,7 +14,7 @@ help:
 
 ## When to use it
 
-Use it when a show should keep coming from one release group, so its episodes match. {task:ae01d58d} does the same for the streaming service.
+Use it when a show should keep coming from one release group, so its episodes match, and you want to make the release profile yourself, or when another program reads the tag. {task:9c14f09e} adds a tag and the release profile together. {task:ae01d58d} tags the streaming service.
 
 ## What it does
 
@@ -30,7 +30,7 @@ The tag only marks the title. Sonarr and Radarr keep downloading from any group 
 2. In "Must Contain", type the group as release names write it, with its hyphen, such as `-MARK`.
 3. In "Tags", pick the tag this task added, such as `-mark`, and save the profile.
 
-Every title that carries the tag `-mark` then downloads only releases whose names contain `-MARK`. A title without the tag is not affected. Radarr has the same "Release Profiles" section in the same place. Tabularr does not write the release profile for you, so you add one profile for each group you list.
+Every title that carries the tag `-mark` then downloads only releases whose names contain `-MARK`. A title without the tag is not affected. Radarr has the same "Release Profiles" section in the same place. This task does not write the release profile for you, so you add one profile for each group you list. {task:9c14f09e} does both.
 
 <!-- fold What is a release profile? -->
 A release profile is a rule in Sonarr or Radarr about which releases a title may download. "Must Contain" lists words a release name has to hold, and "Tags" limits the rule to the titles that carry one of the tags, so one profile can lock many titles to one group while other titles download as before.
@@ -95,7 +95,7 @@ A title with a tag from *Release Groups to Tag* gets no other group's tag, even 
 
 ### A group Sonarr cannot make a tag of
 
-Sonarr and Radarr take only letters, digits, and hyphens in a tag. A group such as `E.N.D` cannot become a tag, and the title's line says what Sonarr or Radarr answered.
+Sonarr and Radarr take only letters, digits, and hyphens in a tag, so the group `E.N.D` becomes the tag `-e-n-d`. A group whose name has none of them, such as one written in Chinese, cannot become a tag, and its titles get none.
 
 ## Examples
 
