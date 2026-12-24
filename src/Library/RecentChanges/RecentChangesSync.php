@@ -80,6 +80,16 @@ class RecentChangesSync
     ) {}
 
     /**
+     * The connections a run can read, which a scan asks for before it reads their feeds.
+     *
+     * @return list<Connection>
+     */
+    public function feedConnections(): array
+    {
+        return $this->feedConnections->usable();
+    }
+
+    /**
      * One run over every connection with a feed, at `$now` in this machine's clock.
      *
      * Each connection is read in parts of at most
@@ -125,7 +135,7 @@ class RecentChangesSync
     private function runOpen(int $now, ?\Closure $mayGoOn, ?\Closure $progress, string $onlyConnection): RecentChangesOutcome
     {
         $outcome = new RecentChangesOutcome($this->runWatch?->notRead() ?? $this->reach->notRead());
-        $feeds = $this->feedConnections->usable();
+        $feeds = $this->feedConnections();
         if ($onlyConnection !== '') {
             $feeds = array_values(array_filter($feeds, static fn(Connection $connection): bool => $connection->id === $onlyConnection));
         }

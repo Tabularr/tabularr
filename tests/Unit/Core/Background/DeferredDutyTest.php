@@ -33,7 +33,7 @@ final class DeferredDutyTest extends TestCase
     /** The duty is made at its first tick, and from then on it is asked at every pass and names its own next tick. */
     public function testADutyIsMadeAtItsFirstTickAndRunsAsOftenAsItAsks(): void
     {
-        $inner = new CountingDuty(nextTick: 7);
+        $inner = new BacklogAndRecycleDuty(nextTick: 7);
         $made = 0;
         $duty = new DeferredDuty('counting', static function () use ($inner, &$made): BackgroundDuty {
             $made++;
@@ -63,7 +63,7 @@ final class DeferredDutyTest extends TestCase
                 (new ThrowingOperation())();
             }
 
-            return new CountingDuty();
+            return new BacklogAndRecycleDuty();
         }, $this->clock);
 
         $failed = $duty->tick();
@@ -114,7 +114,7 @@ final class DeferredDutyTest extends TestCase
     /** An error of the duty's own work reaches the runner as before, which logs it, and the duty stays. */
     public function testAnErrorOfTheDutysOwnWorkIsNotAFailureToMakeIt(): void
     {
-        $inner = new CountingDuty(throws: true);
+        $inner = new BacklogAndRecycleDuty(throws: true);
         $duty = new DeferredDuty('throwing', static fn(): BackgroundDuty => $inner, $this->clock);
 
         $heard = null;
@@ -196,7 +196,7 @@ final class OneLookDuty implements BackgroundDuty
     }
 }
 
-final class CountingDuty implements BackgroundDuty, DutyWithBacklog, DutyThatRecyclesTheRunner
+final class BacklogAndRecycleDuty implements BackgroundDuty, DutyWithBacklog, DutyThatRecyclesTheRunner
 {
     public int $ticks = 0;
 

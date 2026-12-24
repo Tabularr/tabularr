@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Background;
 
 use App\Config\SettingsRegistry;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use Closure;
@@ -64,12 +65,12 @@ final class DeferredDuty implements BackgroundDuty, DutyWithBacklog, DutyThatRec
         try {
             $this->duty ??= ($this->make)();
         } catch (Throwable $cause) {
-            return $this->notMade(Result::runtimeFailure(sprintf(self::NOT_MADE, $this->name, $cause->getMessage())));
+            return $this->notMade(Result::runtimeFailure(sprintf(self::NOT_MADE, LogText::name($this->name), $cause->getMessage())));
         }
         try {
             $result = $this->duty->tick();
         } catch (DutyServiceNotMade $cause) {
-            return $this->notMade(Result::runtimeFailure(sprintf(self::NOT_MADE, $this->name, $cause->getMessage())));
+            return $this->notMade(Result::runtimeFailure(sprintf(self::NOT_MADE, LogText::name($this->name), $cause->getMessage())));
         }
         $this->retryAt = null;
         $this->reported = null;
