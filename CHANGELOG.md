@@ -50,6 +50,26 @@ All notable changes to this project are documented here. The format follows
 - **Processing — The French word ici that OCR read as `lvl` is written as ici.** Repair Text Errors
   wrote it as `Ivl`, which is no word. `lvl` that is short for level, as in `lvl 20`, stays, and so do
   abbreviations such as `lcd` and `ltd`, which became `Icd` and `Itd`.
+- **Connections — Plex drops the old path of a renamed title soon after the rename.** Plex can go on
+  listing a video at its old path when the library holds an identical copy of it. Tabularr now asks
+  Plex about such a title a minute after the run, and has Plex scan the old folder when the path is
+  still there. Before, that waited for the next Scan & Update. Titles without a copy cost Plex nothing
+  more.
+- **Connections — An album with new files leaves Tabularr together with the other albums of its
+  artist.** After you delete an artist in Lidarr, an album whose new files a large Scan & Update was
+  still reading stayed for one Scan & Update longer than the artist's other albums.
+- **Tasks — Deep Scan & Update goes on where TMDB or TheTVDB stopped it.** When a provider ends the
+  check early, the next run starts with the titles that were not checked and then goes round to the
+  first one. Before, every run started from the first title, so the last titles of a large library
+  could wait for many runs.
+- **UI — A poster on Title Matching that failed to load comes back.** When TMDB or TheTVDB does not
+  answer for a moment, Tabularr asks for the poster again the next time you look, after a minute.
+  Before, the poster stayed missing for six hours.
+- **Tasks — Shorten the Title Folder keeps as many words as Shorten Long Titles does.** In a folder
+  name such as `Starship!__2026__{tvdbid=1}`, where the separator is also the replacement for the
+  parentheses, it could cut one word more than it needed to.
+- **Connections — Deep Scan & Update notices a changed rating that holds a `|`.** Two different
+  ratings of TMDB or TheTVDB could read as the same one when their text held that sign.
 - **Processing — A power cut in the middle of an edit of an MKV is undone.** Edit Tracks and the
   other tasks that change an MKV where it stands could leave it with no tracks when the power went,
   or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file

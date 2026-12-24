@@ -23,8 +23,9 @@ interface MetadataProviderArtwork extends ConnectionPort
     /**
      * One kind of a title's or a season's art, or null when the path or the fetch fails. The
      * `$original` is the image at the size the provider keeps it, which Write Artwork Files saves.
+     * The `$diagnostics` collect a request that got no answer, as in {@see fetchPersonPhoto()}.
      */
-    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind, bool $original = false): ?CoverImage;
+    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind, bool $original = false, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage;
 
     /** An episode's still, or null when the path or the fetch fails. */
     public function fetchEpisodeStill(Connection $connection, string $path): ?CoverImage;

@@ -8,6 +8,7 @@ use App\Core\Progress\WorkProgressListener;
 use App\Library\Merge\DeferredMerge;
 use App\Library\Scanner\ScanFence;
 use App\Library\Scanner\ScanPaths;
+use App\MediaManager\HeldBackAlbums;
 use App\MediaManager\MediaManagerReadPace;
 use App\MediaManager\MediaManagerScanSync;
 use App\MediaManager\MediaManagerScanSyncs;
@@ -90,8 +91,9 @@ final class ForwardingMediaManagerScanSync implements MediaManagerScanSync
         ?WorkProgressListener $progress = null,
         array                 $skipTitleIds = [],
         ?DeferredMerge        $deferredMerge = null,
+        ?HeldBackAlbums       $heldBack = null,
     ): MediaManagerSyncStats {
-        return $this->calls->syncForceForDirectories($directoryPrefixes, $preferBulkPathLookup, $progress, $skipTitleIds, $deferredMerge, $type);
+        return $this->calls->syncForceForDirectories($directoryPrefixes, $preferBulkPathLookup, $progress, $skipTitleIds, $deferredMerge, $type, $heldBack);
     }
 
     public function syncForceForScan(
@@ -101,7 +103,8 @@ final class ForwardingMediaManagerScanSync implements MediaManagerScanSync
         ?WorkProgressListener $progress = null,
         array                 $skipTitleIds = [],
         ?DeferredMerge        $deferredMerge = null,
+        ?HeldBackAlbums       $heldBack = null,
     ): MediaManagerSyncStats {
-        return $this->calls->syncForceForDirectories($directoryPrefixes->paths, $preferBulkPathLookup, $progress, $skipTitleIds, $deferredMerge, $type);
+        return $this->calls->syncForceForDirectories($directoryPrefixes->paths, $preferBulkPathLookup, $progress, $skipTitleIds, $deferredMerge, $type, $heldBack);
     }
 }

@@ -41,6 +41,7 @@ use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Scanner\ScanFence;
 use App\Library\TitleNames\TitleNameRepository;
+use App\MediaManager\HeldBackAlbums;
 use App\MediaManager\MediaManagerOwedReads;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
@@ -495,25 +496,88 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
 
     /**
      * A full sync that holds the album back, as wave 1 of a parallel Scan & Update holds back an
-     * album with new files to read, keeps the mark an earlier full sync gave it, and so does wave
-     * 2, which reads only the albums held back. The next full sync that reads the album is then the
-     * second, and lets it go.
+     * album with new files to read, keeps the mark an earlier full sync gave it. Wave 2 reads only
+     * the albums held back, and with the full wave 1 before it that is the album's second full
+     * sync, so the album goes in the same Scan & Update as the artist's other albums.
      */
-    public function testAFullSyncThatHoldsTheAlbumBackKeepsItsMark(): void
+    public function testAnAlbumWaveOneHeldBackIsLetGoByWaveTwo(): void
     {
         $service = $this->fullySynced();
         $this->deletedArtists = [1];
         $service->syncForce(preferBulkPathLookup: true);
         self::assertSame(1, $this->marks());
 
-        $service->syncForce(preferBulkPathLookup: true, skipTitleIds: [1]);
+        $waveOne = $service->syncForce(preferBulkPathLookup: true, skipTitleIds: [1]);
         self::assertSame(1, $this->marks(), 'Wave 1 did not read the album, so its mark stays.');
-        $service->syncForceForDirectories('lidarr', [self::ALBUMS[1]['folder']], preferBulkPathLookup: true);
-        self::assertSame([1, 2], $this->heldTitles());
-        self::assertSame(1, $this->marks(), 'Wave 2 is no full sync, so its mark stays.');
+        self::assertSame([1], $waveOne->fullSyncs(), 'Wave 1 compared every other album the connection holds.');
+
+        $this->waveTwo($service, [1], $waveOne->fullSyncs());
+        self::assertSame([2], $this->heldTitles(), 'Wave 2 read the album, so it is the second full sync.');
+        self::assertSame(0, $this->marks());
+    }
+
+    /** An album the first of the two Scan & Updates held back has its count from that run's wave 2, so the second run lets it go. */
+    public function testAnAlbumHeldBackByTheFirstRunIsMarkedByItsWaveTwo(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+
+        $waveOne = $service->syncForce(preferBulkPathLookup: true, skipTitleIds: [1]);
+        self::assertSame(0, $this->marks());
+        $this->waveTwo($service, [1], $waveOne->fullSyncs());
+        self::assertSame([1, 2], $this->heldTitles(), 'One run alone takes nothing away.');
+        self::assertSame(1, $this->marks());
 
         $service->syncForce(preferBulkPathLookup: true);
-        self::assertSame([2], $this->heldTitles(), 'The second full sync that read the album lets it go.');
+        self::assertSame([2], $this->heldTitles());
+    }
+
+    /** An album both waves of one run read, as one whose files changed during the scan, is counted once. */
+    public function testAnAlbumBothWavesReadIsCountedOnce(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+
+        $waveOne = $service->syncForce(preferBulkPathLookup: true, skipTitleIds: [2]);
+        self::assertSame(1, $this->marks(), 'Wave 1 read the album and marked it.');
+        $this->waveTwo($service, [2], $waveOne->fullSyncs(), [1, 2]);
+
+        self::assertSame([1, 2], $this->heldTitles());
+        self::assertSame(1, $this->marks(), 'Its mark stays for the next run.');
+    }
+
+    /** Wave 2 takes nothing away after a wave 1 that was not full, and neither does one Lidarr did not answer. */
+    public function testWaveTwoCountsForNothingWithoutAFullWaveOneOrAnAnswer(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+        $service->syncForce(preferBulkPathLookup: true);
+
+        $partial = $service->syncForceForDirectories('lidarr', [self::ALBUMS[2]['folder']], preferBulkPathLookup: true);
+        self::assertSame([], $partial->fullSyncs(), 'A sync of some albums is not full.');
+        $this->waveTwo($service, [1], $partial->fullSyncs());
+        self::assertSame([1, 2], $this->heldTitles());
+        self::assertSame(1, $this->marks());
+
+        $this->artistListFails = true;
+        self::assertSame([], $service->syncForce(preferBulkPathLookup: true, skipTitleIds: [1])->fullSyncs(), 'A sync with a failed request is not full.');
+        $this->waveTwo($service, [1], [1]);
+        self::assertSame([1, 2], $this->heldTitles(), 'Lidarr did not answer wave 2.');
+        self::assertSame(1, $this->marks());
+    }
+
+    /**
+     * Wave 2 of a parallel Scan & Update: a force sync of the albums at `$readTitleIds`, which are
+     * the held-back ones unless more are given, after a wave 1 that was full for `$fullSyncs`.
+     *
+     * @param list<int> $heldBack
+     * @param list<int> $fullSyncs
+     * @param list<int>|null $readTitleIds
+     */
+    private function waveTwo(ServarrSyncService $service, array $heldBack, array $fullSyncs, ?array $readTitleIds = null): void
+    {
+        $folders = array_map(static fn(int $titleId): string => self::ALBUMS[$titleId]['folder'], $readTitleIds ?? $heldBack);
+        $service->syncForceForDirectories('lidarr', $folders, preferBulkPathLookup: true, heldBack: new HeldBackAlbums($heldBack, $fullSyncs));
     }
 
     /** It is the same when every sync goes by the folders of the libraries, as Get Latest from Media Managers does over all of them. */

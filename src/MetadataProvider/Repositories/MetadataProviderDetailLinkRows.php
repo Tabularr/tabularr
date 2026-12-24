@@ -144,6 +144,8 @@ final class MetadataProviderDetailLinkRows
      * Whether the title's links are exactly those a replace with `$details` would insert: the same
      * keywords, companies in the same roles, and lists at the same positions, and the same ratings.
      * The first of two items with the same key wins, as the inserts that ignore a duplicate keep it.
+     * Each link is compared as the list of its values, because a value a provider wrote, such as the
+     * description of a rating, can hold any sign that would join them into one text.
      *
      * @return Result<never>|bool a failure, or the answer
      */
@@ -151,27 +153,27 @@ final class MetadataProviderDetailLinkRows
     {
         $wanted = ['keywords' => [], 'companies' => [], 'ratings' => [], 'lists' => []];
         foreach ($details->keywords as $position => $keyword) {
-            $wanted['keywords'][$keyword['id']] ??= $keyword['id'] . '|' . $position;
+            $wanted['keywords'][serialize([$keyword['id']])] ??= [$keyword['id'], (string) $position];
         }
         foreach ($details->companies as $position => $company) {
-            $wanted['companies'][$company['id'] . '|' . $company['role']->value] ??= $company['id'] . '|' . $company['role']->value . '|' . $position;
+            $wanted['companies'][serialize([$company['id'], $company['role']->value])] ??= [$company['id'], $company['role']->value, (string) $position];
         }
         foreach ($details->ratings as $rating) {
-            $identity = $rating['country'] . '|' . $rating['rating'] . '|' . $rating['description'];
-            $wanted['ratings'][$identity] ??= $identity;
+            $identity = [$rating['country'], $rating['rating'], $rating['description']];
+            $wanted['ratings'][serialize($identity)] ??= $identity;
         }
         foreach ($details->lists as $position => $list) {
-            $wanted['lists'][$list['id']] ??= $list['id'] . '|' . $position;
+            $wanted['lists'][serialize([$list['id']])] ??= [$list['id'], (string) $position];
         }
         $queries = [
-            'keywords'  => "SELECT k.provider_keyword_id || '|' || t.position AS link FROM metadataprovider_title_keywords t
-                JOIN metadataprovider_keywords k ON k.id = t.keyword_id WHERE t.media_title_id = :media_title_id AND t.connection_id = :connection_id AND k.service = :service",
-            'companies' => "SELECT c.provider_company_id || '|' || t.role || '|' || t.position AS link FROM metadataprovider_title_companies t
-                JOIN metadataprovider_companies c ON c.id = t.company_id WHERE t.media_title_id = :media_title_id AND t.connection_id = :connection_id AND c.service = :service",
-            'ratings'   => "SELECT r.country || '|' || r.rating || '|' || r.description AS link FROM metadataprovider_title_ratings t
-                JOIN metadataprovider_ratings r ON r.id = t.rating_id WHERE t.media_title_id = :media_title_id AND t.connection_id = :connection_id",
-            'lists'     => "SELECT l.provider_list_id || '|' || t.position AS link FROM metadataprovider_title_lists t
-                JOIN metadataprovider_lists l ON l.id = t.list_id WHERE t.media_title_id = :media_title_id AND t.connection_id = :connection_id AND l.service = :service",
+            'keywords'  => 'SELECT k.provider_keyword_id, t.position FROM metadataprovider_title_keywords t
+                JOIN metadataprovider_keywords k ON k.id = t.keyword_id WHERE t.media_title_id = :media_title_id AND t.connection_id = :connection_id AND k.service = :service',
+            'companies' => 'SELECT c.provider_company_id, t.role, t.position FROM metadataprovider_title_companies t
+                JOIN metadataprovider_companies c ON c.id = t.company_id WHERE t.media_title_id = :media_title_id AND t.connection_id = :connection_id AND c.service = :service',
+            'ratings'   => 'SELECT r.country, r.rating, r.description FROM metadataprovider_title_ratings t
+                JOIN metadataprovider_ratings r ON r.id = t.rating_id WHERE t.media_title_id = :media_title_id AND t.connection_id = :connection_id',
+            'lists'     => 'SELECT l.provider_list_id, t.position FROM metadataprovider_title_lists t
+                JOIN metadataprovider_lists l ON l.id = t.list_id WHERE t.media_title_id = :media_title_id AND t.connection_id = :connection_id AND l.service = :service',
         ];
         $bindings = [':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]];
         foreach ($queries as $part => $sql) {
@@ -185,10 +187,12 @@ final class MetadataProviderDetailLinkRows
             if ($stored->isFailure()) {
                 return Result::databaseFailure($stored->getMessage())->withCategory(LogCategory::forClass(self::class));
             }
-            $held = array_map(static fn(array $row): string => RowCast::string($row['link'] ?? null), $stored->getValue());
-            $given = array_values($wanted[$part]);
-            sort($held);
-            sort($given);
+            // Each row's values are read as text, in the order of the query's columns, and written in
+            // one unambiguous form, so the two sets sort alike.
+            $held = array_map(static fn(array $row): string => serialize(array_map(RowCast::string(...), array_values($row))), $stored->getValue());
+            $given = array_map(serialize(...), array_values($wanted[$part]));
+            sort($held, SORT_STRING);
+            sort($given, SORT_STRING);
             if ($held !== $given) {
                 return false;
             }

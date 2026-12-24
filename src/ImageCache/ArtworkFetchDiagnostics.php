@@ -40,6 +40,13 @@ final class ArtworkFetchDiagnostics
     public bool $answered = false;
 
     /**
+     * Whether a request failed in a way that passes: nothing answered it, or the source answered that
+     * it is busy or that it failed itself. Any other error is the source's answer for this image, which
+     * asking again soon would only give again.
+     */
+    public bool $mayAnswerLater = false;
+
+    /**
      * Records transport and response errors without exposing upstream addresses or credentials.
      *
      * A 304 says the held image is still the one. A 406 is a miss like a 404. Sonarr and Radarr answer a missing cover with 406 when the
@@ -51,6 +58,7 @@ final class ArtworkFetchDiagnostics
             return;
         }
         $this->answered = $this->answered || $status !== 0;
+        $this->mayAnswerLater = $this->mayAnswerLater || $status === 0 || $status === 408 || $status === 425 || $status === 429 || $status >= 500;
         if ($status < 200 || $status >= 300) {
             $this->errors[] = $status === 0 ? 'Artwork request failed' : 'Artwork request returned HTTP ' . $status;
             return;
@@ -87,5 +95,6 @@ final class ArtworkFetchDiagnostics
         $this->sources = array_values(array_unique([...$this->sources, ...$other->sources]));
         $this->unreadable = [...$this->unreadable, ...$other->unreadable];
         $this->unansweredConnections += $other->unansweredConnections;
+        $this->mayAnswerLater = $this->mayAnswerLater || $other->mayAnswerLater;
     }
 }

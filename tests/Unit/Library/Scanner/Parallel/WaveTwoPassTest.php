@@ -9,6 +9,7 @@ use App\Library\Scanner\Parallel\LaneScope;
 use App\Library\Scanner\Parallel\WaveTwoPass;
 use App\Library\Scanner\Parallel\WaveTwoPassKind;
 use App\Library\Scanner\Parallel\WaveTwoPassResult;
+use App\MediaManager\HeldBackAlbums;
 use App\MediaManager\MediaManagerSyncStats;
 use App\MediaServer\MusicSectionMode;
 use App\MediaServer\Support\MediaServerSyncStats;
@@ -42,6 +43,7 @@ final class WaveTwoPassTest extends TestCase
             pendingTitlePaths: ['emby_2' => ['/media/TV/Show'], 'jellyfin_main' => ['/media/Movies/Film (2001)']],
             feedTitles: ['emby_2' => new MediaServerFeedTitles(['/media/TV/Show'], ['/media/TV/Show' => ['a1', 'a2']])],
             walkCovers: ['emby_2' => new MediaServerWalkCover(['/media/TV/Show'], ['/media/TV/Other'], ['/media/TV'])],
+            heldBack: new HeldBackAlbums([11, 12], [3]),
         );
 
         $read = WaveTwoPass::fromSaved(Json::decodeStored((string) Json::encodeStored($pass->toSaved()), $error));
@@ -53,6 +55,9 @@ final class WaveTwoPassTest extends TestCase
         self::assertSame(MusicSectionMode::Exclude, $read->musicSections);
         self::assertTrue($read->walkCovers['emby_2']->counts('/media/TV/Other/Season 1/e1.mkv'));
         self::assertTrue($read->walkCovers['emby_2']->fills('/media/TV'));
+        self::assertSame([11, 12], $read->heldBack?->titleIds);
+        self::assertTrue($read->heldBack->completeFullSyncOf(3));
+        self::assertFalse($read->heldBack->completeFullSyncOf(4));
     }
 
     /** A value of another shape reads as no pass, and the scope then carries none. */
@@ -136,6 +141,7 @@ final class WaveTwoPassTest extends TestCase
             'filesFetched' => 40,
             'filesStale' => 3,
             'unplacedTitleIds' => [9],
+            'fullSyncs' => [12],
         ];
         $result = new WaveTwoPassResult(WaveTwoPassKind::ManagerScoped, managerStats: MediaManagerSyncStats::fromSummary($summary));
 
