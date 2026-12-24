@@ -52,13 +52,13 @@ final readonly class MediaManagerTitles
      *
      * @return Result<mixed>
      */
-    public function rescanAndWait(MediaManagerTitle $title): Result
+    public function rescanAndWait(MediaManagerTitle $title, bool $mayAddTitles): Result
     {
         $rescan = $this->rescans->forType($title->type());
         if ($rescan === null) {
             return Result::invalidArgumentFailure(ConnectionTypeCatalog::label($title->type()) . ' cannot rescan a title.');
         }
 
-        return $rescan->rescanAndWait($title);
+        return $rescan->rescanAndWait($title, $mayAddTitles);
     }
 }

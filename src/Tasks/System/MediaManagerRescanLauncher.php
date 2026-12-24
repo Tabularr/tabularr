@@ -397,7 +397,8 @@ final class MediaManagerRescanLauncher implements MediaManagerRescanRequest
     }
 
     /**
-     * The options of a rescan the app starts by itself, which asks the media managers alone.
+     * The options of a rescan the app starts by itself, which asks the media managers alone and has
+     * Lidarr add no artist, because it would bring back one a person deleted there.
      * With `tasks.default_check_file_use` on the run has Skip Files in Use on, so it holds a
      * title whose file is still arriving. The task's own default leaves it off, so a person's
      * run rescans at once.
@@ -408,6 +409,7 @@ final class MediaManagerRescanLauncher implements MediaManagerRescanRequest
     {
         return [
             AskConnectionsToRescan::ASK_MEDIA_SERVERS => false,
+            AskConnectionsToRescan::ASKED_BY_TABULARR => true,
             ...($this->config->settingBool('tasks.default_check_file_use') ? ['check_file_use' => true] : []),
         ];
     }

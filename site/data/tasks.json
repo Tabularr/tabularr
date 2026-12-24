@@ -25213,6 +25213,14 @@
                     "description": "The media servers that cover a title scan its folder.",
                     "default": true,
                     "folded": true
+                },
+                {
+                    "key": "asked_by_tabularr",
+                    "label": "Asked by Tabularr",
+                    "type": "checkbox",
+                    "description": "Lidarr adds no artist whose files it finds. Tabularr sets this on a run it starts by itself.",
+                    "default": false,
+                    "in_picker": false
                 }
             ],
             "run_options": [

@@ -936,7 +936,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         }
 
         $rescanned = $this->titles
-            ->rescanAndWait($this->title)
+            ->rescanAndWait($this->title, mayAddTitles: false)
             ->log($this->resultHandler, __METHOD__);
 
         return $rescanned->isFailure() ? TaskSkip::of(self::RESCAN_UNFINISHED)->withDetail(FileReportDetail::output($rescanned->getMessage())) : null;

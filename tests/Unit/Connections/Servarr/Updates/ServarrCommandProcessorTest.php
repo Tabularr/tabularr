@@ -271,7 +271,34 @@ final class ServarrCommandProcessorTest extends TestCase
         self::assertSame([
             'name' => 'RescanFolders',
             'folders' => ['/music/Artist/Old Album', '/music/Artist/New Album'],
+            'addNewArtists' => false,
         ], $rec['sent']['body']);
+    }
+
+    /**
+     * Lidarr adds an artist it does not hold whose files a rescan finds. A rescan Tabularr sends by itself says
+     * that it adds none, and one a person asked for is the request as it was, which leaves that to Lidarr.
+     */
+    public function testARescanThatIsWaitedForAddsAnArtistOnlyWhenAPersonAskedForIt(): void
+    {
+        $sent = [];
+        $client = self::createStub(ServarrCommandClient::class);
+        $client->method('send')->willReturnCallback(static function (ServarrContext $context, array $payload) use (&$sent): Result {
+            $sent[] = $payload;
+
+            return Result::successWithObject(new ServarrCommand(9, 'RescanFolders', ServarrCommandStatus::Queued));
+        });
+        $waiter = self::createStub(ServarrCommandWaiter::class);
+        $waiter->method('wait')->willReturn(Result::successWithObject(ServarrCommandStatus::Completed));
+        $processor = $this->processor(new SpyLogger(), self::createStub(HttpClient::class), $client, $waiter);
+
+        self::assertTrue($processor->rescanFoldersAndWait($this->context('lidarr'), ['/music/A'], mayAddArtists: false)->isSuccess());
+        self::assertTrue($processor->rescanFoldersAndWait($this->context('lidarr'), ['/music/A'], mayAddArtists: true)->isSuccess());
+
+        self::assertSame([
+            ['name' => 'RescanFolders', 'folders' => ['/music/A'], 'addNewArtists' => false],
+            ['name' => 'RescanFolders', 'folders' => ['/music/A']],
+        ], $sent);
     }
 
     /** A folder command sends authentication and a list-shaped operand. */
@@ -288,7 +315,7 @@ final class ServarrCommandProcessorTest extends TestCase
         $processor = $this->processor(new SpyLogger(), $http);
         self::assertTrue($processor->sendFolderRescanCommand($this->context('lidarr'), ['/music/A', '/music/B']));
         self::assertSame([
-            ['http://host/api/v1/command', ['X-Api-Key: api-key', 'Content-Type: application/json'], ['name' => 'RescanFolders', 'folders' => ['/music/A', '/music/B']]],
+            ['http://host/api/v1/command', ['X-Api-Key: api-key', 'Content-Type: application/json'], ['name' => 'RescanFolders', 'folders' => ['/music/A', '/music/B'], 'addNewArtists' => false]],
         ], $calls);
     }
 

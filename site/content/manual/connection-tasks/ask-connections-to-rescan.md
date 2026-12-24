@@ -35,7 +35,7 @@ It does not scan anything itself. [Scan and update](../../guides/your-library/sc
 4. It sends the media manager one rescan command for the title and waits for it to finish, checking at growing intervals from 1 second up to 10, for up to 10 minutes.
 5. When the run ends, one run of {task:0a44d5f0} over the rescanned titles reads what each media manager now knows.
 
-Lidarr cannot rescan a single title, so it rescans the title's folder instead, the same folder {task:0a44d5f0} then reads.
+Lidarr cannot rescan a single title, so it rescans the title's folder instead, the same folder {task:0a44d5f0} then reads. When the folder holds files of an artist Lidarr doesn't have, Lidarr adds the artist. A run that Tabularr starts by itself, as after a scan found a file Lidarr does not list, asks Lidarr to add none, so Tabularr does not bring back an artist you deleted in Lidarr.
 
 A dry run sends nothing and names the connections it would ask.
 

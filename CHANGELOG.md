@@ -329,6 +329,10 @@ All notable changes to this project are documented here. The format follows
   puts first.** The *Episode Matching* card took every such library for one that reads TMDB, so it said
   that TheTVDB's orders cannot be set there. An Emby library that uses neither is no longer taken for
   one that reads TheTVDB.
+- **Connections — Tabularr no longer adds an artist you deleted in Lidarr.** When you deleted an artist
+  in Lidarr and kept the files, the next rescan Tabularr sent by itself, such as after it changed a
+  file in the artist's folder, had Lidarr add the artist again. *Ask Connections to Rescan*, when you start it,
+  still lets Lidarr add artists.
 - **UI — A card in an old tab no longer says Saved for a series that was merged.** After a series was
   merged into another title, or lost its last file, *Set in Tabularr* and *Undo* on its old card said
   that the order was saved or undone, and nothing changed. The card now says that the series holds no

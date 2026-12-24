@@ -1498,8 +1498,8 @@ final class TriggerHookControllerTest extends TestCase
     /** @return iterable<string, array{bool, array<string, bool>}> */
     public static function fileUseSettings(): iterable
     {
-        yield 'Skip Files in Use on' => [true, ['ask_media_servers' => false, 'check_file_use' => true]];
-        yield 'Skip Files in Use off' => [false, ['ask_media_servers' => false]];
+        yield 'Skip Files in Use on' => [true, ['ask_media_servers' => false, 'asked_by_tabularr' => true, 'check_file_use' => true]];
+        yield 'Skip Files in Use off' => [false, ['ask_media_servers' => false, 'asked_by_tabularr' => true]];
     }
 
     /**

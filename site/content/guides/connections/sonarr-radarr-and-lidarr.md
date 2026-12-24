@@ -125,6 +125,8 @@ A URL base that no longer matches Sonarr's own, or a proxy in front of it, answe
 
 Whatever you choose, when a scan finds a changed file that the media manager does not list yet, the next *Library Scan* reads that title again, so the file shows up once the media manager finds it on its own. Only *All Changes* also asks the media manager to rescan each of those titles, and more than 25 such titles at once queues another run for the rest, chained until every one has been asked. A title whose file is still being copied waits for its copy. Tabularr never asks the media manager on its own to rescan the whole library, because that reads every title it holds. The one exception is a track that lies loose in a Lidarr root folder, outside any artist's folder, because Lidarr rescans the whole root folder for it, so a task asks Lidarr for that rescan once, when the task ends, however many such tracks it changed.
 
+Lidarr can add an artist it doesn't have when a rescan finds files of one. A rescan that Tabularr sends on its own asks it not to, so Tabularr does not bring back an artist you deleted in Lidarr while you kept the files. {task:eb7dd9e5}, when you start it, and the rescan in the connection's menu leave that to Lidarr.
+
 With *All Changes*, a file still being copied, such as a title Sonarr is moving to another drive, is asked about once the copy has finished, so Sonarr does not record part of it. A title still in use after 12 hours is asked about anyway. {setting:tasks.default_check_file_use} turns that wait off.
 
 A task you start can still ask for a rescan with its *Ask Connections to Rescan* option, whatever this choice says. Each rescan runs after the file work is done, and a rescan that fails never fails the task. A dry run sends nothing.

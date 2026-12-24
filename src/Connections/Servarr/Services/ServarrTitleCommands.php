@@ -48,7 +48,8 @@ final readonly class ServarrTitleCommands implements MediaManagerTitleRescan, Me
         return $this->servarrProcessor->resolveTitle($titlePath);
     }
 
-    public function rescanAndWait(MediaManagerTitle $title): Result
+    /** Sonarr and Radarr rescan the one title of the ID, so they add none whatever `$mayAddTitles` says. */
+    public function rescanAndWait(MediaManagerTitle $title, bool $mayAddTitles): Result
     {
         if (!$title instanceof ServarrTitleRef) {
             return self::notResolvedHere($title);

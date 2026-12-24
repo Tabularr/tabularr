@@ -388,7 +388,7 @@ final class UnlistedFileRescansTest extends TestCase
                 return Result::noOp('not used by this test');
             }
 
-            public function rescanAndWait(MediaManagerTitle $title): Result
+            public function rescanAndWait(MediaManagerTitle $title, bool $mayAddTitles): Result
             {
                 return Result::noOp('not used by this test');
             }

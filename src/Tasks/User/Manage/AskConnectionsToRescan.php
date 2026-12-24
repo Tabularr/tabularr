@@ -96,6 +96,7 @@ use App\Tasks\System\TitleWait;
         'check_file_use'       => false,
         self::ASK_MEDIA_MANAGERS => true,
         self::ASK_MEDIA_SERVERS  => true,
+        self::ASKED_BY_TABULARR  => false,
     ],
     optionsSchema: [
         [
@@ -112,6 +113,13 @@ use App\Tasks\System\TitleWait;
             'description' => 'The media servers that cover a title scan its folder.',
             'folded'      => true,
         ],
+        [
+            'key'              => self::ASKED_BY_TABULARR,
+            'type'             => 'checkbox',
+            'label'            => 'Asked by Tabularr',
+            'description'      => 'Lidarr adds no artist whose files it finds. Tabularr sets this on a run it starts by itself.',
+            'showInTaskPicker' => false,
+        ],
     ],
     mutatesFiles : false,
     requiredConnections: [ConnectionRole::MediaManager, ConnectionRole::MediaServer],
@@ -122,6 +130,13 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
 {
     public const string ASK_MEDIA_MANAGERS = 'ask_media_managers';
     public const string ASK_MEDIA_SERVERS = 'ask_media_servers';
+
+    /**
+     * Whether Tabularr started the run by itself, as after a scan found a file a media manager does
+     * not list. {@see MediaManagerRescanLauncher::runOptions()} sets it. The trigger source does not
+     * say it, because a title a person's run hands on to wait is queued as `auto` too.
+     */
+    public const string ASKED_BY_TABULARR = 'asked_by_tabularr';
 
     #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to rescan.', blocked: true)]
     private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
@@ -662,7 +677,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
         // A rescan with no answer may still finish, so the title is skipped. One that ended
         // unsuccessfully failed.
         $rescanned = $this->titles
-            ->rescanAndWait($title)
+            ->rescanAndWait($title, mayAddTitles: !$this->isAskedByTabularr())
             ->log($this->resultHandler, __METHOD__);
         $this->rescanSent = match (true) {
             !$rescanned->isFailure(), $rescanned->isRuntimeFailure() => true,
@@ -810,7 +825,13 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
         return [
             self::ASK_MEDIA_MANAGERS => $this->asksMediaManagers(),
             self::ASK_MEDIA_SERVERS  => $this->asksMediaServers(),
+            self::ASKED_BY_TABULARR  => $this->isAskedByTabularr(),
         ];
+    }
+
+    private function isAskedByTabularr(): bool
+    {
+        return Cast::toBool($this->taskRunOptions->get(self::ASKED_BY_TABULARR, false), false);
     }
 
     private function asks(): RescanAsks

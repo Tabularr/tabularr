@@ -155,7 +155,7 @@ final class MediaManagerRescanHoldRepository
     }
 
     /**
-     * The run that waits for each of the titles with these asks, keyed by the normalized title
+     * The run a title with these asks joins for each of the titles, {@see RescanAsks::joins()}, keyed by the normalized title
      * path: a run that held the title, or was queued to look at it again, that has not finished,
      * that no stop was asked of, and that no rescan sent at the limit answered. The oldest such
      * run answers for a title. `$exceptJobId` leaves the asking run itself out.
@@ -167,18 +167,20 @@ final class MediaManagerRescanHoldRepository
     {
         $waiting = [];
         foreach (array_chunk(array_values(array_unique(array_map(PathNormalizer::normalize(...), $titlePaths))), 500) as $chunk) {
-            $in = SqlFragment::inList('r.title_path', $chunk, new SqlPlaceholderAllocator());
+            $allocator = new SqlPlaceholderAllocator();
+            $in = SqlFragment::inList('r.title_path', $chunk, $allocator);
+            $asked = SqlFragment::inList('r.asks', array_column($asks->joins(), 'value'), $allocator);
             /* sql-identifier: the status list is JobLifecycle's own literal list, and SAME_JOB a literal condition */
             $rows = $this->runner->fetchAll(
                 'SELECT r.title_path, MIN(r.job_id) AS job_id FROM "runtime"."mediamanager_rescan_hold_runs" AS r
-                  WHERE r.asks = :asks AND r.answer = :waits AND r.job_id > 0 AND r.job_id <> :except AND ' . $in->sql . '
+                  WHERE ' . $asked->sql . ' AND r.answer = :waits AND r.job_id > 0 AND r.job_id <> :except AND ' . $in->sql . '
                     AND EXISTS (SELECT 1 FROM "main"."jobs" j WHERE ' . self::SAME_JOB . '
                                    AND j.status IN (' . JobLifecycle::activeSqlList(includeQueued: true) . ')
                                    AND j.cancel_requested_at IS NULL)
                   GROUP BY r.title_path',
                 [
                     ...$in->bindings,
-                    ':asks'   => [$asks->value, SQLITE3_TEXT],
+                    ...$asked->bindings,
                     ':waits'  => [self::WAITS, SQLITE3_INTEGER],
                     ':except' => [max(0, $exceptJobId), SQLITE3_INTEGER],
                 ],
