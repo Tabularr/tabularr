@@ -22,8 +22,8 @@ final class GateCostTest extends TestCase
      */
     public function testTheRecordOfDecemberSetsItOffForTheTestsAndNeverForABusyComputer(): void
     {
+        /** @var list<array{string, float, string}> $rows */
         $rows = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/Fixtures/gate-landings-2026-12.json'), true, flags: JSON_THROW_ON_ERROR);
-        self::assertIsArray($rows);
         $history = array_map(static fn(array $row): array => ['at' => $row[0], 'result' => 'landed', 'seconds' => $row[1], 'processors' => $row[2]], $rows);
         $days = [];
         $plain = [];
@@ -45,7 +45,7 @@ final class GateCostTest extends TestCase
         self::assertArrayHasKey('2026-12-20', $plain, 'the record holds a landing that a busy computer alone made dearer');
     }
 
-    /** @param array<string,mixed> $entry */
+    /** @param array{seconds: float, processors: string} $entry */
     private static function coreMinutes(array $entry): float
     {
         return (float) $entry['processors'] * $entry['seconds'] / 60;
@@ -88,6 +88,7 @@ final class GateCostTest extends TestCase
         self::assertSame(0, $result['exit'], 'it rejects nobody. ' . $result['out']);
         $cost = \GateFile::tail($this->state('history.jsonl'), 1)[0]['cost'] ?? null;
         self::assertIsArray($cost);
+        self::assertIsArray($cost['parts']);
         self::assertGreaterThan(0.0, $cost['core_minutes']);
         self::assertSame([], array_diff(['fast tests', 'PHPStan', 'the rest'], array_keys($cost['parts'])));
         self::assertEqualsWithDelta($cost['core_minutes'], array_sum($cost['parts']), 0.01);

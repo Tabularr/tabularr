@@ -10,6 +10,7 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\Schema\SchemaDraft;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\RowCast;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -74,7 +75,7 @@ final class SchemaDraftTest extends TestCase
         self::assertNotFalse($result);
         $objects = [];
         while ($row = $result->fetchArray(SQLITE3_NUM)) {
-            $objects[(string) $row[0]] = (string) $row[1];
+            $objects[RowCast::string($row[0] ?? null)] = RowCast::string($row[1] ?? null);
         }
 
         return $objects;

@@ -171,6 +171,7 @@ final class ViewEchoScannerTrustedMembersTest extends TestCase
      */
     private static function sources(): array
     {
+        /** @var array<string, string> $sources */
         static $sources = [];
         if ($sources !== []) {
             return $sources;

@@ -162,13 +162,13 @@ final class GateCompiledTest extends TestCase
 
     private function id(\GateCompiled $compiled): string
     {
-        return implode('', preg_grep('/^opcache\.cache_id=/', $compiled->arguments()) ?: []);
+        return array_find($compiled->arguments(), static fn(string $argument): bool => str_starts_with($argument, 'opcache.cache_id=')) ?? '';
     }
 
     /** How many files a process that holds an ID had to compile. */
     private function misses(\GateCompiled $compiled): string
     {
-        return trim((string) shell_exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, ...$compiled->arguments(), $this->tree . '/main.php']))));
+        return trim((string) shell_exec(implode(' ', array_map(static fn(string $part): string => escapeshellarg($part), [PHP_BINARY, ...$compiled->arguments(), $this->tree . '/main.php']))));
     }
 
     /** @return list<string> the compiled files of a name in the folder the processes share */

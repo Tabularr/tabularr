@@ -307,7 +307,7 @@ final class ExecutableSearchTest extends TestCase
 
         self::assertNull($during, 'the folder was read before the program came');
         self::assertSame((string) realpath($dir . '\\ffmpeg.exe'), $search->locate('ffmpeg'));
-        self::assertSame((string) realpath($dir . '\\ffmpeg.exe'), $search->inOnePass(static fn(): ?string => $search->locate('ffmpeg')));
+        self::assertSame((string) realpath($dir . '\\ffmpeg.exe'), $search->inOnePass(static fn() => $search->locate('ffmpeg')));
     }
 
     //  PATHEXT

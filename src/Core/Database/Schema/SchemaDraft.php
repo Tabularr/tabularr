@@ -7,6 +7,7 @@ namespace App\Core\Database\Schema;
 use App\Core\Database\MainConnection;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteResultSet;
+use App\Core\Utils\RowCast;
 
 /**
  * The tables of {@see CurrentSchema} that get columns after they are made, each written whole.
@@ -47,8 +48,8 @@ final class SchemaDraft extends SqliteConnection implements MainConnection
             $draft = new self();
             new CurrentSchema($draft, $ddl->on($draft))->ensure();
             self::$statements = [];
-            foreach ($draft->alone as $table) {
-                self::$statements[] = (string) preg_replace('/^CREATE TABLE /', 'CREATE TABLE IF NOT EXISTS ', self::textOf($table));
+            foreach ($draft->alone as $name => $table) {
+                self::$statements[] = (string) preg_replace('/^CREATE TABLE /', 'CREATE TABLE IF NOT EXISTS ', self::tablesOf($table)[$name] ?? '');
                 $table->close();
             }
             $draft->close();
@@ -68,9 +69,11 @@ final class SchemaDraft extends SqliteConnection implements MainConnection
     public function exec(string $query): bool
     {
         if (preg_match('/^ALTER TABLE "(\w+)" ADD COLUMN /', $query, $match) === 1) {
+            /* sql-identifier: a statement CurrentSchema and SchemaDdlOperations built from their own literals */
             return $this->alone($match[1])->exec($query);
         }
 
+        /* sql-identifier: a statement CurrentSchema built from its own literals */
         return !str_contains($query, 'CREATE TABLE') || parent::exec($query);
     }
 
@@ -78,33 +81,33 @@ final class SchemaDraft extends SqliteConnection implements MainConnection
     #[\Override]
     public function query(string $query): SqliteResultSet|false
     {
-        return preg_match('/^PRAGMA table_x?info\("(\w+)"\)$/', $query, $match) === 1 && isset($this->alone[$match[1]])
-            ? $this->alone[$match[1]]->query($query)
-            : parent::query($query);
+        $alone = preg_match('/^PRAGMA table_x?info\("(\w+)"\)$/', $query, $match) === 1 ? $this->alone[$match[1]] ?? null : null;
+
+        /* sql-identifier: a PRAGMA SchemaDdlOperations built with a quoted name */
+        return $alone === null ? parent::query($query) : $alone->query($query);
     }
 
     private function alone(string $table): SqliteConnection
     {
         if (!isset($this->alone[$table])) {
+            $made = self::tablesOf($this)[$table] ?? '';
             $this->alone[$table] = new SqliteConnection(':memory:');
-            $this->alone[$table]->exec(self::textOf($this, $table));
+            /* sql-identifier: the text SQLite keeps of a table CurrentSchema made */
+            $this->alone[$table]->exec($made);
         }
 
         return $this->alone[$table];
     }
 
-    /** The statement SQLite keeps of a table, or of the one table a database holds. */
-    private static function textOf(SqliteConnection $db, ?string $table = null): string
+    /** @return array<string, string> the statement SQLite keeps of each table a database holds, by its name */
+    private static function tablesOf(SqliteConnection $db): array
     {
-        $statement = $db->prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = COALESCE(:name, name) AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'");
-        if ($statement === false) {
-            return '';
+        $result = $db->query("SELECT name, sql FROM sqlite_master WHERE type = 'table'");
+        $tables = [];
+        while ($result !== false && ($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
+            $tables[RowCast::string($row[0] ?? null)] = RowCast::string($row[1] ?? null);
         }
-        $statement->bindValue(':name', $table, $table === null ? SQLITE3_NULL : SQLITE3_TEXT);
-        $result = $statement->execute();
-        $row = $result === false ? false : $result->fetchArray(SQLITE3_NUM);
-        $statement->close();
 
-        return is_array($row) && is_string($row[0]) ? $row[0] : '';
+        return $tables;
     }
 }

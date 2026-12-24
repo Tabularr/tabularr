@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Process;
 
+use App\Core\Files\FolderListing;
 use App\Core\Platform\HostPlatform;
 
 /**
@@ -356,7 +357,7 @@ final class ExecutableSearch
     private function mayHold(string $folder, string $program): bool
     {
         if (!array_key_exists($folder, $this->listings ?? [])) {
-            $names = @scandir($folder, SCANDIR_SORT_NONE);
+            $names = @FolderListing::scan($folder, SCANDIR_SORT_NONE);
             $this->listings[$folder] = $names === false ? null : array_fill_keys(array_map(strtolower(...), $names), true);
         }
         $listed = $this->listings[$folder] ?? null;
