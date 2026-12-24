@@ -116,8 +116,8 @@ use App\Tasks\System\TitleWait;
         [
             'key'              => self::ASKED_BY_TABULARR,
             'type'             => 'checkbox',
-            'label'            => 'Asked by Tabularr',
-            'description'      => 'Lidarr adds no artist whose files it finds. Tabularr sets this on a run it starts by itself.',
+            'label'            => 'Skip New Artists',
+            'description'      => 'Lidarr adds no artist whose files it finds. Tabularr turns this on for a run it starts by itself.',
             'showInTaskPicker' => false,
         ],
     ],

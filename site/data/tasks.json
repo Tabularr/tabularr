@@ -25216,9 +25216,9 @@
                 },
                 {
                     "key": "asked_by_tabularr",
-                    "label": "Asked by Tabularr",
+                    "label": "Skip New Artists",
                     "type": "checkbox",
-                    "description": "Lidarr adds no artist whose files it finds. Tabularr sets this on a run it starts by itself.",
+                    "description": "Lidarr adds no artist whose files it finds. Tabularr turns this on for a run it starts by itself.",
                     "default": false,
                     "in_picker": false
                 }
