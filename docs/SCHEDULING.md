@@ -378,7 +378,7 @@ has work. An idle runner measured about 28 MB of private memory on Linux on 2026
 |---|---|
 | `SchedulingDuty` | Resumes the queue, offers the web tier its idle memory release, and fires due schedules |
 | `StartupWaitDuty` | Moves the start of the runs Tabularr had queued by itself to the end of the startup wait, once as the first runner of a launch starts, and lets the runs that wait alone still holds start once it has ended, as TASK_ENGINE ["The startup wait"](TASK_ENGINE.md#the-startup-wait) describes |
-| `ReorderRenameDuty` | Queues the rename a person asked for in Reorder Files when the process was killed before it queued it |
+| `ReorderRenameDuty` | Queues the rename a person asked for in Reorder Files when the process was killed before it queued it, on the folder the series is in now, also where the new name of its folder made it another title |
 | `NotificationDispatchDuty` | Starts the notification sender when a delivery's retry falls due, and once a day when finished deliveries are old enough to prune |
 | `JobDeadlineDuty` | Fails a job past its time limit plus a grace, as TASK_ENGINE "Time limits" describes |
 | `TaskStallDuty` | Marks a job waiting on a share that stopped answering |

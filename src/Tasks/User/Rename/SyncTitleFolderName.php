@@ -563,7 +563,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         }
         // getStatus() rather than isNoOp(): the isFailure() guard above narrows the Result past a
         // no-op for PHPStan.
-        $this->endWrittenMove($moved->getStatus() === ResultStatus::Success);
+        $this->endWrittenMove($moved->getStatus() === ResultStatus::Success && $moved->getValue() !== false);
         if ($moved->getStatus() === ResultStatus::NoOp) {
             $report = $report->withDetail(FileReportDetail::text(($asks ? 'The media servers were not asked to scan the new folder. ' : '') . $moved->getMessage()));
         }
@@ -637,7 +637,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
     {
         $dryRun = $this->runOptions->isDryRun();
         $moved = $this->folderMove->move($titlePath, $name, $reason, $source, $dryRun, $this->runOptions->isAskConnectionsToRescan(), $this->run, fn(string $newTitlePath) => $this->writeMoveDown($titlePath, $newTitlePath));
-        $this->endWrittenMove(!$moved->keepsName());
+        $this->endWrittenMove(!$moved->keepsName() && $moved->isFollowed);
         if ($moved->isUnfinished) {
             $this->unfinished[$source] = basename($titlePath);
         }

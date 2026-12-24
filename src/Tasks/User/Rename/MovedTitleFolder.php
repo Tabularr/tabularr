@@ -12,12 +12,14 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
+use App\Core\Process\ProcessIdentity;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Libraries\Location\MediaLocationMove;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
+use App\Library\Rename\OwedTitleFolderMoveRepository;
 use App\MediaManager\MediaManagerFolderRenamer;
 use App\MediaManager\Models\MediaManagerFolderRename;
 use App\MediaManager\Models\MediaManagerFolderRenameState;
@@ -42,6 +44,11 @@ class MovedTitleFolder
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly ?MoveNotice $moveNotice = null,
+        /**
+         * Keeps a folder the library could not follow for Finish Stopped Renames. Optional for the tests
+         * that need none, and the container names it.
+         */
+        private readonly ?OwedTitleFolderMoveRepository $owedMoves = null,
     ) {}
 
     /**
@@ -50,7 +57,8 @@ class MovedTitleFolder
      * task that has Sonarr or Radarr move a title folder ends here, so the library follows the
      * folder at once, whatever gave it its name.
      *
-     * It is a success once the folder is there, and a failure when the media manager could not be
+     * It is a success once the folder is there, whose value says whether the library follows it, false
+     * where the database did not take the new path. It is a failure when the media manager could not be
      * asked. A runtime failure says that it had not finished in time, and a file system failure that
      * it finished with the folder where it was, because Sonarr and Radarr put the old path back
      * after a move they could not make. It is a no-op when the media manager finished and this host sees the folder
@@ -64,7 +72,7 @@ class MovedTitleFolder
      * back when the media manager finished with the folder still at its old path. A move that did
      * not finish in time keeps its note, because the media manager can still make it.
      *
-     * @return Result<null>
+     * @return Result<bool>|Result<null>
      */
     public function settle(MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, string $oldPath, string $newPath, bool $askMediaServers, ?EpisodeRenameRun $run = null): Result
     {
@@ -83,12 +91,12 @@ class MovedTitleFolder
         if ($arrived->getStatus() !== ResultStatus::Success) {
             return $arrived;
         }
-        $this->follow($oldPath, $newPath);
+        $followed = $this->follow($oldPath, $newPath);
         if ($askMediaServers && $this->broadcaster->mediaServerTakesChanges($oldPath)) {
             $this->broadcaster->afterMediaManagerMovedFolder($oldPath, $newPath);
         }
 
-        return Result::success();
+        return Result::successWithBool(!$followed->isFailure());
     }
 
     /** @return Result<null> Whether the folder is at its new path, as {@see settle()} answers. */
@@ -128,14 +136,18 @@ class MovedTitleFolder
      * new folder is no other title, and it gets the old folder.
      *
      * It says whether it moved stored paths, so false means the library held nothing at the old
-     * folder, followed it before, or keeps the old folder for one of the reasons above.
+     * folder, followed it before, or keeps the old folder for one of the reasons above. It is a failure
+     * where the database did not answer or did not take the write, as one that is busy, so the title is
+     * still at its old folder and the caller has it followed later, see {@see followLater()}.
+     *
+     * @return Result<bool>
      */
-    public function follow(string $oldPath, string $newPath): bool
+    public function follow(string $oldPath, string $newPath): Result
     {
         $category = LogCategory::forClass(self::class);
         $move = MediaLocationMove::fromInput($oldPath, $newPath)->log($this->resultHandler, __METHOD__);
         if ($move->isFailure()) {
-            return false;
+            return Result::successWithBool(false);
         }
 
         $location = $move->getValue();
@@ -153,19 +165,22 @@ class MovedTitleFolder
         });
         if (!$rewritten instanceof Result) {
             $this->logger->error(sprintf('The stored paths under "%s" were not moved to "%s", because the write did not commit.', LogText::path($oldPath), LogText::path($newPath)), $category);
-            return false;
+            return Result::databaseFailure('The new path of the title folder was not stored.')->withCategory($category);
         }
         if ($rewritten->getStatus() !== ResultStatus::NoOp) {
             $rewritten->log($this->resultHandler, __METHOD__);
-            $counts = $rewritten->isSuccess() ? $rewritten->getValue() : [];
+            if ($rewritten->isFailure()) {
+                return Result::databaseFailure('The new path of the title folder was not stored.')->withCause($rewritten)->withCategory($category);
+            }
+            $counts = $rewritten->getValue();
 
-            return is_array($counts) && array_any($counts, static fn(mixed $count): bool => is_int($count) && $count > 0);
+            return Result::successWithBool(is_array($counts) && array_any($counts, static fn(mixed $count): bool => is_int($count) && $count > 0));
         }
 
         $left = $this->storedPaths->conflictsUnder($oldPath, $newPath)->log($this->resultHandler, __METHOD__);
         if ($left->isSuccess() && $left->getValue()['titles'] === 0) {
             $this->logger->verbose('The title was moved to ' . LogText::path($newPath) . ' already.', $category);
-            return false;
+            return Result::successWithBool(false);
         }
         $this->logger->warning(sprintf(
             'The library already holds a title at "%s", so the title at "%s" keeps its stored paths until the next library scan. If both are still in the library after that scan, merge the two titles to bring their files and history together.',
@@ -173,6 +188,24 @@ class MovedTitleFolder
             LogText::path($oldPath),
         ), $category);
 
-        return false;
+        return Result::successWithBool(false);
+    }
+
+    /**
+     * Has Finish Stopped Renames follow a folder that moved and that {@see follow()} could not store the new
+     * path of, for a task that did not write the move down before it. Without it the title would stay at its
+     * old folder until the next library scan.
+     */
+    public function followLater(string $oldPath, string $newPath): void
+    {
+        $this->owedMoves?->write(PathNormalizer::normalize($oldPath), PathNormalizer::normalize($newPath), new ProcessIdentity(0, ''), time())->log($this->resultHandler, __METHOD__);
+    }
+
+    /** Whether the library holds a title at this folder or below it, null when the database did not answer. */
+    public function isHeldAt(string $path): ?bool
+    {
+        $held = $this->storedPaths->conflictsUnder($path)->log($this->resultHandler, __METHOD__);
+
+        return $held->isFailure() ? null : $held->getValue()['titles'] > 0;
     }
 }

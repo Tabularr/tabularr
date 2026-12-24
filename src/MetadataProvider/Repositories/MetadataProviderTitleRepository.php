@@ -55,8 +55,17 @@ use App\MetadataProvider\Support\UsualEpisodeLength;
  */
 class MetadataProviderTitleRepository
 {
-    /** The property of a connection that holds the title a recheck that ended early was answered for last. */
-    public const string RECHECK_STOPPED_AFTER = 'recheck_stopped_after';
+    /**
+     * The property of a connection that holds the title a pass that ended early was answered for last,
+     * by what the pass asks and by whether it covers the whole library. Deep Scan & Update and Get
+     * Latest ask for different things, so neither goes on where the other stopped. A run over some
+     * folders has a place of its own too, because it would otherwise move the place of the runs over the
+     * whole library again and again, and the titles behind it would never get their turn.
+     */
+    public static function placeKey(bool $recheck, bool $everyTitle): string
+    {
+        return ($recheck ? 'recheck' : 'get_latest') . ($everyTitle ? '' : '_of_some') . '_stopped_after';
+    }
 
     /** The property of a connection that holds its {@see ChangeFeedAsks}, by media kind. */
     public const string CHANGE_FEED_ASKED = 'change_feed_asked';
@@ -1047,17 +1056,17 @@ class MetadataProviderTitleRepository
     }
 
     /**
-     * The title a recheck that ended early was answered for last, or null when the last recheck
-     * reached every title.
+     * The title a pass that ended early was answered for last, by the {@see placeKey()} that
+     * keeps it, or null when the last pass of its kind reached every title.
      *
      * @return Result<int|null>
      */
-    public function recheckStoppedAfter(int $connectionId): Result
+    public function stoppedAfter(int $connectionId, string $placeKey): Result
     {
         $row = $this->runner->fetchOne(
             'SELECT json_extract(properties_json, :path) AS title FROM connections WHERE id = :id',
-            [':id' => [$connectionId, SQLITE3_INTEGER], ':path' => ['$.' . self::RECHECK_STOPPED_AFTER, SQLITE3_TEXT]],
-            'where a recheck stopped',
+            [':id' => [$connectionId, SQLITE3_INTEGER], ':path' => ['$.' . $placeKey, SQLITE3_TEXT]],
+            'where a pass stopped',
             LogCategory::forClass(self::class),
         );
         if ($row->isFailure()) {
@@ -1065,7 +1074,7 @@ class MetadataProviderTitleRepository
         }
         $titleId = RowCast::int($row->getValue()['title'] ?? null);
 
-        return Result::successWithNullableInt($titleId > 0 ? $titleId : null, 'Read where a recheck stopped.', LogLevel::Debug)
+        return Result::successWithNullableInt($titleId > 0 ? $titleId : null, 'Read where a pass stopped.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

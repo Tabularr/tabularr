@@ -5309,24 +5309,29 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     }
 
     /**
-     * A series library's listing says which provider it reads its episodes from, by the sources the server
-     * has installed, and a movie library asks for none. A request that fails says nothing, so the stored
+     * The listing of a series library says which provider it reads its episodes from, by the sources the
+     * server has installed, and a movie library asks for none. A request that fails says nothing, so the stored
      * provider stays.
      */
     public function testASeriesLibrarySaysWhichProviderItReadsItsEpisodesFrom(): void
     {
         $shows = ['ItemId' => 'a', 'Name' => 'Shows', 'CollectionType' => 'tvshows', 'Locations' => ['/tv'], 'LibraryOptions' => ['TypeOptions' => []]];
         $movies = ['ItemId' => 'b', 'Name' => 'Movies', 'CollectionType' => 'movies', 'Locations' => ['/m']];
-        $listed = function (array $libraries, Result $sources, int $asked): array {
+        $listed = function (array $libraries, Result $sources, int $asked, string $service = 'jellyfin'): array {
             $api = $this->createMock(JellyfinFamilyApiClient::class);
             $api->expects(self::exactly($asked))->method('getEpisodeSources')->willReturn($sources);
             $api->method('getLibraries')->willReturn(Result::successWithArray($libraries));
 
-            return array_map(static fn(\App\MediaServer\Sync\MediaServerLibrary $library): ?string => $library->listingState?->episodeOrder, $this->service($api)->listLibraries($this->adapterRun())->getValue());
+            return array_map(static fn(\App\MediaServer\Sync\MediaServerLibrary $library): ?string => $library->listingState?->episodeOrder, $this->service($api)->listLibraries($this->adapterRun(service: $service))->getValue());
         };
 
         self::assertSame(['tmdb', null], $listed([$shows, $movies], Result::successWithArray(['TheMovieDb' => true]), 1));
         self::assertSame(['tvdb'], $listed([$shows], Result::successWithArray(['TheTVDB' => true, 'TheMovieDb' => false]), 1));
+        // An Emby library that chooses no source asks none, whatever Emby's list calls enabled by default.
+        $sources = Result::successWithArray(['TheTVDB' => true, 'TheMovieDb' => true]);
+        self::assertSame([null], $listed([$shows], $sources, 1, 'emby'));
+        $chosen = ['LibraryOptions' => ['TypeOptions' => [['Type' => 'Episode', 'MetadataFetchers' => ['TheMovieDb'], 'MetadataFetcherOrder' => ['TheTVDB', 'TheMovieDb']]]]];
+        self::assertSame(['tmdb'], $listed([$chosen + $shows], $sources, 1, 'emby'));
         self::assertSame([null], $listed([$shows], Result::dependencyFailure('No answer.'), 1));
         self::assertSame([null], $listed([$movies], Result::successWithArray(['TheMovieDb' => true]), 0));
     }

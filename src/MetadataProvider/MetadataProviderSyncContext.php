@@ -10,6 +10,7 @@ use App\Core\Utils\Cast;
 use App\Library\MetadataChoices\MetadataChoiceSet;
 use App\MetadataProvider\Models\MetadataProviderLocale;
 use App\MetadataProvider\Models\MetadataProviderTitleRow;
+use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 
 /**
  * The state of one metadata provider pass, made at its start and dropped at its end, so a
@@ -46,15 +47,22 @@ final class MetadataProviderSyncContext
     public bool $recheck = false;
 
     /**
-     * The title an earlier recheck that ended early was answered for last, as the connection keeps it,
-     * or null when none did. This recheck starts with the title after it in the order of the IDs and
-     * goes round to the first one, so a provider that ends each pass early still answers for every
-     * title in turn.
+     * The property of the connection that keeps how far this pass came,
+     * {@see MetadataProviderTitleRepository::placeKey()}, or null for a pass that keeps no place, which is
+     * every one that does not ask about each title of its scope again.
      */
-    public ?int $recheckStartsAfter = null;
+    public ?string $placeKey = null;
 
-    /** The title this recheck was answered for last, which the connection keeps if the pass ends early. */
-    public ?int $recheckReached = null;
+    /**
+     * The title an earlier pass of the same kind that ended early was answered for last, as the
+     * connection keeps it, or null when none did. This pass starts with the title after it in the order
+     * of the IDs and goes round to the first one, so a provider that ends each pass early still answers
+     * for every title in turn.
+     */
+    public ?int $startsAfter = null;
+
+    /** The title this pass was answered for last, which the connection keeps if the pass ends early. */
+    public ?int $reached = null;
 
     /**
      * The titles inside the fence of a scan over selected paths, as a set of ids, or null for a
@@ -156,8 +164,9 @@ final class MetadataProviderSyncContext
             'startedAt' => $this->startedAt,
             'coversEveryTitle' => $this->coversEveryTitle,
             'recheck' => $this->recheck,
-            'recheckStartsAfter' => $this->recheckStartsAfter,
-            'recheckReached' => $this->recheckReached,
+            'placeKey' => $this->placeKey,
+            'startsAfter' => $this->startsAfter,
+            'reached' => $this->reached,
             'insideFence' => $this->insideFence === null ? null : array_keys($this->insideFence),
             'reanchorSince' => $this->reanchorSince,
             'conversions' => $this->conversions,
@@ -198,8 +207,9 @@ final class MetadataProviderSyncContext
         );
         $context->coversEveryTitle = ($saved['coversEveryTitle'] ?? false) === true;
         $context->recheck = ($saved['recheck'] ?? false) === true;
-        $context->recheckStartsAfter = Cast::toInt($saved['recheckStartsAfter'] ?? 0) ?: null;
-        $context->recheckReached = Cast::toInt($saved['recheckReached'] ?? 0) ?: null;
+        $context->placeKey = Cast::toString($saved['placeKey'] ?? '') ?: null;
+        $context->startsAfter = Cast::toInt($saved['startsAfter'] ?? 0) ?: null;
+        $context->reached = Cast::toInt($saved['reached'] ?? 0) ?: null;
         $insideFence = $saved['insideFence'] ?? null;
         $context->insideFence = is_array($insideFence) ? array_fill_keys(array_map(Cast::toInt(...), array_values($insideFence)), true) : null;
         $reanchorSince = $saved['reanchorSince'] ?? null;

@@ -118,6 +118,12 @@ class KeptTitleFolderMove
         $restored->log($this->resultHandler, __METHOD__);
     }
 
+    /** {@see MovedTitleFolder::followLater()}, for a task that wrote no move down before it asked for it. */
+    public function followLater(string $oldPath, string $newPath): void
+    {
+        $this->movedTitleFolder->followLater($oldPath, $newPath);
+    }
+
     /** Where the folder is once the media manager answered a request that moves it. */
     private function awaitMove(string $titlePath, string $newTitlePath, string $manager, MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, bool $askMediaServers, ?EpisodeRenameRun $run): KeptTitleFolderMoveResult
     {
@@ -128,7 +134,7 @@ class KeptTitleFolderMove
             $settled->isFileSystemFailure()              => KeptTitleFolderMoveResult::kept($manager . ' finished, and the folder is still at its old path'),
             $settled->isFailure()                        => KeptTitleFolderMoveResult::kept($manager . ' was asked to move it, and did not finish: ' . $settled->getMessage()),
             $settled->getStatus() === ResultStatus::NoOp => KeptTitleFolderMoveResult::kept($manager . ' finished, and the folder is not at its new path'),
-            default                                      => KeptTitleFolderMoveResult::moved($newTitlePath),
+            default                                      => KeptTitleFolderMoveResult::moved($newTitlePath, $settled->getValue() !== false),
         };
     }
 }

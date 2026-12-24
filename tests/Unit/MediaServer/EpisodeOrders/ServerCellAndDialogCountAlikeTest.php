@@ -46,9 +46,13 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
     /** The files of the series by their id, with the episodes each holds. */
     private const array FILES = [1 => [1], 2 => [2], 22 => [2], 3 => [3, 4], 5 => [5]];
 
+    /** The folder the files are in, on this disk once a test needs the disk to say which of them are there. */
+    private static string $folder = '/tv/Some Show';
+
     protected function setUp(): void
     {
         parent::setUp();
+        self::$folder = '/tv/Some Show';
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex'), (2, 'jellyfin-2', 'Jellyfin', 'jellyfin'), (3, 'emby-3', 'Emby', 'emby'), (4, 'tmdb-4', 'TMDB', 'themoviedb')");
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Some Show', '/tv/Some Show', 'series', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (11, 1, 1, '" . self::NOW . "', '" . self::NOW . "')");
@@ -70,6 +74,18 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
             $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
                 VALUES ({$id}, {$item}, '" . self::path($id) . "', 'file {$id}.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
         }
+    }
+
+    protected function tearDown(): void
+    {
+        if (self::$folder !== '/tv/Some Show') {
+            foreach ((array) glob(self::$folder . '/*') as $file) {
+                unlink((string) $file);
+            }
+            rmdir(self::$folder);
+            self::$folder = '/tv/Some Show';
+        }
+        parent::tearDown();
     }
 
     /**
@@ -231,6 +247,135 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         yield 'Emby' => ['emby'];
     }
 
+    /**
+     * A-SERVER-THAT-NEVER-LISTS-THE-RENAMED-FILES-SAYS-SO: two files traded their episode numbers, and the
+     * server goes on listing them at their old paths, so what it showed at those numbers says nothing of the
+     * files there now. The cell counts both as missing, as the dialog does that asks the server, whether or
+     * not Tabularr still holds the server's record of the old files, no mark of a wrong episode stands for
+     * them, and the count is right again once the server lists the files. A file that was replaced, and not
+     * renamed, keeps what the server showed at its number until the next sync.
+     */
+    #[DataProvider('servers')]
+    public function testARenamedFileTheServerListsAtNoCurrentPathIsMissingInBoth(string $service): void
+    {
+        $this->putOnDisk();
+        $right = self::rightItems($service);
+        $unknown = $service === 'plex' ? 0 : 1;
+        $this->afterSync($service, $right);
+        $this->exec("UPDATE mediaserver_entries SET shown_episode = 'another', shown_episode_since = '" . self::NOW . "' WHERE remote_id = 'r0'");
+        $this->renameFiles([1 => 5, 5 => 1]);
+        $missing = ['another' => 0, 'notMatched' => 0, 'missing' => 2, 'unknown' => $unknown];
+
+        self::assertSame($missing, self::counts(EpisodeServerShows::ofKeptRead($this->afterRead($service, $right), 'Attic', $service)), 'The dialog reads the old paths.');
+        self::assertSame($missing, $this->stored($service), 'The cell counts what the last sync stored.');
+        self::assertSame(0, $this->marks(), 'No server shows a file it does not list as another episode.');
+        $this->exec('DELETE FROM mediaserver_files WHERE media_file_id IN (1, 5)');
+        self::assertSame($missing, $this->stored($service), 'The rename took the records of the old files along.');
+
+        $connection = $this->connectionId($service);
+        $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, remote_file_id, created_at, updated_at)
+            VALUES (105, {$connection}, '{$service}', '7', 'r0', 'f1', '" . self::NOW . "', '" . self::NOW . "'), (101, {$connection}, '{$service}', '7', 'r4', 'f5', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame(['another' => 0, 'notMatched' => 0, 'missing' => 0, 'unknown' => $unknown], $this->stored($service), 'The server lists both files at their new paths.');
+
+        $this->exec("UPDATE media_files SET deleted_at = '2026-12-17 12:00:00', deleted_reason = 'media_manager_upgraded' WHERE id = 105");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT 205, media_item_id, '/tv/Some Show/better.mkv', 'better.mkv', 'mkv', 2, 2, '2026-12-17 12:00:00' FROM media_files WHERE id = 105");
+        self::assertSame(0, $this->stored($service)['missing'], 'Sonarr replaced a file, and the count stays until the next sync.');
+    }
+
+    /**
+     * Two libraries of one Plex hold the series, and only the first scanned after the rename. The rows of the
+     * second are of the old file names, so they say nothing of the files the first lists, and mark none.
+     */
+    public function testALibraryThatDidNotScanSaysNothingOfTheFilesTheOtherLists(): void
+    {
+        $right = self::rightItems('plex');
+        $this->afterSync('plex', $right);
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, guid, tmdb_id, created_at, updated_at) VALUES (1, 1, 'plex', '8', '80', 'plex://show/a1', 10, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, guid, title, volume_number, entry_number, originally_available_at, tmdb_id, created_at, updated_at)
+            SELECT media_entry_id, 1, 'plex', '8', 'b' || remote_id, 'plex://episode/3', 'A Quiet Harbor', 1, entry_number, '2024-03-01', 3, created_at, updated_at FROM mediaserver_entries WHERE remote_id IN ('r0', 'r4')");
+        $this->renameFiles([1 => 5, 5 => 1]);
+        $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, remote_file_id, created_at, updated_at)
+            VALUES (105, 1, 'plex', '7', 'r0', 'n1', '" . self::NOW . "', '" . self::NOW . "'), (101, 1, 'plex', '7', 'r4', 'n5', '" . self::NOW . "', '" . self::NOW . "')");
+
+        self::assertSame(['another' => 0, 'notMatched' => 0, 'missing' => 0, 'unknown' => 0], $this->stored('plex'));
+        self::assertSame(0, $this->marks());
+    }
+
+    /**
+     * The items of a server that shows every file right.
+     *
+     * @return list<array{int, list<int>, string, string, string}>
+     */
+    private static function rightItems(string $service): array
+    {
+        $right = [1 => ['The Amber Gate', '1', '2024-01-01'], 2 => ['Salt and Copper', '2', '2024-02-01'], 3 => ['A Quiet Harbor', '3', '2024-03-01'], 4 => ['Landfall', '4', '2024-04-01'], 5 => ['Ember', '5', '2024-05-01']];
+
+        return $service === 'plex'
+            ? [[1, [1], ...$right[1]], [2, [2, 22], ...$right[2]], [3, [3], ...$right[3]], [4, [3], ...$right[4]], [5, [5], ...$right[5]]]
+            : [[1, [1], ...$right[1]], [2, [2], ...$right[2]], [2, [22], ...$right[2]], [3, [3], ...$right[3]], [5, [5], ...$right[5]]];
+    }
+
+    /** Puts the series' files on this disk, so the dialog can tell a path the server still lists from one that holds a file. */
+    private function putOnDisk(): void
+    {
+        self::$folder = str_replace('\\', '/', sys_get_temp_dir()) . '/tabularr-server-cell-' . getmypid() . '-' . uniqid();
+        mkdir(self::$folder);
+        foreach (array_keys(self::FILES) as $file) {
+            touch(self::path($file));
+            $this->exec("UPDATE media_files SET file_path = '" . self::path($file) . "' WHERE id = {$file}");
+        }
+    }
+
+    /**
+     * Renames files as a task does: the row of each ends in the second its new row begins, 100 above it, and its
+     * line goes to the episode the new name numbers.
+     *
+     * @param array<int, int> $episodes The episode each file goes to.
+     */
+    private function renameFiles(array $episodes): void
+    {
+        $now = '2026-12-16 12:00:00';
+        foreach ($episodes as $file => $episode) {
+            if (is_file(self::path($file))) {
+                rename(self::path($file), self::path(100 + $file));
+            }
+            $this->exec("UPDATE media_files SET deleted_at = '{$now}', deleted_reason = 'renamed' WHERE id = {$file}");
+            $this->exec("DELETE FROM media_entry_items WHERE media_item_id = {$file}");
+            $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+                VALUES (" . (100 + $file) . ", {$file}, '" . self::path(100 + $file) . "', 'file " . (100 + $file) . ".mkv', 'mkv', 1, 1, '{$now}')");
+        }
+        foreach ($episodes as $file => $episode) {
+            $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$episode}, {$file}, 1, 1, '{$now}')");
+        }
+    }
+
+    /**
+     * What the cell counts from the stored rows once the guard judged them again.
+     *
+     * @return array{another: int, notMatched: int, missing: int, unknown: int}
+     */
+    private function stored(string $service): array
+    {
+        $repository = new ShownEpisodeRepository($this->main, $this->logger, $this->factory, $this->providers());
+        $this->judge($repository);
+
+        return self::counts(EpisodeServerShows::of(self::assertSucceeded($repository->seriesOnServers([1]))[1][0], false, $service));
+    }
+
+    private function judge(ShownEpisodeRepository $repository): void
+    {
+        $config = self::createStub(Config::class);
+        $config->method('settingBool')->willReturn(false);
+        self::assertTrue((new EpisodeGuard($repository, $config, \Tests\Support\MediaServer\RenamedSeriesReadsFactory::confirmingOn($this->main, $this->logger, $this->factory)))->check([1])->isSuccess());
+    }
+
+    /** How many rows of the servers are marked as shown wrong, which Media Server Matching lists and a notification names. */
+    private function marks(): int
+    {
+        return (int) $this->main->getDb()->querySingle('SELECT COUNT(*) FROM mediaserver_entries WHERE shown_episode IS NOT NULL');
+    }
+
     /** The dialog says of a file the server says nothing of that it shows no ID, and never that it is not matched. */
     public function testTheDialogSaysAServerThatSaysNothingGivesNoId(): void
     {
@@ -266,7 +411,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         $config = self::createStub(Config::class);
         $config->method('settingBool')->willReturn(false);
         $repository = new ShownEpisodeRepository($this->main, $this->logger, $this->factory, $this->providers());
-        self::assertTrue((new EpisodeGuard($repository, $config, new \App\Library\Owed\RenamedFileReads($this->main, $this->logger, $this->factory)))->check([1])->isSuccess());
+        self::assertTrue((new EpisodeGuard($repository, $config, \Tests\Support\MediaServer\RenamedSeriesReadsFactory::confirmingOn($this->main, $this->logger, $this->factory)))->check([1])->isSuccess());
 
         return self::counts(EpisodeServerShows::of(self::assertSucceeded($repository->seriesOnServers([1]))[1][0], false, $service));
     }
@@ -311,7 +456,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
 
     private static function path(int $file): string
     {
-        return '/tv/Some Show/file ' . $file . '.mkv';
+        return self::$folder . '/file ' . $file . '.mkv';
     }
 
     private function connectionId(string $service): int

@@ -25,6 +25,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
+use App\Library\Owed\RenamedFileReads;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaManager\SonarrFilePlacement;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
@@ -133,7 +134,9 @@ class ShownEpisodeRepository
      * name and date are among an episode's known ones except where the match says Sonarr differs,
      * because then they are of another episode. They are those of the episode Sonarr has the file on,
      * {@see SonarrFilePlacement}, so a server that shows the episode the file name numbers, where
-     * Sonarr has the file on another, is not taken for right.
+     * Sonarr has the file on another, is not taken for right. A row that speaks of no file on disk,
+     * because the server lists the renamed file on its episode at no current path ({@see notListed()}),
+     * is never wrong either, because the server's cell counts that file as missing.
      *
      * @param non-empty-list<int> $titleIds
      * @param bool $specials Whether specials are judged, which {@see EpisodeGuard::SPECIALS_SETTING} says.
@@ -166,14 +169,15 @@ class ShownEpisodeRepository
                             AND (me.media_title_id, s.connection_id) IN (SELECT media_title_id, connection_id FROM identified)))
                         AND " . $judged . ' AND EXISTS (' . $item . ' AND ' . $named . ') AND NOT EXISTS (' . $item . ' AND NOT (' . $named . '))) AS unidentified,
                     EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . ') AS known,
-                    EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . " AND instr(COALESCE(m.proofs_json, ''), :sonarr_differs) > 0) AS sonarr_differs
-               FROM media_entries me" . '
+                    EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . " AND instr(COALESCE(m.proofs_json, ''), :sonarr_differs) > 0) AS sonarr_differs,
+                    " . self::speaksOfNoFile() . ' AS of_no_file
+               FROM media_entries me' . '
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
                JOIN connections c ON c.id = s.connection_id AND ' . self::judged() . '
                JOIN media_volumes mv ON mv.id = me.media_volume_id
                LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
               WHERE ' . $in->sql . ' AND (s.shown_episode IS NOT NULL OR id_contradicts = 1 OR unidentified = 1)',
-            $in->bindings + $of->bindings + $tmdb->bindings + $tvdb->bindings + [':sonarr_differs' => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT]] + self::knownBindings(),
+            $in->bindings + $of->bindings + $tmdb->bindings + $tvdb->bindings + [':sonarr_differs' => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT]] + self::knownBindings() + self::videoBinding() + RenamedFileReads::renameBindings(),
             'media server episodes that may be wrong',
             LogCategory::forClass(self::class),
         );
@@ -194,6 +198,7 @@ class ShownEpisodeRepository
 
         return Result::successWithArray(array_map(static function (array $row) use ($known, $placement): ShownEpisode {
             $isKnown = RowCast::int($row['known'] ?? null) === 1;
+            $ofAFile = RowCast::int($row['of_no_file'] ?? null) !== 1;
             $episodes = $known->getValue()[RowCast::int($row['entry_id'] ?? null)] ?? ['names' => [], 'dates' => []];
             // Sonarr's name and date are of the episode at the file's number where the file's own
             // name names another, so they say nothing of what the file holds.
@@ -206,8 +211,8 @@ class ShownEpisodeRepository
 
             return new ShownEpisode(
                 RowCast::int($row['id'] ?? null),
-                RowCast::int($row['id_contradicts'] ?? null) === 1,
-                $isKnown && RowCast::int($row['unidentified'] ?? null) === 1,
+                $ofAFile && RowCast::int($row['id_contradicts'] ?? null) === 1,
+                $ofAFile && $isKnown && RowCast::int($row['unidentified'] ?? null) === 1,
                 RowCast::string($row['title'] ?? null),
                 RowCast::nullableString($row['originally_available_at'] ?? null),
                 $manager === [] ? $episodes['names'] : [$manager['name'], ...$episodes['names']],
@@ -721,7 +726,8 @@ class ShownEpisodeRepository
      * whatever Settings turns on, and so does a file a person hid, because those settings and Hide
      * choose what the lists and the notifications name, and the count says what the server shows. The
      * specials are left out of those counts, and the specials it shows as another episode are counted
-     * apart, because no episode order puts one right. A server that holds only specials of a
+     * apart, because no episode order puts one right. A renamed file the server lists at no path it has
+     * now is one it holds no episode of, whatever the server showed at the file's number before. A server that holds only specials of a
      * series is named with no file counted, because Tabularr read it. A series no such server holds
      * is left out, and so is a server that holds no series row of its own for the series that
      * matched no other work, because the season table's column and Compare Episodes' panel of a
@@ -925,7 +931,7 @@ class ShownEpisodeRepository
               WHERE ' . $in->sql . ' AND ' . self::HOLDS_THE_SERIES . '
               GROUP BY oe.media_title_id, c.id, c.config_key, c.name, c.type
               ORDER BY oe.media_title_id, c.name COLLATE NOCASE, c.id',
-            $in->bindings + $known->bindings + $asNumbered->bindings + self::videoBinding() + ($judgedBy === [] ? [] : [':judged_by' => [(string) Json::encodeValue($judgedBy, JSON_FORCE_OBJECT), SQLITE3_TEXT]]),
+            $in->bindings + $known->bindings + $asNumbered->bindings + self::videoBinding() + RenamedFileReads::renameBindings() + ($judgedBy === [] ? [] : [':judged_by' => [(string) Json::encodeValue($judgedBy, JSON_FORCE_OBJECT), SQLITE3_TEXT]]),
             'what media servers show of series',
             LogCategory::forClass(self::class),
         );
@@ -1106,7 +1112,9 @@ class ShownEpisodeRepository
      * file of the series the server's own record of the row names, whatever episode Tabularr has that file
      * on, else `mf`, each file of the episode. Plex keeps one record for a file of two episodes, on the first of them,
      * so its second row names no file and speaks of the episode's. A server that plays two files as
-     * versions of one episode keeps one row for both, also where Sonarr has them on two episodes.
+     * versions of one episode keeps one row for both, also where Sonarr has them on two episodes. A
+     * renamed file that the row's library does not list, {@see notListed()}, is left out, so it counts as
+     * missing there, as in the dialog of the cell, which asks the server.
      */
     private static function joinShownFiles(): string
     {
@@ -1119,7 +1127,32 @@ class ShownEpisodeRepository
                LEFT JOIN media_entry_items mei ON named.id IS NULL AND mei.media_entry_id = oe.id
                      AND NOT EXISTS (SELECT 1 FROM mediaserver_files of JOIN media_files live ON live.id = of.media_file_id AND ' . $named('live') . '
                                       WHERE of.connection_id = s.connection_id AND of.remote_id = s.remote_id)
-               LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND ' . self::isLiveVideo('mf');
+               LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND ' . self::isLiveVideo('mf') . ' AND NOT ' . self::notListed();
+    }
+
+    /**
+     * The live file `mf` was renamed, and the library of the server row `s` lists it at no path it has had
+     * since, so what the row shows is of the file name before and says nothing of the file now. A server that
+     * never scans its library again stays so. A file that was replaced, as Sonarr replaces one by a better
+     * version, is no such file, because the next sync of the server decides on it. Its bindings are
+     * {@see RenamedFileReads::renameBindings()}.
+     */
+    private static function notListed(): string
+    {
+        return '(NOT EXISTS (SELECT 1 FROM mediaserver_files li WHERE li.media_file_id = mf.id AND li.connection_id = s.connection_id AND li.remote_library_id IS s.remote_library_id)
+                    AND ' . RenamedFileReads::madeByARename() . ')';
+    }
+
+    /**
+     * The server row `s` names no file that is on disk now, and every live video of its episode `me` is one
+     * its library does not list, {@see notListed()}. An episode with no live video is not such a one.
+     */
+    private static function speaksOfNoFile(): string
+    {
+        $videos = 'SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND ' . self::isLiveVideo('mf') . ' WHERE mei.media_entry_id = me.id';
+
+        return '(NOT EXISTS (SELECT 1 FROM mediaserver_files sf JOIN media_files live ON live.id = sf.media_file_id AND live.deleted_at IS NULL WHERE sf.connection_id = s.connection_id AND sf.remote_id = s.remote_id)
+                    AND EXISTS (' . $videos . ') AND NOT EXISTS (' . $videos . ' AND NOT ' . self::notListed() . '))';
     }
 
     /** The condition that the file of this alias is a live video or audio file, over {@see videoBinding()}. */

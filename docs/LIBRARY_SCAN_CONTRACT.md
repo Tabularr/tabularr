@@ -349,8 +349,15 @@ every metadata provider's `Every` pass, and the `recheck` gate.
   keeps the last title it was answered for on the connection, in the property `recheck_stopped_after`.
   The next recheck starts with the title after it and goes round to the first one, so a provider that
   ends every pass early still answers for every title in turn. A pass over every title that ran to its
-  end clears the property. One over some titles starts from it too, and moves it only when it ends
-  early. `MetadataProviderTitleSync::keepRecheckPlace()` holds this, and no other pass reads it.
+  end clears the property. The place is kept after each chunk of titles that another follows too, so a
+  run that a person cancels or a restart ends goes on where it came to. A run over some folders keeps a
+  place of its own, `recheck_of_some_stopped_after`, because it would otherwise move the place of the runs
+  over the whole library, and the titles behind it might never get their turn. Get Latest from TMDB
+  and Get Latest from TheTVDB do the same with `get_latest_stopped_after` and
+  `get_latest_of_some_stopped_after`, never with the recheck's, because the two ask for different things.
+  A run started by a schedule, the API, or a person does the same with the places.
+  `MetadataProviderTitleRepository::placeKey()` names the property, and `MetadataProviderTitleSync::keepPlace()`
+  writes it. A deleted or merged title leaves its place as it is, because a place is only a number in the order of the IDs.
 - The NFO recheck runs after the scan's own NFO pass, in the same phase, over the files that are
   read, of a known kind, and hold a content hash. It reads each file whole, compares its xxh128
   hash with the stored one, and parses and writes only a file whose hash differs, through the same
@@ -1128,12 +1135,12 @@ sequence.
 | `title-left` | A title that a video or audio file left for another title, with the file's line as the subject path and the last row the file had when its line left as the detail, which `TitleMerges` reads to find a title that moved whole. A file that a run recorded at its new folder before the run was stopped is written down too, because the run never gave its title that folder | `LeftTitleRepository::note()`, in the transaction that moves the line | Nothing, and a row older than 7 days is deleted by the next scan's merges |
 | `media-manager-read` | A read of a title folder by its media manager after a scan changed a file of it, with the reads that did not answer as the attempts | `MediaManagerOwedReadRepository` | `syncOwedTitles()` in each media manager pass |
 | `media-server-read` | A read of a file's title folder by a media server connection that did not list the file, with the reads as the attempts and the library it waits on in the detail | `MediaServerOwedReads` | The media-server phases of a plain scan |
-| `media-server-unanswered` | Nothing is owed: a renamed file whose `media-server-read` row ended because the server gave no answer in 14 days, so what Tabularr holds of its series there is of the old file names. The row keeps its detail and has no due time | `MediaServerOwedReadRepository::keepUnanswered()` | The first pass that finds the file, among those that read the series or its whole library on that server, `answered()`. One that does not find it, and Set Episode Order's own read, turn the row back into a `media-server-read` row that is due, `readAnsweredNow()` |
+| `media-server-unanswered` | Nothing is owed: a renamed file whose `media-server-read` row ended because the server gave no answer in 14 days, so what Tabularr holds of its series there is of the old file names. The row keeps its detail and has no due time | `MediaServerOwedReadRepository::keepUnanswered()` | The first pass that finds the file, among those that read the series or its whole library on that server, `answered()`, or the next plain scan of every library once the file is gone or has another name, `forgetSettledUnanswered()`. One that does not find it, and Set Episode Order's own read, turn the row back into a `media-server-read` row that is due, `readAnsweredNow()` |
 | `sidecar-move` | The sidecar moves that follow a video a task moves, written before the video moves, with the number of the write as the subject | `SidecarFiles::writeDown()` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedSidecarMoves` |
 | `name-trade` | Files that trade names, with the one that waits in a hidden folder, written before each step, with the number of the write as the subject | `NameTrades` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedNameTrades` |
 | `file-record` | What Sonarr, Radarr, or Lidarr records for a file a task renames, written before the rename, with the number of the write as the subject | `KeptFileRecords::keep()` | The run itself, or Finish Stopped Renames, through `StoppedFileRecords` |
 | `rename-run` | A run of a task that writes an Undo list, written before its first file, with the number of the write as the subject, and the run's job and the volume of each library folder that answers in the detail | `StoppedRunLists::begin()`, from `BatchProcessor` | The run itself once it ended whole, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedRunLists` |
-| `title-folder-move` | A title folder that Rename Title Folders to Match Media Manager asked Sonarr or Radarr to move, written before the request, with the number of the write as the subject, the folder before the move as the subject path, and the folder after it in the detail | `StoppedTitleFolderMoves::begin()` | The run itself once the library has the new folder, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedTitleFolderMoves` |
+| `title-folder-move` | A title folder that Rename Title Folders to Match Media Manager asked Sonarr or Radarr to move, written before the request, with the number of the write as the subject, the folder before the move as the subject path, and the folder after it in the detail | `StoppedTitleFolderMoves::begin()`, or `MovedTitleFolder::followLater()` for a folder another task moved while the database took no write | The run itself once the library has the new folder, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedTitleFolderMoves` |
 | `reorder-rename` | The episodes a person chose in Reorder Files for a series no media manager manages, with the rename that follows them, written before the first choice is kept, with the number of the write as the subject, the series' folder as the subject path, and the choices in the detail | `ReorderFiles` | `ReorderFiles` once Rename Files to Episode Order is queued, or `ReorderRenameDuty` when the process was killed before that |
 | `speech-profile` | The speech profile of a video a subtitle sync asked for, with one attempt when it cannot be read | `SpeechProfileAsks::ask()` | Read Audio for Subtitle Checks |
 
@@ -4248,7 +4255,9 @@ own merits.
 Once every lane has exited and media info still has a batch of files to read, the scan merges
 the titles the lanes wrote, between two of media info's batches. The final merge still runs at
 the end and covers every title again, so a value media info, wave 2, or a provider adds later
-lands there.
+lands there. What the media servers show of the merged titles is judged by the final merge alone, because
+the scan records only after its lanes which renamed files it awaits on the servers, and judging them
+before that would take a series' wrong episode marks off and announce them again later.
 
 A large library's third first scan, job 1 of 2026-11-19, shows what it is for:
 

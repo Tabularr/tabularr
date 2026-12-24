@@ -357,10 +357,8 @@ class OrderTargetRepository
     }
 
     /**
-     * The provider a server reads a series' episodes from: TMDB when an episode it shows holds a TMDB
-     * ID, or when the series' library reads its episodes from TMDB and they hold TVDB IDs alone, as
-     * Jellyfin gives them ({@see LibraryEpisodeProvider}), TVDB when one holds only a TVDB ID, and null
-     * otherwise.
+     * The provider a server reads a series' episodes from, as the series' library and the IDs on its
+     * episodes say it, {@see LibraryEpisodeProvider::sql()}, and null where neither does.
      *
      * @return Result<ExternalIdScheme|null>
      */
@@ -382,8 +380,8 @@ class OrderTargetRepository
     {
         $in = SqlFragment::inList('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: readsTmdbSql() is literal SQL over the literal aliases it is given */
-            'SELECT /* bulk-read-allow: one row per series of the chunk asked for */ me.media_title_id, MAX(e.tmdb_id IS NOT NULL OR (e.tvdb_id IS NOT NULL AND ' . LibraryEpisodeProvider::readsTmdbSql('me.media_title_id', 'c.id') . ')) AS tmdb, MAX(e.tvdb_id IS NOT NULL) AS tvdb
+            /* sql-identifier: LibraryEpisodeProvider::sql() is literal SQL over the literal aliases it is given */
+            'SELECT /* bulk-read-allow: one row per series of the chunk asked for */ me.media_title_id, ' . LibraryEpisodeProvider::sql('MAX(e.tmdb_id IS NOT NULL)', 'MAX(e.tvdb_id IS NOT NULL)', 'me.media_title_id', 'c.id') . ' AS provider
                FROM media_entries me
                JOIN mediaserver_entries e ON e.media_entry_id = me.id
                JOIN connections c ON c.id = e.connection_id AND c.deleted_at IS NULL
@@ -398,11 +396,7 @@ class OrderTargetRepository
         }
         $providers = [];
         foreach ($rows->getValue() as $row) {
-            $provider = match (true) {
-                RowCast::int($row['tmdb'] ?? null) === 1 => ExternalIdScheme::Tmdb,
-                RowCast::int($row['tvdb'] ?? null) === 1 => ExternalIdScheme::Tvdb,
-                default                                  => null,
-            };
+            $provider = ExternalIdScheme::tryFrom(RowCast::string($row['provider'] ?? null));
             if ($provider !== null) {
                 $providers[RowCast::int($row['media_title_id'] ?? null)] = $provider;
             }

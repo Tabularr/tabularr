@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
+use App\Core\Process\RuntimeProcessContext;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaIdentityRepository;
@@ -18,8 +19,9 @@ use App\MetadataProvider\EpisodeMap\RenumberedFileAnswers;
  *
  * A person's choice of an episode goes with its file, a subtitle whose row was renamed before its
  * video's joins the video's new episode, and the series is matched again, so its Episode Matching
- * card is right as soon as the run ends. A run whose files all stayed on their episodes asks
- * nothing.
+ * card is right as soon as the run ends. The media servers are read again for the files after the run,
+ * and that read judges what they show, but a run that asks no connection to rescan has none read, so
+ * its merge judges them. A run whose files all stayed on their episodes asks nothing.
  */
 readonly class RenumberedFilesFollowUp
 {
@@ -28,6 +30,7 @@ readonly class RenumberedFilesFollowUp
         private CompanionItemReclaimer $companions,
         private MediaIdentityRepository $identity,
         private MetadataMergeService $merge,
+        private RuntimeProcessContext $process,
         private ResultHandler $resultHandler,
     ) {}
 
@@ -51,6 +54,6 @@ readonly class RenumberedFilesFollowUp
             $paths[] = $title->isSuccess() ? RowCast::string($title->getValue()['title_path'] ?? null) : '';
         }
         $this->companions->reclaim(array_values(array_filter($paths, static fn(string $path): bool => $path !== '')))->log($this->resultHandler, __METHOD__);
-        $this->merge->mergeTitles($titles, judgeServers: false)->log($this->resultHandler, __METHOD__);
+        $this->merge->mergeTitles($titles, judgeServers: !$this->process->asksConnections())->log($this->resultHandler, __METHOD__);
     }
 }

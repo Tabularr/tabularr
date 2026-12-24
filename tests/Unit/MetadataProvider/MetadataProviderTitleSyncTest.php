@@ -107,6 +107,7 @@ use App\MetadataProvider\Repositories\MetadataProviderSourceIdRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\Nfo\Storage\NfoTitleIdRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Contracts\ContractFixtureLibrary;
@@ -2423,41 +2424,116 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertStringContainsString(NameMark::fromStars('The next *Deep Scan & Update* checks the titles it did not reach.'), $stats->endMessage);
     }
 
+    /** @return iterable<string, array{bool}> Whether the pass rechecks, as Deep Scan & Update does. */
+    public static function passesThatAskEveryTitle(): iterable
+    {
+        yield 'Deep Scan & Update' => [true];
+        yield 'Get Latest' => [false];
+    }
+
     /**
-     * A recheck that the provider ends early keeps the last title it was answered for, and the next one
-     * starts after it and goes round to the first title, so the last titles of a large library get
-     * their turn. A recheck that reached every title begins at the first one again.
+     * GET-LATEST-GOES-ON-WHERE-IT-STOPPED: a pass that the provider ends early keeps the last title it was
+     * answered for, and the next one starts after it and goes round to the first title, so the last titles
+     * of a large library get their turn. A pass that reached every title begins at the first one again.
      */
-    public function testARecheckTheProviderEndedGoesOnFromThereAndRoundToTheFirstTitle(): void
+    #[DataProvider('passesThatAskEveryTitle')]
+    public function testAPassTheProviderEndedGoesOnFromThereAndRoundToTheFirstTitle(bool $recheck): void
     {
         $this->sixSeries();
 
-        self::assertSame([[1, 2, 3, 4, 5], 2], $this->recheckUntilLimitedAt([3, 4, 5]));
-        self::assertSame([[3, 4, 5, 6, 1], 4], $this->recheckUntilLimitedAt([5, 6, 1]));
-        self::assertSame([[5, 6, 1, 2, 3, 4], null], $this->recheckUntilLimitedAt([]));
-        self::assertSame([[1, 2, 3, 4, 5, 6], null], $this->recheckUntilLimitedAt([]));
+        self::assertSame([[1, 2, 3, 4, 5], 2], $this->askUntilLimitedAt([3, 4, 5], $recheck));
+        self::assertSame([[3, 4, 5, 6, 1], 4], $this->askUntilLimitedAt([5, 6, 1], $recheck));
+        self::assertSame([[5, 6, 1, 2, 3, 4], null], $this->askUntilLimitedAt([], $recheck));
+        self::assertSame([[1, 2, 3, 4, 5, 6], null], $this->askUntilLimitedAt([], $recheck));
     }
 
-    /** A recheck that got no answer at all keeps the place it started from, and so does one of some titles that ran to its end. */
-    public function testARecheckMovesItsPlaceOnlyByTheTitlesItWasAnsweredFor(): void
+    /**
+     * A pass that got no answer at all keeps the place it started from. One over some titles, as a run of
+     * one folder makes, has a place of its own, which goes on in its folder and never moves the place of the
+     * passes over the whole library, so a run of one folder every day cannot keep the titles behind it from
+     * their turn.
+     */
+    #[DataProvider('passesThatAskEveryTitle')]
+    public function testAPassMovesItsPlaceOnlyByTheTitlesItWasAnsweredFor(bool $recheck): void
     {
         $this->sixSeries();
-        $this->recheckUntilLimitedAt([4, 5, 6]);
+        $this->askUntilLimitedAt([4, 5, 6], $recheck);
 
-        self::assertSame([[4, 5, 6], 3], $this->recheckUntilLimitedAt([4, 5, 6]));
-        self::assertSame([[5, 1, 2], 3], $this->recheckUntilLimitedAt([], [1, 2, 5]), 'It covered some titles alone.');
-        self::assertSame([[4, 5, 6, 1, 2, 3], null], $this->recheckUntilLimitedAt([]));
+        self::assertSame([[4, 5, 6], 3], $this->askUntilLimitedAt([4, 5, 6], $recheck));
+        self::assertSame([[1, 2, 5, 6], 1], $this->askUntilLimitedAt([2, 5, 6], $recheck, [1, 2, 5, 6]));
+        self::assertSame([[2, 5, 6, 1], 1], $this->askUntilLimitedAt([], $recheck, [1, 2, 5, 6]), 'The next run of the folder goes on in it.');
+        self::assertSame([[4, 5, 6, 1, 2, 3], null], $this->askUntilLimitedAt([], $recheck), 'The runs over the whole library go on where they were.');
     }
 
-    /** The place goes with the pass of a scan's lane that ends its process to wait, and only a recheck reads or moves it. */
-    public function testTheRechecksPlaceIsKeptOverAWaitAndLeftAloneByOtherPasses(): void
+    /** Titles come and go between two passes: the title the place names is deleted or merged, and a new one is asked in its turn. */
+    #[DataProvider('passesThatAskEveryTitle')]
+    public function testThePlaceHoldsWhenItsTitleIsGoneAndATitleIsAdded(bool $recheck): void
     {
         $this->sixSeries();
-        $this->recheckUntilLimitedAt([3, 4, 5]);
+        $this->askUntilLimitedAt([4, 5, 6], $recheck);
+        $this->series(7);
+
+        $this->limitedAt([]);
         $this->provider->fetched = [];
-        $this->sync([1, 2, 3, 4, 5, 6], forceFetch: true);
-        self::assertSame(['series:11', 'series:12'], array_slice($this->provider->fetched, 0, 2), 'Get Latest begins at the first title.');
-        self::assertSame(2, $this->recheckPlace());
+        self::assertTrue($this->service()->syncTitles($this->connection(), [1, 2, 4, 5, 6, 7], true, true, new NullWorkProgress(), recheck: $recheck)->isSuccess());
+
+        self::assertSame([14, 15, 16, 17, 11, 12], array_map(static fn(string $asked): int => (int) substr($asked, strlen('series:')), $this->provider->fetched));
+    }
+
+    /**
+     * A run that a person stops, or that a restart ends, may be killed before its pass closes, so the place
+     * is kept between two chunks, and the next run asks first about the titles the stopped one did not reach.
+     */
+    #[DataProvider('passesThatAskEveryTitle')]
+    public function testARunThatIsKilledKeepsThePlaceItCameTo(bool $recheck): void
+    {
+        $this->sixSeries();
+        // The titles after the place and those before it are two chunks.
+        $this->askUntilLimitedAt([4, 5, 6], $recheck);
+        $this->limitedAt([]);
+        $killed = self::createStub(\App\Core\Progress\WorkProgressListener::class);
+        $killed->method('advance')->willThrowException(new \RuntimeException('The process was killed.'));
+
+        $stopped = null;
+        try {
+            $stopped = $this->service()->syncTitles($this->connection(), range(1, 6), true, true, $killed, recheck: $recheck)->getMessage();
+        } catch (\RuntimeException $e) {
+            $stopped = Result::runtimeFailure($e->getMessage())->getMessage();
+        }
+        self::assertSame('The process was killed.', $stopped);
+        self::assertSame(6, $this->place($recheck), 'The pass was never closed.');
+        self::assertSame([[1, 2, 3, 4, 5, 6], null], $this->askUntilLimitedAt([], $recheck));
+    }
+
+    /** Two runs that overlap: the one that reached every title leaves nothing to go on with, also where the other stored its place meanwhile. */
+    public function testAPassThatReachedEveryTitleClearsThePlaceAnotherStoredMeanwhile(): void
+    {
+        $this->sixSeries();
+        $service = $this->service();
+        $whole = $service->openRounds($this->connection(), [], true);
+        self::assertInstanceOf(\App\MetadataProvider\MetadataProviderSyncContext::class, $whole);
+        self::assertSame(2, $this->askUntilLimitedAt([3, 4, 5], false)[1]);
+
+        $this->limitedAt([]);
+        $service->workRound($whole, array_fill_keys(range(1, 6), true), true, false, new NullWorkProgress());
+        self::assertTrue($service->closeRounds($whole, true)->isSuccess());
+
+        self::assertNull($this->place(false));
+    }
+
+    /**
+     * The place goes with the pass of a scan's lane that ends its process to wait, and Get Latest, Deep Scan
+     * & Update, and a scan's own pass leave each other's alone.
+     */
+    public function testThePlaceIsKeptOverAWaitAndLeftAloneByOtherPasses(): void
+    {
+        $this->sixSeries();
+        $this->askUntilLimitedAt([3, 4, 5], true);
+        self::assertSame([[1, 2, 3, 4, 5, 6], 3], $this->askUntilLimitedAt([4, 5, 6], false), 'Get Latest begins at the first title.');
+        self::assertSame(2, $this->place(true));
+        $this->limitedAt([]);
+        $this->sync(range(1, 6));
+        self::assertSame([2, 3], [$this->place(true), $this->place(false)], 'A scan asks about its own titles alone.');
 
         $service = $this->service();
         $lane = $service->openRounds($this->connection(), [], true, recheck: true);
@@ -2469,17 +2545,20 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $again = $service->resumeRounds($this->connection(), $lane->toSaved());
         self::assertInstanceOf(\App\MetadataProvider\MetadataProviderSyncContext::class, $again);
         self::assertTrue($service->closeRounds($again, true)->isSuccess());
-        self::assertSame(4, $this->recheckPlace());
+        self::assertSame(4, $this->place(true));
     }
 
     private function sixSeries(): void
     {
-        foreach (range(1, 6) as $id) {
-            $this->title($id, '/tv/Show ' . $id);
-            $this->sonarr($id, ['tmdb_id' => 10 + $id]);
-            $this->provider->titles['series:' . (10 + $id)] = new MetadataProviderTitle((string) (10 + $id), MediaKind::Series, 'Show ' . $id, 'Show ' . $id, 2001, 'en', externalIds: ['tmdb' => (string) (10 + $id)]);
-        }
+        array_map($this->series(...), range(1, 6));
         $this->sync(range(1, 6));
+    }
+
+    private function series(int $id): void
+    {
+        $this->title($id, '/tv/Show ' . $id);
+        $this->sonarr($id, ['tmdb_id' => 10 + $id]);
+        $this->provider->titles['series:' . (10 + $id)] = new MetadataProviderTitle((string) (10 + $id), MediaKind::Series, 'Show ' . $id, 'Show ' . $id, 2001, 'en', externalIds: ['tmdb' => (string) (10 + $id)]);
     }
 
     /** @param list<int> $titleIds The titles whose fetch the provider answers with 429 after every retry. */
@@ -2495,22 +2574,23 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
     /**
      * @param list<int> $limited See {@see limitedAt()}.
-     * @param list<int>|null $only The titles of a recheck that does not cover every title.
+     * @param list<int>|null $only The titles of a pass that does not cover every title.
      * @return array{list<int>, int|null} The titles asked, in order, and the place kept afterwards.
      */
-    private function recheckUntilLimitedAt(array $limited, ?array $only = null): array
+    private function askUntilLimitedAt(array $limited, bool $recheck, ?array $only = null): array
     {
         $this->limitedAt($limited);
         $this->provider->fetched = [];
-        $result = $this->service()->syncTitles($this->connection(), $only ?? range(1, 6), true, $only === null, new NullWorkProgress(), recheck: true);
+        $result = $this->service()->syncTitles($this->connection(), $only ?? range(1, 6), true, $only === null, new NullWorkProgress(), insideFence: $only, recheck: $recheck);
         self::assertTrue($result->isSuccess(), $result->getMessage());
 
-        return [array_map(static fn(string $asked): int => (int) substr($asked, strlen('series:')) - 10, $this->provider->fetched), $this->recheckPlace()];
+        return [array_map(static fn(string $asked): int => (int) substr($asked, strlen('series:')) - 10, $this->provider->fetched), $this->place($recheck, $only === null)];
     }
 
-    private function recheckPlace(): ?int
+    /** Where the passes of this kind go on, as the connection keeps it. */
+    private function place(bool $recheck, bool $everyTitle = true): ?int
     {
-        $rows = $this->rows("SELECT json_extract(properties_json, '$.recheck_stopped_after') AS place FROM connections WHERE id = 3");
+        $rows = $this->rows("SELECT json_extract(properties_json, '$." . \App\MetadataProvider\Repositories\MetadataProviderTitleRepository::placeKey($recheck, $everyTitle) . "') AS place FROM connections WHERE id = 3");
 
         return isset($rows[0]['place']) ? Cast::toInt($rows[0]['place']) : null;
     }

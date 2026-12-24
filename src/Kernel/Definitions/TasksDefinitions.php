@@ -218,7 +218,9 @@ final class TasksDefinitions
             LibraryScanCliRunner::class                       => autowire(),
             TaskWorkerRunner::class                           => autowire(),
             TaskJobLifecycle::class                           => autowire(),
-            \App\Tasks\User\Rename\MovedTitleFolder::class    => autowire()->constructorParameter('moveNotice', get(\App\Core\Files\MoveNotice::class)),
+            \App\Tasks\User\Rename\MovedTitleFolder::class    => autowire()
+                ->constructorParameter('moveNotice', get(\App\Core\Files\MoveNotice::class))
+                ->constructorParameter('owedMoves', get(\App\Library\Rename\OwedTitleFolderMoveRepository::class)),
             \App\Tasks\User\Manage\MoveFiles::class           => autowire()->constructorParameter('moveBack', get(\App\Tasks\User\Rename\MoveBackPlan::class)),
             \App\Tasks\Jobs\RunFolderHold::class               => autowire()->constructorParameter('notifier', get(\App\MediaServer\Notify\MediaServerNotifier::class)),
             BatchTaskAdapter::class                           => autowire()

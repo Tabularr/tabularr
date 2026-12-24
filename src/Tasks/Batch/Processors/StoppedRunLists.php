@@ -220,7 +220,11 @@ class StoppedRunLists
         if ($away !== null) {
             return $away;
         }
-        [$movedFolders, $followedFolders] = $this->followTitleFolders($jobId, $titleFolders);
+        $folders = $this->followTitleFolders($jobId, $titleFolders);
+        if ($folders === null) {
+            return 'the database did not answer';
+        }
+        [$movedFolders, $followedFolders] = $folders;
         $moves = [];
         foreach (RenameMoveList::followingFolders($listed, $movedFolders) as $move) {
             $moves[$move['old_path']] = $move['new_path'];
@@ -280,10 +284,11 @@ class StoppedRunLists
      * folder they are in.
      *
      * @param list<array{old_path: string, new_path: string}> $titleFolders
-     * @return array{list<array{old_path: string, new_path: string}>, array<string, string>} The folder moves the
-     *         disk shows made, and the new folder of each whose library rows followed it now, by its old one.
+     * @return array{list<array{old_path: string, new_path: string}>, array<string, string>}|null The folder moves the
+     *         disk shows made, and the new folder of each whose library rows followed it now, by its old one, or
+     *         null where the database did not take one, which leaves the list for the next attempt.
      */
-    private function followTitleFolders(int $jobId, array $titleFolders): array
+    private function followTitleFolders(int $jobId, array $titleFolders): ?array
     {
         $moved = [];
         $followed = [];
@@ -291,7 +296,11 @@ class StoppedRunLists
             $made = RenameMoveList::folderMoveOnDisk($folder);
             if ($made === true) {
                 $moved[] = $folder;
-                if ($this->titleFolders->follow($folder['old_path'], $folder['new_path'])) {
+                $follows = $this->titleFolders->follow($folder['old_path'], $folder['new_path']);
+                if ($follows->isFailure()) {
+                    return null;
+                }
+                if ($follows->getValue()) {
                     $followed[$folder['old_path']] = $folder['new_path'];
                 }
             } elseif ($made === false) {

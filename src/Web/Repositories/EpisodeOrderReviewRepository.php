@@ -229,13 +229,11 @@ class EpisodeOrderReviewRepository
     private function orderFactsOf(array $ids, array $regular, string $tmdb, string $tvdb): Result
     {
         $of = SqlBoundList::in('s.media_title_id', $ids, new SqlPlaceholderAllocator());
-        /* sql-identifier: the in-use predicates and readsTmdbSql() are literal SQL over literal aliases */
+        /* sql-identifier: the in-use predicates and readsFrom() are literal SQL over literal aliases */
         $servers = $this->runner->fetchAll(
             'SELECT s.media_title_id, s.connection_id, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_orders_json,
                     (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order,
-                    CASE WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tmdb_id IS NOT NULL) THEN \'TMDB\'
-                         WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tvdb_id IS NOT NULL) THEN CASE WHEN ' . LibraryEpisodeProvider::readsTmdbSql('s.media_title_id', 's.connection_id') . ' THEN \'TMDB\' ELSE \'TVDB\' END
-                         ELSE \'\' END AS reads_from
+                    ' . self::readsFrom() . ' AS reads_from
                FROM mediaserver_titles s
               WHERE ' . $of->sql . ' AND s.matched_another_work = 0' . MediaServerWinningRow::inUsePredicate('s') . '
               ORDER BY s.media_title_id, s.connection_id, s.id',
@@ -698,14 +696,12 @@ class EpisodeOrderReviewRepository
             return $managers;
         }
         $of = SqlBoundList::in('s.media_title_id', $titleIds, new SqlPlaceholderAllocator());
-        /* sql-identifier: the in-use predicate and readsTmdbSql() are literal SQL over literal aliases */
+        /* sql-identifier: the in-use predicate and readsFrom() are literal SQL over literal aliases */
         $servers = $this->runner->fetchAll(
             'SELECT s.media_title_id, s.connection_id, c.name, c.config_key, s.service, s.remote_id, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
                     (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order,
                     (SELECT l.reads_nfo FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS reads_nfo,
-                    CASE WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tmdb_id IS NOT NULL) THEN \'TMDB\'
-                         WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tvdb_id IS NOT NULL) THEN CASE WHEN ' . LibraryEpisodeProvider::readsTmdbSql('s.media_title_id', 's.connection_id') . ' THEN \'TMDB\' ELSE \'TVDB\' END
-                         ELSE \'\' END AS reads_from
+                    ' . self::readsFrom() . ' AS reads_from
                FROM mediaserver_titles s
                JOIN connections c ON c.id = s.connection_id
               WHERE ' . $of->sql . ' AND s.matched_another_work = 0' . MediaServerWinningRow::inUsePredicate('s') . '
@@ -890,5 +886,13 @@ class EpisodeOrderReviewRepository
             'episode orders hide',
             LogCategory::forClass(self::class),
         );
+    }
+
+    /** The provider the server of the row `s` reads the series' episodes from, by its name, '' where nothing says it. */
+    private static function readsFrom(): string
+    {
+        $holds = static fn(string $id): string => 'EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.' . $id . ' IS NOT NULL)';
+
+        return "COALESCE(upper(" . LibraryEpisodeProvider::sql($holds('tmdb_id'), $holds('tvdb_id'), 's.media_title_id', 's.connection_id') . "), '')";
     }
 }

@@ -226,6 +226,24 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame(ExternalIdScheme::Tmdb, $this->targets()->providerOf($jellyfin, 1)->getValue());
     }
 
+    /**
+     * A library with both sources on gives its episodes the IDs of both, and the source it puts first is
+     * the one whose orders it follows. Where TVDB comes first and none of the episodes holds one of its IDs, TVDB did not know the series, and TMDB answered.
+     */
+    public function testALibraryThatUsesBothSourcesIsReadFromTheOneItPutsFirst(): void
+    {
+        $emby = $this->readFrom(6, 'emby', 'tmdb_id');
+        $this->exec("UPDATE mediaserver_titles SET remote_library_id = 'lib' WHERE connection_id = 6");
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at) VALUES (6, 'emby', 'lib', 'Series', 'tvshows', '" . self::NOW . "', 'tvdb', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame(ExternalIdScheme::Tmdb, $this->targets()->providerOf($emby, 1)->getValue());
+
+        $this->exec('UPDATE mediaserver_entries SET tvdb_id = 9000 + id WHERE connection_id = 6');
+        self::assertSame(ExternalIdScheme::Tvdb, $this->targets()->providerOf($emby, 1)->getValue());
+
+        $this->exec("UPDATE mediaserver_libraries SET episode_order = 'tmdb' WHERE connection_id = 6");
+        self::assertSame(ExternalIdScheme::Tmdb, $this->targets()->providerOf($emby, 1)->getValue());
+    }
+
     /** Jellyfin's DVD shows TMDB's DVD group, so it is the best fit where that group is, and none is while TMDB has two. */
     public function testAJellyfinSeriesReadFromTmdbIsOfferedTmdbsOnlyGroupOfItsKindThatFitsBest(): void
     {

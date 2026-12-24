@@ -906,7 +906,9 @@ class ProviderMatchReview
      * provider image expiry deletes it, or that the provider answered it has none, which is kept as a
      * miss. A provider that did not answer says nothing of the poster, so the answer is null then and
      * the poster is asked for again at the next look, once
-     * {@see SettingsRegistry::METADATA_PROVIDER_IMAGE_PAUSE_SECONDS} have gone by.
+     * {@see SettingsRegistry::METADATA_PROVIDER_IMAGE_PAUSE_SECONDS} have gone by. After a provider that
+     * was away one request alone finds out whether it is back, see
+     * {@see SettingsRegistry::METADATA_PROVIDER_IMAGE_AWAY_SECONDS}.
      */
     public function poster(string $service, string $path): ?ArtworkCacheEntry
     {
@@ -921,8 +923,18 @@ class ProviderMatchReview
         if ($connection === null || $artwork === null || $this->isPosterPaused($service) || $this->isPosterPaused($image)) {
             return null;
         }
+        $away = $service . ':away';
+        $wasAway = $this->isPosterPaused($away);
+        if ($wasAway) {
+            $this->pausePoster($service);
+        }
         $diagnostics = new ArtworkFetchDiagnostics(quiet: true);
         $poster = $artwork->fetchTitleArt($connection, $path, ArtworkKind::Poster, diagnostics: $diagnostics);
+        if ($wasAway && ($poster !== null || $diagnostics->answered)) {
+            foreach ([$service, $away] as $paused) {
+                $this->artworkCache->forgetMiss(MetadataProviderImageKeys::CANDIDATE_PAUSE_PREFIX . $paused);
+            }
+        }
         if ($poster !== null) {
             $this->artworkCache->storeImage($key, $poster);
 
@@ -937,7 +949,12 @@ class ProviderMatchReview
         if (!$diagnostics->answered) {
             // One request without an answer can be a dropped connection, and a second one is a provider that is away.
             $once = $service . ':once';
-            $this->pausePoster($this->isPosterPaused($once) ? $service : $once);
+            if ($wasAway || $this->isPosterPaused($once)) {
+                $this->pausePoster($service);
+                $this->pausePoster($away, SettingsRegistry::METADATA_PROVIDER_IMAGE_AWAY_SECONDS);
+            } else {
+                $this->pausePoster($once);
+            }
         }
 
         return null;
@@ -948,9 +965,9 @@ class ProviderMatchReview
         return $this->artworkCache->read(MetadataProviderImageKeys::CANDIDATE_PAUSE_PREFIX . $what) !== null;
     }
 
-    private function pausePoster(string $what): void
+    private function pausePoster(string $what, int $seconds = SettingsRegistry::METADATA_PROVIDER_IMAGE_PAUSE_SECONDS): void
     {
-        $this->artworkCache->storeMiss(MetadataProviderImageKeys::CANDIDATE_PAUSE_PREFIX . $what, '', SettingsRegistry::METADATA_PROVIDER_IMAGE_PAUSE_SECONDS);
+        $this->artworkCache->storeMiss(MetadataProviderImageKeys::CANDIDATE_PAUSE_PREFIX . $what, '', $seconds);
     }
 
     /** Whether the provider type has an artwork service, so its candidates show posters. */

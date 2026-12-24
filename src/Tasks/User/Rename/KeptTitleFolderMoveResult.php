@@ -15,11 +15,13 @@ final readonly class KeptTitleFolderMoveResult
         public string $newTitlePath,
         public string $keptReason,
         public bool $isUnfinished = false,
+        public bool $isFollowed = true,
     ) {}
 
-    public static function moved(string $newTitlePath): self
+    /** @param bool $isFollowed Whether the library has the new folder, false where the database did not take it. */
+    public static function moved(string $newTitlePath, bool $isFollowed = true): self
     {
-        return new self(true, $newTitlePath, '');
+        return new self(true, $newTitlePath, '', isFollowed: $isFollowed);
     }
 
     public static function planned(string $newTitlePath): self
