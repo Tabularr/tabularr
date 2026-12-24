@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 /**
- * A settings row's two-choice control and the sentence under it that states the chosen effect.
+ * A settings row's control of two or three choices and the sentence under it that states the chosen effect.
  *
  * Each choice is a radio of a `segmented-control--fill`, and its effect sentence is drawn for every
  * choice. The row carries the checked value as `data-choice`, which `settings.choice` keeps in
@@ -32,7 +32,7 @@ final class SettingsChoice
                 . ($choice['value'] === $current ? ' checked' : '')
                 . ' data-action-change="settings.choice">'
                 . '<label class="segmented-control__item" for="' . $id . '">' . ViewEscape::escape($choice['label']) . '</label>';
-            $effects .= '<span class="settings-choice-effect" data-when="' . $value . '">' . ViewEscape::escape($choice['effect']) . '</span>';
+            $effects .= '<span class="settings-choice-effect" data-when="' . $value . '">' . OptionName::marked($choice['effect']) . '</span>';
         }
 
         return '<div class="segmented-control segmented-control--fill" role="radiogroup" aria-label="' . ViewEscape::escape($label) . '"'

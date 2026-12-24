@@ -534,8 +534,18 @@ td.sm-ep {
         min-width: 0;
     }
 
+    /* A note of two sentences takes a line of its own, because beside the buttons it would be a
+       narrow column of many lines. */
+    .sm-modal .sm-foot-note.is-long {
+        flex-basis: 100%;
+    }
+
     .sm-modal .modal-footer__actions {
         flex: 0 0 auto;
+    }
+
+    .sm-modal .sm-foot-note.is-long ~ .modal-footer__actions {
+        margin-inline-start: auto;
     }
 }
 

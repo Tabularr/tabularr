@@ -38,6 +38,7 @@ use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Facts\LiveFileQuery;
 
 /**
@@ -63,6 +64,11 @@ use App\Tasks\Facts\LiveFileQuery;
     schedulable     : Schedulable::Yes,
     triggerable     : Triggerable::Yes,
     stagesOutput    : true,
+    // Before version 5 every preset held the value the panel showed, so one that holds this task's own
+    // value of Finished Output follows the stricter of that value and the setting now.
+    sharedOptionEarlierDefaults: [
+        FinishedOutput::OPTION => [['version' => 5, 'value' => 'wait-when-unsure', 'saved' => TaskOptionHistory::FOLLOW]],
+    ],
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
         'reason' => 'It takes out the Dolby Vision data and copies every picture as it is, so the output holds no choice a person could correct, and a profile 7 enhancement layer it drops is said under ' . NameMark::OPEN . 'Wait When Unsure' . NameMark::CLOSE . '.',
     ]),

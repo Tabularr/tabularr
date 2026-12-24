@@ -36,13 +36,15 @@ The task sets the commentary flag on each audio track whose title holds a word o
 1. It reads the file's tracks from MediaInfo, from the library or from the file itself.
 2. It picks each audio track whose title holds a word of the list, in any letter case.
 3. It leaves a track the title alone cannot settle, and the task monitor names each one with the reason: the *Default* audio track, the file's only audio track, and a track whose title says it has none, such as "No Commentary".
-4. An MKV is edited where it stands with mkvpropedit. An MP4 or an M4V is written again by FFmpeg with every stream copied as it is, and the new file takes the old one's place.
+4. An MKV is edited where it stands with mkvpropedit. An MP4 or an M4V is written again by FFmpeg with every stream copied as it is, and the new file takes the old one's place, unless *Finished Output* is *Always Wait*.
 
 The task monitor reports "Marked 1 audio track as commentary", with a tag for each track that names its place and its title.
 
 ### Undo
 
-An MKV's flags are recorded before the edit, and *Restore* in its [File History](/manual/tasks/file-history) writes them back. An MP4's old copy is in [the trash](/manual/tasks/trash), and *Restore* puts it back.
+An MKV's flags are written into the file right away, whatever *Finished Output* says. They are recorded before the edit, and *Restore* in its [File History](/manual/tasks/file-history) writes them back.
+
+With *Finished Output* at *Always Wait*, a new MP4 or M4V waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use until you accept it. Once installed, an MP4's old copy is in [the trash](/manual/tasks/trash), and *Restore* puts it back.
 
 ## What it needs
 

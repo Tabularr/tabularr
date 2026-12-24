@@ -18,6 +18,8 @@ final readonly class TaskOptionValue
         public bool $on,
         public bool $followsSwitch,
         public string $valueLabel = '',
+        /** The task's own Finished Output, which gives way to a stricter setting, or an empty string. */
+        public string $ownValue = '',
     ) {}
 
     /** The value as the list shows it: the named value, or On or Off. */

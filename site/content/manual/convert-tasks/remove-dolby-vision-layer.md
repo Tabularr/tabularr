@@ -69,7 +69,7 @@ A transport stream, such as a TS or M2TS file, is not changed. The tools write t
 
 <!-- task:overrides 8b800b18 -->
 
-The task's own *Finished Output* is *Wait When Unsure*, where most tasks take the setting's, so a run installs most files at once and holds a profile 7 file, whose enhancement layer it drops, for you to accept.
+The task's own *Finished Output* is *Wait When Unsure*, where most tasks take the setting's, so a run installs most files at once and holds a profile 7 file, whose enhancement layer it drops, for you to accept. With {setting:tasks.default_finished_output} at *Always Wait*, every file waits.
 
 ## Pitfalls and quirks
 

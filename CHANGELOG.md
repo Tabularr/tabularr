@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Eight more tasks can wait for your approval.** Embed Subtitles, Add Blank Forced Subtitle
+  Tracks, Mark Commentary Tracks, Set Languages of Undetermined Audio Tracks, Set Languages of
+  Undetermined Subtitle Tracks, Remove Words from Track Titles, Name Tracks from MediaInfo, and Set
+  File Titles from Media Titles wrote a new video in the place of the old one at once, whatever you
+  had chosen. They have Finished Output in their Run Options now, so the new video can wait in Staged
+  Files. Embed Subtitles leaves the subtitle files beside the video until you accept.
+- **Settings — The Safety step of Setup asks whether new versions wait for you.** It shows Finished
+  Output with its three choices, so you know from the start whether a task puts its new file in place
+  at once.
+- **Tasks — A script task can stage its output.** A script that declares `stagesOutput` has Finished
+  Output in its Run Options.
 - **Processing — The subtitles of a DVD folder are read.** A DVD keeps the language and the colors of
   its subtitles in its IFO files, such as `VTS_01_0.IFO`, and not in the VOB files that hold the
   video. When the IFO file is beside the VOB file, as in a DVD folder copied whole, Add SRT Files from
@@ -35,6 +46,19 @@ All notable changes to this project are documented here. The format follows
   library.** On a library of more than 500,000 files, Update Library Statistics held 17 MB rather
   than 61 MB for its counting, and Rebuild Music Credits 3 MB rather than 27 MB, in the same time as
   before.
+- **Settings — Finished Output is in Safety, on Settings → General.** It was on Settings → Tasks. Its
+  three choices are Automatic, which was named Install, Wait When Unsure, and Always Wait, and your
+  choice is kept.
+- **Tasks — Always Wait means always.** Fix Audio Sync Delay, Convert Dolby Vision Profile 7 to 8.1,
+  and Remove Dolby Vision Layer still put files in place while the setting was at Always Wait. The
+  stricter of the setting and a task's own value holds now, and a value you choose for one run or in a
+  preset still wins. A preset that only holds the value its task had anyway follows the setting.
+- **Tasks — A skipped file says whose new version it waits for.** The task's result and its row on the
+  Task Dashboard say how many files a run skipped because an output of another task was waiting in
+  Staged Files.
+- **UI — Edit Tracks and Edit Subtitles say which edits do not wait.** With Finished Output at Always
+  Wait, the note beside Apply says that new titles, languages, and flags of an MKV are written into
+  the file right away, and that File History can restore the old ones.
 - **Tasks — Removes Files says what goes and what takes its place.** The tooltip of the red label in
   Run Task said the same for every task, that nothing takes the place of a file. Each task now has a
   sentence of its own, such as "Puts a new file for each episode in place of the original video,

@@ -30,13 +30,15 @@ The task leaves every existing track and flag as it was.
 3. It skips the video when a subtitle track is already forced and *Skip Already Forced Files* is on, when an MP4 holds a data stream the remux would drop, or when no subtitle track in *New Track Language* is flagged default and not forced.
 4. It writes a subtitle of one cue, three seconds long, holding a zero-width space, in *New Track Format*. Automatic takes the one format the video's text subtitles share, or SRT when they differ. An MP4 or M4V converts it to MOV_TEXT.
 5. It writes a new video with the blank track before the first subtitle track, flagged forced and not default, in *New Track Language* and named *New Track Title*. Every other track is copied as it is, with its flags.
-6. It checks that the new video holds every track of the old one with the same properties and that the old one could be read whole, then installs it in the original's place.
+6. It checks that the new video holds every track of the old one with the same properties and that the old one could be read whole, then installs it in the original's place, unless *Finished Output* is *Always Wait*.
 
 The task monitor's line says "Added a blank forced SRT subtitle track in English".
 
 ### Undo
 
-The task never holds its output in *Staged Files*. The original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the new video as the next version, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back while the trash keeps it.
+With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs the new video, and *Reject* moves it to the trash.
+
+Unless *Finished Output* is *Always Wait*, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the new video as the next version, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back while the trash keeps it.
 
 ## What it needs
 

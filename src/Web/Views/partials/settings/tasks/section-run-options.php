@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-use App\Config\Cli\FinishedOutput;
 use App\Core\Utils\Cast;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Web\Presenters\OptionName;
@@ -64,27 +63,6 @@ use App\Web\Presenters\ViewEscape;
             </div>
             <div class="settings-row-value">
                 <?= $toggle('tasks.default_rename_in_media_manager', $isBool($val('tasks.default_rename_in_media_manager') ?? $def('tasks.default_rename_in_media_manager'))) ?>
-            </div>
-        </div>
-
-
-
-        <div class="settings-row settings-row--align-start">
-            <div class="settings-row-key">
-                <strong id="setting-title-tasks-default-finished-output">Finished Output</strong>
-                <?php $taskDefaultKey = FinishedOutput::OPTION; ?>
-                <?php $finishedOutput = FinishedOutput::fromStored($val('tasks.default_finished_output') ?? $def('tasks.default_finished_output')) ?? FinishedOutput::registered(); ?>
-                <?php $optionValues = TaskOptionValues::ofChoice($taskDefaultKey, $taskDefinitions, $finishedOutput->value, FinishedOutput::CHOICES, [FinishedOutput::AlwaysWait->value]); ?>
-                <span class="settings-row-desc">Install puts a verified output in place of the original at once. Always Wait keeps it in <?= OptionName::html('Staged Files') ?> until you accept or reject it, and Wait When Unsure keeps only an output the task is unsure of. A staged video takes its disk space twice until it is accepted, and a scheduled run that waits installs nothing until you come back. <?= $optionValues->countsHtml() ?></span>
-                <?php include __DIR__ . '/task-option-values.php'; ?>
-            </div>
-            <div class="settings-row-value">
-                <div data-combo="<?= SettingsDropdown::attribute([
-                        "name" => "tasks.default_finished_output",
-                        "options" => FinishedOutput::CHOICES,
-                        "value" => $finishedOutput->value,
-                        "ariaLabel" => "Finished Output",
-                ]) ?>"></div>
             </div>
         </div>
 

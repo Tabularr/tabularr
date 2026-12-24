@@ -30,17 +30,19 @@ A release group often writes its name into the titles of the tracks it muxed and
 2. It reads the video's titles from the library's media information, or from the file when the scan has none, and cleans each kind of title the run cleans: the titles of its video, audio, and subtitle tracks, and the file's own title when *Clean Container Title* is on.
 3. A video with no title to clean is left with "No track title to clean".
 4. For an MKV, it writes the new titles into the file's header with mkvpropedit, where the file stands. A track it cannot address, because its media information gives it no track UID, keeps its title.
-5. For another container, it writes a new file with FFmpeg that copies every track and carries the new titles, and installs it in the original's place. A file that cannot be read whole, as from a share that drops or a failing disk, stays as it was.
+5. For another container, it writes a new file with FFmpeg that copies every track and carries the new titles, and installs it in the original's place, unless *Finished Output* is *Always Wait*. A file that cannot be read whole, as from a share that drops or a failing disk, stays as it was.
 
 The task monitor's line says "Cleaned 2 track titles", with a tag for each title that shows the title before and after, such as "Text: English Dialogue → English". A title that was only a keyword reads "Audio: Hindi → no title".
 
 ### Undo
 
-The task never holds its output in *Staged Files*. An MKV is edited where it stands, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the titles it changed, the file's own title among them, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes them back with mkvpropedit. The file keeps its current name.
+An MKV is edited where it stands, right away and whatever *Finished Output* says, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the titles it changed, the file's own title among them, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes them back with mkvpropedit. The file keeps its current name.
 
 *Restore* refuses when the file has changed since the run, or when a later version replaced the one the run made, and its tooltip says which. *Restore Original* in the run's task monitor runs the same check. It undoes only the newest in-place edit of a file. An MKV the task could not read before the edit is not edited, and its result says "Could not read the track titles before the edit".
 
-For an MP4 or another container, the original moves to the trash and the new file takes its path, and *Restore* in *File History* puts the original back while the trash keeps it.
+With *Finished Output* at *Always Wait*, a new MP4 or another container waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use until you accept it. *Reject* moves the new file to the trash.
+
+Once the new file is installed, the original is in the trash and the new file has its path, and *Restore* in *File History* puts the original back while the trash keeps it.
 
 ## What it needs
 

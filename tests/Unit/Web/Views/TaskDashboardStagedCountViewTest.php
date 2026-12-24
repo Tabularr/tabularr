@@ -30,8 +30,18 @@ final class TaskDashboardStagedCountViewTest extends TestCase
         self::assertStringNotContainsString('td-staged-link', $this->render([]));
     }
 
-    /** @param array<int, int> $stagedCounts */
-    private function render(array $stagedCounts): string
+    /** A run that skipped files whose new version waited says whose version it was, and any other says nothing of it. */
+    public function testARunThatSkippedFilesWithAWaitingOutputSaysWhose(): void
+    {
+        self::assertStringContainsString('Skipped 3 files, because outputs of Convert to MKV were waiting in Staged Files', strip_tags($this->render([], [27102 => ['Convert to MKV' => 3]])));
+        self::assertStringNotContainsString('waiting in', strip_tags($this->render([], [5 => ['Convert to MKV' => 3]])));
+    }
+
+    /**
+     * @param array<int, int> $stagedCounts
+     * @param array<int, array<string, int>> $waitingCounts
+     */
+    private function render(array $stagedCounts, array $waitingCounts = []): string
     {
         $job = self::assertSucceeded(TaskJob::fromRow([
             'id' => 27102, 'task_key' => TaskKeys::of(SplitMultiEpisodeFile::class), 'status' => 'completed', 'percent' => 100,
@@ -53,6 +63,7 @@ final class TaskDashboardStagedCountViewTest extends TestCase
             'search'       => '',
             'dateRange'    => 'month',
             'stagedCounts' => $stagedCounts,
+            'waitingCounts' => $waitingCounts,
         ]);
     }
 }

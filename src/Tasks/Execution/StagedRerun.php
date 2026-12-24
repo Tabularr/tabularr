@@ -51,6 +51,7 @@ class StagedRerun
         private readonly EditDryRunOptions      $editDryRunOptions,
         private readonly ResultHandler          $resultHandler,
         private readonly TaskFirstScanGate      $firstScanGate,
+        private readonly RepeatedRunOptions     $repeatedOptions,
     ) {}
 
     /**
@@ -98,7 +99,7 @@ class StagedRerun
             'staged_ids' => array_map(static fn(StagedOutput $row): int => $row->id, $rows),
             'banner' => 'Filled from task run #' . $job->id,
             'task_key' => $definition->getKey(),
-            'options' => array_replace(self::optionsOf($job), ['dry_run' => false]),
+            'options' => array_replace($this->optionsOf($job), ['dry_run' => false]),
             'targets' => $targets->getValue(),
             'scope' => '',
             'view_summary' => '',
@@ -165,7 +166,7 @@ class StagedRerun
             'target_paths' => $paths,
             'trigger_source' => TaskLifecycleService::PERSON,
             'origin' => TaskLifecycleService::PERSON,
-            'options' => array_replace(self::optionsOf($job), ['dry_run' => false], $options),
+            'options' => array_replace($this->optionsOf($job), ['dry_run' => false], $options),
             TaskJob::REPLACES_STAGED_OPTION => $replaced,
             TaskFirstScanGate::NOTICE_INPUT => true,
             TaskFirstScanGate::ACKNOWLEDGED_INPUT => $firstScanAcknowledged,
@@ -274,9 +275,9 @@ class StagedRerun
      *
      * @return array<string, mixed>
      */
-    private static function optionsOf(TaskJob $job): array
+    private function optionsOf(TaskJob $job): array
     {
-        $options = $job->taskOptions();
+        $options = $this->repeatedOptions->of($job);
         unset($options['track_recipes']);
 
         return $options;
