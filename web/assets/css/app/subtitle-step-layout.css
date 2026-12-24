@@ -469,3 +469,112 @@
         display: none;
     }
 }
+
+/* The Spelling step of Edit Subtitles: a page of pairs, each line of a cue's image over the same line of its
+   text. The number, the time, and the pairs each have one left edge, and the module that places the
+   images, app/subtitle-step-spelling, holds the same measures as this file. */
+
+.sm-pairs {
+    --sm-pair-line: 43px;
+
+    padding: var(--space-3) 0;
+}
+
+.sm-pair-history {
+    display: flex;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
+.sm-pair {
+    position: relative;
+    display: grid;
+    grid-template-columns: 60px 90px var(--sm-pair-room, 660px) minmax(0, 1fr);
+    box-sizing: border-box;
+    padding: 1px 0;
+}
+
+.sm-pair-n,
+.sm-pair-t {
+    padding-top: 12px;
+    font-size: var(--text-xs);
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.sm-pair-n {
+    padding-left: var(--space-6);
+    font-weight: 500;
+}
+
+.sm-pair-t {
+    color: var(--text-muted);
+}
+
+.sm-pair-two {
+    position: relative;
+    min-width: 0;
+    padding: 6px 10px 8px;
+    border-radius: var(--radius-md);
+}
+
+.sm-pair:hover .sm-pair-two {
+    background: var(--accent-bg-muted);
+}
+
+/* The cue the person is in has a quiet ground, and no line around it. */
+.sm-pair.is-current .sm-pair-two {
+    background: var(--accent-bg);
+}
+
+/* The lines of the image stand in the space above each line of the text, which its line height leaves. A
+   click there goes through to the text. */
+.sm-pair-inks {
+    position: relative;
+    height: 0;
+    pointer-events: none;
+}
+
+.sm-pair-ink {
+    position: absolute;
+    mask-repeat: no-repeat;
+}
+
+/* Until its image is there, a line shows nothing, or the text's color would fill it whole. */
+.sm-pair-ink.is-inked {
+    background-color: var(--text);
+}
+
+/* An image in its own colors, because they say who speaks, on the dark ground of a picture. */
+.sm-pair-own {
+    margin-bottom: 4px;
+    border-radius: var(--radius-sm);
+    background: var(--swatch-dark-ground) no-repeat 0 0 / 100% 100%;
+}
+
+.sm-pair-text {
+    position: relative;
+    margin: 6px 0 -12px;
+    outline: none;
+    color: var(--text);
+    caret-color: var(--accent);
+    font: 16px / var(--sm-pair-line) var(--font-ui);
+    white-space: pre;
+    cursor: text;
+}
+
+/* A cue with no image over it reads as plain lines of text. */
+.sm-pair.is-plain .sm-pair-text {
+    margin: 0;
+    line-height: 24px;
+}
+
+.sm-pair-side {
+    min-width: 0;
+    padding: 8px 12px 8px 16px;
+    overflow: hidden;
+}
+
+.sm-pair-large {
+    position: relative;
+}

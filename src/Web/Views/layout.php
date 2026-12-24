@@ -118,7 +118,7 @@ $__titleTagStyle = ($titleTagStyle ?? 'simple') === 'colorful' ? 'colorful' : 's
                     'filter-builder', 'style-builder', 'preset-merge', 'preset-browser', 'track-preset-builder', 'task-monitor', 'task-log',
                     'subtitle-preview', 'settings', 'settings-shell', 'settings-connections', 'settings-libraries', 'settings-security',
                     'settings-schedules', 'settings-task-presets', 'settings-script-tasks', 'settings-triggers', 'settings-notifications', 'settings-title-tags', 'settings-title-tags-page', 'settings-title-tags-sync', 'title-tag-editor', 'title-edit', 'settings-logs', 'settings-events',
-                    'settings-trash', 'settings-status', 'settings-keyboard', 'shortcut-help', 'help-page', 'task-dashboard', 'staged-files', 'setup', 'provider-match', 'new-subtitles', 'subtitle-manager', 'subtitle-step', 'subtitle-step-layout', 'subtitle-step-lost', 'subtitle-step-sync', 'subtitle-step-convert', 'subtitle-step-cover', 'subtitle-step-spelling', 'default-apps',
+                    'settings-trash', 'settings-status', 'settings-keyboard', 'shortcut-help', 'help-page', 'task-dashboard', 'staged-files', 'setup', 'provider-match', 'new-subtitles', 'subtitle-manager', 'subtitle-step', 'subtitle-step-layout', 'subtitle-step-lost', 'subtitle-step-sync', 'subtitle-step-convert', 'subtitle-step-cover', 'default-apps',
             ],
             'states' => ['style-decorations', 'style-shapes', 'row-status', 'interaction-states'],
     ];

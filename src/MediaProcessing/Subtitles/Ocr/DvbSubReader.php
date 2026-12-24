@@ -108,8 +108,8 @@ final class DvbSubReader
     /** The time of a display set whose page composition came and whose picture is not drawn yet. */
     private ?int $pending = null;
 
-    /** Whether each cue keeps the colors of its pixels. */
-    private bool $colors = false;
+    /** What each cue keeps of its picture. */
+    private CuePictures $pictures;
 
     /** Where the PES packet read now starts and ends, and where the last one starts that sends everything again. */
     private int $packetAt = 0;
@@ -119,12 +119,12 @@ final class DvbSubReader
     /**
      * Every cue of the track, or why the stream could not be read.
      *
-     * @param bool $colors Whether each cue keeps the colors of its pixels beside the gray Tesseract reads.
+     * @param null|CuePictures $pictures What each cue keeps of its picture, the gray one when it is null.
      * @return list<PictureCue>|string
      */
-    public function read(string $ts, bool $colors = false): array|string
+    public function read(string $ts, ?CuePictures $pictures = null): array|string
     {
-        $this->colors = $colors;
+        $this->pictures = $pictures ?? CuePictures::gray();
         $this->packetAt = 0;
         $this->packetEnd = 0;
         $this->fresh = 0;
@@ -153,8 +153,11 @@ final class DvbSubReader
             $this->cues[] = $this->shown->endingAt($this->shown->startMs + $this->shownFor);
             $this->shown = null;
         }
+        // The reader lives as long as its process, which is the server's, so it lets go of what it read.
+        $cues = $this->cues;
+        [$this->cues, $this->regions, $this->tables, $this->firstTables] = [[], [], [], []];
 
-        return $this->cues;
+        return $cues;
     }
 
     /**
@@ -613,7 +616,8 @@ final class DvbSubReader
             $parts[] = [$x, $y, $region['width'], $region['height'], strtr($region['pixels'], $all, $grayMap), strtr($region['pixels'], $all, $opaqueMap)];
             $codes .= pack('NNNN', $x, $y, $region['width'], $region['height']) . md5($region['pixels'], true);
         }
-        $cue = PictureCanvas::cue($time, $time + 1, $parts, $this->colors ? $colored : null)?->drawnFrom($from, $this->packetEnd);
+        $cue = PictureCanvas::cue($time, $time + 1, $parts, $this->pictures->colors ? $colored : null);
+        $cue = $cue === null ? null : $this->pictures->keep($cue->drawnFrom($from, $this->packetEnd));
         $showsFor = $this->timeout > 0 ? $this->timeout * 1000 : self::LONGEST_OPEN_CUE_MS;
         if ($this->shown !== null) {
             $end = min($time, $this->shown->startMs + $this->shownFor);

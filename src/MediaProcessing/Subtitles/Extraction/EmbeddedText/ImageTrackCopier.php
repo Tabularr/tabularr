@@ -57,7 +57,8 @@ class ImageTrackCopier
 
     /**
      * Copies track `$id` of an MKV, as mkvmerge numbers it, by the video's index alone. A failure says that
-     * the index does not hold the track, or that the track is of a kind only FFmpeg copies.
+     * the index does not hold the track, that the track is of a kind only FFmpeg copies, or that it is larger
+     * than a page reads.
      *
      * @return Result<CueImageMap>
      */
@@ -72,7 +73,7 @@ class ImageTrackCopier
             return Result::commandFailure('Only a PGS or a VobSub track of an MKV is read by its index.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $file = $directory . DIRECTORY_SEPARATOR . self::COPY . $ending;
-        $copied = $this->reader->extractMatroskaTracks($videoPath, [$id => $file], maxBytes: SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_MAX_BYTES, onlyByIndex: true);
+        $copied = $this->reader->extractMatroskaTracks($videoPath, [$id => $file], maxBytes: SettingsRegistry::CUE_IMAGES_PAGE_TRACK_MAX_BYTES, onlyByIndex: true);
 
         return $copied->isFailure() ? $copied : $this->images->map($file);
     }

@@ -117,6 +117,11 @@ describe('the page', () => {
         const root = draw();
         await settle();
         expect(root.querySelector('[data-spelling-note]').textContent).toContain('Some images could not be loaded.');
+        fetch.mockResolvedValueOnce(new Response('{"ok":false,"error":{"code":"server_error"}}', {status: 500, headers: {'Content-Type': 'application/json'}}));
+        button('spelling-images').click();
+        await settle();
+        expect(root.querySelector('[data-spelling-note]').textContent).toContain('Some images could not be loaded.');
+        button('spelling-images').disabled = false;
         button('spelling-images').click();
         await settle();
         expect(root.querySelector('[data-spelling-note]').textContent).toBe('');

@@ -31,6 +31,9 @@ final readonly class PictureCue
 
     private bool $compressed;
 
+    /** A short name of the picture, by which two cues are compared even when neither has kept its picture. */
+    private string $print;
+
     /**
      * @param int    $startMs Where the cue starts, in milliseconds of the video.
      * @param int    $endMs   Where it ends.
@@ -42,6 +45,7 @@ final readonly class PictureCue
      * @param int    $from    The byte of the track from which on the picture can be drawn with nothing before it,
      *     or -1 for a picture that needs the whole track.
      * @param int    $to      The byte after the last one the picture is drawn from.
+     * @param null|CueLook $look Where the picture has ink, for a cue whose picture was let go.
      */
     public function __construct(
         public int $startMs,
@@ -53,7 +57,9 @@ final readonly class PictureCue
         public ?CueColors $colors = null,
         public int $from = -1,
         public int $to = -1,
+        public ?CueLook $look = null,
     ) {
+        $this->print = hash('xxh128', $gray, true);
         $packed = gzcompress($gray, 1);
         $this->compressed = $packed !== false;
         $this->packed = $packed !== false ? $packed : $gray;
@@ -71,13 +77,17 @@ final readonly class PictureCue
     }
 
     /**
-     * Whether the other cue shows the same picture, as a disc that draws one cue twice in a row
-     * does. The same bytes compress to the same bytes, so the compressed pictures are compared.
+     * Whether the other cue shows the same picture, as a disc that draws one cue twice in a row does.
      */
     public function samePicture(self $other): bool
     {
-        return $this->width === $other->width && $this->height === $other->height
-            && $this->compressed === $other->compressed && $this->packed === $other->packed;
+        return $this->width === $other->width && $this->height === $other->height && $this->print === $other->print;
+    }
+
+    /** The cue without its picture, whose {@see gray()} is empty, for a reader that lets the picture go. */
+    public function withoutPicture(?CueLook $look = null): self
+    {
+        return clone($this, ['packed' => '', 'compressed' => false, 'colors' => null, 'look' => $look]);
     }
 
     /** The cue with the bytes of the track its picture is drawn from. */

@@ -1011,6 +1011,9 @@ enum Icon: string
     /** A library path's Re-read MediaInfo, which reads every file from scratch. */
     case RereadMediaInfo = 'reread-mediainfo';
 
+    /** A library path's Re-read Names, which reads the title of each folder and file name again. */
+    case RereadNames = 'reread-names';
+
     /** Get Latest Data's NFO Files row. */
     case NfoFiles = 'nfo-files';
 
@@ -1077,6 +1080,9 @@ enum Icon: string
 
     /** The subtitle manager's Spelling action, which shows each cue's image over its text. */
     case SubtitleSpelling = 'subtitle-spelling';
+
+    /** A cue whose text the text corrections of a clean or a conversion repair. */
+    case SubtitleCorrected = 'subtitle-corrected';
 
     /** The subtitle manager's Convert action, which changes the format of a subtitle. */
     case SubtitleConvert = 'subtitle-convert';
@@ -1772,6 +1778,7 @@ enum Icon: string
             self::MediaLocation     => 'fa-signs-post',
             self::GetLatestData => 'fa-cloud-arrow-down',
             self::RereadMediaInfo => 'fa-file-lines',
+            self::RereadNames => 'fa-spell-check',
             self::NfoFiles        => 'fa-file-code',
             self::AskConnections => 'fa-satellite-dish',
             self::AdvancedActions   => 'fa-screwdriver-wrench',
@@ -1876,6 +1883,7 @@ enum Icon: string
             self::SubtitleAskSync   => 'fa-wave-square',
             self::SubtitleSpeech    => 'fa-wave-square',
             self::SubtitleSpelling  => 'fa-spell-check',
+            self::SubtitleCorrected => 'fa-spell-check',
             self::SubtitleWaveform  => 'fa-wave-square',
             self::ZoomIn            => 'fa-magnifying-glass-plus',
             self::ZoomOut           => 'fa-magnifying-glass-minus',

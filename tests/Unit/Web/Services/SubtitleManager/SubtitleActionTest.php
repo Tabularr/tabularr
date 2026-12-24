@@ -11,9 +11,9 @@ final class SubtitleActionTest extends TestCase
 {
     public function testTheButtonsKeepThePlansOrderAndNames(): void
     {
-        self::assertSame(['name', 'clean', 'fix', 'edit', 'sync', 'speech', 'convert', 'cover', 'extract', 'embed', 'trash'], array_map(static fn(SubtitleAction $action): string => $action->value, SubtitleAction::cases()));
+        self::assertSame(['name', 'clean', 'fix', 'edit', 'spelling', 'sync', 'speech', 'convert', 'cover', 'extract', 'embed', 'trash'], array_map(static fn(SubtitleAction $action): string => $action->value, SubtitleAction::cases()));
         self::assertSame(
-            ['Label', 'Clean', 'Fix', 'Edit', 'Basic Sync', 'Sync to Audio', 'Convert', 'Cover Burned-in Subtitles', 'Extract', 'Embed into the Video', 'Move to Trash'],
+            ['Label', 'Clean', 'Fix', 'Edit', 'Spelling', 'Basic Sync', 'Sync to Audio', 'Convert', 'Cover Burned-in Subtitles', 'Extract', 'Embed into the Video', 'Move to Trash'],
             array_map(static fn(SubtitleAction $action): string => $action->label(), SubtitleAction::cases()),
         );
     }
@@ -44,7 +44,7 @@ final class SubtitleActionTest extends TestCase
     public function testTheActionsOfLandedSessionsHaveAStepTwo(): void
     {
         self::assertSame(
-            ['name' => true, 'clean' => true, 'fix' => true, 'edit' => true, 'sync' => true, 'speech' => true, 'convert' => true, 'cover' => true, 'extract' => true, 'embed' => true, 'trash' => true],
+            ['name' => true, 'clean' => true, 'fix' => true, 'edit' => true, 'spelling' => true, 'sync' => true, 'speech' => true, 'convert' => true, 'cover' => true, 'extract' => true, 'embed' => true, 'trash' => true],
             array_combine(
                 array_map(static fn(SubtitleAction $action): string => $action->value, SubtitleAction::cases()),
                 array_map(static fn(SubtitleAction $action): bool => $action->hasStep(), SubtitleAction::cases()),

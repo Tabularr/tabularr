@@ -42,28 +42,28 @@ final readonly class CueImageMap
     ) {}
 
     /**
-     * The map of a track's cues, which carry their colors.
+     * The map of a track's cues, each with its look, as {@see CuePictures::looks()} has them read, or with its colors.
      *
      * @param list<PictureCue> $cues
      */
     public static function of(string $file, array $cues, int $header = 0): self
     {
+        $looks = array_map(static fn(PictureCue $cue): CueLook => $cue->look ?? CueLook::of($cue), $cues);
         $heights = [];
         $every = max(1, intdiv(count($cues), self::SAMPLE));
-        foreach ($cues as $index => $cue) {
-            $ink = $index % $every === 0 ? CueInk::of($cue) : null;
-            foreach ($ink === null ? [] : CueLines::runs($ink, $cue->width)['runs'] as [$from, $to]) {
+        foreach ($looks as $index => $look) {
+            foreach ($index % $every === 0 ? CueLines::runs($look->rows()) : [] as [$from, $to]) {
                 $heights[] = $to - $from;
             }
         }
         $usual = CueLines::usualHeight($heights);
         $mapped = [];
         $letters = [];
-        foreach ($cues as $cue) {
-            $ink = CueInk::of($cue);
-            $found = $ink === null ? ['rows' => [], 'runs' => []] : CueLines::runs($ink, $cue->width);
-            $isDrawing = count($found['runs']) === 1 && $found['runs'][0][1] - $found['runs'][0][0] > self::NO_TEXT * $usual;
-            $lines = $ink === null || $isDrawing ? [] : CueLines::of($ink, $cue->width, $found, $usual);
+        foreach ($cues as $index => $cue) {
+            $rows = $looks[$index]->rows();
+            $runs = CueLines::runs($rows);
+            $isDrawing = count($runs) === 1 && $runs[0][1] - $runs[0][0] > self::NO_TEXT * $usual;
+            $lines = !$looks[$index]->hasInk() || $isDrawing ? [] : CueLines::of($rows, $runs, $usual);
             foreach ($lines as $line) {
                 $letters[] = $line['base'] - $line['top'];
             }

@@ -202,7 +202,7 @@ function paintNote(root, hasFailed) {
         return;
     }
     note.innerHTML = hasFailed
-        ? calloutHtml('<span>Some images could not be loaded.</span> <button type="button" class="btn btn--sm" data-action="subtitles.spelling-images">Try Again</button>', {tone: "warning", small: true, extra: "sm-note", markup: true, bodyTag: ""})
+        ? calloutHtml('<span>Some images could not be loaded.</span> <button type="button" class="btn btn--sm" data-recheck="spelling-images" data-action="subtitles.spelling-images"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Try Again</button>', {tone: "warning", small: true, extra: "sm-note", markup: true, bodyTag: ""})
         : "";
 }
 
@@ -769,10 +769,10 @@ function step(root, redo) {
 registerActions({
     "subtitles.spelling-undo": (element) => withRoot(element, (root) => step(root, false)),
     "subtitles.spelling-redo": (element) => withRoot(element, (root) => step(root, true)),
-    "subtitles.spelling-images": (element) => withRoot(element, (root) => {
-        paintNote(root, false);
-        views.get(currentKey(root))?.loader.ask();
-    }),
+    "subtitles.spelling-images": (element) => {
+        const root = element.closest("#subtitle-manager");
+        return root instanceof HTMLElement ? views.get(currentKey(root))?.loader.ask() : undefined;
+    },
 });
 
 /** @param {Element} element @param {(root: HTMLElement) => void} run */

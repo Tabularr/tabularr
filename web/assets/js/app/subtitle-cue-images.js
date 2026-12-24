@@ -197,11 +197,14 @@ export function imageLoader({load, wanted, shown, failed, most = 40, kept = 400}
         }
     };
 
+    let answer = Promise.resolve();
+    /** @returns {Promise<void>} once the images asked for came, or failed to */
     const ask = () => {
         if (!isAsked && !isStopped) {
             isAsked = true;
-            queueMicrotask(() => void send());
+            answer = Promise.resolve().then(send);
         }
+        return answer;
     };
 
     return {

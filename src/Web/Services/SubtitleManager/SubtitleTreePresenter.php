@@ -205,7 +205,7 @@ final readonly class SubtitleTreePresenter
         if ($source->isWaiting()) {
             $statuses[] = ['kind' => 'waiting', 'label' => 'Waiting in Staged Files', 'title' => $source->isWaitingTrack()
                 ? NameMark::fromStars(self::WAITING_TRACK)
-                : 'Tesseract read this file from pictures. Correct it in the Spelling or the Edit step, then accept it on the Staged Files page.'];
+                : NameMark::fromStars('Tesseract read this file from pictures. Correct it in the *Spelling* or the *Edit* step, then accept it on the *Staged Files* page.')];
         }
         if ($details !== null && $details->unreadable !== '') {
             $statuses[] = ['kind' => 'unreadable', 'label' => 'Unreadable', 'title' => $details->unreadable];

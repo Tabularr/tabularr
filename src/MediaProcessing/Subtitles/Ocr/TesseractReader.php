@@ -292,9 +292,9 @@ final class TesseractReader
     private static function takeOutput(string $folder, int $number, int $count): Result
     {
         [$text, $table] = array_map(static function (string $ending) use ($folder, $number): string {
-            $file = WindowsLongPath::forPhp(self::outputOf($folder, $number) . $ending);
-            $written = (string) @file_get_contents($file);
-            @unlink($file);
+            $file = self::outputOf($folder, $number) . $ending;
+            $written = (string) @file_get_contents(WindowsLongPath::forPhp($file));
+            @unlink(WindowsLongPath::forPhp($file));
 
             return $written;
         }, ['.txt', '.tsv']);

@@ -2386,6 +2386,12 @@ final class SettingsRegistry
      */
     public const int EMBEDDED_TEXT_EXTRACTION_MAX_BYTES = 4294967296;
 
+    /**
+     * The largest image-based track a page copies out of an MKV and maps while the person waits. The worker
+     * takes a larger one, because it may use more memory than a request.
+     */
+    public const int CUE_IMAGES_PAGE_TRACK_MAX_BYTES = 67108864;
+
     /** The most of one embedded track a page is sent. */
     public const int EMBEDDED_SUBTITLE_STREAM_MAX_BYTES = 268435456;
 

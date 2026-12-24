@@ -40,11 +40,12 @@ final class VobSubReader
      *
      * @param string $idx The `.idx` file's text.
      * @param string $sub The `.sub` file's bytes.
-     * @param bool $keepsColors Whether each cue keeps the colors of its pixels beside the gray Tesseract reads.
+     * @param null|CuePictures $pictures What each cue keeps of its picture, the gray one when it is null.
      * @return list<PictureCue>|string
      */
-    public function read(string $idx, string $sub, bool $keepsColors = false): array|string
+    public function read(string $idx, string $sub, ?CuePictures $pictures = null): array|string
     {
+        $pictures ??= CuePictures::gray();
         $palette = self::palette($idx);
         if ($palette === null) {
             return 'its index file names no palette';
@@ -61,9 +62,9 @@ final class VobSubReader
             if ($unit === null) {
                 continue;
             }
-            $cue = self::draw($unit, $time, $palette, $frame, $keepsColors);
+            $cue = self::draw($unit, $time, $palette, $frame, $pictures->colors);
             if ($cue !== null) {
-                $drawn[] = [$cue[0], $cue[1], $cue[2]->drawnFrom($filePos, $filePos)];
+                $drawn[] = [$cue[0], $cue[1], $pictures->keep($cue[2]->drawnFrom($filePos, $filePos))];
             }
         }
         $cues = [];

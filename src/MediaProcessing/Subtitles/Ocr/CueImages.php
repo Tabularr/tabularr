@@ -39,7 +39,7 @@ final class CueImages
      */
     public function map(string $path): Result
     {
-        $read = $this->read($path);
+        $read = $this->read($path, CuePictures::looks());
         if (is_string($read)) {
             return Result::parsingFailure('Could not read the image-based subtitle, because ' . $read . '.')->withCategory(LogCategory::forClass(self::class));
         }
@@ -66,7 +66,7 @@ final class CueImages
         $drawn = $wanted === [] ? [] : $this->drawParts($path, $map, $wanted);
         $left = array_diff_key($wanted, $drawn);
         if ($left !== []) {
-            $read = $this->read($path);
+            $read = $this->read($path, CuePictures::colors(array_fill_keys(array_column($left, 'to'), true)));
             if (is_string($read)) {
                 return Result::parsingFailure('Could not read the image-based subtitle, because ' . $read . '.')->withCategory(LogCategory::forClass(self::class));
             }
@@ -104,7 +104,7 @@ final class CueImages
         $drawn = [];
         foreach ($parts as $from => $cues) {
             $read = self::isVobSub($path)
-                ? $this->read($path, array_fill_keys(array_column($cues, 'from'), true))
+                ? $this->read($path, CuePictures::colors(), array_fill_keys(array_column($cues, 'from'), true))
                 : $this->readPart($path, $map->header, $from, max(array_column($cues, 'to')));
             if (is_string($read)) {
                 continue;
@@ -157,7 +157,7 @@ final class CueImages
         fseek($handle, $from);
         $part = $to > $from ? (string) stream_get_contents($handle, $to - $from) : '';
         fclose($handle);
-        $cues = self::isDvb($path) ? $this->dvbSubReader->read($start . $part, true) : $this->pgsReader->read($part, true);
+        $cues = self::isDvb($path) ? $this->dvbSubReader->read($start . $part, CuePictures::colors()) : $this->pgsReader->read($part, CuePictures::colors());
         if (is_string($cues)) {
             return $cues;
         }
@@ -172,7 +172,7 @@ final class CueImages
      * @param null|array<int, true> $places
      * @return array{cues: list<PictureCue>, header: int}|string
      */
-    private function read(string $path, ?array $places = null): array|string
+    private function read(string $path, CuePictures $pictures, ?array $places = null): array|string
     {
         $bytes = @file_get_contents(WindowsLongPath::forPhp($path));
         $sub = self::isVobSub($path) ? @file_get_contents(WindowsLongPath::forPhp(substr($path, 0, -3) . 'sub')) : '';
@@ -180,9 +180,9 @@ final class CueImages
             return 'the copy cannot be opened';
         }
         $cues = match (true) {
-            self::isVobSub($path) => $this->vobSubReader->read($places === null ? $bytes : VobSubReader::indexOf($bytes, $places), $sub, true),
-            self::isDvb($path) => $this->dvbSubReader->read($bytes, true),
-            default => $this->pgsReader->read($bytes, true),
+            self::isVobSub($path) => $this->vobSubReader->read($places === null ? $bytes : VobSubReader::indexOf($bytes, $places), $sub, $pictures),
+            self::isDvb($path) => $this->dvbSubReader->read($bytes, $pictures),
+            default => $this->pgsReader->read($bytes, $pictures),
         };
 
         return is_string($cues) ? $cues : ['cues' => $cues, 'header' => self::isDvb($path) ? DvbSubReader::headerLength($bytes) : 0];

@@ -16,9 +16,6 @@ namespace App\MediaProcessing\Subtitles\Ocr;
  */
 final class CueLines
 {
-    /** How much of a pixel has to be letter to count. */
-    private const int INK = 96;
-
     /** A run lower than this share of the usual line is a dot or an accent. */
     private const float SCRAP = 0.45;
 
@@ -28,15 +25,14 @@ final class CueLines
     /**
      * The runs of rows with ink of one picture, each its first row and the one after its last.
      *
-     * @return array{rows: list<int>, runs: list<array{0: int, 1: int}>} How many pixels of each row are letter, and the runs.
+     * @param list<array{0: int, 1: int, 2: int}> $rows What {@see CueLook::rows()} gives for the picture.
+     * @return list<array{0: int, 1: int}>
      */
-    public static function runs(string $ink, int $width): array
+    public static function runs(array $rows): array
     {
-        $marks = strtr($ink, self::levels(), self::marks());
-        $rows = array_map(static fn(string $row): int => substr_count($row, '1'), str_split($marks, max(1, $width)));
         $runs = [];
         $from = null;
-        foreach ([...$rows, 0] as $y => $count) {
+        foreach ([...array_column($rows, 0), 0] as $y => $count) {
             if ($count > 0) {
                 $from ??= $y;
             } elseif ($from !== null) {
@@ -45,7 +41,7 @@ final class CueLines
             }
         }
 
-        return ['rows' => $rows, 'runs' => $runs];
+        return $runs;
     }
 
     /**
@@ -69,12 +65,14 @@ final class CueLines
     /**
      * The lines of one picture.
      *
-     * @param array{rows: list<int>, runs: list<array{0: int, 1: int}>} $found What {@see runs()} gives for the picture.
+     * @param list<array{0: int, 1: int, 2: int}> $rows What {@see CueLook::rows()} gives for the picture.
+     * @param list<array{0: int, 1: int}> $runs What {@see runs()} gives for them.
      * @return list<CueLine>
      */
-    public static function of(string $ink, int $width, array $found, int $usual): array
+    public static function of(array $rows, array $runs, int $usual): array
     {
-        $runs = self::withoutScraps($found['runs'], $usual);
+        $counts = array_column($rows, 0);
+        $runs = self::withoutScraps($runs, $usual);
         $parted = [];
         foreach ($runs as [$from, $to]) {
             $count = $usual > 0 && $to - $from > self::TWO_LINES * $usual ? (int) max(2, round(($to - $from) / ($usual * 1.15))) : 1;
@@ -84,7 +82,7 @@ final class CueLines
                 $reach = intdiv($usual, 3);
                 $cut = $middle;
                 for ($y = max($start + 1, $middle - $reach); $y < min($to - 1, $middle + $reach); $y++) {
-                    if ($found['rows'][$y] < $found['rows'][$cut]) {
+                    if ($counts[$y] < $counts[$cut]) {
                         $cut = $y;
                     }
                 }
@@ -93,21 +91,18 @@ final class CueLines
             }
             $parted[] = [$start, $to];
         }
-        $marks = strtr($ink, self::levels(), self::marks());
         $lines = [];
         foreach ($parted as [$from, $to]) {
-            $left = $width;
+            $left = PHP_INT_MAX;
             $right = 0;
             for ($y = $from; $y < $to; $y++) {
-                $row = substr($marks, $y * $width, $width);
-                $first = strpos($row, '1');
-                if ($first !== false) {
-                    $left = min($left, $first);
-                    $right = max($right, (int) strrpos($row, '1') + 1);
+                if ($rows[$y][0] > 0) {
+                    $left = min($left, $rows[$y][1]);
+                    $right = max($right, $rows[$y][2]);
                 }
             }
             if ($right > $left) {
-                $lines[] = ['top' => $from, 'bottom' => $to, 'left' => $left, 'right' => $right, 'base' => self::base($found['rows'], $from, $to)];
+                $lines[] = ['top' => $from, 'bottom' => $to, 'left' => $left, 'right' => $right, 'base' => self::base($counts, $from, $to)];
             }
         }
 
@@ -165,15 +160,5 @@ final class CueLines
         }
 
         return $runs;
-    }
-
-    private static function levels(): string
-    {
-        return implode('', array_map(static fn(int $value): string => chr($value & 0xFF), range(0, 255)));
-    }
-
-    private static function marks(): string
-    {
-        return str_repeat('0', self::INK) . str_repeat('1', 256 - self::INK);
     }
 }

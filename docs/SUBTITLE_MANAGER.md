@@ -779,6 +779,11 @@ track means a read of the whole video, so `ImageTrackCopier` copies it in the wo
 choices the tasks make, the step says that the images are being read, and
 `MercureTopics::embeddedText($id)` draws it again when they are there.
 
+The pictures of a film take more memory than a page or a worker may use, so a reader keeps what
+`CuePictures` says: every gray picture for Tesseract, no picture for the map, which needs only the `CueLook` of
+each cue, and for a page the pictures of the cues it asks for. The track itself is held whole while it is mapped, so a
+track of more than 64 MB is left to the worker, which runs under the memory limit of a task.
+
 `GET /ui/subtitles/cue-images` draws the images asked for from their own bytes of the copy, and
 keeps none. An image that does not come out of its part at the size the map gives is drawn from the whole
 track. `CueInk` makes plain ink of the letters from the cue's color table: the color that touches what is

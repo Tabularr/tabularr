@@ -46,11 +46,12 @@ final class PgsReader
     /**
      * Every cue of the stream, or why the stream could not be read.
      *
-     * @param bool $colors Whether each cue keeps the colors of its pixels beside the gray Tesseract reads.
+     * @param null|CuePictures $pictures What each cue keeps of its picture, the gray one when it is null.
      * @return list<PictureCue>|string
      */
-    public function read(string $data, bool $colors = false): array|string
+    public function read(string $data, ?CuePictures $pictures = null): array|string
     {
+        $pictures ??= CuePictures::gray();
         $length = strlen($data);
         $pos = 0;
         /** @var array<int, array<int, array{0: int, 1: int, 2: int, 3: int, 4: int}>> $palettes gray, opacity, red, green, and blue by palette and index */
@@ -108,11 +109,11 @@ final class PgsReader
                 if ($placed === []) {
                     continue;
                 }
-                $cue = self::draw($time, $placed, $objects, $palettes[$paletteId] ?? [], $frame, $colors);
+                $cue = self::draw($time, $placed, $objects, $palettes[$paletteId] ?? [], $frame, $pictures->colors);
                 if ($cue === null) {
                     continue;
                 }
-                $cue = $cue->drawnFrom($fresh, $pos);
+                $cue = $pictures->keep($cue->drawnFrom($fresh, $pos));
                 $previous = $cues === [] ? null : $cues[array_key_last($cues)];
                 if ($previous !== null && abs($previous->endMs - $time) < 50 && $previous->samePicture($cue)) {
                     array_pop($cues);
