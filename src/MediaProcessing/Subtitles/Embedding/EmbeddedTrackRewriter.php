@@ -271,7 +271,7 @@ class EmbeddedTrackRewriter
      * The refusal of a MOV whose tracks, as planned, hold a language QuickTime's table does not,
      * asked of {@see Mp4TrackLanguages} before an output is claimed, so the file is skipped with the
      * reason rather than written with the language lost and refused by the check of the output. A
-     * chapter track is written again from the chapters and keeps no language.
+     * chapter track and a timecode are written again and keep no language.
      *
      * @param list<PlannedTrack> $plan
      * @return Result<null>
@@ -280,7 +280,7 @@ class EmbeddedTrackRewriter
     {
         $languages = [];
         foreach ($plan as $track) {
-            if ($track->source->kind !== TrackKind::Chapters) {
+            if (!$track->source->kind->isMadeAgain()) {
                 $languages[] = (string) $track->properties->language;
             }
         }

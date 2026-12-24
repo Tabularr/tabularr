@@ -258,6 +258,134 @@ final class StoppedMkvEditsDutyTest extends TestCase
         self::assertSame([], $this->files()->all());
     }
 
+    /**
+     * btrfs refuses to cut a file inside a block while it is full, so a failed edit left up to a block after the end of a file that
+     * was put back. They go once the disk has room, and nothing says so on the Events page, because nothing was wrong.
+     */
+    public function testWhatAFullDiskLeftAtTheEndIsCutOffOnceItHasRoom(): void
+    {
+        self::assertSame('The edit failed, and the file was put back as it was before it, except for 636 bytes that the edit added at its end, which Tabularr cuts off once the disk has room.', $this->failsOnAFullDisk($this->bytes, 636));
+        self::assertCount(1, $this->files()->all());
+        $this->letTheRecordRest();
+
+        $full = $this->duty(transfer: $this->refusesToCut());
+        self::assertTrue($full->tick()->isNoOp());
+        self::assertSame(strlen($this->bytes) + 636, $this->sizeNow());
+        self::assertCount(1, $this->files()->all());
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+        self::assertSame(md5($this->bytes), md5_file($this->file));
+        self::assertSame(self::DATED, filemtime($this->file));
+        self::assertSame([], $this->files()->all());
+        self::assertSame([], $this->warnings());
+    }
+
+    /** @return iterable<string, array{\Closure(string): string, int}> What became of the file before the disk had room, and how much later it was written. */
+    public static function filesThatAreNoLongerTheOne(): iterable
+    {
+        yield 'it grew' => [static fn(string $bytes): string => $bytes . 'more', 0];
+        yield 'its end was written over' => [static fn(string $bytes): string => substr($bytes, 0, -3) . 'new', 0];
+        yield 'its picture and sound are another file\'s' => [static fn(string $bytes): string => str_replace('picture', 'another', $bytes), 0];
+        yield 'it was written since' => [static fn(string $bytes): string => $bytes, 5];
+        yield 'it was cut off already' => [static fn(string $bytes): string => substr($bytes, 0, -636), 0];
+    }
+
+    /** @param \Closure(string): string $becomes */
+    #[DataProvider('filesThatAreNoLongerTheOne')]
+    public function testOnlyTheFileThatWasLeftSoIsCut(\Closure $becomes, int $later): void
+    {
+        $this->failsOnAFullDisk($this->bytes, 636);
+        $this->letTheRecordRest();
+        $dated = (int) filemtime($this->file);
+        file_put_contents($this->file, $now = $becomes((string) file_get_contents($this->file)));
+        touch($this->file, $dated + $later);
+
+        self::assertFalse($this->duty()->tick()->isFailure());
+
+        self::assertSame(md5($now), md5_file($this->file));
+        self::assertSame([], $this->files()->all());
+    }
+
+    /** A second edit on the disk that is still full takes the place of the first one's record, so what both left is cut off. */
+    public function testWhatTwoFailedEditsLeftIsCutOffTogether(): void
+    {
+        $this->failsOnAFullDisk($this->bytes, 600);
+        $this->failsOnAFullDisk((string) file_get_contents($this->file), 36);
+        $untouched = MatroskaHeaderKeeperFactory::create($this->refusesToCut(), keptIn: $this->kept())->edit($this->file, static fn(): Result => Result::commandFailure('mkvpropedit did not start'));
+        self::assertTrue($untouched->isFailure());
+        self::assertSame(strlen($this->bytes) + 636, $this->sizeNow());
+        $this->letTheRecordRest();
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+
+        self::assertSame(md5($this->bytes), md5_file($this->file));
+        self::assertSame([], $this->files()->all());
+    }
+
+    /** An edit that succeeds writes the file anew, so nothing is owed to it any more, and one on a disk with room again cuts the bytes off first. */
+    public function testTheNextEditSettlesWhatIsOwed(): void
+    {
+        $this->failsOnAFullDisk($this->bytes, 636);
+        $seen = 0;
+        $edits = function () use (&$seen): Result {
+            $seen = $this->sizeNow();
+
+            return Result::success();
+        };
+        self::assertTrue(MatroskaHeaderKeeperFactory::create($this->refusesToCut(), keptIn: $this->kept())->edit($this->file, $edits)->isSuccess());
+        self::assertSame(strlen($this->bytes) + 636, $seen);
+        self::assertSame([], $this->files()->all());
+
+        file_put_contents($this->file, $this->bytes);
+        $this->failsOnAFullDisk($this->bytes, 636);
+        self::assertTrue(MatroskaHeaderKeeperFactory::create(keptIn: $this->kept())->edit($this->file, $edits)->isSuccess());
+        self::assertSame(strlen($this->bytes), $seen);
+    }
+
+    /**
+     * An edit that adds `$added` bytes to the file, which holds `$before`, and fails on a disk that refuses to cut them off.
+     * What it says is returned.
+     */
+    private function failsOnAFullDisk(string $before, int $added): string
+    {
+        $failed = MatroskaHeaderKeeperFactory::create($this->refusesToCut(), keptIn: $this->kept())->edit($this->file, function () use ($before, $added): Result {
+            // The start of an element, as mkvpropedit writes one at the end of a file.
+            file_put_contents($this->file, $before . Mkv::element(Mkv::VOID, str_repeat('x', $added - 5)));
+
+            return Result::commandFailure('mkvpropedit exited with code 2');
+        });
+        self::assertTrue($failed->isFailure());
+
+        return $failed->getMessage();
+    }
+
+    /** Puts pieces back as a full btrfs disk lets it, which leaves the file as long as it is. */
+    private function refusesToCut(): \App\Core\Files\FileTransfer
+    {
+        $transfer = self::createStub(\App\Core\Files\FileTransfer::class);
+        $transfer->method('putBackPieces')->willReturnCallback(function (string $path, \Closure $pieces, int $size, int $modifiedAt): Result {
+            touch($path, $modifiedAt);
+
+            return Result::successWithInt($this->sizeNow() - $size);
+        });
+
+        return $transfer;
+    }
+
+    /** Dates the record alone to before the time nothing may have written it for, because the video has its old date again. */
+    private function letTheRecordRest(): void
+    {
+        array_map(static fn(string $path): bool => touch($path, time() - SettingsRegistry::STOPPED_MKV_EDIT_QUIET_SECONDS - 5), $this->files()->all());
+        clearstatcache();
+    }
+
+    private function sizeNow(): int
+    {
+        clearstatcache();
+
+        return (int) filesize($this->file);
+    }
+
     /** Leaves the video as `$left` and its header under the data root, as an edit that was stopped there does. */
     private function stoppedEdit(string $left): void
     {
@@ -300,11 +428,11 @@ final class StoppedMkvEditsDutyTest extends TestCase
         return substr_replace($this->bytes, "\xEC", (int) strpos($this->bytes, Mkv::TRACKS), 1);
     }
 
-    private function duty(?UnreachableRootGuard $guard = null, ?WritePolicy $policy = null): StoppedMkvEditsDuty
+    private function duty(?UnreachableRootGuard $guard = null, ?WritePolicy $policy = null, ?\App\Core\Files\FileTransfer $transfer = null): StoppedMkvEditsDuty
     {
         return new StoppedMkvEditsDuty(
             $this->files(),
-            MatroskaHeaderKeeperFactory::create(keptIn: $this->kept(), logger: $this->logger),
+            MatroskaHeaderKeeperFactory::create($transfer, keptIn: $this->kept(), logger: $this->logger),
             $guard ?? ProbeGuardFactory::probesEverything(),
             $policy ?? FixedWritePolicy::readAndWrite(),
             $this->clock,

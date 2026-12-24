@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Splitting;
 
+use App\Core\Files\FileExtension;
+use App\MediaProcessing\Pipeline\Services\PartTimecode;
+
 /**
  * What a file to split holds besides the streams FFmpeg's segment muxer copies into every part.
  *
@@ -26,7 +29,8 @@ final readonly class SplitSource
      * @param bool $hidesFirstFrames whether the file's edit list hides the frames before its first picture
      * @param string $disposition the flags of the first stream that is copied, as FFmpeg names them
      * @param float $videoStart how far after the start of the file its video starts, in seconds, which a cut counts from
-     * @param PartTimecode|null $timecode the timecode of a MOV's own track, which FFmpeg gives the first part alone
+     * @param PartTimecode|null $timecode the timecode of the file's own track, which FFmpeg copies into the first part of a MOV alone and into no part of an MP4
+     * @param string|null $exactTag the tag of an H.265 video, which an exact part in an MP4 is given back as {@see ExactCutter::partCommand()} says, or null for a file without one
      */
     public function __construct(
         public string $path,
@@ -40,7 +44,14 @@ final readonly class SplitSource
         public bool $hidesFirstFrames = false,
         public float $videoStart = 0.0,
         public ?PartTimecode $timecode = null,
+        public ?string $exactTag = null,
     ) {}
+
+    /** Whether FFmpeg copies the file's timecode into the first part, as it does in a MOV. */
+    public function keepsItsTimecodeInTheFirstPart(): bool
+    {
+        return strtolower(FileExtension::of($this->path)) === 'mov';
+    }
 
     /** Whether each part is written a second time, because the segment muxer cannot give it all. */
     public function needsASecondPass(): bool

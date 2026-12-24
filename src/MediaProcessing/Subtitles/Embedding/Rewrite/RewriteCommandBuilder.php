@@ -223,7 +223,7 @@ final readonly class RewriteCommandBuilder
         $streamOptions = [];
         $outputIndex = 0;
         foreach ($plan as $track) {
-            if ($track->source->kind === TrackKind::Chapters) {
+            if ($track->source->kind->isMadeAgain()) {
                 continue;
             }
             if ($track->replacesContent()) {

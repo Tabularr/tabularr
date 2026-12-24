@@ -182,11 +182,14 @@ class FfprobeClient
      * times below zero, because a seek to the start passes over them. `places` gives the byte
      * place and the size of each packet, in the same order, or null where FFprobe names none.
      *
+     * `$withinSeconds` is for a caller that goes on without the answer: a read that takes longer ends, and its failure
+     * is no warning.
+     *
      * @return Result<array{start: float, fileStart: float, frame: float, packets: list<array{float, bool}>, places: list<array{int, int}|null>, untimed: int}>
      */
-    public function videoPackets(string $path, ?float $from, float $to): Result
+    public function videoPackets(string $path, ?float $from, float $to, ?int $withinSeconds = null): Result
     {
-        $stream = $this->videoTiming($path);
+        $stream = $this->videoTiming($path, $withinSeconds);
         if ($stream->isFailure()) {
             return $stream;
         }
@@ -207,12 +210,12 @@ class FfprobeClient
                 $path,
             );
 
-        $execResult = $this->execCommand->run($command, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
+        $execResult = $this->execCommand->run($command, timeoutSeconds: $withinSeconds ?? SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
         $stdout = $this->execCommand->stdout();
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
-            $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the keyframes of: ' . LogText::path($path))->withCause($execResult);
+            $execResult = self::asExpected($execResult, $withinSeconds)->log($this->resultHandler, __METHOD__);
+            return Result::commandFailure('ffprobe could not read the keyframes of: ' . LogText::path($path), $execResult->getLogLevel())->withCause($execResult);
         }
 
         /** @var array{packets?: array<int, array<string, mixed>>}|null $decoded */
@@ -297,20 +300,20 @@ class FfprobeClient
      * Whether $path hides the first frames of its first video stream, as an MP4 cut by a stream copy
      * at no keyframe does with an edit list: the file holds the frames from the keyframe before its
      * first picture, which a player decodes and does not show. FFprobe gives those packets times
-     * before the stream's own start, so the first packet alone tells.
+     * before the stream's own start, so the first packet alone tells. `$withinSeconds` is as in {@see videoPackets()}.
      *
      * @return Result<bool>
      */
-    public function hidesFirstFrames(string $path): Result
+    public function hidesFirstFrames(string $path, ?int $withinSeconds = null): Result
     {
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
             ->with('-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+#1', '-show_entries', 'packet=pts_time:stream=start_time', '-print_format', 'json', $path);
-        $execResult = $this->execCommand->run($command, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
+        $execResult = $this->execCommand->run($command, timeoutSeconds: $withinSeconds ?? SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
         $stdout = $this->execCommand->stdout();
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
-            $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the first packet of: ' . LogText::path($path))->withCause($execResult);
+            $execResult = self::asExpected($execResult, $withinSeconds)->log($this->resultHandler, __METHOD__);
+            return Result::commandFailure('ffprobe could not read the first packet of: ' . LogText::path($path), $execResult->getLogLevel())->withCause($execResult);
         }
         /** @var array{streams?: array<int, array<string, mixed>>, packets?: array<int, array<string, mixed>>}|null $decoded */
         $decoded = Json::decodeValue($stdout, $jsonError);
@@ -376,20 +379,21 @@ class FfprobeClient
      * A cut counts from the start of the video. FFmpeg's filters, a player, and a subtitle file count
      * from the start of the whole file, which a sound that starts first makes earlier, and
      * {@see chapterStarts()} gives the file's own timestamps, which can start hours from zero.
+     * `$withinSeconds` is as in {@see videoPackets()}.
      *
      * @return Result<array{start: float, fileStart: float, frame: float}>
      */
-    public function videoTiming(string $path): Result
+    public function videoTiming(string $path, ?int $withinSeconds = null): Result
     {
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
             ->with('-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate,start_time:format=start_time', '-print_format', 'json', $path);
 
-        $execResult = $this->execCommand->run($command, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
+        $execResult = $this->execCommand->run($command, timeoutSeconds: $withinSeconds ?? SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
         $stdout = $this->execCommand->stdout();
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
-            $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the video stream of: ' . LogText::path($path))->withCause($execResult);
+            $execResult = self::asExpected($execResult, $withinSeconds)->log($this->resultHandler, __METHOD__);
+            return Result::commandFailure('ffprobe could not read the video stream of: ' . LogText::path($path), $execResult->getLogLevel())->withCause($execResult);
         }
 
         /** @var array{streams?: array<int, array<string, mixed>>, format?: array<string, mixed>}|null $decoded */
@@ -519,5 +523,16 @@ class FfprobeClient
             'container',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The failure of a read that was given `$withinSeconds`, whose caller goes on without it, for the log alone.
+     *
+     * @param Result<mixed> $read
+     * @return Result<mixed>
+     */
+    private static function asExpected(Result $read, ?int $withinSeconds): Result
+    {
+        return $withinSeconds === null ? $read : $read->withLogLevel(LogLevel::Debug);
     }
 }

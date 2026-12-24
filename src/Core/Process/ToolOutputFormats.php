@@ -122,7 +122,8 @@ final class ToolOutputFormats
     {
         $last = $options === [] ? '' : $options[count($options) - 1];
 
-        return $last === '' || !str_starts_with($last, '-') || is_numeric($last) || in_array($last, self::FLAGS, true);
+        // A map that leaves a track out, such as `-map -0:2`, has a value that starts as an option does.
+        return $last === '' || !str_starts_with($last, '-') || is_numeric($last) || in_array($last, self::FLAGS, true) || ($options[count($options) - 2] ?? '') === '-map';
     }
 
     /**

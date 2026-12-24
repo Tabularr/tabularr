@@ -190,6 +190,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
             exactCutter: \Tests\Support\ExactCutterFactory::unread(),
             trackProperties: \Tests\Support\TrackPropertiesFactory::none(),
             partLines: \Tests\Support\KeyframePartLinesFactory::none(),
+            leadingPictures: \Tests\Support\LeadingPicturesFactory::none(),
         );
 
         // The task's own defaults, as a run with no options of its own takes them, and the
