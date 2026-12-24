@@ -395,6 +395,7 @@ final class SubtitleManagerController
             $previewRefused,
             $this->stagedOutputNote->noun($action, $routing->routes, $replacesStaged),
             $replacesStaged,
+            $this->stagedOutputNote->labelCounts($action, $routing->routes, $replacesStaged),
         );
         if ($stepAction === SubtitleAction::SpeechSync) {
             $presented['action'] = $stepAction->value;

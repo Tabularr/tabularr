@@ -36,6 +36,8 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\ScheduleOptionGuard;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -75,6 +77,10 @@ use App\Tasks\Facts\LiveFileQuery;
             'heading' => 'Other', 'folded' => true],
     ],
     mutatesFiles: true,
+    stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It adds one empty track, whose language, format, and title are chosen in ' . NameMark::OPEN . 'Run Again with Other Options' . NameMark::CLOSE . ', so the output holds nothing else a person could correct.',
+    ]),
     leavesDiscTreesWhole: true,
     toolsFor: [
         ToolFiles::MKV => [ExternalTool::MkvMerge],
@@ -112,7 +118,7 @@ class AddBlankForcedSubtitleTracks extends AbstractBatchProcessor implements Sch
     #[SkipReason(when: 'The file is not an MKV, MP4, or M4V. A MOV is among them, because its remux cannot keep the forced flag.', blocked: true)]
     private const string UNSUPPORTED_CONTAINER = 'Supported video containers are MKV, MP4, and M4V. MOV remuxing cannot preserve the forced flag';
 
-    #[SkipReason(when: 'An MP4 or M4V holds a data stream, such as a timecode or chapter text track, which the remux would drop.', blocked: true)]
+    #[SkipReason(when: 'An MP4 or M4V holds a data stream that is no timecode, such as the GPS track of an action camera, which the remux would drop.', blocked: true)]
     private const string DATA_STREAM = 'The video has a data stream that cannot be preserved by this remux';
 
     #[SkipReason(when: '*Skip Already Forced Files* is on and a subtitle track of the video is flagged forced, in any language.')]

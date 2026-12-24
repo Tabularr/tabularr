@@ -1012,8 +1012,8 @@
         },
         "tasks.default_finished_output": {
             "label": "Finished Output",
-            "page": "Settings.Tasks",
-            "description": "Install puts a verified output in place of the original at once. Always Wait keeps it in Staged Files until you accept or reject it, and Wait When Unsure keeps only an output the task is unsure of. A staged video takes its disk space twice until it is accepted, and a scheduled run that waits installs nothing until you come back."
+            "page": "Settings.General",
+            "description": "What happens to the new version that a task makes of a video, a music file, or a subtitle file. Renames, moves, and deletions always happen right away."
         },
         "tasks.default_rename_in_media_manager": {
             "label": "Rename in Media Managers",

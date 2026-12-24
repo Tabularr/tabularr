@@ -21,6 +21,9 @@ final class DevServerWatchTest extends TestCase
     /** @var list<resource> */
     private array $processes = [];
 
+    /** @var array<int, resource> the standard input of each stand-in, by its process ID */
+    private array $inputs = [];
+
     protected function setUp(): void
     {
         if (PHP_OS_FAMILY !== 'Windows') {
@@ -47,28 +50,30 @@ final class DevServerWatchTest extends TestCase
     #[DataProvider('endings')]
     public function testTheServerAndItsChildrenEndWhenTheDevServerOrItsParentEnds(string $ending): void
     {
-        $parent = $this->start('sleep(120);');
-        $devServer = $this->start('sleep(120);');
+        $parent = $this->start('sleep(900);');
+        $devServer = $this->start('sleep(900);');
         [$server, $runner] = $this->startServerWithAChild();
         $watcher = $this->watch($devServer, $server, $parent);
 
         exec('taskkill /F /PID ' . ($ending === 'parent' ? $parent : $devServer) . ' 2>NUL');
 
-        self::assertTrue($this->endsWithin(15, $server), 'The server outlived the ' . $ending . '.');
-        self::assertTrue($this->endsWithin(5, $runner), "The server's child outlived the " . $ending . '.');
-        self::assertTrue($this->endsWithin(5, $watcher), 'The watcher did not end after it ended the server.');
+        self::assertTrue($this->ends($server), 'The server outlived the ' . $ending . '.');
+        self::assertTrue($this->ends($runner), "The server's child outlived the " . $ending . '.');
+        self::assertTrue($this->ends($watcher), 'The watcher did not end after it ended the server.');
         self::assertTrue($this->isRunning($ending === 'parent' ? $devServer : $parent), 'The watcher ended a process it only watches.');
     }
 
     public function testAServerThatEndsByItselfLeavesTheOthersAlone(): void
     {
-        $parent = $this->start('sleep(120);');
-        $devServer = $this->start('sleep(120);');
-        $server = $this->start('sleep(3);');
+        $parent = $this->start('sleep(900);');
+        $devServer = $this->start('sleep(900);');
+        $server = $this->start('fgets(STDIN);');
         $watcher = $this->watch($devServer, $server, $parent);
 
-        self::assertTrue($this->endsWithin(15, $server));
-        self::assertTrue($this->endsWithin(5, $watcher), 'The watcher outlived the server it watches.');
+        fwrite($this->inputs[$server], "end\n");
+
+        self::assertTrue($this->ends($server));
+        self::assertTrue($this->ends($watcher), 'The watcher outlived the server it watches.');
         self::assertTrue($this->isRunning($devServer));
         self::assertTrue($this->isRunning($parent));
     }
@@ -80,19 +85,19 @@ final class DevServerWatchTest extends TestCase
      */
     public function testAParentGoneBeforeTheWatchBeginsLeavesTheDevServerWatchedAlone(): void
     {
-        $parent = $this->start('sleep(120);');
+        $parent = $this->start('sleep(900);');
         exec('taskkill /F /PID ' . $parent . ' 2>NUL');
-        self::assertTrue($this->endsWithin(5, $parent));
-        $devServer = $this->start('sleep(120);');
-        $server = $this->start('sleep(120);');
+        self::assertTrue($this->ends($parent));
+        $devServer = $this->start('sleep(900);');
+        $server = $this->start('sleep(900);');
         $watcher = $this->watch($devServer, $server, $parent);
 
         usleep(2_000_000);
         self::assertTrue($this->isRunning($server), 'The watcher ended the server because a launcher that had already exited counted as ended.');
 
         exec('taskkill /F /PID ' . $devServer . ' 2>NUL');
-        self::assertTrue($this->endsWithin(15, $server), 'The server outlived the dev server.');
-        self::assertTrue($this->endsWithin(5, $watcher));
+        self::assertTrue($this->ends($server), 'The server outlived the dev server.');
+        self::assertTrue($this->ends($watcher));
     }
 
     /** A PHP running $code, by its process ID. */
@@ -101,15 +106,17 @@ final class DevServerWatchTest extends TestCase
         $process = proc_open([PHP_BINARY, '-n', '-r', $code], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
         $this->processes[] = $process;
+        $pid = proc_get_status($process)['pid'];
+        $this->inputs[$pid] = $pipes[0];
 
-        return proc_get_status($process)['pid'];
+        return $pid;
     }
 
     /** @return array{int, int} a stand-in server and the ID of the child it started */
     private function startServerWithAChild(): array
     {
-        $code = '$child = proc_open([PHP_BINARY, "-n", "-r", "sleep(120);"], [0 => ["pipe", "r"], 1 => ["pipe", "w"], 2 => ["pipe", "w"]], $pipes);'
-            . ' echo proc_get_status($child)["pid"], "\n"; fflush(STDOUT); sleep(120);';
+        $code = '$child = proc_open([PHP_BINARY, "-n", "-r", "sleep(900);"], [0 => ["pipe", "r"], 1 => ["pipe", "w"], 2 => ["pipe", "w"]], $pipes);'
+            . ' echo proc_get_status($child)["pid"], "\n"; fflush(STDOUT); sleep(900);';
         $process = proc_open([PHP_BINARY, '-n', '-r', $code], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
         $this->processes[] = $process;
@@ -129,15 +136,17 @@ final class DevServerWatchTest extends TestCase
         );
         self::assertIsResource($process);
         $this->processes[] = $process;
-        // PowerShell takes a moment to start, and the watch begins once it holds every process.
-        usleep(3_000_000);
+        // The watch begins once the watcher holds every process, and a process that ends before then
+        // is one it never watched. PowerShell can take longer to start than any pause chosen here.
+        self::assertSame('watching', trim((string) fgets($pipes[1])), 'The watcher ended before it watched.');
 
         return proc_get_status($process)['pid'];
     }
 
-    private function endsWithin(int $seconds, int $pid): bool
+    /** Whether the process ends long before the stand-ins would end by themselves, which takes 15 minutes. */
+    private function ends(int $pid): bool
     {
-        $until = microtime(true) + $seconds;
+        $until = microtime(true) + 300;
         while (microtime(true) < $until) {
             if (!$this->isRunning($pid)) {
                 return true;

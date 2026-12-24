@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -15,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -36,6 +38,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -80,6 +84,11 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
             'description' => 'The title of every subtitle track is cleaned.', 'heading' => 'Titles to Clean'],
     ],
     mutatesFiles : true,
+    stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It takes the chosen words out of the titles, so the output holds no choice a person could correct, and other words are chosen in ' . NameMark::OPEN . 'Run Again with Other Options' . NameMark::CLOSE . '.',
+    ]),
+    sharedOptionDescriptions: [FinishedOutput::OPTION => FinishedOutput::DESCRIPTION_WITH_MKV_EDITS],
     leavesDiscTreesWhole: true,
     toolsFor: [
         ToolFiles::MKV => [ExternalTool::MkvPropEdit],

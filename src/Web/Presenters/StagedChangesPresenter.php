@@ -73,7 +73,7 @@ final class StagedChangesPresenter
             }
         }
 
-        $summary = $this->summary($row->report, $original, $probes, $parts > 1, $row->replacedBytes(), $row->bytes, trashedWhole: self::subtitlesTrashedWhole($row));
+        $summary = $this->summary($row->report, $original, $probes, $parts > 1, $row->replacedBytes(), $row->bytes, trashedWhole: self::subtitlesTrashedWhole($row), embedded: $row->replaces());
 
         $subtitle = $this->subtitleTexts($row);
 
@@ -130,7 +130,8 @@ final class StagedChangesPresenter
      *
      * A null size leaves the Size row out. `$tags` counts the curated music tags that changed,
      * which only a compare knows, since a staged probe keeps no tags. `$trashedWhole` names the
-     * subtitle files that go to the trash whole, which follow the report's rows as removed lines.
+     * subtitle files that go to the trash whole, which follow the report's rows as removed lines, and
+     * `$embedded` says that the new version holds them, as Embed Subtitles leaves them.
      *
      * @param list<StagedOutputProbe> $outputs
      * @param array{changed: int, total: int}|null $tags
@@ -146,6 +147,7 @@ final class StagedChangesPresenter
         ?int             $outputBytes,
         ?array           $tags = null,
         array            $trashedWhole = [],
+        bool             $embedded = false,
     ): array {
         $rows = [];
         foreach ($report === null ? [] : $report->details as $detail) {
@@ -160,7 +162,11 @@ final class StagedChangesPresenter
             }
         }
         if ($trashedWhole !== []) {
-            $rows[] = self::line('Subtitles moved to the trash', removed: $trashedWhole, note: count($trashedWhole) === 1 ? 'No part gets it.' : 'No part gets them.');
+            $rows[] = self::line('Subtitles moved to the trash', removed: $trashedWhole, note: match (true) {
+                $embedded => count($trashedWhole) === 1 ? 'The new version holds it as a track.' : 'The new version holds them as tracks.',
+                count($trashedWhole) === 1 => 'No part gets it.',
+                default => 'No part gets them.',
+            });
         }
 
         $before = $original !== null ? StagedOutputProbe::fromRecord($original) : null;

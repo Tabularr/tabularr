@@ -1227,6 +1227,10 @@ final class MediaServerSyncPipeline
         // it saw in full, for the merge.
         /** @var list<int> $provenSweptTitleIds */
         $provenSweptTitleIds = [];
+        // The folders of the libraries the server answered for in full, for the renamed files it gave
+        // no answer for before.
+        /** @var list<string> $answeredFolders */
+        $answeredFolders = [];
         // Read on every pass. The force pass never consults the freshness gate, and the
         // Jellyfin family still needs each library's incremental baseline from it.
         $storedStates = $this->libraryRepository->getLibraryStates($connectionId);
@@ -1361,6 +1365,9 @@ final class MediaServerSyncPipeline
             if ($walk->answeredEveryChange && !$fenced && $stats->getPagesFailed() === $pagesFailedBefore) {
                 $stats->noteWalkedFolders(self::localFolders($library->locations, $run->pathMapper));
             }
+            if (($walk->complete || $walk->answeredEveryChange) && !$fenced && $stats->getPagesFailed() === $pagesFailedBefore) {
+                $answeredFolders = [...$answeredFolders, ...self::localFolders($library->locations, $run->pathMapper)];
+            }
             // A fenced pass reads part of a library at most, so no walk of it is complete and no
             // stamp of the library moves.
             if (!$walk->complete || $fenced) {
@@ -1449,7 +1456,10 @@ final class MediaServerSyncPipeline
         // The merge covers the titles this run touched or swept rather than the connection's
         // whole decorated set, so a plain scan that changes three titles does not
         // re-materialize 47k. A run that walked nothing merges nothing.
-        $mergeScope = array_values(array_unique(array_merge($stats->getTouchedTitleIds(), $sweptTitleIds, $provenSweptTitleIds)));
+        // A series whose renamed files the server gave no answer for before joins it, because its marks
+        // stood still until this read.
+        $answeredTitleIds = $this->answered($connectionId, [], FolderRoots::of($answeredFolders), $run->runNow);
+        $mergeScope = array_values(array_unique(array_merge($stats->getTouchedTitleIds(), $sweptTitleIds, $provenSweptTitleIds, $answeredTitleIds)));
         if ($mergeScope === []) {
             $this->logger->debug($connection->id . ' — no titles touched or swept; merge skipped.', LogCategory::forClass(self::class));
         } else {
@@ -1690,7 +1700,9 @@ final class MediaServerSyncPipeline
         $this->sweepRepository->forgetSeenRows($connectionId, $run->runNow)->log($this->resultHandler, __METHOD__);
         $this->recountLabels($connectionId, $stats);
 
-        if ($stats->getTitles() === 0 && $stats->getMembers() === 0 && $stats->getFiles() === 0 && $swept === 0) {
+        // A series whose renamed files the server gave no answer for before is judged again by its merge.
+        $answeredTitleIds = $this->answered($connectionId, $fetchedTitleIds, FolderRoots::of([]), $run->runNow);
+        if ($stats->getTitles() === 0 && $stats->getMembers() === 0 && $stats->getFiles() === 0 && $swept === 0 && $answeredTitleIds === []) {
             $this->logger->debug($connection->id . ' targeted pass — nothing upserted/swept; merge skipped.', LogCategory::forClass(self::class));
         } else {
             MergeProgress::mergeTitlesOrDefer($this->metadataMergeService, $fetchedTitleIds, $progress, $deferredMerge, $stats->changedRows())
@@ -1715,6 +1727,20 @@ final class MediaServerSyncPipeline
         ), LogCategory::forClass(self::class));
 
         return $stats;
+    }
+
+    /**
+     * The series whose renamed files the server gave no answer for before, and answered in this pass,
+     * see {@see MediaServerOwedReadRepository::answered()}.
+     *
+     * @param list<int> $titleIds
+     * @return list<int>
+     */
+    private function answered(int $connectionId, array $titleIds, FolderRoots $folders, string $startedAt): array
+    {
+        $answered = $this->owedReads->answered($connectionId, $titleIds, $folders, $startedAt)->log($this->resultHandler, __METHOD__);
+
+        return $answered->isSuccess() ? $answered->getValue() : [];
     }
 
     /**

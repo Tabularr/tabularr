@@ -71,7 +71,8 @@ final class RunOptionsRegistryDefaultsTest extends TestCase
         $attribute = new Task('test-task', 'Test task', false, defaults: [$option => $default]);
         $applier = new TaskOptionApplier($run, new TaskRunOptions(), self::createStub(ExtensionGroupService::class));
         self::assertSucceeded($applier->apply(array_filter($attribute->defaults, is_string(...), ARRAY_FILTER_USE_KEY), []));
-        self::assertSame($default, MasterOptions::resolveDefaults([], $run)[$option], 'Task attribute');
+        // The stricter Finished Output of the task and the setting holds, so Always Wait means always.
+        self::assertSame($option === FinishedOutput::OPTION ? $row : $default, MasterOptions::resolveDefaults([], $run)[$option], 'Task attribute');
 
         $lowerAttribute = new Task('test-task', 'Test task', false, defaults: [$option => $row]);
         $preset = self::assertSucceeded(TaskPreset::fromRow(['options_json' => json_encode([$option => $default], JSON_THROW_ON_ERROR)]));

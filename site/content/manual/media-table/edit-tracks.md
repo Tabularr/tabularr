@@ -18,6 +18,8 @@ covers:
 
 *Tracks* under *Edit* in the right-click menu of a row in the {page:MediaTable}, or *Edit Tracks* in the *Tracks* section of the media panel, opens the dialog. It opens on one video, a selection of videos, or a folder. What you set in it is the plan, and *Apply Edits* starts {task:c89a360c} on the files with that plan. The task's page says what the task writes, which tool it uses, and how to undo it.
 
+With {setting:tasks.default_finished_output} at *Always Wait*, the note beside *Apply Edits* says how each file you edited is written. A new video, which a removed or moved track, a conversion, or any edit of an MP4 makes, waits in [Staged Files](../tasks/staged-files.md). Edits that change only the titles, languages, or flags of an MKV are written into the file right away, and *File History* can restore the old ones. When you edited files of both kinds, the note says how many of each there are.
+
 ## Open on a file that waits in Staged Files
 
 *Open in Edit Tracks*, in the *Outputs* of a {task:c89a360c} row in [Staged Files](../tasks/staged-files.md#adjust-a-tasks-output), opens the dialog on the original video with the presets of the run that staged it, and lays the edits the new file holds over them, so the tracks show what the waiting file has. Change a track and choose *Apply Edits*, and the new file waits in *Staged Files* in place of the one that waited, which goes to the trash once the new one exists. A preset the run used that was changed or deleted since is not chosen, and the line beside *Apply Edits* says so. *Reset* returns the tracks to the original as it is.

@@ -93,7 +93,7 @@ final readonly class SettingsValueLabels
             'server.listen' => self::caseLabels(ListenScope::cases()),
             DetailedMediaInfoMode::SETTING => self::caseLabels(DetailedMediaInfoMode::cases()),
             SpeechCheckSetting::KEY => self::caseLabels(SpeechCheckSetting::cases()),
-            FinishedOutput::SETTING => self::choiceLabels(FinishedOutput::CHOICES),
+            FinishedOutput::SETTING => self::choiceLabels(SafetyChoices::finishedOutput()),
             'security_certificate_validation' => self::CERTIFICATE_VALIDATION,
             'general.theme' => $this->themeDiscovery->discover() ?: self::FALLBACK_THEMES,
             'metadata.provider_language' => self::choiceLabels($this->providerLocales->languageChoice('')['options']),

@@ -10,6 +10,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\PathNormalizer;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Execution\Models\JobLifecycle;
@@ -93,7 +94,7 @@ final class StagedOutputRepositoryTest extends TestCase
         );
         $files = [
             new StagedFile('/tv/Show/.tmp/Show.S01E01.a1b2c3d4.mkv', '/tv/Show/Show.S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1351.5, $probe),
-            new StagedFile('/tv/Show/.tmp/Show.S01E02.a1b2c3d4.mkv', '/tv/Show/Show.S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1351.0, 1349.0),
+            new StagedFile('/tv/Show/.tmp/Show.S01E02.a1b2c3d4.mkv', '/tv/Show/Show.S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1351.0, 1349.0, addedSubtitles: [2], embeddedFiles: [new EmbeddedSidecar('/tv/Show/Show.S01E02.de.srt', 'de', 412, 'c0ffee', true)]),
         ];
 
         $staged = $this->repository()->stage(12, TaskKeys::of(SplitMultiEpisodeFile::class), 40, '/tv/Show/Show.S01E01-E02.mkv', 900, 1_700_000_000, $files, FileReport::summary('Split into 2 parts'), 850);

@@ -115,6 +115,23 @@ final class ContainerLayoutTest extends TestCase
         $this->assertSame(TrackKind::Data, $withoutChapters->getValue()->track(5)?->kind);
     }
 
+    /** A timecode is made again by ffmpeg, so a copy maps it no more than the chapters, and the check of the copy asks only that it is there. */
+    public function testATimecodeIsATrackFfmpegMakesAgain(): void
+    {
+        $json = TrackRewriteFixtures::json('mp4-mov-text.before');
+        $without = ContainerLayout::fromFfprobeJson($json)->getValue();
+        $json['streams'] = [...is_array($json['streams'] ?? null) ? $json['streams'] : [], ['index' => 6, 'codec_type' => 'data', 'codec_tag_string' => 'tmcd', 'tags' => ['timecode' => '01:00:00:00']]];
+        $with = ContainerLayout::fromFfprobeJson($json)->getValue();
+        $plan = array_map(\App\MediaProcessing\Subtitles\Embedding\Rewrite\PlannedTrack::unchanged(...), $with->tracks);
+        $verifier = new \App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier();
+
+        $this->assertSame(TrackKind::Timecode, $with->track(6)?->kind);
+        $this->assertTrue($verifier->verify($with, $plan, $with)->isSuccess());
+        $lost = $verifier->verify($with, $plan, $without);
+        $this->assertTrue($lost->isFailure());
+        $this->assertStringContainsString('it has no timecode where the source has one', $lost->getMessage());
+    }
+
     public function testAnFfprobeListingWithNoStreamsIsRefused(): void
     {
         $result = ContainerLayout::fromFfprobeJson(['streams' => []]);

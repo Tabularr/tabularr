@@ -11,6 +11,7 @@ use App\MediaServer\Notify\RemovalLedgers;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Process\LockOfAnEndedProcess;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** A ledger outlives the process that wrote it, and belongs to it for as long as it runs. */
@@ -306,6 +307,7 @@ final class RemovalLedgersTest extends TestCase
         } finally {
             $process->stop(0, 9);
         }
+        LockOfAnEndedProcess::awaitFreed($this->files()[0]);
 
         $left = $this->ledgers()->abandoned();
         self::assertCount(1, $left);

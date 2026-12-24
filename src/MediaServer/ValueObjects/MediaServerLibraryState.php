@@ -63,7 +63,8 @@ final readonly class MediaServerLibraryState
         public ?bool   $readsNfo = null,
         /**
          * The server's id of the episode order the library's series follow when they set none,
-         * such as Plex's `tmdbAiring` or `aired`, null where the server does not say.
+         * such as Plex's `tmdbAiring` or `aired`, or for Jellyfin and Emby the provider whose aired
+         * order that is, `tmdb` or `tvdb`, null where the server does not say.
          */
         public ?string $episodeOrder = null,
     ) {}
@@ -150,8 +151,11 @@ final readonly class MediaServerLibraryState
      * null when the folder has no `ItemId`, since there is nothing to key a row on.
      *
      * @param array<array-key, mixed> $virtualFolder
+     * @param string|null $episodeProvider The provider the library reads its episodes from, `tmdb` or
+     *     `tvdb`, whose aired order its series follow, null where the server did not say, see
+     *     {@see \App\MediaServer\EpisodeOrders\LibraryEpisodeProvider}.
      */
-    public static function fromJellyfinFamilyLibrary(array $virtualFolder, ?int $newestCreatedEpoch): ?self
+    public static function fromJellyfinFamilyLibrary(array $virtualFolder, ?int $newestCreatedEpoch, ?string $episodeProvider = null): ?self
     {
         $libraryId = trim(Cast::toString($virtualFolder['ItemId'] ?? ''));
         if ($libraryId === '') {
@@ -166,6 +170,7 @@ final readonly class MediaServerLibraryState
             remoteScannedAt       : null,
             remoteContentChangedAt: $newestCreatedEpoch !== null && $newestCreatedEpoch > 0 ? $newestCreatedEpoch : null,
             readsNfo              : self::readsNfo($virtualFolder),
+            episodeOrder          : $episodeProvider,
         );
     }
 

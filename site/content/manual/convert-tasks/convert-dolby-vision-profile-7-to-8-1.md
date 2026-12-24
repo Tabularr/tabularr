@@ -76,7 +76,7 @@ A transport stream, such as a TS or M2TS file, is not converted. The tools write
 
 <!-- task:overrides 56e572fc -->
 
-The task's own *Finished Output* is *Wait When Unsure*, where most tasks take the setting's, so a run converts a file with a minimal enhancement layer at once and holds one with a full enhancement layer for you to accept.
+The task's own *Finished Output* is *Wait When Unsure*, where most tasks take the setting's, so a run converts a file with a minimal enhancement layer at once and holds one with a full enhancement layer for you to accept. With {setting:tasks.default_finished_output} at *Always Wait*, every file waits.
 
 ## Pitfalls and quirks
 

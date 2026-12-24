@@ -232,6 +232,9 @@ class AcceptStagedOutput extends AbstractBatchProcessor implements RelocatesSour
             if ($file->addedSubtitles !== []) {
                 EmbeddedTrackFacts::of($taskRunFile)->withAdded($file->addedSubtitles)->recordOn($taskRunFile);
             }
+            foreach ($file->embeddedFiles as $embedded) {
+                EmbeddedTrackFacts::of($taskRunFile)->withSidecar($embedded)->recordOn($taskRunFile);
+            }
         }
         if ($staged->replaces()) {
             // The live run would have written this row at its install, so Skip processed

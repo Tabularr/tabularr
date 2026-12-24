@@ -1888,7 +1888,8 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   dialog's own save, which `EpisodeOrderChoices` calls, and draws the card again open on its order
   through `EpisodeOrderController::useOnCard()`, with a toast that says what changed and an Undo
   in the panel that posts the order and the first source the series had before to `undo-use`, which
-  `EpisodeOrderChoices::undoUse()` puts back. `EpisodeOrderReview::rowFor()` reads the one row, so
+  `EpisodeOrderChoices::undoUse()` puts back. The Undo posts the choice that Set saved too, as `chosen`,
+  and undoes nothing where the series has another choice by then. `EpisodeOrderReview::rowFor()` reads the one row, so
   the card stays in its place even when the series now belongs to another group, and it moves there
   when the list is loaded again. A card pressed on while closed puts its Undo over the card.
 - What each media server shows of the series is
@@ -1954,7 +1955,11 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   and Jellyfin and Emby show the display order the series sets, a kind alone, from the provider the
   server reads the series' episodes from. `appOrders()` reads that provider as `reads_from`, TMDB when
   any of the server's episodes of the series carries a TMDB ID and else TheTVDB when one carries a
-  TheTVDB ID, and the icon stands on that provider's row of the kind, or the aired order when the
+  TheTVDB ID, unless the series' library reads its episodes from TMDB. Jellyfin's own TMDB source gives
+  an episode its TheTVDB ID and no TMDB ID, so the IDs alone would take every Jellyfin with only that
+  source for one that reads TheTVDB. `JellyfinFamilyEpisodeSource` finds the library's provider from the
+  episode sources the server has installed, `/Libraries/AvailableOptions`, and the ones the library
+  uses in their order, and each listing keeps it in `mediaserver_libraries.episode_order`. The icon stands on that provider's row of the kind, or the aired order when the
   series sets none. A server that names neither provider stands on the first row of the kind,
   TMDB's before TheTVDB's. A
   row lists only the apps that use its order, centered side by side in the order Tabularr, then the
@@ -2022,11 +2027,21 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   says Not read yet instead, `EpisodeServerShows::unread()`, because the count of the server's last read
   knew the old file names. `RenamedFileReads::unanswered()` finds these rows, and the cell's tooltip and
   the server's line in the warning say that Tabularr could not read the server and when it tries again.
-  The cell opens the same dialog, and it gives a count again from the first read the server answers, the
-  dialog's own read included, which counts because it is newer than the rename. While a run renames the files or a scan finds
+  The wait ends after `SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS`, and the cell still says
+  Not read yet then, with no time, because no read is planned and none is of the new names: the row goes
+  on in the ledger as `media-server-unanswered`, `MediaServerOwedReadRepository::keepUnanswered()`.
+  The cell opens the same dialog, and it gives a count again from the first read of the series the server
+  answers that began after the last rename, whichever read that is. A pass over the series or over its
+  whole library ends the row through `MediaServerOwedReadRepository::answered()`. A server that was off
+  lists a renamed file at its old name until it scans the folder, so while the pass does not find the
+  file, that method makes the row an owed read again, due at once and with a wait of its own. The cell
+  then says Updating, and the read has the server scan the folder. The dialog's own read
+  counts in the cell because it is newer than the rename, and it stores nothing the lists read, so it
+  makes the owed read due at once, `readAnsweredNow()`. While a run renames the files or a scan finds
   them renamed, the reads are not recorded yet, and `RenamedSeriesReads::duringRuns()` has the cell say
   that the read follows that run. The server's line in the warning and its panel say no count either,
-  and `EpisodeGuard` sets no mark on the series there and takes off one set since the rename, so the
+  and `EpisodeGuard` sets no mark on the series there and takes off one set since the rename, both while
+  the cell says Updating and while it says Not read yet, so the
   series stays in the half of Media Server: No Match it was in and no notification names it.
   `RenamedSeriesEnds` judges the series again as each read is settled and names it in the live update
   `server_reads`, which draws the cards that hold `data-reads-waiting` and no other. The dialog the cell
@@ -2094,11 +2109,17 @@ rules. They are the law of the card, and none is reopened.
   Wrong, or Files Tabularr Cannot Check in Jellyfin when every file it lists is not known, that lists each file the server shows as the wrong episode, as no episode, or as an
   episode Tabularr cannot tell, with what the server shows for it and a sentence of what puts the
   files the server shows wrong right, which names only those files, worked out from the server's
-  own list of the order. It reads that one series on that one server when a person opens it, changes
-  nothing, and has no button but Close. `SetEpisodeOrderController::serverShowsWrong()` draws it.
+  own list of the order. It asks that one server for that one series each time a person opens it,
+  whatever read is kept, and a server that lists no episode of the series holds none of its files, so
+  every file is missing there and none is called right. It changes nothing, and has no button but Close. `SetEpisodeOrderController::serverShowsWrong()` draws it.
   Where renamed files are missing in that read, its sentence says to scan the library in the server,
   or, while a timed read of them waits and the cell says Updating, when Tabularr reads the series
   again, because Tabularr asked for that scan, or the server watches the folder itself.
+  `ServerShowsRightSentence` names only a step that puts the files right: an order, the hints, Rename
+  Files to Episode Order where the order Tabularr uses and the one the server shows number the files
+  alike (`EpisodeOrderReview::numberedAlike()`), or the server's own step, which is a refresh that
+  replaces all metadata in Jellyfin and Identify in Emby, because Emby's refresh looks each episode up
+  by the ID it already holds.
 - A click on an order's name changes only that order's row in the season table and the panels
   below the table. Nothing above the table changes: the line over the title, the title and the
   line under it, the info callout and the warnings, and Compare Episodes and Choose Episodes, which
@@ -2108,6 +2129,11 @@ rules. They are the law of the card, and none is reopened.
   shows, so while the card is drawn again no panel stands under another order's wash and no press
   acts for an order the wash does not show. `chooseCardOrder()` in `app/review-matches-seasons`
   does all three.
+- A press acts for the order the card shows or for nothing. Write .plexmatch Files and Rename Files to
+  Episode Order act for the order in use, so the press sends the card's order, and where another order
+  is in use by then, as for a card left open in an old tab, `EpisodeOrderCards::outdated()` starts
+  nothing and draws the card again in its own place with one sentence that says so. Every other button
+  that changes something names its order in its own request.
 - The panels are the actions of one order, not remedies to try, so nothing in the card's area or
   in Set Episode Order ranks a panel as the best or names a panel's action after a way or a fix. A
   panel of the clicked order and its action, `EpisodeOrderPanelAction`, are named for what they
@@ -2340,7 +2366,9 @@ in the merge, sends no request, and takes up the series whose stored episode has
 ## The wrong episode guard
 
 `EpisodeGuard` runs in the merge after the map, and marks on `mediaserver_entries.shown_episode` the
-files a media server shows wrong. It asks no server.
+files a media server shows wrong. It asks no server. The merge at the end of a run that gave files other
+episode numbers leaves it out (`mergeTitles(judgeServers: false)`), because no server has read the files
+under their new numbers and the reads the rename owes are recorded only after that merge.
 
 | Kind | Rests on |
 |---|---|

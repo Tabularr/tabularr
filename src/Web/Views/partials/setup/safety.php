@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Config\Cli\FinishedOutput;
 use App\Tools\Provisioning\InstallInstruction;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
@@ -14,7 +15,7 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Setup\SetupStep;
 
 /**
- * Step 4, Safety: Library Access and Tasks Outside Libraries post to the General page's save,
+ * Step 4, Safety: Library Access, Tasks Outside Libraries, and Finished Output post to the General page's save,
  * Trash Directory to the Trash page's, and the checked Media Tools to the Media Tools installer,
  * one download each. Where the installer downloads nothing, the step lists what is installed
  * and the command that adds the rest. Turning Read and Write on also saves Scan Requests at
@@ -31,6 +32,7 @@ use App\Web\Setup\SetupStep;
  *     readOnly: bool,
  *     access: list<array{value: string, label: string, desc: string, iconHtml: string, checked: bool}>,
  *     outside: list<array{value: string, label: string, desc: string, iconHtml: string, checked: bool}>,
+ *     finishedOutput: list<array{value: string, label: string, desc: string, iconHtml: string, checked: bool}>,
  *     trashDir: string,
  *     installable: bool,
  *     tools: list<array{package: string, label: string, desc: string, readOnlyUse: string, installed: bool, size: string, checked: bool, followsAccess: bool}>,
@@ -42,6 +44,7 @@ use App\Web\Setup\SetupStep;
 $choiceGroups = [
     'library_read_only' => $safety['access'],
     'tasks_outside_libraries' => $safety['outside'],
+    FinishedOutput::SETTING => $safety['finishedOutput'],
 ];
 $choiceCardsHtml = [];
 foreach ($choiceGroups as $choiceName => $cards) {
@@ -52,7 +55,7 @@ foreach ($choiceGroups as $choiceName => $cards) {
             . '<span class="choice-card__body">'
             . '<span class="icon-tile icon-tile--sm" aria-hidden="true">' . $card['iconHtml'] . '</span>'
             . '<span class="setup-option__text"><span class="choice-card__title">' . ViewEscape::escape($card['label']) . '</span>'
-            . '<span class="choice-card__desc">' . ViewEscape::escape($card['desc']) . '</span></span>'
+            . '<span class="choice-card__desc">' . OptionName::marked($card['desc']) . '</span></span>'
             . '</span></label>';
     }
 }
@@ -82,6 +85,13 @@ foreach ($choiceGroups as $choiceName => $cards) {
             <p class="setup-section__desc">A task can run on a folder outside every library, such as a downloads folder, only when this allows it.</p>
             <div class="setup-options setup-options--two" role="radiogroup" aria-labelledby="setup-tasks-outside">
                 <?= $choiceCardsHtml['tasks_outside_libraries'] ?>
+            </div>
+        </section>
+        <section class="setup-section">
+            <h3 class="setup-section__title" id="setup-finished-output">Finished Output</h3>
+            <p class="setup-section__desc">What happens to the new version that a task makes of a video, a music file, or a subtitle file.<span data-setup-when="library_read_only=1"<?= $safety['readOnly'] ? '' : ' hidden' ?>> Tabularr uses it once <?= OptionName::html('Library Access') ?> is <?= OptionName::html('Read and Write') ?>.</span></p>
+            <div class="setup-options" role="radiogroup" aria-labelledby="setup-finished-output" data-setup-muted-when="library_read_only=1">
+                <?= $choiceCardsHtml[FinishedOutput::SETTING] ?>
             </div>
         </section>
     </form>

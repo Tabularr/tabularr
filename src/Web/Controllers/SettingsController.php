@@ -109,6 +109,8 @@ class SettingsController
             'values'            => $values,
             'defaults'          => SettingsRegistry::definitions(),
             'themes'            => $this->themeDiscovery->discover(),
+            // The Finished Output row lists what each task does with a new version.
+            'taskDefinitions'   => $this->taskRegistry->all(),
             // It is named in the "Automatic" option's label so the choice is auditable. A
             // dropdown entry reading only "Automatic" gives the user no way to tell what it
             // resolved to, or whether it got it right.

@@ -292,6 +292,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                    VALUES (3, 3, '/media/Movies/Show/S01E01.mkv', 'S01E01.mkv', 'mkv', 1024, 1700000000, '{$this->old}')");
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => self::LIBRARY_ID, 'Name' => 'Shows', 'CollectionType' => 'tvshows',
             'Locations' => ['/media/Movies'],
@@ -356,6 +357,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         }
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => self::LIBRARY_ID, 'Name' => 'Shows', 'CollectionType' => 'tvshows',
             'Locations' => ['/media/Movies'],
@@ -393,6 +395,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testALibraryWithNoAppOverlapIsSkippedWithoutFetching(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => self::LIBRARY_ID, 'Name' => 'Elsewhere', 'CollectionType' => 'movies',
             'Locations' => ['/somewhere/else'],
@@ -409,6 +412,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testAnUnsupportedCollectionTypeIsSkippedWithoutFetching(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => self::LIBRARY_ID, 'Name' => 'Home Videos', 'CollectionType' => 'homevideos',
             'Locations' => ['/media/Movies'],
@@ -433,6 +437,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                            VALUES (1, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'stale-1', 'movie', '{$this->old}', '{$this->old}')");
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getItems')->willReturn(Result::runtimeFailure('page fetch exploded', LogLevel::Warning)->withCategory('test'));
 
@@ -457,6 +462,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             $item = $connection === null ? $this->movieItem('m1', '/media/Movies/Movie/movie.mkv') : $this->embyMovieItem('m1', '/media/Movies/Movie/movie.mkv');
             $asked = 0;
             $api = $this->createMock(JellyfinFamilyApiClient::class);
+            $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
             $api->method('getLibraries')->willReturn($this->librariesPayload());
             $api->method('getItems')->willReturnCallback(
                 static function (string $b, string $t, string $p, array $types, int $start) use ($item, &$asked): Result {
@@ -487,6 +493,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $this->seedLibraryState((int) strtotime($probe));
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId'         => self::LIBRARY_ID,
             'Name'           => 'Cinema',
@@ -512,6 +519,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testTheLibraryMarkIsTheProbeReadWithoutAWalk(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId'         => self::LIBRARY_ID,
             'Name'           => 'Cinema',
@@ -546,6 +554,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testAScanStampKeepsThePartsTheServerGives(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId'         => self::LIBRARY_ID,
             'Name'           => 'Cinema',
@@ -570,6 +579,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testAFailedProbeGivesAnOwedReadNoLibraryState(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId'         => self::LIBRARY_ID,
             'Name'           => 'Cinema',
@@ -701,6 +711,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     {
         $albumPassAsksForCounts = null;
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => self::LIBRARY_ID, 'Name' => 'Music', 'CollectionType' => 'music', 'Locations' => ['/media/Music'],
         ]]));
@@ -736,6 +747,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     {
         $albumPassAsksForCounts = null;
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => self::LIBRARY_ID, 'Name' => 'Music', 'CollectionType' => 'music', 'Locations' => ['/media/Music'],
         ]]));
@@ -775,6 +787,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     {
         $albumPassAsksForCounts = null;
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => self::LIBRARY_ID, 'Name' => 'Music', 'CollectionType' => 'music', 'Locations' => ['/media/Music'],
         ]]));
@@ -1065,6 +1078,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $first = $this->trackItem('trk-1', 'alb-1', '/media/Music/An Artist/An Album/01 A Track.flac');
         $guest = $this->trackItem('trk-2', 'alb-1', '/media/Music/An Artist/An Album/02 With A Guest.flac');
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId'         => self::LIBRARY_ID,
             'Name'           => 'Music',
@@ -1613,6 +1627,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $tracks = [$this->trackItem('trk-1', 'alb-1', '/media/Music/An Artist/An Album/01 A Track.flac')];
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId'         => self::LIBRARY_ID,
             'Name'           => 'Music',
@@ -1675,6 +1690,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     private function apiWithMusic(array $tracks, array $albums, ?int $reportedTotal = null): JellyfinFamilyApiClient&MockObject
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId'         => self::LIBRARY_ID,
             'Name'           => 'Music',
@@ -1745,6 +1761,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $items = [$this->embyMovieItem('218242', '/media/Movies/Movie/movie.mkv')];
         $orders = [];
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getItems')->willReturnCallback(
             static function (mixed ...$args) use ($items, &$orders): Result {
@@ -1798,6 +1815,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         ];
         $users = [];
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
         $api->method('probeLibraryTotal')->willReturn(Result::successWithArray(['total' => 2, 'server_time' => 1786009999]));
@@ -1821,6 +1839,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     {
         $users = [];
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
         $api->method('getItems')->willReturnCallback(
@@ -1848,6 +1867,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         );
         $users = [];
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
         $api->method('getItemsByIds')->willReturnCallback(
@@ -1895,6 +1915,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testAConnectionOutsideTheFamilyIsRefusedWithoutFetching(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::never())->method('getLibraries');
         $plex = new Connection('plex_main', 'Plex', 'plex', true, 'plex.test', 32400, false, '', 'key', '');
 
@@ -1921,6 +1942,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $this->seedLibraryState(null);
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::once())->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => self::LIBRARY_ID, 'Name' => 'Cinema', 'CollectionType' => 'movies',
             'Locations' => ['/media/Movies'],
@@ -1961,6 +1983,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $this->seedLibraryState(null);
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => self::LIBRARY_ID, 'Name' => 'Cinema', 'CollectionType' => 'movies',
             'Locations' => ['/media/Movies'],
@@ -1996,6 +2019,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
 
         $captured = null;
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::once())->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getItemsByIds')->willReturnCallback(
             function (string $baseUrl, string $token, array $ids) use (&$captured): Result {
@@ -2040,6 +2064,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
 
         $askedById = [];
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
         $api->method('getItemsByIds')->willReturnCallback(static function (string $b, string $t, array $ids) use (&$askedById, $answersById): Result {
@@ -2100,6 +2125,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $this->seedShowWithOneEpisode($type === 'emby' ? 2 : 1, $type);
         $segmentsAsked = 0;
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
         $api->method('getItemsByIds')->willReturn(Result::successWithArray([['Id' => 'series-1', 'Type' => 'Series', 'Name' => 'Show']]));
@@ -2281,6 +2307,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $pageUserIds = [];
         $targetedUserId = null;
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::once())->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
         $api->method('getItemsByIds')->willReturnCallback(
@@ -2406,6 +2433,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $pageUserIds = [];
         $targetedUserId = null;
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::once())->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
         $api->method('getItemsByIds')->willReturnCallback(
@@ -2498,6 +2526,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                    VALUES (4, 4, '/media/Movies/New/new.mkv', 'new.mkv', 'mkv', 1024, 1700000000, '{$this->old}')");
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::exactly(2))->method('getItemsByIds')
             ->willReturnCallback(fn(string $base, string $token, array $ids): Result => Result::successWithArray([
                 $ids === ['jf-1'] ? $this->movieItem('jf-1', '/media/Movies/Movie/movie.mkv') : $this->movieItem('jf-new', '/media/Movies/New/new.mkv'),
@@ -2546,6 +2575,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             'SeriesId' => 'new', 'SeasonId' => 'season-new',
         ];
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'tv', 'Name' => 'TV', 'CollectionType' => 'tvshows', 'Locations' => ['/media/Movies']]]));
         $api->method('findTitlesByName')->willReturn(Result::successWithArray([['Id' => 'new', 'Name' => 'Scrubs', 'Path' => $path]]));
         $api->method('getItemsByIds')->willReturn(Result::successWithArray([['Id' => 'new', 'Type' => 'Series', 'Name' => 'Scrubs', 'Path' => $path]]));
@@ -2606,6 +2636,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                    VALUES (4, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'jf-elsewhere', 'movie', '{$this->old}', '{$this->old}')");
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getItemsByIds')->willReturn(
             Result::successWithArray([$this->movieItem('jf-1', '/media/Movies/Movie/movie.mkv')]),
         );
@@ -2661,6 +2692,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                    VALUES (3, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'series-1', 'series', '{$this->old}', '{$this->old}')");
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getItemsByIds')->willReturn(
             Result::successWithArray([$this->movieItem('jf-1', '/media/Movies/Movie/movie.mkv')]),
         );
@@ -2700,6 +2732,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                    VALUES (5, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'jf-gone', 'jf-gone', '{$this->old}', '{$this->old}')");
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getItemsByIds')->willReturn(
             Result::successWithArray([$this->movieItem('jf-1', '/media/Movies/Movie/movie.mkv')]),
         );
@@ -2745,6 +2778,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                    VALUES (6, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'ep-2', 'ep-2', '{$this->old}', '{$this->old}')");
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getItemsByIds')->willReturn(Result::successWithArray([[
             'Id' => 'series-1', 'Type' => 'Series', 'Name' => 'Show',
         ]]));
@@ -2814,6 +2848,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             ];
             $firstPages = 0;
             $api = $this->createMock(JellyfinFamilyApiClient::class);
+            $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
             $api->method('getItemsByIds')->willReturn(Result::successWithArray([['Id' => 'series-1', 'Type' => 'Series', 'Name' => 'Show']]));
             $api->method('getItems')->willReturnCallback(
                 static function (string $b, string $t, string $parentId, array $types, int $start, int $size) use (&$episodes, &$firstPages, $moves): Result {
@@ -2864,6 +2899,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
 
         $episodeParents = [];
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getItemsByIds')->willReturnCallback(static fn(string $b, string $t, array $ids): Result => Result::successWithArray([[
             'Id' => $ids[0], 'Type' => 'Series', 'Name' => 'Show',
         ]]));
@@ -2912,6 +2948,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $this->seedSyncedMovie('jf-1');
 
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getItemsByIds')->willReturn(Result::runtimeFailure('boom'));
 
         $stats = $this->syncScopedForPaths(
@@ -2950,6 +2987,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
 
         $listed = [];
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
         $api->method('getItemsByIds')->willReturn(Result::successWithArray([]));
@@ -3002,6 +3040,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $line = 'Jellyfin at 127.0.0.1:8096 refused the request. HTTP ' . $status;
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
         $api->method('getItemsByIds')->willReturn(Result::runtimeFailure($line, LogLevel::Warning));
@@ -3029,6 +3068,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                    VALUES (2, 1, 'jellyfin', 'music-lib', 'album-1', 'album', '{$this->old}', '{$this->old}')");
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::never())->method('getItemsByIds');
         $api->expects(self::once())->method('getLibraries')->willReturn(Result::successWithArray([]));
 
@@ -3078,6 +3118,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     private function apiWithMovies(array $items): JellyfinFamilyApiClient&MockObject
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getItems')->willReturnCallback(
             static fn(string $b, string $t, string $p, array $types, int $start, mixed ...$rest): Result => Result::successWithArray([
@@ -3109,6 +3150,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testExcludeSkipsAMusicLibraryWithoutFetching(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->musicLibrariesPayload());
         $api->expects(self::never())->method('getItems');
 
@@ -3121,6 +3163,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testOnlyWalksTheMusicLibraryAndSkipsTheRest(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([
             ['ItemId' => 'lib-movies', 'Name' => 'Movies', 'CollectionType' => 'movies', 'Locations' => ['/media/Movies']],
             ['ItemId' => self::LIBRARY_ID, 'Name' => 'Music', 'CollectionType' => 'music', 'Locations' => ['/media/Music']],
@@ -3135,6 +3178,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testIncludeIsTheUnchangedDefaultAndWalksMusic(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->musicLibrariesPayload());
         $api->expects(self::atLeastOnce())->method('getItems')->willReturn(Result::successWithArray(['items' => [], 'total' => 0]));
 
@@ -3158,6 +3202,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         self::assertNotNull($before, 'the seeded watermark must be readable for this test to mean anything');
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->musicLibrariesPayload());
         $api->expects(self::never())->method('getItems');
 
@@ -3180,6 +3225,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                            VALUES (1, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'stale-music', 'album', '{$this->old}', '{$this->old}')");
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->musicLibrariesPayload());
 
         $this->syncWithMusicMode($api, MusicSectionMode::Exclude, sweep: true);
@@ -3784,6 +3830,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
 
         $bounds = [];
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('probeLibraryTotal')->willReturn(Result::successWithArray(['total' => 1, 'server_time' => 1786009999]));
         $api->method('getItems')->willReturnCallback(
@@ -4193,6 +4240,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         }
         $orders = [];
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('probeLibraryTotal')->willReturn(Result::successWithArray(['total' => 700, 'server_time' => 1786009999]));
         $api->method('getItems')->willReturnCallback(
@@ -4277,6 +4325,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     private function apiServingSortedPages(array $listing, array &$orders, callable $sortKey): JellyfinFamilyApiClient&MockObject
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('probeLibraryTotal')->willReturn(Result::successWithArray(['total' => count($listing), 'server_time' => 1786009999]));
         $api->method('getItems')->willReturnCallback(
@@ -4421,6 +4470,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     {
         $this->seedRemovedLibrary();
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([]));
         $this->syncConnection($this->service($api), $this->connection(), null, true);
 
@@ -4461,6 +4511,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     private function apiWithListing(int $probedTotal, callable $page): JellyfinFamilyApiClient&MockObject
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('probeLibraryTotal')->willReturn(Result::successWithArray(['total' => $probedTotal, 'server_time' => 1786009999]));
         $api->method('getItems')->willReturnCallback(
@@ -4817,6 +4868,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         ];
 
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturnCallback(static function () use (&$calls): Result {
             $calls[] = 'libraries';
 
@@ -4916,6 +4968,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     private function apiWithIncrementalWalk(int $probedTotal, array $items, array &$bounds = [], ?int $serverTime = 1786009999, ?\Closure $onPage = null, array $newest = []): JellyfinFamilyApiClient&MockObject
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getNewestCreatedItems')->willReturn(Result::successWithArray($newest));
         $api->method('probeLibraryTotal')->willReturn(
@@ -5225,6 +5278,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     private static function owedReadsStub(): \App\MediaServer\Repositories\MediaServerOwedReadRepository
     {
         $owedReads = self::createStub(\App\MediaServer\Repositories\MediaServerOwedReadRepository::class);
+        $owedReads->method('answered')->willReturn(Result::successWithArray([]));
         $owedReads->method('forgetConnection')->willReturn(\App\Core\Models\Result::successWithInt(0));
 
         return $owedReads;
@@ -5234,6 +5288,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testWalkSessionsResolveUserPolicyPerPassAndKeepTheFullWalkDefault(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getAdministratorUserId')->willReturnOnConsecutiveCalls(
             Result::successWithString('first-admin'),
             Result::successWithString('second-admin'),
@@ -5253,10 +5308,34 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         self::assertSame(0, $run->stats->getPagesFailed());
     }
 
+    /**
+     * A series library's listing says which provider it reads its episodes from, by the sources the server
+     * has installed, and a movie library asks for none. A request that fails says nothing, so the stored
+     * provider stays.
+     */
+    public function testASeriesLibrarySaysWhichProviderItReadsItsEpisodesFrom(): void
+    {
+        $shows = ['ItemId' => 'a', 'Name' => 'Shows', 'CollectionType' => 'tvshows', 'Locations' => ['/tv'], 'LibraryOptions' => ['TypeOptions' => []]];
+        $movies = ['ItemId' => 'b', 'Name' => 'Movies', 'CollectionType' => 'movies', 'Locations' => ['/m']];
+        $listed = function (array $libraries, Result $sources, int $asked): array {
+            $api = $this->createMock(JellyfinFamilyApiClient::class);
+            $api->expects(self::exactly($asked))->method('getEpisodeSources')->willReturn($sources);
+            $api->method('getLibraries')->willReturn(Result::successWithArray($libraries));
+
+            return array_map(static fn(\App\MediaServer\Sync\MediaServerLibrary $library): ?string => $library->listingState?->episodeOrder, $this->service($api)->listLibraries($this->adapterRun())->getValue());
+        };
+
+        self::assertSame(['tmdb', null], $listed([$shows, $movies], Result::successWithArray(['TheMovieDb' => true]), 1));
+        self::assertSame(['tvdb'], $listed([$shows], Result::successWithArray(['TheTVDB' => true, 'TheMovieDb' => false]), 1));
+        self::assertSame([null], $listed([$shows], Result::dependencyFailure('No answer.'), 1));
+        self::assertSame([null], $listed([$movies], Result::successWithArray(['TheMovieDb' => true]), 0));
+    }
+
     /** Libraries retain every usable location and normalize their id and collection type. */
     public function testLibraryMappingKeepsMultipleLocations(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => ' library ', 'Name' => 'Movies', 'CollectionType' => ' MOVIES ',
             'Locations' => [' /first ', '   ', '/second'],
@@ -5280,6 +5359,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testALibraryListedWithNoIdMakesTheListAFailedPage(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([
             ['Name' => 'Movies', 'CollectionType' => 'movies', 'Locations' => ['/media/Videos/Movies']],
             ['ItemId' => 'abc', 'Name' => 'TV Shows', 'CollectionType' => 'tvshows', 'Locations' => ['/media/Series']],
@@ -5294,6 +5374,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         self::assertStringNotContainsString('Photos', $result->getMessage());
 
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([
             ['ItemId' => 'abc', 'Name' => 'TV Shows', 'CollectionType' => 'tvshows', 'Locations' => ['/media/Series']],
             ['Name' => 'Photos', 'CollectionType' => 'homevideos', 'Locations' => ['/media/Photos']],
@@ -5305,6 +5386,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testTargetedBatchesContinueAfterFailureAndReportProgress(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $batches = [];
         $api->expects(self::exactly(2))->method('getItemsByIds')->willReturnCallback(
             static function (string $base, string $token, array $ids, bool $music, ?string $user) use (&$batches): Result {
@@ -5366,6 +5448,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         });
         $real = new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http);
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturnCallback($real->getLibraries(...));
         $api->method('findTitlesByName')->willReturnCallback($real->findTitlesByName(...));
 
@@ -5386,6 +5469,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             ['remote' => '/srv/TV', 'local' => '/media/TV'],
         ]);
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::once())->method('getLibraries')->willReturn(Result::successWithArray([
             ['ItemId' => 'tv', 'CollectionType' => 'tvshows', 'Locations' => ['/srv/TV']],
             ['ItemId' => 'movies', 'CollectionType' => 'movies', 'Locations' => ['/srv/TV']],
@@ -5423,6 +5507,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         });
         $real = new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http);
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturnCallback($real->getLibraries(...));
         $api->method('findTitlesByProviderIds')->willReturnCallback($real->findTitlesByProviderIds(...));
         $api->expects(self::never())->method('findTitlesByName');
@@ -5438,6 +5523,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testLocateSearchesTheNameWhenNoProviderIdFindsTheFolder(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'tv', 'CollectionType' => 'tvshows', 'Locations' => ['/media/TV']]]));
         $api->expects(self::once())->method('findTitlesByProviderIds')->with(self::anything(), self::anything(), 'tv', 'Series', ['Tvdb.1', 'Tmdb.2'])
             ->willReturn(Result::successWithArray([['Id' => 'other', 'Path' => '/media/TV/Another Show', 'ProviderIds' => ['Tvdb' => '1']]]));
@@ -5451,6 +5537,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testLocateRejectsTheOldFolderAndTheOtherSeries(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'tv', 'CollectionType' => 'tvshows', 'Locations' => ['/media']]]));
         $api->method('findTitlesByName')->willReturn(Result::successWithArray([
             ['Id' => 'old', 'Name' => 'Scrubs', 'Path' => '/media/TV-MAIN-4K/Scrubs (2026) {tvdb-465690}'],
@@ -5463,6 +5550,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testLocateMovieUsesItsFilesFolder(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::once())->method('getLibraries')->willReturn($this->librariesPayload());
         $api->expects(self::once())->method('findTitlesByName')->with(self::anything(), self::anything(), self::LIBRARY_ID, 'Movie', 'The Matrix')
             ->willReturn(Result::successWithArray([['Id' => 'matrix', 'Path' => '/media/Movies/The Matrix/movie.mkv']]));
@@ -5478,6 +5566,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testLocateMovieKeptLooseUsesItsOwnFile(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('findTitlesByName')->willReturn(Result::successWithArray([
             ['Id' => 'loose', 'Path' => '/media/Movies/Alien (1979).mkv'],
@@ -5500,6 +5589,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testLocateMovieKeptLooseByItsProviderId(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('findTitlesByProviderIds')->willReturn(Result::successWithArray([
             ['Id' => 'loose', 'Path' => '/media/Movies/Alien (1979).mkv', 'ProviderIds' => ['Tmdb' => '348']],
@@ -5515,6 +5605,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testTwoAcceptedLocateCandidatesAreAmbiguous(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('findTitlesByName')->willReturn(Result::successWithArray([
             ['Id' => 'one', 'Path' => '/media/Movies/The Matrix/a.mkv'],
@@ -5529,6 +5620,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testAFailedLocateSearchCountsAsAFailedPage(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('findTitlesByName')->willReturn(Result::runtimeFailure('HTTP 503'));
         $run = $this->adapterRun();
@@ -5541,6 +5633,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testAYearInTheTitleIsLeftOutOfTheSearch(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'tv', 'CollectionType' => 'tvshows', 'Locations' => ['/media']]]));
         $api->expects(self::once())->method('findTitlesByName')->with(self::anything(), self::anything(), 'tv', 'Series', 'Scrubs')
             ->willReturn(Result::successWithArray([['Id' => 'new', 'Name' => 'Scrubs', 'Path' => '/media/TV-MAIN/Scrubs (2026) (2026) {tvdb-465690}']]));
@@ -5556,6 +5649,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     {
         $terms = [];
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'tv', 'CollectionType' => 'tvshows', 'Locations' => ['/media']]]));
         $api->method('findTitlesByName')->willReturnCallback(static function (string $base, string $token, string $library, string $type, string $term) use (&$terms): Result {
             $terms[] = $term;
@@ -5587,6 +5681,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         ];
         $terms = [];
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'tv', 'CollectionType' => 'tvshows', 'Locations' => ['/media']]]));
         $api->method('findTitlesByName')->willReturnCallback(static function (string $base, string $token, string $library, string $type, string $term) use (&$terms, $held): Result {
             $terms[] = $term;
@@ -5621,6 +5716,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $asked = [];
         $terms = [];
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'films', 'CollectionType' => 'movies', 'Locations' => ['/media']]]));
         $api->method('findTitlesByProviderIds')->willReturnCallback(static function (string $base, string $token, string $library, string $type, array $ids) use (&$asked, $held): Result {
             $asked = [...$asked, ...$ids];
@@ -5649,6 +5745,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     {
         $everything = [['Id' => 'wrong', 'Name' => 'Wrong', 'Path' => '/media/Galaxy Quest Original (1999)/x.mkv', 'ProviderIds' => ['Tmdb' => '5']]];
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'films', 'CollectionType' => 'movies', 'Locations' => ['/media']]]));
         $byId = 0;
         $api->method('findTitlesByProviderIds')->willReturnCallback(static function () use (&$byId, $everything): Result {
@@ -5673,6 +5770,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             $items[49] = ['Id' => 'it', 'Path' => '/media/It'];
         }
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'tv', 'CollectionType' => 'tvshows', 'Locations' => ['/media']]]));
         $api->method('findTitlesByName')->willReturn(Result::successWithArray($items));
         $logger = new \Tests\Support\Logging\SpyLogger();
@@ -5700,6 +5798,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testAServerPathWithANulByteLocatesNothingAndIsLoggedOnce(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([
             ['ItemId' => 'a', 'CollectionType' => 'tvshows', 'Locations' => ['/media']],
             ['ItemId' => 'b', 'CollectionType' => 'tvshows', 'Locations' => ['/media']],
@@ -5718,6 +5817,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     public function testAFailedSearchInOneLibraryLocatesNothingFromAnother(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->method('getLibraries')->willReturn(Result::successWithArray([
             ['ItemId' => 'a', 'CollectionType' => 'tvshows', 'Locations' => ['/media']],
             ['ItemId' => 'b', 'CollectionType' => 'tvshows', 'Locations' => ['/media']],
@@ -5754,6 +5854,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     {
         $libraries = [['ItemId' => 'tv', 'Locations' => ['/media'], 'LibraryOptions' => ['EnableRealtimeMonitor' => false]]];
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::once())->method('getLibraries')->willReturn(Result::successWithArray($libraries));
         $watch = $this->createMock(\App\MediaServer\FolderWatchStatusStore::class);
         $watch->expects(self::once())->method('recordJellyfin')->with(1, self::isInstanceOf(\App\Config\Model\PathMapper::class), $libraries);
@@ -5777,6 +5878,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $parentIds = [];
         $pageUserIds = [];
         $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getEpisodeSources')->willReturn(Result::successWithArray([]));
         $api->expects(self::once())->method('getLibraries')->willReturn(Result::successWithArray([[
             'ItemId' => self::LIBRARY_ID, 'Name' => 'Shows', 'CollectionType' => 'tvshows', 'Locations' => ['/media/Movies'],
         ]]));

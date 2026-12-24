@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\MediaProcessing\Pipeline\Services\Mp4ChapterStreams;
+use App\MediaProcessing\Pipeline\Services\Mp4Timecode;
 
 /**
  * The tracks of one container in file order, with what surrounds them.
@@ -273,6 +274,8 @@ final readonly class ContainerLayout
         $kind = TrackKind::fromToolType(Cast::toString($stream['codec_type'] ?? ''));
         if ($hasChapters && Mp4ChapterStreams::isChapterText($stream)) {
             $kind = TrackKind::Chapters;
+        } elseif (Mp4Timecode::isTimecode($stream)) {
+            $kind = TrackKind::Timecode;
         }
         $language = $tags['language'] ?? '';
 

@@ -147,13 +147,16 @@ final class MasterOptions
             'key' => FinishedOutput::OPTION,
             'type' => 'select',
             'label' => 'Finished Output',
-            'description' => 'What happens to a task\'s output once it passes verification. Install puts it in place of the original at once. Always Wait keeps it in Staged Files until you accept or reject it. Wait When Unsure installs it unless the task is unsure of it, by the measure its manual page gives, and then keeps it in Staged Files.',
+            'description' => FinishedOutput::DESCRIPTION,
             'group' => self::GROUP,
             'section' => 'processing',
             'live_only' => true,
             'options' => FinishedOutput::CHOICES,
             // The Auto-accept Output switch, which installed the output when on.
             'earlier_keys' => ['auto_accept' => ['on' => FinishedOutput::Install->value, 'off' => FinishedOutput::AlwaysWait->value]],
+            // Before version 5 every preset held the value the panel showed, so one that holds
+            // Install, the default of the setting, follows the setting now.
+            'earlier_defaults' => [['version' => 5, 'value' => FinishedOutput::Install->value, 'saved' => TaskOptionHistory::FOLLOW]],
         ],
         [
             'key' => 'skip_processed',
@@ -421,6 +424,7 @@ final class MasterOptions
      */
     public static function resolveDefaults(array $attributeDefaults, RunOptions $runOptions, array $hidden = []): array
     {
+        $attributeDefaults = FinishedOutput::underSetting($attributeDefaults, $runOptions->getFinishedOutputSettingValue());
         $resolved = [];
         foreach (self::schemaFor($hidden) as $field) {
             /** @var string $key */

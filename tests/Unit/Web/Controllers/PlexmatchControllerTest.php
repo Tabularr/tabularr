@@ -23,6 +23,8 @@ use App\MediaServer\Plexmatch\PlexmatchState;
 use App\MediaServer\Plexmatch\PlexmatchStatus;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
+use App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Metadata\RemovePlexmatchFiles;
@@ -32,11 +34,21 @@ use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Controllers\PlexmatchController;
 use App\Web\Http\Request;
+use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\RenameInSonarrPreview;
 use App\Web\Presenters\ViewEscape;
+use App\Web\Services\EpisodeOrderCards;
+use App\Web\Services\EpisodeOrderReview;
+use App\Web\Services\EpisodeRenameOnCard;
 use App\Web\Services\NfoScheduleOffer;
 use App\Web\Services\RenameInSonarr;
+use App\Web\Services\SetEpisodeOrderPreview;
 use App\Web\Services\TaskLiveNotices;
+use App\Web\Services\WrongEpisodeReview;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaManager\MediaManagerPorts;
@@ -55,6 +67,14 @@ final class PlexmatchControllerTest extends TestCase
     private array $launched = [];
 
     private bool $refuses = false;
+
+    /** @var EpisodeOrderReviewRow|Result<EpisodeOrderReviewRow>|null The series on Episode Matching as a press finds it. */
+    private EpisodeOrderReviewRow|Result|null $row = null;
+
+    protected function setUp(): void
+    {
+        $this->row = self::cardRow(0, [0]);
+    }
 
     /** @var list<FileNamedOtherwise> The files Rename in Sonarr covers. */
     private array $named = [];
@@ -210,6 +230,54 @@ final class PlexmatchControllerTest extends TestCase
         ], $this->launched);
     }
 
+    /**
+     * A-CARD-IN-AN-OLD-TAB-ACTS-FOR-THE-ORDER-IT-SHOWS: a task acts for the order in use, so a card that
+     * shows another order than the one in use by now starts nothing. It is drawn again in its own place,
+     * open on its order, with one sentence that says the order was changed and nothing was started.
+     *
+     * @param \Closure(): (EpisodeOrderReviewRow|Result<EpisodeOrderReviewRow>|null) $row The series as it is at the press.
+     */
+    #[DataProvider('pressesInAnOldTab')]
+    public function testAPressOnACardWhoseOrderIsNoLongerInUseStartsNothing(string $action, \Closure $row, string $cardOrder, string $says): void
+    {
+        $this->row = $row();
+
+        $answer = $this->controller(self::record())->queuePanelAction($this->panelAction($action, $cardOrder));
+
+        self::assertSame($says === '' ? 1 : 0, count($this->launched));
+        if ($says === '') {
+            self::assertStringContainsString('is queued for this series.', $answer->getBody());
+
+            return;
+        }
+        self::assertStringContainsString($says, $answer->getBody());
+        self::assertSame(['#episode-card-1', 'outerHTML'], [$answer->getHeaders()['HX-Retarget'] ?? null, $answer->getHeaders()['HX-Reswap'] ?? null]);
+        if ($this->row instanceof EpisodeOrderReviewRow) {
+            self::assertStringContainsString('id="episode-card-1"', $answer->getBody());
+            self::assertStringContainsString('data-done-notice="' . $says . '" data-done-tone="error"', $answer->getBody());
+            self::assertSame($this->row->lineOf($cardOrder) !== null, str_contains($answer->getBody(), 'data-card-panels'), 'The card stays open on its order while the series has it.');
+        }
+    }
+
+    /** @return iterable<string, array{string, \Closure(): (EpisodeOrderReviewRow|Result<EpisodeOrderReviewRow>|null), string, string}> */
+    public static function pressesInAnOldTab(): iterable
+    {
+        $dvd = 'themoviedb|dvd:5eb730';
+        $tabularr = 'The order was changed in Tabularr after this card was drawn, so nothing was started.';
+        $plex = 'The order was changed in Plex after this card was drawn, so nothing was started.';
+        yield 'Tabularr was set to another order' => ['rename', static fn() => self::cardRow(1, [0]), $dvd, $tabularr];
+        yield 'Plex alone was, and the rename follows Tabularr' => ['rename', static fn() => self::cardRow(0, [1]), $dvd, ''];
+        yield 'the series no longer has the order' => ['rename', static fn() => self::cardRow(0, [0]), 'themoviedb|alternate:gone', $tabularr];
+        yield 'the press names no order' => ['rename', static fn() => self::cardRow(0, [0]), '', $tabularr];
+        yield 'Plex was set to another order' => ['write-plexmatch', static fn() => self::cardRow(0, [1]), $dvd, $plex];
+        yield 'one of two Plex servers was' => ['write-plexmatch', static fn() => self::cardRow(0, [0, 1]), $dvd, $plex];
+        yield 'Plex shows an order with no row' => ['write-plexmatch', static fn() => self::cardRow(0, [null]), $dvd, $plex];
+        yield 'Tabularr alone was, and the hints follow Plex' => ['write-plexmatch', static fn() => self::cardRow(1, [0, 0]), $dvd, ''];
+        yield 'the order of Plex was not read again yet' => ['write-plexmatch', static fn() => self::cardRow(0, [null], true), $dvd, ''];
+        yield 'the orders cannot be read' => ['rename', static fn() => Result::databaseFailure('locked'), $dvd, 'The episode orders of this series could not be read, so nothing was started.'];
+        yield 'the series has no card any more' => ['rename', static fn() => null, $dvd, 'This series has no episode orders any more, so nothing was started.'];
+    }
+
     public function testAPanelActionThatQueuesNothingIsRefused(): void
     {
         $controller = $this->controller(self::record());
@@ -292,10 +360,11 @@ final class PlexmatchControllerTest extends TestCase
             $this->renameInSonarr($handler, $logger),
             self::createStub(\App\Web\Services\ReorderFiles::class),
             $this->seriesRuns(),
+            $this->cards($logger),
         );
     }
 
-    /** A Sonarr that does not allow release profiles, a Radarr that does, and a Sonarr that is off. */
+    /** A Sonarr that does not allow release profiles, a Radarr that does, and a Plex, which offers no such permission. */
     private function connections(): \App\Connections\Registry\ConnectionRegistry
     {
         $connection = static fn(string $id, string $name, string $type, \App\Connections\Registry\ConnectionChange ...$allowed): \App\Connections\Registry\Connection => new \App\Connections\Registry\Connection($id, $name, $type, true, 'host', 1, false, '', 'key', '', allowedChanges: array_values($allowed));
@@ -307,6 +376,43 @@ final class PlexmatchControllerTest extends TestCase
         ]);
 
         return $registry;
+    }
+
+    /** The cards of a series whose row is `$row`. */
+    private function cards(SpyLogger $logger): EpisodeOrderCards
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturnCallback(fn(): Result => $this->row instanceof Result ? $this->row : Result::successWithNullableObject($this->row, EpisodeOrderReviewRow::class, ''));
+        $kept = self::createStub(SetEpisodeOrderPreview::class);
+        $kept->method('withKeptReads')->willReturnArgument(0);
+
+        return new EpisodeOrderCards(
+            $orders,
+            $kept,
+            new EpisodeRenameOnCard(self::createConfiguredStub(EpisodeRenamePlanner::class, ['plan' => Result::successWithObject(new \App\MetadataProvider\EpisodeRename\SeriesRenamePlan(1, 'Some Show', '/tv/Some Show', 'DVD', null))]), new ResultHandler($logger)),
+            self::createStub(WrongEpisodeReview::class),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new ResultHandler($logger),
+        );
+    }
+
+    /**
+     * A series Tabularr numbers by `$tabularr` and two Plex servers show in `$plex`, TMDB's DVD order at
+     * 0 and its Aired order at 1. A null order of Plex is one the series has no row for.
+     *
+     * @param list<int|null> $plex
+     */
+    private static function cardRow(int $tabularr, array $plex, bool $orderUnread = false): EpisodeOrderReviewRow
+    {
+        $users = [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by it.', $tabularr)];
+        foreach ($plex as $index => $line) {
+            $users[] = (new EpisodeOrderUser('plex', 'Plex ' . $index, 'It shows this series.', $line, orderUnread: $orderUnread))->asServer(EpisodeOrderUser::SHOW_ORDER, 2 + $index, 'Plex', [0, 1], true, connectionKey: 'plex_' . $index);
+        }
+
+        return new EpisodeOrderReviewRow(1, 'Some Show', 2017, '/tv/Some Show', 'ended', EpisodeOrderGroup::Needs, [1 => 30], [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 30], new EpisodeOrderScore(23, 7, 0, 0, null), false, best: true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 30], new EpisodeOrderScore(20, 10, 0, 0, null), false),
+        ], '', '', '', true, tmdbService: 'themoviedb', tmdbId: '1396', usedBy: $users);
     }
 
     /** The runs of a series over no database, whose live updates are kept in `$published`. */
@@ -362,9 +468,9 @@ final class PlexmatchControllerTest extends TestCase
         return new Request('GET', '/partials/title/1/plexmatch', [], [], [], ['id' => '1']);
     }
 
-    private function panelAction(string $action): Request
+    private function panelAction(string $action, string $cardOrder = 'themoviedb|dvd:5eb730'): Request
     {
-        return new Request('POST', '/ui/title/1/episode-panels/' . $action, [], [], [], ['id' => '1', 'action' => $action]);
+        return new Request('POST', '/ui/title/1/episode-panels/' . $action, [], [], ['card_order' => $cardOrder, 'view_group' => ''], ['id' => '1', 'action' => $action]);
     }
 
     private function post(): Request

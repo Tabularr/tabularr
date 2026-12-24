@@ -45,11 +45,12 @@ final class HeldRuntimeDatabaseTest extends TestCase
     private const array VIEWS = ['folder', 'flat', 'posters'];
 
     /**
-     * How much longer than with runtime.db free a view may take while it is held: a few writes
-     * left out after their short wait, and the load of the machine. A write that waits out the busy
-     * timeout takes 30 seconds, far past it.
+     * How much longer than with runtime.db free a view may take while it is held, which is less than
+     * one write that waits out the busy timeout takes by itself. The few writes that are left out
+     * after their short wait take about a second on a quiet computer and took seven on a busy one, so
+     * a limit near them measured the load of the computer.
      */
-    private const float ALLOWED_EXTRA_SECONDS = 8 * SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS / 1000 + 2.0;
+    private const float ALLOWED_EXTRA_SECONDS = 0.9 * SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS / 1000;
 
     private string $root;
 
@@ -231,7 +232,6 @@ final class HeldRuntimeDatabaseTest extends TestCase
             }
             $after = $this->serve($kernel, $view, $size);
             $fresh = $this->serve($kernel, $view, $size + 1000);
-            $fresh['body'] = str_replace((string) ($size + 1000), (string) $size, $fresh['body']);
             if ($view !== 'posters' && !str_contains($held['body'], basename($to))) {
                 $problems[] = sprintf('The %s view did not list the moved file while runtime.db was held.', $view);
             }

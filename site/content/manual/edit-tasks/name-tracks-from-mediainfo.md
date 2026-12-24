@@ -27,15 +27,17 @@ A player shows a track's title in its menus, and falls back to the language alon
 3. With *Tracks to Title* set to *Tracks with No Title*, a track that has a title keeps it.
 4. A video whose tracks already have the titles their templates give is left with "Every track already has its title".
 5. For an MKV, it writes the new titles into the file's header with mkvpropedit, where the file stands.
-6. For an MP4, an M4V, or a MOV, it writes a new file with FFmpeg that copies every track and carries the new titles, and installs it in the original's place.
+6. For an MP4, an M4V, or a MOV, it writes a new file with FFmpeg that copies every track and carries the new titles, and installs it in the original's place, unless *Finished Output* is *Always Wait*.
 
 The task monitor's line says "Titled 3 tracks", with a tag for each track that shows its title before and after, such as "Audio 1: no title → English 5.1 DTS-HD MA".
 
 ### Undo
 
-The task never holds its output in *Staged Files*, because every title follows from the template and MediaInfo, so there is nothing to look at before it applies. An MKV is edited where it stands, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the titles it changed, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes them back with mkvpropedit.
+An MKV is edited where it stands, right away and whatever *Finished Output* says, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the titles it changed, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes them back with mkvpropedit.
 
-For an MP4, an M4V, or a MOV, the original moves to the trash and the new file takes its path, and *Restore* in *File History* puts the original back while the trash keeps it.
+With *Finished Output* at *Always Wait*, a new MP4, M4V, or MOV waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use until you accept it. *Reject* moves the new file to the trash.
+
+Once the new file is installed, the original is in the trash and the new file has its path, and *Restore* in *File History* puts the original back while the trash keeps it.
 
 ## What it needs
 

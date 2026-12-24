@@ -6,6 +6,7 @@ namespace App\Tasks\Staging;
 
 use App\Core\Files\FileStamp;
 use App\Core\Utils\Cast;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
 use App\Tasks\Batch\Results\OutputKind;
 
 /**
@@ -27,11 +28,16 @@ use App\Tasks\Batch\Results\OutputKind;
  * was cut from, which the install names so the original subtitle's New Subtitles row reaches
  * each part's subtitle. `addedSubtitles` holds the places of the subtitle tracks the task added to a
  * replacement, as {@see \App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts::$added} counts
- * them, so Accept keeps them out of New Subtitles.
+ * them, so Accept keeps them out of New Subtitles. `embeddedFiles` holds the subtitle files the task
+ * embedded into a replacement, in the order of their tracks, so Accept moves the check a person gave
+ * each file into its track.
  */
 final readonly class StagedFile
 {
-    /** @param list<int> $addedSubtitles */
+    /**
+     * @param list<int> $addedSubtitles
+     * @param list<EmbeddedSidecar> $embeddedFiles
+     */
     public function __construct(
         public string         $tempPath,
         public string         $finalPath,
@@ -46,6 +52,7 @@ final readonly class StagedFile
         public ?string        $fromPath = null,
         public ?string        $sourceEdges = null,
         public array          $addedSubtitles = [],
+        public array          $embeddedFiles = [],
     ) {}
 
     /** The edge hash of `$stamp` as an entry keeps it, in hex, or null when the stamp has none. */
@@ -86,25 +93,25 @@ final readonly class StagedFile
             return $this;
         }
 
-        return new self($this->tempPath, $this->finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $this->probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $edgesHex, $this->addedSubtitles);
+        return clone($this, ['sourceEdges' => $edgesHex]);
     }
 
     public function withProbe(?StagedOutputProbe $probe): self
     {
-        return new self($this->tempPath, $this->finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $this->sourceEdges, $this->addedSubtitles);
+        return clone($this, ['probe' => $probe]);
     }
 
     public function withFinalPath(string $finalPath): self
     {
-        return new self($this->tempPath, $finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $this->probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $this->sourceEdges, $this->addedSubtitles);
+        return clone($this, ['finalPath' => $finalPath]);
     }
 
     public function withTempPath(string $tempPath): self
     {
-        return new self($tempPath, $this->finalPath, $this->role, $this->kind, $this->startSeconds, $this->lengthSeconds, $this->probe, $this->sourceSize, $this->sourceMtime, $this->sourceIdentity, $this->fromPath, $this->sourceEdges, $this->addedSubtitles);
+        return clone($this, ['tempPath' => $tempPath]);
     }
 
-    /** @return array{temp_path: string, final_path: string, role: string, kind: string|null, start_seconds: float|null, length_seconds: float|null, probe: array<string, mixed>|null, source_size: int|null, source_mtime: int|null, source_identity: int|null, from_path: string|null, source_edges: string|null, added_subtitles?: list<int>} */
+    /** @return array{temp_path: string, final_path: string, role: string, kind: string|null, start_seconds: float|null, length_seconds: float|null, probe: array<string, mixed>|null, source_size: int|null, source_mtime: int|null, source_identity: int|null, from_path: string|null, source_edges: string|null, added_subtitles?: list<int>, embedded_files?: list<array{path: string, language: string, cue_count: int|null, content_hash: string, of_several: bool}>} */
     public function toArray(): array
     {
         return [
@@ -120,7 +127,14 @@ final readonly class StagedFile
             'source_identity' => $this->sourceIdentity,
             'from_path'      => $this->fromPath,
             'source_edges'   => $this->sourceEdges,
-        ] + ($this->addedSubtitles === [] ? [] : ['added_subtitles' => $this->addedSubtitles]);
+        ] + ($this->addedSubtitles === [] ? [] : ['added_subtitles' => $this->addedSubtitles])
+            + ($this->embeddedFiles === [] ? [] : ['embedded_files' => array_map(static fn(EmbeddedSidecar $file): array => [
+                'path'         => $file->path,
+                'language'     => $file->language,
+                'cue_count'    => $file->cueCount,
+                'content_hash' => $file->contentHash,
+                'of_several'   => $file->ofSeveral,
+            ], $this->embeddedFiles)]);
     }
 
     /**
@@ -151,6 +165,27 @@ final readonly class StagedFile
             fromPath     : is_string($entry['from_path'] ?? null) && $entry['from_path'] !== '' ? $entry['from_path'] : null,
             sourceEdges  : is_string($entry['source_edges'] ?? null) && $entry['source_edges'] !== '' ? $entry['source_edges'] : null,
             addedSubtitles: array_values(array_filter(is_array($entry['added_subtitles'] ?? null) ? $entry['added_subtitles'] : [], is_int(...))),
+            embeddedFiles: self::embeddedFrom($entry['embedded_files'] ?? null),
         );
+    }
+
+    /** @return list<EmbeddedSidecar> */
+    private static function embeddedFrom(mixed $stored): array
+    {
+        $files = [];
+        foreach (is_array($stored) ? $stored : [] as $file) {
+            if (!is_array($file) || Cast::toString($file['path'] ?? '') === '') {
+                continue;
+            }
+            $files[] = new EmbeddedSidecar(
+                Cast::toString($file['path']),
+                Cast::toString($file['language'] ?? ''),
+                Cast::toIntOrNull($file['cue_count'] ?? null),
+                Cast::toString($file['content_hash'] ?? ''),
+                Cast::toBool($file['of_several'] ?? false),
+            );
+        }
+
+        return $files;
     }
 }

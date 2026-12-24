@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -132,6 +133,7 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
         'include_extensions' => [['version' => 3, 'value' => ['mkv', 'mp4', 'm4v'], 'saved' => TaskOptionHistory::FOLLOW]],
     ],
     mutatesFiles       : true,
+    sharedOptionDescriptions: [FinishedOutput::OPTION => FinishedOutput::DESCRIPTION_WITH_MKV_EDITS],
     leavesDiscTreesWhole: true,
     planClass          : TrackEditPlan::class,
     requiresPlan       : false,

@@ -24,6 +24,7 @@ use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -38,7 +39,7 @@ final class EndedOutputTempsTest extends TestCase
     use CreatesTemporaryDirectories;
 
     /** Above every Linux pid_max, so no process has it. */
-    private const int DEAD_PID = 4194304;
+    private const int DEAD_PID = NoSuchProcess::PID;
 
     private string $root;
     private SqliteConnection $db;

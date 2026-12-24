@@ -19,13 +19,15 @@ final class ParaTestWorkerStdinPatchTest extends TestCase
      * The parent never enters Symfony's pipe loop here, so only a direct write delivers the line.
      *
      * Unpatched, the line waits in the InputStream until the loop runs, and the child reports
-     * that it never arrived.
+     * that it never arrived. The wait for the line begins once the child runs, because a busy
+     * computer took longer than ten seconds to start it.
      */
     public function testATestLineReachesTheWorkerWithoutSymfonyWritingIt(): void
     {
         $tree = $this->createTemporaryDirectory('paratest-stdin');
         $received = $tree . '/received.txt';
         $worker = <<<'PHP'
+            touch($argv[1] . '.started');
             $line = fgets(STDIN);
             file_put_contents($argv[1], (string) $line);
             fgets(STDIN);
@@ -47,6 +49,10 @@ final class ParaTestWorkerStdinPatchTest extends TestCase
             );
             $worker->start();
             $worker->assign('first-test-line');
+            while (!is_file($argv[4] . '.started') && $worker->isRunning()) {
+                usleep(20_000);
+                clearstatcache();
+            }
             $deadline = microtime(true) + 10;
             while (!is_file($argv[4]) && microtime(true) < $deadline) {
                 usleep(20_000);
@@ -65,7 +71,7 @@ final class ParaTestWorkerStdinPatchTest extends TestCase
             self::repoPath('tests/Fixtures/SuiteWatchdog/phpunit.xml'),
             $tree, $received, $worker,
         ]);
-        $process->setTimeout(60);
+        $process->setTimeout(300);
         $process->run();
 
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());

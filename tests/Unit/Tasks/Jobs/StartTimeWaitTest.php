@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Jobs;
 
 use App\Config\SettingsRegistry;
+use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Tasks\Jobs\StartTimeWait;
 use App\Tasks\Jobs\TaskJob;
@@ -60,7 +61,12 @@ final class StartTimeWaitTest extends TestCase
      * agree to the second at each edge of a wait: the second before its start, the start itself,
      * the second after, and the same three seconds at the farthest start any launch waits for. The
      * stored start is naive UTC, so a time zone far from UTC, or one that changes for daylight
-     * saving, changes neither side. A read that a second's tick splits is read again.
+     * saving, changes neither side.
+     *
+     * The two clocks do not tick together. Windows gives SQLite a clock that it advances only every
+     * few milliseconds, and gives PHP a precise one, so SQLite still reads the second before for a
+     * moment after PHP's second has begun. The answers are therefore kept only when both clocks read
+     * the same second before and after them, and are read again otherwise.
      */
     public function testTheDatabaseAndThePagesAgreeToTheSecondInEveryTimeZone(): void
     {
@@ -72,12 +78,13 @@ final class StartTimeWaitTest extends TestCase
                 foreach ([-2, -1, 0, 1, 2, 600, SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS - 1, SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS, SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS + 1] as $offset) {
                     do {
                         $now = time();
+                        $began = self::secondOf($db);
                         $notBefore = DbClock::fromTimestamp($now + $offset);
                         $sql = "SELECT CASE WHEN " . str_replace('not_before', "'{$notBefore}'", str_replace('status', "'queued'", StartTimeWait::aheadSql())) . " THEN 1 ELSE 0 END";
                         $ahead = $db->querySingle($sql) === 1;
                         $over = $db->querySingle('SELECT CASE WHEN ' . str_replace('not_before', "'{$notBefore}'", StartTimeWait::overSql()) . ' THEN 1 ELSE 0 END') === 1;
                         $due = $db->querySingle('SELECT CASE WHEN ' . str_replace('not_before', "'{$notBefore}'", str_replace('status', "'queued'", StartTimeWait::dueSql())) . ' THEN 1 ELSE 0 END') === 1;
-                    } while (time() !== $now);
+                    } while ([$began, self::secondOf($db), time()] !== [$now, $now, $now]);
 
                     $holds = StartTimeWait::holds($this->job(1, 'queued', $now + $offset), $now);
                     self::assertSame($holds, $ahead, "{$timeZone}, {$offset} seconds ahead: the page and the database disagree.");
@@ -114,6 +121,12 @@ final class StartTimeWaitTest extends TestCase
         } finally {
             date_default_timezone_set($zone);
         }
+    }
+
+    /** The second that SQLite's CURRENT_TIMESTAMP reads now, as a Unix timestamp. */
+    private static function secondOf(\SQLite3 $db): int
+    {
+        return Cast::toInt($db->querySingle("SELECT CAST(strftime('%s', 'now') AS INTEGER)"));
     }
 
     private function job(int $id, string $status, ?int $notBefore = null): TaskJob

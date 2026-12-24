@@ -78,6 +78,15 @@ class ProcessState
      */
     private array $protectedBy = [];
 
+    /**
+     * How many files the run skipped because an output waits for them in Staged Files, by the name
+     * of the task that made the output, which is empty for this task's own. Every one is also
+     * counted in `totalSkipped`.
+     *
+     * @var array<string, int>
+     */
+    private array $waitingInStagedFiles = [];
+
     private int $totalSkippedRunTimeLimit = 0;
 
     /**
@@ -164,6 +173,7 @@ class ProcessState
         $this->readOnlyReasons = [];
         $this->totalSkippedOutsideLibrary = 0;
         $this->protectedBy = [];
+        $this->waitingInStagedFiles = [];
         $this->totalSkippedRunTimeLimit = 0;
         $this->totalBlockedSkipped = 0;
         $this->totalBlockedChecked = 0;
@@ -306,6 +316,12 @@ class ProcessState
     public function getTotalSkippedOutsideLibrary(): int
     {
         return $this->totalSkippedOutsideLibrary;
+    }
+
+    /** @return array<string, int> The subset of {@see getTotalSkipped()} whose output waits, by the task that made it. */
+    public function getWaitingInStagedFiles(): array
+    {
+        return $this->waitingInStagedFiles;
     }
 
     /** @return array<string, int> The subset of {@see getTotalSkipped()} each safety policy protects. */
@@ -451,6 +467,16 @@ class ProcessState
     public function recordProtected(string $policyName): void
     {
         $this->protectedBy[$policyName] = ($this->protectedBy[$policyName] ?? 0) + 1;
+    }
+
+    /**
+     * Record that a skip was a file whose output waits in Staged Files, with the name of the task
+     * that made the output, or '' for this task's own. Call it alongside
+     * {@see incrementTotalSkipped()}, never instead of it.
+     */
+    public function recordWaitingInStagedFiles(string $taskName): void
+    {
+        $this->waitingInStagedFiles[$taskName] = ($this->waitingInStagedFiles[$taskName] ?? 0) + 1;
     }
 
     public function recordBrokenHardLink(int $bytes): void

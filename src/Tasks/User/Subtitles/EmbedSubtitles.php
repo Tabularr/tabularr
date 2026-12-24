@@ -6,6 +6,7 @@ namespace App\Tasks\User\Subtitles;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\ProducedFile;
@@ -40,6 +41,7 @@ use App\MediaProcessing\Conversion\TracksLeftOut;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\FileReplacement;
+use App\MediaProcessing\Pipeline\Models\HeldOutput;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
@@ -72,6 +74,8 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\ScheduleOptionGuard;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskOptionValidator;
 use App\Tasks\Contracts\ToolFiles;
@@ -81,6 +85,8 @@ use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
 use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleEmbedPlan;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
 use App\Tasks\SubtitleApply\SubtitleEmbedPlanAdmission;
 use App\Tasks\TrackRemoval\TrackRemovalLanguages;
@@ -176,6 +182,10 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
     ],
     mutatesFiles       : true,
     leavesDiscTreesWhole: true,
+    stagesOutput       : true,
+    stagedAdjustment   : new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It adds the subtitle files beside the video as tracks, so the output holds no choice a person could correct, and other files or languages are chosen in ' . NameMark::OPEN . 'Run Again with Other Options' . NameMark::CLOSE . '.',
+    ]),
     resolvesSidecars   : false,
     planClass          : SubtitleEmbedPlan::class,
     // Required Extensions was MKV and MP4 before version 2, when Embed Subtitles took M4V. A preset
@@ -322,7 +332,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
      */
     public const array DEFAULT_SUBTITLE_EXTENSIONS = ['srt', 'ass', 'sup'];
 
-    /** What a person does with a video whose conversion loses a track, because this task holds no output for review. */
+    /** What a person does with a video whose conversion loses a track, which this task leaves as it is. */
     private const string CONVERT_FIRST = 'Run ' . NameMark::OPEN . 'Convert to MKV' . NameMark::CLOSE . ' on this video instead. Its MKV waits in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ' for you to check, '
         . 'and once you accept it, the subtitles can be embedded into it.';
 
@@ -575,6 +585,11 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         }
         $installedPath = $replacement->installedPath;
         $this->recordEmbeddedFiles($taskRunFile, $sidecars);
+        $consumed = $this->optionEnabled('keep_subtitle_files', self::DEFAULT_KEEP_SUBTITLE_FILES) ? [] : self::consumedFiles($sidecars, $leftOut);
+        $held = $taskRunFile->takeHeldOutput();
+        if ($held !== null) {
+            return $this->staged($taskRunFile, $held, $consumed, $this->embeddedReport($sidecars, $carried, $leftOut, $convertToMkv, false));
+        }
 
         // The consumed sidecars are now embedded, so they are trashed on disk and each is
         // declared TrashConsumed. The reconciler then soft-deletes its media_files row
@@ -582,18 +597,10 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         // video install's recorded FileReplacement, and the declared path is the sidecar's
         // original location, used only to find its database row.
         $outcomeBuilder = (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate();
-        if (!$this->optionEnabled('keep_subtitle_files', self::DEFAULT_KEEP_SUBTITLE_FILES)) {
-            foreach (array_column($sidecars, null, 'path') as $sidecar) {
-                if (isset($leftOut[$sidecar['path']])) {
-                    continue;
-                }
-                foreach (array_filter([$sidecar['path'], $sidecar['companion']]) as $consumed) {
-                    $path = $this->consumedPathAfterInstall($consumed, $realPath, $installedPath);
-                    $trashPath = $this->trashSidecar($path);
-                    if ($trashPath !== null) {
-                        $outcomeBuilder->withOutput(new OutputFile($consumed, OutputKind::TrashConsumed, trashPath: $trashPath));
-                    }
-                }
+        foreach ($consumed as $file) {
+            $trashPath = $this->trashSidecar($this->consumedPathAfterInstall($file, $realPath, $installedPath));
+            if ($trashPath !== null) {
+                $outcomeBuilder->withOutput(new OutputFile($file, OutputKind::TrashConsumed, trashPath: $trashPath));
             }
         }
         $outcomeBuilder->report($this->embeddedReport($sidecars, $carried, $leftOut, $convertToMkv, false));
@@ -601,6 +608,66 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $this->logger->info('Embedded ' . CountFormatter::withNoun(count($sidecars), 'subtitle', 'subtitles') . ' into ' . LogText::name(basename($installedPath)), LogCategory::forClass(self::class));
 
         return Result::successWithObject($outcomeBuilder->build());
+    }
+
+    /**
+     * The files that go to the trash once the video holds them: each embedded file with its `.sub`,
+     * without one that still holds a language the run left out.
+     *
+     * @param list<Sidecar> $sidecars
+     * @param array<string, non-empty-list<Sidecar>> $leftOut
+     * @return list<string>
+     */
+    private static function consumedFiles(array $sidecars, array $leftOut): array
+    {
+        $files = [];
+        foreach (array_diff_key(array_column($sidecars, null, 'path'), $leftOut) as $sidecar) {
+            array_push($files, ...array_values(array_filter([$sidecar['path'], $sidecar['companion']])));
+        }
+
+        return $files;
+    }
+
+    /**
+     * The new video held for Staged Files, with each embedded file and the trash path Accept sends it
+     * to. The files stay in the folder until then, and a file whose trash cannot be used stays for
+     * good, as it does when the video is installed at once.
+     *
+     * @param list<string> $consumed
+     * @return Result<ProcessOutcome>
+     */
+    private function staged(TaskRunFile $taskRunFile, HeldOutput $held, array $consumed, FileReport $report): Result
+    {
+        $files = [];
+        foreach ($consumed as $path) {
+            $trashFile = $this->trashPathProvider->getTrashFile($path, TrashFolder::of(self::class))->log($this->resultHandler, __METHOD__);
+            if ($trashFile->isFailure()) {
+                $this->logger->warning('The trash is unavailable, so the embedded subtitle file stays in place: ' . LogText::path($path)
+                    . '. ' . $trashFile->getMessage(), LogCategory::forClass(self::class));
+                continue;
+            }
+            $stamp = FileStamp::of($path);
+            $files[] = new StagedFile(
+                $path,
+                $trashFile->getValue(),
+                StagedFileRole::Archive,
+                OutputKind::TrashConsumed,
+                sourceSize: $stamp?->size,
+                sourceMtime: $stamp?->mtime,
+                sourceIdentity: $stamp?->identity,
+                sourceEdges: StagedFile::edgesOf($stamp),
+            );
+        }
+        $facts = EmbeddedTrackFacts::of($taskRunFile);
+        $video = new StagedFile(
+            $held->tempPath,
+            $held->finalPath,
+            StagedFileRole::Replacement,
+            addedSubtitles: $facts->added,
+            embeddedFiles: $facts->sidecars,
+        );
+
+        return Result::successWithObject(ProcessOutcome::staged($video, ...$files)->withReport($report));
     }
 
     /**
@@ -618,8 +685,8 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
 
     /**
      * Refuses an MKV that holds fewer tracks than the video had, such as one made from a MOV whose
-     * QuickTime subtitles mkvmerge cannot read. This task holds no output for a person to review,
-     * so a conversion that would lose a track changes nothing, where Convert to MKV stages it.
+     * QuickTime subtitles mkvmerge cannot read. A conversion that would lose a track changes
+     * nothing whatever Finished Output says, where Convert to MKV stages it for a person to review.
      *
      * @param Result<int> $added how many tracks the subtitle files add, without which nothing says that the MKV is complete
      * @return Result<mixed>

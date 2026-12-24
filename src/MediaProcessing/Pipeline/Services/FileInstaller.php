@@ -171,11 +171,14 @@ class FileInstaller
      * Install an output that waited in Staged Files, as {@see installNewVersion()} does. A
      * failed install leaves the output where it waits, so it can be accepted again.
      *
+     * @param list<string> $consumedSidecars The files beside the original that go to the trash after
+     *                                       the install, which keep their names when the new version
+     *                                       takes another one.
      * @return Result<FileReplacement>
      */
-    public function installHeldVersion(TaskRunFile $taskRunFile, string $tempFile, ?string $forcedExtension = null): Result
+    public function installHeldVersion(TaskRunFile $taskRunFile, string $tempFile, ?string $forcedExtension = null, array $consumedSidecars = []): Result
     {
-        return $this->install($taskRunFile, $tempFile, $this->planNewVersionPath($taskRunFile, $forcedExtension), [], true);
+        return $this->install($taskRunFile, $tempFile, $this->planNewVersionPath($taskRunFile, $forcedExtension), $consumedSidecars, true);
     }
 
     /**

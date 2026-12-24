@@ -64,6 +64,7 @@ final class FileTransferNamePolicyTest extends TestCase
     private const array EXEMPT_RESTORE = [
         'App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper::putBack' => 'Gives a file that an edit failed on the bytes it held before, at its own path, and names nothing.',
         'App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper::settle' => 'Gives a file whose edit was stopped the bytes it held before, at its own path, and names nothing.',
+        'App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper::cutOff' => 'Cuts the bytes a failed edit left off the end of a file, at its own path, and names nothing.',
         'App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper::edit' => 'Waits until the edited file is on its disk, at its own path, and names nothing.',
         'App\Library\Artwork\ArtworkExporter::putBack' => 'Returns trashed images to their exact original paths after a failed install.',
         'App\Library\Cleanup\TrashFileMover::putBack' => 'Restores the exact original name after exactNameRefusal checks 255 bytes.',
@@ -144,6 +145,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\MediaProcessing\Joining\PartJoiner::writeChapters' => 'Writes the chapter file beside the internal output temp.',
         'App\MediaProcessing\Joining\PartJoiner::withChapters' => 'Writes the chapter file beside the internal output temp of the trimmed join.',
         'App\MediaProcessing\Splitting\ExactCutter::writeVideo' => 'Writes the list of the video pieces of an exact cut beside the internal output temp of the part.',
+        'App\MediaProcessing\Splitting\Hdr10PlusFrames::write' => 'Writes the HDR10+ metadata of re-encoded frames under a random name in the temp folder of the process.',
         'App\MediaProcessing\Subtitles\SubtitlesWorkflow::cleanSubtitleCopy' => 'Copies the subtitle to the internal output temp the task names.',
         'App\MediaProcessing\Pipeline\Services\FileInstaller::trashOriginal' => 'Moves the original to the internal trash name a staged output chose from TrashPathProvider.',
         'App\Tasks\User\Subtitles\CoverBurnedInSubtitles::stage' => 'OutputTempPathProvider supplies the internal output temp name of the staged cover.',

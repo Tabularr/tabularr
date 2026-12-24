@@ -20,6 +20,7 @@ const answer = vi.hoisted(() => ({
     refusal: /** @type {string|null} */ (null), fails: false, /** @type {*} */ posted: null, /** @type {number[]} */ times: [290.5, 294, 296, 298, 300.5, 302, 304],
     /** @type {number[][]} */ from: [], /** @type {(query: URLSearchParams) => *[]} */ places: () => [[-0.001, 600, null, null]], /** @type {boolean|null} */ indexed: null, /** @type {string[]} */ questions: [],
     /** @type {number[]} */ asked: [], /** @type {(() => void)|null} */ hold: null, held: false,
+    /** @type {string|null} */ opening: null, /** @type {(string|null)[]} */ opened: [], /** @type {number[][]} */ lost: [],
 }));
 
 const player = vi.hoisted(() => ({/** @type {number[]} */ seeks: [], /** @type {*} */ options: null}));
@@ -43,13 +44,14 @@ vi.mock('app/json-request', () => ({
             }
             const query = new URL(String(url), 'http://localhost').searchParams;
             answer.asked.push(Number(query.get('at')));
+            answer.opened.push(query.get('opens'));
             answer.questions.push(['at', 'wide', 'indexed'].map((name) => query.get(name) ?? '').join(' ').trim());
             if (answer.held) {
                 await new Promise((resolve) => {
                     answer.hold = () => resolve(null);
                 });
             }
-            return {ok: true, data: {ok: true, data: {times: answer.times, frame: 0.04, exact_refusal: answer.refusal, reencoded_from: answer.from, exact_places: answer.places(query), indexed: answer.indexed}}};
+            return {ok: true, data: {ok: true, data: {times: answer.times, frame: 0.04, exact_refusal: answer.refusal ?? (query.get('opens') === '1' ? answer.opening : null), lost_before: answer.lost, reencoded_from: answer.from, exact_places: answer.places(query), indexed: answer.indexed}}};
         }
         if (String(url).endsWith('/mediainfo')) {
             return {ok: true, data: {ok: true, data: {media_file_id: 28}}};
@@ -73,6 +75,9 @@ beforeAll(() => installActionDelegation());
 afterEach(() => {
     document.querySelector('#timeline-adjust-modal [data-action="timeline.close"]')?.dispatchEvent(new MouseEvent('click', {bubbles: true}));
     answer.refusal = null;
+    answer.opening = null;
+    answer.opened = [];
+    answer.lost = [];
     answer.fails = false;
     answer.posted = null;
     answer.places = () => [[-0.001, 600, null, null]];
@@ -175,6 +180,33 @@ describe('The Exact Cuts switch and its callout', () => {
         click('[data-action="timeline.apply"]');
         await vi.waitFor(() => expect(answer.posted).not.toBeNull());
         expect(answer.posted.exact_cuts).toBe(true);
+    });
+
+    it('says beforehand that a file is cut on keyframes for the start of the file, which it asks about once as it opens', async () => {
+        answer.opening = 'because no keyframe lies within the first 15 seconds of the file';
+        TIMELINE.cuts = [300, 330];
+        TIMELINE.parts = [27, 28, 29];
+        await opened(true);
+
+        await vi.waitFor(() => expect(answer.asked).toHaveLength(2));
+        await vi.waitFor(() => expect(exactSwitch().disabled).toBe(true));
+        expect(answer.opened).toEqual(['1', null]);
+        expect(callout()).toBe('Part 2 starts on the keyframe at 5:00.50, because no keyframe lies within the first 15 seconds of the file.');
+    });
+
+    it('says how many frames a cut on a keyframe leaves out, and names Exact Cuts where it keeps them', async () => {
+        answer.lost = [[300.5, 4], [302, 1]];
+        await opened(false);
+
+        const lost = 'The parts leave out about 4 frames before that keyframe, because such a frame cannot be shown without it.';
+        expect(callout()).toContain(`${lost} Exact Cuts keeps such frames.`);
+        expect(document.querySelector('#timeline-adjust-modal .tla-says .option-name')?.textContent?.replace(/\u00a0/g, ' ')).toBe('Exact Cuts');
+        exactSwitch().click();
+        expect(callout()).not.toContain('leave out');
+
+        answer.refusal = 'because the video of this file is interlaced, which Exact Cuts does not re-encode';
+        await opened(true);
+        expect(callout()).toMatch(new RegExp(`${lost}$`));
     });
 
     it('says the keyframes could not be read when they cannot', async () => {

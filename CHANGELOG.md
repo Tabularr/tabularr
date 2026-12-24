@@ -15,6 +15,17 @@ All notable changes to this project are documented here. The format follows
   changes a profile you made. Each Sonarr and Radarr connection has a permission for it, *Allow Adding
   Release Profiles*, which is off until you turn it on. Add Release Group Tags and Add Streaming Service
   Tags still only tag.
+- **Tasks — Eight more tasks can wait for your approval.** Embed Subtitles, Add Blank Forced Subtitle
+  Tracks, Mark Commentary Tracks, Set Languages of Undetermined Audio Tracks, Set Languages of
+  Undetermined Subtitle Tracks, Remove Words from Track Titles, Name Tracks from MediaInfo, and Set
+  File Titles from Media Titles wrote a new video in the place of the old one at once, whatever you
+  had chosen. They have Finished Output in their Run Options now, so the new video can wait in Staged
+  Files. Embed Subtitles leaves the subtitle files beside the video until you accept.
+- **Settings — The Safety step of Setup asks whether new versions wait for you.** It shows Finished
+  Output with its three choices, so you know from the start whether a task puts its new file in place
+  at once.
+- **Tasks — A script task can stage its output.** A script that declares `stagesOutput` has Finished
+  Output in its Run Options.
 - **Processing — The subtitles of a DVD folder are read.** A DVD keeps the language and the colors of
   its subtitles in its IFO files, such as `VTS_01_0.IFO`, and not in the VOB files that hold the
   video. When the IFO file is beside the VOB file, as in a DVD folder copied whole, Add SRT Files from
@@ -42,6 +53,27 @@ All notable changes to this project are documented here. The format follows
   library.** On a library of more than 500,000 files, Update Library Statistics held 17 MB rather
   than 61 MB for its counting, and Rebuild Music Credits 3 MB rather than 27 MB, in the same time as
   before.
+- **Settings — Finished Output is in Safety, on Settings → General.** It was on Settings → Tasks. Its
+  three choices are Automatic, which was named Install, Wait When Unsure, and Always Wait, and your
+  choice is kept.
+- **Tasks — Always Wait means always.** Fix Audio Sync Delay, Convert Dolby Vision Profile 7 to 8.1,
+  and Remove Dolby Vision Layer still put files in place while the setting was at Always Wait. The
+  stricter of the setting and a task's own value holds now, and a value you choose for one run or in a
+  preset still wins. A preset that only holds the value its task had anyway follows the setting.
+- **Tasks — A skipped file says whose new version it waits for.** The task's result and its row on the
+  Task Dashboard say how many files a run skipped because an output of another task was waiting in
+  Staged Files.
+- **UI — Edit Tracks and Edit Subtitles say which edits do not wait.** With Finished Output at Always
+  Wait, the note beside Apply says that new titles, languages, and flags of an MKV are written into
+  the file right away, and that File History can restore the old ones.
+- **Tasks — An HDR10+ video is cut exactly where FFmpeg can keep its metadata.** Split Multi-Episode
+  Files and Trim at the Joins cut every HDR10+ file on keyframes. With the FFmpeg that Media Tools
+  installs on Windows, and any other whose x265 encoder has HDR10+, Exact Cuts now cuts such a file at
+  its cuts, and each frame it re-encodes keeps the HDR10+ metadata it had. With another FFmpeg the file
+  is cut on keyframes as before, and the row says why.
+- **Tasks — A split or a trim with Exact Cuts off says which frames it leaves out.** Many videos store
+  the few frames before a keyframe so that they cannot be shown without it, so a cut there loses them.
+  The row, Adjust Cuts, and Trim at the Joins now say about how many, and that Exact Cuts keeps them.
 - **Tasks — Removes Files says what goes and what takes its place.** The tooltip of the red label in
   Run Task said the same for every task, that nothing takes the place of a file. Each task now has a
   sentence of its own, such as "Puts a new file for each episode in place of the original video,
@@ -65,10 +97,36 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Add Release Group Tags knows its own tag of a group with a dot in its name.** Sonarr and
   Radarr hold the group `E.N.D` as the tag `-e-n-d`, which the task did not recognize, so it tried to add
   the tag again on every run and could give the title a second group's tag.
+- **Docs — An old link into the manual still finds its heading.** When a heading of the manual or the
+  guides got another name, a bookmark of its address opened the page at its top. An address with an
+  earlier name now goes to the heading, on the website and in the app's help panel.
 - **Tasks — A background job that cannot start no longer stops the others.** When a part of the
   background service could not start, the whole service did not start, and no schedule or folder
   watcher ran. Now the other parts go on, the Events page says which one failed and why, and
   Tabularr tries it again every minute.
+- **Tasks — Exact Cuts no longer breaks the later parts of an H.265 MP4 on Windows.** With FFmpeg 9.1, which
+  Media Tools installs on Windows, each part after the first of an H.265 MP4, M4V, or MOV showed a
+  broken picture after its first seconds. A part that was split before this version is not mended: reject it
+  in Staged Files, or restore the original from the trash, and split the file again. Parts of an MKV, a
+  TS, and an M2TS, and H.264 parts, were right.
+- **Tasks — A part or a stretch cut on a keyframe no longer starts with a broken picture.** With Exact
+  Cuts off, a later part of many H.265, H.264, and MPEG-2 videos, and a stretch kept by Trim at the
+  Joins, started with a few frames that need pictures from before the cut, which a player could show
+  broken for about 0.16 seconds. Those frames are left out now.
+- **Tasks — The subtitle file beside an exact part of an MP4 stands on its picture.** Its lines came
+  0.08 seconds before the same lines inside the part. They now come at the same time.
+- **Tasks — Adjust Cuts says beforehand that an MP4 is cut on keyframes for its start.** An MP4 that hides
+  its first frames and has no keyframe in the next 15 seconds is cut on keyframes with Exact Cuts on, but
+  the dialog said that it is cut exactly.
+- **Processing — An MP4 with a timecode can be split, remuxed, and edited.** Every task that writes an
+  MP4 or an M4V again failed on one with a timecode, which many cameras write, with "Could not find tag for
+  codec none", or skipped it. The new file now has the timecode, and each part of a split has its own.
+- **Processing — A copy of a MOV keeps how its timecode counts.** At 29.97 and 59.94 frames a second a
+  timecode can leave numbers out to keep up with the clock. A copy lost that mark, so 01:09:40;10 read
+  as 01:09:36:04, and an editing program placed the picture up to 3.6 seconds an hour off.
+- **Processing — The bytes a failed edit leaves on a full btrfs disk are removed later.** btrfs refuses to
+  cut off the last few hundred bytes an edit had added to an MKV while the disk is full. They did no harm
+  and stayed for good. Tabularr now removes them once the disk has room.
 - **Processing — A capital I that OCR read as a small L is repaired at the start of any common English
   word.** OCR reads "I want" as `lwant`, "It's" as `lt's`, and "Inspector" as `lnspector`. Repair Text
   Errors of the Fix tasks and the tasks that read image-based subtitles now write such words right, by
@@ -184,6 +242,36 @@ All notable changes to this project are documented here. The format follows
   of a series were renamed, a server that did not answer said "1 missing" on the series' *Episode
   Matching* card, though Tabularr had not read it since. Its cell now says *Not read yet*, and its
   tooltip says why and when Tabularr tries again. The count is back once the server answers.
+- **Connections — A media server that stays off keeps saying Not read yet after a rename.** After 14
+  days, the *Episode Matching* card showed the count from before the rename again, such as "1 missing".
+  It now says *Not read yet* until the server answers. *Media Server Matching* and the notifications
+  no longer name the series meanwhile for files Tabularr could not ask the server about.
+- **Connections — Tabularr knows when Jellyfin reads its episodes from TMDB.** Jellyfin gives such
+  episodes only a TVDB ID, so Tabularr took it for a server that reads TVDB. *Episode Matching* put
+  Jellyfin on TVDB's orders and asked you to put TMDB first, where it already was. The next sync of
+  Jellyfin corrects it.
+- **Connections — A server that lists no episode of a series no longer says All correct.** An *Episode
+  Matching* card said *All correct*, and its dialog said that the server shows every file right, when
+  Jellyfin had not listed a new series' episodes yet. Both now count the files as missing.
+- **Connections — The dialog of wrong files reads the server each time you open it.** It could list
+  files as wrong that the server already showed right, because it drew an earlier read.
+- **Connections — The dialog of wrong files names steps that work.** It suggested *Rename Files to
+  Episode Order* where the media server numbers the episodes in another way, and a metadata refresh in
+  Emby, which reads the wrong episodes again. For Emby it now names *Identify*.
+- **Connections — Setting an order in a Jellyfin that reads TMDB no longer warns about right files.**
+  The run said that Jellyfin still showed files elsewhere when it showed them right, and the dialog
+  said that Jellyfin does not offer an order it does. *Closest Order of Each Series* now finds that
+  order there too.
+- **Connections — An Episode Matching card counts what the server shows after you set an order.** An
+  order that leaves files wrong kept the old count until the next sync, such as "1 not known" in place
+  of "11 wrong".
+- **Connections — A rename no longer changes which files are marked wrong before a server is read.**
+  The marks under *Media Server Matching* were judged again at once, by what the server showed before
+  the rename.
+- **Library — A card left open in an old tab no longer acts for another order.** On an *Episode
+  Matching* card, *Rename Files to Episode Order* and *Write .plexmatch Files* started for the order in
+  use at that moment, even if the card showed another one, and *Undo* took back an order you had chosen
+  since in another tab. The card now starts nothing, shows the order as it is, and says so.
 - **Processing — A subtitle file beside a restored video waits for a check like the others.** A
   subtitle file you had checked with the video a task made stayed checked when you restored the
   earlier video. It now waits in *New Subtitles* unless you checked it with the restored video.
