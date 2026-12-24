@@ -2386,6 +2386,12 @@ final class SettingsRegistry
      */
     public const int EMBEDDED_TEXT_EXTRACTION_MAX_BYTES = 4294967296;
 
+    /**
+     * The largest image-based track a page copies out of an MKV and maps while the person waits. The worker
+     * takes a larger one, because it may use more memory than a request.
+     */
+    public const int CUE_IMAGES_PAGE_TRACK_MAX_BYTES = 67108864;
+
     /** The most of one embedded track a page is sent. */
     public const int EMBEDDED_SUBTITLE_STREAM_MAX_BYTES = 268435456;
 
@@ -2400,6 +2406,14 @@ final class SettingsRegistry
 
     /** Maximum simultaneous embedded subtitle demux workers across requests. */
     public const int EMBEDDED_TEXT_MAX_WORKERS = 2;
+
+    // What Tesseract read ({@see \App\MediaProcessing\Subtitles\Ocr\OcrReadingStore}).
+
+    /** How many days after a reading was last opened it is deleted. */
+    public const int OCR_READING_KEEP_DAYS = 180;
+
+    /** The most space all readings may take, about 91 KB for the 1,500 cues of a long film, before the ones opened longest ago are deleted. */
+    public const int OCR_READING_MAX_BYTES = 209715200;
 
     /** Initial advisory track diagnosis heuristics. */
     public const int TRACK_ISSUE_MIN_REFERENCE_CUES = 100;

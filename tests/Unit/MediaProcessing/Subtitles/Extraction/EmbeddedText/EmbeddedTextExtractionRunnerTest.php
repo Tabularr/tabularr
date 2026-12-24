@@ -19,7 +19,9 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextManifest;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrack;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\ImageTrackCopier;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
+use App\MediaProcessing\Subtitles\Ocr\CueImageMap;
 use App\Realtime\Mercure\Events\EmbeddedTextExtractedEvent;
 use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
@@ -80,6 +82,24 @@ final class EmbeddedTextExtractionRunnerTest extends TestCase
         self::assertSame('/subtitles/embedded/8', $this->published[0]['topic']);
         self::assertEquals(EmbeddedTextExtractedEvent::ready(8, $this->key->directoryName())->toArray(), $this->published[0]['payload']);
         self::assertFalse($this->store->isExtractionRunning($this->key), 'The lock is released.');
+    }
+
+    /** An entry of an image-based track gets that track's copy and map, and the text of no track is read for it. */
+    public function testAnEntryOfAnImageTrackGetsTheMapOfItsImages(): void
+    {
+        $key = new EmbeddedTextKey($this->key->mediaFileId, $this->key->size, $this->key->mtime, 3);
+        $request = $this->store->readRequest($this->key, $jsonProblem);
+        self::assertNotNull($request);
+        self::assertSucceeded($this->store->writeRequest($key, $request['video_path']));
+        $map = new CueImageMap('images.sup', 40, 0, [['start' => 1000, 'end' => 2000, 'width' => 30, 'height' => 20, 'from' => 0, 'to' => 90, 'own' => true, 'lines' => []]]);
+        $copier = $this->createMock(ImageTrackCopier::class);
+        $copier->expects(self::once())->method('copy')->with($request['video_path'], 3, $this->store->entryDirectory($key))->willReturn(Result::successWithObject($map));
+
+        self::assertSame(EmbeddedTextExtractionRunner::EXIT_OK, $this->runner($copier)->run($key->directoryName()));
+
+        self::assertEquals($map, $this->store->readImages($key));
+        self::assertSame(0, $this->extractions);
+        self::assertSame(EmbeddedTextExtractedEvent::ready(8, $key->directoryName())->toArray(), $this->published[0]['payload']);
     }
 
     public function testANameThatIsNotAnEntryIsAUsageError(): void
@@ -284,7 +304,7 @@ final class EmbeddedTextExtractionRunnerTest extends TestCase
         };
     }
 
-    private function runner(): EmbeddedTextExtractionRunner
+    private function runner(?ImageTrackCopier $imageTracks = null): EmbeddedTextExtractionRunner
     {
         $logger = self::createStub(LoggerInterface::class);
 
@@ -319,6 +339,7 @@ final class EmbeddedTextExtractionRunnerTest extends TestCase
             $logger,
             self::createStub(\App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService::class),
             $comparisons,
+            $imageTracks ?? self::createStub(ImageTrackCopier::class),
         );
     }
 }

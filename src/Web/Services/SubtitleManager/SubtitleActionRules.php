@@ -10,6 +10,7 @@ use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
 use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFile;
 use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\Tasks\SubtitleApply\SubtitleApplyGates;
@@ -75,6 +76,10 @@ final class SubtitleActionRules
 
     public const string EMBED_FORMAT = 'Embed reads SRT, ASS, SSA, WebVTT, PGS, and VobSub subtitles only.';
 
+    public const string SPELLING_FORMAT = NameMark::OPEN . 'Spelling' . NameMark::CLOSE . ' reads SRT files and tracks only.';
+
+    public const string SPELLING_NO_IMAGES = NameMark::OPEN . 'Spelling' . NameMark::CLOSE . ' shows the image of each cue over its text, and the video has no image-based subtitle track in the language of this subtitle.';
+
     public const string EMBED_CONTAINER = 'Its video is not MKV, MP4, or M4V, so nothing can be embedded into it.';
 
 
@@ -82,14 +87,15 @@ final class SubtitleActionRules
     /**
      * Why `$action` cannot process `$source`, or an empty string when it can. A refused
      * write on the video's library outranks every other reason. `$videoPath` is the path of
-     * the source's video, which an external source does not carry.
+     * the source's video, which an external source does not carry, and `$video` the video with its
+     * subtitles, which Spelling looks for the images in.
      */
-    public function refusal(SubtitleAction $action, SubtitleSource $source, string $writeRefusal, string $videoPath = ''): string
+    public function refusal(SubtitleAction $action, SubtitleSource $source, string $writeRefusal, string $videoPath = '', ?VideoSubtitles $video = null): string
     {
         if ($writeRefusal !== '') {
             return $writeRefusal;
         }
-        if ($source->isWaiting() && $action !== SubtitleAction::Edit) {
+        if ($source->isWaiting() && !in_array($action, [SubtitleAction::Edit, SubtitleAction::Spelling], true)) {
             return $source->isWaitingTrack() ? NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT) : WaitingSubtitleFile::ONLY_EDIT;
         }
 
@@ -97,7 +103,8 @@ final class SubtitleActionRules
             SubtitleAction::Label, SubtitleAction::Trash => $this->nameAndLanguage($source),
             SubtitleAction::Clean => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canClean()), self::CLEAN_EMBEDDED_FORMATS, self::CLEAN_FORMAT),
             SubtitleAction::Fix => $this->textAction($source, self::FIX_FILE_FORMATS, self::FIX_FORMATS, self::FIX_FORMAT),
-            SubtitleAction::Edit => $this->edit($source),
+            SubtitleAction::Edit => self::edit($source),
+            SubtitleAction::Spelling => self::spelling($source, $video),
             SubtitleAction::Sync => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canRetime()), self::FIX_FORMATS, self::SYNC_FORMAT),
             SubtitleAction::SpeechSync => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canRetime()), self::FIX_FORMATS, self::SPEECH_SYNC_FORMAT),
             SubtitleAction::Convert => $this->convert($source),
@@ -112,11 +119,11 @@ final class SubtitleActionRules
      *
      * @return array<string, string>
      */
-    public function refusals(SubtitleSource $source, string $writeRefusal, string $videoPath = ''): array
+    public function refusals(SubtitleSource $source, string $writeRefusal, string $videoPath = '', ?VideoSubtitles $video = null): array
     {
         $refusals = [];
         foreach (SubtitleAction::cases() as $action) {
-            $refusals[$action->value] = $this->refusal($action, $source, $writeRefusal, $videoPath);
+            $refusals[$action->value] = $this->refusal($action, $source, $writeRefusal, $videoPath, $video);
         }
 
         return $refusals;
@@ -169,7 +176,7 @@ final class SubtitleActionRules
      * Edit writes a text subtitle in its own format, beside a video or inside one whose container the
      * rewrite service supports. The refusal of another container says how to edit the track after all.
      */
-    private function edit(SubtitleSource $source): string
+    private static function edit(SubtitleSource $source): string
     {
         return match (true) {
             $source->isImageBased() => self::IMAGE_BASED,
@@ -177,6 +184,20 @@ final class SubtitleActionRules
             !$source->isExternal() && ContainerFormat::fromExtension(self::videoExtension($source)) === null => TrackEditConversion::isConvertible($source->path)
                 ? self::EDIT_CONTAINER
                 : self::EDIT_CONTAINER_NOT_CONVERTIBLE,
+            default => '',
+        };
+    }
+
+    /**
+     * Spelling saves as Edit does, so what Edit cannot write it cannot either, and it opens for a subtitle
+     * whose video has an image-based track it can have been made from. Tesseract gives SRT alone.
+     */
+    public static function spelling(SubtitleSource $source, ?VideoSubtitles $video): string
+    {
+        return match (true) {
+            self::edit($source) !== '' => self::edit($source),
+            !in_array($source->format, [SubtitleFormat::Srt, SubtitleFormat::TimedText], true) => self::SPELLING_FORMAT,
+            $video !== null && SubtitleCueImageFinder::candidates($video, $source) === [] => self::SPELLING_NO_IMAGES,
             default => '',
         };
     }

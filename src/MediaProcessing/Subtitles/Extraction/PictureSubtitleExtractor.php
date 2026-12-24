@@ -127,24 +127,62 @@ class PictureSubtitleExtractor
             }
         }
         foreach ($dvb as $track) {
-            $result = $this->failedWith('FFmpeg could not copy the DVB subtitle track', $this->reader->extractWithFfmpeg(
-                $taskRunFile->getRealPath(),
-                ['-y'],
-                [[
-                    'map' => '0:' . ($matroska ? '' : 's:') . $track->getId(),
-                    'codec' => 'copy',
-                    'options' => ['-mpegts_copyts', '1', '-f', 'mpegts'],
-                    'file' => $track->getSubtitleFile()->getRealPath(),
-                ]],
-                'mkvextract writes no DVB track',
-                $this->run(...),
-            ));
+            $result = $this->copyDvb($taskRunFile->getRealPath(), $track, $matroska, $track->getSubtitleFile()->getRealPath(), $this->run(...));
             if ($result->isFailure()) {
                 return $this->failed($taskRunFile, $tracks, $result);
             }
         }
 
         return Result::success();
+    }
+
+    /**
+     * Writes one image-based track into `$base` with the ending of its kind, by the same choices
+     * {@see extract()} makes for a task, so its cues are those the task read, and answers the file. The
+     * tools run as `$run` runs them.
+     *
+     * @param \Closure(CommandLine): Result<mixed> $run
+     * @return Result<string>
+     */
+    public function copyTrack(string $videoPath, SubtitleTrack $track, string $base, \Closure $run): Result
+    {
+        $matroska = strtolower(FileExtension::of($videoPath)) === 'mkv';
+        $isVobSub = SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub;
+        $file = $base . (self::isDvb($track) ? '.ts' : ($isVobSub ? '.idx' : '.sup'));
+        $stream = $track->getDvdStream();
+        $room = $this->room->check(dirname($file), max(0, (int) $track->getNumberOfBytes()), OutputRoom::pictureSubtitlesOf($videoPath));
+        if ($room->isFailure()) {
+            return $room;
+        }
+        $copied = match (true) {
+            self::isDvb($track) => $this->copyDvb($videoPath, $track, $matroska, $file, $run),
+            $matroska => $this->reader->extractMatroskaTracks($videoPath, [$track->getId() => $file], $run),
+            $stream !== null => $this->reader->extractDvdTracks($videoPath, [['stream' => $stream, 'file' => $file]]),
+            $isVobSub => $this->copyVobSubThroughMatroska($videoPath, $track, $file, $run),
+            default => $this->reader->extractWithFfmpeg($videoPath, ['-y'], [['map' => '0:s:' . $track->getId(), 'codec' => 'copy', 'file' => $file]], 'it is not a Matroska file', $run),
+        };
+
+        return $copied->isFailure() ? $copied : Result::successWithString($file, '', LogLevel::Debug);
+    }
+
+    /**
+     * @param \Closure(CommandLine): Result<mixed> $run
+     * @return Result<null>
+     */
+    private function copyDvb(string $videoPath, SubtitleTrack $track, bool $matroska, string $file, \Closure $run): Result
+    {
+        return $this->failedWith('FFmpeg could not copy the DVB subtitle track', $this->reader->extractWithFfmpeg(
+            $videoPath,
+            ['-y'],
+            [[
+                'map' => '0:' . ($matroska ? '' : 's:') . $track->getId(),
+                'codec' => 'copy',
+                'options' => ['-mpegts_copyts', '1', '-f', 'mpegts'],
+                'file' => $file,
+            ]],
+            'mkvextract writes no DVB track',
+            $run,
+        ));
     }
 
     /**
@@ -156,23 +194,31 @@ class PictureSubtitleExtractor
      */
     private function vobSubThroughMatroska(TaskRunFile $taskRunFile, SubtitleTrack $track): Result
     {
-        $idx = $track->getSubtitleFile()->getRealPath();
+        return $this->copyVobSubThroughMatroska($taskRunFile->getRealPath(), $track, $track->getSubtitleFile()->getRealPath(), $this->run(...));
+    }
+
+    /**
+     * @param \Closure(CommandLine): Result<mixed> $run
+     * @return Result<null>
+     */
+    private function copyVobSubThroughMatroska(string $videoPath, SubtitleTrack $track, string $idx, \Closure $run): Result
+    {
         // The track's own name is fitted to the longest file name, so the MKV's is fitted too.
         $mkv = dirname($idx) . '/' . FittedFileName::fit('', pathinfo($idx, PATHINFO_FILENAME), '.remux.mkv');
-        $this->temps->recordWritten($mkv, $taskRunFile->getRealPath());
+        $this->temps->recordWritten($mkv, $videoPath);
         try {
             $copied = $this->failedWith('FFmpeg could not copy the VobSub track into an MKV', $this->reader->extractWithFfmpeg(
-                $taskRunFile->getRealPath(),
+                $videoPath,
                 ['-y'],
                 [['map' => '0:s:' . $track->getId(), 'codec' => 'copy', 'options' => ['-f', 'matroska'], 'file' => $mkv]],
                 'FFmpeg writes no VobSub file',
-                $this->run(...),
+                $run,
             ));
             if ($copied->isFailure()) {
                 return $copied;
             }
 
-            return $this->failedWith('mkvextract could not write the VobSub track', $this->reader->extractMatroskaTracks($mkv, [0 => $idx], $this->run(...)));
+            return $this->failedWith('mkvextract could not write the VobSub track', $this->reader->extractMatroskaTracks($mkv, [0 => $idx], $run));
         } finally {
             if (is_file(WindowsLongPath::forPhp($mkv))) {
                 @unlink(WindowsLongPath::forPhp($mkv));

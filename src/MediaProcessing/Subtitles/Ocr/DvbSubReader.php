@@ -40,7 +40,7 @@ namespace App\MediaProcessing\Subtitles\Ocr;
  */
 final class DvbSubReader
 {
-    /** @var array<int, array<int, array{0: int, 1: int}>> The default color table of each depth, built once. */
+    /** @var array<int, array<int, array{0: int, 1: int, 2: int, 3: int, 4: int}>> The default color table of each depth, built once. */
     private static array $defaultTables = [];
 
     private const int PACKET = 188;
@@ -83,11 +83,11 @@ final class DvbSubReader
      */
     private array $regions = [];
 
-    /** @var array<int, array<int, array<int, array{0: int, 1: int}>>> Gray and opacity by table, bits a pixel, and code. */
+    /** @var array<int, array<int, array<int, array{0: int, 1: int, 2: int, 3: int, 4: int}>>> Gray, opacity, red, green, and blue by table, bits a pixel, and code. */
     private array $tables = [];
 
     /**
-     * @var array<int, array<int, array<int, array{0: int, 1: int}>>> The first color of each code the track sends
+     * @var array<int, array<int, array<int, array{0: int, 1: int, 2: int, 3: int, 4: int}>>> The first color of each code the track sends
      *     in each table, which a page drawn before its table came shows, as {@see $tables} holds them.
      */
     private array $firstTables = [];
@@ -108,13 +108,26 @@ final class DvbSubReader
     /** The time of a display set whose page composition came and whose picture is not drawn yet. */
     private ?int $pending = null;
 
+    /** What each cue keeps of its picture. */
+    private CuePictures $pictures;
+
+    /** Where the PES packet read now starts and ends, and where the last one starts that sends everything again. */
+    private int $packetAt = 0;
+    private int $packetEnd = 0;
+    private int $fresh = 0;
+
     /**
      * Every cue of the track, or why the stream could not be read.
      *
+     * @param null|CuePictures $pictures What each cue keeps of its picture, the gray one when it is null.
      * @return list<PictureCue>|string
      */
-    public function read(string $ts): array|string
+    public function read(string $ts, ?CuePictures $pictures = null): array|string
     {
+        $this->pictures = $pictures ?? CuePictures::gray();
+        $this->packetAt = 0;
+        $this->packetEnd = 0;
+        $this->fresh = 0;
         $at = self::sync($ts, 0);
         if ($at === null) {
             return 'it is not an MPEG transport stream';
@@ -140,8 +153,11 @@ final class DvbSubReader
             $this->cues[] = $this->shown->endingAt($this->shown->startMs + $this->shownFor);
             $this->shown = null;
         }
+        // The reader lives as long as its process, which is the server's, so it lets go of what it read.
+        $cues = $this->cues;
+        [$this->cues, $this->regions, $this->tables, $this->firstTables] = [[], [], [], []];
 
-        return $this->cues;
+        return $cues;
     }
 
     /**
@@ -156,6 +172,7 @@ final class DvbSubReader
         /** @var array{0: int, 1: int}|null $pages the composition page and the shared page */
         $pages = null;
         $pes = null;
+        $pesAt = 0;
         $pesPid = null;
         $pesTime = 0;
         $lastPts = null;
@@ -177,6 +194,7 @@ final class DvbSubReader
             if (($control & 2) !== 0) {
                 $payloadAt += 1 + ord($ts[$at + 4]);
             }
+            $packetAt = $at;
             $packetEnd = $at + self::PACKET;
             $at = $packetEnd;
             if (($control & 1) === 0 || $payloadAt >= $packetEnd) {
@@ -200,6 +218,7 @@ final class DvbSubReader
             }
             if ($start) {
                 if ($pes !== null) {
+                    [$this->packetAt, $this->packetEnd] = [$pesAt, $packetAt];
                     $this->displaySets($pes, $pesTime, $pages);
                 }
                 $pes = null;
@@ -218,13 +237,44 @@ final class DvbSubReader
                     $pesTime = intdiv(max(0, $clock), 90);
                 }
                 $pes = substr($payload, 9 + $headerLength);
+                $pesAt = $packetAt;
             } elseif ($pes !== null && $pid === $pesPid && strlen($pes) < self::LARGEST_PES) {
                 $pes .= $payload;
             }
         }
         if ($pes !== null) {
+            [$this->packetAt, $this->packetEnd] = [$pesAt, $length];
             $this->displaySets($pes, $pesTime, $pages);
         }
+    }
+
+    /**
+     * How many bytes at the start of the stream name its subtitle track, which a part cut out of the stream
+     * needs before it to be read, or 0 when nothing there does.
+     */
+    public static function headerLength(string $ts): int
+    {
+        $at = self::sync($ts, 0);
+        $pmtPid = null;
+        while ($at !== null && $at + self::PACKET <= strlen($ts) && $ts[$at] === 'G') {
+            $flags = ord($ts[$at + 1]);
+            $pid = (($flags & 0x1F) << 8) | ord($ts[$at + 2]);
+            $control = (ord($ts[$at + 3]) >> 4) & 3;
+            $payload = substr($ts, $at + 4 + (($control & 2) !== 0 ? 1 + ord($ts[$at + 4]) : 0), self::PACKET);
+            $at += self::PACKET;
+            if (($flags & 0x40) === 0 || $payload === '') {
+                continue;
+            }
+            if ($pid === 0) {
+                $pmtPid ??= self::programMapPid($payload);
+            } elseif ($pid === $pmtPid) {
+                return self::subtitleStream($payload)[0] === null ? 0 : $at;
+            } elseif (str_starts_with($payload, "\x00\x00\x01")) {
+                return 0;
+            }
+        }
+
+        return 0;
     }
 
     /**
@@ -382,6 +432,7 @@ final class DvbSubReader
             // An acquisition point or a mode change sends everything again, so nothing earlier stays.
             $this->regions = [];
             $this->tables = [];
+            $this->fresh = $this->packetAt;
         }
         $this->page = [];
         for ($at = 2; $at + 6 <= strlen($body); $at += 6) {
@@ -546,7 +597,9 @@ final class DvbSubReader
     {
         $this->pending = null;
         $parts = [];
+        $colored = [];
         $codes = '';
+        $from = $this->fresh;
         foreach ($this->page as [$id, $x, $y]) {
             $region = $this->regions[$id] ?? null;
             if ($region === null || $x + $region['width'] > $this->frame[0] || $y + $region['height'] > $this->frame[1]) {
@@ -554,11 +607,17 @@ final class DvbSubReader
             }
             $palette = ($this->tables[$region['table']][$region['depth']] ?? $this->firstTables[$region['table']][$region['depth']] ?? [])
                 + self::defaultTable($region['depth']);
+            if (!isset($this->tables[$region['table']][$region['depth']]) && isset($this->firstTables[$region['table']][$region['depth']])) {
+                // Its colors come later in the stream, so the picture needs all of it.
+                $from = -1;
+            }
+            $colored[] = [$region['pixels'], $palette];
             [$all, $grayMap, $opaqueMap] = PictureCanvas::maps($palette);
             $parts[] = [$x, $y, $region['width'], $region['height'], strtr($region['pixels'], $all, $grayMap), strtr($region['pixels'], $all, $opaqueMap)];
             $codes .= pack('NNNN', $x, $y, $region['width'], $region['height']) . md5($region['pixels'], true);
         }
-        $cue = PictureCanvas::cue($time, $time + 1, $parts);
+        $cue = PictureCanvas::cue($time, $time + 1, $parts, $this->pictures->colors ? $colored : null);
+        $cue = $cue === null ? null : $this->pictures->keep($cue->drawnFrom($from, $this->packetEnd));
         $showsFor = $this->timeout > 0 ? $this->timeout * 1000 : self::LONGEST_OPEN_CUE_MS;
         if ($this->shown !== null) {
             $end = min($time, $this->shown->startMs + $this->shownFor);
@@ -812,14 +871,14 @@ final class DvbSubReader
      * transparent first color, then white, black, and gray for 2 bits a pixel, the eight full and
      * eight half bright colors for 4, and for 8 bits a pixel colors by their bits.
      *
-     * @return array<int, array{0: int, 1: int}>
+     * @return array<int, array{0: int, 1: int, 2: int, 3: int, 4: int}>
      */
     private static function defaultTable(int $depth): array
     {
         if (isset(self::$defaultTables[$depth])) {
             return self::$defaultTables[$depth];
         }
-        $table = [0 => [0, 0]];
+        $table = [0 => [0, 0, 0, 0, 0]];
         if ($depth === 2) {
             $table[1] = self::rgb(255, 255, 255, 255);
             $table[2] = self::rgb(0, 0, 0, 255);
@@ -848,17 +907,17 @@ final class DvbSubReader
         return self::$defaultTables[$depth] = $table;
     }
 
-    /** @return array{0: int, 1: int} */
+    /** @return array{0: int, 1: int, 2: int, 3: int, 4: int} */
     private static function rgb(int $r, int $g, int $b, int $alpha): array
     {
-        return [(int) round((0.3 * $r + 0.5 * $g + 0.2 * $b) * $alpha / 255), $alpha];
+        return [(int) round((0.3 * $r + 0.5 * $g + 0.2 * $b) * $alpha / 255), $alpha, $r, $g, $b];
     }
 
     /**
      * A color table entry as gray over black and its opacity: BT.601 studio-range Y, Cr, and Cb to
-     * RGB, then Leptonica's luminance, times the opacity.
+     * RGB, then Leptonica's luminance, times the opacity. The RGB follows.
      *
-     * @return array{0: int, 1: int}
+     * @return array{0: int, 1: int, 2: int, 3: int, 4: int}
      */
     private static function gray(int $y, int $cr, int $cb, int $alpha): array
     {

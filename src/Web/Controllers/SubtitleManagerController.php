@@ -50,6 +50,7 @@ use App\Web\Services\SubtitleManager\SubtitleFixStep;
 use App\Web\Services\SubtitleManager\SubtitleLabelCues;
 use App\Web\Services\SubtitleManager\SubtitleManagerScope;
 use App\Web\Services\SubtitleManager\SubtitleSpeechSyncStep;
+use App\Web\Services\SubtitleManager\SubtitleSpellingStep;
 use App\Web\Services\SubtitleManager\SubtitleStepPresenter;
 use App\Web\Services\SubtitleManager\SubtitleSyncStep;
 use App\Web\Services\SubtitleManager\SubtitleTreeService;
@@ -92,6 +93,7 @@ final class SubtitleManagerController
         private readonly SubtitleLabelCues $labelCues,
         private readonly EditorAdjustment $editorAdjustment,
         private readonly SubtitleEditFit $editFit,
+        private readonly SubtitleSpellingStep $spellingStep,
     ) {}
 
     /** GET /partials/subtitles */
@@ -162,7 +164,12 @@ final class SubtitleManagerController
         $speed = SubtitleSpeed::tryFrom($request->getStringQuery('speed'));
         // A click on an alert of New Subtitles names the step that fixes what the alert found,
         // which the dialog opens on once the tree has checked the subtitle.
-        $step = SubtitleAction::tryFrom($staged === null ? $request->getStringQuery('step') : $staged['step']);
+        $asksFor = SubtitleAction::tryFrom($request->getStringQuery('step'));
+        $step = $staged === null ? $asksFor : SubtitleAction::tryFrom($staged['step']);
+        // Check Spelling of a waiting output opens the cues Edit Cues opens, on the step beside it.
+        if ($step === SubtitleAction::Edit && $asksFor === SubtitleAction::Spelling) {
+            $step = $asksFor;
+        }
         // Text errors opens Fix with only the options that repair a text error, Long lines with
         // Wrap Long Lines alone, and every other way into Fix keeps its preset.
         $stepOptions = $step === SubtitleAction::Fix ? SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::tryFrom($request->getStringQuery('check'))) : [];
@@ -277,8 +284,13 @@ final class SubtitleManagerController
             return $this->uploadStep($request);
         }
         $stepAction = SubtitleAction::tryFrom($name);
-        // Sync to Audio runs Basic Sync's tasks with the method Against the Audio.
-        $action = $stepAction === SubtitleAction::SpeechSync ? SubtitleApplyAction::Sync : SubtitleApplyAction::tryFrom($name);
+        // Sync to Audio runs Basic Sync's tasks with the method Against the Audio, and Spelling saves
+        // the cues it shares with Edit through Edit's tasks.
+        $action = match ($stepAction) {
+            SubtitleAction::SpeechSync => SubtitleApplyAction::Sync,
+            SubtitleAction::Spelling => SubtitleApplyAction::Edit,
+            default => SubtitleApplyAction::tryFrom($name),
+        };
         if ($stepAction === null || $action === null || !$stepAction->hasStep()) {
             $this->logger->notice(NameMark::fromStars('*Edit Subtitles* asked for a step 2 that does not exist: ') . LogText::name($name), LogChannel::SUBTITLE_MANAGER);
 
@@ -338,9 +350,11 @@ final class SubtitleManagerController
         $fix = $action === SubtitleApplyAction::Fix
             ? $this->fixStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, Cast::toString($body['preset'] ?? ''))
             : null;
-        $edit = $action === SubtitleApplyAction::Edit
-            ? $this->editStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, $heldCues)
-            : null;
+        $edit = match (true) {
+            $stepAction === SubtitleAction::Spelling => $this->spellingStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, $heldCues),
+            $action === SubtitleApplyAction::Edit => $this->editStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, $heldCues),
+            default => null,
+        };
         $sync = $action === SubtitleApplyAction::Sync && $stepAction !== SubtitleAction::SpeechSync
             ? $this->syncStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, Cast::toString($body['preset'] ?? ''))
             : null;
@@ -397,7 +411,7 @@ final class SubtitleManagerController
             $replacesStaged,
             $this->stagedOutputNote->labelCounts($action, $routing->routes, $replacesStaged),
         );
-        if ($stepAction === SubtitleAction::SpeechSync) {
+        if (in_array($stepAction, [SubtitleAction::SpeechSync, SubtitleAction::Spelling], true)) {
             $presented['action'] = $stepAction->value;
         }
         if ($action === SubtitleApplyAction::Name && is_array($presented['panel'] ?? null)) {

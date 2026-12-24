@@ -69,6 +69,7 @@ In the second step, a click anywhere on a subtitle in the list on the left shows
 | *Clean* | Removes the advertisements and credits that subtitle sites add, and you can choose which cues go |
 | *Fix* | Repairs the timing, line breaks, and placement of an SRT or WebVTT file or an SRT track |
 | *Edit* | Changes the text and times of cues by hand, and splits, merges, inserts, and deletes them, in an SRT, ASS, SSA, or WebVTT subtitle |
+| *Spelling* | Shows the image each cue was read from over its text, so you can correct what Tesseract misread, in an SRT subtitle made from an image-based track of its video |
 | *Basic Sync* | Moves every cue earlier or later, and changes the speed for a subtitle timed to another frame rate |
 | *Convert* | Changes the subtitle to another format |
 | *Cover Burned-in Subtitles* | Writes a file of opaque boxes beside an SRT subtitle, so a player hides the burned-in text and shows the SRT over it |
@@ -98,7 +99,7 @@ The run takes every one of these choices with the step's options. *Clear the Cho
 
 ### Close with unsaved edits
 
-Your choices and edits, and the cues you change in *Edit*, wait until you apply them. Esc or *Close* on a step that holds any asks first: *Discard Edits* closes the dialog and drops them, and *Keep Editing* takes you back to where you were. *Back* asks the same before it returns to the list of subtitles. Esc in a text box only leaves the box, and in a cue's box of *Edit* it also puts back what the box held.
+Your choices and edits, and the cues you change in *Edit* or *Spelling*, wait until you apply them. Esc or *Close* on a step that holds any asks first: *Discard Edits* closes the dialog and drops them, and *Keep Editing* takes you back to where you were. *Back* asks the same before it returns to the list of subtitles. Esc in a text box only leaves the box, and in a cue's box of *Edit* or a text of *Spelling* it also puts back what the text was.
 
 When a run that saves your cues fails or is stopped, a message says so, and *Edit* shows your edits again when you open the same subtitle. They are kept until you reload or leave the page.
 
@@ -131,7 +132,7 @@ The buttons are beside the video, so the cues and the waveform keep the height o
 | *Merge with Next* | Joins the cue with the cue after it, each text on its own line |
 | *Delete* | Deletes the checked cues, or the cue you are in when none is checked |
 | *Shift Checked Cues* | Moves the checked cues later by the seconds you type, or earlier with a minus sign |
-| *Find Next* and *Replace All* | Find the next cue that holds the text, and replace it in every cue. Your browser's own search finds only the cues near the ones on the screen |
+| *Find Next* and *Replace All* | Find the next cue that holds the text, and replace it in every cue. With *Whole Words* checked, both leave the text alone where it is part of a longer word, so `can` is not found in `cannot` or `can't`. Your browser's own search finds only the cues near the ones on the screen |
 | *Download* | Downloads the file as it was last saved, under the name the list shows, a file that waits in [Staged Files](/manual/tasks/staged-files) included. Edits you have not saved are not in it |
 | *Show Waveform* and *Hide Waveform* | Show or hide the waveform of the video above the table, described below |
 | *Auto Scroll* | Scrolls the waveform and the cues to the cue you click, and along with the video while it plays, described below. It is on until you turn it off, and Tabularr remembers it |
@@ -159,7 +160,18 @@ With *Auto Scroll* off, the waveform moves only when you move it, and a click on
 
 A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign left of its number. An MP4, M4V, or MOV video shows one cue at a time, so for a track inside one the line and the warning say what saving does to such a cue: a cue that overlaps the next one ends where the next one starts, and cues that start at the same time become one cue. In a track inside any video, a cue that ends before it starts ends where it starts when you save. When no cue has text anymore, the list marks the subtitle *No Cue Left* and *Save* leaves it out, and *Move to Trash* removes the whole subtitle.
 
-*Save*, or Ctrl+S, writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and each track inside a video with [Edit Embedded Subtitles](/manual/subtitle-tasks/edit-embedded-subtitles). Both keep the original in the trash, and you can save files and tracks together. Each subtitle keeps its format, and everything you did not change stays as it was. An image-based track, such as PGS, holds no text to edit, and the list says so beside it. A track a task wrote into a copy of the video that waits in [Staged Files](/manual/tasks/staged-files) is listed with the video, and the *Edit* step is the one step that changes it: *Save* writes your cues into the waiting copy with [Edit Subtitle Tracks in Staged Files](/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files), and the other steps say they work on it once you accept the output.
+*Save*, or Ctrl+S, writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and each track inside a video with [Edit Embedded Subtitles](/manual/subtitle-tasks/edit-embedded-subtitles). Both keep the original in the trash, and you can save files and tracks together. Each subtitle keeps its format, and everything you did not change stays as it was. An image-based track, such as PGS, holds no text to edit, and the list says so beside it. A track a task wrote into a copy of the video that waits in [Staged Files](/manual/tasks/staged-files) is listed with the video, and only the *Edit* and *Spelling* steps change it: *Save* writes your cues into the waiting copy with [Edit Subtitle Tracks in Staged Files](/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files), and the other steps say they work on it once you accept the output.
+
+### Check the spelling
+
+*Spelling* is for an SRT subtitle that Tesseract read from an image-based track, as {task:38fe7369} and its kin make them. Tesseract misreads some words as other real words, such as `bod` for `bed`, which only a person who sees the image notices. The step shows every cue in the subtitle's own order, with each line of its image right over the same line of its text. Read down the page, and where the two differ, click the text and type.
+
+- The cue you are in shows its image larger at the right.
+- Enter makes a line break, Ctrl+Enter keeps what you typed and leaves the text, and Esc puts the text back as it was when you clicked it. What you type in one visit to a text is one change for *Undo*.
+- *Edit Cues* opens the same cues in the *Edit* step, and *Check Spelling* there brings you back. Both keep the changes you have not saved, and *Undo* in one takes back what you did in the other.
+- *Save* writes the file or the track as it does in *Edit*.
+
+Tabularr corrects nothing here by itself, and it does not know when a subtitle is right. The images come from the image-based track, so *Spelling* opens only while the video still holds one in the subtitle's language. The first time you open a subtitle of a video that is not an MKV, such as a TS, Tabularr copies the track out of the video first. The text is there to read meanwhile, and the images appear by themselves.
 
 Under its rows, *Label* lists the number, start time, and text of each cue of the first subtitle, or of the subtitle you click, so you can read a subtitle before you set its language. The list changes nothing.
 
@@ -169,7 +181,7 @@ With {setting:tasks.default_finished_output} at *Always Wait*, a note beside *Ap
 
 A *Label* change in an MKV does not wait either, and the note says so before you apply it: edits that change only the titles, languages, or flags of an MKV are written into the file right away, and *File History* can restore the old ones. When the change covers both an MKV and an MP4, the note says how many videos wait and how many MKVs are written at once.
 
-An SRT file that {task:38fe7369} read from pictures waits in [Staged Files](/manual/tasks/staged-files) beside its video, and *Edit Cues*, in the file's row under *Outputs* there, opens this dialog on the *Edit* step with the file chosen and marked *Waiting in Staged Files*. *Save* writes your corrections into the waiting file, which keeps waiting until you accept it there, and every other action leaves a waiting file alone until you accept it.
+An SRT file that {task:38fe7369} read from pictures waits in [Staged Files](/manual/tasks/staged-files) beside its video, and *Edit Cues*, in the file's row under *Outputs* there, opens this dialog on the *Edit* step with the file chosen and marked *Waiting in Staged Files*. *Check Spelling* beside it opens the same file on the *Spelling* step. *Save* writes your corrections into the waiting file, which keeps waiting until you accept it there, and every other action leaves a waiting file alone until you accept it.
 
 ### Watch the result
 

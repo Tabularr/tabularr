@@ -22,6 +22,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerFilenameLayoutSources;
 use App\MediaManager\SeriesTypes\SeriesTypes;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
+use App\MediaProcessing\Subtitles\Ocr\OcrReadingStore;
 use App\MediaProcessing\Subtitles\Speech\AudioReadingSpace;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
@@ -68,6 +69,8 @@ use Override;
  * Readings, `speech_profiles.max_mb`, the least recently used of either first.
  * {@see SpeechChecks::prune()} drops the checks of subtitles against the speech asked for longer ago
  * than `speech_profiles.keep_days`, and every check of a video that is gone.
+ * {@see OcrReadingStore::prune()} deletes what Tesseract read of each image-based track that nobody
+ * opened for half a year.
  * {@see SharedCounts::prune()} deletes the stored counts in runtime.db that nothing counted again
  * for `SettingsRegistry::SHARED_COUNT_KEEP_DAYS` days.
  * {@see JobsPruner} prunes terminal job metadata in the main database, under
@@ -140,6 +143,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         private readonly SpeechChecks $speechChecks,
         private readonly WaveformStore $waveformStore,
         private readonly AudioReadingSpace $audioReadingSpace,
+        private readonly OcrReadingStore $ocrReadings,
         private readonly LoggerInterface     $logger,
         private readonly ResultHandler       $resultHandler,
         private readonly TaskDeadline $deadline,
@@ -176,6 +180,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             ['label' => 'Subtitle timing comparisons (runtime database)', 'did' => 'old subtitle timing comparisons', 'run' => fn(): Result => $this->subtitleComparisons->prune(time())],
             ['label' => 'Speech profiles and waveforms no longer kept (runtime database)', 'did' => 'old speech profiles and waveforms', 'run' => fn(): Result => $this->pruneAudioReadings(time())],
             ['label' => 'Checks against the audio no longer kept (runtime database)', 'did' => 'old checks against the audio', 'run' => fn(): Result => $this->speechChecks->prune(time())],
+            ['label' => 'What Tesseract read of image-based subtitles, not opened for a while (runtime database)', 'did' => 'old readings of image-based subtitles', 'run' => fn(): Result => $this->ocrReadings->prune(time())],
             ['label' => 'Stored counts nothing counted again (runtime database)', 'did' => 'old stored counts', 'run' => fn(): Result => $this->sharedCounts->prune(time())],
             ['label' => 'Task metadata (main database)', 'did' => 'old task records', 'run' => fn(): Result => $this->jobsPruner->run()],
             ['label' => 'Log files', 'did' => 'old log files', 'run' => fn(): Result => $this->logFilePruner->run()],

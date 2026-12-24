@@ -7,6 +7,9 @@
  * bulk control sets the selected rows, or every row when none is selected. A
  * subtitle unchecked on the left leaves the action and its row leaves the table.
  *
+ * Edit and Spelling read and write one list of cues, which stands here with its undo history, so a
+ * person goes from one to the other with unsaved changes and undoes in one what they did in the other.
+ *
  * An action with a preview also keeps its run options, the subtitle the preview shows, each
  * subtitle's Keep and Remove choices, the cues a person edited, the changes of Fix a person
  * left out, and the fingerprint each preview read. Both requests
@@ -222,7 +225,7 @@ export function renameSources(renamed) {
         keys.clear();
         all.forEach((key) => keys.add(now(key)));
     });
-    [step.values, step.choices, step.edits, step.undone, step.cues, step.held, step.lost, step.fingerprints, step.previewRefused, asked, restored]
+    [step.values, step.choices, step.edits, step.undone, step.cues, step.held, step.lost, step.fingerprints, step.previewRefused, asked, restored, lists]
         .forEach((kept) => renameKeysOf(/** @type {Map<string, unknown>} */ (kept), renamed));
     renamers.forEach((rename) => rename(renamed));
 }
@@ -581,6 +584,277 @@ export function cuesOf(key) {
 }
 
 /**
+ * A cue of the file as the server reads it, with the key the task that writes it finds it by.
+ *
+ * @typedef {{key: string, start: number, end: number, text: string}} FileCue
+ */
+
+/**
+ * The list of cues of one subtitle, which Edit and Spelling share: `original` the file's own cues in the
+ * order they start, `keys` the same in the file's own order, which an ASS or SSA file need not keep by
+ * start, `format` the subtitle's format, as `vtt`, and `single` whether its video shows one cue at a time.
+ * `undo` and `redo` hold the whole lists from before each change, and `typing` the box a person types in
+ * now, with the list and the redo list from before its first letter, because what is typed in one visit to
+ * a box is one change.
+ *
+ * @typedef {{original: EditedCue[], keys: FileCue[], format: string, single: boolean, undo: EditedCue[][], redo: EditedCue[][], typing: {box: HTMLElement, before: EditedCue[], redo: EditedCue[][]} | null}} CueList
+ */
+
+/** @type {Map<string, CueList>} each subtitle's list and its history, for as long as the dialog is open */
+const lists = new Map();
+
+/** Forgets every list and its history, when the dialog opens. */
+export function forgetCueLists() {
+    lists.clear();
+}
+
+/**
+ * Takes the file's cues a drawn step carries. A list the page already holds goes on with its history while
+ * the file's cues are the ones it was read from.
+ *
+ * @param {HTMLElement} root
+ * @returns {{key: string, list: CueList, isNew: boolean} | null} null for a step that carries no cues
+ */
+export function readCueList(root) {
+    const script = root.querySelector("[data-edit-cues]");
+    if (!(script instanceof HTMLElement)) {
+        return null;
+    }
+    const key = String(script.dataset.key || "");
+    const known = lists.get(key);
+    if (script.dataset.editHeld !== undefined && known) {
+        // The file is still the one the page read, so the server left its cues out.
+        return {key, list: known, isNew: false};
+    }
+    /** @type {FileCue[]} */
+    let keys;
+    try {
+        keys = JSON.parse(script.textContent || "[]");
+    } catch {
+        return null;
+    }
+    // The steps show the cues in the order they start, which an ASS or SSA file need not do.
+    const {cues: original} = sortCues(keys.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key})));
+    const isNew = !known || !sameAsFile(known.original, original);
+    const list = isNew ? {original, keys, format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, undo: [], redo: [], typing: null} : known;
+    lists.set(key, list);
+    setHeld(key);
+    return {key, list, isNew};
+}
+
+/** @param {string} key @returns {CueList | undefined} */
+export function cueListOf(key) {
+    return lists.get(key);
+}
+
+/**
+ * @param {string} key
+ * @returns {EditedCue[]} the subtitle's list as the person left it
+ */
+export function listOf(key) {
+    return cuesOf(key) ?? [...lists.get(key)?.original ?? []];
+}
+
+/**
+ * Sorts the cues by their starts, keeping the order of cues that start together.
+ *
+ * @param {EditedCue[]} cues
+ * @returns {{cues: EditedCue[], order: number[]}} the sorted cues, and the index each had before
+ */
+export function sortCues(cues) {
+    const order = cues.map((_, index) => index).sort((a, b) => cues[a].start - cues[b].start || a - b);
+    return {cues: order.map((index) => cues[index]), order};
+}
+
+/**
+ * Whether the list is the file's own, so nothing would be saved.
+ *
+ * @param {EditedCue[]} cues
+ * @param {EditedCue[]} original
+ * @returns {boolean}
+ */
+export function sameAsFile(cues, original) {
+    return cues.length === original.length && cues.every((cue, index) => {
+        const own = original[index];
+        return cue === own || (cue.from === own.from && cue.start === own.start && cue.end === own.end && cue.text === own.text);
+    });
+}
+
+/**
+ * Writes milliseconds as a time a person reads and types, such as `0:01:02.500`.
+ *
+ * @param {number} ms
+ * @returns {string}
+ */
+export function formatTime(ms) {
+    const total = Math.max(0, Math.round(ms));
+    const hours = Math.floor(total / 3600000);
+    const minutes = Math.floor(total / 60000) % 60;
+    const seconds = Math.floor(total / 1000) % 60;
+    const millis = total % 1000;
+    return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
+}
+
+/**
+ * What a person changed in a subtitle's list, as text to copy: each cue they wrote or moved, with its
+ * times, and each one they deleted.
+ *
+ * @param {string} key
+ * @returns {string} empty when the page never read the subtitle's own cues
+ */
+export function changesAsText(key) {
+    const list = cueListOf(key);
+    const cues = cuesOf(key);
+    if (!list || !cues) {
+        return "";
+    }
+    const own = new Map(list.original.map((cue) => [cue.from, cue]));
+    const kept = new Set();
+    const changed = cues.filter((cue) => {
+        const was = kept.has(cue.from) ? undefined : own.get(cue.from);
+        kept.add(cue.from);
+        return !was || was.start !== cue.start || was.end !== cue.end || was.text !== cue.text;
+    }).map((cue) => ({start: cue.start, end: cue.end, text: cue.text}));
+    const deleted = list.original.filter((cue) => !kept.has(cue.from)).map((cue) => ({start: cue.start, end: cue.end, text: `(Deleted) ${cue.text}`}));
+    return [...changed, ...deleted].sort((left, right) => left.start - right.start)
+        .map((cue) => `${formatTime(cue.start)} --> ${formatTime(cue.end)}\n${cue.text}`).join("\n\n");
+}
+
+/**
+ * Takes a changed list, with the one before it on the undo list, and forgets one that is the file's own
+ * again, so the Apply saves only the files a person changed.
+ *
+ * @param {string} key
+ * @param {EditedCue[]} cues in the order of their starts
+ * @param {boolean} [history] false for a change that is on the undo list already, or that undid one
+ * @returns {{turned: boolean, isOwn: boolean}} whether the file turned edited or unedited, and whether the list is its own
+ */
+export function takeCues(key, cues, history = true) {
+    const list = lists.get(key);
+    const before = listOf(key);
+    if (list && history) {
+        list.undo.push(before);
+        list.redo = [];
+    }
+    const original = list?.original ?? [];
+    const wasOwn = sameAsFile(before, original);
+    const isOwn = sameAsFile(cues, original);
+    setCues(key, isOwn ? null : cues);
+    return {turned: wasOwn !== isOwn, isOwn};
+}
+
+/**
+ * The list an undo or a redo gives back, which takes the place of the one now, or null with none left.
+ *
+ * @param {string} key
+ * @param {boolean} redo
+ * @returns {EditedCue[] | null}
+ */
+export function stepBack(key, redo) {
+    const list = lists.get(key);
+    const back = (redo ? list?.redo : list?.undo)?.pop();
+    if (!list || !back) {
+        return null;
+    }
+    (redo ? list.undo : list.redo).push(listOf(key));
+    return back;
+}
+
+/**
+ * Takes the text a person types in a box of a cue at once, as {@link takeCues} does. The first letter of a
+ * visit to the box puts the list as it was on the undo list, and the rest join that change, until
+ * {@link endTyping} ends it.
+ *
+ * @param {string} key
+ * @param {HTMLElement} box
+ * @param {number} index the cue's place in the list
+ * @param {string} text
+ * @returns {{turned: boolean, isOwn: boolean} | null} null when the text is the cue's already
+ */
+export function typeInCue(key, box, index, text) {
+    const list = lists.get(key);
+    const cues = listOf(key);
+    if (!list || !cues[index] || cues[index].text === text) {
+        return null;
+    }
+    if (list.typing?.box !== box) {
+        list.typing = {box, before: listOf(key), redo: list.redo};
+        list.undo.push(list.typing.before);
+        list.redo = [];
+    }
+    cues[index] = {...cues[index], text};
+    return takeCues(key, cues, false);
+}
+
+/**
+ * Ends what a person typed in one box as one change. A visit that left the list as it was leaves nothing
+ * on the undo list.
+ *
+ * @param {string} key
+ * @returns {boolean | null} whether the visit changed the list, or null when nobody was typing
+ */
+export function endTyping(key) {
+    const list = lists.get(key);
+    const run = list?.typing;
+    if (!list || !run) {
+        return null;
+    }
+    list.typing = null;
+    if (sameAsFile(listOf(key), run.before)) {
+        list.undo.pop();
+        list.redo = run.redo;
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Goes from Edit to Spelling or back, with the subtitles, the changes, and the subtitle in view as they are.
+ *
+ * @param {"edit" | "spelling"} action
+ * @param {{key: string, index: number} | null} [place] the cue the person is in
+ */
+export function switchStep(action, place = null) {
+    lists.forEach((_, key) => endTyping(key));
+    step.action = action;
+    arrival = place;
+}
+
+/** @type {{key: string, index: number} | null} */
+let arrival = null;
+
+/**
+ * The cue a person was in when they came from the other step, once.
+ *
+ * @param {string} key
+ * @returns {number | null}
+ */
+export function takeArrival(key) {
+    const index = arrival?.key === key ? arrival.index : null;
+    arrival = null;
+    return index;
+}
+
+/**
+ * Makes Save ready for the click that follows at once, when a file turns edited, because the server draws
+ * its count a moment later.
+ *
+ * @param {HTMLElement} root
+ * @param {boolean} isOwn whether the list is the file's own again
+ */
+export function readySave(root, isOwn) {
+    const save = root.querySelector('[data-action="subtitles.apply"]');
+    if (!isOwn && save instanceof HTMLButtonElement) {
+        save.disabled = false;
+    }
+}
+
+/** @returns {boolean} whether step 2 is one of the two that change a list of cues */
+export function editsCues() {
+    return step.action === "edit" || step.action === "spelling";
+}
+
+/**
  * Notes that the page holds the cues of this subtitle, so the server leaves them out when it draws the
  * Edit step again and the subtitle still has the text they were read from.
  *
@@ -648,6 +922,8 @@ export async function leaveStepAsking(leave) {
         initialFocus: "cancel",
     });
     if (discard) {
+        // What was discarded is not offered again by an Undo of the next step.
+        forgetCueLists();
         leave();
     }
 }
@@ -770,7 +1046,7 @@ export function stepRequest() {
         return {...request, focus: step.focused, ...(Object.keys(step.options).length === 0 ? {} : {options: stepOptions()})};
     }
     const preview = {...request, options: stepOptions(), preset: step.preset, focus: step.focus};
-    if (step.action === "edit") {
+    if (editsCues()) {
         return {...preview, sources: request.sources.map(summaryOf), held_cues: Object.fromEntries(step.held)};
     }
     return step.action === "fix" ? {...preview, preview_refused: Object.fromEntries(step.previewRefused)} : preview;

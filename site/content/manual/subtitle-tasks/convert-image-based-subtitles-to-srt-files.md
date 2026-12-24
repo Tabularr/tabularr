@@ -36,7 +36,7 @@ The task monitor's line says "Read 1 image-based subtitle track as text". A trac
 
 ### Undo
 
-Nothing changes until you accept the row in [Staged Files](/manual/tasks/staged-files). *Edit Cues*, in the row of an SRT file under *Outputs*, opens the file in the *Edit* step of [Edit Subtitles](/manual/media-table/edit-subtitles), where you correct a misread cue before you accept it. *Reject* moves the SRT files and the copy to [the trash](/manual/tasks/trash), or deletes them when the trash can't take them. After you accept the row, the video with its image-based tracks is in the trash, and *Restore* in its [File History](/manual/tasks/file-history) puts it back.
+Nothing changes until you accept the row in [Staged Files](/manual/tasks/staged-files). *Edit Cues*, in the row of an SRT file under *Outputs*, opens the file in the *Edit* step of [Edit Subtitles](/manual/media-table/edit-subtitles), where you correct a misread cue before you accept it. *Check Spelling* beside it shows each line of the text under the image it was read from, which makes a misread word easy to see. *Reject* moves the SRT files and the copy to [the trash](/manual/tasks/trash), or deletes them when the trash can't take them. After you accept the row, the video with its image-based tracks is in the trash, and *Restore* in its [File History](/manual/tasks/file-history) puts it back.
 
 ## What it needs
 

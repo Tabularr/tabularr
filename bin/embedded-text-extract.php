@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Logging\BootError;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionQueueRunner;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionRunner;
+use App\Tasks\Execution\WorkerMemoryLimit;
 
 require_once __DIR__ . '/_cli_bootstrap.php';
 
@@ -23,6 +24,11 @@ if ($entry === '' || !ctype_digit($entry)) {
     'write-log-file' => true,
     'formatting' => false,
 ]);
+
+// An image-based track is read whole to map its images, and a long one does not fit in PHP's default of 128 MB.
+/** @var WorkerMemoryLimit $memoryLimit */
+$memoryLimit = $container->get(WorkerMemoryLimit::class);
+$memoryLimit->apply([]);
 
 /** @var EmbeddedTextExtractionQueueRunner $runner */
 $runner = $container->get(EmbeddedTextExtractionQueueRunner::class);

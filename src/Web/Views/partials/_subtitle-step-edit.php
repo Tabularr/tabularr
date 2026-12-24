@@ -18,7 +18,7 @@ use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
-/** @var array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format?: string, oneCueAtATime?: bool, language?: string, mercureUrl?: string, cuesHeld?: bool, cues: list<array{key: string, start: int, end: int, text: string}>} $panel */
+/** @var array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format?: string, oneCueAtATime?: bool, language?: string, mercureUrl?: string, cuesHeld?: bool, spellingRefusal?: string, cues: list<array{key: string, start: int, end: int, text: string}>} $panel */
 /** @var string|null $cspNonce */
 /** @var HelpTipCallout|null $helpTipCallout Template global. */
 // The editor in app/subtitle-step-edit draws the cue table from the cues below, and draws the
@@ -30,6 +30,10 @@ $ready = $panel['state'] === 'ready';
     <div class="sm-act-title">
         <h3><?= Icon::EditItem->html() ?> Edit Cues</h3>
         <span class="sm-act-desc">Changes the text and times of cues, and splits, merges, inserts, and deletes them.</span>
+        <?php if ($ready): ?>
+            <?php // Spelling shows the same cues with the changes made here, so a person goes there and back without a save.?>
+            <button type="button" class="btn btn--sm" data-action="subtitles.switch-step" data-step="spelling"<?= ($panel['spellingRefusal'] ?? '') === '' ? '' : ' disabled' ?> data-tooltip="<?= ViewEscape::escape(($panel['spellingRefusal'] ?? '') === '' ? 'Shows the image each cue was read from over its text' : $panel['spellingRefusal']) ?>"><?= Icon::SubtitleSpelling->html() ?> Check Spelling</button>
+        <?php endif; ?>
     </div>
     <?php include __DIR__ . '/_subtitle-step-video-size.php'; ?>
 </div>
@@ -100,6 +104,7 @@ $ready = $panel['state'] === 'ready';
                                 <input type="text" class="control control--sm sm-edit-find" dir="auto" data-edit-replace placeholder="Replace with" aria-label="Text to put in its place">
                                 <button type="button" class="btn btn--xs" data-action="subtitles.edit-find">Find Next</button>
                                 <button type="button" class="btn btn--xs" data-action="subtitles.edit-replace">Replace All</button>
+                                <label class="sm-edit-check" data-tooltip="Leaves the text alone where it is part of a longer word"><input type="checkbox" data-edit-whole> Whole Words</label>
                             </div>
                             <div class="sm-edit-group" role="group" aria-labelledby="sm-edit-view-heading">
                                 <div class="sm-edit-heading"><div class="modal-form-section modal-form-section--tight" id="sm-edit-view-heading">View</div></div>
