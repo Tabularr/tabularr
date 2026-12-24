@@ -83,6 +83,7 @@ final class FileActionRoutes
         // track-edit plan by hand.
         $router->getWithPostedQuery('/partials/ctx-dialog/edit-tracks', fn(Request $request): Response => $trackEditorController->editTracksDialogPartial($current->selected($request)), '/partials/ctx-dialog/edit-tracks/open');
         $router->post('/partials/ctx-dialog/edit-tracks/preview', fn(Request $request): Response => $trackEditorController->editTracksPreview($request));
+        $router->post('/partials/ctx-dialog/edit-tracks/read-detailed', fn(Request $request): Response => $trackEditorController->readDetailed($request));
         $router->post('/partials/ctx-dialog/edit-tracks/analyze', fn(Request $request): Response => $trackEditorController->editTracksIssues($request, true));
         $router->post('/partials/ctx-dialog/edit-tracks/issues', fn(Request $request): Response => $trackEditorController->editTracksIssues($request));
         $router->post('/partials/ctx-dialog/edit-tracks/title-formats', fn(Request $request): Response => $trackEditorController->saveTitleFormat($request));

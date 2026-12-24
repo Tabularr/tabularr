@@ -4419,7 +4419,7 @@ To update it, run this command in Terminal, and then choose Start Server:
     #[test]
     fn the_commands_reach_the_servers_own_port_and_no_other() {
         let capability = capability_for(7676);
-        let patterns: Vec<tauri::utils::acl::RemoteUrlPattern> = capability
+        let patterns: Vec<tauri::utils::url::UrlPattern> = capability
             .remote
             .expect("the Server's origin is remote")
             .urls

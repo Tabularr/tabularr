@@ -40,7 +40,8 @@ use App\Tasks\User\Rename\RenameMoveList;
  * library rows of the video and the sidecars follow them, see {@see StoppedMoveLibraryRows}. The files
  * a stopped run left trading names get their names after that, see {@see StoppedNameTrades}, and the
  * library rows of every other rename the stopped run made follow last, from its list for Undo, see
- * {@see StoppedRunLists}.
+ * {@see StoppedRunLists}. A title folder that Sonarr or Radarr moved for a stopped run is followed at the
+ * end, see {@see StoppedTitleFolderMoves}.
  *
  * {@see \App\Tasks\System\FinishStoppedRenamesSystemTask} runs it within seconds of the stop. A run
  * of a task that writes files runs it too before it finds its files, so a sidecar is back with its
@@ -76,6 +77,7 @@ class StoppedSidecarMoves
         private readonly StoppedMoveUpdates        $updates,
         private readonly StoppedNameTrades         $nameTrades,
         private readonly StoppedRunLists           $runLists,
+        private readonly StoppedTitleFolderMoves   $titleFolderMoves,
         private readonly ?\Closure                 $presenceOf = null,
         private readonly ?\Closure                 $now = null,
     ) {
@@ -148,6 +150,7 @@ class StoppedSidecarMoves
         $this->nameTrades->finish($pass);
         // Once every sidecar and trade is finished, because a file the list names may be one of theirs.
         $this->runLists->finish($pass, $inTrades, $isGone);
+        $this->titleFolderMoves->finish($pass, $isGone);
         if ($pass->changes !== [] || $pass->facts !== []) {
             $this->updates->send($pass->changes, $pass->facts, $jobId);
         }

@@ -182,10 +182,10 @@ class ToolDownloadCatalog
             // as a corrupt download rather than a packaging mistake.
             ToolPackage::MediaInfo => new ToolDownload(
                 package: $package,
-                version: '26.10',
-                url: 'https://mediaarea.net/download/binary/mediainfo/26.10/MediaInfo_CLI_26.10_Windows_x64.zip',
-                sha256: '4cc94bd272903914c04f4f9a9f53a6c94b5ea6c6454cf738d29fa182c41e8a29',
-                bytes: 4_186_111,
+                version: '26.12',
+                url: 'https://mediaarea.net/download/binary/mediainfo/26.12/MediaInfo_CLI_26.12_Windows_x64.zip',
+                sha256: 'a293fb47f22d1bdb9226ac13217f7862358951fed6da088ce68898e864270f17',
+                bytes: 5_318_309,
                 stripPrefix: '',
                 executables: [
                     'mediainfo' => 'MediaInfo.exe',

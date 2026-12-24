@@ -3027,7 +3027,8 @@ final class SettingsRegistry
     /**
      * How long a migration runner {@see \App\Core\Database\Migration\MigrationRunnerLauncher}
      * started may take to claim the migration lock before another is started. A runner that
-     * died before claiming it is replaced after this wait.
+     * died before claiming it is replaced after this wait, or at the next start when its process
+     * is known to be gone from this computer.
      */
     public const int MIGRATION_RUNNER_START_WINDOW_SECONDS = 15;
 

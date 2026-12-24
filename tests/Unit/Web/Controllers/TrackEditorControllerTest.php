@@ -82,6 +82,8 @@ final class TrackEditorControllerTest extends TestCase
     /** @var EditorAdjustment&Stub */
     private EditorAdjustment $editorAdjustment;
 
+    private \App\Web\Services\TrackEditor\TrackDetailedReads&\PHPUnit\Framework\MockObject\Stub $detailedReads;
+
     protected function setUp(): void
     {
         $this->editorAdjustment = self::createStub(EditorAdjustment::class);
@@ -184,6 +186,7 @@ final class TrackEditorControllerTest extends TestCase
             new StagedOutputNote($this->config, new TaskRegistry()),
             $this->editorAdjustment,
             new \App\Web\Services\Files\CurrentFile(new \App\Library\Files\LiveFileFinder($this->mediaFileRepository, self::createStub(\App\Library\Files\MediaFileEventRepository::class), $logger), $this->mediaFileRepository, $resultHandler),
+            $this->detailedReads = self::createStub(\App\Web\Services\TrackEditor\TrackDetailedReads::class),
         );
     }
 
@@ -532,5 +535,23 @@ final class TrackEditorControllerTest extends TestCase
 
         /** @var array<string, mixed> $decoded */
         return $decoded;
+    }
+
+    /** The button of a file's fast read notice posts the files that wait, and gets each file's tracks as they are now. */
+    public function testReadDetailedGivesTheTracksOfTheFilesItRead(): void
+    {
+        $asked = [];
+        $this->detailedReads->method('read')->willReturnCallback(static function (array $ids) use (&$asked): Result {
+            $asked[] = $ids;
+
+            return Result::successWithArray([['mediaFileId' => 5, 'fastRead' => false, 'tracks' => [['id' => 1, 'codec' => 'DTS-HD MA']]]]);
+        });
+
+        $response = $this->controller->readDetailed(new Request('POST', '/', body: ['file_ids' => '[5,0,"6"]']));
+
+        self::assertSame([[5, 6]], $asked);
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['ok' => true, 'files' => [['mediaFileId' => 5, 'fastRead' => false, 'tracks' => [['id' => 1, 'codec' => 'DTS-HD MA']]]]], json_decode($response->getBody(), true, 512, JSON_THROW_ON_ERROR));
+        self::assertSame(400, $this->controller->readDetailed(new Request('POST', '/', body: ['file_ids' => 'nothing']))->getStatusCode());
     }
 }

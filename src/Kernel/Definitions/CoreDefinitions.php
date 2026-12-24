@@ -410,6 +410,8 @@ final class CoreDefinitions
                 $duties = [];
                 foreach ([
                     'held-calls'                  => \App\Web\Api\HeldCalls\HeldCallsDuty::class,
+                    // Before the scheduling duty, whose first pass starts what waits in the queue.
+                    'startup-wait'                => \App\Tasks\Execution\StartupWaitDuty::class,
                     'scheduling'                  => SchedulingDuty::class,
                     'notification-dispatch'       => NotificationDispatchDuty::class,
                     'script-task-watch'           => \App\Tasks\Scripts\ScriptTaskWatchDuty::class,
@@ -430,6 +432,7 @@ final class CoreDefinitions
                     'rebuild-episode-matches'     => \App\Tasks\System\RebuildEpisodeMatchesDuty::class,
                     'connection-use-owed'         => \App\Tasks\System\ConnectionUseOwedDuty::class,
                     'setup-trigger-urls'          => \App\Web\Setup\SetupTriggerUrlDuty::class,
+                    'reorder-renames'             => \App\Web\Services\ReorderRenameDuty::class,
                     'subtitle-downloads'          => \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class,
                     'read-new-subtitles'          => \App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty::class,
                     'read-speech-profiles'        => \App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty::class,

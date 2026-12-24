@@ -86,14 +86,15 @@ class StatisticsWriterReader
 
     /**
      * `$record` with the name of the program that wrote its file's statistics tags, when it needs
-     * it and ffprobe gives an answer, and as it is otherwise.
+     * it and ffprobe gives an answer, and as it is otherwise, which it is too once the reads of
+     * `$run` are over.
      */
-    public function complete(MediaInfoRecord $record, string $filePath): MediaInfoRecord
+    public function complete(MediaInfoRecord $record, string $filePath, ?StatisticsWriterRun $run = null): MediaInfoRecord
     {
-        if (!VideoBitrate::needsStatisticsWriter($record)) {
+        if ($run?->isOver() === true || !VideoBitrate::needsStatisticsWriter($record)) {
             return $record;
         }
-        $read = $this->read($filePath);
+        $read = $this->read($filePath, run: $run);
 
         return $read->isSuccess() ? $record->withStatisticsWriter($read->getValue()) : $record;
     }
@@ -104,30 +105,34 @@ class StatisticsWriterReader
      *
      * @return Result<string> A failure when ffprobe is missing, ran out of time, failed, or gave no list of streams.
      */
-    public function read(string $filePath, int $timeoutSeconds = SettingsRegistry::MEDIAINFO_COMMAND_TIMEOUT_BASE_SECONDS): Result
+    public function read(string $filePath, int $timeoutSeconds = SettingsRegistry::MEDIAINFO_COMMAND_TIMEOUT_BASE_SECONDS, ?StatisticsWriterRun $run = null): Result
     {
         $unavailable = $this->unavailable();
         if ($unavailable !== null) {
             return $unavailable;
         }
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)->withAll(self::ARGUMENTS)->with($filePath);
-        $run = $this->commandRunner->runWithTimeout($command, $timeoutSeconds, maxOutputBytes: SettingsRegistry::MEDIAINFO_OUTPUT_MAX_BYTES);
+        $ran = $this->commandRunner->runWithTimeout($command, $timeoutSeconds, maxOutputBytes: SettingsRegistry::MEDIAINFO_OUTPUT_MAX_BYTES);
         if ($this->commandRunner->timedOut()) {
-            return $this->timedOut($filePath, $timeoutSeconds)->withCause($run);
+            $run?->endAfter($filePath, $timeoutSeconds, $this->logger);
+
+            return $this->timedOut($filePath, $timeoutSeconds)->withCause($ran);
         }
         $answer = $this->answer($filePath, $this->commandRunner->programRan() && !$this->commandRunner->crashed(), $this->commandRunner->returnCode(), $this->commandRunner->stdout());
 
-        return $answer->isFailure() && $run->isFailure() ? $answer->withCause($run) : $answer;
+        return $answer->isFailure() && $ran->isFailure() ? $answer->withCause($ran) : $answer;
     }
 
     /**
      * The answers of {@see read()} for many files, read by up to `$concurrency` ffprobe processes
-     * at once, each under `$timeoutSeconds`, by the keys of `$paths`.
+     * at once, each under `$timeoutSeconds`, by the keys of `$paths`. Once one read has passed its limit,
+     * a `$run` is over: the reads still running are ended, the files left are not read, and each of
+     * them is no answer.
      *
      * @param array<int, string> $paths
      * @return array<int, Result<string>>
      */
-    public function readMany(array $paths, int $concurrency, int $timeoutSeconds = SettingsRegistry::MEDIAINFO_COMMAND_TIMEOUT_BASE_SECONDS): array
+    public function readMany(array $paths, int $concurrency, int $timeoutSeconds = SettingsRegistry::MEDIAINFO_COMMAND_TIMEOUT_BASE_SECONDS, ?StatisticsWriterRun $run = null): array
     {
         if ($paths === []) {
             return [];
@@ -142,7 +147,7 @@ class StatisticsWriterReader
         $running = [];
         $killGrace = (float) SettingsRegistry::POSIX_TIMEOUT_KILL_GRACE_SECONDS;
         try {
-            while ($queue !== [] || $running !== []) {
+            while (($queue !== [] || $running !== []) && $run?->isOver() !== true) {
                 while (count($running) < max(1, $concurrency) && $queue !== []) {
                     $key = array_key_first($queue);
                     $path = $queue[$key];
@@ -168,6 +173,7 @@ class StatisticsWriterReader
                     }
                     $termSentAt = $read->termSentAt();
                     if ($termSentAt === null && $now - $read->startedAt >= $timeoutSeconds) {
+                        $run?->endAfter($path, $timeoutSeconds, $this->logger);
                         $read->terminate($now);
                         if ($this->platform->isWindows()) {
                             $read->abandon();
@@ -193,7 +199,7 @@ class StatisticsWriterReader
 
         $ordered = [];
         foreach (array_keys($paths) as $key) {
-            $ordered[$key] = $answers[$key];
+            $ordered[$key] = $answers[$key] ?? $this->left($paths[$key]);
         }
 
         return $ordered;
@@ -244,6 +250,12 @@ class StatisticsWriterReader
         $this->logger->debug(sprintf('The statistics tags of %s were written by %s.', LogText::path($filePath), $writer === '' ? 'no program they name' : $writer), $category);
 
         return Result::successWithString($writer, '', LogLevel::Debug);
+    }
+
+    /** @return Result<string> The answer for a file whose read a run that is over left out or ended. */
+    private function left(string $filePath): Result
+    {
+        return Result::commandFailure('The statistics tags of ' . LogText::path($filePath) . ' are read later, because ffprobe timed out in this run.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<string> */

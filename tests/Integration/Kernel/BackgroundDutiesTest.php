@@ -34,6 +34,7 @@ final class BackgroundDutiesTest extends TestCase
      */
     private const array WAITS = [
         'held-calls'                  => 15,
+        'startup-wait'                => 300,
         'scheduling'                  => 30,
         'notification-dispatch'       => 10,
         'script-task-watch'           => 60,
@@ -54,6 +55,7 @@ final class BackgroundDutiesTest extends TestCase
         'rebuild-episode-matches'     => 3600,
         'connection-use-owed'         => 600,
         'setup-trigger-urls'          => 1800,
+        'reorder-renames'             => 30,
         'subtitle-downloads'          => 5,
         'read-new-subtitles'          => 5,
         'read-speech-profiles'        => 5,

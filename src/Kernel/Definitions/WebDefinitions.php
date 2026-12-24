@@ -318,6 +318,9 @@ final class WebDefinitions
                 self::resolve($container, \App\Core\Utils\MonotonicClock::class),
                 self::resolve($container, \App\Core\Logging\LoggerInterface::class),
             ),
+            // The rename is made only when a killed request left one, see ReorderRenameDuty.
+            \App\Web\Services\ReorderRenameDuty::class => autowire()
+                ->constructorParameter('rename', factory(static fn(Container $container): \Closure => static fn(): \App\Web\Services\ReorderRename => self::resolve($container, \App\Web\Services\ReorderRename::class))),
             \App\Web\Api\V1\V1Auth::class => autowire(),
             \App\Web\Api\V1\Controllers\SpecController::class => autowire(),
             \App\Web\Api\V1\Controllers\SystemController::class => autowire(),
