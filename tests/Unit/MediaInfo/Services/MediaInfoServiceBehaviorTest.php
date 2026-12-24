@@ -786,6 +786,45 @@ final class MediaInfoServiceBehaviorTest extends TestCase
     }
 
     /**
+     * MediaInfo 26.12 ends with exit code 1 on a file it cannot open, where earlier releases gave the
+     * same answer with exit code 0. The answer stays the answer, so the caller asks ffprobe.
+     */
+    public function testAnAnswerWithNoMediaSectionIsTakenWithExitCode1(): void
+    {
+        $answer = '{"creatingLibrary":{"name":"MediaInfoLib","version":"26.12"},"media":null}';
+
+        $read = $this->failedRead($answer, 1, false);
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        self::assertSame($answer, $read->getValue());
+    }
+
+    /** A failure that gives no such answer, and a read that ran out of time, stay failures. */
+    public function testAFailureWithNoAnswerStaysAFailure(): void
+    {
+        self::assertTrue($this->failedRead('', 1, false)->isFailure());
+        self::assertTrue($this->failedRead('{"media":null}', 3, false)->isFailure());
+        self::assertTrue($this->failedRead('{"media":null}', 1, true)->isFailure());
+    }
+
+    /** @return Result<string> */
+    private function failedRead(string $stdout, int $exitCode, bool $timedOut): Result
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('runWithTimeout')->willReturn(Result::commandFailure('mediainfo ended with exit code ' . $exitCode));
+        $runner->method('returnCode')->willReturn($exitCode);
+        $runner->method('timedOut')->willReturn($timedOut);
+        $runner->method('stdout')->willReturn($stdout);
+        $runner->method('output')->willReturn($stdout . "\nE: File not found: Movie.mkv");
+
+        $read = (new ReflectionMethod(MediaInfoService::class, 'generateMediaInfoJson'))->invoke($this->serviceWith($runner), 42, $this->path, MediaInfoParseSpeed::Standard);
+        self::assertInstanceOf(Result::class, $read);
+
+        /** @var Result<string> $read */
+        return $read;
+    }
+
+    /**
      * A read that failed outright, in a pool worker or in this process, is read again when its
      * folder turns out silent, and stays a failure when the folder answers at once.
      *
