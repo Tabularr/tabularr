@@ -404,23 +404,12 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 listingState: MediaServerLibraryState::fromJellyfinFamilyLibrary(
                     $library,
                     null,
-                    self::holdsSeries($library) && $sources !== [] ? JellyfinFamilyEpisodeSource::of($library, $sources)?->value : null,
+                    $collectionType === 'tvshows' && $sources !== [] ? JellyfinFamilyEpisodeSource::of($library, $sources)?->value : null,
                 ),
             );
         }
 
         return MediaServerLibraryListing::identified($run, $libraries, 'Listed ' . CountFormatter::withNoun(count($libraries), $run->service->label() . ' library', $run->service->label() . ' libraries') . '.');
-    }
-
-    /**
-     * Whether the library can hold series: one of series, or one that mixes series and movies, whose type
-     * Jellyfin leaves out and Emby may call `mixed`.
-     *
-     * @param array<array-key, mixed> $library
-     */
-    private static function holdsSeries(array $library): bool
-    {
-        return in_array(strtolower(trim(Cast::toString($library['CollectionType'] ?? ''))), ['tvshows', '', 'mixed'], true);
     }
 
     /**
@@ -435,7 +424,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      */
     private function episodeSources(MediaServerSyncRun $run, array $libraries): array
     {
-        if (!array_any($libraries, self::holdsSeries(...))) {
+        if (!array_any($libraries, static fn(array $library): bool => strtolower(trim(Cast::toString($library['CollectionType'] ?? ''))) === 'tvshows')) {
             return [];
         }
         $sources = $this->apiClient->getEpisodeSources($run->baseUrl, $run->token);
