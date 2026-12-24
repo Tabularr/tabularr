@@ -492,7 +492,10 @@ that did not answer, that answered 408, 425, or 429, or that failed itself with 
 the poster, so no miss is kept, the browser keeps nothing, and the poster is asked for again at the
 first look after `METADATA_PROVIDER_IMAGE_PAUSE_SECONDS`, one minute. A second request with no answer
 at all within that minute holds back the provider's other candidates' posters for a minute too, so a
-provider that is away costs a page two waits and not one for each poster.
+provider that is away costs a page two waits and not one for each poster. For
+`METADATA_PROVIDER_IMAGE_AWAY_SECONDS` after that, 15 minutes, one request alone asks at the end of each
+minute whether the provider is back, while every other poster goes on waiting, so a page of many posters
+does not hold a thread of the web server for each of them. The first answer ends both.
 
 A 404 whose address names the miss is kept by a browser for six hours, the longest the server
 remembers a miss, because that address changes when the miss ends. A 404 for any other address without a
