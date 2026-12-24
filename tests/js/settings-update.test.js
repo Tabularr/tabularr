@@ -199,9 +199,9 @@ describe("while a run is under way", () => {
     it("shows an update that installs now as work that goes on", () => {
         beforeRequest(button("check"));
 
-        emit({task_key: TASK_KEYS.installUpdate, status: "completed", message: "Tabularr 9.9 is being installed.", notice_title: "Tabularr is updating"});
+        emit({task_key: TASK_KEYS.installUpdate, status: "completed", message: "The update is being installed.", notice_title: "Tabularr is updating"});
 
-        expect(status().textContent).toContain("Tabularr 9.9 is being installed.");
+        expect(status().textContent).toContain("The update is being installed.");
         expect(status().getAttribute("aria-busy")).toBe("true");
         expect(busy("check").disabled).toBe(false);
     });

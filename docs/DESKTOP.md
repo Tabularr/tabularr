@@ -452,6 +452,11 @@ So Setup opens the windows again itself, for each person who had one open.
   It writes a shortcut that passes `--after-update=window` into the program folder, opens it in the
   session of each account through a one-time task, as `person-task.ps1` does for the tray icon, and
   removes the shortcut. The person's own desktop starts the window, so it never runs elevated.
+- Where Setup runs in the person's own session, as `start-update.ps1` and the tray icon start it, it gets
+  `/SILENT /NOCANCEL` and shows a small window with its progress, from before it stops Tabularr until the
+  windows are open again. `ShowProgressWithoutTheKeyboard()` shows it earlier than Inno Setup would, with no
+  button, and gives the foreground back to the program the person types in. A service on Local System starts
+  Setup in session 0, where nobody could see a window, so it keeps `/VERYSILENT`.
 - The Server answers by then. Where it did not start, or Setup stopped halfway, the window opens too
   and says why. A Setup a person clicked through leaves its own session to the finish page.
 - Each window comes back on its page. `desktop/src/open_windows.rs` keeps the page of every open window
@@ -1483,7 +1488,7 @@ that an update put in place, so it comes back as the old one was. `nothing` sets
 and ends before Tauri starts, so nothing shows on a Mac whose person had quit the app. In each case
 an app whose new Server does not come up opens its window and says why. PACKAGING.md "Updates" says
 how the script learns what was on the screen. On Windows Setup passes `window` alone, as "The window
-after an update on Windows" below says.
+after an update on Windows" above says.
 
 Start at Sign-In, shown as Open in the Menu Bar When I Sign In, is the presence of
 `~/Library/LaunchAgents/com.tabularr.tabularr.window.plist`, which runs the app's own

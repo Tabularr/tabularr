@@ -4128,8 +4128,8 @@ final class SettingsRegistry
     /**
      * The longest the watcher spends counting the directories it is about to watch, in
      * seconds. A count stopped by it is a lower bound. It keeps the background runner's pass
-     * well inside {@see self::BACKGROUND_STALE_SECONDS}. About 15 s for 91,500 directories
-     * on the live library on 2026-08-22.
+     * well inside {@see self::BACKGROUND_STALE_SECONDS}. A large library was counted in about
+     * 15 s on 2026-08-22.
      */
     public const float WATCH_SCOPE_COUNT_BUDGET_SECONDS = 20.0;
 

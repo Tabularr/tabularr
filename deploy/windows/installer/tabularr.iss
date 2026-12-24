@@ -1631,6 +1631,39 @@ begin
   end;
 end;
 
+// Whether this run shows its progress and asks nothing, which is how an update starts Setup in the session of
+// the person who chose it. WizardSilent is true for /VERYSILENT as well, which shows nothing, as in session 0,
+// where nobody could see it.
+function ShowsProgressAlone(): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/SILENT') = 0 then
+      Result := True;
+end;
+
+// Shows the window with the progress, and leaves the keyboard with the program the person types in.
+//
+// Setup shows a silent run's window only once it copies files. Stopping {#AppName} comes before that and takes
+// much of the time, so the window shows from there on, on the page Setup is on then, with no button, because a
+// Cancel could leave {#AppName} half installed and there is nothing to choose. A window that opens takes the
+// foreground, so the window that had it gets it back.
+procedure ShowProgressWithoutTheKeyboard();
+var
+  Foreground: HWND;
+begin
+  Foreground := GetForegroundWindow();
+  WizardForm.BackButton.Visible := False;
+  WizardForm.NextButton.Visible := False;
+  WizardForm.CancelButton.Visible := False;
+  WizardForm.Show();
+  WizardForm.Update();
+  if (Foreground <> 0) and (Foreground <> WizardForm.Handle) and IsWindowVisible(Foreground) then
+    SetForegroundWindow(Foreground);
+end;
+
 procedure InitializeWizard();
 var
   ExistingVersion: String;
@@ -2491,6 +2524,8 @@ begin
 
   // Before anything stops, so the update task the stop below ends has its answer by then.
   ReportUpdateOutcome('checked', '');
+  if ShowsProgressAlone() then
+    ShowProgressWithoutTheKeyboard();
 
   // First, before anything is unregistered, read which account the installed task runs as,
   // while there is still a task to ask. CurStepChanged needs the answer after this procedure
@@ -3471,15 +3506,10 @@ begin
   Result := PostInstallExitCode;
 end;
 
-// Configure the machine and register the service, and report a failure.
-//
-// It is not a [Run] entry, because those ignore exit codes, so a failure would leave the
-// user with an installed-looking app that never starts and no indication why. The log path
-// is named in the message, because the reason lives in the step's own output rather than in
-// anything the wizard shows.
 // Whether this run copied its files, so the scripts in the program folder are its own.
 var
   FilesInstalled: Boolean;
+  WindowsOpenedAgain: Boolean;
 
 // Setup ends the window of every signed-in person, because it holds a file Setup replaces, and the finish
 // page's entry that opens Tabularr is skipped in a silent run, which every update from the app is. So a
@@ -3490,7 +3520,9 @@ var
 // It runs at Setup's end, however that came. After an update the Server answers by then, and one that did
 // not start, or a Setup that stopped halfway, is what the window then says. Setup's own session is left out
 // where a person clicked through the pages, because the finish page offers to open Tabularr there. The
-// scripts of a program folder that was open to other accounts run only once Setup replaced them.
+// scripts of a program folder that was open to other accounts run only once Setup replaced them. An update
+// that shows its progress runs it while that window still stands, so Tabularr is back before it goes, and
+// the call at the end then has nothing left to do.
 procedure OpenWindowsAgain();
 var
   ResultCode: Integer;
@@ -3501,8 +3533,9 @@ var
   Lines: TArrayOfString;
   I: Integer;
 begin
-  if not FileExists(OpenWindowsList()) or (ProgramFolderWasOpen and not FilesInstalled) then
+  if WindowsOpenedAgain or not FileExists(OpenWindowsList()) or (ProgramFolderWasOpen and not FilesInstalled) then
     Exit;
+  WindowsOpenedAgain := True;
   Script := ExpandConstant('{app}\deploy\windows\open-windows-again.ps1');
   if not FileExists(Script) then
     Exit;
@@ -3526,6 +3559,12 @@ begin
   OpenWindowsAgain();
 end;
 
+// Configure the machine and register the service, and report a failure.
+//
+// It is not a [Run] entry, because those ignore exit codes, so a failure would leave the
+// user with an installed-looking app that never starts and no indication why. The log path
+// is named in the message, because the reason lives in the step's own output rather than in
+// anything the wizard shows.
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -3537,6 +3576,13 @@ var
   ExecOk: Boolean;
   IssueText: String;
 begin
+  if (CurStep = ssInstall) and ShowsProgressAlone() then
+    ShowProgressWithoutTheKeyboard();
+  if (CurStep = ssDone) and ShowsProgressAlone() then
+  begin
+    WizardForm.StatusLabel.Caption := 'Opening {#AppName} again...';
+    OpenWindowsAgain();
+  end;
   if CurStep <> ssPostInstall then
     Exit;
   FilesInstalled := True;

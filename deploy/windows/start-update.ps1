@@ -6,8 +6,8 @@
     session without an elevated token, and Windows refuses to start Setup, which needs one, with
     error 740. Starting it with the runas verb asks Windows for its administrator prompt instead, so the
     person answers Yes and Setup installs the update, as it does from the service, with the same
-    /VERYSILENT arguments and the same /UPDATEOUTCOME= file, which src\Updates\UpdateInstaller.php
-    reads.
+    /UPDATEOUTCOME= file, which src\Updates\UpdateInstaller.php reads. Here a person looks on, so Setup shows
+    a small window with its progress, while the service's /VERYSILENT Setup runs where nobody could see one.
 
     The server runs inside TabularrRun.exe's job object, which ends every process in it when the
     job closes, and Setup ends TabularrRun.exe when it removes the scheduled task it replaces. An
@@ -94,7 +94,8 @@ if (-not $FromTask) {
 # The task has done its part once it started this copy, so nothing of it stays behind.
 Unregister-ScheduledTask -TaskName $taskName -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
 
-$arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/LOG="' + $Log + '"'), ('/UPDATEOUTCOME="' + $Outcome + '"'))
+# /SILENT shows Setup's progress in the person's session and asks nothing, and /NOCANCEL leaves no way to stop it halfway.
+$arguments = @('/SILENT', '/NOCANCEL', '/SUPPRESSMSGBOXES', '/NORESTART', ('/LOG="' + $Log + '"'), ('/UPDATEOUTCOME="' + $Outcome + '"'))
 # Process.Start rather than Start-Process, because Windows PowerShell 5.1's Start-Process reports a
 # No as an error that carries no code, and Process.Start's Win32Exception carries 1223.
 $info = New-Object System.Diagnostics.ProcessStartInfo
