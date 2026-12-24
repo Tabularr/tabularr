@@ -74,6 +74,9 @@ final class UserTextWritesIdsTest extends TestCase
         "'column|External ids'",
     ];
 
+    /** The words of each language a subtitle is read by, which hold the Latin and the Maltese `id` and no text a person reads. */
+    private const string WORD_LISTS = 'LanguageVocabulary.php';
+
     public function testNoStringUnderSrcWritesIds(): void
     {
         $found = [];
@@ -81,7 +84,7 @@ final class UserTextWritesIdsTest extends TestCase
         foreach ($this->files(self::ROOT . '/src', 'php') as $file) {
             $source = (string) file_get_contents($file->getPathname());
             $read++;
-            if (preg_match('/\b[iI]ds?\b/', $source) !== 1) {
+            if ($file->getFilename() === self::WORD_LISTS || preg_match('/\b[iI]ds?\b/', $source) !== 1) {
                 continue;
             }
             foreach (token_get_all($source) as $token) {

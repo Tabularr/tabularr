@@ -42,6 +42,7 @@ class LanguageUtils
         'FA' => ['name' => 'Persian', 'aliases' => ['persian', 'farsi', 'fas', 'per']],
         'FF' => ['name' => 'Fulah', 'aliases' => ['fulah', 'ful', 'fula', 'fulani']],
         'FI' => ['name' => 'Finnish', 'aliases' => ['finnish', 'fin']],
+        'FO' => ['name' => 'Faroese', 'aliases' => ['faroese', 'fao']],
         'FR' => ['name' => 'French', 'aliases' => ['french', 'fra', 'fre']],
         'GA' => ['name' => 'Irish', 'aliases' => ['irish', 'gle']],
         'GL' => ['name' => 'Galician', 'aliases' => ['galician', 'glg']],
@@ -65,6 +66,7 @@ class LanguageUtils
         'KU' => ['name' => 'Kurdish', 'aliases' => ['kurdish', 'kur']],
         'KY' => ['name' => 'Kyrgyz', 'aliases' => ['kyrgyz', 'kir']],
         'LA' => ['name' => 'Latin', 'aliases' => ['latin', 'lat']],
+        'LB' => ['name' => 'Luxembourgish', 'aliases' => ['luxembourgish', 'ltz']],
         'LO' => ['name' => 'Lao', 'aliases' => ['lao', 'lao language']],
         'LT' => ['name' => 'Lithuanian', 'aliases' => ['lithuanian', 'lit']],
         'LV' => ['name' => 'Latvian', 'aliases' => ['latvian', 'lav']],
@@ -84,6 +86,7 @@ class LanguageUtils
         'OS' => ['name' => 'Ossetian', 'aliases' => ['ossetian', 'ossetic', 'oss']],
         'PA' => ['name' => 'Punjabi', 'aliases' => ['punjabi', 'pan']],
         'PL' => ['name' => 'Polish', 'aliases' => ['polish', 'pol']],
+        'PS' => ['name' => 'Pashto', 'aliases' => ['pashto', 'pushto', 'pus']],
         'PT' => ['name' => 'Portuguese', 'aliases' => ['portuguese', 'por', 'pob', 'pt-br', 'pt_br', 'portuguese (brazil)', 'portuguese-brazil']],
         'RM' => ['name' => 'Romansh', 'aliases' => ['romansh', 'roh']],
         'RO' => ['name' => 'Romanian', 'aliases' => ['romanian', 'ron', 'rum']],
@@ -154,7 +157,7 @@ class LanguageUtils
      * ISO 639-1 code each one names. Such a track has no normalized language on record until its
      * file is read again.
      */
-    private const array TAGS_STORED_UNREAD = ['ice' => 'IS'];
+    private const array TAGS_STORED_UNREAD = ['ice' => 'IS', 'fao' => 'FO', 'ltz' => 'LB', 'pus' => 'PS'];
 
     /**
      * The language each written form of it belongs to, by lowercase ISO 639-1 code. Files are mostly

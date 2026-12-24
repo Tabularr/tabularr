@@ -97,6 +97,24 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
         self::assertSame([NewSubtitleAlertKind::AudioNotChecked, NewSubtitleAlertKind::VideoChanged], $this->keptKinds()[self::ENGLISH]);
     }
 
+    /**
+     * An update that reads languages better raises the version of the rules, so a language kept under
+     * the old ones is read again, and a row a person ignored is read again too and stays ignored.
+     */
+    public function testAnUpdateOfTheRulesReadsEveryRowAgainAndAnIgnoredRowStaysIgnored(): void
+    {
+        $this->runTheTask();
+        $this->db->exec("UPDATE media_new_subtitles SET ignored_at = '2026-12-08 09:00:00' WHERE id = " . self::MISLABELED);
+        $this->db->exec("UPDATE runtime.cache_new_subtitle_alerts SET rules_key = '17:old', alert_kinds = 0");
+        $this->db->exec("UPDATE runtime.cache_subtitle_content_facts SET rules_key = '17:old', language = 'NL', language_confidence = 1.0");
+
+        self::assertSame('2 new subtitles read.', $this->runTheTask());
+
+        self::assertSame(['EN', 'ES'], $this->keptLanguages());
+        self::assertContains(NewSubtitleAlertKind::ReadsAsAnotherLanguage, $this->keptKinds()[self::MISLABELED]);
+        self::assertSame('2026-12-08 09:00:00', $this->db->querySingle('SELECT ignored_at FROM media_new_subtitles WHERE id = ' . self::MISLABELED));
+    }
+
     /** A VobSub file on a drive that is away is named by the run that could not open it, which makes no claim that every subtitle was read. */
     public function testAVobSubFileThatCannotBeOpenedIsNamedByTheRun(): void
     {
@@ -184,6 +202,18 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
         }
 
         return $kinds;
+    }
+
+    /** @return list<string> the languages kept for the texts, in the order of their codes */
+    private function keptLanguages(): array
+    {
+        $languages = [];
+        $rows = $this->db->query('SELECT DISTINCT language FROM runtime.cache_subtitle_content_facts ORDER BY language');
+        while ($rows !== false && ($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $languages[] = RowCast::string($row['language']);
+        }
+
+        return $languages;
     }
 
     /** The markup of one row in a response. */

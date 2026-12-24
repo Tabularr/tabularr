@@ -21,6 +21,9 @@ final class LanguageCandidates
     /** @var array<string, WordScore> The word tally of each shared script, by script name. */
     public array $wordScores = [];
 
+    /** @var array<string, WordScore> The word tally of every script judged, by script name. */
+    public array $tallies = [];
+
     /** @var array<string, float> */
     private array $largestContribution = [];
 

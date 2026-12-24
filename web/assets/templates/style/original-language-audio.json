@@ -548,6 +548,27 @@
             "field": "original_language",
             "operator": "eq",
             "values": [
+              "Faroese"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "FO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
               "Finnish"
             ],
             "connector": "and",
@@ -1136,6 +1157,27 @@
             "field": "original_language",
             "operator": "eq",
             "values": [
+              "Luxembourgish"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "LB"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
               "Macedonian"
             ],
             "connector": "and",
@@ -1403,6 +1445,27 @@
             "operator": "eq",
             "values": [
               "OS"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Pashto"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "PS"
             ],
             "track": "same",
             "connector": "or",

@@ -70,6 +70,7 @@ This document is the contract the code keeps.
 - [The embedded text cache](#the-embedded-text-cache)
 - [Edit Tracks analysis](#edit-tracks-analysis)
 - [The preview contract](#the-preview-contract)
+- [The language of a text](#the-language-of-a-text)
 - [The SRT readers](#the-srt-readers)
 - [Cleaning options](#cleaning-options)
 - [Plans and the apply router](#plans-and-the-apply-router)
@@ -338,6 +339,43 @@ refuses is listed under "Can't be processed" with the gate's reason.
   `SubtitleChangeReason::UnicodeDecoded`, a normalization, so Clean Subtitle Files leaves
   such a file as it is when nothing else changes.
 
+## The language of a text
+
+`TextLanguageDetector` reads which language a subtitle's text is in, with a confidence, and every
+feature that asks goes through it: Check Actual Subtitle Language, the two tasks that set the
+languages of undetermined subtitles, Embed Subtitles, New Subtitles, and the choice of OCR repairs.
+A caller that writes or warns acts only on a detection whose `isReliable()` holds.
+
+Tabularr reads text in these languages: Afrikaans, Albanian, Amharic, Arabic, Armenian, Azerbaijani, Basque, Belarusian, Bengali, Bosnian, Breton, Bulgarian, Burmese, Catalan, Chinese, Croatian, Czech, Danish, Dutch, English, Esperanto, Estonian, Faroese, Finnish, French, Galician, Georgian, German, Greek, Gujarati, Haitian Creole, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Irish, Italian, Japanese, Kannada, Kazakh, Khmer, Korean, Kurdish, Kyrgyz, Lao, Latin, Latvian, Lithuanian, Luxembourgish, Macedonian, Malay, Malayalam, Maltese, Maori, Marathi, Mongolian, Nepali, Norwegian Bokmål, Norwegian Nynorsk, Pashto, Persian, Polish, Portuguese, Punjabi, Romanian, Russian, Serbian, Sinhala, Slovak, Slovenian, Spanish, Swahili, Swedish, Tagalog, Tajik, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Uzbek, Vietnamese, Welsh, and Yiddish.
+
+- The script decides first. Greek, Thai, and most others name their language alone. Han text is
+  Chinese, Cantonese included, because Tabularr reads the tag `yue` as Chinese.
+- In a shared script, `LanguageVocabulary` holds about 300 words for each language. A word that two
+  languages say about as often is in both lists or in neither, so a word only one of them lists tells
+  them apart. `LanguageVocabularyTest` fails when a list is much longer or shorter than the others.
+- Each list names the share of a text it must cover. The list of a neighbor covers less of a text in
+  a language with no list than it covers of its own, so such a text is not sure.
+- `LanguageLetters` holds the letters each language writes. A word with a letter only one of two
+  neighbors writes counts for that one, and a text with many letters its leader does not write is in
+  another language. Assamese and Tigrinya have no list, and their letters keep them from reading as
+  Bengali and Amharic.
+- `NeighborSpellings` counts words by how they are spelled, for Danish and Norwegian and for Croatian
+  and Serbian. `SerboCroatianForms` tells Bosnian from Croatian: both write `ije`, and Bosnian says
+  `šta` and `ko` where Croatian says `što` and `tko`. A text that picks none of the words only one of
+  them picks is not sure.
+
+The lists were measured on everyday sentences that were not used to choose the words, 100 samples for
+each language and length. On average over the languages that share a script, 92% of the samples of 20
+lines read right and sure, 99% of those of 60 lines, and all of those of 200. Of ten lines, about half
+of the samples are sure. Indonesian, Malay, and Serbian in Latin letters are often not sure at 20 lines
+and nearly always sure at 60. Croatian is sure in half of the samples of 60 lines and in all of those
+of 200. Bosnian is sure in half of the samples of 200 lines. The sentences are those of Tatoeba (CC BY
+2.0), Common Voice (CC0), and FLORES-200 (CC BY-SA 4.0), and none is in the repository.
+
+A change to a list needs its share measured again, and `SubtitleFactsRules::VERSION` raised, so New
+Subtitles reads each kept answer again. After a language gets a list, run
+`php tools/export-subtitle-languages.php`, which writes the languages above and in the manual.
+
 ## Legacy code pages
 
 `LegacyEncoding` reads a subtitle that is not UTF-8. Every reader and writer goes through it, SubFixer included.
@@ -346,7 +384,7 @@ refuses is listed under "Can't be processed" with the gate's reason.
   `LanguageVocabulary` words wins, with at least two. Windows-1252 wins a tie and keeps valid UTF-8
   beside invalid bytes.
 - When no reading wins, a language tag in the file name picks its code page, such as Windows-1253 for `el`.
-  Greek, Hebrew, Thai, Japanese, Chinese, and Korean have no word list, so their name decides.
+  Greek, Thai, Japanese, Chinese, and Korean have no word list, so their name decides.
 - A Windows-1252 reading whose words are mostly letters outside ASCII is a guess. The reader then fails
   with `LegacyEncoding::UNSURE`, and Clean, Fix, Join Video Parts, and their previews leave the file as it is.
 
