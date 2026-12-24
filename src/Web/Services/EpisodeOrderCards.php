@@ -62,6 +62,12 @@ final readonly class EpisodeOrderCards
         ]);
     }
 
+    /** What an action on a series did, as a line in the place of its card, where the series has no card any more. */
+    public function line(int $titleId, string $notice, bool $failed): string
+    {
+        return $this->viewRenderer->render('partials/review-matches-done.php', ['notice' => $notice, 'failed' => $failed, 'titleId' => $titleId, 'undo' => null, 'cardId' => 'episode-card-' . $titleId]);
+    }
+
     /**
      * The half of Media Server: No Match that lists the series, `switch` or `needs`, or '' when
      * neither half lists it, or null when the halves cannot be read, and then the card says nothing of
@@ -121,7 +127,7 @@ final readonly class EpisodeOrderCards
     public function answerOutdated(int $titleId, ?EpisodeOrderReviewRow $row, string $cardOrder, string $viewGroup, string $notice): Response
     {
         $body = $row === null
-            ? $this->viewRenderer->render('partials/review-matches-done.php', ['notice' => $notice, 'failed' => true, 'titleId' => $titleId, 'undo' => null])
+            ? $this->line($titleId, $notice, true)
             : $this->html($row, $cardOrder, $viewGroup, ['notice' => $notice, 'failed' => true, 'undo' => null]);
 
         return Response::html($body)->withHeader('HX-Retarget', '#episode-card-' . $titleId)->withHeader('HX-Reswap', 'outerHTML');

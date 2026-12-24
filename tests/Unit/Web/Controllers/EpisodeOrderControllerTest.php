@@ -1038,6 +1038,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         foreach (['changed' => $controller->useOrder($this->post(['service' => 'thetvdb', 'order' => 'dvd:', 'at' => 'panel'])), 'undone' => $controller->undoUse($this->post(['service' => 'thetvdb', 'order' => 'dvd:', 'chosen' => 'thetvdb|aired:']))] as $change => $answer) {
             self::assertStringContainsString('This series holds no files any more, so nothing was ' . $change . '.', $answer->getBody());
+            self::assertStringContainsString('<article id="episode-card-1"', $answer->getBody(), 'The card is patched in place, so an answer without its id would stand inside it.');
             self::assertSame(['#episode-card-1', 'outerHTML'], [$answer->getHeaders()['HX-Retarget'] ?? null, $answer->getHeaders()['HX-Reswap'] ?? null]);
         }
     }
@@ -1129,6 +1130,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $body = $this->controller(self::ordersOfASeriesWhoseFilesGo(), choices: $choices)->useOrder($this->post(['from' => 'review', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
 
         self::assertStringContainsString('Saved.', $body);
+        self::assertStringContainsString('<article id="episode-card-1"', $body);
         self::assertStringNotContainsString('pm-seasons', $body);
     }
 

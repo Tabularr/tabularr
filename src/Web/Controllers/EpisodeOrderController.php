@@ -315,12 +315,7 @@ final class EpisodeOrderController
     {
         $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
         if ($row->isFailure() || $row->getValue() === null) {
-            return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-done.php', [
-                'notice' => $notice,
-                'failed' => $failed,
-                'titleId' => $titleId,
-                'undo' => null,
-            ])));
+            return $this->matchesChanged->answer(Response::html($this->cards->line($titleId, $notice, $failed)));
         }
 
         return $this->matchesChanged->answer(Response::html($this->cards->html($row->getValue(), $cardOrder, $viewGroup, ['notice' => $notice, 'failed' => $failed, 'undo' => $undo, 'at' => $at, 'usedService' => $usedService, 'used' => $usedOrder])));
