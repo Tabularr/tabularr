@@ -184,7 +184,7 @@ $ sudo rm -r /var/lib/pacman/local/tabularr-*
 $ sudo pacman -U --overwrite '*' ./{file:arch}
 ```
 
-`--overwrite` writes over only the files the package holds. Your library, your settings, and the tasks that waited are in `/var/lib/tabularr`, which an upgrade never touches.
+`--overwrite` writes over only the files the package holds. When the computer started again in the meantime, Tabularr does not run yet, and `sudo systemctl start tabularr` starts it. Your library, your settings, and the tasks that waited are in `/var/lib/tabularr`, which an upgrade never touches.
 
 ## Remove it
 
