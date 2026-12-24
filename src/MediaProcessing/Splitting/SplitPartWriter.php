@@ -24,6 +24,7 @@ use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
+use App\MediaProcessing\Pipeline\Services\Mp4VideoTags;
 
 /**
  * Gives every part of a split what the file had and FFmpeg's segment muxer does not.
@@ -115,10 +116,27 @@ class SplitPartWriter
         }
 
         return Result::successWithObject(
-            new SplitSource($path, $durationSeconds, $covers, $inFile, $statistics, $attachments, $disposition ?? '0', $isMp4, $hides->getValue(), round($videoStart - $fileStart, 6)),
+            new SplitSource($path, $durationSeconds, $covers, $inFile, $statistics, $attachments, $disposition ?? '0', $isMp4, $hides->getValue(), round($videoStart - $fileStart, 6), $isMp4 ? self::exactTag($streams->getValue()) : null),
             '',
             LogLevel::Debug,
         );
+    }
+
+    /**
+     * The tag an exact part of an MP4, M4V, or MOV gets for its H.265 video, or null for a video of another codec: that
+     * of the file, or the one Apple asks for where the file has another, as {@see Mp4VideoTags} says.
+     *
+     * @param list<array<string, mixed>> $streams
+     */
+    private static function exactTag(array $streams): ?string
+    {
+        $video = array_find($streams, static fn(array $stream): bool => ($stream['codec_type'] ?? null) === 'video' && !FfmpegStreamMap::isCover($stream)) ?? [];
+
+        return match (true) {
+            ($video['codec_name'] ?? null) !== 'hevc'         => null,
+            ($video['codec_tag_string'] ?? null) === 'hev1' => 'hev1',
+            default                                           => 'hvc1',
+        };
     }
 
     /**
@@ -265,6 +283,7 @@ class SplitPartWriter
                 ->with('-map_metadata', '0', '-map_chapters', '1', '-c', 'copy', '-disposition:0', $source->disposition)
                 ->withAll(self::attachArguments($source))
                 ->withWhen($extension === 'm4v', '-f', 'mp4')
+                ->withWhen($exactly && $source->exactTag !== null, '-tag:v:0', (string) $source->exactTag)
                 ->withAll($times->getValue())
                 ->with($outputPath);
             $prepared = $this->streamCopy->prepare($command, $partPath, $extension, part: true)->log($this->resultHandler, __METHOD__);

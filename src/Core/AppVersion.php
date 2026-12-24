@@ -93,7 +93,7 @@ final class AppVersion
     public const string LICENSE_URL = 'https://www.gnu.org/licenses/agpl-3.0.html';
 
     /** The SemVer core, major.minor.patch. Only a release commit bumps it. */
-    public const string VERSION = '0.3.0';
+    public const string VERSION = '0.3.1';
 
     /**
      * The build number, which is the fourth segment, as in Sonarr's `4.0.10.2544`.

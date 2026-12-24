@@ -202,7 +202,7 @@ final class ExactCutterTest extends TestCase
         // What mkvmerge measured over the whole file is not true of a part.
         self::assertSame([], array_values(array_intersect(['BPS=1', 'DURATION=1'], $argv)));
         // The part ends at the next cut on the output's own times, never on the input's.
-        self::assertSame(['-copypriorss', '0', '-copypriorss:v:0', '1', '-tag:v', 'hvc1', '-copypriorss:s', '1', '-bsf:s', "noise=drop='lt(pts\\,0)*lte(pts+duration\\,0)',setts=pts='max(0\\,PTS)':dts='max(0\\,PTS)':duration='max(0\\,min(PTS+DURATION\\,59.760000/TB)-max(0\\,PTS))'", '-t', '59.760000', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -15));
+        self::assertSame(['-copypriorss', '0', '-copypriorss:v:0', '1', '-tag:v', 'hev1', '-copypriorss:s', '1', '-bsf:s', "noise=drop='lt(pts\\,0)*lte(pts+duration\\,0)',setts=pts='max(0\\,PTS)':dts='max(0\\,PTS)':duration='max(0\\,min(PTS+DURATION\\,59.760000/TB)-max(0\\,PTS))'", '-t', '59.760000', '-avoid_negative_ts', 'make_zero', '/tmp/part.mp4'], array_slice($argv, -15));
         self::assertSame(1, count(array_keys($argv, '-t', true)));
     }
 

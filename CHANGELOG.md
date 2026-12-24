@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1-beta] - 2026-12-24
+
+0.3.1-beta corrects one fault of 0.3.0-beta that damaged the parts of some split videos, and changes
+nothing else. If you use Split Multi-Episode Files on Windows, on a Mac, or on a Linux system with
+FFmpeg 8 or newer, install this version before you split another file.
+
+### Fixed
+
+- **Tasks — Split again the H.265 MP4, M4V, and MOV files that 0.3.0-beta split with FFmpeg 8 or newer.**
+  Media Tools on Windows and Homebrew on a Mac install such an FFmpeg, and so do Arch Linux, Fedora 44,
+  openSUSE, and Ubuntu 26.04. When Exact Cuts was on, as it is by default, Split Multi-Episode Files
+  could leave out the last few frames of the first part, and break the picture of every later part a
+  few seconds after its start. This version splits these files right, but it does not repair the parts
+  you already have. Reject them in Staged Files, or restore the original from the trash, and split the
+  file again. Parts of an MKV or a TS file, and parts of an H.264 video, were right. So were all parts
+  made in the Docker image, on Debian, or on Ubuntu 24.04, which have an older FFmpeg.
+
 ## [0.3.0-beta] - 2026-12-23
 
 0.3.0-beta adds 34 new tasks, reads image-based subtitles as text, edits subtitles cue by cue beside

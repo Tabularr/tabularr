@@ -757,8 +757,11 @@ class ExactCutter
         }
         $command = $command->withAll(self::tagsOf($streams, $videoIndex, 'v:0'))->with('-map_chapters', '-1', '-c', 'copy')->withAll(self::FROM_THE_CUT_ON)
             ->withWhen($from === null && self::has('audio', $streams), '-copypriorss:a', '1', '-bsf:a', "noise=drop='lt(pts\,0)*lte(pts+duration\,0)'");
-        if (Cast::toString($plan->stream['codec_tag_string'] ?? '') === 'hvc1') {
-            $command = $command->with('-tag:v', 'hvc1');
+        // The re-encoded pictures and the copied ones each carry the settings they are decoded with. FFmpeg 9.1
+        // takes those out of an H.265 video tagged `hvc1` as it writes the pieces into an MP4, and every copied picture then broke, as
+        // a lab guest measured. This tag keeps them, and the copy the caller makes gives the part its own.
+        if (Cast::toString($plan->stream['codec_name'] ?? '') === 'hevc') {
+            $command = $command->with('-tag:v', 'hev1');
         }
         // FFmpeg writes the Dolby Vision record into an MP4 only when told to, as a lab guest measured.
         if (ExactCutEncoder::dolbyVisionProfile($plan->sideData) !== null) {

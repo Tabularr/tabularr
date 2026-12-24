@@ -202,6 +202,24 @@ final class SplitPartWriterTest extends TestCase
         self::assertFileDoesNotExist($argv[7]);
     }
 
+    /** An exact part of an MP4 is written with a tag that keeps the settings of its two pieces, and its second copy gives it the tag of the file, or the one Apple asks for. */
+    public function testAnExactPartOfAnMp4GetsTheTagOfItsFileBack(): void
+    {
+        foreach (['hvc1' => 'hvc1', 'hev1' => 'hev1', 'dvh1' => 'hvc1'] as $tag => $expected) {
+            $before = count($this->commands);
+            $writer = $this->writer([[...self::stream(0, 'video', 'hevc'), 'codec_tag_string' => $tag]]);
+            $source = $this->read($writer, '/media/a.mp4');
+            self::assertTrue($writer->writePart($source, '/tmp/part.mp4', $this->dir . '/one.mp4', 0.0, 50.0, exactly: true)->isSuccess());
+            self::assertTrue($writer->writePart($source, '/tmp/part.mp4', $this->dir . '/two.mp4', 0.0, 50.0)->isSuccess());
+
+            [$exact, $plain] = [$this->commands[$before] ?? [], $this->commands[$before + 1] ?? []];
+            self::assertSame($expected, $exact[(int) array_search('-tag:v:0', $exact, true) + 1] ?? null);
+            self::assertNotContains('-tag:v:0', $plain);
+        }
+        self::assertNull($this->read($this->writer([self::stream(0, 'video', 'h264')]), '/media/a.mp4')->exactTag);
+        self::assertNull($this->read($this->writer([self::stream(0, 'video', 'hevc')]), '/media/a.mkv')->exactTag);
+    }
+
     /** FFmpeg keeps an MP4's cover with the first packets of the file, so each part takes it from the file. */
     public function testEachMp4PartTakesTheCoverFromTheFile(): void
     {
