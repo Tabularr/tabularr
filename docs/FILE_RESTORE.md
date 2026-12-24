@@ -393,7 +393,11 @@ effect. Whoever stops a worker ends it two seconds after asking, so the edit run
 TASK_ENGINE.md describes. The bytes are kept in memory up to 16 MB and read from a file past that,
 because a task worker has 128 MB and the fonts of one anime episode can take more. A
 btrfs disk that is full refuses to cut off what the edit wrote at the end of the file, so the file
-keeps those bytes after its last element, where a player ignores them, and the row says how many.
+keeps those bytes after its last element, where a player ignores them, and the row says how many. The file under
+`runtime/mkv-edits/` that the next paragraph describes then holds those bytes alone, as `KeptHeaderFile::owe()` writes it, and
+`StoppedMkvEditsDuty` cuts them off once the disk has room. It cuts only a file of the same size and date, with the same
+picture and sound, whose end holds those bytes and no other, and forgets any other. It writes nothing on the Events page, because
+nothing was wrong with the file. Another edit that fails on the full disk owes what both edits left.
 
 A power cut, or a system that kills the worker, leaves nobody to put the bytes back, so they are on the disk
 before the edit starts. `KeptHeaderFiles` keeps one `KeptHeaderFile` for each video that is edited, under

@@ -118,7 +118,7 @@ class AddBlankForcedSubtitleTracks extends AbstractBatchProcessor implements Sch
     #[SkipReason(when: 'The file is not an MKV, MP4, or M4V. A MOV is among them, because its remux cannot keep the forced flag.', blocked: true)]
     private const string UNSUPPORTED_CONTAINER = 'Supported video containers are MKV, MP4, and M4V. MOV remuxing cannot preserve the forced flag';
 
-    #[SkipReason(when: 'An MP4 or M4V holds a data stream, such as a timecode or chapter text track, which the remux would drop.', blocked: true)]
+    #[SkipReason(when: 'An MP4 or M4V holds a data stream that is no timecode, such as the GPS track of an action camera, which the remux would drop.', blocked: true)]
     private const string DATA_STREAM = 'The video has a data stream that cannot be preserved by this remux';
 
     #[SkipReason(when: '*Skip Already Forced Files* is on and a subtitle track of the video is flagged forced, in any language.')]

@@ -34,6 +34,10 @@ use Override;
  * Sonarr or a person can rename the video before that, and Tabularr can move it to the trash. So a video that is
  * no longer where it was edited is looked for where the library has it now, see {@see LiveFileFinder::placeOf()}.
  *
+ * A file is left behind too by a failed edit on a full disk that refused to cut off the last bytes the edit had written, as btrfs
+ * does. They are cut off the same way once the disk has room, and the Events page says nothing of it, because
+ * nothing was wrong with the video.
+ *
  * The video is asked about through {@see UnreachableRootGuard} first, because a read of a share that
  * does not answer would hold the runner. A video that is not there, as while its share is not mounted
  * yet, or that a library set to read only keeps from being written, is tried again later, and
@@ -107,7 +111,7 @@ final class StoppedMkvEditsDuty implements BackgroundDuty
 
     private function settled(KeptHeaderFile $file): StoppedMkvEdit
     {
-        $video = $file->kept()[0] ?? null;
+        $video = $file->owed()->video ?? $file->kept()[0] ?? null;
         if ($video === null) {
             return $this->keeper->settle($file);
         }

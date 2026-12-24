@@ -20,12 +20,14 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\HeaderLoss;
 use App\MediaProcessing\Pipeline\Models\KeptMatroskaHeader;
+use App\MediaProcessing\Pipeline\Models\OwedMkvTail;
 use App\MediaProcessing\Pipeline\Models\StoppedMkvEdit;
 use App\Streaming\MatroskaEditCheck;
 use App\Streaming\MatroskaEditTrace;
 use App\Streaming\MatroskaLayout;
 use App\Streaming\MatroskaSegment;
 use Closure;
+use Generator;
 
 /**
  * Leaves a person's own MKV as it was when an edit of its header fails.
@@ -96,7 +98,7 @@ class MatroskaHeaderKeeper
     public function edit(string $path, Closure $edit, array $writes = [MatroskaSegment::ID_INFO, MatroskaSegment::ID_TRACKS, MatroskaSegment::ID_TAGS]): Result
     {
         return StopHold::during(function () use ($path, $edit, $writes): Result {
-            $file = $this->fileFor($path);
+            [$file, $owed] = $this->fileFor($path);
             $before = FreshFileStat::of($path);
             $kept = $this->keep($path, $file, $writes);
             // Reading a large header over a slow share takes time, and a stop that came meanwhile is followed
@@ -104,8 +106,8 @@ class MatroskaHeaderKeeper
             $isOnItsDisk = true;
             $edited = StopHold::stopAsked()
                 ? Result::commandFailure('The run was stopped before the edit')->withCategory(LogCategory::forClass(self::class))
-                : InPlaceEdit::during(function () use ($path, $edit, $before, $kept, &$isOnItsDisk): Result {
-                    $edited = $this->guarded($path, $edit, $before, $kept);
+                : InPlaceEdit::during(function () use ($path, $edit, $before, $kept, $file, $owed, &$isOnItsDisk): Result {
+                    $edited = $this->guarded($path, $edit, $before, $kept, $file, $owed);
                     if ($edited->isSuccess()) {
                         // mkvpropedit leaves its writes to the system, which a loss of power now would still lose.
                         $isOnItsDisk = $this->fileTransfer->syncToDisk($path);
@@ -113,9 +115,10 @@ class MatroskaHeaderKeeper
 
                     return $edited;
                 });
-            // A file that is still damaged is put back once it can be read and written again, and one that its disk
-            // refused is looked at then.
-            $kept !== null && ($edited->getFailureReason() === HeaderLoss::NotPutBack || !$isOnItsDisk) ? $file?->leave() : $file?->delete();
+            // A file that is still damaged is put back once it can be read and written again, one that its disk
+            // refused is looked at then, and what a full disk left at the end of one that was put back is cut off
+            // once the disk has room.
+            ($kept !== null && ($edited->getFailureReason() === HeaderLoss::NotPutBack || !$isOnItsDisk)) || $file?->owes() === true ? $file?->leave() : $file?->delete();
 
             return $edited;
         });
@@ -127,12 +130,18 @@ class MatroskaHeaderKeeper
      * {@see MatroskaEditCheck} says that the edit did not finish, so an edit that had finished stays, and so does what
      * a person or another program changed in the file since.
      *
+     * A file that holds the bytes a full disk did not cut off has them cut off, as {@see cutOff()} says.
+     *
      * `$file` is deleted unless the answer is {@see StoppedMkvEdit::Later}, after which the caller lets go of it.
      *
      * @param string|null $at Where the video is now, or null for where it was edited.
      */
     public function settle(KeptHeaderFile $file, ?string $at = null): StoppedMkvEdit
     {
+        $owed = $file->owed();
+        if ($owed !== null) {
+            return $this->cutOff($file, $at === null ? $owed : new OwedMkvTail($at, $owed->cutAt, $owed->modifiedAt, $owed->tail, $owed->content));
+        }
         $read = $file->kept();
         if ($read === null) {
             $file->delete();
@@ -183,24 +192,112 @@ class MatroskaHeaderKeeper
     }
 
     /**
-     * The file that keeps the header of the video at `$path` during its edit, or null where there is none.
-     * One that an earlier edit of the video left is settled first, and stays as it is while it cannot be.
+     * Cuts the bytes a failed edit left at the end of a video off, once its disk has room. Nothing was wrong with the
+     * video, so only the log for a developer says so.
+     *
+     * Only the file they were left in is cut: one of the same size and date, with the same picture and sound, whose
+     * end holds those bytes and no other. Any other file is no longer that one, so nothing is owed to it.
      */
-    private function fileFor(string $path): ?KeptHeaderFile
+    private function cutOff(KeptHeaderFile $file, OwedMkvTail $owed): StoppedMkvEdit
+    {
+        $isTheFile = self::endsWith($owed);
+        if ($isTheFile === null) {
+            return StoppedMkvEdit::Later;
+        }
+        if ($isTheFile) {
+            $pieces = static function () use ($owed): Generator {
+                foreach ($owed->content as $place => $bytes) {
+                    yield [$place, $bytes];
+                }
+            };
+            $cut = $this->fileTransfer->putBackPieces($owed->video, $pieces, $owed->cutAt, $owed->modifiedAt)->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+            if ($cut->isFailure() || $cut->getValue() !== 0) {
+                return StoppedMkvEdit::Later;
+            }
+            $this->logger->debug('Cut ' . CountFormatter::withNoun(strlen($owed->tail), 'byte', 'bytes') . ' that a failed edit had left off the end of ' . LogText::path($owed->video) . '.', LogCategory::forClass(self::class));
+        }
+        $file->delete();
+
+        return $isTheFile ? StoppedMkvEdit::PutBack : StoppedMkvEdit::NothingOwed;
+    }
+
+    /** Whether the video is the one the bytes were left in and ends with them alone, or null when it cannot be read. */
+    private static function endsWith(OwedMkvTail $owed): ?bool
+    {
+        $stat = FreshFileStat::of($owed->video);
+        if ($stat !== null && ($stat['size'] !== $owed->size() || $stat['mtime'] !== $owed->modifiedAt)) {
+            return false;
+        }
+        $handle = $stat === null ? false : @fopen(WindowsLongPath::forPhp($owed->video), 'rb');
+        if ($handle === false) {
+            return null;
+        }
+        $same = true;
+        foreach ($owed->content + [$owed->cutAt => $owed->tail] as $place => $bytes) {
+            $read = fseek($handle, $place) === 0 ? @stream_get_contents($handle, strlen($bytes)) : false;
+            $same = $read === false ? null : ($same === null ? null : $same && $read === $bytes);
+        }
+        fclose($handle);
+
+        return $same;
+    }
+
+    /**
+     * Has the file under the data root name what stands after the earlier end of a video that was put back, so that the
+     * background runner cuts it off, and says whether it does. Bytes an edit before this one left there are owed with them.
+     */
+    private function owe(string $path, KeptMatroskaHeader $kept, ?KeptHeaderFile $file, ?OwedMkvTail $earlier): bool
+    {
+        $cutAt = $earlier !== null && $earlier->size() === $kept->layout->fileBytes ? $earlier->cutAt : $kept->layout->fileBytes;
+        $stat = FreshFileStat::of($path);
+        $length = $stat === null ? 0 : $stat['size'] - $cutAt;
+        $handle = $file === null || $stat === null || $length < 1 || $length > OwedMkvTail::MOST_BYTES ? false : @fopen(WindowsLongPath::forPhp($path), 'rb');
+        if ($file === null || $stat === null || $handle === false) {
+            return false;
+        }
+        $tail = fseek($handle, $cutAt) === 0 ? @stream_get_contents($handle) : false;
+        fclose($handle);
+        // What an earlier edit left can stand among the places the file is known by, and it goes too.
+        $content = [];
+        foreach ($kept->content as $place => $bytes) {
+            if ($place < $cutAt) {
+                $content[$place] = substr($bytes, 0, $cutAt - $place);
+            }
+        }
+
+        return $tail !== false && strlen($tail) === $length && ($earlier === null || str_starts_with($tail, $earlier->tail))
+            && $file->owe(new OwedMkvTail($path, max(0, $cutAt), $stat['mtime'], $tail, $content));
+    }
+
+    /**
+     * The file that keeps the header of the video at `$path` during its edit, or null where there is none.
+     * One that an earlier edit of the video left is settled first, and stays as it is while it cannot be. Bytes a full
+     * disk still does not cut off come back beside the file, because this edit takes the place of what names them.
+     *
+     * @return array{KeptHeaderFile|null, OwedMkvTail|null}
+     */
+    private function fileFor(string $path): array
     {
         $this->settleOneOfAnotherName($path);
         $file = $this->files->of($path);
-        if ($file?->kept() === null) {
-            return $file;
+        $owed = $file?->owed();
+        if ($file === null || ($owed === null && $file->kept() === null)) {
+            return [$file, null];
         }
-        $this->waitForItsTool($file, $path);
-        if (StopHold::stopAsked() || $this->settle($file) === StoppedMkvEdit::Later) {
-            $file->leave();
-
-            return null;
+        // Bytes that are owed were left by an edit that had ended, so no tool writes any more.
+        if ($owed === null) {
+            $this->waitForItsTool($file, $path);
         }
+        $stops = StopHold::stopAsked();
+        if (!$stops && $this->settle($file) !== StoppedMkvEdit::Later) {
+            return [$this->files->of($path), null];
+        }
+        if (!$stops && $owed !== null) {
+            return [$file, $owed];
+        }
+        $file->leave();
 
-        return $this->files->of($path);
+        return [null, null];
     }
 
     /**
@@ -241,9 +338,10 @@ class MatroskaHeaderKeeper
     /**
      * @param Closure(): Result<null> $edit
      * @param array{size: int, mtime: int}|null $before
+     * @param OwedMkvTail|null $owed What an edit before this one left at the end of the file.
      * @return Result<null>
      */
-    private function guarded(string $path, Closure $edit, ?array $before, ?KeptMatroskaHeader $kept): Result
+    private function guarded(string $path, Closure $edit, ?array $before, ?KeptMatroskaHeader $kept, ?KeptHeaderFile $file, ?OwedMkvTail $owed): Result
     {
         $edited = $edit();
         if ($edited->isSuccess() && !self::lostTracks($path, $kept)) {
@@ -272,6 +370,10 @@ class MatroskaHeaderKeeper
                 . ($kept?->isOnTheDisk() === true ? "\nTabularr puts it back once the file can be read and written again." : ''));
         }
         if ($untouched) {
+            if ($kept !== null && $owed !== null) {
+                $this->owe($path, $kept, $file, $owed);
+            }
+
             return $failure;
         }
         if ($kept === null || !$kept->layout->whole) {
@@ -281,12 +383,14 @@ class MatroskaHeaderKeeper
         $this->logger->info('The edit of ' . LogText::path($path) . ' failed, and the file was put back as it was before it.', LogCategory::forClass(self::class));
 
         $after = $putBack->getValue() ?? 0;
+        $isStillWritten = $after > 0 && self::isStillWritten($path, $kept);
+        $isOwed = !$isStillWritten && ($after > 0 || $owed !== null) && $this->owe($path, $kept, $file, $owed);
 
         // It comes before what the tool said, whose last words are that the file has been modified.
         return Result::commandFailure('The edit failed, and the file was put back as it was before it' . match (true) {
-            $after === 0                       => '.',
-            self::isStillWritten($path, $kept) => ', while another program went on writing at its end.',
-            default                            => ', except for ' . CountFormatter::withNoun($after, 'byte', 'bytes') . ' that the edit added at its end and that could not be cut off.',
+            $after === 0     => '.',
+            $isStillWritten  => ', while another program went on writing at its end.',
+            default          => ', except for ' . CountFormatter::withNoun($after, 'byte', 'bytes') . ' that the edit added at its end' . ($isOwed ? ', which Tabularr cuts off once the disk has room.' : ' and that could not be cut off.'),
         }, $failure->getLogLevel())
             ->withCause($failure)
             ->withCategory(LogCategory::forClass(self::class));

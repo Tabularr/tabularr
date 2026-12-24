@@ -26,8 +26,10 @@ use App\MediaProcessing\Pipeline\Services\Mp4DolbyVision;
  * verify/exact-cuts-edit-lists-room-and-dolby-vision-copies-2026-12-22).
  * The other kinds keep the keyframe cut, because the re-encoded seconds would lose what makes them:
  * profile 5 has no HDR10 picture beneath its metadata and FFmpeg cannot set the profile for its
- * re-encode, profile 7 has an enhancement layer a re-encode of the base layer cannot hold, and no
- * option of FFmpeg 7.1 passes HDR10+ metadata to libx265, which the guest measured too.
+ * re-encode, and profile 7 has an enhancement layer a re-encode of the base layer cannot hold.
+ *
+ * HDR10+ metadata is written by an x265 that was built with it, from a file of the frames' own, as
+ * {@see Hdr10PlusFrames} explains.
  */
 final class ExactCutEncoder
 {
@@ -59,7 +61,7 @@ final class ExactCutEncoder
     private const string PROGRAM_STREAM = 'mpeg';
 
     /** The side data ffprobe reports a frame's HDR10+ metadata in. */
-    private const string HDR10_PLUS = 'HDR Dynamic Metadata SMPTE2094-40 (HDR10+)';
+    public const string HDR10_PLUS = 'HDR Dynamic Metadata SMPTE2094-40 (HDR10+)';
 
     /**
      * The most bits a second and the largest buffer, in kilobits, the Main tier of each H.265 level
@@ -108,7 +110,7 @@ final class ExactCutEncoder
         if ($dolbyVision !== null && ($dolbyVision !== 8 || $codec !== 'hevc')) {
             return sprintf('because the video of this file is Dolby Vision profile %d, which %s does not re-encode', $dolbyVision, NameMark::of('Exact Cuts'));
         }
-        if (isset($sideData[self::HDR10_PLUS])) {
+        if (isset($sideData[self::HDR10_PLUS]) && ($codec !== 'hevc' || !self::isWrittenByX265($sideData[self::HDR10_PLUS]))) {
             return 'because ' . NameMark::of('Exact Cuts') . ' cannot keep the HDR10+ metadata of this file in the seconds it re-encodes';
         }
         // A frame that starts within the packet of the one before it has no time there, so a copy that
@@ -118,6 +120,17 @@ final class ExactCutEncoder
         }
 
         return null;
+    }
+
+    /**
+     * Whether the file x265 reads HDR10+ metadata from can hold that of a frame, which it cannot for more than one
+     * window and for a share of bright pixels.
+     *
+     * @param array<string, mixed> $metadata
+     */
+    private static function isWrittenByX265(array $metadata): bool
+    {
+        return Cast::toInt($metadata['num_windows'] ?? 1) === 1 && self::fraction($metadata['fraction_bright_pixels'] ?? 0) === 0.0;
     }
 
     /** Why a file whose frames near a cut name no time keeps the cut a stream copy makes, as {@see refusal()} says it. */
@@ -144,9 +157,10 @@ final class ExactCutEncoder
      *
      * @param array<string, mixed> $stream The first video stream, as ffprobe reports it.
      * @param array<string, array<string, mixed>> $sideData Its HDR side data by type, from the stream or its first frame.
+     * @param string|null $hdr10Plus The file with the HDR10+ metadata of the frames, for a stream that has it.
      * @return list<string>
      */
-    public static function arguments(array $stream, array $sideData, int $frames): array
+    public static function arguments(array $stream, array $sideData, int $frames, ?string $hdr10Plus = null): array
     {
         $codec = Cast::toString($stream['codec_name'] ?? '');
         $profile = Cast::toString($stream['profile'] ?? '');
@@ -195,6 +209,9 @@ final class ExactCutEncoder
         if ($light !== null && isset($light['max_content'])) {
             $params[] = sprintf('max-cll=%d,%d', Cast::toInt($light['max_content']), Cast::toInt($light['max_average'] ?? 0));
             $params[] = 'hdr10=1';
+        }
+        if ($hdr10Plus !== null) {
+            $params[] = Hdr10PlusFrames::option($hdr10Plus);
         }
         array_push($arguments, '-x265-params', implode(':', array_values(array_unique($params))));
         if ($dolbyVision) {

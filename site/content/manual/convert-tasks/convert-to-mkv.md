@@ -22,7 +22,7 @@ Reach for it when the tasks you want to run need an MKV, such as {task:0add3a7e}
 
 A library gathers files in many containers: MP4 from one source, AVI from an old rip, M2TS from a disc. Some players handle Matroska best, and some of Tabularr's tasks work only on MKV files.
 
-The task rewrites each such file as an MKV with mkvmerge. Every video and audio track keeps its codec, and every track its language, its title, and its default, forced, and other flags, as far as the source's container holds them. The file takes the `.mkv` extension in place of its own.
+The task rewrites each such file as an MKV with mkvmerge. Every video and audio track keeps its codec, and every track its language, its title, and its default, forced, and other flags, as far as the source's container holds them. An MKV has no track for the timecode a camera can write into a MOV or an MP4, from which an editing program numbers the frames, so the MKV does not have it. The file takes the `.mkv` extension in place of its own.
 
 ## How it works
 

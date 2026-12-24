@@ -29,7 +29,9 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Formats\VideoContainers;
+use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 use App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties;
+use App\MediaProcessing\Pipeline\Services\PartTimecode;
 
 /**
  * Cuts a multi-episode media file into one file per episode, in the output temp directory.
@@ -43,7 +45,10 @@ use App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties;
  *
  * What the segment muxer leaves out of a part is added by {@see SplitPartWriter}, and the subtitle lines
  * that run across a cut are given to the parts on both sides of it by {@see KeyframePartLines}. FFmpeg gives
- * the timecode of a MOV to the first part alone, so each later part gets a {@see PartTimecode} of its own.
+ * the timecode of a MOV to the first part alone and that of an MP4 to none, so each other part gets a {@see PartTimecode} of its own.
+ *
+ * A part that starts on a keyframe of an open group of pictures is cut without the pictures that keyframe shows
+ * before itself, which {@see LeadingPictures} finds, because they would show broken.
  *
  * A stream copy starts each part on the first keyframe at or after its cut, so a part's start
  * and length come from the segment list ffmpeg writes beside the segments, which names where
@@ -69,6 +74,9 @@ final class MediaSplitter
     /** What the log says when a later part could not be given a timecode. */
     private const string TIMECODE_LOST = 'It has no timecode, because the copy that adds one could not be written.';
 
+    /** What the log says when FFmpeg could not leave out the pictures a part cannot show. */
+    private const string PICTURES_LEFT = 'The first pictures of a part can be broken, because FFmpeg could not leave out those that need a picture before the cut.';
+
     /** The segment list beside the segments, named after the same temp prefix. */
     private const string LIST_SUFFIX = '_segments.csv';
 
@@ -88,6 +96,7 @@ final class MediaSplitter
         private readonly ExactCutter $exactCutter,
         private readonly MatroskaTrackProperties $trackProperties,
         private readonly KeyframePartLines $partLines,
+        private readonly LeadingPictures $leadingPictures,
     ) {}
 
     /**
@@ -226,7 +235,7 @@ final class MediaSplitter
         $cmd = $prepared->getValue();
 
         if ($exact !== null) {
-            $cut = $this->cutExactly($source, $exact, $prefix, $ext, $episodes, $finalPaths);
+            $cut = $this->cutExactly($source, $exact, $prefix, $ext, $episodes, $finalPaths, $hasSubtitleFiles);
             if ($cut->isSuccess()) {
                 $this->discardWritten($prefix, $ext, count($episodes));
                 $this->outputTemps->release($anchor);
@@ -261,14 +270,34 @@ final class MediaSplitter
         if ($lineOptions !== []) {
             $files->record($linesPath);
         }
-        $execResult = $this->runCut($cmd->withAll($lineOptions));
-        if ($execResult->isFailure() && $lineOptions !== [] && WorkStops::in($execResult) === null) {
-            // The split goes on without the lines at its cuts, as for a disk that has room for the parts alone.
-            $this->logger->warning(self::LINES_LOST . "\n" . $execResult->getMessage());
+        $broken = $this->brokenAt($file, $cuts);
+        $leaveOut = LeadingPictures::leaveOut(array_merge(...array_column($broken, 'lost')), $source->videoStart);
+        $execResult = $this->runCut(FfmpegStreamMap::withOutputOptions($cmd, $leaveOut)->withAll($lineOptions));
+        if ($execResult->isFailure() && ($lineOptions !== [] || $leaveOut !== []) && WorkStops::in($execResult) === null) {
+            // The split goes on without the lines at its cuts, as for a disk that has room for the parts alone, and
+            // with every picture, as for an FFmpeg whose filter does not leave one out.
+            $this->logger->warning(($lineOptions === [] ? self::PICTURES_LEFT : self::LINES_LOST) . "\n" . $execResult->getMessage());
             $files->discardAll();
             $this->deleteWritten($prefix, $ext, count($episodes));
             $lineOptions = [];
+            $leaveOut = [];
             $execResult = $this->runCut($cmd);
+        }
+
+        // A cut counts from the start of the video, and the segment list from the start of the file.
+        $requested = [0.0, ...array_map(static fn(float $cut): float => $cut + $source->videoStart, $cuts)];
+        $listed = $execResult->isFailure() ? [] : $this->readSegmentList($listPath);
+        $parts = array_map(static fn(int $part): string => self::writtenSegment($prefix, $ext, $part), range(0, count($episodes) - 1));
+        $startsOf = fn(): Result => $this->partLines->starts($file, array_map(static fn(int $part): ?float => $listed[$part][0] ?? null, array_keys($parts)), $parts);
+        $starts = $leaveOut === [] || $execResult->isFailure() ? null : $startsOf();
+        if ($starts !== null && !self::startsWhereExpected($starts, $broken, $source->videoStart)) {
+            // Pictures were left out before a keyframe no part starts on, or it is not known that none were.
+            $this->logger->debug('The parts do not start on the keyframes that were read, so the file is cut again with every picture.');
+            $this->deleteWritten($prefix, $ext, count($episodes));
+            $leaveOut = [];
+            $starts = null;
+            $execResult = $this->runCut($cmd->withAll($lineOptions));
+            $listed = $execResult->isFailure() ? [] : $this->readSegmentList($listPath);
         }
         if ($execResult->isFailure()) {
             $files->discardAll();
@@ -277,16 +306,9 @@ final class MediaSplitter
             return Result::commandFailure('Splitting failed: ' . $execResult->getMessage())->withCause($execResult);
         }
 
-        // A cut counts from the start of the video, and the segment list from the start of the file.
-        $requested = [0.0, ...array_map(static fn(float $cut): float => $cut + $source->videoStart, $cuts)];
-        $listed = $this->readSegmentList($listPath);
         $text = $streams->isFailure() ? $streams : $this->partLines->mp4Text($streams->getValue(), $file);
         $hasLines = $lineOptions !== [] || $text->isFailure() || $text->getValue() !== [];
-        $starts = !$hasLines && !$hasSubtitleFiles && $source->timecode === null ? Result::successWithArray([], '', LogLevel::Debug) : $this->partLines->starts(
-            $file,
-            array_map(static fn(int $part): ?float => $listed[$part][0] ?? null, range(0, count($episodes) - 1)),
-            array_map(static fn(int $part): string => self::writtenSegment($prefix, $ext, $part), range(0, count($episodes) - 1)),
-        );
+        $starts ??= !$hasLines && !$hasSubtitleFiles && $source->timecode === null ? Result::successWithArray([], '', LogLevel::Debug) : $startsOf();
         if ($hasSubtitleFiles && $starts->isFailure()) {
             $this->logger->notice("The subtitle files beside the parts can stand a tenth of a second early, because the picture each part starts on is not known.\n" . $starts->getMessage());
         }
@@ -343,7 +365,11 @@ final class MediaSplitter
 
             $lines = $linesOf($position - 1, $written);
             $keyframe = $starts->isFailure() ? null : $starts->getValue()[$position - 1] ?? null;
-            $pictureAt = $source->timecode === null || $keyframe === null ? null : $keyframe - $source->videoStart;
+            $pictureAt = match (true) {
+                $source->timecode === null => null,
+                $position === 1            => $source->keepsItsTimecodeInTheFirstPart() ? null : 0.0,
+                default                    => $keyframe === null ? null : $keyframe - $source->videoStart,
+            };
             // Finished once, before a copy with the lines or the timecode that can fail and be made again without them.
             $adds = $lines !== null || $pictureAt !== null;
             $finished = !$adds ? null : $this->partWriter->finishPart($source, $written);
@@ -384,7 +410,6 @@ final class MediaSplitter
                 $this->outputTemps->release($anchor);
                 return $restored;
             }
-            $shown = !$hasSubtitleFiles || $keyframe === null ? null : $this->partLines->pictureAt($tempResult->getValue())->log($this->resultHandler, __METHOD__);
             $segments[] = new SplitSegment(
                 $tempResult->getValue(),
                 $final,
@@ -392,7 +417,8 @@ final class MediaSplitter
                 max(0.0, $end - $start),
                 videoStart: $source->videoStart,
                 keyframeInFile: $hasSubtitleFiles ? $keyframe : null,
-                pictureAt: $shown === null || $shown->isFailure() ? 0.0 : $shown->getValue(),
+                pictureAt: $hasSubtitleFiles && $keyframe !== null ? $this->shownAt($tempResult->getValue()) : 0.0,
+                lostBefore: $leaveOut === [] || $position < 2 ? 0 : count($broken[$position - 2]['lost'] ?? []),
             );
         }
 
@@ -406,6 +432,44 @@ final class MediaSplitter
             'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . '.',
             LogLevel::Debug,
         );
+    }
+
+    /**
+     * What each of these cuts on keyframes leaves out of both parts beside it, as a dry run says it: how many
+     * frames, and the time of the keyframe the later part starts on.
+     *
+     * @param list<float> $cuts
+     * @return list<array{int, float}>
+     */
+    public function lostAt(string $file, array $cuts): array
+    {
+        return array_map(static fn(array $cut): array => [count($cut['lost']), $cut['keyframe'] ?? 0.0], $this->brokenAt($file, $cuts));
+    }
+
+    /**
+     * The keyframe a copy starts the part after each cut on and the pictures that part cannot show. A file whose
+     * packets could not be read, which the log says, is cut with every picture.
+     *
+     * @param list<float> $cuts
+     * @return list<array{keyframe: float|null, lost: list<float>}>
+     */
+    private function brokenAt(string $file, array $cuts): array
+    {
+        $read = $this->leadingPictures->atCuts($file, $cuts)->log($this->resultHandler, __METHOD__);
+
+        return $read->isFailure() ? [] : $read->getValue();
+    }
+
+    /**
+     * Whether each part that lacks pictures before its first keyframe starts on the keyframe they stand before.
+     *
+     * @param Result<list<float|null>> $starts As {@see KeyframePartLines::starts()} gives them.
+     * @param list<array{keyframe: float|null, lost: list<float>}> $broken
+     */
+    private static function startsWhereExpected(Result $starts, array $broken, float $videoStart): bool
+    {
+        return $starts->isSuccess() && array_all($broken, static fn(array $cut, int $position): bool => $cut['lost'] === []
+            || abs(($starts->getValue()[$position + 1] ?? -INF) - ($cut['keyframe'] ?? 0.0) - $videoStart) <= 0.002);
     }
 
     /**
@@ -429,9 +493,10 @@ final class MediaSplitter
      *
      * @param array<int|string, mixed> $episodes
      * @param list<string> $finalPaths
+     * @param bool $hasSubtitleFiles As {@see cutSource()} takes it.
      * @return Result<list<SplitSegment>>
      */
-    private function cutExactly(SplitSource $source, ExactCutPlan $plan, string $prefix, string $ext, array $episodes, array $finalPaths): Result
+    private function cutExactly(SplitSource $source, ExactCutPlan $plan, string $prefix, string $ext, array $episodes, array $finalPaths, bool $hasSubtitleFiles): Result
     {
         $streams = $this->ffprobeStreams($source->path);
         if ($streams->isFailure()) {
@@ -471,7 +536,7 @@ final class MediaSplitter
             $startInFile = $from === null ? 0.0 : $start + $source->videoStart;
             $endInFile = $to === null ? $source->durationSeconds : $plan->points[$to]->frame + $source->videoStart;
             $final = $finalPaths[$position];
-            $tempResult = $this->writtenAgain($source, $written, $final, $startInFile, $endInFile, exactly: true, pictureAt: $from === null ? null : $start);
+            $tempResult = $this->writtenAgain($source, $written, $final, $startInFile, $endInFile, exactly: true, pictureAt: $from === null && $source->keepsItsTimecodeInTheFirstPart() ? null : $start);
             if ($tempResult->isFailure()) {
                 $this->discard($segments);
                 return $tempResult;
@@ -484,10 +549,29 @@ final class MediaSplitter
                 $this->discard($segments);
                 return $restored;
             }
-            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $endInFile - $startInFile), $from === null ? $plan->openingSeconds($to) : $reencoded[$from], $source->videoStart);
+            $segments[] = new SplitSegment(
+                $tempResult->getValue(),
+                $final,
+                $start,
+                max(0.0, $endInFile - $startInFile),
+                $from === null ? $plan->openingSeconds($to) : $reencoded[$from],
+                $source->videoStart,
+                pictureAt: $hasSubtitleFiles && $from !== null ? $this->shownAt($tempResult->getValue()) : 0.0,
+            );
         }
 
         return Result::successWithArray($segments, 'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . ' at exact cuts.', LogLevel::Debug);
+    }
+
+    /**
+     * When the part at `$path` shows the picture it starts on, in seconds from its own start, or 0 when that could
+     * not be read, which the log says.
+     */
+    private function shownAt(string $path): float
+    {
+        $shown = $this->partLines->pictureAt($path)->log($this->resultHandler, __METHOD__);
+
+        return $shown->isFailure() ? 0.0 : $shown->getValue();
     }
 
     /**

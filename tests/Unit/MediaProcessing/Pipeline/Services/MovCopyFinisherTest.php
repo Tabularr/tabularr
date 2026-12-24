@@ -210,6 +210,34 @@ final class MovCopyFinisherTest extends TestCase
     }
 
     /**
+     * FFmpeg copies the number a timecode track starts at and not the flag that says numbers are left out, so 01:09:40;10
+     * read as 01:09:36:04 in the copy. The description of the track is the file's own, the name of the reel in it too.
+     */
+    public function testATimecodeTrackCountsAsItDid(): void
+    {
+        $timecode = static fn(int $flags, string $reel = ''): string => MovBytes::box('tmcd', "\0\0\0\0\0\0\0\1\0\0\0\0" . pack('NNN', $flags, 30000, 1001) . "\x1E\0" . $reel);
+        $reel = MovBytes::box('name', "\0\x04\0\0A001");
+        $tracks = static fn(string $entry): array => [MovBytes::track('video', 'vide', MovBytes::video()), MovBytes::track('number', 'tmcd', $entry, MovBytes::box('gmhd', 'its kind'))];
+        $streams = [self::video(record: null), ['index' => 1, 'codec_type' => 'data', 'codec_tag_string' => 'tmcd']];
+
+        foreach (['the track was copied' => ['-map', '0'], 'the MP4 writer made it' => ['-map', '0', '-map', '-0:1']] as $how => $arguments) {
+            $this->write('source', MovBytes::file($tracks($timecode(1, $reel))));
+            $this->write('copy', MovBytes::file($tracks($timecode(0)), start: true));
+
+            self::assertTrue($this->finish($streams, $streams, $arguments)->isSuccess());
+
+            self::assertSame([pack('NN', 0, 1) . $timecode(1, $reel)], array_slice(MovBytes::found($this->copied(), 'stsd'), 1), $how);
+            self::assertSame([MovBytes::box('gmhd', 'its kind')], array_map(static fn(string $kind): string => MovBytes::box('gmhd', $kind), MovBytes::found($this->copied(), 'gmhd')));
+            self::assertSame(['number-0', 'number-1', 'number-2'], MovBytes::samples($this->copied())[2]);
+        }
+        // One that counts every number is copied as it is, so nothing is written.
+        $this->write('source', $same = MovBytes::file($tracks($timecode(0))));
+        $this->write('copy', $same);
+        self::assertTrue($this->finish($streams, $streams)->isSuccess());
+        self::assertSame($same, $this->copied());
+    }
+
+    /**
      * With a camera's tags FFmpeg writes the title as a tag of its own, where MediaInfo does not look, so
      * the copy gets the text boxes the MOV writer writes without them, with what the command sets.
      */

@@ -92,7 +92,8 @@ final class ExactCutEncoderTest extends TestCase
      * A profile 5 file has no HDR10 picture beneath its metadata, so a profile FFmpeg cannot set for
      * the re-encode would show those seconds in the wrong colors, and a profile 7 file has an
      * enhancement layer a re-encode of the base layer cannot hold, so each keeps the keyframe cut.
-     * HDR10+ metadata reaches the re-encode by no option of FFmpeg 7.1, so its file keeps it too.
+     * The file x265 reads HDR10+ metadata from holds one window and no share of bright pixels, so a file with more keeps
+     * the keyframe cut too, as does one in H.264, whose encoder writes none.
      */
     public function testDolbyVisionProfile5And7AndHdr10PlusKeepTheCutACopyMakesAndSayWhy(): void
     {
@@ -110,10 +111,11 @@ final class ExactCutEncoderTest extends TestCase
             'because the video of this file is Dolby Vision profile 4, which ' . NameMark::of('Exact Cuts') . ' does not re-encode',
             ExactCutEncoder::refusal($stream, self::dolbyVision(4, 2)),
         );
-        self::assertSame(
-            'because ' . NameMark::of('Exact Cuts') . ' cannot keep the HDR10+ metadata of this file in the seconds it re-encodes',
-            ExactCutEncoder::refusal($stream, ['HDR Dynamic Metadata SMPTE2094-40 (HDR10+)' => ['side_data_type' => 'HDR Dynamic Metadata SMPTE2094-40 (HDR10+)', 'application version' => 1]]),
-        );
+        $cannot = 'because ' . NameMark::of('Exact Cuts') . ' cannot keep the HDR10+ metadata of this file in the seconds it re-encodes';
+        self::assertNull(ExactCutEncoder::refusal($stream, [ExactCutEncoder::HDR10_PLUS => ['num_windows' => 1, 'fraction_bright_pixels' => '0/1000']]));
+        self::assertSame($cannot, ExactCutEncoder::refusal($stream, [ExactCutEncoder::HDR10_PLUS => ['num_windows' => 2, 'fraction_bright_pixels' => '0/1000']]));
+        self::assertSame($cannot, ExactCutEncoder::refusal($stream, [ExactCutEncoder::HDR10_PLUS => ['num_windows' => 1, 'fraction_bright_pixels' => '3/1000']]));
+        self::assertSame($cannot, ExactCutEncoder::refusal(['codec_name' => 'h264', 'profile' => 'High 10'], [ExactCutEncoder::HDR10_PLUS => ['num_windows' => 1]]));
     }
 
     /** A VOB or an MPG file can hold frames with no time, which a copy that chooses frames by their times cannot tell apart, and a transport stream names one for each. */

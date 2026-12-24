@@ -620,6 +620,12 @@ again as QuickTime texts. It also gives a track ffmpeg knows no codec for, such 
 the source's description of its samples, which ffmpeg leaves out. MediaInfo lists such a track, and a
 timecode, as no video, audio, or text, so no plan names it, and the writer maps a MOV's after the rest.
 
+A timecode track says where an editing program places the picture. ffmpeg's MOV muxer copies its number and leaves
+out the flag that says that numbers are dropped, as at 29.97 frames a second, so `MovCopyFinisher` gives the track the
+source's own description, the name of the reel in it too. The MP4 muxer refuses to copy the track, and makes one from a
+tag of the video, so `Mp4Timecode` leaves the track out of every copy into an MP4 or M4V and gives the video that tag. It
+writes no name of a reel. An MKV has no such track.
+
 A copy that needs any of this is written over once more by Tabularr when its index stands at the start
 of the file, because the picture and the sound move by as much as the index grows.
 
