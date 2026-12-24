@@ -49,7 +49,7 @@ final class MediaServerDataPurge implements ConnectionDataPurge
     /** The records of what was read from the connection, so it is read again from the start. */
     private const array READ_RECORDS = [
         'DELETE FROM mediaserver_libraries WHERE connection_id = :connection_id',
-        "DELETE FROM scan_owed_work_items WHERE reason = 'media-server-read' AND source = CAST(:connection_id AS TEXT)",
+        "DELETE FROM scan_owed_work_items WHERE reason IN ('media-server-read', 'media-server-unanswered') AND source = CAST(:connection_id AS TEXT)",
         'DELETE FROM "runtime"."mediaserver_title_absences" WHERE connection_id = :connection_id',
         'DELETE FROM "runtime"."mediaserver_library_fills" WHERE connection_id = :connection_id',
         'DELETE FROM "runtime"."mediaserver_library_fill_tries" WHERE connection_id = :connection_id',

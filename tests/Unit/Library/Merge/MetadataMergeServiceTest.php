@@ -20,6 +20,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Library\EpisodeGuard\EpisodeGuard;
 use App\Library\Identity\ChangedRows;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
@@ -822,6 +823,25 @@ final class MetadataMergeServiceTest extends TestCase
     private function service(): MetadataMergeService
     {
         return $this->serviceWithPrecedence(null);
+    }
+
+    /**
+     * A merge that follows Tabularr's own renumbering leaves the wrong episode marks as they are, because no
+     * server has read the files under their new numbers, and every other merge judges them.
+     */
+    public function testAMergeAfterFilesWereRenumberedJudgesNoServer(): void
+    {
+        $db = $this->createMainDatabase();
+        $this->seedTitle($db->getDb(), 1, '/lib/Show');
+        $logger = self::createStub(LoggerInterface::class);
+        $settings = self::createStub(AppSettingsRepository::class);
+        $settings->method('getByKey')->willReturn(Result::successWithArray([]));
+        $guard = $this->createMock(EpisodeGuard::class);
+        $guard->expects(self::once())->method('check')->with([1])->willReturn(Result::successWithInt(0));
+        $service = new MetadataMergeService($db, new SqliteRunnerFactory(), new MetadataSourcePrecedence($settings, new ResultHandler($logger)), new ResultHandler($logger), $logger, episodeGuard: $guard);
+
+        self::assertTrue($service->mergeTitles([1], judgeServers: false)->isSuccess());
+        self::assertTrue($service->mergeTitles([1])->isSuccess());
     }
 
     /** @param list<string>|null $precedence */

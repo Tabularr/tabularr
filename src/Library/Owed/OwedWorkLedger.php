@@ -109,10 +109,21 @@ final class OwedWorkLedger
      * Source: the connection id. Subject: the media file id. Path: the title folder to read again.
      * Attempts: the reads, or the library scans a library row saw. Due: when a clock row's next read
      * may run. Detail: a JSON object of `rescan_asked_at`, `app_change`, `remote_library_id`,
-     * `library_mark`, `scan_mark`, and `first_fill`, see
+     * `library_mark`, `scan_mark`, and `first_fill`, with `unanswered` while the last read got no answer
+     * and `resumed` where a wait that had ended began again, see
      * {@see \App\MediaServer\Repositories\MediaServerOwedReadRepository}.
      */
     public const string MEDIA_SERVER_READ = 'media-server-read';
+
+    /**
+     * The renamed files whose reads ended because the media server gave no answer, so what Tabularr
+     * holds of their series on that server is of the old file names until a read answers. No read is
+     * planned for such a row. It is the {@see MEDIA_SERVER_READ} row under another reason, with no due
+     * time, and a read of the series on that server ends it, or makes it an owed read again while the
+     * server does not list the file yet, see
+     * {@see \App\MediaServer\Repositories\MediaServerOwedReadRepository::keepUnanswered()}.
+     */
+    public const string MEDIA_SERVER_UNANSWERED = 'media-server-unanswered';
 
     /**
      * The sidecars a task wrote down before it moved their video. Subject: the number of the

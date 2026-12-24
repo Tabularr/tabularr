@@ -1192,6 +1192,11 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         // no TMDB ID reads them from TheTVDB, so its aired order is TheTVDB's, not TMDB's.
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, tvdb_id, created_at, updated_at) VALUES (1101, 5, 'jellyfin', 'j', 'je1', 7, '{$now}', '{$now}')");
         self::assertSame([2, 'Jellyfin shows this series in the aired order, its default, because the series sets no display order of its own, and Jellyfin reads its episodes from TVDB.'], array_slice($users()[2], 1));
+        // Jellyfin's TMDB source gives an episode its TVDB ID and no TMDB ID, so the library's own source says which provider it is (lab, 2026-12-23).
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at) VALUES (5, 'jellyfin', 'j', 'Series', 'tvshows', '{$now}', 'tmdb', '{$now}', '{$now}')");
+        self::assertSame([1, 'Jellyfin shows this series in the aired order, its default, because the series sets no display order of its own, and Jellyfin reads its episodes from TMDB.'], array_slice($users()[2], 1));
+        $this->exec("UPDATE mediaserver_libraries SET episode_order = 'tvdb' WHERE connection_id = 5");
+        self::assertSame([2], array_slice($users()[2], 1, 1), 'A library that reads TVDB first is as it was.');
         $this->exec("UPDATE mediaserver_entries SET tmdb_id = 9 WHERE connection_id = 5");
         self::assertSame([1, 'Jellyfin shows this series in the aired order, its default, because the series sets no display order of its own, and Jellyfin reads its episodes from TMDB.'], array_slice($users()[2], 1));
         $this->exec("DELETE FROM mediaserver_entries WHERE connection_id = 5");
@@ -1442,6 +1447,27 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person', proofs_json = NULL WHERE media_entry_id = 1101");
         $rows = $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['rows'];
         self::assertSame([EpisodeMatchState::Person, false], [$rows[1]->state, $rows[1]->namedOtherwise], 'A copy of an episode a person answered leaves Named Otherwise, as an answered file does.');
+    }
+
+    /**
+     * Two orders number the files alike where each file's episode has one season and episode number in
+     * both. Where one file's episode stands at another number, or is in one of them only, they do not, so
+     * nothing promises that a rename to the one puts the files right in the other.
+     */
+    public function testTwoOrdersNumberTheFilesAlikeOnlyWhereEveryFileHasOneNumberInBoth(): void
+    {
+        $this->mapped();
+        $this->order(1, 'g1', same: 2);
+        $this->exec("UPDATE metadataprovider_episode_orders SET members_json = '[[1,1,null,\"41\"],[1,2,null,\"42\"]]' WHERE order_id = 'g1'");
+        $line = fn(string $value): EpisodeOrderLine => array_find($this->review()->linesFor(1)->getValue(), static fn(EpisodeOrderLine $line): bool => $line->value === $value) ?? self::fail('No order ' . $value);
+        $tmdb = $line('aired:');
+
+        self::assertTrue($this->review()->numberedAlike(1, $tmdb, $line('alternate:g1')), 'The third file is in neither.');
+        $this->exec("UPDATE metadataprovider_episode_orders SET members_json = '[[1,1,null,\"41\"],[2,1,null,\"42\"]]' WHERE order_id = 'g1'");
+        self::assertFalse($this->review()->numberedAlike(1, $tmdb, $line('alternate:g1')), 'The second file stands at S02E01 in the other.');
+        $this->exec("UPDATE metadataprovider_episode_orders SET members_json = '[[1,1,null,\"41\"]]' WHERE order_id = 'g1'");
+        self::assertFalse($this->review()->numberedAlike(1, $tmdb, $line('alternate:g1')), 'The second file is in one of them only.');
+        self::assertFalse($this->review()->numberedAlike(1, $tmdb, new EpisodeOrderLine(self::TMDB, 'TMDB', 'Gone', 'alternate:gone', [], null, false)), 'An order that cannot be read is alike to none.');
     }
 
     /**
@@ -2357,10 +2383,16 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertStringNotContainsString('wrong episode', $lines);
         self::assertStringNotContainsString('holds no episode', $lines);
 
+        // NOT-READ-YET-STAYS-UNTIL-THE-SERVER-ANSWERS: once Tabularr stopped asking the server, no time is given.
+        $sentence = 'Files of this series were renamed, and Tabularr could not read Jellyfin after that';
+        $ended = EpisodeOrderReviewRow::shownCell($jellyfin->withUnread(''), 'jellyfin-5', 'Jellyfin');
+        self::assertSame([["Not\u{a0}read\u{a0}yet"], $sentence . '.', true], [$ended['values'], $ended['tip'] ?? '', $ended['unread'] ?? null]);
+        self::assertSame($sentence, $jellyfin->withUnread('')->noCountSentence());
+
         $review = $this->review();
-        self::assertSame('', $review->unansweredReadAt(1, 5, $renamed + 1), 'A read from after the rename counts.');
-        self::assertStringStartsWith('at ', $review->unansweredReadAt(1, 5, $renamed - 1));
-        self::assertSame('', $review->unansweredReadAt(1, 2, $renamed - 1), 'Plex answered.');
+        self::assertNull($review->unansweredReadAt(1, 5, $renamed + 1), 'A read from after the rename counts.');
+        self::assertStringStartsWith('at ', $review->unansweredReadAt(1, 5, $renamed - 1) ?? '');
+        self::assertNull($review->unansweredReadAt(1, 2, $renamed - 1), 'Plex answered.');
 
         $updating = EpisodeOrderReviewRow::shownCell($jellyfin->withRenamed('at 10:42 AM'), 'jellyfin-5', 'Jellyfin');
         self::assertSame([EpisodeOrderReviewRow::UPDATING], $updating['values']);

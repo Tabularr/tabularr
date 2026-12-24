@@ -43,20 +43,24 @@ class RenamedSeriesReads
 
     /**
      * The servers that gave no answer when Tabularr read them for renamed files of these series, by
-     * series and connection: the Unix time Tabularr tries again, and the one the last of the files was
-     * renamed at, because a read from after that knows every new name.
+     * series and connection: the Unix time Tabularr tries again, null once the wait has ended and no
+     * read is planned, and the one the last of the files was renamed at, because a read from after that
+     * knows every new name.
      *
      * @param list<int> $titleIds
-     * @return array<int, array<int, array{at: int, renamed: int}>>
+     * @return array<int, array<int, array{at: ?int, renamed: int}>>
      */
     public function unanswered(array $titleIds): array
     {
         $silent = [];
         foreach ($this->confirmed($this->reads->unanswered($titleIds)->log($this->resultHandler, __METHOD__)) as $row) {
-            $at = DbClock::parse($row['dueAt']) ?? time();
-            $renamed = DbClock::parse($row['since']) ?? time();
+            $at = $row['dueAt'] === '' ? null : DbClock::parse($row['dueAt']) ?? time();
+            $renamed = DbClock::parse($row['renamedAt']) ?? time();
             $known = $silent[$row['titleId']][$row['connectionId']] ?? ['at' => $at, 'renamed' => $renamed];
-            $silent[$row['titleId']][$row['connectionId']] = ['at' => min($known['at'], $at), 'renamed' => max($known['renamed'], $renamed)];
+            $silent[$row['titleId']][$row['connectionId']] = [
+                'at'      => $at === null || $known['at'] === null ? $at ?? $known['at'] : min($known['at'], $at),
+                'renamed' => max($known['renamed'], $renamed),
+            ];
         }
 
         return $silent;
@@ -65,8 +69,8 @@ class RenamedSeriesReads
     /**
      * The rows of the servers a timed read can confirm the change of the row on.
      *
-     * @param Result<list<array{titleId: int, connectionId: int, appChange: bool, dueAt: string, since: string}>> $read
-     * @return list<array{titleId: int, connectionId: int, appChange: bool, dueAt: string, since: string}>
+     * @param Result<list<array{titleId: int, connectionId: int, appChange: bool, dueAt: string, since: string, renamedAt: string}>> $read
+     * @return list<array{titleId: int, connectionId: int, appChange: bool, dueAt: string, since: string, renamedAt: string}>
      */
     private function confirmed(Result $read): array
     {

@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\Library\Identity\ChangedRows;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Rename\SidecarFiles;
 use App\MediaManager\MediaManagerTitleListing;
@@ -71,6 +72,9 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
 
     /** @var list<array{0: list<string>, 1: bool, 2: list<string>}> */
     private array $told = [];
+
+    /** @var list<bool> Whether each merge of the run judged what the media servers show. */
+    private array $judged = [];
 
     private ?FileTransfer $transfer = null;
 
@@ -325,6 +329,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             $this->show . '/Season 01/Show - S01E04 - Title 22.mkv',
         ]]], $this->told);
         self::assertSame(['episodes' => 2, 'dry_run' => false, 'asked' => true], $this->groups[SeriesRenameGroup::SERVER_KEY]);
+        self::assertSame([false], $this->judged, 'The servers have not read the files under their new numbers, so the series keeps its wrong episode marks.');
     }
 
     public function testASeriesThatStaysIsNotSaved(): void
@@ -937,7 +942,11 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
     private function runs(WatchPutBackService $watchHistory, LibraryChangeBroadcaster $broadcaster): EpisodeRenameRunFactory
     {
         $merge = self::createStub(MetadataMergeService::class);
-        $merge->method('mergeTitles')->willReturn(Result::success());
+        $merge->method('mergeTitles')->willReturnCallback(function (array $titleIds, ?callable $onChunk = null, ?ChangedRows $changes = null, bool $judgeServers = true): Result {
+            $this->judged[] = $judgeServers;
+
+            return Result::success();
+        });
 
         return new EpisodeRenameRunFactory($this->renameRepository(), $this->renumberedItems(), $this->map(), $merge, $watchHistory, $broadcaster, new ResultHandler($this->logger), $this->planner(), $this->writers(), $this->plexmatchNumbers());
     }

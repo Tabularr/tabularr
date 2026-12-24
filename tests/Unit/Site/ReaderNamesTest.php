@@ -85,6 +85,8 @@ final class ReaderNamesTest extends TestCase
         'src/Core/Database/Migration/Steps/V348GeneratedNamesAndOptionVersions.php' => 'the former label of Get Latest from TVDB',
         // The schema step that gives saved template copies their new descriptions has to name the descriptions earlier versions shipped.
         'src/Core/Database/Migration/Steps/V314TemplateCopiesTakeTheSecondFixes.php' => 'the descriptions earlier versions of two templates shipped',
+        // Jellyfin and Emby name the source of episodes so in a library's options, which Tabularr reads.
+        'src/Connections/Jellyfin/Support/JellyfinFamilyEpisodeSource.php' => 'the name Jellyfin and Emby give the source',
         // The names file holds the About credit's label and sentence.
         'site/data/app-names.json' => 'the credit on Settings → About',
     ];
