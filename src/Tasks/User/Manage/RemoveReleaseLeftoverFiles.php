@@ -95,6 +95,7 @@ use App\Tasks\Execution\TaskRunOptions;
         'include_extensions' => 'The kinds of file this task moves to the trash. A video goes only when it is a sample, and an NFO file, a subtitle, a picture, an audio file, a disc image, a playlist, or a cue sheet stays whatever this list says. The extension groups you can pick here are defined on the Scanning page.',
     ],
     removesFiles : true,
+    removesFilesTitle : 'Moves the files a release left behind, such as .txt files and sample videos, to the trash, and nothing takes their place.',
     removesOnlyWhatItFinds: true,
     // A file of a disc's tree is part of the disc, never a release's leftover.
     leavesDiscTreesWhole: true,

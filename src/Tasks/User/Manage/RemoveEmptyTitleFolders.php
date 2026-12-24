@@ -94,6 +94,7 @@ use App\Tasks\Contracts\Triggerable;
         'ask_connections_to_rescan' => 'Each media server that shows the library gets a library scan of the folder that held each removed folder. No media manager is asked.',
     ],
     takesFilesOut: true,
+    removesFilesTitle: 'Deletes title and season folders that hold no file. They do not go to the trash.',
     searchTerms: ['empty folders', 'cleanup'],
 )]
 class RemoveEmptyTitleFolders extends AbstractBatchProcessor implements ProvidesOwnFilesInterface, SettlesFoundPathsInterface, RunCompletionProcessorInterface

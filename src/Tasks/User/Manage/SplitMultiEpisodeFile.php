@@ -221,6 +221,7 @@ use App\Tasks\Staging\WaitWhenUnsureSentence;
     // the cuts a person set, one entry per file.
     planClass: SplitCutsPlan::class,
     takesFilesOut: true,
+    removesFilesTitle: 'Puts a new file for each episode in place of the original video, which goes to the trash.',
     searchTerms: ['double episode', 'two-part'],
 )]
 class SplitMultiEpisodeFile extends AbstractBatchProcessor
