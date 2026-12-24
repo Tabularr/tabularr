@@ -15,9 +15,18 @@ All notable changes to this project are documented here. The format follows
   the MKV with their languages and colors. Each VOB file of a DVD that spreads one film over several
   then becomes an MKV of its own, where the task failed before because mkvmerge joined them. When the
   IFO file is missing, damaged, or from another disc, the task's result names it.
+- **MediaInfo — Edit Tracks says where a codec it shows can be wrong.** A fast MediaInfo read can
+  show DTS for a DTS-HD Master Audio track, so a file whose tracks can be wrong in this way says so
+  above them. Read Detailed MediaInfo beside the notice reads it for every file in the list that
+  waits for it, and changes only the codecs and details of those tracks, so your edits stay.
 
 ### Changed
 
+- **Tasks — Removes Files says what goes and what takes its place.** The tooltip of the red label in
+  Run Task said the same for every task, that nothing takes the place of a file. Each task now has a
+  sentence of its own, such as "Puts a new file for each episode in place of the original video,
+  which goes to the trash." for Split Multi-Episode Files. A script task can word its own with
+  `removesFilesTitle`.
 - **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
   audio, and AVI parts with WMA audio, failed with "mkvmerge could not join the parts" after the task
   had started its work. They are left alone now, in a dry run too, and the row says what to do first.
@@ -75,6 +84,25 @@ All notable changes to this project are documented here. The format follows
   and its list were larger than everything else on the card, and a long list has more space between
   its entries now. A few values on the About and Developer pages, which were larger than their rows
   too, have the size of the rest.
+- **Tasks — A folder rename that is stopped halfway finishes by itself.** When Rename Title Folders to
+  Match Media Manager was canceled or stopped right after Sonarr or Radarr moved a folder, the title
+  stayed at its old folder in Tabularr until the next library scan. The title and its files now get
+  the new folder within a minute.
+- **Tasks — Reorder Files always renames the files you set.** For a series no media manager manages,
+  a restart in the moment after you chose the episodes kept your choices and started no rename.
+  Tabularr now queues the rename once it runs again.
+- **Tasks — A restart holds the tasks Tabularr had queued by itself for five minutes too.** A task
+  that still waited when Tabularr restarted could start in the first minutes after the restart. It
+  now waits as the others do, and a task you started keeps its start.
+- **Tasks — A clock set back does not hold a task that waits for the first five minutes.** On a small
+  computer that finds the time only after it started, such a task waited for as long as the clock
+  went back.
+- **Performance — An ffprobe that hangs holds a library scan once.** The scan waited 45 seconds for
+  each MKV file whose statistics it asked ffprobe about. After the first such wait it now leaves the
+  other files to be read in the background, and its log says so.
+- **Deploy — An update that was interrupted goes on as soon as Tabularr starts again.** When Tabularr
+  was stopped just after a database update began and started again within 15 seconds, the update page
+  stood still for up to a minute.
 - **Deploy — An update of a Linux package whose last step fails starts the new version all the same.**
   The old server ran on with its program replaced, so its pages opened and every task failed or stayed
   at starting. The `.deb`, the `.rpm`, and the Arch package now restart the service then too. When the

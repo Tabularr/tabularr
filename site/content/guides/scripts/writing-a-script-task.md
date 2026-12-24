@@ -279,7 +279,7 @@ Until Tabularr reaches 1.0, an update that raises the middle number of its versi
 
 Set `movesFiles: true` as well when the script moves or deletes the files it is given. A run of it on a whole library then waits for the runs at work on files in that library, and they wait for it. `renamesOnly: true` says so already. Any other script that changes files runs on a whole library beside them.
 
-Two more add a label of their own: `lossy: true` for a script that re-encodes audio or video, and `experimental: 'Why'` for one that is new or unproven, with your text as the label's tooltip.
+Three more add a label of their own: `lossy: true` for a script that re-encodes audio or video, `experimental: 'Why'` for one that is new or unproven, with your text as the label's tooltip, and `takesFilesOut: true` for one that can take files or folders out of the library, which shows the red *Removes Files*. With `removesFilesTitle: 'What goes'` beside it, the label's tooltip says in your words what goes and what takes its place.
 
 ## Give it a key of its own
 

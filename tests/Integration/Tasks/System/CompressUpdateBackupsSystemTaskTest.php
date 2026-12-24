@@ -230,6 +230,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
             'task_key'       => TaskKeys::of(CompressUpdateBackupsSystemTask::class),
             'trigger_source' => 'auto',
             'target_summary' => CompressUpdateBackupsLauncher::TARGET_SUMMARY,
+            'startup_wait'   => true,
         ]], $this->launches(), 'The run names its target, so the task card says what it works on before it starts.');
         self::assertSame('Every backup made before an update that is not compressed yet.', CompressUpdateBackupsLauncher::TARGET_SUMMARY);
     }

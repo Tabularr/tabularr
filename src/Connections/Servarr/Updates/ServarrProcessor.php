@@ -536,9 +536,10 @@ class ServarrProcessor
 
     /**
      * @param TaskRunFile[]|null $taskRunFiles
+     * @param (\Closure(string): void)|null $beforeRequest Called with the folder's new path right before the request that moves it is sent.
      * @return Result<MediaManagerFolderRename>
      */
-    public function renameTitleDirectory(string $titlePath, ?array $taskRunFiles = null): Result
+    public function renameTitleDirectory(string $titlePath, ?array $taskRunFiles = null, ?\Closure $beforeRequest = null): Result
     {
         $context = $this->resolveContext($titlePath, __FUNCTION__);
         if ($context === null) {
@@ -554,7 +555,7 @@ class ServarrProcessor
         }
         $item = $found->getValue();
 
-        return $this->servarrFolderRenameProcessor->renameTitleDirectory($context, $item, $taskRunFiles);
+        return $this->servarrFolderRenameProcessor->renameTitleDirectory($context, $item, $taskRunFiles, $beforeRequest);
     }
 
     /**
@@ -562,9 +563,10 @@ class ServarrProcessor
      * with the media manager moving the files. A copy the service holds at another folder is a
      * no-op, as for {@see renameTitleDirectory()}.
      *
+     * @param (\Closure(string): void)|null $beforeRequest Called with the folder's new path right before the request that moves it is sent.
      * @return Result<MediaManagerFolderRename>
      */
-    public function moveTitleDirectory(string $titlePath, string $folderName): Result
+    public function moveTitleDirectory(string $titlePath, string $folderName, ?\Closure $beforeRequest = null): Result
     {
         $context = $this->resolveContext($titlePath, __FUNCTION__);
         if ($context === null) {
@@ -579,7 +581,7 @@ class ServarrProcessor
             return Result::dependencyFailure($found->getMessage(), $this->failureLevel($context, $titlePath));
         }
 
-        return $this->servarrFolderRenameProcessor->moveTitleDirectory($context, $found->getValue(), $folderName);
+        return $this->servarrFolderRenameProcessor->moveTitleDirectory($context, $found->getValue(), $folderName, $beforeRequest);
     }
 
     /**

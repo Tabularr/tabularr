@@ -264,6 +264,54 @@ export function paintTrack(track, row, state = {}) {
 }
 
 /**
+ * Writes a track's codec and its facts, which only a read of the file changes, into its row.
+ * @param {import("app/track-editor-model").TrackRecord} track @param {HTMLElement} row
+ */
+function paintTrackFacts(track, row) {
+    const codec = row.querySelector(".et-codec");
+    if (codec) {
+        codec.textContent = track.codec;
+    }
+    const spec = row.querySelector(".et-spec");
+    if (spec instanceof HTMLElement) {
+        // A list too narrow for every fact cuts the last one short, so each carries its whole
+        // text as a title, or MediaInfo's whole text where the fact is a short name.
+        spec.innerHTML = track.spec.map((chip) => badgeHtml(chip, {mono: true, fit: true, attributes: {title: String(track.specTitles[chip] ?? chip)}})).join("");
+    }
+}
+
+/**
+ * Writes what a detailed read says of a file's tracks into its drawn rows, and nothing else of them.
+ * @param {import("app/track-editor-model").FileRecord} file
+ */
+export function paintFacts(file) {
+    file.tracks.forEach((track) => {
+        const row = list?.rows.get(track.rowId);
+        if (row) {
+            paintTrackFacts(track, row);
+        }
+    });
+}
+
+/**
+ * Shows above a file's tracks that their values come from a fast read, while they do, with the button
+ * that reads the file in detail, which says how far the reads are while they run.
+ * @param {import("app/track-editor-model").FileRecord} file @param {HTMLElement|null} el
+ */
+export function paintFastRead(file, el) {
+    const notice = el?.querySelector("[data-fast-read]");
+    if (!(notice instanceof HTMLElement)) {
+        return;
+    }
+    notice.hidden = !file.fastRead;
+    const button = notice.querySelector("button");
+    if (button) {
+        button.disabled = file.readNote !== "";
+        button.textContent = file.readNote || "Read Detailed MediaInfo";
+    }
+}
+
+/**
  * A new row for a track, from the dialog's row template.
  * @param {import("app/track-editor-model").TrackRecord} track @returns {HTMLElement}
  */
@@ -279,16 +327,7 @@ function buildRow(track) {
     if (icon instanceof HTMLElement) {
         icon.className = `fa-solid ${list?.icons[track.type] || "fa-circle"} et-type`;
     }
-    const codec = row.querySelector(".et-codec");
-    if (codec) {
-        codec.textContent = track.codec;
-    }
-    const spec = row.querySelector(".et-spec");
-    if (spec instanceof HTMLElement) {
-        // A list too narrow for every fact cuts the last one short, so each carries its whole
-        // text as a title, or MediaInfo's whole text where the fact is a short name.
-        spec.innerHTML = track.spec.map((chip) => badgeHtml(chip, {mono: true, fit: true, attributes: {title: String(track.specTitles[chip] ?? chip)}})).join("");
-    }
+    paintTrackFacts(track, row);
     const keep = row.querySelector('[data-field="keep"]');
     const trash = row.querySelector(".et-drop");
     if (keep instanceof HTMLInputElement && trash instanceof HTMLLabelElement) {
@@ -483,6 +522,7 @@ function paintHeldChanges(file, el) {
 export function paintFile(file, el) {
     el.toggleAttribute("data-preset-skipped", file.presetSkipped);
     paintHeldChanges(file, el);
+    paintFastRead(file, el);
     el.dataset.issueErrors = String(file.issueErrors);
     el.dataset.issueWarnings = String(file.issueWarnings);
     const dot = el.querySelector(".et-file-head [data-file-changed]");

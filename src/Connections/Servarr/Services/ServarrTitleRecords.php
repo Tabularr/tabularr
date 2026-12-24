@@ -160,14 +160,14 @@ final readonly class ServarrTitleRecords implements MediaManagerTitleTagger, Med
         return $profile === null ? null : new MediaManagerQualityCutoff($profile->upgradeAllowed, $profile->cutoffFormatScore);
     }
 
-    public function renameTitleFolder(string $titlePath, array $taskRunFiles): Result
+    public function renameTitleFolder(string $titlePath, array $taskRunFiles, ?\Closure $beforeRequest = null): Result
     {
-        return $this->servarrProcessor->renameTitleDirectory($titlePath, $taskRunFiles);
+        return $this->servarrProcessor->renameTitleDirectory($titlePath, $taskRunFiles, $beforeRequest);
     }
 
-    public function moveTitleFolder(string $titlePath, string $folderName): Result
+    public function moveTitleFolder(string $titlePath, string $folderName, ?\Closure $beforeRequest = null): Result
     {
-        return $this->servarrProcessor->moveTitleDirectory($titlePath, $folderName);
+        return $this->servarrProcessor->moveTitleDirectory($titlePath, $folderName, $beforeRequest);
     }
 
     /** @return Result<mixed> */
