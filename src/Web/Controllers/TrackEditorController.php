@@ -44,6 +44,7 @@ use App\Web\Services\Files\CurrentFile;
 use App\Web\Services\MixedEditSelectionResolver;
 use App\Web\Services\PathActionPlanBuilder;
 use App\Web\Services\StagedOutputNote;
+use App\Web\Services\TrackEditor\TrackDetailedReads;
 use App\Web\Services\TrackEditor\TrackEditorPresenter;
 use App\Web\Services\TrackEditor\TrackEditorSelectionResolver;
 use App\Web\Services\TrackEditor\TrackEditPreviewService;
@@ -75,6 +76,7 @@ final class TrackEditorController
         private readonly StagedOutputNote $stagedOutputNote,
         private readonly EditorAdjustment $editorAdjustment,
         private readonly CurrentFile $currentFile,
+        private readonly TrackDetailedReads $detailedReads,
     ) {}
 
     /** POST /partials/ctx-dialog/edit-tracks/title-formats */
@@ -197,6 +199,26 @@ final class TrackEditorController
         $preview['matchCounts'] = CurrentFile::byOpened($preview['matchCounts'], $opened);
         $preview['regions'] = $this->issueRegions($preview['issues']);
         return Response::html($this->viewRenderer->render('partials/track-edit-preview.php', $preview));
+    }
+
+    /**
+     * POST /partials/ctx-dialog/edit-tracks/read-detailed, with `file_ids` as a JSON list: reads the Detailed
+     * MediaInfo of these files, at most {@see TrackDetailedReads::FILES_AT_A_TIME}, and gives their tracks.
+     */
+    public function readDetailed(Request $request): Response
+    {
+        $fileIds = $this->selectionResolver->extractIds(RequestJson::decodeArrayOrEmpty(Cast::toString($request->getBodyParam('file_ids', ''))));
+        if ($fileIds === []) {
+            $this->logger->notice('A detailed read from the track editor names no file', LogCategory::forClass(self::class));
+
+            return Response::json(['ok' => false, 'error' => 'No files selected.'], 400);
+        }
+        $read = $this->detailedReads->read($fileIds)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($read)], 400);
+        }
+
+        return Response::json(['ok' => true, 'files' => $read->getValue()]);
     }
 
     /** POST /partials/ctx-dialog/edit-tracks/issues */

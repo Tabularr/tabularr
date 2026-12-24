@@ -31,7 +31,7 @@ The task rewrites each such file as an MKV with mkvmerge. Every video and audio 
 1. It finds the files to convert. By default it asks the library for every video that is not already an MKV, so the files must have been scanned.
 2. It reads the source's duration from the library's MediaInfo, or from the file when no scan has read it.
 3. It reads the tracks' titles, languages, and flags with mkvmerge and FFprobe, and with MediaInfo too for an MP4, M4V, or MOV file. mkvmerge alone misses many of them in a container other than Matroska, and gets some wrong. When they cannot be read, the file fails with "Could not remux the file".
-4. mkvmerge copies every track it can read into a new MKV in the `.tmp` folder beside the source, and writes in the titles, languages, and flags from step 3. If the source cannot be read to the end, as on a share that drops or a failing disk, it stays as it was.
+4. mkvmerge copies every track it can read into a new MKV in the `.tmp` folder beside the source, and writes in the titles, languages, and flags from step 3. mkvmerge reads no subtitles from a VOB file, so Tabularr reads those of a DVD folder itself and hands them to mkvmerge as files in its temp folder, which it deletes afterwards. If the source cannot be read to the end, as on a share that drops or a failing disk, it stays as it was.
 5. For an MP4, M4V, or MOV file, it checks that the MKV holds every frame of the video. mkvmerge 92 leaves out the last seconds of an H.265 video when a subtitle or audio track ends earlier than the video does, as the subtitles of a film do before its credits. When frames are missing, mkvmerge reads the video again by itself and writes a second MKV with it, so for that time the `.tmp` folder holds two copies of the file. When frames are missing after that too, the file fails with "The new MKV does not hold the whole video", its row says how many frames are missing, and the source stays. The frames of an H.265 video before its first keyframe do not count, because no player can show them and mkvmerge leaves them out.
 6. It reads the new file's duration with MediaInfo and compares the two. When they differ by more than *Output Duration Tolerance* times the source's duration, or by more than *Minimum Output Duration Tolerance* on a short file, the new file is refused and the source stays.
 7. It counts the video, audio, and subtitle tracks of both. An MKV with fewer waits in *Staged Files* whatever *Finished Output* says, and its row says how many are missing, such as "mkvmerge left out 1 subtitle track".
@@ -83,10 +83,19 @@ Up to three runs of this task can go at once, and a run can start while another 
 |---|---|
 | MP4 and M4V timed text | SRT. The language, the title, and the flags stay, and the styling does not |
 | WebVTT in WebM, PGS in M2TS, DVB in TS | As it was |
-| QuickTime text and captions in MOV, TTML in MP4, VobSub in MPEG, XSUB in AVI | Left out, so the MKV waits in *Staged Files* |
+| VobSub in a VOB file with its DVD's IFO file beside it | As it was, with the language and the colors from the IFO file |
+| QuickTime text and captions in MOV, TTML in MP4, VobSub in an MPG file or in a VOB file without its IFO file, XSUB in AVI | Left out, so the MKV waits in *Staged Files* |
 | Captions inside the video | Copied with the video |
 
 mkvmerge prints no warning for a track it leaves out. The source keeps it, so *Reject* the MKV to keep the subtitle, or extract it first with {task:df956d14}.
+
+### The VOB files of a DVD folder
+
+A DVD keeps the language and the colors of its subtitles in its `.IFO` files. In a DVD folder copied whole, `VTS_01_0.IFO` is beside `VTS_01_1.VOB` and the other files whose names start with `VTS_01`, and the MKV of each of those VOB files gets the subtitles that the VOB file holds. The subtitles are off until you turn one on in the player. When the IFO file is missing, damaged, or from another disc, the MKV has no subtitles and waits in *Staged Files*, and its row names the IFO file, such as "mkvmerge left out 1 subtitle track. A DVD keeps the language and the colors of its subtitles in its IFO file, and VTS_01_0.IFO is not beside the VOB file."
+
+A DVD spreads a long film over several VOB files. With the IFO file beside them, each VOB file becomes an MKV of its own. mkvmerge otherwise joins the VOB files that follow, such as `VTS_01_2.VOB`, to `VTS_01_1.VOB`, and the task then refuses the MKV, because it is longer than the one file it was made from.
+
+The task leaves the VOB files in the `VIDEO_TS` folder of a movie as they are, because a player plays that folder only while it is whole.
 
 ### An MP4 that hides its start
 
@@ -104,7 +113,7 @@ A track has what its container can say about it, and no more.
 | OGM | Kept | Kept | None to read, so every track is a default one | None to read |
 | AVI | Kept | None to read | None to read, so every track is a default one | None to read |
 | TS and M2TS | None to read | Kept | None to read, so every track is a default one | Audio description and SDH kept |
-| FLV, MPG, and VOB | None to read | None to read | None to read, so every track is a default one | None to read |
+| FLV, MPG, and VOB | None to read | None to read, but for the subtitles of a VOB file with its IFO file | None to read, so every track is a default one but for those subtitles, which are not | None to read |
 
 The title of the file itself is kept too, unless it starts with `@` and the file is no MP4, because mkvmerge takes such a title for the name of a file. A region or a script is kept where the container has it, and an MP4 holds three letters, so `pt-BR` was `por` there already. Set flags of your own with {task:c89a360c} afterwards. An OGM file is converted only when *Required Extensions* lists `ogm`, because `@video` does not hold it.
 

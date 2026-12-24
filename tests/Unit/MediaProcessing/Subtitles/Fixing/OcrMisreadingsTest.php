@@ -77,6 +77,11 @@ final class OcrMisreadingsTest extends TestCase
         yield 'I read as a small L after the dash of a stammer' => ['I-l was there.', 'I-I was there.', FixRule::LetterLForI];
         yield 'I read as a small L beside an ellipsis' => ['l... Why me?', 'I... Why me?', FixRule::LetterLForI];
         yield 'I read as a small L joined to the word after it' => ["It's no use! lcan't!", "It's no use! I can't!", FixRule::LetterLJoinedToAWord];
+        yield 'I read as a small L joined to a word that follows it' => ['lwant to go, so lthink of it.', 'I want to go, so I think of it.', FixRule::LetterLJoinedToAWord];
+        yield 'I read as a small L joined to a word after a dialogue dash' => ["-lwill.\n- lhope so.", "-I will.\n- I hope so.", FixRule::LetterLJoinedToAWord];
+        yield 'It read with a small L' => ["Come on. lt'll do you good.", "Come on. It'll do you good.", FixRule::LetterLForCapitalI];
+        yield 'In, If, and Is read with a small L' => ["(ln French)\n-lf you stop, ls that so?", "(In French)\n-If you stop, Is that so?", FixRule::LetterLForCapitalI];
+        yield 'a longer word read with a small L for its I' => ['Thank you, lnspector. lmpossible!', 'Thank you, Inspector. Impossible!', FixRule::LetterLForCapitalI];
         yield 'Isn\'t read with a small L' => ["lsn't it?", "Isn't it?", FixRule::LetterLJoinedToAWord];
         yield 'an exclamation mark read as a small L after no' => ['Nol! It was him.', 'No!! It was him.', FixRule::ExclamationMarkReadAsLetter];
         yield 'an exclamation mark read as a small L at the end of a line' => ['How dare youl', 'How dare you!', FixRule::ExclamationMarkReadAsLetter];
@@ -134,6 +139,11 @@ final class OcrMisreadingsTest extends TestCase
         yield 'a word that ends in l' => ['They call it Nol and gol in Spain.'];
         yield 'a number and a slash' => ['Call 555/1234, and/or w/ him.'];
         yield 'a name that starts with a small L read for I' => ['lwabe'];
+        yield 'names that start with a small L read for I and are no word' => ['lnosuke met lrena in lschl.'];
+        yield 'words that start with an l of their own' => ['The lonely lad was on the lam, and the lever, the land, and the last lace were left.'];
+        yield 'a word typed without one of its letters' => ['The lonly man.'];
+        yield 'an abbreviation, a command, a logarithm, an address, and a unit' => ['Yes, lt. Run ls -l. Take ln(x). See www.example.lt and 6 lbs.'];
+        yield 'an escape code of a less-than sign in a word' => ['a&lt'];
     }
 
     #[DataProvider('correctText')]
@@ -203,6 +213,10 @@ final class OcrMisreadingsTest extends TestCase
         yield 'French Il y read as one word' => ['fra', 'Ily a un problème.', 'Il y a un problème.', FixRule::FrenchIlYReadAsOne];
         yield 'French il y read as one word after an s and an apostrophe' => ['fra', "Viens s'ily a un souci.", "Viens s'il y a un souci.", FixRule::FrenchIlYReadAsOne];
         yield 'French I read as a small L at the start of a word' => ['fra', "lci, c'est chez moi.", "Ici, c'est chez moi.", FixRule::LetterLForCapitalI];
+        yield 'French ici read as lvl inside a sentence' => ['fra', "On est assis lvl.\nQui est\nlvl ?", "On est assis ici.\nQui est\nici ?", FixRule::FrenchIciMisread];
+        yield 'French ici read as lvl after an apostrophe' => ['fra', "On peut sortir d'lvl vite fait.", "On peut sortir d'ici vite fait.", FixRule::FrenchIciMisread];
+        yield 'French ici read as lvl after quelqu\'un' => ['fra', "Quelqu'un lvl a compris.", "Quelqu'un ici a compris.", FixRule::FrenchIciMisread];
+        yield 'French Ici read as lvl where it opens a sentence' => ['fra', "- lvl, tout va bien.\nOui. lvl.", "- Ici, tout va bien.\nOui. Ici.", FixRule::FrenchIciMisread];
         yield 'French l of an elided le read as a capital I' => ['fra', "Je I'ai vu.", "Je l'ai vu.", FixRule::CapitalIForLetterL];
         yield 'French ça without its cedilla' => ['fra', 'Ca va? Oui, ca va.', 'Ça va? Oui, ça va.', FixRule::LostCedilla];
         yield 'French Et read as Ft' => ['fra', 'Ft alors?', 'Et alors?', FixRule::FtReadForEt];
@@ -243,6 +257,9 @@ final class OcrMisreadingsTest extends TestCase
         yield 'a Roman numeral II' => ['fra', 'Louis II est roi.'];
         yield 'a French abbreviation in capitals' => ['fra', 'Le CA a augmenté.'];
         yield 'pounds after a number' => ['fra', 'Il pèse 5 lbs.'];
+        yield 'a level of a game written lvl' => ['fra', "Je suis lvl 20, et toi ?\nMon lvl est haut. Le lvl max, lvl. 5 et 12 lvl."];
+        yield 'French words misread in more than their I' => ['fra', 'lvvan, ma tunique.'];
+        yield 'French abbreviations that start with an l' => ['fra', 'Un écran lcd, du lsd, la société Martin ltd et la communauté lgbt.'];
         yield 'an English contraction inside French' => ['fra', "Il chante I'm alive."];
         yield 'a Swedish word in capitals' => ['swe', 'SOS! OK.'];
         yield 'an emoticon of small and capital o' => ['fra', '--ooO--(_)--Ooo--'];

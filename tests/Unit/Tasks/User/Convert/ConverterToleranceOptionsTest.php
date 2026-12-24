@@ -13,6 +13,7 @@ use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Conversion\DurationToleranceValidator;
+use App\MediaProcessing\Conversion\DvdSubtitleInputs;
 use App\MediaProcessing\Conversion\MkvConversion;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
@@ -61,9 +62,18 @@ final class ConverterToleranceOptionsTest extends TestCase
             new MkvConversion($mkvMergeProcessor, $this->mediainfoService($originalDuration, $outputDuration), new DurationToleranceValidator(), self::createStub(ResultHandler::class), \Tests\Support\Mp4VideoEndFactory::reading()),
             LiveFileQueryFactory::create(),
             $this->runOptions($options),
+            self::noDvd(),
         );
 
         return $task->processItem(new TaskRunFile('/library/Show/S01E01.avi'));
+    }
+
+    private static function noDvd(): DvdSubtitleInputs
+    {
+        $inputs = self::createStub(DvdSubtitleInputs::class);
+        $inputs->method('of')->willReturn(Result::successWithArray(['files' => null, 'gap' => '']));
+
+        return $inputs;
     }
 
     /**

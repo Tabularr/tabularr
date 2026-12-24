@@ -41,6 +41,9 @@ final class RunnerStartupWait
     /** The file name under the runtime directory. */
     public const string FILE_NAME = AppDataRoot::RUNNER_FIRST_START;
 
+    /** Whether this process is the first runner of its launch, whose {@see begin()} began the wait. */
+    private bool $beganTheWait = false;
+
     /** The first start this process recorded or read for its launch, on the monotonic clock. */
     private ?float $firstStart = null;
 
@@ -80,6 +83,7 @@ final class RunnerStartupWait
             @file_put_contents($this->path, $encoded, LOCK_EX);
         }
         $this->firstStart = $now;
+        $this->beganTheWait = true;
 
         return ($this->wallClock)() + SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS;
     }
@@ -91,6 +95,12 @@ final class RunnerStartupWait
     public function firstStart(): ?float
     {
         return $this->firstStart ??= $this->recorded();
+    }
+
+    /** Whether this process began the wait, as the first runner of a launch does and its successors do not. */
+    public function beganTheWait(): bool
+    {
+        return $this->beganTheWait;
     }
 
     /** How many seconds of the startup wait are left, 0 once it has ended, and never more than the wait. */

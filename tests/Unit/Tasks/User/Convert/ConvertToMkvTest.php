@@ -16,6 +16,7 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Conversion\DurationToleranceValidator;
+use App\MediaProcessing\Conversion\DvdSubtitleInputs;
 use App\MediaProcessing\Conversion\MkvConversion;
 use App\MediaProcessing\Conversion\MkvConversionFailure;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -57,6 +58,11 @@ final class ConvertToMkvTest extends TestCase
     private MediaInfoService&MockObject $mediainfo;
     private TaskRunOptions $taskRunOptions;
 
+    private DvdSubtitleInputs&\PHPUnit\Framework\MockObject\Stub $dvdSubtitles;
+
+    /** @var array{files: list<string>|null, gap: string} what the DVD beside the source gives */
+    private array $dvd = ['files' => null, 'gap' => ''];
+
     protected function setUp(): void
     {
         $this->config = self::createStub(Config::class);
@@ -70,6 +76,8 @@ final class ConvertToMkvTest extends TestCase
         $this->mkvMerge->method('getTempFile')->willReturn('/tmp/out.mkv');
         $this->mediainfo = $this->createMock(MediaInfoService::class);
         $this->taskRunOptions = new TaskRunOptions();
+        $this->dvdSubtitles = self::createStub(DvdSubtitleInputs::class);
+        $this->dvdSubtitles->method('of')->willReturnCallback(fn(): Result => Result::successWithArray($this->dvd));
     }
 
     private function task(): ConvertToMkv
@@ -81,6 +89,7 @@ final class ConvertToMkvTest extends TestCase
             new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class), \Tests\Support\Mp4VideoEndFactory::reading()),
             LiveFileQueryFactory::create(),
             $this->taskRunOptions,
+            $this->dvdSubtitles,
         );
     }
 
@@ -138,7 +147,7 @@ final class ConvertToMkvTest extends TestCase
         $sourceTracks->method('options')->willReturn(Result::successWithArray([]));
         $processor = new MkvMergeProcessor($logger, new ResultHandler($logger), $installer, $temps, $runner, $paths, $sourceTracks, UnreadSourceFactory::reading(), Mp4VideoEndFactory::reading());
         $this->primeDurations(3600.0, 3600.0);
-        $task = new ConvertToMkv($config, $logger, new ResultHandler($logger), new MkvConversion($processor, $this->mediainfo, new DurationToleranceValidator(), new ResultHandler($logger), \Tests\Support\Mp4VideoEndFactory::reading()), LiveFileQueryFactory::create(), $this->taskRunOptions);
+        $task = new ConvertToMkv($config, $logger, new ResultHandler($logger), new MkvConversion($processor, $this->mediainfo, new DurationToleranceValidator(), new ResultHandler($logger), \Tests\Support\Mp4VideoEndFactory::reading()), LiveFileQueryFactory::create(), $this->taskRunOptions, $this->dvdSubtitles);
         $file = new TaskRunFile($source);
         if ($mode === 'locked') {
             $this->denyMutation($task, $file);
@@ -259,6 +268,7 @@ final class ConvertToMkvTest extends TestCase
             new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class), \Tests\Support\Mp4VideoEndFactory::reading()),
             LiveFileQueryFactory::create(),
             $this->taskRunOptions,
+            $this->dvdSubtitles,
         );
 
         self::assertTrue($task->processItem(new TaskRunFile('/library/Movie.avi'))->isSuccess());
@@ -327,11 +337,44 @@ final class ConvertToMkvTest extends TestCase
             new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class), \Tests\Support\Mp4VideoEndFactory::reading()),
             LiveFileQueryFactory::create(),
             $this->taskRunOptions,
+            $this->dvdSubtitles,
         );
 
         $result = $task->processItem(new TaskRunFile('/library/Movie.avi'));
         self::assertTrue($result->isSuccess());
         self::assertTrue($result->getValue()->wouldChange);
+    }
+
+    /** A DVD's subtitles go into the mkvmerge run, and are taken off the processor after it, which converts file after file. */
+    public function testTheSubtitlesOfADvdAreAdded(): void
+    {
+        $this->primeDurations(3600.0, 3600.0);
+        $this->dvd = ['files' => ['/tmp/en.idx'], 'gap' => ''];
+        $this->mkvMerge->method('remux')->willReturn(Result::successWithString(''));
+        $this->mkvMerge->method('finalize')->willReturn(Result::successWithString('/library/VTS_01_1.mkv'));
+        $set = [];
+        $this->mkvMerge->method('setSubtitleFiles')->willReturnCallback(static function (?array $files) use (&$set): void {
+            $set[] = $files;
+        });
+
+        self::assertTrue($this->task()->processItem(new TaskRunFile('/library/VTS_01_1.VOB'))->isSuccess());
+        self::assertSame([['/tmp/en.idx'], null], $set);
+    }
+
+    /** A subtitle mkvmerge left out of a VOB file is reported with the IFO file that is missing. */
+    public function testALeftOutSubtitleOfAVobNamesTheMissingIfoFile(): void
+    {
+        $this->dvd = ['files' => null, 'gap' => 'VTS_01_0.IFO is not beside the VOB file.'];
+        $this->mediainfo->method('getMediaInfoWithInMemoryFallback')->willReturn(
+            Result::successWithObject(new MediaInfoRecord(general: new MediaInfoGeneral(duration: 60.0), textTracks: [new \App\MediaInfo\Models\MediaInfoText(format: 'RLE')])),
+        );
+        $this->mediainfo->method('getMediaInfoForPathInMemory')->willReturn(Result::successWithObject(new MediaInfoRecord(general: new MediaInfoGeneral(duration: 60.0))));
+        $this->mkvMerge->method('remux')->willReturn(Result::successWithString(''));
+        $this->mkvMerge->method('finalize')->willReturn(Result::successWithString('/library/VTS_01_1.mkv'));
+
+        $outcome = $this->task()->processItem(new TaskRunFile('/library/VTS_01_1.VOB'))->getValue();
+
+        self::assertSame('mkvmerge left out 1 subtitle track. VTS_01_0.IFO is not beside the VOB file.', $outcome->reviewReason);
     }
 
     public function testRemuxFailureIsForwarded(): void

@@ -23,6 +23,7 @@ use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Owed\OwedWorkLedger;
 use App\Library\Owed\RenamedFileReads;
 use App\Library\Rename\OwedNameTradeRepository;
+use App\Library\Rename\OwedRenameRows;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagChanges;
@@ -175,6 +176,21 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $trades = $this->service(OwedNameTradeRepository::class);
 
         $plans = $this->plansOfWhatRuns(static fn(): bool => $trades->all()->isSuccess());
+
+        $ledger = $this->naming($plans, 'scan_owed_work_items');
+        self::assertMatchesRegularExpression('/SEARCH \w+ USING (COVERING )?INDEX \w+ \(reason=\?\)/', $ledger);
+        self::assertDoesNotMatchRegularExpression('/SCAN scan_owed_work_items(?! USING)( |$)/', $ledger);
+    }
+
+    /**
+     * Which kinds of unfinished renames wait, which the top bar's health and the Status page ask, seeks the
+     * ledger by their reasons, so it does not read the rest of the owed work.
+     */
+    public function testWhichUnfinishedRenamesWaitSeeksTheirReasons(): void
+    {
+        $renames = $this->service(OwedRenameRows::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $renames->reasonsThatWait()->isSuccess());
 
         $ledger = $this->naming($plans, 'scan_owed_work_items');
         self::assertMatchesRegularExpression('/SEARCH \w+ USING (COVERING )?INDEX \w+ \(reason=\?\)/', $ledger);

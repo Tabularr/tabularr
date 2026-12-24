@@ -17,6 +17,8 @@ use App\Library\Rename\OwedRenameRun;
 use App\Library\Rename\OwedRenameRunRepository;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\OwedSidecarMoves;
+use App\Library\Rename\OwedTitleFolderMove;
+use App\Library\Rename\OwedTitleFolderMoveRepository;
 use App\MediaManager\FileRecords\OwedFileRecord;
 use App\MediaManager\FileRecords\OwedFileRecordRepository;
 use App\Tasks\Batch\Processors\StoppedWriters;
@@ -47,6 +49,7 @@ final class StoppedRenamesDuty implements BackgroundDuty
         private readonly OwedSidecarMoveRepository $sidecarMoves,
         private readonly OwedFileRecordRepository  $fileRecords,
         private readonly OwedRenameRunRepository   $renameRuns,
+        private readonly OwedTitleFolderMoveRepository $titleFolderMoves,
         private readonly TaskHandler               $taskHandler,
         private readonly TaskRegistry              $taskRegistry,
         private readonly TaskJobRepository         $jobs,
@@ -98,14 +101,16 @@ final class StoppedRenamesDuty implements BackgroundDuty
         $sidecarMoves = $this->sidecarMoves->all()->log($this->handler, __METHOD__);
         $fileRecords = $this->fileRecords->all()->log($this->handler, __METHOD__);
         $renameRuns = $this->renameRuns->all()->log($this->handler, __METHOD__);
+        $titleFolderMoves = $this->titleFolderMoves->all()->log($this->handler, __METHOD__);
         $rows = [
             ...$trades->isSuccess() ? $trades->getValue() : [],
             ...$sidecarMoves->isSuccess() ? $sidecarMoves->getValue() : [],
             ...$fileRecords->isSuccess() ? $fileRecords->getValue() : [],
             ...$renameRuns->isSuccess() ? $renameRuns->getValue() : [],
+            ...$titleFolderMoves->isSuccess() ? $titleFolderMoves->getValue() : [],
         ];
 
-        return array_any($rows, static fn(OwedNameTrade|OwedSidecarMoves|OwedFileRecord|OwedRenameRun $row): bool => $row->note->isDue($now) && $presenceOf($row->writer) === ProcessPresence::Gone);
+        return array_any($rows, static fn(OwedNameTrade|OwedSidecarMoves|OwedFileRecord|OwedRenameRun|OwedTitleFolderMove $row): bool => $row->note->isDue($now) && $presenceOf($row->writer) === ProcessPresence::Gone);
     }
 
     /** Nothing is held between passes. */

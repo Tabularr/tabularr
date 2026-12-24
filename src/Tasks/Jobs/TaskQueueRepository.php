@@ -29,6 +29,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\Scheduling\ScheduledTaskLauncher;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\SavedTaskOptions;
@@ -1437,7 +1438,7 @@ class TaskQueueRepository
     public function wakeWaitingRuns(string $taskKey, string $notBefore, string $line): Result
     {
         $woken = $this->sqliteStatementRunner->executeReturning(
-            "UPDATE \"jobs\" SET not_before = :not_before, latest_log_line = :line, updated_at = CURRENT_TIMESTAMP
+            "UPDATE \"jobs\" SET not_before = :not_before, latest_log_line = :line, options_json = " . self::withoutStartupWaitMark() . ", updated_at = CURRENT_TIMESTAMP
               WHERE task_key = :task_key AND status = 'queued' AND not_before IS NOT NULL AND not_before > :not_before AND cancel_requested_at IS NULL
               RETURNING id",
             [
@@ -1455,6 +1456,82 @@ class TaskQueueRepository
         sort($ids);
 
         return Result::successWithArray($ids, 'Waiting runs woken.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Moves the start of every queued run that Tabularr started by itself to `$notBefore`, the end of a
+     * startup wait that began now: each run that carries {@see TaskJob::STARTUP_WAIT_OPTION}, which waited
+     * for the end of an earlier one or for a worker, and each run a schedule started at its time, because
+     * a schedule due right before the start waits too. A run a person started, one another app asked for,
+     * and one that waits for a later start of its own keep their start.
+     *
+     * @param string $notBefore The end of the wait, as canonical naive-UTC text.
+     * @return Result<array<int, string>> The task key of each run that waits for it now, by the run's id.
+     */
+    public function holdForStartupWait(string $notBefore): Result
+    {
+        $schedules = SqlFragment::inList('origin', [ScheduledTaskLauncher::TRIGGER_SCHEDULE, ScheduledTaskLauncher::TRIGGER_CATCHUP], new SqlPlaceholderAllocator('o'));
+
+        /* sql-identifier: the mark's name is a constant, the wait condition comes from StartTimeWait, and the origins are a bound list */
+        return $this->startsMoved($this->sqliteStatementRunner->executeReturning(
+            "UPDATE \"jobs\" SET not_before = :not_before, options_json = json_set(options_json, '$." . TaskJob::STARTUP_WAIT_OPTION . "', json('true')), updated_at = CURRENT_TIMESTAMP
+              WHERE status = 'queued' AND cancel_requested_at IS NULL AND json_valid(options_json)
+                AND (" . self::startupWaitMarked() . ' OR (' . $schedules->sql . ' AND (' . self::waitIsOver() . ' OR not_before <= :not_before)))
+              RETURNING id, task_key',
+            [':not_before' => [$notBefore, SQLITE3_TEXT]] + $schedules->bindings,
+            'hold runs for the startup wait',
+            LogCategory::forClass(self::class),
+        ));
+    }
+
+    /**
+     * Moves the start of every queued run that the startup wait alone holds to `$now`, once the wait has
+     * ended, where the run's start still lies ahead, because the clock was set back since it was queued.
+     *
+     * @param string $now Now, as canonical naive-UTC text.
+     * @return Result<array<int, string>> The task key of each run that starts sooner, by the run's id.
+     */
+    public function endStartupWait(string $now): Result
+    {
+        /* sql-identifier: the mark's name is a constant */
+        return $this->startsMoved($this->sqliteStatementRunner->executeReturning(
+            "UPDATE \"jobs\" SET not_before = :now, updated_at = CURRENT_TIMESTAMP
+              WHERE status = 'queued' AND not_before > :now AND " . self::startupWaitMarked() . '
+              RETURNING id, task_key',
+            [':now' => [$now, SQLITE3_TEXT]],
+            'end the startup wait of runs',
+            LogCategory::forClass(self::class),
+        ));
+    }
+
+    /**
+     * @param Result<list<array<string, mixed>>> $rows
+     * @return Result<array<int, string>>
+     */
+    private function startsMoved(Result $rows): Result
+    {
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $taskKeys = [];
+        foreach ($rows->getValue() as $row) {
+            $taskKeys[RowCast::int($row['id'] ?? null)] = RowCast::string($row['task_key'] ?? null);
+        }
+        ksort($taskKeys);
+
+        return Result::successWithArray($taskKeys, 'Starts moved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The SQL condition that a run carries {@see TaskJob::STARTUP_WAIT_OPTION}. */
+    private static function startupWaitMarked(): string
+    {
+        return "(CASE WHEN json_valid(options_json) THEN json_extract(options_json, '$." . TaskJob::STARTUP_WAIT_OPTION . "') ELSE 0 END) IS 1";
+    }
+
+    /** The SQL of a run's options without {@see TaskJob::STARTUP_WAIT_OPTION}, for a write that gives its start another reason. */
+    public static function withoutStartupWaitMark(): string
+    {
+        return "CASE WHEN json_valid(options_json) THEN json_remove(options_json, '$." . TaskJob::STARTUP_WAIT_OPTION . "') ELSE options_json END";
     }
 
     /**
