@@ -42,11 +42,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Subtitles — The language of a short subtitle is read far more often.** Tested on
-  texts of 20 lines, about what a forced subtitle has, in the languages it already read, Tabularr is
-  now sure of the right language in 9 of 10, where it was sure in 1 of 3. Close languages such as Danish and Norwegian, Croatian and Serbian, and Indonesian
-  and Malay are told apart in shorter texts. After the update, New Subtitles reads its rows once
-  again, and a row you ignored stays ignored.
+- **Subtitles — The language of a short subtitle is read far more often.** Tested on texts of 20
+  lines, about what a forced subtitle has, in the languages it already read, Tabularr is now sure of
+  the right language in 9 of 10, where it was sure in 1 of 3. Close languages such as Danish and
+  Norwegian, Croatian and Serbian, and Indonesian and Malay are told apart in shorter texts. After
+  the update, New Subtitles reads its rows once again, and a row you ignored stays ignored.
 - **Subtitles — A subtitle is no longer given the language next to its own.** Afrikaans was read as
   Dutch, Yiddish as Hebrew, Assamese as Bengali, and Tigrinya as Amharic, and a task could write that
   language into a file. A text in a language Tabularr does not read is now left alone.
