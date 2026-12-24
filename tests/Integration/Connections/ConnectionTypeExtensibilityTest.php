@@ -45,6 +45,7 @@ use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\Web\Controllers\ConnectionsController;
 use App\Web\Http\Request;
+use App\Web\Presenters\LibraryVocabulary;
 use App\Web\Services\MediaServerGroupVisibility;
 use App\Web\Templating\ViewRenderer;
 use DI\Container;

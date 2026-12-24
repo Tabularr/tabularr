@@ -14,8 +14,11 @@ use App\MediaTable\Fields\MediaColumnReferenceCatalog;
  * music keeps that. Libraries that hold music and no series read "Disc" and "Track", and any other
  * libraries read "Season" and "Episode", because no row of theirs is a disc or a track.
  */
-final readonly class LibraryVocabulary
+final class LibraryVocabulary
 {
+    /** @var array<string, list<array<string, mixed>>>|null what {@see self::columns()} made, by the kinds of library there are */
+    private static ?array $columnsMemo = null;
+
     /** The shared names, each beside its television name and its music name. */
     private const array NAMES = [
         'Seasons / Discs'   => ['Seasons', 'Discs'],
@@ -24,7 +27,7 @@ final readonly class LibraryVocabulary
         'Episode / Track'   => ['Episode', 'Track'],
     ];
 
-    public function __construct(private bool $hasMusic, private bool $hasSeries = true) {}
+    public function __construct(private readonly bool $hasMusic, private readonly bool $hasSeries = true) {}
 
     /** The names of the libraries the registry holds. */
     public static function of(LibraryRegistry $libraries): self
@@ -95,10 +98,7 @@ final readonly class LibraryVocabulary
      */
     public function columns(): array
     {
-        /** @var array<string, list<array<string, mixed>>> $worded */
-        static $worded = [];
-
-        return $worded[($this->hasMusic ? 'music' : '') . ($this->hasSeries ? 'series' : '')] ??= $this->wordedColumns();
+        return self::$columnsMemo[($this->hasMusic ? 'music' : '') . ($this->hasSeries ? 'series' : '')] ??= $this->wordedColumns();
     }
 
     /** @return list<array<string, mixed>> */
