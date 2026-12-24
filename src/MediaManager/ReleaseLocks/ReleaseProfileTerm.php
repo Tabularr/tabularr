@@ -7,8 +7,7 @@ namespace App\MediaManager\ReleaseLocks;
 /**
  * Matches one term of a release profile as Sonarr and Radarr do: a term that holds `/pattern/`,
  * with the letters after it as its switches, is a pattern, and every other term is text a release
- * name contains, whatever its letter case. Both apps read a term the same way in every version
- * since Sonarr 3 and Radarr 3.
+ * name contains, whatever its letter case.
  */
 final class ReleaseProfileTerm
 {
