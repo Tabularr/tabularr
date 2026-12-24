@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -117,7 +118,7 @@ final class ImageTracks
 
     private function start(EmbeddedTextKey $key, string $videoPath): ImageTrackLookup
     {
-        $this->logger->debug('The images of ' . $key->directoryName() . ' wait for a read of the whole video.', LogCategory::forClass(self::class));
+        $this->logger->debug('The images of ' . LogText::name($key->directoryName()) . ' wait for a read of the whole video.', LogCategory::forClass(self::class));
         $started = $this->store->writeRequest($key, $videoPath)->log($this->resultHandler, __METHOD__);
         if ($started->isSuccess()) {
             $started = $this->launcher->launch($key)->log($this->resultHandler, __METHOD__);
