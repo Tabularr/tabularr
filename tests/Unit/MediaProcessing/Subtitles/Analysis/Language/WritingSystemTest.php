@@ -37,14 +37,22 @@ final class WritingSystemTest extends TestCase
         self::assertSame(2, preg_match_all('/[' . WritingSystem::Kana->characterClass() . ']/u', 'のカ'));
     }
 
-    public function testAScriptNamesALanguageExactlyWhenNoWordListReadsIt(): void
+    /**
+     * A shared script needs lists to choose by, and a script that names a language holds a list of that
+     * language when it holds any, so a text in another language of the script is not taken for it.
+     */
+    public function testAScriptThatNamesNoLanguageHasListsAndAnyOtherListsItsOwnLanguageFirst(): void
     {
         $listed = [];
         foreach ((new LanguageVocabulary())->lists() as $list) {
-            $listed[$list['script']->value] = true;
+            $listed[$list['script']->value][] = $list['language'];
         }
         foreach (WritingSystem::cases() as $script) {
-            self::assertSame(isset($listed[$script->value]), $script->language() === null, $script->value);
+            if ($script->language() === null) {
+                self::assertGreaterThan(1, count($listed[$script->value] ?? []), $script->value);
+            } elseif (isset($listed[$script->value])) {
+                self::assertContains($script->language(), $listed[$script->value], $script->value);
+            }
         }
     }
 

@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Subtitles — Tabularr reads the language of subtitles in 27 more languages.** Check Actual Subtitle
+  Language, the tasks that set the languages of undetermined subtitles, Embed Subtitles, and New
+  Subtitles now read Afrikaans, Albanian, Azerbaijani, Belarusian, Bosnian, Breton, Esperanto,
+  Faroese, Haitian Creole, Irish, Kazakh, Kurdish, Kyrgyz, Latin, Luxembourgish, Maltese, Maori,
+  Marathi, Nepali, Norwegian Nynorsk, Pashto, Swahili, Tajik, Urdu, Uzbek, Welsh, and Yiddish. The
+  language fields offer Faroese, Luxembourgish, and Pashto by name.
+
 ### Changed
 
 - **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
@@ -17,6 +26,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Subtitles — The language of a short subtitle is read far more often.** Tested on
+  texts of 20 lines, about what a forced subtitle has, in the languages it already read, Tabularr is
+  now sure of the right language in 9 of 10, where it was sure in 1 of 3. Close languages such as Danish and Norwegian, Croatian and Serbian, and Indonesian
+  and Malay are told apart in shorter texts. After the update, New Subtitles reads its rows once
+  again, and a row you ignored stays ignored.
+- **Subtitles — A subtitle is no longer given the language next to its own.** Afrikaans was read as
+  Dutch, Yiddish as Hebrew, Assamese as Bengali, and Tigrinya as Amharic, and a task could write that
+  language into a file. A text in a language Tabularr does not read is now left alone.
+- **Subtitles — An old subtitle that is not UTF-8 is read in its own letters more often.** Hebrew was
+  read as Cyrillic unless the file name gave the language, and some Italian, Hungarian, and other
+  Central European subtitles got wrong accents.
 - **Processing — A power cut in the middle of an edit of an MKV is undone.** Edit Tracks and the
   other tasks that change an MKV where it stands could leave it with no tracks when the power went,
   or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file

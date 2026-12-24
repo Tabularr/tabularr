@@ -79,7 +79,11 @@ A dual subtitle, which shows two languages in every cue, and a track whose cues 
 
 ### A forced track is often too short
 
-A forced track of a few lines often holds too little text to tell its language, so the task leaves it and says so.
+Tabularr is sure of most languages from about 20 lines of dialogue on. Indonesian, Malay, and Serbian in Latin letters need about 60 lines, and Croatian up to 200. Bosnian may stay undetermined in a long track too, because its words are those of Croatian and Serbian. A forced track of fewer lines often holds too little text to tell its language, so the task leaves it and says so.
+
+### A language Tabularr does not read stays undetermined
+
+[The languages Tabularr reads](/manual/check-tasks/check-actual-subtitle-language#some-languages-are-never-compared) are listed with the task that checks subtitle languages. A track in another language keeps its tag, because the task does not take it for the closest one in the list.
 
 ### A dialect is written as its language
 

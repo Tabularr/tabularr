@@ -21,7 +21,7 @@ final class WordScore
 
     public int $words = 0;
 
-    /** @var array<string, int> How often each listed word occurred. */
+    /** @var array<array-key, int> How often each word occurred, listed or not. */
     public array $wordCounts = [];
 
     /** @var array<string, int> */
@@ -47,7 +47,8 @@ final class WordScore
     }
 
     /**
-     * The share of won lines taken by the strongest language other than the leader.
+     * The share of won lines taken by the strongest language other than the leader, and other than
+     * the neighbors it shares most of its lines with, by {@see NeighborSpellings::sharingLinesWith()}.
      *
      * A tally with fewer won lines than the minimum answers 0, because a few short lines say
      * nothing about a mix.
@@ -58,8 +59,7 @@ final class WordScore
         if ($won < $minimumLines) {
             return 0.0;
         }
-        $others = $this->lineWins;
-        unset($others[$leader]);
+        $others = array_diff_key($this->lineWins, array_flip(NeighborSpellings::sharingLinesWith($leader)));
 
         return $others === [] ? 0.0 : max($others) / $won;
     }

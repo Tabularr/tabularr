@@ -31,11 +31,10 @@ final class TextLanguageDetector
 
     /** Common-word hits below which a shared script cannot be judged, and from which it is fully judged. */
     private const int MIN_WORD_HITS = 5;
-    private const int FULL_WORD_HITS = 60;
+    private const int FULL_WORD_HITS = 30;
 
-    /** The leader's share of the words, below which the text may be a language not listed, and from which it is not. */
-    private const float MIN_COVERAGE = 0.08;
-    private const float FULL_COVERAGE = 0.18;
+    /** The part of the share a list must cover, below which the text may be in a language not listed. */
+    private const float MIN_COVERAGE = 0.75;
 
     /**
      * Different listed words of the leader, below which the text may be a language not listed, and from which it is not.
@@ -51,7 +50,7 @@ final class TextLanguageDetector
 
     /** Hits on words only the leader lists, below which two neighbors cannot be told apart, and from which they fully can. */
     private const int MIN_DISTINCT_HITS = 3;
-    private const int FULL_DISTINCT_HITS = 25;
+    private const int FULL_DISTINCT_HITS = 16;
 
     /** The share of text in a second language from which the text starts to read as mixed, and where it is an even mix. */
     private const float MIXED_SHARE = 0.1;
@@ -63,16 +62,36 @@ final class TextLanguageDetector
     /** A line's leader must be ahead by this much to win the line. */
     private const float LINE_WIN_MARGIN = 1.0;
 
+    /**
+     * The share of words with a letter the leader does not write up to which they are borrowed words
+     * and names, and from which the text is in another language.
+     */
+    private const float BORROWED_SHARE = 0.02;
+    private const float FOREIGN_SHARE = 0.08;
+
+    /** The share of words in a script's second language from which the text may be in it, and from which it is. */
+    private const float MIN_NEIGHBOR_COVERAGE = 0.08;
+    private const float FULL_NEIGHBOR_COVERAGE = 0.25;
+
     private const string WORD = "/[\\p{L}\\p{M}]+(?:'[\\p{L}\\p{M}]+)*/u";
 
     /** @var array<string, list<string>> Normalized word to the languages that list it. */
     private readonly array $wordLanguages;
 
-    /** @var array<string, array<string, true>> Language to the set of its normalized words. */
-    private readonly array $languageWords;
+    /** @var array<string, true> The languages a list names. */
+    private readonly array $listedLanguages;
 
     /** @var array<string, true> The languages a script names on its own. */
     private readonly array $scriptLanguages;
+
+    /** @var array<string, array<string, string>> Script to each language written in it to a pattern of the letters it does not write. */
+    private readonly array $foreignLetters;
+
+    /** @var array<string, array<string, float>> Script to each language listed in it to the share of a text its list must cover. */
+    private readonly array $mustCover;
+
+    /** @var array<string, list<string>> A script that names a language to the other languages listed in it. */
+    private readonly array $scriptNeighbors;
 
     private readonly string $scriptPattern;
 
@@ -80,13 +99,25 @@ final class TextLanguageDetector
         private readonly SubtitleTextStripper $stripper,
         LanguageVocabulary $vocabulary,
     ) {
-        $languageWords = [];
+        $listedLanguages = [];
         $wordLanguages = [];
+        $foreignLetters = [];
+        $scriptNeighbors = [];
+        $mustCover = [];
         foreach ($vocabulary->lists() as $list) {
             $language = $list['language'];
+            $script = $list['script'];
+            $listedLanguages[$language] = true;
+            $mustCover[$script->value][$language] = $list['share'];
+            $foreign = LanguageLetters::foreignTo($list['key']);
+            if ($foreign !== null) {
+                $foreignLetters[$script->value][$language] = $foreign;
+            }
+            if ($script->language() !== null && $script->language() !== $language) {
+                $scriptNeighbors[$script->value][] = $language;
+            }
             foreach ($list['words'] as $word) {
                 $normalized = $this->normalize($word);
-                $languageWords[$language][$normalized] = true;
                 $languages = $wordLanguages[$normalized] ?? [];
                 if (!in_array($language, $languages, true)) {
                     $languages[] = $language;
@@ -94,17 +125,25 @@ final class TextLanguageDetector
                 $wordLanguages[$normalized] = $languages;
             }
         }
-        $this->languageWords = $languageWords;
-        $this->wordLanguages = $wordLanguages;
+        $this->listedLanguages = $listedLanguages;
+        $this->wordLanguages = $this->sharedLists($wordLanguages);
 
         $scriptLanguages = [];
         foreach (WritingSystem::cases() as $script) {
             $language = $script->language();
-            if ($language !== null) {
-                $scriptLanguages[$language] = true;
+            if ($language === null) {
+                continue;
+            }
+            $scriptLanguages[$language] = true;
+            $foreign = LanguageLetters::foreignTo($language);
+            if ($foreign !== null) {
+                $foreignLetters[$script->value][$language] = $foreign;
             }
         }
         $this->scriptLanguages = $scriptLanguages;
+        $this->foreignLetters = $foreignLetters;
+        $this->mustCover = $mustCover;
+        $this->scriptNeighbors = $scriptNeighbors;
 
         $groups = array_map(
             static fn(WritingSystem $script): string => '(?<' . $script->value . '>[' . $script->characterClass() . ']+)',
@@ -114,20 +153,51 @@ final class TextLanguageDetector
     }
 
     /**
+     * The same map with one copy of each list of languages, because most words belong to one language
+     * and thousands of equal lists would hold most of the detector's memory.
+     *
+     * @param array<string, list<string>> $wordLanguages
+     * @return array<string, list<string>>
+     */
+    private function sharedLists(array $wordLanguages): array
+    {
+        $copies = [];
+        foreach ($wordLanguages as $word => $languages) {
+            $wordLanguages[$word] = $copies[implode(' ', $languages)] ??= $languages;
+        }
+
+        return $wordLanguages;
+    }
+
+    /**
      * Whether the detector can answer for an ISO2 tag, directly or through a code that agrees with it.
      *
-     * A tag it cannot answer for, such as Swahili, never matches a detection, so a caller
+     * A tag it cannot answer for, such as Zulu, never matches a detection, so a caller
      * comparing the two would report every such subtitle as mislabeled.
      */
     public function canRead(string $iso2): bool
     {
         foreach (LanguageDetection::agreeingLanguages($iso2) as $language) {
-            if (isset($this->languageWords[$language]) || isset($this->scriptLanguages[$language])) {
+            if (isset($this->listedLanguages[$language]) || isset($this->scriptLanguages[$language])) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * The uppercase two-letter codes the detector can answer, which the manual and the documents list.
+     * Bosnian has no word list, because its words are those of Croatian and Serbian.
+     *
+     * @return list<string>
+     */
+    public function languages(): array
+    {
+        $codes = array_keys($this->listedLanguages + $this->scriptLanguages + ['BS' => true]);
+        sort($codes);
+
+        return $codes;
     }
 
     /** The language of subtitle text, one line of dialogue per line. */
@@ -152,7 +222,7 @@ final class TextLanguageDetector
         $score = $candidates->wordScores[$source->value] ?? null;
         $distinctHits = null;
         if ($score !== null && $runnerUp !== null && $candidates->sources[$runnerUp] === $source) {
-            [$leading, $trailing] = $this->distinctHits($best, $runnerUp, $score);
+            [$leading, $trailing] = $this->distinctHits($best, $runnerUp, $score, $source);
             if ($trailing > $leading) {
                 [$best, $runnerUp, $leading, $trailing] = [$runnerUp, $best, $trailing, $leading];
             }
@@ -161,13 +231,23 @@ final class TextLanguageDetector
         }
 
         $shares = array_values($letters);
-        $factors = $this->factors($best, $letters[$source->value], $score, ($shares[1] ?? 0) / $total, $ratio, $distinctHits);
-        $confidence = min($factors);
-        $evidence = $confidence >= LanguageDetection::RELIABLE_CONFIDENCE
-            ? LanguageEvidence::Sufficient
-            : LanguageEvidence::from((string) array_search($confidence, $factors, true));
+        $factors = $this->factors($best, $source, $letters[$source->value], $candidates->tallies[$source->value], ($shares[1] ?? 0) / $total, $ratio, $distinctHits);
 
-        return new LanguageDetection($best, round($confidence, 3), $runnerUp, round($ratio, 3), $evidence);
+        $language = $best;
+        $western = $source === WritingSystem::Latin && in_array($best, ['HR', 'SR'], true)
+            ? SerboCroatianForms::croatianOrBosnian($candidates->tallies[$source->value]->wordCounts)
+            : null;
+        if ($western !== null) {
+            [$language, $certainty] = $western;
+            if (in_array($runnerUp, ['HR', 'SR'], true)) {
+                $runnerUp = $language === 'BS' ? 'HR' : 'BS';
+            }
+            $factors[LanguageEvidence::Close->value] = $language === 'BS' ? $certainty : min($factors[LanguageEvidence::Close->value], $certainty);
+        }
+        $confidence = min($factors);
+        $evidence = $this->evidence($factors, $confidence);
+
+        return new LanguageDetection($language, round($confidence, 3), $runnerUp, round($ratio, 3), $evidence);
     }
 
     /**
@@ -213,12 +293,13 @@ final class TextLanguageDetector
                 continue;
             }
             $script = WritingSystem::from($scriptName);
+            $score = $this->scoreWords($linesByScript[$scriptName] ?? []);
+            $candidates->tallies[$scriptName] = $score;
             $language = $script->language();
             if ($language !== null) {
-                $candidates->add($language, $share, $script);
+                $this->addScriptLanguages($candidates, $language, $share, $script, $score);
                 continue;
             }
-            $score = $this->scoreWords($linesByScript[$scriptName] ?? []);
             $candidates->wordScores[$scriptName] = $score;
             $sum = array_sum($score->scores);
             foreach ($score->scores as $candidate => $points) {
@@ -231,17 +312,65 @@ final class TextLanguageDetector
     }
 
     /**
-     * Hits on words the leader lists and the runner-up does not, and the reverse.
+     * The language a script names, beside each other language listed in that script by how much of the
+     * text its words cover. Hebrew letters name Hebrew, and Yiddish is told from it by its words.
+     */
+    private function addScriptLanguages(LanguageCandidates $candidates, string $language, float $share, WritingSystem $script, WordScore $score): void
+    {
+        $own = 1.0;
+        foreach ($this->scriptNeighbors[$script->value] ?? [] as $neighbor) {
+            $coverage = $score->words === 0 ? 0.0 : ($score->hits[$neighbor] ?? 0) / $score->words;
+            $reads = $this->ramp($coverage, self::MIN_NEIGHBOR_COVERAGE, self::FULL_NEIGHBOR_COVERAGE);
+            if ($reads > 0.0) {
+                $candidates->add($neighbor, $share * $reads, $script);
+                $own = min($own, 1.0 - $reads);
+            }
+        }
+        if ($own > 0.0) {
+            $candidates->add($language, $share * $own, $script);
+        }
+    }
+
+    /** The share of the words of a script that hold a letter the language does not write. */
+    private function foreignShare(WordScore $score, WritingSystem $script, string $language): float
+    {
+        $pattern = $this->foreignLetters[$script->value][$language] ?? null;
+        if ($pattern === null || $score->words === 0) {
+            return 0.0;
+        }
+        $foreign = 0;
+        foreach ($score->wordCounts as $word => $count) {
+            $foreign += preg_match($pattern, (string) $word) === 1 ? $count : 0;
+        }
+
+        return $foreign / $score->words;
+    }
+
+    /**
+     * Hits on words that only the leader lists, or that hold a letter only the leader writes, and the
+     * same of the runner-up.
      *
      * @return array{int, int}
      */
-    private function distinctHits(string $leader, string $runnerUp, WordScore $score): array
+    private function distinctHits(string $leader, string $runnerUp, WordScore $score, WritingSystem $script): array
     {
+        $notLeader = $this->foreignLetters[$script->value][$leader] ?? null;
+        $notRunnerUp = $this->foreignLetters[$script->value][$runnerUp] ?? null;
+        $spelling = NeighborSpellings::separates($leader, $runnerUp);
         $leading = 0;
         $trailing = 0;
         foreach ($score->wordCounts as $word => $count) {
-            $inLeader = isset($this->languageWords[$leader][$word]);
-            $inRunnerUp = isset($this->languageWords[$runnerUp][$word]);
+            $languages = $this->wordLanguages[$word] ?? [];
+            $inLeader = in_array($leader, $languages, true);
+            $inRunnerUp = in_array($runnerUp, $languages, true);
+            if (!$inLeader && !$inRunnerUp && $notLeader !== null && $notRunnerUp !== null) {
+                $inLeader = preg_match($notLeader, (string) $word) !== 1;
+                $inRunnerUp = preg_match($notRunnerUp, (string) $word) !== 1;
+            }
+            if ($spelling && $inLeader === $inRunnerUp) {
+                $inLeader = NeighborSpellings::isWrittenIn((string) $word, $leader);
+                $inRunnerUp = NeighborSpellings::isWrittenIn((string) $word, $runnerUp);
+            }
             if ($inLeader && !$inRunnerUp) {
                 $leading += $count;
             } elseif ($inRunnerUp && !$inLeader) {
@@ -257,35 +386,46 @@ final class TextLanguageDetector
      *
      * The order breaks ties, so a text that is both short and close reads as too short.
      *
+     * @param WordScore $score the words of the leader's script
      * @param ?int $distinctHits Hits on words only the leader lists, when the runner-up shares its script.
      * @return non-empty-array<string, float>
      */
     private function factors(
         string $best,
+        WritingSystem $script,
         int $scriptLetters,
-        ?WordScore $score,
+        WordScore $score,
         float $secondScriptShare,
         float $ratio,
         ?int $distinctHits,
     ): array {
         $secondShare = $secondScriptShare;
-        if ($score === null) {
-            $factors = [LanguageEvidence::TooShort->value => $this->ramp($scriptLetters, self::MIN_LETTERS, self::FULL_LETTERS)];
-        } else {
-            $hits = $score->hits[$best] ?? 0;
+        $hits = $score->hits[$best] ?? 0;
+        $mustCover = $this->mustCover[$script->value][$best] ?? null;
+        $recognized = 1.0;
+        if ($mustCover !== null) {
             $coverage = $score->words === 0 ? 0.0 : $hits / $score->words;
-            $distinctWords = count(array_intersect_key($score->wordCounts, $this->languageWords[$best] ?? []));
-            $factors = [
-                LanguageEvidence::TooShort->value => $this->ramp($hits, self::MIN_WORD_HITS, self::FULL_WORD_HITS),
-                LanguageEvidence::Unrecognized->value => min(
-                    $this->ramp($coverage, self::MIN_COVERAGE, self::FULL_COVERAGE),
-                    $this->ramp($distinctWords, self::MIN_DISTINCT_WORDS, self::FULL_DISTINCT_WORDS),
-                ),
-            ];
+            $recognized = min($recognized, $this->ramp($coverage, self::MIN_COVERAGE * $mustCover, $mustCover));
+        }
+        if ($script->language() !== null) {
+            $tooShort = $this->ramp($scriptLetters, self::MIN_LETTERS, self::FULL_LETTERS);
+        } else {
+            $tooShort = $this->ramp($hits, self::MIN_WORD_HITS, self::FULL_WORD_HITS);
+            $distinctWords = 0;
+            foreach ($score->wordCounts as $word => $count) {
+                $distinctWords += in_array($best, $this->wordLanguages[$word] ?? [], true) ? 1 : 0;
+            }
+            $recognized = min($recognized, $this->ramp($distinctWords, self::MIN_DISTINCT_WORDS, self::FULL_DISTINCT_WORDS));
             $secondShare = max($secondShare, $score->secondLineShare($best, self::MIN_WON_LINES));
         }
 
-        $factors[LanguageEvidence::Mixed->value] = $this->ramp(self::EVEN_SHARE - $secondShare, 0.0, self::EVEN_SHARE - self::MIXED_SHARE);
+        $mixed = $this->ramp(self::EVEN_SHARE - $secondShare, 0.0, self::EVEN_SHARE - self::MIXED_SHARE);
+        if ($mixed >= LanguageDetection::RELIABLE_CONFIDENCE) {
+            $recognized = min($recognized, $this->ramp(self::FOREIGN_SHARE - $this->foreignShare($score, $script, $best), 0.0, self::FOREIGN_SHARE - self::BORROWED_SHARE));
+        }
+
+        $factors = [LanguageEvidence::TooShort->value => $tooShort, LanguageEvidence::Unrecognized->value => $recognized];
+        $factors[LanguageEvidence::Mixed->value] = $mixed;
         $factors[LanguageEvidence::Close->value] = $this->ramp(1.0 - $ratio, 0.0, 1.0 - self::CLEAR_RATIO);
         if ($distinctHits !== null) {
             $factors[LanguageEvidence::Close->value] = min(
@@ -295,6 +435,24 @@ final class TextLanguageDetector
         }
 
         return $factors;
+    }
+
+    /**
+     * What limits the confidence. A text in two languages whose lines both win is mixed, even where
+     * the two score alike, because a person who reads the reason sees two languages in it.
+     *
+     * @param non-empty-array<string, float> $factors
+     */
+    private function evidence(array $factors, float $confidence): LanguageEvidence
+    {
+        if ($confidence >= LanguageDetection::RELIABLE_CONFIDENCE) {
+            return LanguageEvidence::Sufficient;
+        }
+        $evidence = LanguageEvidence::from((string) array_search($confidence, $factors, true));
+
+        return $evidence === LanguageEvidence::Close && $factors[LanguageEvidence::Mixed->value] < LanguageDetection::RELIABLE_CONFIDENCE
+            ? LanguageEvidence::Mixed
+            : $evidence;
     }
 
     /** A value's position between a floor, which scores 0, and a ceiling, which scores 1. */
@@ -371,11 +529,11 @@ final class TextLanguageDetector
             $lineScores = [];
             foreach ($this->words($line) as $word) {
                 $score->words++;
+                $score->wordCounts[$word] = ($score->wordCounts[$word] ?? 0) + 1;
                 $languages = $this->wordLanguages[$word] ?? [];
                 if ($languages === []) {
                     continue;
                 }
-                $score->wordCounts[$word] = ($score->wordCounts[$word] ?? 0) + 1;
                 $weight = 1 / count($languages);
                 foreach ($languages as $language) {
                     $score->scores[$language] = ($score->scores[$language] ?? 0.0) + $weight;
@@ -428,7 +586,7 @@ final class TextLanguageDetector
         $text = \Normalizer::normalize($text, \Normalizer::FORM_C) ?: $text;
         $text = mb_strtolower($text);
         $text = strtr($text, [
-            '’' => "'", 'ʼ' => "'", 'ș' => 'ş', 'ț' => 'ţ', "i\u{0307}" => 'i',
+            '’' => "'", 'ʼ' => "'", 'ʻ' => "'", '‘' => "'", 'ș' => 'ş', 'ț' => 'ţ', "i\u{0307}" => 'i',
             'أ' => 'ا', 'إ' => 'ا', 'آ' => 'ا', 'ى' => 'ي', 'ی' => 'ي', 'ة' => 'ه', 'ک' => 'ك', 'ۀ' => 'ه',
         ]);
 

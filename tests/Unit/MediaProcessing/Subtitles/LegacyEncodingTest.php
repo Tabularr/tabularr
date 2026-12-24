@@ -67,6 +67,41 @@ final class LegacyEncodingTest extends TestCase
         self::assertTrue($normalized->encodingIsSure);
     }
 
+    /** @return iterable<string, array{string, string}> the language's dialogue, and the code page it used */
+    public static function dialogueInItsCodePage(): iterable
+    {
+        $pages = [
+            'CP1250' => ['pl', 'cs', 'sk', 'hu', 'hr', 'sl', 'bs', 'sr', 'ro', 'sq'],
+            'CP1251' => ['ru', 'uk', 'be', 'bg', 'mk', 'sr-cyrl'],
+            'KOI8-R' => ['ru'],
+            'CP1252' => ['es', 'pt', 'gl', 'ca', 'fr', 'it', 'fi', 'sv', 'da', 'nb', 'nn', 'is', 'fo', 'de', 'lb', 'nl', 'af', 'eu', 'ga', 'br', 'et', 'ht'],
+            'CP1254' => ['tr'],
+            'CP1255' => ['he'],
+            'CP1256' => ['ar', 'fa'],
+            'CP1257' => ['lt', 'lv'],
+        ];
+        foreach ($pages as $page => $languages) {
+            foreach ($languages as $language) {
+                yield "$language in $page" => [__DIR__ . '/../../../Fixtures/LanguageDetection/Dialogue/' . $language . '.txt', $page];
+            }
+        }
+    }
+
+    /** Twenty lines name their code page by their own words, with no language in the file name. */
+    #[DataProvider('dialogueInItsCodePage')]
+    public function testTwentyLinesInALanguageNameTheirOwnCodePage(string $path, string $codePage): void
+    {
+        // Windows-1250 has no Romanian comma letters, and old files hold the cedilla ones in their place.
+        $text = strtr((string) file_get_contents($path), ['ș' => 'ş', 'ț' => 'ţ', 'Ș' => 'Ş', 'Ț' => 'Ţ', "\u{200C}" => ' ', 'ی' => 'ي']);
+        $bytes = iconv('UTF-8', $codePage, $text);
+        self::assertIsString($bytes);
+
+        $read = LegacyEncoding::decode($bytes, 'Movie.srt');
+
+        self::assertSame($text, $read->text);
+        self::assertTrue($read->isSure);
+    }
+
     public function testAGreekSubtitleWithNoLanguageInItsNameIsAGuess(): void
     {
         $bytes = (string) iconv('UTF-8', 'CP1253', "Γεια σου, τι κάνεις;\nΔεν ξέρω πού είναι.\nΑυτό έγινε πριν πολύ καιρό.");

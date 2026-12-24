@@ -43,7 +43,7 @@ final class LanguageTagCheckerTest extends TestCase
             'English tagged French' => [self::ENGLISH, 'fre', LanguageTagVerdict::Mislabeled],
             'English with no tag' => [self::ENGLISH, '', LanguageTagVerdict::Untagged],
             'English tagged und' => [self::ENGLISH, 'und', LanguageTagVerdict::Untagged],
-            'English tagged with a language the detector cannot read' => [self::ENGLISH, 'swa', LanguageTagVerdict::Unchecked],
+            'English tagged with a language the detector cannot read' => [self::ENGLISH, 'zul', LanguageTagVerdict::Unchecked],
             'English tagged with a code that names no language' => [self::ENGLISH, 'mul', LanguageTagVerdict::Unchecked],
         ];
     }
@@ -55,6 +55,36 @@ final class LanguageTagCheckerTest extends TestCase
 
         self::assertSame($expected, $check->verdict);
         self::assertSame($tag, $check->tag);
+    }
+
+    /**
+     * A tag in a language the detector reads matches a text in that language, for every form of the
+     * tag that names it, so a language that gets a word list does not make its right tags wrong.
+     */
+    public function testATagThatNamesTheLanguageOfItsTextIsNeverCalledWrong(): void
+    {
+        $languages = new LanguageUtils();
+        $dialogues = __DIR__ . '/../../../../../Fixtures/LanguageDetection/Dialogue';
+        foreach (glob($dialogues . '/*.txt') ?: [] as $path) {
+            $code = explode('-', basename($path, '.txt'))[0];
+            $tags = [$code, $languages->iso639Code($code) ?? $code, $languages->getNameFromIso2($code) ?? $code];
+            foreach (in_array($code, ['nb', 'nn'], true) ? [...$tags, 'no', 'nor'] : $tags as $tag) {
+                foreach ([1, 10] as $times) {
+                    $verdict = $this->checker->check(str_repeat((string) file_get_contents($path), $times), $tag)->verdict;
+
+                    self::assertContains($verdict, [LanguageTagVerdict::Matches, LanguageTagVerdict::Undetermined], "$tag on $path, $times times");
+                }
+            }
+        }
+    }
+
+    /** Afrikaans read as Dutch before it had a list, so its right tag was called wrong. */
+    public function testAfrikaansTaggedDutchIsMislabeled(): void
+    {
+        $text = (string) file_get_contents(__DIR__ . '/../../../../../Fixtures/LanguageDetection/Dialogue/af.txt');
+
+        self::assertSame(LanguageTagVerdict::Matches, $this->checker->check($text, 'afr')->verdict);
+        self::assertSame(LanguageTagVerdict::Mislabeled, $this->checker->check($text, 'dut')->verdict);
     }
 
     public function testShortTextIsUndeterminedWhateverTheTag(): void
@@ -69,7 +99,7 @@ final class LanguageTagCheckerTest extends TestCase
 
     public function testAnUncheckedTagIsNotRead(): void
     {
-        self::assertNull($this->checker->check(file_get_contents(self::ENGLISH) ?: '', 'swa')->detection);
+        self::assertNull($this->checker->check(file_get_contents(self::ENGLISH) ?: '', 'zul')->detection);
     }
 
     public function testAFlaggedCheckCarriesTheDetection(): void
@@ -92,7 +122,7 @@ final class LanguageTagCheckerTest extends TestCase
     public function testABlankSubtitleIsBlankWhateverItsTag(): void
     {
         $blank = new CueList([new Cue(1, 0, 3000, "\u{200B}", "\u{200B}", false, false, false)]);
-        foreach (['eng', 'und', 'swa'] as $tag) {
+        foreach (['eng', 'und', 'zul'] as $tag) {
             $check = $this->checker->checkCues($blank, $tag);
             self::assertSame(LanguageTagVerdict::Blank, $check->verdict, $tag);
             self::assertSame(LanguageEvidence::Blank, $check->detection?->evidence, 'The language detection ran on a blank subtitle.');
