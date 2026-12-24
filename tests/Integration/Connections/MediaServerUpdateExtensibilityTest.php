@@ -62,6 +62,7 @@ final class MediaServerUpdateExtensibilityTest extends TestCase
     /** The memoized folds of the catalog, which a test that changes the catalog must reset. */
     private const array MEMOIZED_CATALOGS = [
         MediaColumnReferenceCatalog::class,
+        LibraryVocabulary::class,
         MediaTableMetadata::class,
         MetadataMergeService::class,
     ];
