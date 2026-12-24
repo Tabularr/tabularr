@@ -911,14 +911,14 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertSame(['Yes', 'No', ''], array_map(static fn(string $line): string => substr($line, (int) strrpos($line, ',') + 1), array_slice($lines, 1)));
     }
 
-    /** Set in Tabularr on a series that has no card now says what it did in a line, in the error tone when its fetch was not queued. */
+    /** Set in Tabularr on a series whose last file goes while it works says what it did in a line, in the error tone when its fetch was not queued. */
     public function testAnOrderSavedWithoutItsFetchIsAnError(): void
     {
         $choices = self::createStub(EpisodeOrderChoices::class);
         $choices->method('chosenValue')->willReturn(Result::successWithString('auto'));
         $panel = static fn(bool $error): EpisodeOrderPanel => new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], $error ? 'Saved, but the refetch could not be queued: Busy.' : 'Saved.', $error);
         $choices->method('choose')->willReturnOnConsecutiveCalls(Result::successWithObject($panel(true)), Result::successWithObject($panel(false)));
-        $controller = $this->controller(choices: $choices);
+        $controller = $this->controller(self::ordersOfASeriesWhoseFilesGo(), choices: $choices);
 
         $failed = $controller->useOrder($this->post(['from' => 'review', 'service' => 'themoviedb', 'order' => 'aired:']))->getBody();
         self::assertStringContainsString('inline-status--error', $failed);
@@ -1024,6 +1024,25 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
+     * The card of a series that was merged into another title, or whose files were removed, is still on
+     * the page of an old tab. A choice kept on it would say Saved and change nothing a person sees.
+     */
+    public function testASeriesWithoutFilesKeepsNoChoice(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(null, EpisodeOrderReviewRow::class, 'No series with files.'));
+        $choices = $this->createMock(EpisodeOrderChoices::class);
+        $choices->expects(self::never())->method('choose');
+        $choices->expects(self::never())->method('undoUse');
+        $controller = $this->controller($orders, choices: $choices);
+
+        foreach (['changed' => $controller->useOrder($this->post(['service' => 'thetvdb', 'order' => 'dvd:', 'at' => 'panel'])), 'undone' => $controller->undoUse($this->post(['service' => 'thetvdb', 'order' => 'dvd:', 'chosen' => 'thetvdb|aired:']))] as $change => $answer) {
+            self::assertStringContainsString('This series holds no files any more, so nothing was ' . $change . '.', $answer->getBody());
+            self::assertSame(['#episode-card-1', 'outerHTML'], [$answer->getHeaders()['HX-Retarget'] ?? null, $answer->getHeaders()['HX-Reswap'] ?? null]);
+        }
+    }
+
+    /**
      * A use-order posted to the card without its order draws a closed card, which has no Tabularr
      * panel, so the Undo and its toast stand over the card.
      */
@@ -1101,19 +1120,29 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('data-card-panels', $view('themoviedb|gone:'), 'An order the series no longer has draws a closed card.');
     }
 
-    /** A series that no longer has a card after Use, such as one whose last file went, says what Use did in a line. */
+    /** A series whose last file goes while Use works has no card to draw, so a line says what Use did. */
     public function testUseOnACardWhoseSeriesHasNoCardNowSaysWhatItDidInALine(): void
     {
-        $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
-        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(null, EpisodeOrderReviewRow::class, ''));
         $choices = self::createStub(EpisodeOrderChoices::class);
         $choices->method('chosenValue')->willReturn(Result::successWithString('auto'));
         $choices->method('choose')->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.')));
-        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
+        $body = $this->controller(self::ordersOfASeriesWhoseFilesGo(), choices: $choices)->useOrder($this->post(['from' => 'review', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
 
         self::assertStringContainsString('Saved.', $body);
         self::assertStringNotContainsString('pm-seasons', $body);
+    }
+
+    /** The series has its card when a press begins and none when the press draws it again. */
+    private static function ordersOfASeriesWhoseFilesGo(): EpisodeOrderReview
+    {
+        $reads = 0;
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
+        $orders->method('rowFor')->willReturnCallback(static function () use (&$reads): Result {
+            return Result::successWithNullableObject($reads++ % 2 === 0 ? self::card() : null, EpisodeOrderReviewRow::class, '');
+        });
+
+        return $orders;
     }
 
     /** A series ready to switch whose best order Plex offers, as a card draws it. */

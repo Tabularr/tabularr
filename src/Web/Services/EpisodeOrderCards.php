@@ -32,6 +32,9 @@ final readonly class EpisodeOrderCards
     /** What it says of that Undo where the order in use now could not be read, so nothing says that it is still the one to undo. */
     public const string CHOICE_NOT_READ = 'The order of this series could not be read, so nothing was undone.';
 
+    /** What it says of any press on the card of a series without a file, such as one that was merged into another title. */
+    private const string NO_FILES = 'This series holds no files any more, so nothing was ';
+
     public function __construct(
         private EpisodeOrderReview $orders,
         private SetEpisodeOrderPreview $keptReads,
@@ -75,7 +78,7 @@ final readonly class EpisodeOrderCards
     /**
      * The answer to a press on a panel's button that starts a task for the order in use, where
      * `$cardOrder`, the order the card shows, is no longer that order, or null where it still is and
-     * the task starts. A series whose orders cannot be read now, or that has none any more, starts nothing
+     * the task starts. A series whose orders cannot be read now, or that holds no files any more, starts nothing
      * either, because nothing says which order the task would act for.
      */
     public function outdated(int $titleId, EpisodeOrderPanelAction $action, string $cardOrder, string $viewGroup): ?Response
@@ -90,11 +93,25 @@ final readonly class EpisodeOrderCards
             $viewGroup,
             match (true) {
                 $read->isFailure() => 'The episode orders of this series could not be read, so nothing was started.',
-                $row === null => 'This series has no episode orders any more, so nothing was started.',
+                $row === null => self::NO_FILES . 'started.',
                 $action === EpisodeOrderPanelAction::WritePlexmatch => self::CHANGED_IN_PLEX,
                 default => self::CHANGED_IN_TABULARR,
             },
         );
+    }
+
+    /**
+     * The answer to a press that would change the order of a series that holds no files any more, or null
+     * where it holds some. A merge or a removal takes the files of a series after its card was drawn, and a choice
+     * kept on the title it left would change nothing a person sees.
+     *
+     * @param string $change What the press would have done, as `changed` or `undone`.
+     */
+    public function withoutFiles(int $titleId, string $change): ?Response
+    {
+        $read = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
+
+        return $read->isSuccess() && $read->getValue() === null ? $this->answerOutdated($titleId, null, '', '', self::NO_FILES . $change . '.') : null;
     }
 
     /**

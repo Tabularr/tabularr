@@ -190,7 +190,7 @@ final class EpisodeOrderController
     /**
      * POST /ui/title/{id}/episode-orders/use, Set in Tabularr in the Tabularr panel of a card on
      * Metadata Matches. The card draws itself again with what it did and its Undo, so Set in Plex
-     * stays in reach.
+     * stays in reach. A series that holds no files any more keeps no choice, and the card says so.
      */
     public function useOrder(Request $request): Response
     {
@@ -199,7 +199,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine('Invalid title ID.'), 400);
         }
 
-        return $this->useOnCard($request, $titleId);
+        return $this->cards->withoutFiles($titleId, 'changed') ?? $this->useOnCard($request, $titleId);
     }
 
     /**
@@ -215,6 +215,11 @@ final class EpisodeOrderController
         $titleId = $request->getRouteId();
         if ($titleId === null) {
             return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        // A row of Set by You leaves that list with its Undo, files or not.
+        $withoutFiles = $request->getStringInput('refill') === '1' ? null : $this->cards->withoutFiles($titleId, 'undone');
+        if ($withoutFiles !== null) {
+            return $withoutFiles;
         }
         // A card in an old tab undoes only the Set it shows, never an order chosen since, so the choice that Set saved comes with the press.
         $set = $request->getStringInputIfSent('chosen');

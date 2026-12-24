@@ -275,7 +275,7 @@ final class PlexmatchControllerTest extends TestCase
         yield 'Tabularr alone was, and the hints follow Plex' => ['write-plexmatch', static fn() => self::cardRow(1, [0, 0]), $dvd, ''];
         yield 'the order of Plex was not read again yet' => ['write-plexmatch', static fn() => self::cardRow(0, [null], true), $dvd, ''];
         yield 'the orders cannot be read' => ['rename', static fn() => Result::databaseFailure('locked'), $dvd, 'The episode orders of this series could not be read, so nothing was started.'];
-        yield 'the series has no card any more' => ['rename', static fn() => null, $dvd, 'This series has no episode orders any more, so nothing was started.'];
+        yield 'the series has no card any more' => ['rename', static fn() => null, $dvd, 'This series holds no files any more, so nothing was started.'];
     }
 
     public function testAPanelActionThatQueuesNothingIsRefused(): void
