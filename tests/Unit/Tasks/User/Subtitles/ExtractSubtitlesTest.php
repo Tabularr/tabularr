@@ -25,6 +25,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
+use App\MediaProcessing\Subtitles\Dvd\DvdFolder;
 use App\MediaProcessing\Subtitles\Extraction\ExtractedSubtitlePathPlanner;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
@@ -173,7 +174,7 @@ final class ExtractSubtitlesTest extends TestCase
         $ffprobe->method('subtitleStreams')->willReturn(Result::successWithArray($subtitleStreams));
         $temps = TempPathProviderFactory::under($this->createTemporaryDirectory('tracks'));
         $factory = new SubtitleTrackFromStreamsFactory($temps, self::createStub(LoggerInterface::class), new SubtitleTrackFactory(), new TaskRunFileFactory());
-        $this->containerTracks = new ContainerSubtitleTracks($mediainfo, $ffprobe, $factory, self::createStub(ResultHandler::class));
+        $this->containerTracks = new ContainerSubtitleTracks($mediainfo, $ffprobe, $factory, self::createStub(ResultHandler::class), new DvdFolder());
 
         return $video;
     }

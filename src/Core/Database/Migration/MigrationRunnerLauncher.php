@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\DetachedProcess;
 use App\Core\Process\PhpCliCommand;
+use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ServerProcess;
 use App\Core\Utils\ProcessUtils;
 
@@ -66,7 +67,8 @@ class MigrationRunnerLauncher
             return Result::success('A migration runner is already active.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $sinceStart = $this->startClaim->claim(time());
+        $now = time();
+        $sinceStart = $this->startClaim->claim($now);
         if ($sinceStart !== null) {
             return Result::success(sprintf(
                 'A migration runner was started %d s ago and has not taken the migration lock yet.',
@@ -97,16 +99,28 @@ class MigrationRunnerLauncher
         $this->logger->info('Starting the database migration runner.', LogCategory::forClass(self::class));
 
         if (HostPlatform::current()->isWindows()) {
-            return DetachedProcess::spawnWindows($command, $logFile, $this->passthroughEnv());
+            return $this->started($now, DetachedProcess::spawnWindowsReturningPid($command, $logFile, $this->passthroughEnv()));
         }
 
         // Descriptor cleanup on the way out, as every other POSIX spawn in the app does,
         // because this child outlives the request that started it and holds anything it inherits
         // for its whole run. See ProcessUtils::shellWithFdCleanup().
-        $spawn = DetachedProcess::spawnPosix(ProcessUtils::detachedShellCommand($command, $logFile), $this->passthroughEnv());
+        return $this->started($now, DetachedProcess::spawnPosix(ProcessUtils::detachedShellCommand($command, $logFile), $this->passthroughEnv()));
+    }
+
+    /**
+     * Names the started runner in the claim made at `$claimedAt`, so a start that follows a kill of it
+     * goes on at once.
+     *
+     * @param Result<int> $spawn The runner's pid, 0 when it is not known.
+     * @return Result<null>
+     */
+    private function started(int $claimedAt, Result $spawn): Result
+    {
         if ($spawn->isFailure()) {
-            return $spawn;
+            return Result::commandFailure($spawn->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
+        $this->startClaim->startedAs($claimedAt, ProcessIdentity::of($spawn->getValue()));
 
         return Result::success('Migration runner started (pid=' . $spawn->getValue() . ').', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

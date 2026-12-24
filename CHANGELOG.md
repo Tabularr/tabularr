@@ -6,17 +6,50 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Processing — The subtitles of a DVD folder are read.** A DVD keeps the language and the colors of
+  its subtitles in its IFO files, such as `VTS_01_0.IFO`, and not in the VOB files that hold the
+  video. When the IFO file is beside the VOB file, as in a DVD folder copied whole, Add SRT Files from
+  Image-Based Subtitles now reads the VOB file's subtitles as text, and Convert to MKV keeps them in
+  the MKV with their languages and colors. Each VOB file of a DVD that spreads one film over several
+  then becomes an MKV of its own, where the task failed before because mkvmerge joined them. When the
+  IFO file is missing, damaged, or from another disc, the task's result names it.
+- **MediaInfo — Edit Tracks says where a codec it shows can be wrong.** A fast MediaInfo read can
+  show DTS for a DTS-HD Master Audio track, so a file whose tracks can be wrong in this way says so
+  above them. Read Detailed MediaInfo beside the notice reads it for every file in the list that
+  waits for it, and changes only the codecs and details of those tracks, so your edits stay.
+
 ### Changed
 
+- **Tasks — Removes Files says what goes and what takes its place.** The tooltip of the red label in
+  Run Task said the same for every task, that nothing takes the place of a file. Each task now has a
+  sentence of its own, such as "Puts a new file for each episode in place of the original video,
+  which goes to the trash." for Split Multi-Episode Files. A script task can word its own with
+  `removesFilesTitle`.
 - **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
   audio, and AVI parts with WMA audio, failed with "mkvmerge could not join the parts" after the task
   had started its work. They are left alone now, in a dry run too, and the row says what to do first.
 - **Tasks — Convert to MKV says when an MP4 hides its start.** An MP4 can hold seconds at its start
   that a player leaves out, which an MKV would show, so the conversion is refused and the original
   stays. The row said only that the durations differ. It now says how many seconds the file hides.
+- **MediaInfo — On Windows, Media Tools installs MediaInfo 26.12.** It leaves out the bitrates and
+  sizes that FFmpeg copied from another file into an MKV, so such a track shows no size rather than a
+  wrong one, and Rebuild Track Size Metadata still finds the file and writes the right ones. MediaInfo
+  26.12 also names the container of an MP4 or MOV file differently and swaps the width and height of a
+  video recorded upright. Tabularr stores both as it did before, whichever version reads the file, so
+  your filters and file name templates find new files as they find the old ones.
 
 ### Fixed
 
+- **Processing — A capital I that OCR read as a small L is repaired at the start of any common English
+  word.** OCR reads "I want" as `lwant`, "It's" as `lt's`, and "Inspector" as `lnspector`. Repair Text
+  Errors of the Fix tasks and the tasks that read image-based subtitles now write such words right, by
+  a list of common English words, so a name such as `lwabe` stays as it is. The Text errors alert on
+  New Subtitles counts them too, so Tabularr reads each subtitle on that page again after the update.
+- **Processing — The French word ici that OCR read as `lvl` is written as ici.** Repair Text Errors
+  wrote it as `Ivl`, which is no word. `lvl` that is short for level, as in `lvl 20`, stays, and so do
+  abbreviations such as `lcd` and `ltd`, which became `Icd` and `Itd`.
 - **Processing — A power cut in the middle of an edit of an MKV is undone.** Edit Tracks and the
   other tasks that change an MKV where it stands could leave it with no tracks when the power went,
   or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file
@@ -57,6 +90,25 @@ All notable changes to this project are documented here. The format follows
   and its list were larger than everything else on the card, and a long list has more space between
   its entries now. A few values on the About and Developer pages, which were larger than their rows
   too, have the size of the rest.
+- **Tasks — A folder rename that is stopped halfway finishes by itself.** When Rename Title Folders to
+  Match Media Manager was canceled or stopped right after Sonarr or Radarr moved a folder, the title
+  stayed at its old folder in Tabularr until the next library scan. The title and its files now get
+  the new folder within a minute.
+- **Tasks — Reorder Files always renames the files you set.** For a series no media manager manages,
+  a restart in the moment after you chose the episodes kept your choices and started no rename.
+  Tabularr now queues the rename once it runs again.
+- **Tasks — A restart holds the tasks Tabularr had queued by itself for five minutes too.** A task
+  that still waited when Tabularr restarted could start in the first minutes after the restart. It
+  now waits as the others do, and a task you started keeps its start.
+- **Tasks — A clock set back does not hold a task that waits for the first five minutes.** On a small
+  computer that finds the time only after it started, such a task waited for as long as the clock
+  went back.
+- **Performance — An ffprobe that hangs holds a library scan once.** The scan waited 45 seconds for
+  each MKV file whose statistics it asked ffprobe about. After the first such wait it now leaves the
+  other files to be read in the background, and its log says so.
+- **Deploy — An update that was interrupted goes on as soon as Tabularr starts again.** When Tabularr
+  was stopped just after a database update began and started again within 15 seconds, the update page
+  stood still for up to a minute.
 - **Deploy — An update of a Linux package whose last step fails starts the new version all the same.**
   The old server ran on with its program replaced, so its pages opened and every task failed or stayed
   at starting. The `.deb`, the `.rpm`, and the Arch package now restart the service then too. When the
@@ -91,6 +143,18 @@ All notable changes to this project are documented here. The format follows
 - **Library — Names with a backslash work in two more places on Linux and a Mac.** A task limited by
   title tags found no file in a folder such as `AC\DC`, and a cue sheet that names `AC\DC.flac`
   matched no file.
+- **MediaInfo — A file MediaInfo 26.12 cannot open is still read with ffprobe.** That version reports
+  such a file as an error, where earlier versions gave an empty answer, so a read outside a library
+  scan failed instead of asking ffprobe.
+- **Deploy — Every message of the Windows uninstaller has Tabularr's name.** The last one, which says
+  what happened to your data, had the title Uninstall. Its title is now Tabularr Uninstall, as on the
+  messages before it.
+
+### Security
+
+- **Desktop — The Tabularr window uses Tauri 2.13.** On Linux it leaves behind an old version of the
+  GLib library's bindings with a known memory fault in a part the window never used, and two libraries
+  that nobody maintains any more.
 
 ## [0.3.0-beta] - 2026-12-23
 

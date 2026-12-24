@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles;
 
+use App\MediaProcessing\Subtitles\Dvd\DvdSubtitleStream;
+
 class SubtitleTrack
 {
     private int $id = 0;
@@ -31,6 +33,8 @@ class SubtitleTrack
     private ?int $sourceKindOrder = null;
     private ?int $sourceKindCount = null;
     private ?int $fileTrackId = null;
+    private ?DvdSubtitleStream $dvdStream = null;
+    private string $dvdGap = '';
     private SubtitleFile $subtitleFile;
 
     // Getters.
@@ -49,6 +53,31 @@ class SubtitleTrack
     public function getSourceKindCount(): ?int
     {
         return $this->sourceKindCount;
+    }
+
+    /**
+     * What a DVD's IFO file says of a VobSub track of a VOB file, or null for any other track and
+     * where no IFO file that fits is beside the VOB.
+     */
+    public function getDvdStream(): ?DvdSubtitleStream
+    {
+        return $this->dvdStream;
+    }
+
+    public function setDvdStream(DvdSubtitleStream $stream): void
+    {
+        $this->dvdStream = $stream;
+    }
+
+    /** Why the language and the colors of a VobSub track of a VOB file are not known, a sentence, or ''. */
+    public function getDvdGap(): string
+    {
+        return $this->dvdGap;
+    }
+
+    public function setDvdGap(string $gap): void
+    {
+        $this->dvdGap = $gap;
     }
 
     public function getId(): int

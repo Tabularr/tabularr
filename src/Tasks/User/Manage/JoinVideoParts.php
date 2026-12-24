@@ -140,6 +140,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
     ],
     movesFiles: true,
     takesFilesOut: true,
+    removesFilesTitle: 'Puts one joined video in place of the parts, which go to the trash.',
     searchTerms: ['merge', 'combine', 'CD1', 'CD2'],
 )]
 class JoinVideoParts extends AbstractBatchProcessor

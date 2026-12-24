@@ -17,8 +17,10 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Conversion\DvdSubtitleInputs;
 use App\MediaProcessing\Conversion\MkvConversion;
 use App\MediaProcessing\Conversion\MkvConversionFailure;
+use App\MediaProcessing\Conversion\MkvTrackChanges;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -95,10 +97,14 @@ use App\Tasks\Facts\LiveFileQuery;
         'type' => 'info',
     ],
     takesFilesOut: true,
+    removesFilesTitle: 'Puts an MKV file in place of the original video, which goes to the trash.',
 )]
 class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard, TriggerOptionGuard
 {
     private const string TARGET_EXTENSION = 'mkv';
+
+    /** The item value that holds the files a DVD's subtitles were written to, which the cleanup deletes. */
+    private const string DVD_SUBTITLE_FILES = 'dvd_subtitle_files';
 
     #[SkipReason(when: 'The file is already an MKV, and *Required Extensions* does not list mkv by name.')]
     private const string ALREADY_TARGET = 'Already an MKV, and *Required Extensions* does not list mkv';
@@ -116,6 +122,7 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
         private readonly MkvConversion              $mkvConversion,
         private readonly LiveFileQuery              $liveFileQuery,
         private readonly TaskRunOptions             $taskRunOptions,
+        private readonly DvdSubtitleInputs          $dvdSubtitles,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -219,18 +226,29 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
             return $claim;
         }
 
+        $subtitles = $this->dvdSubtitles->of($taskRunFile)->log($this->resultHandler, __METHOD__);
+        if ($subtitles->isFailure()) {
+            return Result::fileSystemFailure('Could not read the subtitles of the DVD')->withCause($subtitles);
+        }
+        $dvd = $subtitles->getValue();
+        $taskRunFile->setItemDataValue(self::DVD_SUBTITLE_FILES, $dvd['files']);
+
         $converted = $this->mkvConversion->convert(
             $taskRunFile,
             $original,
             Cast::toFloat($this->taskRunOptions->get('duration_tolerance_ratio', self::DEFAULT_DURATION_TOLERANCE_RATIO), self::DEFAULT_DURATION_TOLERANCE_RATIO),
             Cast::toFloat($this->taskRunOptions->get('duration_tolerance_min_seconds', self::DEFAULT_DURATION_TOLERANCE_MIN_SECONDS), self::DEFAULT_DURATION_TOLERANCE_MIN_SECONDS),
             $this->runOptions->isIgnoreErrors(),
+            new MkvTrackChanges(subtitleFiles: $dvd['files']),
         );
         if ($converted->isFailure()) {
             return self::worded($converted);
         }
         $made = $converted->getValue();
         $leftOut = $made->leftOut;
+        if ($dvd['gap'] !== '' && str_contains($leftOut, 'subtitle')) {
+            $leftOut .= ' ' . $dvd['gap'];
+        }
         $report = ConversionReport::of($originalPath, $made->output, $made->sourceBytes, $made->outputBytes);
         if ($leftOut !== '') {
             $report = $report->withDetail(FileReportDetail::text($leftOut));
@@ -254,6 +272,9 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
     public function processItemCleanup(TaskRunFile $taskRunFile): void
     {
         $this->mkvConversion->cleanup();
+        /** @var list<string>|null $files */
+        $files = $taskRunFile->getItemDataValue(self::DVD_SUBTITLE_FILES);
+        $this->dvdSubtitles->delete($files ?? []);
     }
 
     /**

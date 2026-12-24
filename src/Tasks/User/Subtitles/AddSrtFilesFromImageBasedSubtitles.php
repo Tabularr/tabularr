@@ -151,7 +151,8 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
 
     /**
      * The MPEG program streams, a DVD's VOB files and their kin, which hold neither a track's
-     * language nor a VobSub track's colors, because a DVD keeps both in its IFO files.
+     * language nor a VobSub track's colors, because a DVD keeps both in its IFO files. A track whose
+     * IFO file is beside its VOB carries both as its DVD stream and is read.
      *
      * @var list<string>
      */
@@ -197,7 +198,7 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
     #[SkipReason(when: 'No image-based subtitle track of the video can be converted, and the tracks give different reasons, such as one tagged undetermined and one whose language has no installed model. A line for each track says which. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
     private const string NONE_READABLE = '{count} image-based subtitle tracks cannot be converted, for {reasons} different reasons';
 
-    #[SkipReason(when: 'Every image-based subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither, because a DVD keeps both in its IFO files.', blocked: true)]
+    #[SkipReason(when: 'Every image-based subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither, because a DVD keeps both in its IFO files, and no IFO file that belongs to the video is beside it. The line under the result names the IFO file of a VOB.', blocked: true)]
     private const string PROGRAM_STREAM = 'The {container} file holds neither the language nor the colors of its VobSub subtitles, so Tabularr cannot read them';
 
     #[SkipReason(when: 'Every image-based subtitle track of the video is tagged undetermined, so Tabularr does not know which model to read it with. *Set Languages of Undetermined Subtitle Tracks* reads the language.', blocked: true)]
@@ -248,11 +249,12 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
         return SearchMode::QUERY;
     }
 
+    /** MediaInfo names a VobSub track RLE, the way its pictures are packed, in a DVD's VOB file. */
     #[\Override]
     public function getSearchQuery(): ?BuiltQuery
     {
         return $this->liveFileQuery->select(
-            $this->liveFileQuery->hasTrack('mediainfo_text_tracks', 'mt', SqlFragment::raw("mt.format IN ('PGS', 'VobSub', 'DVB Subtitle')")),
+            $this->liveFileQuery->hasTrack('mediainfo_text_tracks', 'mt', SqlFragment::raw("mt.format IN ('PGS', 'VobSub', 'RLE', 'DVB Subtitle')")),
             new SqlPlaceholderAllocator(),
         );
     }
@@ -454,10 +456,11 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
         $extension = strtolower(FileExtension::of($video));
         foreach ($pictures as $track) {
             $name = self::trackName($track);
-            if (in_array($extension, self::PROGRAM_STREAMS, true) && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub) {
+            if ($track->getDvdStream() === null && in_array($extension, self::PROGRAM_STREAMS, true) && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub) {
                 $notes[] = new SkipNote(
                     TaskSkip::of(self::PROGRAM_STREAM, container: strtoupper($extension)),
                     $name . ' is a VobSub track of ' . (str_starts_with($extension, 'm') ? 'an ' : 'a ') . strtoupper($extension) . ' file, which holds neither the language of the track nor its colors, so Tabularr cannot read it.',
+                    $track->getDvdGap(),
                 );
                 continue;
             }

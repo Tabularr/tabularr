@@ -49,12 +49,14 @@ class ServarrFolderRenameProcessor
     /**
      * @param array<string, mixed> $item
      * @param TaskRunFile[]|null $taskRunFiles
+     * @param (\Closure(string): void)|null $beforeRequest Called with the folder's new path right before the request that moves it is sent.
      * @return Result<MediaManagerFolderRename>
      */
     public function renameTitleDirectory(
         ServarrContext $context,
         array          $item,
         ?array         $taskRunFiles = null,
+        ?\Closure      $beforeRequest = null,
     ): Result {
         $currentTitlePath = PathNormalizer::normalize($context->getTitlePath());
 
@@ -97,7 +99,7 @@ class ServarrFolderRenameProcessor
             return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::AlreadyMatches));
         }
 
-        return $this->requestMove($context, $item, $currentTitlePath, $targetFolder, '');
+        return $this->requestMove($context, $item, $currentTitlePath, $targetFolder, '', $beforeRequest);
     }
 
     /**
@@ -107,9 +109,10 @@ class ServarrFolderRenameProcessor
      * name can be kept on purpose against it.
      *
      * @param array<string, mixed> $item
+     * @param (\Closure(string): void)|null $beforeRequest Called with the folder's new path right before the request that moves it is sent.
      * @return Result<MediaManagerFolderRename>
      */
-    public function moveTitleDirectory(ServarrContext $context, array $item, string $targetFolder): Result
+    public function moveTitleDirectory(ServarrContext $context, array $item, string $targetFolder, ?\Closure $beforeRequest = null): Result
     {
         $currentTitlePath = PathNormalizer::normalize($context->getTitlePath());
         if (!ServarrRenamePath::isPlainFolderName($targetFolder, self::windowsNames($context))) {
@@ -121,7 +124,7 @@ class ServarrFolderRenameProcessor
             return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::AlreadyMatches, managerId: $managerId));
         }
 
-        return $this->requestMove($context, $item, $currentTitlePath, $targetFolder, $managerId);
+        return $this->requestMove($context, $item, $currentTitlePath, $targetFolder, $managerId, $beforeRequest);
     }
 
     /**
@@ -129,9 +132,10 @@ class ServarrFolderRenameProcessor
      * state of the request.
      *
      * @param array<string, mixed> $item
+     * @param (\Closure(string): void)|null $beforeRequest
      * @return Result<MediaManagerFolderRename>
      */
-    private function requestMove(ServarrContext $context, array $item, string $currentTitlePath, string $targetFolder, string $managerId): Result
+    private function requestMove(ServarrContext $context, array $item, string $currentTitlePath, string $targetFolder, string $managerId, ?\Closure $beforeRequest): Result
     {
         $itemId = Cast::toInt($item['id'] ?? 0);
         $newTitlePath = PathNormalizer::normalize(
@@ -177,6 +181,9 @@ class ServarrFolderRenameProcessor
             return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::AlreadyRequested, newTitlePath: $newTitlePath, itemId: $itemId, managerId: $managerId));
         }
 
+        if ($beforeRequest !== null) {
+            $beforeRequest($newTitlePath);
+        }
         $success = $this->putItemPath($context, $itemId, $remotePath, true, $item);
 
         if (!$success) {

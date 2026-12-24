@@ -751,9 +751,11 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     public function returnToQueue(int $jobId, string $notBefore, string $line): Result
     {
         $stagesJson = $this->waitingStagesJson($jobId);
+        /* sql-identifier: the options without the mark are an expression over options_json with a constant key */
         $result = $this->sqliteStatementRunner->execute("UPDATE \"jobs\"
             SET status = 'queued',
                 not_before = :not_before,
+                options_json = " . TaskQueueRepository::withoutStartupWaitMark() . ",
                 latest_log_line = :line,
                 progress_stages_json = CASE WHEN :has_stages = 1 THEN :stages ELSE progress_stages_json END,
                 percent = 0,

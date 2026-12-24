@@ -70,10 +70,12 @@ class MkvConversion
         $this->mkvMergeProcessor->setIsIgnoreErrors($ignoreErrors);
         $this->mkvMergeProcessor->setFinalize(false);
         $this->mkvMergeProcessor->setTrackEditArgs($changes->options, $changes->order);
+        $this->mkvMergeProcessor->setSubtitleFiles($changes->subtitleFiles);
 
         $remuxResult = $this->mkvMergeProcessor->remux($taskRunFile)->log($this->resultHandler, __METHOD__);
         // A worker runs file after file with one processor, so the edits of this file end here.
         $this->mkvMergeProcessor->setTrackEditArgs([], []);
+        $this->mkvMergeProcessor->setSubtitleFiles(null);
         if ($remuxResult->getFailureReason() === MkvConversionFailure::FramesMissing) {
             return Result::commandFailure($remuxResult->getMessage())->withFailureReason(MkvConversionFailure::FramesMissing)->withCause($remuxResult->getCause() ?? $remuxResult);
         }

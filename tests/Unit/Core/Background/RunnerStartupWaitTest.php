@@ -63,6 +63,23 @@ final class RunnerStartupWaitTest extends TestCase
         self::assertSame(0, $later->secondsLeft(), 'A recycle after the wait ended holds nothing.');
     }
 
+    /** Only the first runner of a launch moves the runs that wait in the queue, so each process knows whether it began the wait. */
+    public function testOnlyTheFirstRunnerOfALaunchBeganTheWait(): void
+    {
+        $first = $this->wait('launch-a');
+        self::assertFalse($first->beganTheWait());
+        $first->begin();
+        self::assertTrue($first->beganTheWait());
+
+        $successor = $this->wait('launch-a');
+        $successor->begin();
+        self::assertFalse($successor->beganTheWait());
+
+        $restarted = $this->wait('launch-b');
+        $restarted->begin();
+        self::assertTrue($restarted->beganTheWait());
+    }
+
     /** A restart of the server is a new launch, so its runner waits again. */
     public function testARestartOfTheServerWaitsAgain(): void
     {

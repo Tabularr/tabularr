@@ -2582,7 +2582,7 @@ class ScanEnrichmentRunner
     {
         $this->logger->verbose('Force-populating MediaInfo for scope: ' . CountFormatter::withNoun(count($cleanupDirectories), 'folder', 'folders') . '.', LogChannel::LIBRARY_SCAN);
         $shares = $this->mediaInfoShares($state);
-        $stats = $this->mediainfoService->populateForLibraryForceRefresh($cleanupDirectories, $this->progress, $shares);
+        $stats = $this->mediainfoService->populateForLibraryForceRefresh($cleanupDirectories, $this->progress, $shares, $state->statisticsWriterRun());
         // A forced read names no file it read, so every owed listing is tried, and the videos
         // whose MediaInfo is still missing are owed again.
         $this->reportSubtitleTracks($state->takeSubtitleTrackVideos(), $state, $this->owedTrackListings(null));
@@ -2929,6 +2929,7 @@ class ScanEnrichmentRunner
                 $inDetail ? $pendingChunk : [],
                 $gates->readsTimedOutFilesOnceMore(),
                 $onChecked,
+                $state->statisticsWriterRun(),
             );
             foreach ($chunkStats as $statKey => $statValue) {
                 $mediainfoStats[$statKey] += $statValue;
