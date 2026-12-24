@@ -195,6 +195,10 @@ final class MediaServerDefinitions
                     return $trades->isSuccess() ? array_merge(...array_map(static fn(OwedNameTrade $trade): array => $trade->paths(), $trades->getValue())) : [];
                 },
             )),
+            \App\MediaServer\Notify\OwedScanDuty::class => autowire()
+                ->constructorParameter('mediaManagers', self::deferred(\App\MediaManager\MediaManagerChangeSinks::class, \App\MediaManager\MediaManagerChangeSink::class)),
+            \App\MediaServer\NfoReads\NfoReadDuty::class => autowire()
+                ->constructorParameter('writers', self::deferred(SeriesWriters::class)),
             SeriesWriters::class => factory(static fn(Container $container): SeriesWriters => new SeriesWriters(
                 AppDataRoot::runtimeDir() . '/' . AppDataRoot::SERIES_WRITERS_FOLDER,
                 self::resolve($container, SeriesTwins::class),

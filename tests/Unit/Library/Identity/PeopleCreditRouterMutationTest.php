@@ -73,6 +73,37 @@ final class PeopleCreditRouterMutationTest extends LibraryMutationDatabaseTest
         self::assertSame([['media_entry_id' => 2]], $this->rows('SELECT media_entry_id FROM media_entry_people'));
     }
 
+    /**
+     * 966 5: a rebuild compares the credits of a batch of titles before and after without holding
+     * them, and reads the songs a page at a time, so what it holds does not grow with an album.
+     */
+    public function testARebuildHoldsNeitherEveryCreditNorEverySongOfItsTitles(): void
+    {
+        $songs = 3_000;
+        $now = "'2026-01-01 00:00:00'";
+        $numbers = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {$songs})";
+        $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (1, '/music/Box', 'album', {$now}, {$now})");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, {$now}, {$now})");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) {$numbers} SELECT i, 1, 1, i, {$now}, {$now} FROM n");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) {$numbers} SELECT i, 1, 'media', {$now}, {$now} FROM n");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) {$numbers} SELECT i, i, 1, 1, {$now} FROM n");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) {$numbers} SELECT i, i, '/music/Box/' || i || '.flac', i || '.flac', 'flac', 1, 1, {$now} FROM n");
+        $this->exec("INSERT INTO mediainfo_music_tags (media_file_id, album_performer, performer, composer, producer, created_at, updated_at) {$numbers} SELECT i, 'Band', 'Singer', 'Writer', 'Producer', {$now}, {$now} FROM n");
+        $router = $this->router(500);
+        self::assertSame(['titles' => 1, 'files' => $songs, 'before' => 0, 'after' => 3 * $songs + 1], self::assertSucceeded($router->rebuildTitles([1])));
+        $credits = $this->rows('SELECT media_entry_id, person_id, role_kind, sort_order FROM media_entry_people ORDER BY id');
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        $again = self::assertSucceeded($router->rebuildTitles([1]));
+
+        $held = (memory_get_peak_usage() - $before) / 1_048_576;
+        self::assertSame(['titles' => 1, 'files' => $songs, 'before' => 3 * $songs + 1, 'after' => 3 * $songs + 1], $again);
+        self::assertLessThan(1.5, $held, sprintf('It held %.1f MB.', $held));
+        self::assertSame($credits, $this->rows('SELECT media_entry_id, person_id, role_kind, sort_order FROM media_entry_people ORDER BY id'), 'Credits that did not change keep their rows.');
+    }
+
     private function router(int $batchSize = 2): PeopleCreditRouter
     {
         return new PeopleCreditRouter(

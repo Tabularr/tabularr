@@ -979,7 +979,7 @@ final class SchedulingDutyTest extends TestCase
             self::createStub(TaskJobRepository::class),
             new TaskRegistry(),
             self::createStub(\App\Config\Registry\LibraryRegistry::class),
-            self::createStub(\App\Library\RecentChanges\RecentChangesSync::class),
+            self::createStub(\App\Library\RecentChanges\FeedConnections::class),
         );
     }
 

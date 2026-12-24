@@ -108,7 +108,7 @@ final class EpisodeOrderPlanner
         };
         $problem = match (true) {
             $wish->kind === OrderWishKind::Best && $target->bestOrder === ''                 => self::noneCounted($target, $serverLabel),
-            $wish->kind === OrderWishKind::Best && $best === null                            => $serverLabel . ' does not offer the ' . $target->provider()->label() . ' order with the most files of this series at their own episode numbers.',
+            $wish->kind === OrderWishKind::Best && ($best === null || ($show->numbersByFile && !$show->offers($best))) => $serverLabel . ' does not offer the ' . $target->provider()->label() . ' order with the most files of this series at their own episode numbers.',
             $wish->kind === OrderWishKind::Pin                                               => self::whyNotPinned($shows),
             $wish->kind === OrderWishKind::Undo && $change === null && $elsewhere            => self::ELSEWHERE,
             $wish->kind === OrderWishKind::Undo && $change === null                          => 'Tabularr set no order for this series.',
@@ -236,7 +236,10 @@ final class EpisodeOrderPlanner
      * name after Rename in Sonarr, names no path Tabularr finds the series at. The series' own files
      * count only where the server's paths reach this disk, because a server whose paths name no file
      * and no folder here, such as one whose connection lacks a path mapping, says nothing of which
-     * files it holds, and every file of the series would be missing on it.
+     * files it holds, and every file of the series would be missing on it. A server that lists no
+     * episode at all names no path to doubt, and every file is missing on it, as in Jellyfin for a
+     * series that is new to it until its next library scan, so an empty answer never reads as a series
+     * the server shows right.
      *
      * @param array<array-key, list<PlannedEpisode>> $planned The server's episodes, by the server's id of the show.
      * @param array<string, list<HeldEpisode>> $onDisk The episodes of the files Tabularr found at the server's paths, by path.
@@ -245,7 +248,7 @@ final class EpisodeOrderPlanner
     private function filesNotHeld(OrderTarget $target, array $planned, array $onDisk, PathMapper $mapper, HeldEpisodesRead $read): Result
     {
         $episodes = array_merge(...array_values($planned));
-        if ($onDisk !== [] || array_any($episodes, static fn(PlannedEpisode $episode): bool => !$episode->onDisk)) {
+        if ($onDisk !== [] || $episodes === [] || array_any($episodes, static fn(PlannedEpisode $episode): bool => !$episode->onDisk)) {
             $own = $read->ofTitle($target->titleId, $this->held->ofTitle(...));
             if ($own->isFailure()) {
                 return $own;
@@ -441,7 +444,8 @@ final class EpisodeOrderPlanner
             return null;
         }
         $tvdb = $target->provider() === ExternalIdScheme::Tvdb;
-        $listed = $show === null ? null : array_find($show->orders, static fn(ShowOrder $order): bool => ($tvdb ? $order->tvdb : $order->tmdb) === $target->bestOrder);
+        $listed = $show === null ? null : array_find($show->orders, static fn(ShowOrder $order): bool => ($tvdb ? $order->tvdb : $order->tmdb) === $target->bestOrder)
+            ?? array_find($show->orders, static fn(ShowOrder $order): bool => !$tvdb && $target->bestGroup !== '' && $order->tmdb === '' && $order->tmdbGroup === $target->bestGroup);
         if ($listed !== null) {
             return $listed->id;
         }

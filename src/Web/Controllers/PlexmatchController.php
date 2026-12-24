@@ -33,6 +33,7 @@ use App\Web\Presenters\ReorderFilesDialog;
 use App\Web\Presenters\ReorderFilesQueued;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
+use App\Web\Services\EpisodeOrderCards;
 use App\Web\Services\NfoScheduleOffer;
 use App\Web\Services\RenameInSonarr;
 use App\Web\Services\ReorderFiles;
@@ -60,6 +61,7 @@ final class PlexmatchController
         private readonly RenameInSonarr $renameInSonarr,
         private readonly ReorderFiles $reorderFiles,
         private readonly SeriesRuns $runs,
+        private readonly EpisodeOrderCards $cards,
     ) {}
 
     /** GET /partials/title/{id}/plexmatch, nothing where the app wrote no file. */
@@ -86,18 +88,27 @@ final class PlexmatchController
      * POST /ui/title/{id}/episode-panels/{action}, the button of an Episode Matching card's panel that
      * queues a task for the series alone, Write .plexmatch Files or Rename Files to Episode Order. It
      * answers with the line the panel shows beside the button, which names the run, so the card is
-     * drawn again in its own place with what the task did once that run ends.
+     * drawn again in its own place with what the task did once that run ends. The task acts for the order
+     * in use, so the card sends the one it shows as `card_order`, and where another is in use by then, as
+     * for a card left open in an old tab, nothing starts, see {@see EpisodeOrderCards::outdated()}.
      */
     public function queuePanelAction(Request $request): Response
     {
         $titleId = $request->getRouteId();
-        [$taskClass, $queued] = match (EpisodeOrderPanelAction::tryFrom(Cast::toString($request->getRouteParam('action', '')))) {
+        $action = EpisodeOrderPanelAction::tryFrom(Cast::toString($request->getRouteParam('action', '')));
+        [$taskClass, $queued] = match ($action) {
             EpisodeOrderPanelAction::WritePlexmatch => [WritePlexmatchFiles::class, 'Write .plexmatch Files is queued for this series.'],
             EpisodeOrderPanelAction::Rename => [RenameToEpisodeOrder::class, NameMark::fromStars('*Rename Files to Episode Order* is queued for this series.')],
             default => ['', ''],
         };
-        if ($titleId === null || $taskClass === '') {
+        if ($titleId === null || $action === null || $taskClass === '') {
             return Response::html(InlineStatus::error('Tabularr does not know this button.', small: true), 400);
+        }
+        $outdated = $this->cards->outdated($titleId, $action, $request->getStringInput('card_order'), $request->getStringInput('view_group'));
+        if ($outdated !== null) {
+            $this->logger->notice('A task of an Episode Matching card was not started, because another order is in use than the card showed title=' . $titleId, LogCategory::forClass(self::class));
+
+            return $outdated;
         }
         $series = $this->decider->series($titleId)->log($this->resultHandler, __METHOD__);
         $found = $series->isSuccess() ? $series->getValue() : null;

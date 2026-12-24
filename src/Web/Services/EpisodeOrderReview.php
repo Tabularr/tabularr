@@ -179,8 +179,9 @@ class EpisodeOrderReview
     /**
      * When Tabularr tries again to read each of these series on each media server that gave no answer
      * after files of it were renamed, as the card says it, with the time the last of them was renamed,
-     * by title and then by the connection's row id. That server's last read knew the old file names,
-     * so its count says nothing until it answers.
+     * by title and then by the connection's row id. The time is '' once the wait has ended and no read
+     * is planned. That server's last read knew the old file names, so its count says nothing until it
+     * answers.
      *
      * @param list<int> $titleIds
      * @return array<int, array<int, array{at: string, renamed: int}>>
@@ -190,21 +191,21 @@ class EpisodeOrderReview
         $zone = $this->dates->create()->timezone();
 
         return array_map(
-            static fn(array $byConnection): array => array_map(static fn(array $silent): array => ['at' => EpisodeServerShows::readAgainAt($silent['at'], $zone, time()), 'renamed' => $silent['renamed']], $byConnection),
+            static fn(array $byConnection): array => array_map(static fn(array $silent): array => ['at' => $silent['at'] === null ? '' : EpisodeServerShows::readAgainAt($silent['at'], $zone, time()), 'renamed' => $silent['renamed']], $byConnection),
             $this->renamedReads->unanswered($titleIds),
         );
     }
 
     /**
      * When Tabularr tries again to read one series on one server that gave no answer after files of
-     * it were renamed, '' where the server answered, or where the read made at `$readAt` is from after
-     * the last rename, whose count then holds.
+     * it were renamed, '' where no read is planned, and null where the server answered, or where the
+     * read made at `$readAt` is from after the last rename, whose count then holds.
      */
-    public function unansweredReadAt(int $titleId, int $connectionId, int $readAt): string
+    public function unansweredReadAt(int $titleId, int $connectionId, int $readAt): ?string
     {
         $silent = $this->unansweredReads([$titleId])[$titleId][$connectionId] ?? null;
 
-        return $silent === null || $readAt > $silent['renamed'] ? '' : $silent['at'];
+        return $silent === null || $readAt > $silent['renamed'] ? null : $silent['at'];
     }
 
     /** {@see renamedReads()} of one series on one server, '' where its count holds. */
@@ -514,7 +515,7 @@ class EpisodeOrderReview
                     $of['files'],
                     $of['listed'],
                     $failures[$titleId] ?? [],
-                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $applying[$titleId][$server['connectionId']] ?? '', $renamed[$titleId][$server['connectionId']] ?? '', $silent[$titleId][$server['connectionId']]['at'] ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
+                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $applying[$titleId][$server['connectionId']] ?? '', $renamed[$titleId][$server['connectionId']] ?? '', $silent[$titleId][$server['connectionId']]['at'] ?? null), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
                     $manager === '' ? '' : ConnectionTypes::find($manager)->label ?? $manager,
                     $nextEpisodes->isSuccess() ? $nextEpisodes->getValue()[$titleId] ?? null : null,
                     array_map(static fn(array $file): string => $file['path'], $unnumbered[$titleId] ?? []),
@@ -997,6 +998,24 @@ class EpisodeOrderReview
             'held'     => $held,
             'answered' => array_any($rows, static fn(EpisodeCompareRow $compared): bool => $compared->state === EpisodeMatchState::Person),
         ], 'Episodes compared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether two orders of one series give the episode of each of its files the same season and episode
+     * number, so files named by the numbers of the one stand at their episodes in the other too. False
+     * where an order cannot be read or a file's episode is in only one of them. A file that Tabularr knows
+     * no episode of in either is left out.
+     */
+    public function numberedAlike(int $titleId, EpisodeOrderLine $one, EpisodeOrderLine $other): bool
+    {
+        $numbers = [];
+        foreach ([$one, $other] as $line) {
+            $compared = $this->compare($titleId, $line->service, $line->value)->log($this->resultHandler, __METHOD__);
+            $rows = $compared->isSuccess() ? $compared->getValue()['rows'] : [];
+            $numbers[] = array_column(array_map(static fn(EpisodeCompareRow $row): array => [$row->entryId, $row->orderNumber], $rows), 1, 0);
+        }
+
+        return $numbers[0] === $numbers[1] && array_any($numbers[0], static fn(string $number): bool => $number !== '');
     }
 
     /**

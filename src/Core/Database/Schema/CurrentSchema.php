@@ -4202,8 +4202,8 @@ SQL;
 
     /**
      * The type of `mediaserver_libraries.episode_order`, the server's id of the order the library's
-     * series follow when they set none, such as Plex's `tmdbAiring` or `aired`, null where the
-     * server does not say.
+     * series follow when they set none, such as Plex's `tmdbAiring` or `aired`, or for Jellyfin and
+     * Emby the provider whose aired order that is, `tmdb` or `tvdb`, null where the server does not say.
      */
     public const string MEDIASERVER_LIBRARY_EPISODE_ORDER = 'TEXT';
 

@@ -25,6 +25,9 @@ final readonly class OrderTarget
      * @param array<string, array{guid: string, ids: array<string, string>}> $items What the last read
      *        of the server stored of each of its items of the series, by the server's id: its GUID and
      *        its IDs of TMDB and TheTVDB, by {@see ExternalIdScheme} value.
+     * @param string $bestGroup The kind of TMDB episode group the best order is, `dvd` or `absolute`,
+     *                          where TMDB has one group of that kind, so it is what Jellyfin's order of
+     *                          that kind shows ({@see ShowOrder::$tmdbGroup}), and '' otherwise.
      */
     public function __construct(
         public int $titleId,
@@ -34,6 +37,7 @@ final readonly class OrderTarget
         public ?ExternalIdScheme $readsFrom = null,
         public string $status = '',
         public array $items = [],
+        public string $bestGroup = '',
     ) {}
 
     /**

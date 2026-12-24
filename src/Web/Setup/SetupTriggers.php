@@ -868,14 +868,6 @@ final readonly class SetupTriggers
         return in_array($written, $fromPorts, true) ? $parts[1] . '://' . $parts[2] . ':' . $toPort . substr($address, strlen($parts[0])) : null;
     }
 
-    /** Whether a trigger Setup made still waits for its app to hold its current URL. */
-    public function hasRetiredUrls(): bool
-    {
-        $all = $this->triggerRepository->listAll()->log($this->resultHandler, __METHOD__);
-
-        return $all->isSuccess() && array_any($all->getValue(), static fn(Trigger $trigger): bool => $trigger->retiredHookPath !== null && $trigger->connectionKey !== null);
-    }
-
     /** The name of the trigger Setup makes for a connection, such as "Sonarr: Library Scan". */
     public static function triggerName(string $connectionName): string
     {

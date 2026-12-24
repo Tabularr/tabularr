@@ -211,6 +211,7 @@ final class MediaServerSyncTest extends TestCase
 
         $owedReads = self::createStub(MediaServerOwedReadRepository::class);
         $owedReads->method('forgetConnection')->willReturn(Result::successWithInt(0));
+        $owedReads->method('answered')->willReturn(Result::successWithArray([]));
 
         return new MediaServerSyncPipeline(
             $registry,

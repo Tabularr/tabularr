@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
 use App\Connections\Jellyfin\Cover\JellyfinFamilyCastPhotoSource;
+use App\Connections\Jellyfin\Support\JellyfinFamilyEpisodeSource;
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
@@ -380,6 +381,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             return $librariesResult;
         }
 
+        $sources = $this->episodeSources($run, $librariesResult->getValue());
         $libraries = [];
         foreach ($librariesResult->getValue() as $library) {
             $name = Cast::toString($library['Name'] ?? '');
@@ -399,11 +401,38 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 type: $collectionType,
                 locations: self::libraryLocations($library),
                 raw: $library,
-                listingState: MediaServerLibraryState::fromJellyfinFamilyLibrary($library, null),
+                listingState: MediaServerLibraryState::fromJellyfinFamilyLibrary(
+                    $library,
+                    null,
+                    $collectionType === 'tvshows' && $sources !== [] ? JellyfinFamilyEpisodeSource::of($library, $sources)?->value : null,
+                ),
             );
         }
 
         return MediaServerLibraryListing::identified($run, $libraries, 'Listed ' . CountFormatter::withNoun(count($libraries), $run->service->label() . ' library', $run->service->label() . ' libraries') . '.');
+    }
+
+    /**
+     * The sources of episode metadata the server has installed, which say with a library's own options
+     * which provider it reads its episodes from. They cost one request a listing, and none where no
+     * library holds series. A request that fails leaves what an earlier listing stored.
+     *
+     * @param list<array<array-key, mixed>> $libraries
+     * @return array<string, bool>
+     */
+    private function episodeSources(MediaServerSyncRun $run, array $libraries): array
+    {
+        if (!array_any($libraries, static fn(array $library): bool => strtolower(trim(Cast::toString($library['CollectionType'] ?? ''))) === 'tvshows')) {
+            return [];
+        }
+        $sources = $this->apiClient->getEpisodeSources($run->baseUrl, $run->token);
+        if ($sources->isFailure()) {
+            $this->logger->debug('The episode sources of ' . LogText::name($run->service->label()) . ' could not be read. ' . $sources->getMessage(), LogCategory::forClass(self::class));
+
+            return [];
+        }
+
+        return $sources->getValue();
     }
 
     /**
@@ -2926,7 +2955,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $newest = $probe->getValue();
         $epoch = $newest === null ? null : DbClock::parse($newest);
 
-        return MediaServerLibraryState::fromJellyfinFamilyLibrary($library->raw, $epoch);
+        return MediaServerLibraryState::fromJellyfinFamilyLibrary($library->raw, $epoch, $library->listingState?->episodeOrder);
     }
 
     /**

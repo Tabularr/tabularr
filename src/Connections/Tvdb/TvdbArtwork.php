@@ -52,9 +52,9 @@ final readonly class TvdbArtwork implements MetadataProviderArtwork
         return preg_match(self::PATH_PATTERN, $text) === 1 && !str_contains($text, '..') ? $text : '';
     }
 
-    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind, bool $original = false): ?CoverImage
+    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind, bool $original = false, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage
     {
-        return in_array($kind, [ArtworkKind::Poster, ArtworkKind::Fanart, ArtworkKind::Banner], true) ? $this->fetch($path, $original) : null;
+        return in_array($kind, [ArtworkKind::Poster, ArtworkKind::Fanart, ArtworkKind::Banner], true) ? $this->fetch($path, $original, $diagnostics) : null;
     }
 
     public function fetchEpisodeStill(Connection $connection, string $path): ?CoverImage

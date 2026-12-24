@@ -216,28 +216,22 @@ class PeopleCreditRouter
             if ($deletedEntries->isFailure()) {
                 return $deletedEntries;
             }
-            /* sql-identifier: the title IN list contains bound allocator placeholders */
-            $files = $this->runner->fetchAll(
-                "SELECT /* bulk-read-allow: the tagged files of one batch of titles */ mf.id AS file_id, mi.media_title_id AS title_id, mei.media_entry_id AS entry_id,
-                        mm.album_performer, mm.musicbrainz_album_artist_id, mm.performer, mm.composer,
-                        mm.conductor, mm.lyricist, mm.arranger, mm.producer, mm.mixer, mm.remixer
-                 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
-                 JOIN mediainfo_music_tags mm ON mm.media_file_id = mf.id
-                 LEFT JOIN media_entry_items mei ON mei.media_item_id = mi.id
-                 WHERE mi.media_title_id IN ({$in}) ORDER BY mf.id, mei.media_entry_id",
-                $bindings,
-                'Read whole music titles',
-            );
-            if ($files->isFailure()) {
-                return $files;
+            $fileIds = $this->taggedFileIds($in, $bindings);
+            if ($fileIds->isFailure()) {
+                return $fileIds;
             }
             $now = DbClock::now();
-            $fileIds = [];
-            foreach ($files->getValue() as $file) {
-                $fileIds[RowCast::int($file['file_id'] ?? null)] = true;
-                $routed = $this->writeFileCredits($file, $now);
-                if ($routed->isFailure()) {
-                    return $routed;
+            // A page of files at a time, because one batch of titles can hold thousands of songs.
+            foreach (array_chunk($fileIds->getValue(), $this->sweepBatchSize) as $page) {
+                $files = $this->taggedFiles($page);
+                if ($files->isFailure()) {
+                    return $files;
+                }
+                foreach ($files->getValue() as $file) {
+                    $routed = $this->writeFileCredits($file, $now);
+                    if ($routed->isFailure()) {
+                        return $routed;
+                    }
                 }
             }
             $after = $this->rebuildCreditSnapshot($in, $bindings);
@@ -255,8 +249,8 @@ class PeopleCreditRouter
                 return $released;
             }
             return Result::successWithArray([
-                'titles' => count($titleIds), 'files' => count($fileIds),
-                'before' => count($before->getValue()), 'after' => count($after->getValue()),
+                'titles' => count($titleIds), 'files' => count($fileIds->getValue()),
+                'before' => $before->getValue()['credits'], 'after' => $after->getValue()['credits'],
             ]);
         });
         return $outcome instanceof Result ? $outcome : Result::databaseFailure('Music credit rebuild transaction failed.');
@@ -269,16 +263,67 @@ class PeopleCreditRouter
     }
 
     /**
-     * Reads credit content and artist ids for comparison without generated ids or timestamps.
+     * The files of these titles that hold music tags, in the order they are credited.
+     *
      * @param array<string, array{mixed, int}> $bindings
+     * @return Result<list<int>>
+     */
+    private function taggedFileIds(string $in, array $bindings): Result
+    {
+        /* sql-identifier: the title IN list contains bound allocator placeholders */
+        return $this->runner->fetchColumnList(
+            "SELECT /* bulk-read-allow: one number for each tagged file of one batch of titles */ mf.id FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
+             JOIN mediainfo_music_tags mm ON mm.media_file_id = mf.id
+             WHERE mi.media_title_id IN ({$in}) ORDER BY mf.id",
+            $bindings,
+            'List the songs of whole music titles',
+        );
+    }
+
+    /**
+     * The tags of a page of files, a row for each entry a file is on, in the order of the page.
+     *
+     * @param list<int> $fileIds In ascending order.
      * @return Result<list<array<string, mixed>>>
+     */
+    private function taggedFiles(array $fileIds): Result
+    {
+        $allocator = new SqlPlaceholderAllocator();
+        $bindings = [];
+        foreach ($fileIds as $id) {
+            $bindings[$allocator->next()] = [$id, SQLITE3_INTEGER];
+        }
+        $in = implode(', ', array_keys($bindings));
+
+        /* sql-identifier: the file IN list contains bound allocator placeholders */
+        return $this->runner->fetchAll(
+            "SELECT /* bulk-read-allow: one page of tagged files */ mf.id AS file_id, mi.media_title_id AS title_id, mei.media_entry_id AS entry_id,
+                    mm.album_performer, mm.musicbrainz_album_artist_id, mm.performer, mm.composer,
+                    mm.conductor, mm.lyricist, mm.arranger, mm.producer, mm.mixer, mm.remixer
+             FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id
+             JOIN mediainfo_music_tags mm ON mm.media_file_id = mf.id
+             LEFT JOIN media_entry_items mei ON mei.media_item_id = mi.id
+             WHERE mf.id IN ({$in}) ORDER BY mf.id, mei.media_entry_id",
+            $bindings,
+            'Read whole music titles',
+        );
+    }
+
+    /**
+     * How many credits these titles have, and a digest of their content and artist ids without the
+     * generated ids or timestamps, so two readings compare without either being held. Each row is
+     * read and let go, because a batch of titles can have tens of thousands of credits.
+     *
+     * @param array<string, array{mixed, int}> $bindings
+     * @return Result<array{credits: int, digest: string}>
      */
     private function rebuildCreditSnapshot(string $in, array $bindings): Result
     {
         $roles = $this->entryRoleSql();
+        $digest = hash_init('xxh128');
         /* sql-identifier: the title IN list is bound and the role list comes from the literal role map */
-        return $this->runner->fetchAll(
-            "SELECT /* bulk-read-allow: the credits of one batch of titles */ 'title' AS grain, c.media_title_id AS target, c.person_id, c.role_kind, c.sort_order,
+        $read = $this->runner->fetchUntil(
+            "SELECT 'title' AS grain, c.media_title_id AS target, c.person_id, c.role_kind, c.sort_order,
                     c.character_name, c.credit_detail, p.musicbrainz_artist_id
              FROM media_title_people c LEFT JOIN people p ON p.id = c.person_id
              WHERE c.media_title_id IN ({$in}) AND c.role_kind = 'performer'
@@ -290,7 +335,14 @@ class PeopleCreditRouter
              ORDER BY grain, target, person_id, role_kind",
             $bindings,
             'Read rebuilt credit content',
+            static function (array $row) use ($digest): bool {
+                hash_update($digest, serialize($row));
+
+                return true;
+            },
         );
+
+        return $read->isFailure() ? $read : Result::successWithArray(['credits' => $read->getValue(), 'digest' => hash_final($digest)]);
     }
 
     /**

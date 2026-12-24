@@ -100,6 +100,23 @@ class MediaManagerSyncStats
      */
     private array $unplacedTitleIds = [];
 
+    /** @var array<int, true> the connections every held title of which the pass compared, with no request failed */
+    private array $fullSyncs = [];
+
+    /** Records that the pass was a full sync of the connection, but for the titles its caller held back. */
+    public function noteFullSync(int $connectionId): void
+    {
+        if ($connectionId > 0) {
+            $this->fullSyncs[$connectionId] = true;
+        }
+    }
+
+    /** @return list<int> The connections {@see noteFullSync()} recorded. */
+    public function fullSyncs(): array
+    {
+        return array_keys($this->fullSyncs);
+    }
+
     /** Records an album title no artist could be found for, with no answer saying none owns it. */
     public function recordUnplacedTitle(int $mediaTitleId): void
     {
@@ -425,6 +442,7 @@ class MediaManagerSyncStats
             'filesFetched' => $this->filesFetched,
             'filesStale' => $this->filesStale,
             'unplacedTitleIds' => array_keys($this->unplacedTitleIds),
+            'fullSyncs' => $this->fullSyncs(),
         ];
     }
 
@@ -470,6 +488,7 @@ class MediaManagerSyncStats
         $stats->filesFetched = Cast::toInt($summary['filesFetched'] ?? 0);
         $stats->filesStale = Cast::toInt($summary['filesStale'] ?? 0);
         $stats->unplacedTitleIds = array_fill_keys(Cast::toPositiveIntList($summary['unplacedTitleIds'] ?? null), true);
+        $stats->fullSyncs = array_fill_keys(Cast::toPositiveIntList($summary['fullSyncs'] ?? null), true);
 
         return $stats;
     }
