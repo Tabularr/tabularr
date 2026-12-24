@@ -67,7 +67,13 @@ A scan, a purge, or a new library never starts it, because a vacuum locks the wh
 
 ### A change you save or a task you start while it runs may have to wait
 
-A vacuum lets nothing else write to the database. On a large library that can take minutes. When you save a change or start a task during that time, Tabularr says that it is compacting its database and that nothing was saved or started. What you typed stays on the page, so save it or start the task again when the run has ended. Pages still open meanwhile, and a vacuum that ends within its first 10 seconds makes your change wait without a word.
+A vacuum lets nothing else write to the database. On a large library that can take minutes. When you save a change or start a task while the main database is compacted, Tabularr says that it is compacting its database and that nothing was saved or started. What you typed stays on the page, so save it or start the task again when the run has ended. Pages still open meanwhile, and a vacuum that ends within its first 10 seconds makes your change wait without a word.
+
+While only the runtime database is compacted, you can save changes as at any other time, and a task you start waits in the queue and starts by itself when the run has ended.
+
+### Canceling a task while it runs
+
+*Cancel Task* on this task's own run stops the vacuum, and the database stays as it was. *Cancel Task* on another run cannot be recorded while a database is compacted, so that run goes on, and Tabularr asks you to press the button again in a few minutes.
 
 ## Examples
 

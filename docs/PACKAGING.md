@@ -1070,52 +1070,52 @@ is the firewall note below, starts in the rows' column and wraps so that it ends
 columns of the rules, and the commands it introduces start two spaces further in than it.
 `App\Config\Deployment\InstallReportLayout` holds these columns.
 
-When firewalld or ufw is running and turns that port away, it says other computers
-cannot reach the app yet and prints the commands that open the configured port, which
-`App\Core\Diagnostics\HostFirewall` reads from `firewall-cmd` or `ufw status verbose`. It says so of
-other computers only when no rule lets one in on any interface. A server often denies its own network
-and lets a VPN's computers in, so where a rule or another interface's zone may let someone in, the
-note names the networks that are turned away, as in "Computers of the network 192.168.1.0/24 cannot
-reach it", and says that computers of other networks may reach it. A wrong note
-costs more than a missing one, so the check says nothing about a firewall, zone, service, or ufw
-profile it cannot read, a firewalld zone bound to source addresses, an interface whose zone
-allows the port beside one whose zone does not. A printed command never lets in a computer that a
-rule turns away. The ufw command, `sudo ufw allow`, appends its rule after every other, so a ban of
-one address or network, such as fail2ban's `ufw prepend reject from <ip>`, stays in force. A ufw
-deny whose source holds the whole network of the printed address, `Anywhere` or the local network,
-is named in the note with no command, because only overriding it would open the port. It
-also says nothing where rules it does not read share the firewall's chain: firewalld's iptables
-backend, and a ufw host whose iptables INPUT chain, or a chain it reaches outside ufw's own, may
-accept the port. firewalld's nftables backend keeps its rules in its own table, and an accept
-elsewhere, in a direct rule or a user's own nftables table, never overrides its reject, so those
-leave the note standing. A firewalld rule that rejects or forwards the port also keeps it quiet,
-because the port the commands add comes after that rule. It runs within a 20-second budget, so a
-firewalld that never answers adds at most 21 seconds to an install. The firewalld commands add the port at runtime and with
-`--permanent`, because `--reload` drops every runtime-only rule and zone binding. No package
+When firewalld or ufw is running and turns that port away, it says other computers cannot reach the
+app yet and prints the commands that open the configured port, which
+`App\Core\Diagnostics\HostFirewall` reads from `firewall-cmd` or `ufw status verbose`. It says so
+of other computers only when no rule lets one in on any interface. A server often denies its own
+network and lets a VPN's computers in, so where a rule or another interface's zone may let someone
+in, the note names the networks that are turned away, as in "Computers of the network
+192.168.1.0/24 cannot reach it", and says that computers of other networks may reach it. A wrong
+note costs more than a missing one, so the check says nothing about a firewall, zone, service, or
+ufw profile it cannot read, or a firewalld zone bound to source addresses. When the report prints
+an address the rules let computers in at, such as a VPN's, beside one they do not, the note names
+the network of the other alone. A printed command never lets in a computer that a rule turns away.
+The ufw command, `sudo ufw allow`, appends its rule after every other, so a ban of one address or
+network, such as fail2ban's `ufw prepend reject from <ip>`, stays in force. A ufw deny whose source
+holds the whole network of the printed address, `Anywhere` or the local network, is named in the
+note with no command, because only overriding it would open the port. It also says nothing where
+rules it does not read share the firewall's chain: firewalld's iptables backend, and a ufw host
+whose iptables INPUT chain, or a chain it reaches outside ufw's own, may accept the port.
+firewalld's nftables backend keeps its rules in its own table, and an accept elsewhere, in a direct
+rule or a user's own nftables table, never overrides its reject, so those leave the note standing.
+A firewalld rule that rejects or forwards the port also keeps it quiet, because the port the
+commands add comes after that rule. It runs within a 20-second budget, so a firewalld that never
+answers adds at most 21 seconds to an install. The firewalld commands add the port at runtime and
+with `--permanent`, because `--reload` drops every runtime-only rule and zone binding. No package
 opens the port, and none ships a firewalld service file, because the port is a setting and a
-service file would open 7676 alone. Its journal lines carry `sudo`, because `journalctl -u`
-shows nothing to an account outside `wheel`, `adm`, and `systemd-journal`, which is every account
-on openSUSE. `bin/tool-report.php` adds the media tools that did not arrive, with `bzip2`, which
-the speech language model needs, and Tesseract, which reads image-based subtitles as text. Its lines are
-`PackageToolReport`'s, which Settings → Media Tools shares. Where its commands add a repository
+service file would open 7676 alone. Its journal lines carry `sudo`, because `journalctl -u` shows
+nothing to an account outside `wheel`, `adm`, and `systemd-journal`, which is every account on
+openSUSE. `bin/tool-report.php` adds the media tools that did not arrive, with `bzip2`, which the
+speech language model needs, and Tesseract, which reads image-based subtitles as text. Its lines
+are `PackageToolReport`'s, which Settings → Media Tools shares. Where its commands add a repository
 whose key `dnf` asks about, the report gives each key's fingerprint from
-`HostPackageManager::keyFingerprints()`, which pins those of EPEL, RPM Fusion, and MKVToolNix
-for each version, so a person accepts a key only when it is the pinned one. The `.deb` books
-both through a `triggered` call on the `tabularr-installed` trigger, declared `interest-noawait`,
-because `configure` runs mid-transaction and apt's later `Setting up` lines scroll the report
-away. dpkg processes pending triggers in the order they were activated, so a package configured
-after this one can print 16 to 50 lines after that call. When `dpkg-query` shows another package
-with triggers pending, the call therefore prints nothing and activates a second trigger,
-`tabularr-report-last`, which puts the package at the end of dpkg's queue again, and the call
-that names it prints the report after the others. The second trigger has its own name because
-dpkg takes a package that comes round with the same trigger pending for a loop, and the call that
-names it always prints, so there is no third. It works the same under `apt` and a plain
-`dpkg -i`, measured on Debian 13 and Ubuntu 24.04. What a package manager runs after dpkg, such
-as needrestart's summary, still follows the report. A file in `/etc/apt/apt.conf.d` cannot do
-this, because apt reads its settings before it installs the package that brings the file. The
-`.rpm` prints from `%posttrans` for the same reason. The Arch package prints from
-`post_install` and `post_upgrade`, which pacman shows as they run and logs to
-`/var/log/pacman.log`.
+`HostPackageManager::keyFingerprints()`, which pins those of EPEL, RPM Fusion, and MKVToolNix for
+each version, so a person accepts a key only when it is the pinned one. The `.deb` books both
+through a `triggered` call on the `tabularr-installed` trigger, declared `interest-noawait`,
+because `configure` runs mid-transaction and apt's later `Setting up` lines scroll the report away.
+dpkg processes pending triggers in the order they were activated, so a package configured after
+this one can print 16 to 50 lines after that call. When `dpkg-query` shows another package with
+triggers pending, the call therefore prints nothing and activates a second trigger,
+`tabularr-report-last`, which puts the package at the end of dpkg's queue again, and the call that
+names it prints the report after the others. The second trigger has its own name because dpkg takes
+a package that comes round with the same trigger pending for a loop, and the call that names it
+always prints, so there is no third. It works the same under `apt` and a plain `dpkg -i`, measured
+on Debian 13 and Ubuntu 24.04. What a package manager runs after dpkg, such as needrestart's
+summary, still follows the report. A file in `/etc/apt/apt.conf.d` cannot do this, because apt
+reads its settings before it installs the package that brings the file. The `.rpm` prints from
+`%posttrans` for the same reason. The Arch package prints from `post_install` and `post_upgrade`,
+which pacman shows as they run and logs to `/var/log/pacman.log`.
 
 A `%post` step that fails leaves the marker `/var/lib/rpm-state/tabularr/not-set-up`, so `%posttrans`
 says that the install is not set up. rpm reports the failed scriptlet and keeps the package. The step
@@ -1146,7 +1146,8 @@ install, because after an upgrade the old server may still run.
   openSUSE's cloud images set `solver.onlyRequires`, which leaves out every weak dependency.
 - Enablement goes through `deb-systemd-helper`. Its `was-enabled` state is what remembers an
   administrator's `disable` across a remove and reinstall, and `systemctl is-active` tells a
-  live upgrade, which gets `try-restart`, from a cold start.
+  live upgrade, which gets `try-restart`, from a cold start. An upgrade of a service a person stopped
+  leaves it stopped, which `preinst` notes as "Install-time reports" says.
 - Every `systemctl` call is guarded by `[ -d /run/systemd/system ]`, so a chroot or an image
   build installs cleanly.
 - The `.deb` starts, restarts, and stops the service only through `deb-systemd-invoke`, which
@@ -2416,7 +2417,7 @@ check someone pressed for ends red.
 | `updates.feed_url` | Empty follows the website's feed in a packaged build and no feed in any other tree, so a checkout and a test run ask nothing. `off` stops every check. A URL is followed, and it has to serve the signed feed. |
 | `updates.channel`, Update Channel | Empty means the build's own channel, `AppVersion::channelKey()`. It is chosen in the This Install section of Settings → General, which shows it only while a feed is configured. |
 | [Check for Updates](../site/content/manual/system-tasks/check-for-updates.md) | A daily system schedule at 06:00 and a button. It reads the feed and records `updates.state.*` rows. Disabling the schedule row is how an operator turns checking off. |
-| [Install Update](../site/content/manual/system-tasks/install-update.md) | Never scheduled. It re-reads the feed and its signature and refuses while another task runs. On Windows and the Mac app it downloads to `<data root>/runtime/updates/`, verifies the SHA-256, and starts `setup.exe /VERYSILENT /NORESTART` or `update-app.sh`. On a Linux package it asks the root updater and downloads nothing itself. |
+| [Install Update](../site/content/manual/system-tasks/install-update.md) | Never scheduled. It re-reads the feed and its signature and refuses while another task runs. On Windows and the Mac app it downloads to `<data root>/runtime/updates/`, verifies the SHA-256, and starts Setup or `update-app.sh`. Setup gets `/VERYSILENT` from a service, which runs it where nobody could see a window, and `/SILENT /NOCANCEL` from `start-update.ps1` and the tray icon, so it shows its progress to the person who allowed it. On a Linux package it asks the root updater and downloads nothing itself. |
 | Settings → Status | One line, one dot beside the version in the settings sidebar, and a dismissable reminder in the top bar's health badge on every page, which `UpdateAvailableHealthCheck` gives with a link to the release's notes, or to the website's changelog when the feed names none. Its fingerprint is the new version, so a dismissal holds until a check finds a newer release, and an installed update clears it. Where the app cannot install the release, `HostPackageManager::appUpdate()` gives this host's commands. An install of the package whose own apt, dnf, or zypper configuration has the package repository turned on, which `AppPackageRepository` reads at each call, gets its package manager's. Any other gets commands that start with `cd "$(mktemp -d)"`, so the download lands in a folder only the person's account can write to and the file that is checked stays the file that is installed, then the exact file the feed names, and a command that compares the download with the SHA-256 the feed names before it installs it, joined to the install by `&&`, so a host that serves another file installs nothing. The last check keeps that SHA-256 in `updates.state.file_sha256`, and a record without one names the download page in place of commands. |
 
 - Both requests pass `secure_transport` to `HttpClient`, which verifies the certificate
@@ -2449,7 +2450,9 @@ check someone pressed for ends red.
   keeps WinSW alive after the service stops, with its program and its log open, so Setup could
   not register the service again.
 - The apply task writes its terminal state immediately after that, because `setup.exe`
-  stops the service seconds later. The page reload is the finish signal.
+  stops the service seconds later. `SystemTaskOutcome::$goesOnAs` then titles the notification and the
+  Events row "Tabularr is updating" rather than "finished". An open window comes back by itself, a page in
+  a browser does not, and Last Update on the Status page of the new version says how the update went.
 - The Desktop shape's task runs unelevated, and Windows refuses to start an elevation-manifested
   executable from it with error 740, so `deploy/windows/start-update.ps1` starts the checked
   `setup.exe` with the `runas` verb, which shows Windows' administrator prompt in the person's

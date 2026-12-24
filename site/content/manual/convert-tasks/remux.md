@@ -25,7 +25,7 @@ The task copies every track of each file into a new file in the same container, 
 
 <!-- task:summary 48523bc2 -->
 
-1. It copies the file's tracks into a new file in the `.tmp` folder beside it. An MKV goes through mkvmerge. Any other container goes through FFmpeg, which writes the same container, so an MP4 stays an MP4 and an AVI an AVI. A file that cannot be read whole, as from a share that drops or a failing disk, stays as it was.
+1. It copies the file's tracks into a new file in the `.tmp` folder beside it. An MKV goes through mkvmerge. Any other container goes through FFmpeg, which writes the same container, so an MP4 stays an MP4 and an AVI an AVI. The index of an MP4, M4V, or MOV goes to the start of the new file, so a player can start before it has read the whole file. A file that cannot be read whole, as from a share that drops or a failing disk, stays as it was.
 2. It compares the sizes. When the new file is larger or smaller than the old one by more than *Output Size Tolerance* of the larger of the two, the new file is refused.
 3. It compares the durations, read with mkvmerge or, for a file mkvmerge gives none for, with MediaInfo. When they differ by more than *Output Duration Tolerance*, the new file is refused.
 4. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place, and the old one goes to the trash. At *Always Wait*, the new file waits in *Staged Files*.
