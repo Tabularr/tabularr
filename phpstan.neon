@@ -96,6 +96,7 @@ parameters:
         - tools/export-mediainfo-field-reference.php
         # SiteCreditsTest builds the site's credits file with the exporter's own function.
         - tools/export-site-credits.php
+        - tools/export-subtitle-languages.php
         # ColumnPresetExportTest checks the presets the column preset exporter's own functions build.
         - tools/export-column-presets.php
         # HelpBuildTest builds every help page with the help build's own ports.
