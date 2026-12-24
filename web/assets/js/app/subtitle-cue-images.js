@@ -175,7 +175,7 @@ export function imageLoader({load, wanted, shown, failed, most = 40, kept = 400}
             isBusy = false;
             if (!isStopped) {
                 shown(numbers);
-                ask();
+                void ask();
             }
         } catch (error) {
             isBusy = false;

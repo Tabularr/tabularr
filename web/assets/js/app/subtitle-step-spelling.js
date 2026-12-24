@@ -237,7 +237,7 @@ function draw(root, host, key, scrolled = 0) {
     rowsIn(root).forEach((row) => fill(row, view, Number(row.dataset.pair)));
     markCurrent(root, view);
     paintHistory(root, view);
-    view.loader.ask();
+    void view.loader.ask();
 }
 
 /**
@@ -311,7 +311,7 @@ function makerOf(root, key, view, isSameLength) {
         drawn: () => {
             if (views.get(key) === view) {
                 markCurrent(root, view);
-                view.loader.ask();
+                void view.loader.ask();
             }
         },
     };
