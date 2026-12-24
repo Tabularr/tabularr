@@ -187,7 +187,13 @@ through a connection to a file a restore had already replaced held the app at 50
 deleted it. A worker whose own start stopped at that record starts again on reopened connections.
 
 `Schema\CurrentSchema` owns the current shape as idempotent DDL, and a fresh database runs no
-historical step. Each `Migration\Steps\V{n}` class moves an existing database one version
+historical step. The shape adds most later columns to a table that is there already, because an existing
+database needs them so, and SQLite reads the whole schema again for each one. A new database
+therefore gets each table whole: `Schema\SchemaDraft` adds the columns to each table in a database in
+memory that holds nothing else, and `CurrentSchema::create()` makes the table from what SQLite says of
+it there. A new column needs nothing more than its line in `CurrentSchema`.
+
+Each `Migration\Steps\V{n}` class moves an existing database one version
 forward, and is idempotent, so a crash between a step and its stamp re-runs the step
 harmlessly. `MigrationStepRerunTest` runs every step a second time on the database its first run
 left, and fails a step that fails there or changes the schema again. A step copies the constants it needs rather than importing a live catalog, so its
@@ -422,7 +428,9 @@ trigger, because an upsert that becomes an update, an `INSERT OR IGNORE`, and an
 `ON CONFLICT DO NOTHING` all raise the sequence without inserting a row. A table listed with
 `columns` counts only an update of those columns, so a scan that rewrites a time stamp keeps a
 value that never read it, and a table listed with `changed` counts an update only when one of
-those columns really changes, which the trigger's `WHEN` compares. A generated column is counted
+those columns really changes, which the trigger's `WHEN` compares. A table listed with `only` counts
+the writes to the rows that hold one of its values, and a value that reads another row of it is never
+kept. A generated column is counted
 while every column `TableChangeCounts::GENERATED` says it is computed from is, so the `directory`
 of `media_files` is counted through its path and file name. A table that lists a generated column
 in its `columns` counts it by its own value, so `fetched` and `episodes_fetched` of
@@ -760,6 +768,45 @@ subject, and the ledger's sequence moves past the highest ID, because a new side
 number of its write as its ID. The step then drops the five tables with their indexes, and the count
 runtime.db kept of the media manager reads. A second run finds no table to move.
 
+`V377StoredFigures` stores two values the pages worked out at every read, `mediainfo_track_figures`, which
+"Stored figures of a file's tracks" below describes, and `media_title_provider_years`, the year the
+metadata providers give each title, which METADATA_PROVIDERS.md "The year, date, and IDs a person sees"
+describes with the triggers that keep it. It deletes the rows of New Subtitles that wait only because
+Tabularr's own work listed them, as SUBTITLE_MANAGER.md "Rows an earlier version listed" says, and
+R130 deletes their kept alerts. It counts only the `media-manager-read` rows of the owed work ledger in
+`app_table_changes`, because the count of Unplaced Albums reads no other row and every library scan writes
+some, so a scan leaves the stored count as it is. It adds `media_subtitle_checks.track_number`, the
+number a checked track has in the video of its check, and fills it where the check's row on the page or
+the video its key names still says it. One transaction covers the step. On a library of
+more than 500,000 files it took 7.7 seconds and 29 MB of memory, nearly all of it to store the files' figures.
+
+### Stored figures of a file's tracks
+
+`mediainfo_track_figures` holds one row for each file with MediaInfo: the size of all its tracks, which
+Container Overhead takes from the size of the file, the number of languages of its audio and subtitle
+tracks, and its counts of commentary, forced, and SDH tracks. Each was worked out from every track of
+the file, so a sort of the media table by one read every track of the library.
+
+| First read of a sort, more than 500,000 files | Worked out | Stored |
+|---|---|---|
+| Container Overhead | 1,951 ms | 427 ms |
+| Languages (Audio + Text) | 2,167 ms | 246 ms |
+| Commentary Tracks | 1,726 ms | 259 ms |
+| Forced Audio Tracks | 1,492 ms | 251 ms |
+| Forced Subtitle Tracks | 1,230 ms | 257 ms |
+| SDH Subtitle Tracks | 1,452 ms | 259 ms |
+
+`App\Core\Database\MediaInfoTrackFigures` owns the table and the one statement that writes it, which reads the
+track rows as they are and writes a row only where a figure is another. `MediaInfoRepository`, the only
+class that writes the track rows, runs it in the transaction of each write that can change a figure: a
+read of a file, and a language `MediaInfoDerivationDuty` works out again. A file's row follows its
+MediaInfo to a new `media_files` row and goes with it. `MediaInfoRepositoryTest` holds the stored figures
+to the track rows after each kind of write.
+
+The change journal below names a file whenever its MediaInfo rows change, so it names the file beside
+every change of a figure as well, and `MediaChangeJournal::FOLLOWS_A_FILES_MEDIAINFO` lets a kept Folder
+view or Flat view order that reads a figure stay kept across a scan's writes with no trigger of its own.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
@@ -921,12 +968,24 @@ compaction that ran out of room gives back all it took.
 | The check that starts a background runner | Starts none, although the lease reads as stale |
 | The queue | Claims no run. The Tasks page names Optimize Databases as what each run waits for |
 | A task worker, a notification sender, and every script of `bin/` | Waits in `SqliteBusyRetry` for as long as the compaction lasts, and its tries are not used up |
-| A change a person saves or a launch they make on a page | Waits during the first `WEB_COMPACTION_WAIT_SECONDS` of the compaction, 10, and is answered 503 after them with the sentence that nothing was saved or started and to try again in a few minutes, because a small machine has two web workers and each request that waited longer would hold one. The kernel asks `SaveDuringCompactionGate` before it routes the request, so nothing of it was done, and the page keeps what was typed |
+| A change a person saves or a launch they make on a page | Goes on while its database takes writes, as the paragraph below the table says. Otherwise it waits during the first `WEB_COMPACTION_WAIT_SECONDS` of the compaction, 10, and is answered 503 after them with the sentence that nothing was saved or started and to try again in a few minutes, because a small machine has two web workers and each request that waited longer would hold one. The kernel asks `SaveDuringCompactionGate` before it routes the request, so nothing of it was done, and the page keeps what was typed |
+| Cancel Task, on a page or through `/api/v1` | Stops Optimize Databases itself at once, because `TaskLifecycleService::cancel()` ends its process before it stores the cancel, and SQLite takes a compaction back when its process ends. For the run of another task the cancel cannot be stored, so the answer says that the task goes on and to press the button again |
 | A webhook under `/hooks/triggers/` | Is kept in `runtime/held-calls`, answered 200, and taken up by `HeldCallsDuty` afterwards, see [API.md](API.md#calls-that-arrive-while-tabularr-can-take-none) |
-| A change through `/api/v1` | Waits during the same 10 seconds and is answered 503 with `Retry-After` after them |
+| A change through `/api/v1` | Goes on while its database takes writes, and otherwise waits during the same 10 seconds and is answered 503 with `Retry-After` after them |
 | A read through `/api/v1` | Goes on, and leaves no mark of when its token was last used |
 | A request of a page that is not a read and saves nothing, such as the preview in a dialog, the test of a connection, or Restart | Goes on. `SaveDuringCompactionGate::SAVES_NOTHING` names its route, and any route it does not name counts as a save |
 | A read of a page that also writes, such as one that remembers the page size | Waits the busy timeout, as for any other writer, and then fails |
+
+The lock stands for all steps, so no run begins between two of them. What SQLite lets nobody write is less: the main
+database while its search indexes are rebuilt and while it is vacuumed, `runtime.db` while that is vacuumed, and neither
+between two steps or where a scheduled run leaves a database as it is. `DatabaseCompaction::locking()` says which in
+`runtime/database-compaction.json`, beside the lock because Windows lets nobody read a locked file. While the main database
+is held every save is refused. While `runtime.db` is held only the saves are that write it too or that lock both databases,
+which a transaction begun with `BEGIN IMMEDIATE` does, and `SaveDuringCompactionGate::WRITES_RUNTIME_TOO` names their
+routes. Of the 396 routes of a page that are not reads, a walk through the call graph of each handler found 116 that write no
+table, 90 that write the main database alone, 75 that launch or retry a task, whose row is in the main database, and the rest
+that the list names or that only put a count into a cache. A new route that writes `runtime.db` belongs in that list, because
+its save would otherwise wait for the busy timeout there.
 
 ## Invariants
 

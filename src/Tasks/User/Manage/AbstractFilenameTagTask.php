@@ -13,6 +13,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\StringUtils;
 use App\Library\Release\ReleaseFactsParser;
 use App\MediaManager\MediaManagerFileReaders;
 use App\MediaManager\MediaManagerPathRouter;
@@ -43,7 +44,8 @@ use App\Tasks\Logging\BatchLogPresenter;
  * Puts a tag on a file's series or movie in Sonarr or Radarr. Add Release Group Tags tags the
  * release group Sonarr or Radarr records for the file, and Add Streaming Service Tags tags the
  * streaming service the file name gives. Each reads only the list it declares, so the other kind
- * never comes into it.
+ * never comes into it. Add Locking Tags extends this class for how it reads a title's tags, its
+ * files, and the Opt-Out Tag, and works a title at a time with tags and release profiles of its own.
  *
  * The release group comes from Sonarr's or Radarr's own record of the file, which a library scan
  * keeps in `mediamanager_files`, because a group read from the file name can be wrong, and a
@@ -109,16 +111,13 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     public const string REMOVE_DUPLICATE_SERVICES = 'remove_duplicate_streaming_service_tags';
 
     #[SkipReason(when: 'No Sonarr or Radarr connection has a root folder over the file\'s path.', blocked: true)]
-    private const string NO_MEDIA_MANAGER = 'No media manager covers this title';
+    protected const string NO_MEDIA_MANAGER = 'No media manager covers this title';
 
     #[SkipReason(when: 'The title carries the *Opt-Out Tag* in Sonarr or Radarr, compared without regard to case.')]
-    private const string OPTED_OUT = 'The title has the opt-out tag {tag}';
+    protected const string OPTED_OUT = 'The title has the opt-out tag {tag}';
 
     #[SkipReason(when: 'Sonarr or Radarr answers the first tag change without applying it, as when it finds no title at the file\'s folder. Its answer follows the reason.', blocked: true)]
-    private const string TAG_NOT_TAKEN = 'The media manager did not take the tag change';
-
-    #[SkipReason(when: 'Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so *Add Release Group Tags* has no group to tag.')]
-    private const string NO_RELEASE_GROUP = '{manager} records no release group for this file';
+    protected const string TAG_NOT_TAKEN = 'The media manager did not take the tag change';
 
     /**
      * The failure of a file whose release group Sonarr or Radarr did not answer for, which a retry
@@ -131,25 +130,36 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
      * can fix. Read as no tags, the title would pass over its Opt-Out Tag. The line after it names
      * the connection.
      */
-    private const string NO_TAGS_ANSWER = 'The media manager did not answer when Tabularr asked for the tags of this title';
+    protected const string NO_TAGS_ANSWER = 'The media manager did not answer when Tabularr asked for the tags of this title';
 
     public function __construct(
         Config           $config,
         LoggerInterface  $logger,
         ResultHandler    $resultHandler,
-        private readonly MediaManagerPathRouter   $router,
+        protected readonly MediaManagerPathRouter $router,
         private readonly MediaManagerTitleTaggers $taggers,
-        private readonly ReleaseFactsParser $releaseFactsParser,
-        private readonly TaskRunOptions   $taskRunOptions,
+        protected readonly ReleaseFactsParser $releaseFactsParser,
+        protected readonly TaskRunOptions $taskRunOptions,
         private readonly BatchLogPresenter $presenter,
         private readonly MediaManagerSatelliteRepository $mediaManagerFiles,
         private readonly MediaManagerFileReaders $fileReaders,
+        private readonly StringUtils $stringUtils,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
 
     /** Whether the task tags release groups, rather than streaming services. */
     abstract protected function tagsReleaseGroups(): bool;
+
+    /**
+     * Why a file Sonarr or Radarr records no release group for gets no tag, or null for a task that
+     * reads something else. Each task declares its own reason, because its manual page lists every
+     * reason the task and its parents declare.
+     */
+    protected function withoutReleaseGroup(string $filePath): ?TaskSkip
+    {
+        return null;
+    }
 
     #[\Override]
     public function beforeBatch(BatchContext $batch): void
@@ -188,16 +198,9 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
             implode(', ', $currentTags) ?: '(none)',
         ));
 
-        $optOutTag = strtolower(trim(Cast::toString(
-            $this->taskRunOptions->get('opt_out_tag', self::DEFAULT_OPT_OUT_TAG),
-            self::DEFAULT_OPT_OUT_TAG,
-        )));
-        foreach ($currentTags as $tag) {
-            $existing = strtolower($tag);
-            if ($optOutTag !== '' && $existing === $optOutTag) {
-                $this->logger->verbose("Found '" . $optOutTag . "'. The title is skipped.");
-                return ItemResult::skipped(TaskSkip::of(self::OPTED_OUT, tag: $optOutTag), null);
-            }
+        $optOutTag = $this->optOutTagAmong($currentTags);
+        if ($optOutTag !== null) {
+            return ItemResult::skipped(TaskSkip::of(self::OPTED_OUT, tag: $optOutTag), null);
         }
 
         // Deduplicate the task's own tags. When more than one listed tag is already on the
@@ -219,8 +222,9 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
             : $this->processStreamingService($this->releaseFactsParser->parse($filename, $this->streamingServices())->streamingService, $filePath, $currentTags);
         $addedTags = $added === null ? [] : [$added];
 
-        if ($addedTags === [] && $removedTags === [] && $this->tagsReleaseGroups() && $releaseGroup === null) {
-            return ItemResult::unchanged(TaskSkip::of(self::NO_RELEASE_GROUP, manager: $this->router->connectionName($filePath)));
+        $noGroup = $addedTags === [] && $removedTags === [] && $releaseGroup === null ? $this->withoutReleaseGroup($filePath) : null;
+        if ($noGroup !== null) {
+            return ItemResult::unchanged($noGroup);
         }
         if ($addedTags === [] && $removedTags === []) {
             $this->logger->verbose('No new tag was added for this title.');
@@ -274,6 +278,25 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     }
 
     /**
+     * The Opt-Out Tag of the run in lowercase, when the title carries it, else null.
+     *
+     * @param list<string> $currentTags
+     */
+    protected function optOutTagAmong(array $currentTags): ?string
+    {
+        $optOutTag = strtolower(trim(Cast::toString(
+            $this->taskRunOptions->get('opt_out_tag', self::DEFAULT_OPT_OUT_TAG),
+            self::DEFAULT_OPT_OUT_TAG,
+        )));
+        if ($optOutTag === '' || !in_array($optOutTag, array_map(strtolower(...), $currentTags), true)) {
+            return null;
+        }
+        $this->logger->verbose("Found '" . $optOutTag . "'. The title is skipped.");
+
+        return $optOutTag;
+    }
+
+    /**
      * The failed outcome of a tag update that stopped after an accepted change. It lists the
      * accepted tags and the one that was not applied.
      *
@@ -316,14 +339,11 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
             return $stored;
         }
 
-        $title = self::titleKey($file);
-        if (!array_key_exists($title, $this->askedGroups)) {
-            $this->askedGroups[$title] = $this->askedReleaseGroups($title, $path);
-        }
-        if ($this->askedGroups[$title] === false) {
+        $recordedGroups = $this->titleFiles($file);
+        if ($recordedGroups === false) {
             return false;
         }
-        foreach ($this->askedGroups[$title] ?? [] as $recordedPath => $group) {
+        foreach ($recordedGroups ?? [] as $recordedPath => $group) {
             if (self::namesFile((string) $recordedPath, $path)) {
                 $this->logger->verbose(sprintf(
                     'Tabularr holds no release group for the file yet, so %s was asked, and it records "%s".',
@@ -336,6 +356,23 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         }
 
         return null;
+    }
+
+    /**
+     * The release group Sonarr or Radarr records for each file of the file's title by the file's
+     * path, asked for once a title in a run. The answers other than a list are those of
+     * {@see askedReleaseGroups()}.
+     *
+     * @return array<string, string>|false|null
+     */
+    protected function titleFiles(TaskRunFile $file): array|false|null
+    {
+        $title = self::titleKey($file);
+        if (!array_key_exists($title, $this->askedGroups)) {
+            $this->askedGroups[$title] = $this->askedReleaseGroups($title, $file->getRealPath());
+        }
+
+        return $this->askedGroups[$title];
     }
 
     /**
@@ -370,7 +407,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     }
 
     /** A warning for the first file a media manager failed in this run, and debug for the rest. */
-    private function failureLevel(string $connectionName): LogLevel
+    protected function failureLevel(string $connectionName): LogLevel
     {
         $first = !isset($this->failedConnections[$connectionName]);
         $this->failedConnections[$connectionName] = true;
@@ -379,7 +416,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     }
 
     /** The key of the file's title in this run: the title's folder, or the file's folder when Tabularr knows no title for it. */
-    private static function titleKey(TaskRunFile $file): string
+    protected static function titleKey(TaskRunFile $file): string
     {
         return $file->getTitlePath() ?? dirname($file->getRealPath());
     }
@@ -472,7 +509,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
             return null;
         }
 
-        $tagToAdd = '-' . strtolower($releaseGroup);
+        $tagToAdd = $this->stringUtils->toSlug('-' . $releaseGroup);
 
         if (!in_array($tagToAdd, $releaseGroups, true)) {
             $this->logger->debug("Release group '$tagToAdd' not in allowed list (" . implode(', ', $releaseGroups) . ").");
@@ -565,7 +602,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
      * The tagger of the media manager that covers the file, looked up for each call. `$operation`
      * names the call in the debug line for a file no media manager covers.
      */
-    private function tagger(string $filePath, string $operation): ?MediaManagerTitleTagger
+    protected function tagger(string $filePath, string $operation): ?MediaManagerTitleTagger
     {
         return $this->router->serviceFor($this->taggers, $filePath, $operation);
     }
@@ -629,6 +666,8 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     /**
      * The listed release groups as tags, in their listed order and in lowercase, each with the
      * leading hyphen every comparison in this task expects. An entry typed without it gains it here.
+     * A tag holds only letters, digits, and hyphens, so the group `E.N.D` is the tag `-e-n-d`, as
+     * Sonarr and Radarr answer it, and a group with none of them has no tag.
      *
      * @return list<string>
      */
@@ -638,9 +677,8 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
         $normalized = [];
         foreach ($groups as $group) {
-            // Sonarr and Radarr keep a tag in lowercase, so a group typed or picked as NTb is the tag -ntb.
-            $group = strtolower(trim($group));
-            $tag = str_starts_with($group, '-') ? $group : '-' . $group;
+            $group = trim($group);
+            $tag = $this->stringUtils->toSlug(str_starts_with($group, '-') ? $group : '-' . $group);
             if ($tag !== '-' && !in_array($tag, $normalized, true)) {
                 $normalized[] = $tag;
             }

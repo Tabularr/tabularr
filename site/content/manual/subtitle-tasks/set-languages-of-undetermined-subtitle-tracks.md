@@ -37,7 +37,7 @@ The task monitor's line says "Set the language of 2 subtitle tracks", with a tag
 
 ### Undo
 
-An MKV is edited where it stands, right away and whatever *Finished Output* says, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the track properties it changed, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes them back with mkvpropedit.
+An MKV is edited where it stands, right away and whatever *Finished Output* says, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the track properties it changed, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes them back with mkvpropedit. An edit that is cut short, such as by a full disk or a power cut, is undone, as [Edit Tracks](/manual/edit-tasks/edit-tracks#undo) describes.
 
 With *Finished Output* at *Always Wait*, a new MP4, M4V, or MOV waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use until you accept it. *Reject* moves the new file to the trash.
 

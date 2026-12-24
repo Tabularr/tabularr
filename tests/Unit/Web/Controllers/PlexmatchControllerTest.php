@@ -352,7 +352,7 @@ final class PlexmatchControllerTest extends TestCase
             $decider,
             $handler,
             new TaskRegistry(),
-            new TaskLiveNotices($warnings, $offer),
+            new TaskLiveNotices($warnings, $offer, $this->connections()),
             $offer,
             new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new ResultHandler($logger),
@@ -362,6 +362,20 @@ final class PlexmatchControllerTest extends TestCase
             $this->seriesRuns(),
             $this->cards($logger),
         );
+    }
+
+    /** A Sonarr that does not allow release profiles, a Radarr that does, and a Plex, which offers no such permission. */
+    private function connections(): \App\Connections\Registry\ConnectionRegistry
+    {
+        $connection = static fn(string $id, string $name, string $type, \App\Connections\Registry\ConnectionChange ...$allowed): \App\Connections\Registry\Connection => new \App\Connections\Registry\Connection($id, $name, $type, true, 'host', 1, false, '', 'key', '', allowedChanges: array_values($allowed));
+        $registry = self::createStub(\App\Connections\Registry\ConnectionRegistry::class);
+        $registry->method('getEnabledConnections')->willReturn([
+            $connection('sonarr_attic', 'Attic <Sonarr>', 'sonarr', \App\Connections\Registry\ConnectionChange::FileQualities),
+            $connection('radarr_main', 'Main Radarr', 'radarr', \App\Connections\Registry\ConnectionChange::ReleaseProfiles),
+            $connection('plex_main', 'Plex', 'plex'),
+        ]);
+
+        return $registry;
     }
 
     /** The cards of a series whose row is `$row`. */
@@ -412,6 +426,19 @@ final class PlexmatchControllerTest extends TestCase
         });
 
         return new \App\Web\Services\SeriesRuns(self::createStub(\App\Tasks\Jobs\TaskJobRepository::class), new TaskRegistry(), $publisher, new ResultHandler(new SpyLogger()));
+    }
+
+    /** Each connection that would stop a real run of Add Locking Tags has the button that opens it. */
+    public function testAddLockingTagsNamesTheConnectionsThatDoNotAllowIt(): void
+    {
+        $key = (new TaskRegistry())->keyFor(\App\Tasks\User\Manage\LockTitlesToReleases::class);
+        $body = $this->controller(null)->liveNotices(new Request('GET', '/x', ['task_key' => $key], [], [], []))->getBody();
+
+        self::assertStringContainsString('Allow Adding Release Profiles', $body);
+        self::assertStringContainsString('Attic &lt;Sonarr&gt;', $body);
+        self::assertStringContainsString('edit_connection=sonarr_attic', $body);
+        self::assertStringNotContainsString('Main Radarr', $body);
+        self::assertStringNotContainsString('Plex', $body);
     }
 
     private function renameInSonarr(TaskHandler $handler, SpyLogger $logger): RenameInSonarr

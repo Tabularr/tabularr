@@ -18,6 +18,7 @@ use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
+use App\Web\Presenters\LibraryVocabulary;
 use App\Web\Presenters\MediaServerTypes;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\FakeConnectionModule;
@@ -37,6 +38,7 @@ final class MetadataSourceExtensibilityTest extends TestCase
     /** The memoized folds of the catalog, which a test that changes the catalog must reset. */
     private const array MEMOIZED_CATALOGS = [
         MediaColumnReferenceCatalog::class,
+        LibraryVocabulary::class,
         MediaTableMetadata::class,
         MetadataMergeService::class,
     ];

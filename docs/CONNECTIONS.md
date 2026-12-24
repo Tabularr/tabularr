@@ -339,8 +339,8 @@ again also brings the warnings up to date with the connections.
   `window.mediaUiBootstrap.mediaServers`, and `app/service-icons` reads them for the browser's
   media server menu rows.
 
-`MediaColumnReferenceCatalog`, `MediaTableMetadata`, and `MetadataMergeService` memoize folds of
-the catalog for the process. A test that installs another catalog resets their `…Memo`
+`MediaColumnReferenceCatalog`, `MediaTableMetadata`, `LibraryVocabulary`, and `MetadataMergeService`
+memoize folds of the catalog for the process. A test that installs another catalog resets their `…Memo`
 properties before and after, as `ConnectionTypeExtensibilityTest` does.
 
 Migration steps never read the catalog. A step keeps the type literals it was written with,
@@ -393,6 +393,7 @@ the class in its module's `services()`.
 | Media manager | `MediaManagerTitleEditor` | `App\MediaManager` | `MediaManagerTitleEditors` | Edit Title in the detail panel, see [MEDIA_MANAGER_TITLE_EDIT.md](MEDIA_MANAGER_TITLE_EDIT.md) | No |
 | Media manager | `MediaManagerTrashUnmonitor` | `App\MediaManager` | `MediaManagerTrashUnmonitors` | `TrashUnmonitorCoordinator`, for [Move to Trash](../site/content/manual/manage-tasks/move-to-trash.md) and a restore | No |
 | Media manager | `MediaManagerTitleTagger` | `App\MediaManager` | `MediaManagerTitleTaggers` | [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md) | No |
+| Media manager | `MediaManagerReleaseProfileEditor` | `App\MediaManager` | `MediaManagerReleaseProfileEditors` | [Add Locking Tags](../site/content/manual/connection-tasks/add-locking-tags.md), see [MEDIA_MANAGERS.md "Release profiles and locks"](MEDIA_MANAGERS.md#release-profiles-and-locks) | No |
 | Media manager | `MediaManagerFileLanguageEditor` | `App\MediaManager` | `MediaManagerFileLanguageEditors` | [Set Audio Languages in Media Manager](../site/content/manual/connection-tasks/set-audio-languages-in-media-manager.md) | No |
 | Media manager | `MediaManagerFileReader` | `App\MediaManager` | `MediaManagerFileReaders` | [Find Untracked Episode Files](../site/content/manual/find-tasks/find-untracked-episode-files.md), [Find Upgradable Format Score](../site/content/manual/find-tasks/find-upgradable-format-score.md), [Show Custom Format Score](../site/content/manual/find-tasks/show-custom-format-score.md) | No |
 | Media manager | `MediaManagerFilenameLayoutSource` | `App\MediaManager` | `MediaManagerFilenameLayoutSources` | The maintenance task, `ConnectionsController` on a save, `VersionTagSettingsController` for Pull | No |

@@ -119,7 +119,8 @@ A landing then works in this order.
 
 1. It waits for its turn, as "The queue" describes.
 2. It builds the merge commit with `git merge-tree` and `git commit-tree`, which write objects
-   only. No working tree, index, or hook takes part, so nothing in a checkout can refuse it. When the
+   only. When the merged `CHANGELOG.md` holds a section twice under Unreleased, it joins the two, as
+   "The changelog of a merge" describes. No working tree, index, or hook takes part, so nothing in a checkout can refuse it. When the
    trunk already holds a number of the branch's new schema steps, the merge renumbers them first.
 3. It checks out that commit in the gate worktree and installs what it needs there.
 4. It runs every test and the tools side by side, in 20 processes.
@@ -178,6 +179,15 @@ The check of a session runs idle, so it takes only the cores a landing leaves fr
 every other PHPUnit and PHPStan run on the machine. The gate sets `TABULARR_QUEUED_RUN` for the
 processes it starts, which `tests/bootstrap.php` and `tools/phpstan-bootstrap.php` read.
 [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) "Tooling notes" covers how the limit is set.
+
+### The changelog of a merge
+
+`CHANGELOG.md` merges by union, which keeps the lines both sides add. When both sides add the same
+section under Unreleased, the union can hold its heading twice, and `ChangelogFormatTest` refuses such
+a file. The landing then takes the entries of the later heading to the end of the first one and drops
+the later heading, before it checks anything out. No entry is lost, which it verifies line by line. It
+says so, and the merge message gains a line such as `Joined-section: Fixed`. The blocks of the
+releases stay as they are. `tools/gate/changelog.php` does the work.
 
 ### Renumbering a schema step
 
@@ -261,12 +271,20 @@ away and start a new one, as sessions already do with their private data roots.
 
 ### What starts first
 
-What fails most often and says so soonest starts first, and then the longest.
+What says so soonest that a branch fails starts first, then what fails most often, and then the
+longest.
 
-1. PHPStan, ESLint, Stylelint, the list of tests, the guards, the new and changed classes, and those of
-   the repository-wide list. A guard walks folders, asks Git for the tree, or rejected one of the last
-   landings.
-2. Everything else, the longest first.
+1. The quick part: the list of tests, every fast class, the JavaScript tests, ESLint, and Stylelint.
+   The fast classes together take less than some single slow ones, and they found half of what
+   rejected a branch in December 2026. The guards and the changed ones among them are first. A guard
+   walks folders, asks Git for the tree, or rejected one of the last landings.
+2. PHPStan, and the slow classes that are new, changed, on the repository-wide list, or rejected one
+   of the last landings. With the quick part they are the first phase.
+3. Everything else, the longest first.
+
+In each of them, the classes that rejected the most of the last 400 landings start first. A slow class
+is not in the first phase only because it walks folders, because hundreds of them do so to clean up
+after themselves, and the repository-wide list names the slow ones that read the tree.
 
 What needs the room of several processes waits for it, and what comes after it waits behind it.
 
@@ -455,16 +473,25 @@ beside others and passes alone joins the list.
 
 ESLint keeps a cache in `var/local/eslint-cache` of the tree it lints.
 
-The test processes keep the PHP they compile in `var/local/opcache` of the tree, which saves later
-processes a sixth of their time. OPcache adds a file there for each source file it compiles and
-removes none, so at the start of a check or a landing the gate empties the folder when it was last
-emptied over a week ago or holds more than 300 MB, and says so. Each process loads those files into
-shared memory of its own, under a cache ID no other process has, because with the file cache alone
-PHP keeps a copy of a file for every time a process includes it, about 32 KB for each include of a
-view that calls functions, and a class that draws a view thousands of times runs out of memory
-among the fast classes while it passes alone. Each segment holds 384 MB and 32 MB of strings,
-because a group of 97 classes filled PHP's default 128 MB and 8 MB, and a full segment caches no
-more files, so each one after it is kept for every include again.
+The processes of fast classes read one copy of the compiled PHP, in `var/local/opcache/shared` of the
+tree. A landing keeps what the last one compiled, because OPcache reads a compiled file as long as its
+source has the same time and writes it again when it has another. At the start of a check or a landing
+the gate removes the files whose source is gone. It empties the folder when another version of PHP
+wrote it, when Composer installed other packages, or when it holds more than 1 GB, which is about four
+copies of the tree, and says so.
+
+Each process loads those files into shared memory of its own, because with the file cache alone PHP
+keeps a copy of a file for every time a process includes it, about 32 KB for each include of a view
+that calls functions, and a class that draws a view thousands of times runs out of memory among the
+fast classes while it passes alone. Each segment holds 384 MB and 32 MB of strings, because a group
+of 97 classes filled PHP's default 128 MB and 8 MB, and a full segment caches no more files, so each
+one after it is kept for every include again.
+
+On Windows one setting, `opcache.cache_id`, names both the memory of a process and the folder of its
+compiled files. The gate therefore has 32 fixed IDs for a tree. The folder of each is a junction to
+the shared one, and a process holds the lock of its ID while it runs, so no two processes share memory.
+`tools/gate/compiled.php` does this, and `GateCompiledTest` shows that the second process of a tree
+compiles nothing.
 
 `composer security` is not among them. Its audits fetch advisory databases, so without a
 network most of them report a clean result while checking nothing.
@@ -514,6 +541,27 @@ gate's processes slows the count with them. A test that hangs on a machine with 
 
 A process that is ended has not failed. "Failures" describes what follows. A process that the gate
 ends to ask a failure alone, as "The first failure" describes, starts again and counts for nothing.
+
+### What a landing costs
+
+The minutes of a landing say little of what it costs, because it waits for processors that others use.
+Each line of `<git dir>/gate/history.jsonl` therefore holds its core-minutes, the minutes of one
+processor, with those of each part: the fast tests, the slow classes, each tool, and the rest, which
+is the gate's worktree, Git, and what ran again. Windows counts them for each process with everything
+it starts, and no other system does.
+
+When a landing costs more than a fifth more than the middle one of the last fifty, its log and
+`status` say so in one line, with the part that grew most, and it rejects nobody.
+
+```
+gate: This landing cost 270 core-minutes where the last 50 usually cost 200, with what a busy computer adds taken out of both. What grew most is PHPStan, from 20.0 to 75.0.
+```
+
+The same work costs more core-minutes on a busy computer, because two programs that share a core each
+get less done in a second. By the landings of December 2026 that is nothing while up to five eighths
+of the processors work, and from there each further eighth makes a landing a tenth dearer. The gate
+takes that out before it compares, so a busy computer alone sets nothing off, which `GateCostTest`
+shows with the record of that month.
 
 ## Failures
 
@@ -565,15 +613,16 @@ report while they run, and asks a failure as soon as it sees one.
 5. Else the processes that were ended start again. A failure that passed alone is recorded as one
    that passed alone, and one the trunk has too as the trunk's.
 
-The first phase is what "What starts first" puts first: the tools, the list of tests, the guards, the
-new and changed classes, and those of the repository-wide list. It takes about a minute. When a
-failure is confirmed as the branch's while a part of the first phase still waits or runs, the
-processes that were ended start again, no other failure is run again, and the landing ends when the
-first phase is done. The rest is ended then, as before. The message names each other failure of the
-first phase with its output, under "These also failed in the first phase", and says whether the trunk
-is on record to fail it, as step 4 of "Failures" records. None of them ran again alone, so whose each one is stays
-unknown, but a branch with two broken guards learns of both in one landing. A session's check does
-not wait for its first phase, because `--keep-going` lists every failure.
+The first phase is the quick part of "What starts first" and what comes second there. A failure in
+the quick part waits only for the quick part, which takes a minute or two, and any other waits for the
+whole first phase. When a failure is confirmed as the branch's while a part of what it waits for still
+waits or runs, the processes of that part that were ended start again, no other failure is run again,
+and the landing ends when the part is done. The rest is ended then, as before. The message names each
+other failure of the part with its output, under "These also failed in the quick part of the first
+phase" or "These also failed in the first phase", and says whether the trunk is on record to fail it,
+as step 4 of "Failures" records. None of them ran again alone, so whose each one is stays unknown, but
+a branch with two broken guards learns of both in one landing. A session's check does not wait for its
+first phase, because `--keep-going` lists every failure.
 
 A run is ended like this three times at most, and then goes on to its end. A failure that the trunk is
 on record for ends nothing. Neither does one that met a limit, one that no

@@ -66,7 +66,7 @@ final class ProgramReplacementSignTest extends TestCase
     public function testAFailedUnpackOfTheDebTakesTheSignBack(): void
     {
         self::assertStringContainsString('configure | abort-upgrade) trap "at_the_end $1" EXIT ;;', self::code('deploy/debian/postinst'));
-        self::assertMatchesRegularExpression('/^abort-upgrade\)\n\s+rm -f ' . preg_quote(ProgramReplacement::SIGN, '/') . '$/m', self::code('deploy/debian/preinst'));
+        self::assertMatchesRegularExpression('/^abort-upgrade\)\n(?:\s+rm -f [^\n]+\n)*\s+rm -f ' . preg_quote(ProgramReplacement::SIGN, '/') . '$/m', self::code('deploy/debian/preinst'));
         self::assertStringContainsString('for script in preinst postinst prerm postrm; do', self::code('deploy/debian/build-deb.sh'));
     }
 

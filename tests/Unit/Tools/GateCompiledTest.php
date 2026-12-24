@@ -10,15 +10,12 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 require_once dirname(__DIR__, 3) . '/tools/gate/load.php';
 
 /**
- * The compiled PHP the gate keeps in a tree's `var/local/opcache` is emptied at the start of a
- * landing or a check when it is older than a week or larger than its limit, because nothing
- * else removes it and a worktree's copy grew to 187 MB.
+ * The compiled PHP the gate keeps in a tree's `var/local/opcache`, which the processes of fast classes
+ * share, a later run reads again, and each start clears of what nobody reads.
  */
 final class GateCompiledTest extends TestCase
 {
     use CreatesTemporaryDirectories;
-
-    private const int DAY = 86_400;
 
     private string $tree = '';
     private string $folder = '';
@@ -29,76 +26,90 @@ final class GateCompiledTest extends TestCase
         $this->folder = $this->tree . '/var/local/opcache';
     }
 
-    public function testTheFolderIsTheTreesOwnUnderVarLocal(): void
+    /** The folders of the IDs are junctions, which a plain walk of the tree cannot remove. */
+    protected function tearDown(): void
     {
-        self::assertSame($this->folder, \GateTests::compiledFolder($this->tree));
+        \GateCompiled::forget($this->tree);
     }
 
-    public function testAFreshFolderThatFitsIsKept(): void
+    /**
+     * Two processes with IDs of their own read one copy of the compiled file, which only the first
+     * compiled. With a random ID each, as an earlier gate gave them, each process on Windows got a
+     * folder of its own, compiled the whole source again, and left a copy that nobody read.
+     */
+    public function testTheProcessesOfATreeReadOneCopyThroughIdsOfTheirOwn(): void
     {
-        $now = 1_800_000_000;
-        $this->compiled(stampedAt: $now - 2 * self::DAY, bytes: 1024);
+        $this->needsOpcache();
+        file_put_contents($this->tree . '/one.php', "<?php\nreturn 1;\n");
+        file_put_contents($this->tree . '/main.php', "<?php\ninclude __DIR__ . '/one.php';\n\$said = opcache_get_status(false)['opcache_statistics'];\necho \$said['misses'];\n");
+        foreach (['one.php', 'main.php'] as $file) {
+            // OPcache keeps no file changed in the last two seconds.
+            touch($this->tree . '/' . $file, time() - 60);
+        }
+        $first = \GateCompiled::take($this->tree);
+        $second = \GateCompiled::take($this->tree);
+        self::assertNotNull($first);
+        self::assertNotNull($second);
+        self::assertNotSame($this->id($first), $this->id($second), 'two processes with one ID share their memory on Windows');
 
-        self::assertNull(\GateTests::boundCompiled($this->tree, $now, 4096));
-        self::assertFileExists($this->folder . '/abc/tools/file.php.bin');
+        self::assertSame(['2', '0'], [$this->misses($first), $this->misses($second)]);
+        self::assertCount(1, $this->compiledFiles('one.php.bin'));
+
+        $id = $this->id($first);
+        unset($first);
+        $third = \GateCompiled::take($this->tree);
+        self::assertNotNull($third);
+        self::assertSame($id, $this->id($third), 'an ID is free again once its process has ended');
     }
 
-    public function testAFolderOlderThanAWeekIsEmptied(): void
+    public function testAStartKeepsWhatIsReadAndRemovesWhatNobodyReads(): void
     {
-        $now = 1_800_000_000;
-        $this->compiled(stampedAt: $now - 8 * self::DAY, bytes: 1024);
+        $kept = $this->compiled('kept.php', true);
+        $gone = $this->compiled('gone.php', false);
 
-        $said = \GateTests::boundCompiled($this->tree, $now, 4096);
+        self::assertNull(\GateCompiled::prune($this->tree));
 
-        self::assertNotNull($said);
-        self::assertStringContainsString('older than 7 days', $said);
-        self::assertFileDoesNotExist($this->folder . '/abc/tools/file.php.bin');
-        self::assertDirectoryExists($this->folder, 'the folder stays for the next test process');
-        self::assertNull(\GateTests::boundCompiled($this->tree, $now + self::DAY, 4096), 'the emptying starts the week again');
+        self::assertFileExists($kept);
+        self::assertFileDoesNotExist($gone, 'its source is gone');
     }
 
-    public function testAFolderLargerThanTheLimitIsEmptied(): void
+    public function testAFolderPastItsLimitIsEmptied(): void
     {
-        $now = 1_800_000_000;
-        $this->compiled(stampedAt: $now - self::DAY, bytes: 8192);
+        $kept = $this->compiled('kept.php', true, str_repeat('x', 3 * 1024 * 1024));
 
-        $said = \GateTests::boundCompiled($this->tree, $now, 4096);
+        self::assertNull(\GateCompiled::prune($this->tree, 4 * 1024 * 1024));
+        $said = \GateCompiled::prune($this->tree, 2 * 1024 * 1024);
 
-        self::assertNotNull($said);
-        self::assertStringContainsString('larger than', $said);
-        self::assertFileDoesNotExist($this->folder . '/abc/tools/file.php.bin');
+        self::assertStringContainsString('because it held 3 MB, more than its limit of 2 MB.', (string) $said);
+        self::assertFileDoesNotExist($kept);
+        self::assertDirectoryExists($this->folder);
     }
 
-    public function testAFolderWithoutItsStampIsOfUnknownAgeAndIsEmptied(): void
+    public function testWhatAnotherPhpOrAnEarlierGateCompiledIsEmptied(): void
     {
-        $now = 1_800_000_000;
-        $this->compiled(stampedAt: null, bytes: 16);
+        $this->compiled('kept.php', true);
+        self::assertNotNull(\GateCompiled::prune($this->tree, php: '9.9.9'));
+        self::assertNull(\GateCompiled::prune($this->tree, php: '9.9.9'));
 
-        self::assertNotNull(\GateTests::boundCompiled($this->tree, $now, 4096));
-        self::assertFileDoesNotExist($this->folder . '/abc/tools/file.php.bin');
+        // An earlier gate wrote no name of its PHP and a folder for each process.
+        unlink($this->folder . '/compiled-by');
+        mkdir($this->folder . '/0123456789abcdef0123456789abcdef', 0o777, true);
+        self::assertNotNull(\GateCompiled::prune($this->tree));
+        self::assertDirectoryDoesNotExist($this->folder . '/0123456789abcdef0123456789abcdef');
     }
 
-    public function testATreeWithoutTheFolderHasNothingToEmptyAndGetsNoFolder(): void
+    public function testATreeWithoutTheFolderHasNothingToRemoveAndGetsNoFolder(): void
     {
-        self::assertNull(\GateTests::boundCompiled($this->tree, 1_800_000_000, 4096));
+        self::assertNull(\GateCompiled::prune($this->tree));
         self::assertDirectoryDoesNotExist($this->tree . '/var', 'a landing\'s tree may not be checked out yet, and the gate refuses a folder in its place');
     }
 
-    public function testTheFolderTheFirstTestProcessMakesStartsItsWeek(): void
+    public function testOnlyAProcessOfFastClassesReadsTheCompiledFiles(): void
     {
-        $now = 1_800_000_000;
+        $tests = new \GateTests($this->tree, $this->tree . '/work', $this->tree . '/work');
 
-        self::assertSame($this->folder, \GateTests::makeCompiledFolder($this->tree, $now));
-
-        self::assertDirectoryExists($this->folder);
-        self::assertNull(\GateTests::boundCompiled($this->tree, $now + 6 * self::DAY, 4096));
-        self::assertNotNull(\GateTests::boundCompiled($this->tree, $now + 8 * self::DAY, 4096));
-    }
-
-    public function testTheLimitsAreAWeekAndThreeHundredMegabytes(): void
-    {
-        self::assertSame(7 * self::DAY, \GateTests::COMPILED_SECONDS);
-        self::assertSame(300 * 1024 * 1024, \GateTests::COMPILED_BYTES);
+        self::assertTrue($tests->groups(['tests/Unit/A.php'])[0]->compiled);
+        self::assertFalse($tests->unit('a slow class', ['tests/Unit/A.php'], 1.0)->compiled);
     }
 
     /**
@@ -112,18 +123,10 @@ final class GateCompiledTest extends TestCase
      */
     public function testAProcessOfFastClassesKeepsNothingOfAFileItIncludesAgain(): void
     {
-        if (!extension_loaded('Zend OPcache')) {
-            self::markTestSkipped('This PHP has no OPcache, so the gate starts its processes without the compiled folder.');
-        }
-        $work = $this->tree . '/work';
-        mkdir($work, 0777, true);
-        $unit = (new \GateTests($this->tree, $work, $work))->unit('fast tests 1', ['tests/Unit/A.php'], 1.0, cached: true);
-        $flags = [];
-        foreach ($unit->command as $index => $part) {
-            if ($part === '-d' && str_starts_with($unit->command[$index + 1] ?? '', 'opcache.')) {
-                array_push($flags, '-d', $unit->command[$index + 1]);
-            }
-        }
+        $this->needsOpcache();
+        $compiled = \GateCompiled::take($this->tree);
+        self::assertNotNull($compiled);
+        $flags = $compiled->arguments();
         self::assertContains('opcache.enable_cli=1', $flags, 'the group keeps its compiled PHP');
         // A group of 97 classes filled 128 MB and 8 MB of strings, and a full segment keeps a copy of each file it no longer caches.
         self::assertContains('opcache.memory_consumption=384', $flags);
@@ -150,13 +153,48 @@ final class GateCompiledTest extends TestCase
         self::assertLessThan(64, (int) trim($kept), 'Bytes kept for each include of the same file, with ' . implode(' ', $flags));
     }
 
-    /** Writes a folder of compiled PHP as OPcache lays it out, with the stamp of its last emptying. */
-    private function compiled(?int $stampedAt, int $bytes): void
+    private function needsOpcache(): void
     {
-        mkdir($this->folder . '/abc/tools', 0777, true);
-        file_put_contents($this->folder . '/abc/tools/file.php.bin', str_repeat('x', $bytes));
-        if ($stampedAt !== null) {
-            file_put_contents($this->folder . '/emptied-at', (string) $stampedAt);
+        if (!extension_loaded('Zend OPcache')) {
+            self::markTestSkipped('This PHP has no OPcache, so the gate starts its processes without the compiled folder.');
         }
+    }
+
+    private function id(\GateCompiled $compiled): string
+    {
+        return array_find($compiled->arguments(), static fn(string $argument): bool => str_starts_with($argument, 'opcache.cache_id=')) ?? '';
+    }
+
+    /** How many files a process that holds an ID had to compile. */
+    private function misses(\GateCompiled $compiled): string
+    {
+        return trim((string) shell_exec(implode(' ', array_map(static fn(string $part): string => escapeshellarg($part), [PHP_BINARY, ...$compiled->arguments(), $this->tree . '/main.php']))));
+    }
+
+    /** @return list<string> the compiled files of a name in the folder the processes share */
+    private function compiledFiles(string $name): array
+    {
+        $found = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->folder . '/shared', \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file instanceof \SplFileInfo && $file->getFilename() === $name) {
+                $found[] = $file->getPathname();
+            }
+        }
+
+        return $found;
+    }
+
+    /** Writes the compiled file of a source of the tree as OPcache lays it out, and the source when it is there. */
+    private function compiled(string $source, bool $there, string $holds = 'x'): string
+    {
+        if ($there) {
+            file_put_contents($this->tree . '/' . $source, "<?php\n");
+        }
+        $path = $this->folder . '/shared/0123456789abcdef0123456789abcdef/' . ltrim(str_replace(':', '', $this->tree), '/') . '/' . $source . '.bin';
+        @mkdir(dirname($path), 0o777, true);
+        file_put_contents($path, $holds);
+        file_put_contents($this->folder . '/compiled-by', PHP_VERSION);
+
+        return $path;
     }
 }

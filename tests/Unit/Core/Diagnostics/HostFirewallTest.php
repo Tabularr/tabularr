@@ -20,6 +20,9 @@ use Tests\Support\Clock\SettableMonotonicClock;
  */
 final class HostFirewallTest extends TestCase
 {
+    /** The addresses of a server with a WireGuard VPN, both of which the report prints. */
+    private const array LAN_AND_VPN = ['192.168.1.20' => ['interface' => 'eth0', 'prefix' => 24], '10.8.0.1' => ['interface' => 'wg0', 'prefix' => 24]];
+
     /** firewalld's `public` zone as Fedora 44 and openSUSE print it right after install. */
     private const string PUBLIC_ZONE = <<<'TXT'
     public (default, active)
@@ -713,12 +716,55 @@ final class HostFirewallTest extends TestCase
         self::assertSame(['sudo ufw allow 7676/tcp'], $gaps[1]->commands);
     }
 
-    /** A deny of one interface's network, beside another interface whose rule lets it in, keeps it quiet. */
-    public function testADeniedNetworkBesideAnAllowedOneKeepsItQuiet(): void
+    /** @return array<string, array{string, string, list<string>, list<string>}> the ufw rules, the reason, the networks, and the commands */
+    public static function deniedBesideAVpnAddressProvider(): array
     {
-        $rules = self::ufwRule('7676/tcp', 'DENY IN', '192.168.1.0/24') . "\n" . self::ufwRule('7676/tcp on eth1', 'ALLOW IN');
+        $rule = self::ufwRule(...);
+        $vpn = $rule('Anywhere on wg0', 'ALLOW IN');
+        $says = static fn(string $line): string => 'the ufw rule "' . $line . '" turns them away from port 7676';
 
-        self::assertSame([], $this->gaps($this->ufwAnswers($rules), ['eth0', 'eth1']));
+        return [
+            'a rule denies the own network' => [$rule('7676/tcp', 'DENY IN', '192.168.1.0/24') . "\n" . $vpn, $says('7676/tcp DENY IN 192.168.1.0/24'), ['192.168.1.0/24'], []],
+            'a rule denies the interface' => [$rule('7676/tcp on eth0', 'DENY IN') . "\n" . $vpn, $says('7676/tcp on eth0 DENY IN Anywhere'), ['192.168.1.0/24'], []],
+            'the VPN is let in first, and a wide rule denies the rest' => [$vpn . "\n" . $rule('7676/tcp', 'DENY IN'), $says('7676/tcp DENY IN Anywhere'), ['192.168.1.0/24'], []],
+            'only the default closes it' => [$vpn, 'ufw does not let them in on port 7676', ['192.168.1.0/24'], ['sudo ufw allow 7676/tcp']],
+        ];
+    }
+
+    /**
+     * The report prints the VPN's address as well, and its computers get in, so the note names the network of the
+     * other address, as it does where the VPN's address is not printed.
+     *
+     * @param list<string> $networks
+     * @param list<string> $commands
+     */
+    #[DataProvider('deniedBesideAVpnAddressProvider')]
+    public function testUfwNamesTheDeniedNetworkBesideAVpnAddressTheReportPrints(string $rules, string $reason, array $networks, array $commands): void
+    {
+        $gaps = $this->firewall($this->reader($this->ufwAnswers($rules)))->gapsFor(7676, self::LAN_AND_VPN);
+
+        self::assertCount(1, $gaps);
+        self::assertSame([$reason, $networks, $commands], [$gaps[0]->reason, $gaps[0]->networks, $gaps[0]->commands]);
+    }
+
+    /** The rule denies a network that the VPN's lies in, whose computers a rule ahead of it lets in, so only the own network is named. */
+    public function testADeniedNetworkThatHoldsTheVpnsIsNamedByTheAddressItCloses(): void
+    {
+        $rules = self::ufwRule('Anywhere on wg0', 'ALLOW IN') . "\n" . self::ufwRule('7676/tcp', 'DENY IN', '10.0.0.0/8');
+        $addresses = ['10.0.1.20' => ['interface' => 'eth0', 'prefix' => 24], '10.8.0.1' => ['interface' => 'wg0', 'prefix' => 24]];
+
+        $gaps = $this->firewall($this->reader($this->ufwAnswers($rules)))->gapsFor(7676, $addresses);
+
+        self::assertSame([['10.0.1.0/24']], array_column($gaps, 'networks'));
+    }
+
+    /** Two addresses in one network: its computers get in at the one, so nothing says that they are turned away. */
+    public function testADeniedInterfaceOfANetworkThatGetsInElsewhereKeepsItQuiet(): void
+    {
+        $rules = self::ufwRule('7676/tcp on eth0', 'DENY IN') . "\n" . self::ufwRule('7676/tcp on wlan0', 'ALLOW IN');
+        $addresses = ['192.168.1.20' => ['interface' => 'eth0', 'prefix' => 24], '192.168.1.21' => ['interface' => 'wlan0', 'prefix' => 24]];
+
+        self::assertSame([], $this->firewall($this->reader($this->ufwAnswers($rules)))->gapsFor(7676, $addresses));
     }
 
     /** @return array<string, array{string, bool}> */
@@ -847,11 +893,24 @@ ERROR: problem running iptables
         self::assertSame([], $this->gaps($this->ufwAnswers(self::ufwRule('7676/tcp on eth0', 'ALLOW IN')), ['eth0:1']));
     }
 
-    public function testAnInterfaceWhoseZoneAllowsThePortKeepsItQuiet(): void
+    /** The VPN's zone lets its computers in, and the zone of the own network does not. */
+    public function testFirewalldNamesTheClosedNetworkBesideAVpnAddressTheReportPrints(): void
     {
-        $trusted = str_replace('interfaces: ', 'interfaces: eth1', self::TRUSTED_ZONE);
+        $trusted = str_replace('interfaces: ', 'interfaces: wg0', self::TRUSTED_ZONE);
 
-        self::assertSame([], $this->gaps($this->firewalld(self::PUBLIC_ZONE . "\n" . $trusted), ['eth0', 'eth1']));
+        $gaps = $this->firewall($this->reader($this->firewalld(self::PUBLIC_ZONE . "\n" . $trusted)))->gapsFor(7676, self::LAN_AND_VPN);
+
+        self::assertCount(1, $gaps);
+        self::assertSame(['192.168.1.0/24'], $gaps[0]->networks);
+        self::assertSame("firewalld's public zone does not allow port 7676", $gaps[0]->reason);
+        self::assertSame(['sudo firewall-cmd --add-port=7676/tcp', 'sudo firewall-cmd --permanent --add-port=7676/tcp'], $gaps[0]->commands);
+    }
+
+    public function testEveryInterfaceInAZoneThatAllowsThePortKeepsItQuiet(): void
+    {
+        $trusted = str_replace('interfaces: ', 'interfaces: eth0 wg0', self::TRUSTED_ZONE);
+
+        self::assertSame([], $this->firewall($this->reader($this->firewalld(str_replace('interfaces: eth0', 'interfaces: ', self::PUBLIC_ZONE) . "\n" . $trusted)))->gapsFor(7676, self::LAN_AND_VPN));
     }
 
     /** @return array<string, array{?string, bool}> */

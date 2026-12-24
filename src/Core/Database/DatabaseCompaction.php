@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Database;
 
 use App\Config\AppDataRoot;
+use App\Core\Utils\Json;
 
 /**
  * Says to every process of this install that Optimize Databases compacts a database now.
@@ -22,6 +23,11 @@ use App\Config\AppDataRoot;
  * background runner, and a script wait there. A web request never waits in it, because each page
  * that waited would hold one of the server's few threads. The requests that must not fail ask for
  * themselves: see docs/DATABASE.md "While a database is compacted".
+ *
+ * The lock stands from the first search index to the last database, so no other work begins between two
+ * steps. What nothing can write now is less than that: one database at a time, and none between two steps
+ * or while a step leaves its database as it is. {@see locking()} says which in a small file beside the lock,
+ * so a save a person makes is refused only while it could not be made.
  */
 final class DatabaseCompaction
 {
@@ -30,6 +36,9 @@ final class DatabaseCompaction
 
     /** How often a waiting process asks again, in microseconds. */
     private const int ASK_AGAIN_US = 200_000;
+
+    /** How long a request that asked before the database was held is given to finish its write, in microseconds. */
+    private const int LAST_WRITES_US = 250_000;
 
     /** Whether this process compacts, which never waits for itself. */
     private static bool $compactsHere = false;
@@ -63,6 +72,7 @@ final class DatabaseCompaction
             @flock($handle, LOCK_EX);
             self::$compactsHere = true;
             @touch($path);
+            $this->say(null);
 
             return $work();
         } finally {
@@ -71,6 +81,57 @@ final class DatabaseCompaction
             @flock($handle, LOCK_UN);
             fclose($handle);
         }
+    }
+
+    /**
+     * Runs a step of the compaction, inside {@see run()}, that lets nothing else write to `$database`.
+     *
+     * @template T
+     * @param \Closure(): T $step
+     * @return T
+     */
+    public function locking(CompactedDatabase $database, \Closure $step): mixed
+    {
+        $this->say($database);
+        try {
+            usleep(self::LAST_WRITES_US);
+
+            return $step();
+        } finally {
+            $this->say(null);
+        }
+    }
+
+    /**
+     * The database another process compacts now, or null when a write to each of them goes through. A compaction
+     * that does not say which counts as one of the main database.
+     */
+    public function lockedDatabase(): ?CompactedDatabase
+    {
+        return $this->isUnderWay() ? $this->said()['database'] : null;
+    }
+
+    /** Whether the process `$pid` is the one that compacts now. */
+    public function isRunBy(int $pid): bool
+    {
+        return $pid > 0 && $this->isUnderWay() && $this->said()['pid'] === $pid;
+    }
+
+    /** @return array{database: CompactedDatabase|null, pid: int} */
+    private function said(): array
+    {
+        $said = Json::decodeStoredArrayOrEmpty((string) @file_get_contents($this->statePath()));
+        $database = $said['database'] ?? CompactedDatabase::Main->value;
+
+        return [
+            'database' => is_string($database) && $database !== '' ? CompactedDatabase::tryFrom($database) : null,
+            'pid' => is_int($said['pid'] ?? null) ? $said['pid'] : 0,
+        ];
+    }
+
+    private function say(?CompactedDatabase $database): void
+    {
+        @file_put_contents($this->statePath(), Json::encodeStored(['database' => $database->value ?? '', 'pid' => getmypid()]), LOCK_EX);
     }
 
     /** Whether another process compacts a database now. */
@@ -125,6 +186,23 @@ final class DatabaseCompaction
         return true;
     }
 
+    /**
+     * Waits while another process holds the main database, and runtime.db too when `$runtimeToo`, and says whether
+     * a write to them goes through. It waits only while the compaction is younger than `$seconds`, as
+     * {@see waitWhileYoungerThan()} does and for the same reason.
+     */
+    public function waitForWrites(bool $runtimeToo, int $seconds): bool
+    {
+        while (($held = $this->lockedDatabase()) === CompactedDatabase::Main || ($runtimeToo && $held !== null)) {
+            if (!$this->endedWithin($seconds)) {
+                return false;
+            }
+            usleep(self::ASK_AGAIN_US);
+        }
+
+        return true;
+    }
+
     /** Whether a compaction began or ended within the last `$seconds`. */
     public function endedWithin(int $seconds): bool
     {
@@ -133,6 +211,11 @@ final class DatabaseCompaction
         $touched = @filemtime($path);
 
         return $touched !== false && time() - $touched <= $seconds;
+    }
+
+    private function statePath(): string
+    {
+        return dirname($this->path()) . '/' . AppDataRoot::DATABASE_COMPACTION_STATE;
     }
 
     private function path(): string

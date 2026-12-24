@@ -266,7 +266,7 @@ final class GateRenumber
                 . "\nWrite the number in a place docs/MERGE_GATES.md \"Renumbering a schema step\" lists, or merge " . $target . ' and renumber the steps by hand.',
             );
         }
-        $tree = self::treeWith($repository, $tip, $entries);
+        $tree = GateGit::treeWith($repository, $tip, $entries);
         $body = [];
         foreach ($renamed as $old => $new) {
             $body[] = $old . ' is now ' . $new . '.';
@@ -365,7 +365,7 @@ final class GateRenumber
             $entries[] = '100644 ' . GateGit::out($repository, ['hash-object', '-w', '--stdin'], [], $text) . "\t" . $path;
         }
 
-        return ['tree' => self::treeWith($repository, $lines[0], $entries), 'joined' => $joined, 'conflicts' => $conflicts, 'written' => $texts];
+        return ['tree' => GateGit::treeWith($repository, $lines[0], $entries), 'joined' => $joined, 'conflicts' => $conflicts, 'written' => $texts];
     }
 
     /**
@@ -419,33 +419,6 @@ final class GateRenumber
         }
 
         return $text;
-    }
-
-    /**
-     * A tree that is another with some entries replaced, added, or removed, built in an index of its
-     * own so no checkout takes part.
-     *
-     * @param list<string> $entries lines for `git update-index --index-info`
-     */
-    private static function treeWith(string $repository, string $tree, array $entries): string
-    {
-        if ($entries === []) {
-            return GateGit::out($repository, ['rev-parse', $tree . '^{tree}']);
-        }
-        $index = tempnam(sys_get_temp_dir(), 'gate-index-');
-        if ($index === false) {
-            throw new GateRefusal('could not create a temporary file.');
-        }
-        @unlink($index);
-        try {
-            $environment = ['GIT_INDEX_FILE' => $index];
-            GateGit::out($repository, ['read-tree', $tree], $environment);
-            GateGit::out($repository, ['update-index', '--index-info'], $environment, implode("\n", $entries) . "\n");
-
-            return GateGit::out($repository, ['write-tree'], $environment);
-        } finally {
-            @unlink($index);
-        }
     }
 
     /** A file of a commit as it is, without the trimming {@see GateGit::out()} does. */

@@ -7,6 +7,8 @@ namespace App\Core\Database\Schema;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainConnection;
+use App\Core\Database\MediaInfoTrackFigures;
+use App\Core\Database\ProviderYears;
 use App\Core\Database\SharedStrings;
 use App\Core\Database\SqliteConnection;
 use App\Core\Files\FileTypeService;
@@ -111,9 +113,16 @@ final class CurrentSchema
 
     /**
      * Builds the full current schema on a fresh (empty) database.
+     *
+     * The tables that {@see apply()} adds columns to are made whole first, because adding them one
+     * at a time makes SQLite read the whole schema again for each, as {@see SchemaDraft} describes.
      */
     public function create(): void
     {
+        foreach (SchemaDraft::wholeTables($this->ddl) as $sql) {
+            /* sql-identifier: SchemaDraft::wholeTables() returns the literal DDL of apply(), as SQLite keeps it */
+            $this->db->exec($sql);
+        }
         $this->apply();
     }
 
@@ -1565,7 +1574,13 @@ final class CurrentSchema
             /* sql-identifier: owedWorkStatements() returns only literal DDL */
             $this->db->exec($sql);
         }
-        // The writes to each table a kept count reads. See V279TableChangeCounts, V280FilterTableChangeCounts, V284FetchTimesCountedWhenSet, V286FileSignaturesCounted, V288LibrariesCounted, and V366OwedWorkFromRuntimeIndexes.
+        // The figures of each file's tracks and the year the metadata providers give each title, which
+        // the counts below count. See V377StoredFigures.
+        foreach ([MediaInfoTrackFigures::DDL, ProviderYears::DDL] as $sql) {
+            /* sql-identifier: both are literal DDL */
+            $this->db->exec($sql);
+        }
+        // The writes to each table a kept count reads. See V279TableChangeCounts, V280FilterTableChangeCounts, V284FetchTimesCountedWhenSet, V286FileSignaturesCounted, V288LibrariesCounted, V366OwedWorkFromRuntimeIndexes, and V377StoredFigures.
         foreach (TableChangeCounts::statements(TableChangeCounts::MAIN) as $sql) {
             /* sql-identifier: TableChangeCounts::statements() builds its DDL from its own constants */
             $this->db->exec($sql);
@@ -1727,6 +1742,15 @@ final class CurrentSchema
         // The number of live video and audio files of each line, which triggers keep. See V372LiveFileCountsPerLine.
         foreach (self::liveFileCountStatements() as $sql) {
             /* sql-identifier: liveFileCountStatements() builds its SQL from constants */
+            $this->db->exec($sql);
+        }
+        // The number a checked subtitle track has in the video of its check. See V377StoredFigures.
+        $this->ddl->addColumnIfMissing('media_subtitle_checks', 'track_number', 'INTEGER');
+        // The triggers that keep the year the metadata providers give each title come after every added
+        // column, because SQLite reads each trigger of the database again for each column it adds, and
+        // the text of these is long.
+        foreach (ProviderYears::triggers() as $sql) {
+            /* sql-identifier: ProviderYears::triggers() builds its SQL from constants */
             $this->db->exec($sql);
         }
     }

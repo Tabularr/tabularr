@@ -100,7 +100,8 @@ app's code.
 Every name in it is made up. A key with no meaning of its own is a column of the row's table, so a
 column the app gains needs no code. A value the app works out when it stores a read, as the bitrate
 of each video track that the Bitrate column shows, is worked out by the app's own code as the seeder
-writes the file, through `App\MediaInfo\VideoBitrate`, and the seeder stamps the version of those rules,
+writes the file, through `App\MediaInfo\VideoBitrate`, and the figures of all of its tracks, such as Container
+Overhead, are stored through `App\Core\Database\MediaInfoTrackFigures`. The seeder stamps the version of those rules,
 `App\MediaInfo\MediaInfoDerivation::VERSION`, so no value of the preview library waits. Dates are ages in days, counted back from the time of the commit
 the tree is built from, so a drawing never shows the minute of its build, and two builds of one commit are
 the same bytes but for `data/release.json`, which holds the time of the build.

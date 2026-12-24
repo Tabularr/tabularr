@@ -74,6 +74,33 @@ final class GateGit
         return trim($result['out']);
     }
 
+    /**
+     * A tree that is another with some entries replaced, added, or removed, built in an index of its
+     * own so no checkout takes part.
+     *
+     * @param list<string> $entries lines for `git update-index --index-info`
+     */
+    public static function treeWith(string $repository, string $tree, array $entries): string
+    {
+        if ($entries === []) {
+            return self::out($repository, ['rev-parse', $tree . '^{tree}']);
+        }
+        $index = tempnam(sys_get_temp_dir(), 'gate-index-');
+        if ($index === false) {
+            throw new GateRefusal('could not create a temporary file.');
+        }
+        @unlink($index);
+        try {
+            $environment = ['GIT_INDEX_FILE' => $index];
+            self::out($repository, ['read-tree', $tree], $environment);
+            self::out($repository, ['update-index', '--index-info'], $environment, implode("\n", $entries) . "\n");
+
+            return self::out($repository, ['write-tree'], $environment);
+        } finally {
+            @unlink($index);
+        }
+    }
+
     /** The commit a name resolves to, or null. */
     public static function commit(string $cwd, string $name): ?string
     {

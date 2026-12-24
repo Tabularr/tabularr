@@ -82,6 +82,9 @@ use Override;
  */
 class InstallUpdateSystemTask implements ExecutableTask
 {
+    /** What the notification of the desktop window says in place of the task's name and "finished". */
+    private const string GOES_ON_AS = AppVersion::NAME . ' is updating';
+
     /**
      * How long Install Update waits when it queues itself again behind a Mac app update that is
      * underway: long enough for the update script to put the new app in its place and for the new
@@ -256,11 +259,7 @@ class InstallUpdateSystemTask implements ExecutableTask
 
         // Everything below runs on borrowed time. The installer is already stopping this
         // service, so the closing state is written first and the housekeeping second.
-        $summary = sprintf(
-            'Installer for %s launched (was %s). Tabularr will restart on the new version; reload the page in a moment.',
-            $release->version,
-            AppVersion::full(),
-        );
+        $summary = self::installsNow($release);
         $reporter->emit('running', 100, $summary, null, 'info');
 
         $this->logger->warning($summary, LogCategory::forClass(self::class));
@@ -269,7 +268,21 @@ class InstallUpdateSystemTask implements ExecutableTask
         // and failing an update over tidiness would be absurd.
         $this->installer->pruneStaging($installerPath);
 
-        return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($summary, goesOnAs: self::GOES_ON_AS), $summary)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * What is true when the run ends: the update installs, and Tabularr comes back by itself. Its own window opens or
+     * reloads by itself too, and only a page in a browser keeps what the earlier version sent.
+     */
+    private static function installsNow(Release $release): string
+    {
+        return sprintf(
+            '%s %s is being installed over %s now, and Tabularr comes back by itself. Reload a page that is open in a browser once it is back.',
+            AppVersion::NAME,
+            $release->version,
+            AppVersion::full(),
+        );
     }
 
     /**
@@ -383,16 +396,11 @@ class InstallUpdateSystemTask implements ExecutableTask
             return $checked;
         }
 
-        $summary = sprintf(
-            '%s allowed the installer for %s at the Tabularr tray icon (this installation runs %s). Tabularr restarts on the new version, so reload the page in a moment.',
-            $answer['started'],
-            $release->version,
-            AppVersion::full(),
-        );
+        $summary = sprintf('%s allowed the update at the Tabularr tray icon. ', $answer['started']) . self::installsNow($release);
         $reporter->emit('running', 100, $summary, null, 'info');
         $this->logger->warning($summary, LogCategory::forClass(self::class));
 
-        return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($summary, goesOnAs: self::GOES_ON_AS), $summary)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -442,15 +450,11 @@ class InstallUpdateSystemTask implements ExecutableTask
             return $busy;
         }
 
-        $summary = sprintf(
-            "Tabularr's updater checked %s and is installing it (this installation runs %s). Tabularr restarts on the new version, so reload the page in a moment.",
-            Cast::toString($checked->getValue()),
-            AppVersion::full(),
-        );
+        $summary = "Tabularr's updater checked the package. " . self::installsNow($release);
         $reporter->emit('running', 100, $summary, null, 'info');
         $this->logger->warning($summary, LogCategory::forClass(self::class));
 
-        return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($summary, goesOnAs: self::GOES_ON_AS), $summary)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

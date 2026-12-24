@@ -451,7 +451,17 @@ So Setup opens the windows again itself, for each person who had one open.
 - At Setup's end, `OpenWindowsAgain()` in `tabularr.iss` runs `deploy/windows/open-windows-again.ps1`.
   It writes a shortcut that passes `--after-update=window` into the program folder, opens it in the
   session of each account through a one-time task, as `person-task.ps1` does for the tray icon, and
-  removes the shortcut. The person's own desktop starts the window, so it never runs elevated.
+  removes the shortcut. The person's own desktop starts the window, so it never runs elevated. A person
+  who signed out since is passed over, because Windows runs no task of theirs and waiting for one would
+  keep the others waiting, and `start-tray-again.ps1` does the same for the tray icons.
+- Where Setup runs in the person's own session, as `start-update.ps1` and the tray icon start it, it gets
+  `/SILENT /NOCANCEL` and shows a small window with its progress, from before it stops Tabularr until the
+  windows are open again. `ShowProgressWithoutTheKeyboard()` shows it earlier than Inno Setup would, with no
+  button, and `RaiseWithoutTheKeyboard()` puts it in front of a maximized program without the focus. Windows
+  still gives the new window the keyboard for an instant, so `GiveTheKeyboardBack()` hands it to the program
+  the person types in. Inno Setup hides the window after its last step, so the windows are opened within that
+  step. A service on Local System starts Setup in session 0, where nobody could see a window, so it keeps
+  `/VERYSILENT`.
 - The Server answers by then. Where it did not start, or Setup stopped halfway, the window opens too
   and says why. A Setup a person clicked through leaves its own session to the finish page.
 - Each window comes back on its page. `desktop/src/open_windows.rs` keeps the page of every open window
@@ -461,7 +471,19 @@ So Setup opens the windows again itself, for each person who had one open.
   window with `--port=N` writes none. A version that kept no such file gives one window on the first
   page.
 - The window opens above the other windows and takes no keyboard focus from the one a person types in,
-  because the update ends at a moment nobody chose.
+  because the update ends at a moment nobody chose. The window state plugin shows and focuses each window
+  whose visibility it keeps, so after an update it is not asked to keep that.
+- Each window comes back where it stood, as "Where a window stood" below says.
+
+### Where a window stood
+
+`tauri-plugin-window-state` keeps each window's size, place, and whether it is maximized, and writes them to
+`.window-state.json` only when the process ends by itself. Setup, a loss of power, and a system that ends the
+window give it no such end, so `desktop/src/window_place.rs` asks the plugin to write once no window has moved
+or changed its size for 0.7 seconds, on every system. On Windows the scale of each size is written in the same
+step, see `window_scale.rs`, so the two files agree. The plugin writes its file in place, and a file cut short
+reads as none, so a whole copy stands beside it as `.window-state.kept.json`, which the next start puts back
+when the file does not read. A window minimized at its end opens as a window a person can see.
 
 ### Service control
 
@@ -1483,7 +1505,7 @@ that an update put in place, so it comes back as the old one was. `nothing` sets
 and ends before Tauri starts, so nothing shows on a Mac whose person had quit the app. In each case
 an app whose new Server does not come up opens its window and says why. PACKAGING.md "Updates" says
 how the script learns what was on the screen. On Windows Setup passes `window` alone, as "The window
-after an update on Windows" below says.
+after an update on Windows" above says.
 
 Start at Sign-In, shown as Open in the Menu Bar When I Sign In, is the presence of
 `~/Library/LaunchAgents/com.tabularr.tabularr.window.plist`, which runs the app's own

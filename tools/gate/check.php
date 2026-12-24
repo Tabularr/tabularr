@@ -87,6 +87,8 @@ final class GateOutcome
     public array $units = [];
     /** The confirmed failure the run ended at, before everything had run. */
     public ?GateFailure $ended = null;
+    /** The last tier that ran to its end before the run ended there. */
+    public int $endedAfter = GateUnit::FIRST;
     /** What had not run by then. */
     public string $notRun = '';
     /** @var list<string> the runs under another PHP this machine does not set up, each as a sentence */
@@ -207,8 +209,9 @@ final class GateCheck
                 $fast[] = $file;
                 continue;
             }
-            // A class with no time is new.
-            $slow[$file] = isset($changes[$file]) || isset($wide[$file]) || $seconds === null || $this->tests->isGuard($file) ? GateUnit::FIRST : GateUnit::REST;
+            // A class with no time is new. A slow one that walks folders is not first for that alone,
+            // because hundreds only clean up after themselves so, and the first phase took minutes.
+            $slow[$file] = isset($changes[$file]) || isset($wide[$file]) || $seconds === null || $this->tests->rejectedLately($file) ? GateUnit::FIRST : GateUnit::REST;
         }
         $outcome->slow = array_keys($slow);
 

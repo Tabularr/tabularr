@@ -1,10 +1,11 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 226 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 227 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: b73f9ae7ba4087a1ee77f2a3e383d049d22b6d18c79f4ffa4e3286824dd2ef47 */
+   icons.woff2 sha256: 532da767d1c4798d8cebb4af3b8bd19817d6cfbbd0bed9113b2345288467d16d */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
 .fa-align-left::before { content: "\f036"; }
+.fa-anchor::before { content: "\f13d"; }
 .fa-angle-left::before { content: "\f104"; }
 .fa-angle-right::before { content: "\f105"; }
 .fa-angles-left::before { content: "\f100"; }

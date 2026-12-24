@@ -3240,12 +3240,21 @@ what a person sees still shows the provider's. `ShownTitleIdentity::titleYearSql
 title's own year, else the year of the winning row of each provider in the order the Year field has
 in Metadata Priority: the field's own order, else the main order, each completed as the merge
 completes an order that leaves a provider out, so TheTVDB comes before TMDB until a person puts TMDB
-first. A provider the Year field does not use gives no year. The statement reads the order from
-`metadata.field_precedence` and `metadata.source_precedence` itself, once, so a saved change shows
-on the next page. The Folder view's page runs one statement for each folder it shows, so it reads
-the order once with `savedOrderSql()` and `inSavedOrder()` leaves only that order in the statement.
-A statement that counts or filters the files keeps reading the settings itself, because that read is
-what drops a kept count when the order changes. The media table's Year column with its filters,
+first. A provider the Year field does not use gives no year.
+
+The year the providers give each title is stored in `media_title_provider_years`, one row for each
+title they give one, and a statement reads it only for a title with no year of its own. Triggers that
+`ProviderYears` builds keep the table in the transaction of every write that can change a year: a
+provider's row that comes, goes, moves to another title, or gives another year, a provider's
+connection that is turned on or off, deleted, or brought back, and a saved change of
+`metadata.field_precedence` or `metadata.source_precedence`. So a saved change shows on the next page,
+no writer has to know of the table, and a fetch that finds the year a row holds writes nothing. On a
+library of more than 500,000 files whose titles only the providers date, the Release Year chart went
+from 1,144 to 263 ms, because it also asks each title once rather than each file, and a sort of every
+file by Year from 177 to 87 ms. `ProviderYearsTest` holds the table to the years worked out again after
+every kind of write.
+
+The media table's Year column with its filters,
 sorts, and comparisons, the Posters view, the title page, the statistics, the New Subtitles page,
 the tag editor, the watch history, and both searches read it. A search by a TMDB, TheTVDB, or IMDb
 ID finds a title by its own ID or by its winning provider row's, through
@@ -3261,14 +3270,19 @@ provider whose year the title shows: for a title with no year of its own, the pr
 it shows answers alone, and a title with a year of its own takes the date of the first provider
 whose year is that year. So the date and the year a person sees never come from two providers, and
 a title whose providers disagree, such as TheTVDB's 2017 and TMDB's 2018, shows the year of the one the
-Year field puts first beside that provider's date. The media table's Release Date column with its filters, sorts, comparisons,
+Year field puts first beside that provider's date. The date is worked out at the read. Its statement
+reads the providers' order from the two settings itself, once. The Folder view's page runs one
+statement for each folder it shows, so it reads the order once with `savedOrderSql()`, and
+`inSavedOrder()` leaves only that order in the statement. A statement that counts or filters the files
+keeps reading the settings itself, because that read is what drops a kept count when the order
+changes. The media table's Release Date column with its filters, sorts, comparisons,
 and styles, the Posters, Tree, and Folder views, and the title page with the detail panel's title
 section read it.
 
-Nothing is stored, so a rename, a `.plexmatch` file, an NFO file, a tag sync, a send to an app,
-the History rows that tasks and the library list export read, a match, and the API still read
-only the title's own year, date, and IDs. The provider's year and date are read at query time,
-and only for a title with none of its own, because COALESCE and IFNULL stop at the first value, so
+The title's own columns hold none of this, so a rename, a `.plexmatch` file, an NFO file, a tag sync, a
+send to an app, the History rows that tasks and the library list export read, a match, and the API still
+read only the title's own year, date, and IDs. The provider's year and date are read only for a title
+with none of its own, because COALESCE and IFNULL stop at the first value, so
 a library whose apps date every title pays almost nothing for them. A Release Date rule keeps
 SQLite filtering the titles' details before it joins the files, as a rule on a stored column does:
 a positive rule tests the stored date as a column, asks a provider only for a title with no date,

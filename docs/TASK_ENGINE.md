@@ -1152,6 +1152,11 @@ a file back leaves the file damaged. A Ctrl+C on `bin/run.php` reaches `BatchPro
 started on the command line, whose default action would end the process before it wrote what it
 holds.
 
+While Optimize Databases holds a database, no cancel can be stored. A cancel of Optimize Databases itself ends its
+process first and stores the cancel afterwards, because SQLite takes a compaction back when its process ends. A
+cancel of another run ends nothing and answers that the task goes on, see
+[DATABASE.md](DATABASE.md#while-a-database-is-compacted).
+
 Windows has no signals, so `WindowsConsoleStop` takes their place with the console's Ctrl+C and
 Ctrl+Break, which PHP's command line hands to a handler through `sapi_windows_set_ctrl_handler()`. A
 task worker runs in a hidden console of its own, which the `cmd.exe` of `NonInheritingSpawn` opens,
@@ -2928,6 +2933,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | `accept-staged-output` | `484d8c6c` | `AcceptStagedOutput` |
 | [Add AC3 Track from DTS or TrueHD](../site/content/manual/audio-tasks/add-ac3-track-from-dts-or-truehd.md) | `add-ac3-track-from-dts-or-truehd` | `a0c5135a` | `AddAc3TrackFromDtsOrTrueHd` |
 | [Add Blank Forced Subtitle Tracks](../site/content/manual/subtitle-tasks/add-blank-forced-subtitle-tracks.md) | `add-blank-forced-subtitle-tracks` | `e14e526a` | `AddBlankForcedSubtitleTracks` |
+| [Add Locking Tags](../site/content/manual/connection-tasks/add-locking-tags.md) | `add-locking-tags` | `9c14f09e` | `LockTitlesToReleases` |
 | [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md) | `add-release-group-tags` | `5184af5c` | `AddReleaseGroupTags` |
 | [Add SRT Files from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-files-from-image-based-subtitles.md) | `add-srt-files-from-image-based-subtitles` | `38fe7369` | `AddSrtFilesFromImageBasedSubtitles` |
 | [Add SRT Tracks from ASS or VTT Subtitles](../site/content/manual/subtitle-tasks/add-srt-tracks-from-ass-or-vtt-subtitles.md) | `add-srt-tracks-from-ass-or-vtt-subtitles` | `b8e4abd5` | `AddSrtTrackFromAssOrVtt` |

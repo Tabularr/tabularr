@@ -36,7 +36,11 @@ A Linux package is installed by root, and Tabularr itself runs under its own `ta
 2. It refuses a release that is not newer than the one you run. It also refuses while other work is running, unless it only downloads the installer, as [What it needs](#what-it-needs) describes.
 3. On Windows and the Mac, it downloads the release and checks its checksum. On a Linux package, Tabularr's updater downloads the package into a folder only root can open and checks its checksum, or installs it from the package repository when your system has the repository turned on. A slow download is never stopped for being slow, because the task has no time limit of its own. A download that stands still for a minute ends the task, and the next *Install Update* downloads the release again from its start.
 4. It starts the install, which checks this computer first. If the install refuses, the task fails with its reason, Tabularr keeps running, and {page:Settings.Status} shows the reason. An update never installs an older version than the one installed.
-5. The install then stops Tabularr, and Tabularr starts again on the new version. On Windows, Tabularr's window closes while the new version is installed, and then opens again by itself on the page it showed, and so does the window of anyone else who is signed in to the computer. A person who had no window open gets none. The tray icon comes back too.
+5. The install then stops Tabularr, and Tabularr starts again on the new version. On Windows, Tabularr's window closes while the new version is installed, and then opens again by itself on the page it showed, and so does the window of anyone else who is signed in to the computer. Each window comes back where it stood on the screen. A person who had no window open gets none. The tray icon comes back too.
+
+When you allowed the installer yourself, as a desktop app and at the tray icon, a small window shows how far the installer is, from before Tabularr stops until it is back. It asks nothing, has no button, and takes no keyboard from the program you type in. A service that runs the installer itself runs it where Windows shows no window, so you see nothing until Tabularr is back. The update to the first version with this window is still started by the older version, so it shows none.
+
+A page of Tabularr that is open in a browser does not come back by itself, so reload it once Tabularr is back.
 
 On the Mac app, the old Tabularr keeps running until the new one has started. If you choose *Install Update* again in that time, the second run installs nothing when the release is the one being installed. When a newer release came out in the meantime, the second run starts again a minute later and installs it on the new Tabularr.
 
@@ -80,7 +84,7 @@ It has no schedule, and never runs on its own.
 
 ### It cannot report the restart
 
-The install stops this process, so the run's last line only says the install started, the last thing the task knows. Check the version on {page:Settings.Status} afterwards.
+The install stops this process, so the run's last line only says that the update installs now, the last thing the task knows, and the notification says "Tabularr is updating". *Last Update* on {page:Settings.Status} says afterwards how the update went.
 
 ## Examples
 

@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\StringUtils;
 use App\Core\ValueCatalog;
 use App\Library\Release\ReleaseFactsParser;
 use App\MediaManager\MediaManagerFileReaders;
@@ -391,7 +392,39 @@ final class FilenameTagTasksTest extends TestCase
             $this->silentBatchLogPresenter(),
             $this->mediaManagerFiles(),
             new MediaManagerFileReaders(MediaManagerPorts::keyed(MediaManagerPorts::servarrRecords($this->servarr))),
+            new StringUtils($logger),
         );
+    }
+
+    /**
+     * Sonarr and Radarr hold the group E.N.D as the tag -e-n-d, so a title that has it needs
+     * nothing, and it counts as a listed tag beside another group's.
+     */
+    public function testAGroupWithADotIsKnownByTheTagSonarrHoldsForIt(): void
+    {
+        $this->taskRunOptions->initialize(['release_groups' => ['E.N.D', 'MARK']]);
+        $this->sonarrGroups = ['/library/Show/a.mkv' => 'E.N.D', '/library/Show/b.mkv' => 'MARK'];
+        $this->servarr->method('getTags')->willReturn([['id' => 1, 'label' => '-e-n-d', 'tag' => []]]);
+        $this->servarr->expects($this->never())->method('addTag');
+        $task = $this->makeTask();
+
+        foreach (['/library/Show/a.mkv', '/library/Show/b.mkv'] as $path) {
+            $result = $task->processItem(new TaskRunFile($path));
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            $outcome = $result->getValue();
+            self::assertInstanceOf(ProcessOutcome::class, $outcome);
+            self::assertSame('The title already has its tag', $outcome->report?->summary);
+        }
+    }
+
+    public function testAGroupWithADotGetsTheTagSonarrCanHold(): void
+    {
+        $this->taskRunOptions->initialize(['release_groups' => ['e.n.d']]);
+        $this->sonarrGroups = ['/library/Show/a.mkv' => 'E.N.D'];
+        $this->servarr->method('getTags')->willReturn([]);
+        $this->servarr->expects(self::once())->method('addTag')->with('/library/Show/a.mkv', '-e-n-d')->willReturn(Result::successWithBool(true));
+
+        self::assertTrue($this->makeTask()->processItem(new TaskRunFile('/library/Show/a.mkv'))->getValue()->changed);
     }
 
     /**

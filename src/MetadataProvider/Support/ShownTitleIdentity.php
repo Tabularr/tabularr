@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\Support;
 
-use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionRole;
-use App\Core\Utils\Json;
+use App\Core\Database\ProviderYears;
 use App\MediaTable\Fields\TitleDetailFields;
 use App\MetadataProvider\Models\ExternalIdScheme;
 
@@ -28,10 +27,11 @@ use App\MetadataProvider\Models\ExternalIdScheme;
  * providers are read in the order the Year field has in Metadata Priority: its own order, else the
  * main order, each completed as the merge completes an order that leaves a provider out, so TheTVDB
  * comes before TMDB until a person puts TMDB first. A provider the Year field does not use gives no
- * year. The order is read from the stored settings by the statement itself, so a saved change shows
- * on the next page, and a count kept of a filter by Year is dropped, because the statement that
- * counted names the settings it read. A statement that is run many times for one page, as the Folder
- * view's is for each folder, holds only the saved order instead: the page reads that order once with
+ * year. The year the providers give a title is stored, and {@see ProviderYears} keeps it right after
+ * every write that can change it, a saved change of the order included. The date reads the providers'
+ * rows, in the order the statement reads from the stored settings itself, so a saved change shows on
+ * the next page. A statement that is run many times for one page, as the Folder view's is for each
+ * folder, holds only the saved order instead: the page reads that order once with
  * {@see savedOrderSql()} and puts it in place with {@see inSavedOrder()}.
  * See docs/METADATA_PROVIDERS.md "The year, date, and IDs a person sees".
  *
@@ -39,33 +39,19 @@ use App\MetadataProvider\Models\ExternalIdScheme;
  */
 final class ShownTitleIdentity
 {
-    /** The setting that holds a field's own order in Metadata Priority, by field. */
-    private const string FIELD_ORDERS = 'metadata.field_precedence';
-
-    /** The setting that holds the main order of Metadata Priority. */
-    private const string MAIN_ORDER = 'metadata.source_precedence';
-
-    /** The key the Year field has in {@see FIELD_ORDERS}. */
-    private const string YEAR_FIELD = 'release_year';
-
-    /** Parts a field's stored order in two. The field does not read the sources after it. */
-    private const string UNUSED_MARK = '-';
-
     private function __construct() {}
 
     /**
      * The year a person sees on the title `$titleIdExpr` names: `$storedYearExpr`, the title's own
-     * year, else the year of the first provider's winning row that holds one, or NULL. The
-     * provider rows are read only for a title with no year of its own, because COALESCE stops at
-     * the first value. The CAST gives the value the integer affinity of the column, so a filter
-     * that binds the year as text, such as `'2023'`, compares it as the number the column would.
+     * year, else the one the providers give, which {@see ProviderYears} stores, or NULL. The stored
+     * year is read only for a title with no year of its own, because COALESCE stops at the first
+     * value. The CAST gives the value the integer affinity of the column, so a filter that binds the
+     * year as text, such as `'2023'`, compares it as the number the column would.
      */
     public static function yearSql(string $titleIdExpr, string $storedYearExpr): string
     {
-        $provided = self::inYearOrder(static fn(string $type): string => '(SELECT _sty.year FROM metadataprovider_titles _sty WHERE _sty.id = '
-            . MetadataProviderWinningRow::titleIdSubquery($titleIdExpr, $type) . ')');
-
-        return 'CAST(COALESCE(' . $storedYearExpr . ', ' . $provided . ') AS INTEGER)';
+        return 'CAST(COALESCE(' . $storedYearExpr . ', (SELECT _sty.year FROM ' . ProviderYears::TABLE . ' _sty WHERE _sty.media_title_id = '
+            . $titleIdExpr . ')) AS INTEGER)';
     }
 
     /**
@@ -149,14 +135,14 @@ final class ShownTitleIdentity
         return 'SELECT ' . self::orderNumberSql() . ' AS year_order';
     }
 
-    /** Whether `$sql` holds a year or a date that reads the providers' order from the settings. */
+    /** Whether `$sql` holds a date that reads the providers' order from the settings. */
     public static function readsYearOrder(string $sql): bool
     {
         return str_contains($sql, '(CASE ' . self::orderNumberSql());
     }
 
     /**
-     * `$sql` with each year and date of this class reading the providers in the order numbered
+     * `$sql` with each date of this class reading the providers in the order numbered
      * `$order` alone, which is what {@see savedOrderSql()} just gave. The statement then holds
      * neither the other orders nor a read of the settings, so nothing may keep it, or a count of
      * it, past the request that read the order.
@@ -199,7 +185,7 @@ final class ShownTitleIdentity
     {
         $types = ConnectionRole::MetadataProvider->types();
         $rank = static fn(string $type): string => ConnectionInUseSql::providerTypeRank("'" . $type . "'", '_syo.o');
-        $mark = "instr(_syo.o, '\"" . self::UNUSED_MARK . "\"')";
+        $mark = "instr(_syo.o, '\"" . ProviderYears::UNUSED_MARK . "\"')";
         $used = static fn(string $type): string => '(' . $mark . ' = 0 OR ' . $rank($type) . ' < 100 * ' . $mark . ')';
         $choices = [];
         foreach (self::sequences($types) as $number => $sequence) {
@@ -214,7 +200,7 @@ final class ShownTitleIdentity
         }
 
         // A setting no rule reads, which no saved order holds, reads the providers in the catalog's order.
-        return '(SELECT CASE ' . implode(' ', $choices) . ' ELSE 0 END FROM (SELECT ' . self::yearOrderSql() . ' AS o) _syo)';
+        return '(SELECT CASE ' . implode(' ', $choices) . ' ELSE 0 END FROM (SELECT ' . ProviderYears::orderSql() . ' AS o) _syo)';
     }
 
     /**
@@ -252,31 +238,6 @@ final class ShownTitleIdentity
         }
 
         return $orderings;
-    }
-
-    /**
-     * The Year field's stored order as the text of a JSON list: its own order in Metadata Priority,
-     * else the main order, else the main order the app ships, or an empty string. A field's own order
-     * lives in a map of every field that has one, and the field follows the main order while the map
-     * names it nothing. Both settings are read by subqueries that name no outer column.
-     */
-    private static function yearOrderSql(): string
-    {
-        $setting = static fn(string $key, string $alias): string => '(SELECT ' . $alias . '.setting_value FROM app_settings ' . $alias
-            . ' WHERE ' . $alias . ".setting_key = '" . $key . "' AND " . $alias . '.deleted_at IS NULL)';
-        $fields = $setting(self::FIELD_ORDERS, '_syf');
-        $own = 'CASE WHEN json_valid(' . $fields . ") THEN json_extract(" . $fields . ", '$." . self::YEAR_FIELD . "') END";
-        $shippedFields = Json::decodeArrayOrEmpty(SettingsRegistry::defaultFor(self::FIELD_ORDERS));
-        $shippedOwn = isset($shippedFields[self::YEAR_FIELD]) ? (Json::encodeValue($shippedFields[self::YEAR_FIELD]) ?? '') : '';
-        $fieldOrder = 'CASE WHEN ' . $fields . ' IS NULL THEN ' . self::literal($shippedOwn === '' ? null : $shippedOwn) . ' ELSE ' . $own . ' END';
-
-        return 'COALESCE(' . $fieldOrder . ', ' . $setting(self::MAIN_ORDER, '_sym') . ', ' . self::literal(SettingsRegistry::defaultFor(self::MAIN_ORDER)) . ", '')";
-    }
-
-    /** A setting's shipped text as an SQL text value written in hexadecimal, so no character of it needs escaping, or NULL. */
-    private static function literal(?string $text): string
-    {
-        return $text === null ? 'NULL' : "CAST(X'" . bin2hex($text) . "' AS TEXT)";
     }
 
     /**

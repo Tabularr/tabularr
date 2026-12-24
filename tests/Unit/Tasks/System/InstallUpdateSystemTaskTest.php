@@ -17,6 +17,7 @@ use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\RunningTaskInspector;
+use App\Tasks\Execution\Support\DesktopNotice;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskQueueRepository;
@@ -235,7 +236,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $outcome = $this->runTask()->getValue();
 
         self::assertInstanceOf(TaskOutcome::class, $outcome);
-        self::assertStringStartsWith('PC\\alex allowed the installer for 9.9.9-beta at the Tabularr tray icon', $outcome->terminalMessage());
+        self::assertStringStartsWith('PC\\alex allowed the update at the Tabularr tray icon. Tabularr 9.9.9-beta is being installed over ', $outcome->terminalMessage());
         self::assertNull($this->awaitedPid, 'The outcome of a Setup the tray started is read without a process to watch.');
     }
 
@@ -301,9 +302,10 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(TaskOutcome::class, $outcome);
         self::assertSame(
-            "Tabularr's updater checked 9.9.9-beta and is installing it (this installation runs " . AppVersion::full() . '). Tabularr restarts on the new version, so reload the page in a moment.',
+            "Tabularr's updater checked the package. " . 'Tabularr 9.9.9-beta is being installed over ' . AppVersion::full() . ' now, and Tabularr comes back by itself. Reload a page that is open in a browser once it is back.',
             $outcome->terminalMessage(),
         );
+        self::assertSame(['desktop_notice' => true, 'notice_title' => 'Tabularr is updating'], DesktopNotice::extra('manual', $outcome), 'The update has only begun when the run ends.');
     }
 
     /** What the root updater refused is the run's failure, in its own words. */
@@ -704,7 +706,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
         self::assertSame(ResultStatus::Success, $result->getStatus());
         $outcome = $result->getValue();
         self::assertInstanceOf(TaskOutcome::class, $outcome);
-        self::assertStringContainsString('restart', $outcome->terminalMessage());
+        self::assertStringContainsString('Tabularr comes back by itself', $outcome->terminalMessage());
     }
 
     /** Validation returns the installer's platform refusal before reading the feed. */
@@ -807,7 +809,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $events = [];
         $result = $this->task()->execute($this->context(), $this->recordingReporter($events));
         $outcome = $result->isSuccess() ? $result->getValue() : null;
-        $summary = 'Installer for 9.9.9-beta launched (was ' . AppVersion::full() . '). Tabularr will restart on the new version; reload the page in a moment.';
+        $summary = 'Tabularr 9.9.9-beta is being installed over ' . AppVersion::full() . ' now, and Tabularr comes back by itself. Reload a page that is open in a browser once it is back.';
         self::assertSame([ResultStatus::Success, ['completed', $summary, true], [
             ['running', 5, 'Re-reading the release feed...', null, 'info'],
             ['running', 10, 'Downloading 9.9.9-beta (45.00 MB)...', null, 'info'],

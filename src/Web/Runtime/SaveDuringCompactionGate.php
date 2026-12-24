@@ -23,12 +23,16 @@ use App\Web\Security\CsrfGuard;
  * SQLite lets nothing else write meanwhile, which takes minutes on a large database. A save that
  * waited for it held one of the few web workers for the whole busy timeout and then failed with "The
  * database reported an error". So a save waits only while the compaction is young, as
- * {@see WorkPause::waitForCompaction()} says, and is then answered at once with what happens, before
+ * {@see WorkPause::takesWrites()} says, and is then answered at once with what happens, before
  * any of it was done. The page keeps what the person typed, because an error answer replaces nothing
  * on it, see `app/csrf-recovery`.
  *
  * Every request that is not a read counts as a save, unless {@see SAVES_NOTHING} names its route, so a
- * new route is answered truthfully before anybody thinks of this class. A call of the public API or
+ * new route is answered truthfully before anybody thinks of this class. One database is compacted after the
+ * other, and none between two steps, so a save goes on whenever its database takes writes: while the main
+ * database is compacted no save does, and while runtime.db is, those of {@see WRITES_RUNTIME_TOO} do not. A Stop of
+ * a task goes on as well, because {@see \App\Tasks\Execution\TaskLifecycleService::cancel()} can end the compaction
+ * itself and says in its own words why it cannot stop another task. A call of the public API or
  * of a trigger is answered by {@see \App\Web\Api\HeldCalls\HeldCallGate} instead.
  */
 final readonly class SaveDuringCompactionGate
@@ -172,6 +176,65 @@ final readonly class SaveDuringCompactionGate
         '/setup/automation/check',
     ];
 
+    /**
+     * The routes that write runtime.db as well, or lock both databases in one transaction, a `*` for every route
+     * below. They were found through the call graph of each route's handler, see docs/DATABASE.md.
+     *
+     * @var list<string>
+     */
+    public const array WRITES_RUNTIME_TOO = [
+        // Backups and imports, which replace much of both databases.
+        '/partials/settings/backup-restore-latest',
+        '/partials/settings/backup-restore/{id}',
+        '/ui/system/backups/restore',
+        '/partials/settings/import',
+        '/ui/settings/import',
+        // Libraries and connections, whose counts and reads are kept in runtime.db.
+        '/settings/libraries/upsert',
+        '/settings/libraries/delete',
+        '/settings/libraries/path/*',
+        '/settings/connections/upsert',
+        '/settings/connections/delete',
+        '/settings/connections/forget-server',
+        '/settings/connections/library-paths/add',
+        '/settings/connections/plex-provider/add',
+        '/setup/connections/save',
+        '/setup/connections/every-connection',
+        '/setup/libraries/create',
+        '/setup/safety/scan-requests',
+        '/setup/automation/save',
+        '/ui/libraries/reread-names',
+        // Other settings.
+        '/settings/scanning/save',
+        '/settings/trash/forget',
+        '/ui/settings/notifications',
+        '/ui/settings/notifications/{id}',
+        '/ui/settings/scanning/new-subtitles/list-existing',
+        '/ui/settings/triggers',
+        '/ui/settings/triggers/{id}',
+        '/ui/settings/triggers/{id}/delete',
+        '/ui/settings/triggers/{id}/enabled',
+        // Subtitles, tags, titles, and runs.
+        '/ui/new-subtitles/*',
+        '/ui/tags/*',
+        '/ui/title/{id}/tags/*',
+        '/ui/title/{id}/edit',
+        '/ui/title/{id}/episode-match',
+        '/ui/title/{id}/episode-match/clear',
+        '/ui/title/{id}/episode-orders/fetch',
+        '/ui/title/{id}/not-on-provider',
+        '/ui/title/{id}/provider-match',
+        '/ui/title/{id}/provider-match/clear',
+        '/ui/title/{id}/set-episode-order/fetch-orders',
+        '/ui/staged/reject',
+        '/ui/tasks/bulk-delete',
+        '/ui/tasks/bulk-status',
+        '/ui/tasks/live-notices/nfo-schedule',
+    ];
+
+    /** The route that stops a task, which answers for itself. */
+    public const string STOP_OF_A_TASK = '/ui/tasks/{id}/cancel';
+
     public function __construct(
         private WorkPause $pause,
         private LoggerInterface $logger,
@@ -182,13 +245,18 @@ final readonly class SaveDuringCompactionGate
     {
         if (in_array(strtoupper($request->getMethod()), CsrfExemptRouteRegistry::SAFE_METHODS, true)
             || $this->pause->reason() !== WorkPauseReason::DatabaseCompaction
-            || self::savesNothing($request->getPath())
-            || $this->pause->waitForCompaction()) {
+            || self::isOneOf([self::STOP_OF_A_TASK, ...self::SAVES_NOTHING], $request->getPath())
+            || $this->pause->takesWrites(self::isOneOf(self::WRITES_RUNTIME_TOO, $request->getPath()))) {
             return null;
         }
-        $this->logger->notice(NameMark::fromStars('A change made on a page was not saved, because *Optimize Databases* compacts a database.'), LogCategory::forClass(self::class));
-        $sentence = self::SENTENCE . ' Try again in a few minutes.';
 
+        return self::refusal($request, self::SENTENCE . ' Try again in a few minutes.', $this->logger, 'A change made on a page was not saved, because *Optimize Databases* compacts a database.');
+    }
+
+    /** The answer that says `$sentence` in the shape the sender reads, and that nothing was done, which the log gets as `$line`. */
+    public static function refusal(Request $request, string $sentence, LoggerInterface $logger, string $line): Response
+    {
+        $logger->notice(NameMark::fromStars($line), LogCategory::forClass(self::class));
         $response = match (true) {
             $request->isHtmx() => Response::html(ViewEscape::escape($sentence), 503),
             CsrfGuard::isNavigation($request) => Response::html('<h1>Not Saved</h1><p>' . ViewEscape::escape($sentence) . '</p>', 503),
@@ -198,14 +266,9 @@ final readonly class SaveDuringCompactionGate
         return $response->withHeader(self::HEADER, self::CODE)->withHeader('Retry-After', (string) SettingsRegistry::API_COMPACTION_RETRY_AFTER_SECONDS);
     }
 
-    private static function savesNothing(string $path): bool
+    /** @param list<string> $routes */
+    private static function isOneOf(array $routes, string $path): bool
     {
-        foreach (self::SAVES_NOTHING as $route) {
-            if (preg_match(CsrfExemptRouteRegistry::compile($route), $path) === 1) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($routes, static fn(string $route): bool => preg_match(str_replace('\\*', '.+', CsrfExemptRouteRegistry::compile($route)), $path) === 1);
     }
 }

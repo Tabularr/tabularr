@@ -18,11 +18,11 @@ use App\Core\Models\Result;
  * read of each image-based subtitle track. Both start empty, because no earlier version kept it, so an SRT
  * file an earlier version made has no confidence for its words.
  */
-final class R130OcrReadings implements RuntimeMigrationStep
+final class R131OcrReadings implements RuntimeMigrationStep
 {
     public function targetVersion(): int
     {
-        return 130;
+        return 131;
     }
 
     public function describe(): string

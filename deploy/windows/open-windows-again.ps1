@@ -94,7 +94,14 @@ function Open-TabularrWindowAgain {
 
 if ($List -ne '') {
     $lines = @()
-    $accounts = @(Get-TabularrAccountsInList -List $List -ExceptSession $ExceptSession)
+    $accounts = @()
+    foreach ($sid in Get-TabularrAccountsInList -List $List -ExceptSession $ExceptSession) {
+        if (Test-TabularrSignedOut -List $List -Sid $sid) {
+            $lines += (Get-TabularrAccountName -Sid $sid) + ' signed out after Setup closed the window, so it was not opened again.'
+        } else {
+            $accounts += $sid
+        }
+    }
     if ($accounts.Count -gt 0) {
         $shortcut = ''
         try {

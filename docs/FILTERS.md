@@ -617,8 +617,8 @@ once a file costs seconds:
 
 | Field | How a rule reads it |
 |---|---|
-| A count of a file's tracks, such as *Forced Audio Tracks* | `CalculatedFieldCatalog::perFileRows()` names the rows it counts. The rows are grouped by file once, and where 0 passes, the analyzed files with none join them |
-| *Container Overhead* | `CalculatedFieldCatalog::valueRows()` yields every file's value in one grouped pass |
+| Any other count of a file's tracks, such as *Audio Language Count* | `CalculatedFieldCatalog::perFileRows()` names the rows it counts. The rows are grouped by file once, and where 0 passes, the analyzed files with none join them |
+| *Container Overhead*, *Languages (Audio + Text)*, *Commentary Tracks*, *Forced Audio Tracks*, *Forced Subtitle Tracks*, *SDH Subtitle Tracks* | `CalculatedFieldCatalog::valueRows()` reads every file's value from `mediainfo_track_figures`, where the write of a file's MediaInfo stores it, see [DATABASE.md](DATABASE.md#stored-figures-of-a-files-tracks) |
 | *People Count*, *Distinct Role Count* | Each is the sum of two rollups: what the cast that the title's page shows holds, and what the credits of the file's episodes or tracks add to it, so a person credited on both counts once. The title's cast is one source's, as [CAST_PHOTOS.md](CAST_PHOTOS.md) says, so a title whose cast Plex, TMDB, and TheTVDB each gave counts the people of one of them, and a media server that is turned off counts nothing |
 | *Credited People* | The first of those two rollups alone |
 | A rollup's count or total that reads a number for a file with no row, such as *Duplicate Group Size* | `CalculatedFieldCatalog::neverEmpty()`. `is_null` matches nothing and `is_not_null` every file, and neither builds the rollup |

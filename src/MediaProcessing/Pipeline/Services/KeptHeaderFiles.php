@@ -28,7 +28,18 @@ class KeptHeaderFiles
             return null;
         }
 
-        return KeptHeaderFile::open($directory . '/' . sha1(PathNormalizer::onDiskKey($path)) . self::ENDING, true);
+        return KeptHeaderFile::open($directory . '/' . self::nameFor($path), true);
+    }
+
+    /** Whether the file at `$file`, one of {@see all()}, is the one of the video at `$path`. */
+    public function isOf(string $file, string $path): bool
+    {
+        return basename($file) === self::nameFor($path);
+    }
+
+    private static function nameFor(string $path): string
+    {
+        return sha1(PathNormalizer::onDiskKey($path)) . self::ENDING;
     }
 
     /** @return list<string> The path of every file, those of edits that run now among them. */

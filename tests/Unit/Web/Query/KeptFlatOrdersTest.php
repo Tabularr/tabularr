@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Changes\RunningWriters;
+use App\Core\Database\MediaInfoTrackFigures;
 use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Utils\ResultHandler;
@@ -121,6 +122,45 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
 
         self::assertSame($own, $this->fullOrder($state));
         self::assertSame($own, $this->blocks($this->keptOrders(), $state));
+    }
+
+    /**
+     * A sort by a figure of all of a file's tracks, such as Container Overhead, which was sorted again
+     * at every read because its order was refused, keeps its order, and a new read of a file, which
+     * writes the file's stored figures beside its journaled rows, gives the file its new place.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('figureSorts')]
+    public function testASortByAStoredFigureKeepsItsOrderUntilAFileOfTheViewIsReadAgain(string $sort): void
+    {
+        $read = function (int $id, int $tracks): void {
+            $this->exec("INSERT OR REPLACE INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, video_count, derivation_version) VALUES ({$id}, 1, 1, 1, " . MediaInfoDerivation::VERSION . ')');
+            $this->exec("DELETE FROM mediainfo_text_tracks WHERE media_file_id = {$id}");
+            for ($track = 0; $track < $tracks; $track++) {
+                $this->exec("INSERT INTO mediainfo_text_tracks (media_file_id, stream_kind_order, stream_size, title, \"forced\", language_normalized) VALUES ({$id}, {$track}, 9, 'SDH', 1, 'l{$track}')");
+                $this->exec("INSERT INTO mediainfo_audio_tracks (media_file_id, stream_kind_order, title, \"forced\") VALUES ({$id}, {$track}, 'commentary', 1)");
+            }
+            $this->exec(MediaInfoTrackFigures::writeSql('g.media_file_id = ' . $id));
+        };
+        foreach ([100 => 2, 101 => 0, 102 => 3, 103 => 1, 104 => 5, 200 => 4] as $id => $tracks) {
+            $read($id, $tracks);
+        }
+        $state = $this->state([], $sort, 'desc');
+        $orders = $this->keptOrders();
+        self::assertSame($this->fullOrder($state), $this->blocks($orders, $state));
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_flat_orders'), 'The order is kept.');
+
+        $read(103, 6);
+        $after = $this->blocks($orders, $state);
+        self::assertSame($this->fullOrder($state), $after);
+        self::assertLessThan(array_search(104, $after, true), array_search($sort === 'calc_general.container_overhead_bytes' ? 200 : 103, $after, true));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function figureSorts(): iterable
+    {
+        foreach (['calc_general.container_overhead_bytes', 'calc_general.language_count_all', 'calc_audio.commentary_count', 'calc_audio.forced_count', 'calc_text.forced_count', 'calc_text.sdh_count'] as $sort) {
+            yield $sort => [$sort];
+        }
     }
 
     /**

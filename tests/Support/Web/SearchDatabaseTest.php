@@ -29,6 +29,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Sqlite\RowCountingSqliteConnection;
+use Tests\Support\Tasks\MigratedDatabaseFiles;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** Executes search predicates over a disposable migrated library with bound fixture values. */
@@ -42,6 +43,14 @@ abstract class SearchDatabaseTest extends TestCase
     protected function setUp(): void
     {
         $root = $this->createTemporaryDirectory('search-query');
+        MigratedDatabaseFiles::putInto($root, 'app');
+        $this->openDatabase($root);
+        MigratedDatabaseFiles::keep($root, $this->db, 'app');
+    }
+
+    /** Opens the databases of a folder, which are migrated when they are not yet. */
+    protected function openDatabase(string $root): void
+    {
         $this->db = new RowCountingSqliteConnection($root . '/tabularr.db');
         $this->db->enableExceptions(true);
         $main = self::createStub(MainDatabase::class);

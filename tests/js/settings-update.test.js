@@ -196,6 +196,16 @@ describe("while a run is under way", () => {
         expect(status().textContent).toBe("Up to date.");
     });
 
+    it("shows an update that installs now as work that goes on", () => {
+        beforeRequest(button("check"));
+
+        emit({task_key: TASK_KEYS.installUpdate, status: "completed", message: "The update is being installed.", notice_title: "Tabularr is updating"});
+
+        expect(status().textContent).toContain("The update is being installed.");
+        expect(status().getAttribute("aria-busy")).toBe("true");
+        expect(busy("check").disabled).toBe(false);
+    });
+
     it("accepts an event that names a job id before one has been adopted", () => {
         beforeRequest(button("check"));
 

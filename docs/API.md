@@ -982,13 +982,17 @@ takes seconds. `App\Web\Api\HeldCalls\HeldCallGate` answers for it, before the t
   error is tried three times. A compaction can fill a small disk for some seconds, so the duty keeps a
   file of 2 MB beside the calls, `room`, which gives way to a call that finds the disk full. At most `HELD_CALLS_MAX` calls and `HELD_CALLS_MAX_BYTES` bytes are
   kept, and a call past either is answered `503` with `Retry-After`.
-- A request of `/api/v1` that changes something waits for the
+- A request of `/api/v1` that changes something goes on while the database it writes to takes writes.
+  Otherwise it waits for the
   compaction only during its first `WEB_COMPACTION_WAIT_SECONDS`, so one of a small database goes
-  unnoticed, and is otherwise answered `503` `unavailable` with `Retry-After` at once, because a
+  unnoticed, and is then answered `503` `unavailable` with `Retry-After` at once, because a
   request that waited longer would hold a web worker and every page behind it. Its `detail` says that
   Tabularr is compacting its database and that nothing was saved or started. Reads and searches
   go on. A save on a page is answered the same way, see
   [DATABASE.md](DATABASE.md#while-a-database-is-compacted).
+- `POST /jobs/{id}/cancel` of Optimize Databases itself always ends its run. For another task's run the
+  cancel cannot be stored while the database takes no writes, so the `detail` says that the task goes on and
+  to cancel it again later.
 
 ### Bazarr external webhook
 

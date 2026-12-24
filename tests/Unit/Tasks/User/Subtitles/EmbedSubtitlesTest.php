@@ -210,6 +210,9 @@ final class EmbedSubtitlesTest extends TestCase
         self::assertSame('x', file_get_contents($sidecar));
     }
 
+    /** What the embedder says of the first frames an MKV leaves out. */
+    private string $leadNote = '';
+
     private function task(): EmbedSubtitles
     {
         $taskRunFileFactory = self::createStub(TaskRunFileFactory::class);
@@ -638,6 +641,7 @@ final class EmbedSubtitlesTest extends TestCase
                 return $outputState === 'embed-fail' ? Result::commandFailure('tool detail') : Result::successWithString($videoTemp);
             },
         );
+        $embedder->method('leadNote')->willReturnCallback(fn(): string => $this->leadNote);
         $embedder->method('addedTrackCount')->willReturnCallback(
             fn(SubtitleTrackCollection $collection): Result => $this->addedTracks ?? Result::successWithInt(count($collection)),
         );
@@ -871,6 +875,22 @@ final class EmbedSubtitlesTest extends TestCase
         $report = self::outcome($run['result'])->report;
         self::assertNotNull($report);
         self::assertStringContainsString('converted to MKV', $report->summary);
+    }
+
+    /** An H.265 MP4 can hold frames before its first keyframe, which mkvmerge leaves out. The row says so. */
+    public function testTheRowSaysHowManyFramesTheMkvLeavesOut(): void
+    {
+        $this->leadNote = 'The original does not start on a keyframe, so the MKV leaves out its first 206 frames, which no player can show.';
+
+        self::assertStringContainsString($this->leadNote, (string) json_encode(self::outcome($this->embedRun(['convert_to_mkv' => true], ['Movie.en.srt'], 'mp4')['result'])->report));
+    }
+
+    /** An MP4 that keeps its container keeps those frames, so its row says nothing of them. */
+    public function testAnMp4ThatStaysAnMp4LeavesNoFrameOut(): void
+    {
+        $this->leadNote = 'The original does not start on a keyframe.';
+
+        self::assertStringNotContainsString($this->leadNote, (string) json_encode(self::outcome($this->embedRun([], ['Movie.en.srt'], 'mp4')['result'])->report));
     }
 
     /** Edit Subtitles converts an AVI and leaves the MP4 beside it as it is, in one run. */

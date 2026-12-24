@@ -6,6 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\Steps\V366OwedWorkFromRuntimeIndexes;
+use App\Core\Database\Migration\Steps\V377StoredFigures;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -59,10 +60,14 @@ final class V366OwedWorkFromRuntimeIndexesTest extends TestCase
 
         $step = new V366OwedWorkFromRuntimeIndexes();
         self::assertSame(366, $step->targetVersion());
-        self::assertTrue($step->apply($this->db, $this->ddl, $this->logger)->isSuccess());
-        self::assertSame($fresh, $this->objects());
-        self::assertTrue($step->apply($this->db, $this->ddl, $this->logger)->isSuccess());
-        self::assertSame($fresh, $this->objects());
+        // This step counts every write to the ledger, and V377 replaces its triggers with ones that count
+        // the media manager's reads alone, so both run before the comparison with a fresh database.
+        foreach (['first', 'second'] as $run) {
+            foreach ([$step, new V377StoredFigures()] as $applied) {
+                self::assertTrue($applied->apply($this->db, $this->ddl, $this->logger)->isSuccess());
+            }
+            self::assertSame($fresh, $this->objects(), 'After the ' . $run . ' run.');
+        }
     }
 
     /** A write to the ledger moves its count, so a count that reads the media manager reads is read again. */

@@ -45,6 +45,7 @@ use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\Web\Controllers\ConnectionsController;
 use App\Web\Http\Request;
+use App\Web\Presenters\LibraryVocabulary;
 use App\Web\Services\MediaServerGroupVisibility;
 use App\Web\Templating\ViewRenderer;
 use DI\Container;
@@ -71,6 +72,7 @@ final class ConnectionTypeExtensibilityTest extends TestCase
     /** The memoized folds of the catalog, which a test that changes the catalog must reset. */
     private const array MEMOIZED_CATALOGS = [
         MediaColumnReferenceCatalog::class,
+        LibraryVocabulary::class,
         MediaTableMetadata::class,
         MetadataMergeService::class,
     ];

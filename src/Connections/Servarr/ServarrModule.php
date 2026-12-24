@@ -28,6 +28,7 @@ use App\Connections\Servarr\Services\ServarrLibraryRescan;
 use App\Connections\Servarr\Services\ServarrNfoWriter;
 use App\Connections\Servarr\Services\ServarrPathContexts;
 use App\Connections\Servarr\Services\ServarrReleaseEdits;
+use App\Connections\Servarr\Services\ServarrReleaseProfiles;
 use App\Connections\Servarr\Services\ServarrSyncService;
 use App\Connections\Servarr\Services\ServarrTitleAdder;
 use App\Connections\Servarr\Services\ServarrTitleCommands;
@@ -86,8 +87,8 @@ final class ServarrModule implements ConnectionModule
     public static function descriptors(): array
     {
         return [
-            new ConnectionTypeDescriptor('radarr', ConnectionRole::MediaManager, 'Radarr', 7878, 'radarr', ScanRequests::All, MediaKind::Movie, 'titles', new ConnectionScanWeights(plainScan: 1, update: 22, deepUpdate: 9, rereadMediaInfo: 4, baseline: 5, heldAlbumMicroseconds: 0, forcedTitleMicroseconds: 64_000), apiKeyLocation: self::apiKeyLocation(), changes: [ConnectionChange::FileQualities], changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::RADARR_TITLE_ANSWERS, detailsSource: 'themoviedb'),
-            new ConnectionTypeDescriptor('sonarr', ConnectionRole::MediaManager, 'Sonarr', 8989, 'sonarr', ScanRequests::All, MediaKind::Series, 'titles', new ConnectionScanWeights(plainScan: 1, update: 10, deepUpdate: 4, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 0, forcedTitleMicroseconds: 98_000), versionRefreshes: [self::sonarrFiveSeriesDetails()], apiKeyLocation: self::apiKeyLocation(), changes: [ConnectionChange::FileQualities], changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::SONARR_TITLE_ANSWERS, detailsSource: 'thetvdb', plainCleanTitlesSince: '5'),
+            new ConnectionTypeDescriptor('radarr', ConnectionRole::MediaManager, 'Radarr', 7878, 'radarr', ScanRequests::All, MediaKind::Movie, 'titles', new ConnectionScanWeights(plainScan: 1, update: 22, deepUpdate: 9, rereadMediaInfo: 4, baseline: 5, heldAlbumMicroseconds: 0, forcedTitleMicroseconds: 64_000), apiKeyLocation: self::apiKeyLocation(), changes: [ConnectionChange::FileQualities, ConnectionChange::ReleaseProfiles], changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::RADARR_TITLE_ANSWERS, detailsSource: 'themoviedb'),
+            new ConnectionTypeDescriptor('sonarr', ConnectionRole::MediaManager, 'Sonarr', 8989, 'sonarr', ScanRequests::All, MediaKind::Series, 'titles', new ConnectionScanWeights(plainScan: 1, update: 10, deepUpdate: 4, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 0, forcedTitleMicroseconds: 98_000), versionRefreshes: [self::sonarrFiveSeriesDetails()], apiKeyLocation: self::apiKeyLocation(), changes: [ConnectionChange::FileQualities, ConnectionChange::ReleaseProfiles], changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::SONARR_TITLE_ANSWERS, detailsSource: 'thetvdb', plainCleanTitlesSince: '5'),
             new ConnectionTypeDescriptor('lidarr', ConnectionRole::MediaManager, 'Lidarr', 8686, 'lidarr', ScanRequests::All, MediaKind::Music, 'albums', new ConnectionScanWeights(plainScan: 3, update: 33, deepUpdate: 13, rereadMediaInfo: 6, baseline: 8, heldAlbumMicroseconds: 72_000, owedReadMicroseconds: 139_000, forcedTitleMicroseconds: 146_000, owedArtistListMicroseconds: 1_450_000), autoTagRulesOnWrite: false, apiKeyLocation: self::apiKeyLocation(), changedFileCategories: self::CHANGED_FILE_CATEGORIES, detailsSource: 'musicbrainz'),
         ];
     }
@@ -141,6 +142,7 @@ final class ServarrModule implements ConnectionModule
             FilenameLayoutPuller::class,
             ServarrLibraryRescan::class,
             ServarrReleaseEdits::class,
+            ServarrReleaseProfiles::class,
             VersionTagCustomFormatPusher::class,
             ServarrDeepLink::class,
             ServarrWebhookReader::class,

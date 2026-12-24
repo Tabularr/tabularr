@@ -123,7 +123,7 @@ Finder whose match word is a noun also declares `none`, as `'none' => 'No skips'
 singular and plural it counts in, as `'noun' => 'skip', 'nouns' => 'skips'`, so its count reads
 "1 skip" and "3 skips" where the match word, a label, would read "1 skips". A task of any profile
 that reports by season or title names its unit in `noun` and `nouns`, as `'noun' => 'title folder',
-'nouns' => 'title folders'`, so a run reads "2 title folders renamed", as "Report units" below says.
+'nouns' => 'title folders'`, so a run reads "2 of 2 title folders renamed", as "Report units" below says.
 A unit task that names none counts in "seasons" or "titles". A task whose rows are no files, though it
 reports by file, names them in `row` and `rows`, as `'row' => 'folder', 'rows' => 'folders'` on Remove
 Empty Title Folders, and the task monitor's progress line, its dry-run sentence, and both Run for Real
@@ -171,7 +171,7 @@ a season. No task works per library, so there is no library unit.
 | Unit | Tasks |
 |---|---|
 | `Season` | Find Mixed Audio Language, Find Mixed Release Groups, Find Mixed Resolution, Find Mixed Streaming Platforms, Find Mixed Video Quality |
-| `Title` | Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask Connections to Rescan, Delete Title, Lock Titles and Summaries in Media Servers, Unlock Titles and Summaries in Media Servers, Write .plexmatch Files, Remove .plexmatch Files, Write Artwork Files |
+| `Title` | Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask Connections to Rescan, Delete Title, Lock Titles and Summaries in Media Servers, Unlock Titles and Summaries in Media Servers, Write .plexmatch Files, Remove .plexmatch Files, Write Artwork Files, Add Locking Tags |
 | `File` | Every other task, including those that batch by season, title or folder for speed, such as Find Abnormal Episode Bitrate, Rename Files in Media Manager, and Rename Files to Episode Order |
 
 The task runner handles the unit, and no task groups its own rows.
@@ -234,7 +234,10 @@ A job is stamped with its unit when the run starts, in `jobs.report_unit`, and k
 in `jobs.unit_counts_json` beside the file counts. The `result_*` columns, and `counts` in
 `/api/v1`, stay file counts. `TaskJob::inReportedUnits()` reads a unit run in its units, which the
 Task Dashboard with its bars, the task results list, the monitor's progress band and chips, and the
-closing sentence count in, in the task's own noun, as "12 title folders renamed". The monitor reads
+closing sentence count in, in the task's own noun, as "12 of 40 title folders renamed". A run that
+counts title folders always gives both numbers, the folders it renamed or would rename and the ones it
+looked at, which `TaskResultWording::partOfWhole()` words from the unit counts, and a noun that names
+what the task wrote, as "2 .plexmatch files written", stands alone. The monitor reads
 the unit from the job, so a run recorded before units keeps listing its files. The API adds `unit`
 and `unitCounts`.
 
@@ -426,6 +429,12 @@ app's stop ended, a run an update ended, a worker that never started, one that s
 unexpectedly, or one the app could not confirm and that wrote nothing for an hour. The worker's
 crash guard records it for an exception or a fatal exit. Each records once, only from the
 write that ended the run and only when no end row of that kind is stored.
+
+A system task whose work goes on after its run, as Install Update's does once Setup has started,
+names what goes on in `SystemTaskOutcome::$goesOnAs`, such as "Tabularr is updating". The notification
+of the window and the browser takes it as its title in place of the task's name and "finished", and the
+run's end row is recorded as `task.started`, whose label is "Task started", because nothing is
+finished yet.
 
 The recorder also hands the run's `task.finished` or `task.failed` notification its Events
 page sentence and whether the run changed something, which the Skip Unchanged Runs condition

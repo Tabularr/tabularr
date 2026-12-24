@@ -18,6 +18,13 @@ All notable changes to this project are documented here. The format follows
 - **Processing — Replace All can leave longer words alone.** With Whole Words checked in the Edit step of
   Edit Subtitles, Find Next and Replace All take a text only where it is a whole word, so replacing `can`
   no longer changes `cannot`.
+- **Tasks — Add Locking Tags keeps a series or movie to one release group, streaming service, or word.**
+  It adds a tag such as `lock-mark` to the title in Sonarr or Radarr, and the release profile that
+  requires MARK of every title with that tag, so later downloads come from the group most of its files
+  have. A title you locked with a release profile of your own keeps that lock, and Tabularr never
+  changes a profile you made. Each Sonarr and Radarr connection has a permission for it, *Allow Adding
+  Release Profiles*, which is off until you turn it on. Add Release Group Tags and Add Streaming Service
+  Tags still only tag.
 - **Tasks — Eight more tasks can wait for your approval.** Embed Subtitles, Add Blank Forced Subtitle
   Tracks, Mark Commentary Tracks, Set Languages of Undetermined Audio Tracks, Set Languages of
   Undetermined Subtitle Tracks, Remove Words from Track Titles, Name Tracks from MediaInfo, and Set
@@ -82,6 +89,27 @@ All notable changes to this project are documented here. The format follows
   sentence of its own, such as "Puts a new file for each episode in place of the original video,
   which goes to the trash." for Split Multi-Episode Files. A script task can word its own with
   `removesFilesTitle`.
+- **Tasks — A run that renames title folders says how many it looked at.** Rename Title Folders to
+  Match Media Manager and Rename Title Folders from Template end with both numbers, as in "2 of 12
+  title folders would be renamed", in a dry run and in a real one.
+- **Performance — Six sorts of the Media Table open five to nine times as fast on a large library.**
+  Container Overhead, Languages (Audio + Text), Commentary Tracks, Forced Audio Tracks, Forced
+  Subtitle Tracks, and SDH Subtitle Tracks are stored when a file's MediaInfo is read. On a library
+  of more than 500,000 files, the first page of such a sort took 1.2 to 2.2 seconds and takes 0.2 to
+  0.4 seconds now.
+- **Performance — The Release Year chart and a sort by Year are faster where only TMDB or TheTVDB
+  knows the years.** On a library of more than 500,000 files whose titles neither Sonarr, Radarr, nor
+  a media server dates, the chart is counted in 0.3 seconds rather than 1.1, and a sort by Year takes
+  half the time.
+- **Performance — A library scan no longer has Unplaced Albums counted again.** The count is made
+  again only when a scan writes or settles a read that a media manager owes.
+- **Desktop — An update on Windows shows how far it is.** The window closed and nothing showed
+  Tabularr until it was back, about a minute later on a slow computer. When you allow the installer
+  yourself, a small window now shows its progress until Tabularr is back. It asks nothing and takes no
+  keyboard from what you type. The update to this version is still started by the older one, so it
+  shows no progress yet.
+- **Desktop — An update that has only begun is no longer called finished.** The notification of
+  Install Update says "Tabularr is updating", and the run says that Tabularr comes back by itself.
 - **Tasks — Join Video Parts says before it joins that FLAC audio cannot be joined.** Parts with FLAC
   audio, and AVI parts with WMA audio, failed with "mkvmerge could not join the parts" after the task
   had started its work. They are left alone now, in a dry run too, and the row says what to do first.
@@ -94,9 +122,21 @@ All notable changes to this project are documented here. The format follows
   26.12 also names the container of an MP4 or MOV file differently and swaps the width and height of a
   video recorded upright. Tabularr stores both as it did before, whichever version reads the file, so
   your filters and file name templates find new files as they find the old ones.
+- **Performance — Tabularr on Windows starts its work sooner.** Each task, and each part of the app
+  that runs beside it, looked for FFmpeg, MediaInfo, and the other tools by asking the disk for every
+  possible name in every folder of the system's `PATH`, which took about half a second where `PATH` is
+  long. It now reads each folder once. A library scan on a computer without FFmpeg no longer starts
+  PowerShell for each new file.
+- **Performance — A new database is made in a tenth of the time.** The first start of a new install
+  and Start a New Database wait less than before.
+- **Performance — The Media page works out the names of its columns once.** It made them again
+  several times for each page.
 
 ### Fixed
 
+- **Tasks — Add Release Group Tags knows its own tag of a group with a dot in its name.** Sonarr and
+  Radarr hold the group `E.N.D` as the tag `-e-n-d`, which the task did not recognize, so it tried to add
+  the tag again on every run and could give the title a second group's tag.
 - **Docs — An old link into the manual still finds its heading.** When a heading of the manual or the
   guides got another name, a bookmark of its address opened the page at its top. An address with an
   earlier name now goes to the heading, on the website and in the app's help panel.
@@ -159,7 +199,8 @@ All notable changes to this project are documented here. The format follows
   other tasks that change an MKV where it stands could leave it with no tracks when the power went,
   or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file
   an edit changes to its own disk first. When it starts again, it puts a file whose edit had not
-  finished back as it was, and Settings → Events names the file.
+  finished back as it was, and Settings → Events names the file. A file that another program changed
+  in the meantime stays as that program wrote it.
 - **Library — A video restored from the trash has its subtitle tracks listed.** With List Embedded
   Subtitles on, a new video that went to the trash before a scan had read its tracks never had them
   on the New Subtitles page after its restore.
@@ -173,7 +214,9 @@ All notable changes to this project are documented here. The format follows
   Repair Duration Mismatch put the index of a MOV at its start now too.
 - **Tasks — Convert to MKV takes an H.265 MP4 that starts on no keyframe.** It counted the frames
   before the first keyframe as missing, though no player can show them and mkvmerge leaves them out.
-  A file that lacks a frame after its first keyframe is still refused.
+  A file that lacks a frame after its first keyframe is still refused. The file's row says how many
+  frames the MKV leaves out, and the same holds for Edit Tracks and Embed Subtitles when they convert a
+  video.
 - **Deploy — A stop or an update with a page open keeps Tabularr closed about 5 seconds less.** The
   live connection of an open page never ends by itself, so each stop waited 5 seconds for it and then
   wrote errors with long stack traces into the service's log, although nothing was wrong. The server
@@ -185,12 +228,27 @@ All notable changes to this project are documented here. The format follows
   naming the reason. Now Tabularr says that it is compacting its database, that nothing was
   saved or started, and to try again in a few minutes, and what you typed stays on the page. The API
   answers the same with status 503 and `Retry-After`. A save still waits, and is then made, when the
-  compaction ends within its first 10 seconds.
+  compaction ends within its first 10 seconds. While only the runtime database is compacted, changes
+  are saved as always and a task you start waits in the queue.
+- **Tasks — Cancel Task works on Optimize Databases while it compacts, and says why it cannot cancel
+  another task then.** The button failed after a long wait. It now ends the compaction at once and
+  leaves the database as it was, and for another task it says that the task goes on and to press the
+  button again in a few minutes.
 - **Desktop — On Windows, Tabularr's window opens again after an update.** Install Update closed the
   window and never opened it again, so you had to start Tabularr yourself. Each window that was open
   now opens again once the update is done, in front of your other windows and on the page it showed,
   for everyone who is signed in to the computer. The update to this version opens it on the first
   page, because 0.3.0-beta does not remember the page.
+- **Desktop — Tabularr's window comes back where it stood.** Its place and size were written only when
+  the window closed by itself, so a window you had moved came back at its earlier place after an
+  update, a power cut, or a sign-out. They are now written a moment after you stop moving or resizing
+  it, for each open window.
+- **Desktop — An update on Windows no longer waits for a person who signed out.** When several people
+  were signed in and one signed out during the update, Setup waited 30 seconds for that person's tray
+  icon and 30 more for their window before it was done.
+- **Desktop — A maximized window gets its earlier size back.** After an update or a power cut, a
+  window that comes back maximized still has the size it had before, and a minimized one comes back
+  where you can see it.
 - **Settings — Before You Update on the Updates card has the size of the text around it.** Its title
   and its list were larger than everything else on the card, and a long list has more space between
   its entries now. A few values on the About and Developer pages, which were larger than their rows
@@ -205,6 +263,13 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A restart holds the tasks Tabularr had queued by itself for five minutes too.** A task
   that still waited when Tabularr restarted could start in the first minutes after the restart. It
   now waits as the others do, and a task you started keeps its start.
+- **Processing — A subtitle track you checked is checked again when its video comes back.** In New
+  Subtitles, a track without an ID of its own, as in an MP4, waited after you restored a version that
+  a task had retimed or cut, although you had checked it in that very version. A check that an earlier
+  version of Tabularr made without a record of the track's place still leaves the track waiting.
+- **Processing — The update deletes the subtitles that Tabularr's own tasks had listed in New
+  Subtitles.** 0.2.0-beta listed them, and the page has left them out since 0.3.0-beta, which made the
+  count in the top bar slow where there were thousands. A subtitle that you checked or ignored stays.
 - **Tasks — A clock set back does not hold a task that waits for the first five minutes.** On a small
   computer that finds the time only after it started, such a task waited for as long as the clock
   went back.
@@ -221,15 +286,20 @@ All notable changes to this project are documented here. The format follows
   gives the command that puts it right.
 - **Deploy — A webhook that arrives while pacman replaces Tabularr's files is no longer lost.** For
   about two seconds of an update on Arch Linux the web server answered 404 to every request, and
-  Sonarr, Radarr, Lidarr, and Bazarr send a webhook once. Tabularr now keeps such a webhook and takes
-  it up when the new version has started. It helps updates from this version on.
+  Sonarr, Radarr, Lidarr, and Bazarr send a webhook once. Tabularr now keeps such a webhook and
+  takes it up when the new version has started. It helps updates from this version on. The same
+  holds when pacman was ended partway and the program's files are missing until you update again,
+  and the update after it restarts the server that still runs.
 - **Deploy — No task starts while `brew upgrade` replaces Tabularr.** A task that started in the moment
   between the new version's install and the restart was stopped or failed, because Homebrew deletes
   the old version's files. It now waits and starts on the new version.
 - **Deploy — The install report says which computers a firewall rule turns away.** A ufw rule that
   denies one network made the report say that other computers cannot reach Tabularr, even while a
   computer on a VPN had it open. The report now names the network, says that computers of other
-  networks may reach Tabularr, and does the same for firewalld.
+  networks may reach Tabularr, and does the same for firewalld. It names the network also when the
+  report shows an address that computers do reach, such as that of a VPN.
+- **Deploy — An update of the `.deb` leaves a service stopped that you had stopped.** It started the
+  service again, while an update of the `.rpm` and the Arch package leaves it stopped.
 - **Deploy — `dnf` no longer says "remove failed" for files of retired tasks.** An update of the `.rpm`
   deleted them before `dnf` came to do so. Nothing was wrong, and the lines are gone.
 - **Tasks — Stopping Tabularr while a task runs no longer writes a warning about a canceled task.** The
@@ -284,6 +354,9 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — Every message of the Windows uninstaller has Tabularr's name.** The last one, which says
   what happened to your data, had the title Uninstall. Its title is now Tabularr Uninstall, as on the
   messages before it.
+- **Tasks — A preset opens at once from Edit Tracks with many files.** The preset builder compared
+  each file in the list with every one before it, so 300,000 files took about 45 seconds. It now reads
+  only as many as it shows samples of.
 
 ### Security
 

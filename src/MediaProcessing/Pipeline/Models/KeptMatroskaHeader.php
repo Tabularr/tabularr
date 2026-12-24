@@ -45,12 +45,14 @@ final class KeptMatroskaHeader
     /**
      * @param int $modifiedAt The modified time of the file before the edit.
      * @param array<int, string> $content What stands at {@see MatroskaLayout::contentPlaces()}, by the place.
+     * @param list<int> $writes The IDs of the parts the edit writes.
      * @param KeptHeaderFile|null $file The file the bytes are written to as well, or null where none could be made.
      */
     public function __construct(
         public readonly MatroskaLayout $layout,
         public readonly int $modifiedAt,
         public readonly array $content,
+        public readonly array $writes,
         private readonly ?KeptHeaderFile $file = null,
     ) {}
 
@@ -89,10 +91,11 @@ final class KeptMatroskaHeader
      * The header a {@see KeptHeaderFile} holds, whose pieces are read from the file, `$filedAt` bytes from its start on.
      *
      * @param array<int, string> $content
+     * @param list<int> $writes
      */
-    public static function ofFile(KeptHeaderFile $file, MatroskaLayout $layout, int $modifiedAt, array $content, int $filedAt): self
+    public static function ofFile(KeptHeaderFile $file, MatroskaLayout $layout, int $modifiedAt, array $content, array $writes, int $filedAt): self
     {
-        $kept = new self($layout, $modifiedAt, $content, $file);
+        $kept = new self($layout, $modifiedAt, $content, $writes, $file);
         foreach ($layout->spans as $span) {
             for ($at = $span['start']; $at < $span['end']; $at += self::CHUNK_BYTES) {
                 $length = min(self::CHUNK_BYTES, $span['end'] - $at);

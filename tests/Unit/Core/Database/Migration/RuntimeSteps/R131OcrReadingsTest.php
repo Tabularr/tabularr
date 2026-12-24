@@ -4,27 +4,27 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\RuntimeSteps;
 
-use App\Core\Database\Migration\RuntimeSteps\R130OcrReadings;
+use App\Core\Database\Migration\RuntimeSteps\R131OcrReadings;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Mirrors: src/Core/Database/Migration/RuntimeSteps/R130OcrReadings.php
+ * Mirrors: src/Core/Database/Migration/RuntimeSteps/R131OcrReadings.php
  *
  * An update creates the empty tables of what Tesseract read, with the index the prune orders by, and a
  * second run of the step changes nothing.
  */
-final class R130OcrReadingsTest extends TestCase
+final class R131OcrReadingsTest extends TestCase
 {
     public function testTheStepCreatesTheTablesOfReadingsOnce(): void
     {
         $db = new SqliteConnection(':memory:');
         self::assertTrue($db->exec("ATTACH DATABASE ':memory:' AS runtime"));
-        $step = new R130OcrReadings();
+        $step = new R131OcrReadings();
 
-        self::assertSame(130, $step->targetVersion());
+        self::assertSame(131, $step->targetVersion());
         foreach ([1, 2] as $run) {
             $applied = $step->apply($db, new RuntimeDdlOperations(), self::createStub(LoggerInterface::class));
             self::assertTrue($applied->isSuccess(), 'Run ' . $run . ': ' . $applied->getMessage());

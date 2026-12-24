@@ -85,6 +85,9 @@ parameters:
         - tools/gate/renumber.php
         - tools/gate/landing.php
         - tools/gate/progress.php
+        - tools/gate/changelog.php
+        - tools/gate/compiled.php
+        - tools/gate/cost.php
         - tools/gate/environment.php
         # PreviewServerTest loads the preview launcher's path rules directly.
         - tools/preview-server-core.php
@@ -368,6 +371,10 @@ services:
                 # they share its exact connection by construction. See
                 # docs/DATABASE.md "Schema and migrations".
                 - App\Core\Database\Migration\SchemaMigrator
+                # SchemaDraft builds the current shape a second time on a database of its own in
+                # memory, with the same operations on that connection, so neither is a service.
+                - App\Core\Database\Schema\SchemaDraft
+                - App\Core\Database\Schema\SchemaDdlOperations
                 # FileLineageSplit, which the steps build with their own connection's runner,
                 # builds FileLineageSplitPages with that runner for an item too large to read whole.
                 - App\Core\Database\Migration\FileLineageSplit
@@ -763,6 +770,8 @@ services:
                 # PRAGMA introspection loops as the former monolith.
                 - App\Core\Database\Schema\SchemaDdlOperations
                 - App\Core\Database\Schema\CurrentSchema
+                # Reads sqlite_master of the draft in memory, below the runner.
+                - App\Core\Database\Schema\SchemaDraft
                 - App\MediaProcessing\Metadata\Cache\MkvMergeMetadataCache
                 - App\Core\Database\RuntimeDatabase
                 - App\Core\Database\Schema\RuntimeDdlOperations

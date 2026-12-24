@@ -632,6 +632,44 @@ unmonitors the artist when `addOptions.monitor` is `none`, and a non-empty `albu
 replaces `monitor` for the albums, so the add sends `all` beside a list of albums and `none`
 without one. An album the metadata profile leaves out is never listed, so it stays unmonitored.
 
+## Release profiles and locks
+
+[Add Locking Tags](../site/content/manual/connection-tasks/add-locking-tags.md) is the one task that adds
+a setting to Sonarr or Radarr: a release profile that requires a release group, a streaming service, or a
+word of the titles that carry a tag such as `lock-mark`. `MediaManagerReleaseProfileEditor` is its port,
+`ServarrReleaseProfiles` the adapter, and `ReleaseLockPlanner` decides which lock a title gets without
+asking anything. The connection's Allow Adding Release Profiles permits it.
+
+Both apps read a profile the same way, measured on 2026-12-23 on Sonarr 4.0.20 and 5.0.0 and Radarr 6.3.0
+and 7.0.3 with made-up releases sent to `POST /release/push`:
+
+| Question | Answer |
+|---|---|
+| Which titles a profile holds for | Those that carry one of its tags. A profile without a tag holds for every title |
+| Several terms in Must Contain | One of them is enough |
+| Several profiles that hold for one title | A release has to pass each of them, so two groups turn every release away |
+| A term | Text that the release name contains in any letter case, or a .NET pattern when it is written as `/pattern/i` |
+| A profile that is off | Holds for no title |
+| A pattern that cannot be read | Accepted by the API, so Tabularr escapes every value it puts in one |
+| A tag ID that names no tag | Accepted by the API, and the profile holds for no title |
+
+Radarr before version 5 has restrictions at `/restriction` in place of `/releaseprofile`. They have no
+name and no switch, and they keep their terms as one text with commas between them.
+`ServarrReleaseProfileClient` falls back to them on a 404, which rests on Radarr's source and was not
+measured.
+
+A profile without a tag would stop most downloads, so `ServarrReleaseProfiles::addReleaseProfile()` never
+leaves one behind. It reads the tag from the app by its ID right before the add, reads the profile back
+right after, and deletes it when the tag is missing. An add whose answer was lost can still have worked,
+so the list is read again for a profile of that name and term before the add counts as failed. The title's
+tag goes on before the profile is added, because a tag alone locks nothing, so a stop between the two
+leaves a title that the next run finishes.
+
+A profile a person made counts as a lock when each of its terms asks for the same value.
+`ReleaseLockKind::isAskedForBy()` tests a term against made-up release names that carry the value and
+against the same names with another value, because a person can have written the term as text or as a
+pattern of their own.
+
 ## Rescan and rename
 
 The wording keeps the direction plain. "Ask … to Rescan" has another app look at the disk, and

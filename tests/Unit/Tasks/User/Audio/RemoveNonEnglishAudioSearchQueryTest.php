@@ -37,6 +37,9 @@ final class RemoveNonEnglishAudioSearchQueryTest extends TestCase
     /** The skips the query decides: nothing to remove, and nothing that would remain. */
     private const array DECIDED = ['Every audio track is in', 'The file has no audio tracks', 'No audio tracks would remain'];
 
+    /** @var array{files: array<string, int>, unread: int, avi: int}|null the ids of what the first test of a process seeded */
+    private static ?array $seeded = null;
+
     /** @var array<string, int> */
     private array $files = [];
 
@@ -48,7 +51,14 @@ final class RemoveNonEnglishAudioSearchQueryTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->createPrefilterLibrary();
+        // The 463 videos take over a second to write, and every test only reads them.
+        $this->createPrefilterLibrary('two audio tracks', $this->seedVideos(...));
+        self::$seeded ??= ['files' => $this->files, 'unread' => $this->unread, 'avi' => $this->avi];
+        ['files' => $this->files, 'unread' => $this->unread, 'avi' => $this->avi] = self::$seeded;
+    }
+
+    private function seedVideos(): void
+    {
         $languages = new LanguageUtils();
         foreach (self::TAGS as $first) {
             $this->files['one ' . var_export($first, true)] = $this->seedVideo([$first], $languages);

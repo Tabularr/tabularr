@@ -318,6 +318,7 @@ App\MediaManager\MediaManagerFolderRenamers
 App\MediaManager\MediaManagerLibraryRescans
 App\MediaManager\MediaManagerPathContexts
 App\MediaManager\MediaManagerReleaseEditors
+App\MediaManager\MediaManagerReleaseProfileEditors
 App\MediaManager\MediaManagerRescanRequest
 App\MediaManager\MediaManagerScanSyncs
 App\MediaManager\MediaManagerSeasonFolderSources

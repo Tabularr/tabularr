@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support\Background;
 
+use App\Config\AppDataRoot;
 use App\Core\Background\WorkPause;
 use App\Core\Database\DatabaseCompaction;
 use App\Core\Process\ProgramReplacement;
@@ -19,10 +20,16 @@ final class HeldWorkPause
      * A database is compacted. A second handle on the lock file stands for the other process.
      *
      * @param ?int $sinceSeconds How long ago it began, for a test of what a web request does then.
+     * @param ?string $database The database the other process says it holds now, `main` or `runtime`, an empty text for
+     *                          none, or null when it says nothing.
+     * @param int $pid The process that says so.
      * @return array{WorkPause, self}
      */
-    public static function compacting(string $folder, ?int $sinceSeconds = null): array
+    public static function compacting(string $folder, ?int $sinceSeconds = null, ?string $database = null, int $pid = 0): array
     {
+        $database === null
+            ? @unlink($folder . '/' . AppDataRoot::DATABASE_COMPACTION_STATE)
+            : file_put_contents($folder . '/' . AppDataRoot::DATABASE_COMPACTION_STATE, json_encode(['database' => $database, 'pid' => $pid]));
         $path = $folder . '/compaction.lock';
         $lock = fopen($path, 'c');
         TestCase::assertIsResource($lock);

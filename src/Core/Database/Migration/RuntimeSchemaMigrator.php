@@ -36,8 +36,9 @@ use App\Core\Database\Migration\RuntimeSteps\R126GroupListItemRows;
 use App\Core\Database\Migration\RuntimeSteps\R127ConnectionOutages;
 use App\Core\Database\Migration\RuntimeSteps\R128PlexProviderEpisodes;
 use App\Core\Database\Migration\RuntimeSteps\R129SubtitleTaskPairHandles;
-use App\Core\Database\Migration\RuntimeSteps\R130OcrReadings;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
+use App\Core\Database\Migration\RuntimeSteps\R130AlertsOfDeletedNewSubtitles;
+use App\Core\Database\Migration\RuntimeSteps\R131OcrReadings;
 use App\Core\Database\Migration\RuntimeSteps\R13JobSettings;
 use App\Core\Database\Migration\RuntimeSteps\R14JobFileOutputIds;
 use App\Core\Database\Migration\RuntimeSteps\R15MediaManagerOptionKeys;
@@ -151,7 +152,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 130;
+    public const int SCHEMA_VERSION = 131;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -287,7 +288,8 @@ final class RuntimeSchemaMigrator
             new R127ConnectionOutages(),
             new R128PlexProviderEpisodes(),
             new R129SubtitleTaskPairHandles(),
-            new R130OcrReadings(),
+            new R130AlertsOfDeletedNewSubtitles(),
+            new R131OcrReadings(),
         ];
     }
 
