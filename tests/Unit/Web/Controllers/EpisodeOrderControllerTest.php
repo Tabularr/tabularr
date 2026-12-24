@@ -938,14 +938,14 @@ final class EpisodeOrderControllerTest extends TestCase
         $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
         $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
         $choices = $this->createMock(EpisodeOrderChoices::class);
-        $choices->expects(self::once())->method('chosenValue')->with(1)->willReturn(Result::successWithString('aired:'));
+        $choices->expects(self::exactly(2))->method('chosenValue')->with(1)->willReturn(Result::successWithString('aired:'), Result::successWithString('themoviedb|alternate:g1'));
         $choices->expects(self::once())->method('choose')->with(1, 'themoviedb', 'alternate:g1')
             ->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved. TMDB fetches this series\' episodes again in the background.', undo: 'thetvdb')));
         $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'panel', 'service' => 'themoviedb', 'order' => 'alternate:g1', 'card_order' => 'themoviedb|alternate:g1']))->getBody();
 
         self::assertStringContainsString('data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;themoviedb|alternate:g1&quot;,&quot;view_group&quot;:&quot;&quot;}"', $body, 'The card stays open on its order.');
         self::assertMatchesRegularExpression('~<tr class="is-card-order" data-season-row="best"~', $body);
-        self::assertStringContainsString('hx-post="/ui/title/1/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;aired:&quot;,&quot;first_source&quot;:&quot;thetvdb&quot;,&quot;at&quot;:&quot;panel&quot;,&quot;used_service&quot;:&quot;themoviedb&quot;,&quot;used&quot;:&quot;alternate:g1&quot;}"', $body);
+        self::assertStringContainsString('hx-post="/ui/title/1/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;aired:&quot;,&quot;first_source&quot;:&quot;thetvdb&quot;,&quot;chosen&quot;:&quot;themoviedb|alternate:g1&quot;,&quot;at&quot;:&quot;panel&quot;,&quot;used_service&quot;:&quot;themoviedb&quot;,&quot;used&quot;:&quot;alternate:g1&quot;}"', $body);
         self::assertMatchesRegularExpression('~data-reach="tabularr">.*?<div class="pm-reach__state">.*?<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"[^>]*data-done-notice="Saved\. TMDB fetches this series&#039; episodes again in the background\." data-done-tone="success" data-on-mount="review-matches\.done-toast"~s', $body, 'The Undo and its toast stand in the Tabularr panel.');
         self::assertStringNotContainsString('class="pm-done"', $body, 'No line under the header says what Set in Tabularr did.');
         self::assertSame(1, substr_count($body, 'data-row-action="undo-use"'));
@@ -992,6 +992,30 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('data-card-panels', $body, 'The card stays open.');
         self::assertStringNotContainsString('episode-orders/undo-use', $body, 'An Undo is not undone again.');
         self::assertMatchesRegularExpression('~data-reach="tabularr">.*?data-row-action="use-order"[^>]*data-done-notice="Undone\. Tabularr numbers this series as it did before~s', $body, 'What the Undo did is a toast beside Set in Tabularr, which is back in its place.');
+    }
+
+    /**
+     * A-CARD-IN-AN-OLD-TAB-ACTS-FOR-THE-ORDER-IT-SHOWS: an Undo in a tab left open undoes the Set it stands
+     * for and nothing chosen since. Where a second tab set another order, the choice stays, and the card
+     * is drawn again with one sentence that says so.
+     */
+    public function testUndoInAnOldTabLeavesAnOrderChosenSinceAlone(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
+        $vals = ['service' => 'themoviedb', 'order' => 'aired:', 'chosen' => 'themoviedb|alternate:g1', 'at' => 'panel', 'card_order' => 'themoviedb|alternate:g1'];
+        $choices = $this->createMock(EpisodeOrderChoices::class);
+        $choices->method('chosenValue')->willReturn(Result::successWithString('thetvdb|dvd:'));
+        $choices->expects(self::never())->method('undoUse');
+
+        $answer = $this->controller($orders, choices: $choices)->undoUse($this->post($vals));
+        self::assertStringContainsString('data-done-notice="The order was changed in Tabularr after this card was drawn, so nothing was undone." data-done-tone="error"', $answer->getBody());
+        self::assertStringContainsString('data-card-panels', $answer->getBody());
+
+        $same = $this->createMock(EpisodeOrderChoices::class);
+        $same->method('chosenValue')->willReturn(Result::successWithString('themoviedb|alternate:g1'));
+        $same->expects(self::once())->method('undoUse')->willReturn(Result::successWithString('Undone.'));
+        self::assertStringContainsString('data-done-notice="Undone."', $this->controller($orders, choices: $same)->undoUse($this->post($vals))->getBody());
     }
 
     /**
@@ -1143,10 +1167,16 @@ final class EpisodeOrderControllerTest extends TestCase
             $logger,
             new \App\Core\Utils\DateFormatterFactory(self::createStub(\App\Config\Config::class), new \App\Config\Automatic\AutomaticSettings()),
             $notifier ?? new ProviderMatchesNotifier(self::createConfiguredStub(MercurePublisher::class, ['publishEvent' => Result::success()]), new ResultHandler($logger)),
-            $this->keptReads(),
-            new \App\Web\Services\EpisodeRenameOnCard(self::createConfiguredStub(\App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner::class, [
-                'plan' => Result::successWithObject(new \App\MetadataProvider\EpisodeRename\SeriesRenamePlan(1, 'Series', '/tv/Series', 'Aired', null)),
-            ]), new ResultHandler($logger)),
+            new \App\Web\Services\EpisodeOrderCards(
+                $orders,
+                $this->keptReads(),
+                new \App\Web\Services\EpisodeRenameOnCard(self::createConfiguredStub(\App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner::class, [
+                    'plan' => Result::successWithObject(new \App\MetadataProvider\EpisodeRename\SeriesRenamePlan(1, 'Series', '/tv/Series', 'Aired', null)),
+                ]), new ResultHandler($logger)),
+                $wrong,
+                new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+                new ResultHandler($logger),
+            ),
         );
     }
 

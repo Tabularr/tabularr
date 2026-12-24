@@ -141,7 +141,7 @@ final readonly class PlannedEpisode
      */
     public function changes(): bool
     {
-        return !$this->unlisted && !$this->now->isSameAs($this->then);
+        return !$this->unlisted && !$this->now->isSameAs($this->then?->withIdsOf($this->held));
     }
 
     /** Whether its watch marks move or another file's join them. */

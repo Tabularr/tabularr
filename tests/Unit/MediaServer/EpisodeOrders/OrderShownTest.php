@@ -53,6 +53,44 @@ final class OrderShownTest extends TestCase
         self::assertFalse(self::waiting($planned)->shownIn($after));
     }
 
+    /**
+     * A Jellyfin that reads TMDB shows each episode under its TVDB ID, while TMDB's order lists it by its
+     * TMDB ID, so the file is right where the episode the file holds has both.
+     */
+    public function testAJellyfinFileShownUnderAnotherProvidersIdThanTheOrderListsDoesNotWait(): void
+    {
+        $held = new HeldEpisode('Serenity', ['Serenity'], ['2002-12-20'], ['tmdb' => ['62'], 'tvdb' => ['297999']], provedIds: ['tmdb' => ['62'], 'tvdb' => ['297999']]);
+        $then = new ServerEpisode('', 1, 1, 'tmdb://62', 'Serenity', '2002-12-20', ['tmdb' => ['62']]);
+        $before = new ServerEpisode('jf-1', 1, 1, 'tvdb://297989', 'The Train Job', '2002-09-20', ['tvdb' => ['297989']], byFile: true);
+        $after = new ServerEpisode('jf-1', 1, 1, 'tvdb://297999', 'Serenidad', '2002-12-20', ['tvdb' => ['297999']], byFile: true);
+        $planned = new PlannedEpisode($before, $held, $then, ['jf-1'], true);
+
+        self::assertTrue($planned->changes(), 'Jellyfin shows another episode now.');
+        self::assertCount(1, OrderShown::of('Jellyfin', [$planned], [$before])->waiting);
+        self::assertSame([], OrderShown::of('Jellyfin', [$planned], [$after])->waiting, 'Its title is in another language, and its TVDB ID is the ID of the episode.');
+        self::assertTrue(self::waiting($planned)->shownIn($after));
+        self::assertFalse(new PlannedEpisode($after, $held, $then, ['jf-1'], true)->changes(), 'The dialog counts no change once it is right.');
+        self::assertSame(['tmdb' => ['62']], $planned->then?->ids, 'The dialog judges the order by the IDs the order lists.');
+    }
+
+    /**
+     * A file the order puts at another episode is named as one, and waits as any other while the server
+     * still shows it as before, so the later reads give the card the counts the server ends with.
+     */
+    public function testAFileTheOrderPutsAtAnotherEpisodeWaitsUntilTheServerShowsItThere(): void
+    {
+        $held = new HeldEpisode('Serenity', ['Serenity'], ['2002-12-20'], ['tvdb' => ['297999']], provedIds: ['tvdb' => ['297999']]);
+        $before = new ServerEpisode('jf-1', 1, 1, 'tvdb://297999', 'Serenity', '2002-12-20', ['tvdb' => ['297999']], byFile: true);
+        $then = new ServerEpisode('', 1, 1, 'tvdb://297989', 'The Train Job', '2002-09-20', ['tvdb' => ['297989']]);
+        $after = new ServerEpisode('jf-1', 1, 1, 'tvdb://297989', 'The Train Job', '2002-09-20', ['tvdb' => ['297989']], byFile: true);
+        $planned = new PlannedEpisode($before, $held, $then, ['jf-1'], true);
+        $soon = OrderShown::of('Jellyfin', [$planned], [$before]);
+        $later = OrderShown::of('Jellyfin', [$planned], [$after]);
+
+        self::assertSame([1, 1], [count($soon->listedWrong), count($soon->waiting)]);
+        self::assertSame([1, 0], [count($later->listedWrong), count($later->waiting)]);
+    }
+
     private static function planned(ServerEpisode $now): PlannedEpisode
     {
         $held = new HeldEpisode('Swimming', ['Swimming'], ['2017-08-07'], ['tvdb' => ['6142001'], 'imdb' => ['tt6806392']], provedIds: ['tvdb' => ['6142001']]);

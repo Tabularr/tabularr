@@ -34,6 +34,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\EpisodeServerShows;
@@ -287,7 +288,7 @@ final class SetEpisodeOrderController
         $listed = $preview->problem === '' ? ServerShowsWrongRow::listOf($preview) : [];
         $files = ServerShowsWrongRow::shownWrongFiles($listed);
 
-        return $row === null || $files === '' ? '' : ServerShowsRightSentence::of($row, $connection, $dates, $files, ServerShowsWrongRow::namesAFileByItsAirDate($listed));
+        return $row === null || $files === '' ? '' : ServerShowsRightSentence::of($row, $connection, $dates, $files, ServerShowsWrongRow::namesAFileByItsAirDate($listed), fn(EpisodeOrderLine $used, EpisodeOrderLine $shown): bool => $this->review->numberedAlike($row->titleId, $used, $shown));
     }
 
     /**
@@ -340,7 +341,8 @@ final class SetEpisodeOrderController
         }
         $read = $connection === null
             ? Result::invalidArgumentFailure('That series is no longer on the media server.')->withCategory(LogCategory::forClass(self::class))
-            : $this->preview->read($connection, $titleId, OrderWish::of(OrderWishKind::Now->value))->log($this->resultHandler, __METHOD__);
+            // A kept read is of the moment it was made, and this dialog says what the server shows now, so it always asks the server.
+            : $this->preview->read($connection, $titleId, OrderWish::of(OrderWishKind::Now->value), fresh: true)->log($this->resultHandler, __METHOD__);
         $preview = $read->isSuccess() ? $read->getValue() : new OrderPreview($titleId, '', [], null, ReaderMessage::of($read), null);
         $type = $connection === null ? 'the media server' : OrderServer::labelOf($connection);
         $row = $preview->problem === '' ? $this->reviewRow($titleId) : null;

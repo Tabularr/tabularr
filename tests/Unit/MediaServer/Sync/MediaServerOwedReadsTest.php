@@ -331,6 +331,115 @@ final class MediaServerOwedReadsTest extends TestCase
         self::assertSame('its count', $this->saysNow(), 'The first read the server answers brings the count back.');
     }
 
+    /**
+     * NOT-READ-YET-STAYS-UNTIL-THE-SERVER-ANSWERS: 14 days after the rename the wait ends with its
+     * notice and no read is planned, and the cell still says Not read yet, with no time, because no read
+     * is of the new file name. A pass that reads the series ends it, and where the server does not list
+     * the file yet, the wait begins again. One that began before the rename or read another series does not. A read a person makes has Tabularr read
+     * the series now, and where that read fails too, the wait ends again as before.
+     */
+    public function testACellSaysNotReadYetAfterTheWaitEndedUntilAReadGetsAnAnswer(): void
+    {
+        $service = $this->renamedAndSilentFor(days: 15);
+        self::assertSame('Not read yet', $this->saysNow());
+        self::assertSame([], $this->pendingRows(), 'The wait ended.');
+        self::assertNull($service->nextFollowUp(), 'No request is planned.');
+        self::assertNull($this->renamedSeriesReads()->unanswered([10])[10][1]['at'], 'So no time is given.');
+        self::assertCount(1, $this->published, 'An open card is drawn again.');
+
+        $reads = $this->owedReadRows();
+        self::assertSame([], $reads->answered(1, [11], \App\Core\Utils\FolderRoots::of(['/m/Other']), DbClock::now())->getValue());
+        self::assertSame([], $reads->answered(2, [10], \App\Core\Utils\FolderRoots::of([]), DbClock::now())->getValue(), 'Another server answered.');
+        self::assertSame([], $reads->answered(1, [10], \App\Core\Utils\FolderRoots::of([]), DbClock::fromTimestamp(time() - 16 * 86_400))->getValue(), 'The read began before the rename.');
+        self::assertSame('Not read yet', $this->saysNow());
+
+        self::assertSame(1, $reads->readAnsweredNow(1, 10, DbClock::now(), DbClock::now())->getValue());
+        self::assertSame([[1, 'New.mkv']], $this->pendingRows());
+        self::assertNotNull($service->nextFollowUp(), 'Tabularr reads the series now.');
+        $service->settle($service->due(), []);
+        self::assertSame(['Not read yet', []], [$this->saysNow(), $this->pendingRows()], 'The server was off again.');
+
+        self::assertSame([10], $reads->answered(1, [], \App\Core\Utils\FolderRoots::of(['/m/Shows']), DbClock::now())->getValue());
+        self::assertSame(['Updating', [[1, 'New.mkv']]], [$this->saysNow(), $this->pendingRows()], 'The server is on and still lists the old name, so no count of its last read is shown.');
+        $service->settle($service->due(), self::READ);
+        self::assertSame(['Updating', [[1, 'New.mkv']]], [$this->saysNow(), $this->pendingRows()], 'The wait began again, so one more read without the file does not end it.');
+    }
+
+    /** A read that finds the file under its new name after the wait ended leaves nothing to wait for. */
+    public function testAReadThatListsTheFileAfterTheWaitEndedBringsTheCountBack(): void
+    {
+        $this->renamedAndSilentFor(days: 15);
+        $file = $this->fileId('New.mkv');
+        self::assertTrue($this->connection->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES ({$file}, 1, 'plex', '7', 'f1', '2026-12-23 00:00:00', '2026-12-23 00:00:00')"), $this->connection->lastErrorMsg());
+
+        self::assertSame([10], $this->owedReadRows()->answered(1, [10], \App\Core\Utils\FolderRoots::of([]), DbClock::now())->getValue());
+        self::assertSame(['its count', 0], [$this->saysNow(), (int) $this->connection->querySingle('SELECT COUNT(*) FROM scan_owed_work_items')]);
+    }
+
+    /** A wait that ends for a file of a series the server never showed, or for a new file, leaves nothing behind. */
+    public function testOnlyARenamedFileOfASeriesTheServerShowedStaysUnanswered(): void
+    {
+        $this->renamedAndSilentFor(days: 15, shown: false);
+        self::assertSame('its count', $this->saysNow());
+        self::assertSame(0, (int) $this->connection->querySingle('SELECT COUNT(*) FROM scan_owed_work_items'));
+    }
+
+    /** A pass that reads the series while its timed reads still run ends Not read yet, and the file it did not list waits as one a server that answers has not listed. */
+    public function testAPassDuringTheWaitCountsAsTheAnswer(): void
+    {
+        $this->renamedAndSilentFor(days: 1);
+        self::assertSame('Not read yet', $this->saysNow());
+        self::assertSame([10], $this->owedReadRows()->answered(1, [10], \App\Core\Utils\FolderRoots::of([]), DbClock::now())->getValue());
+        self::assertSame(['Updating', [[1, 'New.mkv']]], [$this->saysNow(), $this->pendingRows()]);
+    }
+
+    /** The end of a read owed again 20 days after the rename still judges the series and tells the open pages. */
+    public function testAReadThatIsAnsweredLongAfterTheRenameTellsTheOpenPages(): void
+    {
+        $service = $this->renamedAndSilentFor(days: 20);
+        $this->published = [];
+        self::assertSame(1, $this->owedReadRows()->readAnsweredNow(1, 10, DbClock::now(), DbClock::now())->getValue());
+        self::assertSame([10], $this->owedReadRows()->answered(1, [10], \App\Core\Utils\FolderRoots::of([]), DbClock::now())->getValue());
+        $service->settle($service->due(), self::READ);
+        self::assertCount(1, $this->published);
+    }
+
+    /** The rows of a deleted connection go, those with an ended wait included. */
+    public function testAForgottenConnectionLeavesNoUnansweredFile(): void
+    {
+        $this->renamedAndSilentFor(days: 15);
+        self::assertSame(1, $this->owedReadRows()->forgetConnection(1)->getValue());
+        self::assertSame('its count', $this->saysNow());
+    }
+
+    /** Title 10, a series Plex showed, whose one file was renamed that many days ago, read once since while Plex gave no answer. */
+    private function renamedAndSilentFor(int $days, bool $shown = true): MediaServerOwedReads
+    {
+        $this->seedTitleChain(10, '/m/Shows/Ten', '/m/Shows/Ten/Old.mkv');
+        if ($shown) {
+            self::assertTrue($this->connection->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) SELECT id, 1, 'plex', '7', 'e1', '2026-10-10 00:00:00', '2026-10-10 00:00:00' FROM media_entries WHERE media_title_id = 10"), $this->connection->lastErrorMsg());
+        }
+        $service = $this->service();
+        $service->recordMisses([$this->rename('Old.mkv', 'New.mkv')], [MediaServerService::from('plex')], true);
+        $then = DbClock::fromTimestamp(time() - $days * 86_400);
+        self::assertTrue($this->connection->exec("UPDATE media_files SET created_at = '{$then}' WHERE filename = 'New.mkv'"));
+        self::assertTrue($this->connection->exec("UPDATE media_files SET deleted_at = '{$then}' WHERE filename = 'Old.mkv'"));
+        self::assertTrue($this->connection->exec("UPDATE owed_media_server_reads SET owed_at = '{$then}'"));
+        $this->makeEveryRowDue();
+        $service->settle($service->due(), []);
+
+        return $service;
+    }
+
+    private function owedReadRows(): MediaServerOwedReadRepository
+    {
+        $logger = self::createStub(LoggerInterface::class);
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->connection);
+
+        return new MediaServerOwedReadRepository($main, new SqliteRunnerFactory(), $logger, new \App\Library\Owed\OwedWorkLedger($main, $logger, new SqliteRunnerFactory()));
+    }
+
     /** @return iterable<string, array{int}> How many of the three timed reads the server answered before it was turned off. */
     public static function readsBeforeTheServerIsOff(): iterable
     {
@@ -3055,7 +3164,7 @@ final class MediaServerOwedReadsTest extends TestCase
     }
 
     /**
-     * The connections that gave no answer for the renamed files of title 10, each asked again later.
+     * The connections that gave no answer for the renamed files of title 10, each asked again later or no more.
      *
      * @return list<int>
      */
@@ -3063,7 +3172,7 @@ final class MediaServerOwedReadsTest extends TestCase
     {
         $silent = $this->renamedSeriesReads()->unanswered([10])[10] ?? [];
         foreach ($silent as $read) {
-            self::assertGreaterThan(time() - 5, $read['at'], 'Tabularr tries again.');
+            self::assertGreaterThan(time() - 5, $read['at'] ?? time(), 'Tabularr tries again.');
             self::assertLessThanOrEqual(time(), $read['renamed']);
         }
         $ids = array_keys($silent);

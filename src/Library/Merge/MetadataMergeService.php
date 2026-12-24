@@ -942,9 +942,12 @@ class MetadataMergeService
      * @param (callable(int, int, int, int): void)|null $onChunk Called after each chunk with
      *        (chunks done, chunks total, titles done, titles total).
      * @param ChangedRows|null $changes Takes every row the merge changed.
+     * @param bool $judgeServers False after Tabularr gave files other episode numbers, because no media
+     *        server has read them since, so what it showed before says nothing of them and each series
+     *        keeps its wrong episode marks. The read the rename owes each server judges them.
      * @return Result<int> number of titles whose canonical row changed
      */
-    public function mergeTitles(array $titleIds, ?callable $onChunk = null, ?ChangedRows $changes = null): Result
+    public function mergeTitles(array $titleIds, ?callable $onChunk = null, ?ChangedRows $changes = null, bool $judgeServers = true): Result
     {
         if ($titleIds === []) {
             return Result::successWithInt(0, 'No titles to merge.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -959,7 +962,7 @@ class MetadataMergeService
         $chunks = array_chunk($titleIds, SettingsRegistry::METADATA_MERGE_CHUNK);
         $chunkTotal = count($chunks);
         foreach ($chunks as $index => $chunk) {
-            $result = $this->merge(array_values($chunk), false, $changes);
+            $result = $this->merge(array_values($chunk), false, $changes, $judgeServers);
             if ($result->isFailure()) {
                 return $result;
             }
@@ -1043,7 +1046,7 @@ class MetadataMergeService
      * @param non-empty-list<int> $titleIds
      * @return Result<int>
      */
-    private function merge(array $titleIds, bool $pathFallback, ?ChangedRows $changes): Result
+    private function merge(array $titleIds, bool $pathFallback, ?ChangedRows $changes, bool $judgeServers = true): Result
     {
         // A media server item that matched another work feeds nothing, and the references
         // that decide it may have changed since the item was written.
@@ -1062,7 +1065,7 @@ class MetadataMergeService
                 return Result::databaseFailure($went->getMessage())->withCategory(LogCategory::forClass(self::class));
             }
             if ($went->getValue() !== []) {
-                $afterRemoval = $this->merge($went->getValue(), true, $changes);
+                $afterRemoval = $this->merge($went->getValue(), true, $changes, $judgeServers);
                 $rest = array_values(array_diff($titleIds, $went->getValue()));
                 if ($afterRemoval->isFailure() || $rest === []) {
                     return $afterRemoval;
@@ -1077,7 +1080,9 @@ class MetadataMergeService
             return Result::databaseFailure($mapped->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
         // A media server's episode is held against the map just built.
-        $this->episodeGuard?->check($titleIds, $changes)->log($this->resultHandler, __METHOD__);
+        if ($judgeServers) {
+            $this->episodeGuard?->check($titleIds, $changes)->log($this->resultHandler, __METHOD__);
+        }
         // A series' next episode is held against the map too.
         $this->nextEpisodes?->refresh($titleIds, changes: $changes)->log($this->resultHandler, __METHOD__);
         $precedence = $this->resolvePrecedence();

@@ -1062,4 +1062,16 @@ final class JellyfinFamilyApiClientTest extends TestCase
         self::assertTrue($client->getLibraries('http://host/', 'token')->isSuccess());
         self::assertTrue($client->notifyLibraryUpdates('http://host/', 'token', [['path' => '/movie', 'type' => MediaServerUpdateType::Modified]])->isSuccess());
     }
+
+    /** The episode sources a server has installed, in its order, with whether a library that chooses none uses each. */
+    public function testTheInstalledEpisodeSourcesAreReadFromTheLibraryOptions(): void
+    {
+        $http = $this->createMock(HttpClient::class);
+        $http->expects(self::once())->method('get')->with('http://host/Libraries/AvailableOptions?libraryContentType=tvshows')->willReturn(['body' => (string) json_encode(['TypeOptions' => [
+            ['Type' => 'Series', 'MetadataFetchers' => [['Name' => 'The Open Movie Database', 'DefaultEnabled' => true]]],
+            ['Type' => 'Episode', 'MetadataFetchers' => [['Name' => 'TheTVDB', 'DefaultEnabled' => true], ['Name' => 'TheMovieDb', 'DefaultEnabled' => false], ['Name' => '']]],
+        ]]), 'status' => 200, 'error' => '']);
+
+        self::assertSame(['TheTVDB' => true, 'TheMovieDb' => false], (new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http))->getEpisodeSources('http://host', 'token')->getValue());
+    }
 }

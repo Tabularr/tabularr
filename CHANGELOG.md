@@ -174,6 +174,36 @@ All notable changes to this project are documented here. The format follows
   of a series were renamed, a server that did not answer said "1 missing" on the series' *Episode
   Matching* card, though Tabularr had not read it since. Its cell now says *Not read yet*, and its
   tooltip says why and when Tabularr tries again. The count is back once the server answers.
+- **Connections — A media server that stays off keeps saying Not read yet after a rename.** After 14
+  days, the *Episode Matching* card showed the count from before the rename again, such as "1 missing".
+  It now says *Not read yet* until the server answers. *Media Server Matching* and the notifications
+  no longer name the series meanwhile for files Tabularr could not ask the server about.
+- **Connections — Tabularr knows when Jellyfin reads its episodes from TMDB.** Jellyfin gives such
+  episodes only a TVDB ID, so Tabularr took it for a server that reads TVDB. *Episode Matching* put
+  Jellyfin on TVDB's orders and asked you to put TMDB first, where it already was. The next sync of
+  Jellyfin corrects it.
+- **Connections — A server that lists no episode of a series no longer says All correct.** An *Episode
+  Matching* card said *All correct*, and its dialog said that the server shows every file right, when
+  Jellyfin had not listed a new series' episodes yet. Both now count the files as missing.
+- **Connections — The dialog of wrong files reads the server each time you open it.** It could list
+  files as wrong that the server already showed right, because it drew an earlier read.
+- **Connections — The dialog of wrong files names steps that work.** It suggested *Rename Files to
+  Episode Order* where the media server numbers the episodes in another way, and a metadata refresh in
+  Emby, which reads the wrong episodes again. For Emby it now names *Identify*.
+- **Connections — Setting an order in a Jellyfin that reads TMDB no longer warns about right files.**
+  The run said that Jellyfin still showed files elsewhere when it showed them right, and the dialog
+  said that Jellyfin does not offer an order it does. *Closest Order of Each Series* now finds that
+  order there too.
+- **Connections — An Episode Matching card counts what the server shows after you set an order.** An
+  order that leaves files wrong kept the old count until the next sync, such as "1 not known" in place
+  of "11 wrong".
+- **Connections — A rename no longer changes which files are marked wrong before a server is read.**
+  The marks under *Media Server Matching* were judged again at once, by what the server showed before
+  the rename.
+- **Library — A card left open in an old tab no longer acts for another order.** On an *Episode
+  Matching* card, *Rename Files to Episode Order* and *Write .plexmatch Files* started for the order in
+  use at that moment, even if the card showed another one, and *Undo* took back an order you had chosen
+  since in another tab. The card now starts nothing, shows the order as it is, and says so.
 - **Processing — A subtitle file beside a restored video waits for a check like the others.** A
   subtitle file you had checked with the video a task made stayed checked when you restored the
   earlier video. It now waits in *New Subtitles* unless you checked it with the restored video.
