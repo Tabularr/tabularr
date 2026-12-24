@@ -395,6 +395,9 @@ final class SettingsSearchIndexTest extends TestCase
             'a folder row style' => ['ui.folder_row_style', "folder's name and values"],
             'a file name past the limit' => ['library.long_names', 'file name longer than that'],
             'a preset description on hover' => ['ui.preset_menu_descriptions', 'hidden description appears when you hover'],
+            'Finished Output from Default Run Options' => ['tasks.default_finished_output', 'default run options'],
+            'Finished Output from the Tasks page' => ['tasks.default_finished_output', 'task settings'],
+            'Finished Output by the name Install' => ['tasks.default_finished_output', 'install'],
             'a menu of task presets' => ['ui.preset_menu_descriptions', 'explain themselves such as the menus of task presets'],
         ];
     }

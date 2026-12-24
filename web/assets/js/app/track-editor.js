@@ -55,7 +55,7 @@ import {
 import {CONVERT_LABEL, FACTS_READ, FIELD_CHANGED, FLAG_FIELDS, fileById, fileOfElement, flagChecked, flagUnknown, formatCounts, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
 import {drawnFileElement, mountList, reorderDrawnRows, repaintDrawn} from "app/track-editor-view";
 import {installTrackOrdering} from "app/track-editor-ordering";
-import {syncModifiedTracks, writesNewVideo} from "app/track-editor-modified";
+import {editedFileCounts, paintStagedNote, syncModifiedTracks} from "app/track-editor-modified";
 import {collectPlan, installTrackRows} from "app/track-editor-rows";
 import {hiddenHandEdits, hiddenHandEditsText, installTrackFileFilter, leftOutFiles, shownFileIds} from "app/track-editor-filter";
 import {appliedDraft, isUnsavedKey} from "app/track-editor-drafts";
@@ -430,10 +430,7 @@ function paintApplyState() {
     }
     const leftOut = paintLeftOut();
     paintConvertCheck();
-    const stagedNote = document.getElementById("et-staged-note");
-    if (stagedNote) {
-        stagedNote.hidden = !writesNewVideo();
-    }
+    paintStagedNote(editedFileCounts());
     scheduleIssueRefresh(root, wholePlan(), syncApplyState);
     const blocked = validateVisibleSafety(root);
     const dirty = root.dataset.previewDirty === "1";

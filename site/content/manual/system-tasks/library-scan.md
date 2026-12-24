@@ -46,6 +46,8 @@ It changes no media file, so there is nothing to undo. It only updates Tabularr'
 *Run Task* asks for folders. *Scan Libraries* above the *Media Table* and on {page:Settings.Libraries} covers every library. MediaInfo reads the tracks, but a scan without it still indexes the files. Connections are optional.
 
 ## Options
+<!-- earlier name: include-all-libraries-and-libraries-to-cover -->
+<!-- earlier name: worker-memory-limit -->
 
 <!-- task:options bb3ab062 -->
 

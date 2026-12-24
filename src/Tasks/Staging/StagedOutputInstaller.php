@@ -49,7 +49,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
  * An output that replaces the original goes back to its temp path when one of its moves fails.
  *
  * A replacement or in-place rewrite installs through {@see FileInstaller}, which archives
- * the original and records the transition. The outcome declares no output for it. A part
+ * the original and records the transition. The outcome declares no output for it. The subtitle
+ * files a replacement embedded go to the trash after it, except one that changed since. A part
  * installs under its name fitted through {@see LongNamePolicy}, and the outcome declares
  * that fitted path.
  *
@@ -106,6 +107,7 @@ class StagedOutputInstaller
         }
         $files = $fitted->getValue();
         $this->forgetFormerNames($files);
+        [$files, $kept] = self::withoutChangedSubtitles($files);
         $changed = self::changedSource($files);
         if ($changed !== null) {
             $made = array_any($files, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Joined)
@@ -150,12 +152,13 @@ class StagedOutputInstaller
         $failures = [];
         $trashRefused = false;
         $archives = array_values(array_filter($files, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Archive));
+        $archived = array_map(static fn(StagedFile $file): string => $file->tempPath, $archives);
         foreach ($files as $file) {
             if (!$file->role->holdsTemp()) {
                 continue;
             }
             if ($file->role === StagedFileRole::Replacement) {
-                $replaced = $this->installReplacement($file, $original)->log($this->resultHandler, __METHOD__);
+                $replaced = $this->installReplacement($file, $original, $archived)->log($this->resultHandler, __METHOD__);
                 if ($replaced->isFailure()) {
                     $failures[] = ReaderMessage::of($replaced);
                 }
@@ -187,7 +190,7 @@ class StagedOutputInstaller
             )->withFailureReason($trashRefused ? StagedInstallRefusal::TrashRefused : StagedInstallRefusal::NotMoved)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $this->archiveAll($archives, $copies, $builder);
+        $this->archiveAll($archives, $copies, $builder, $kept);
         $this->removeEmptyOwnFolders($archives);
 
         return Result::successWithObject($builder->build());
@@ -406,8 +409,9 @@ class StagedOutputInstaller
      *
      * @param list<StagedFile> $archives
      * @param list<string> $copies
+     * @param list<string> $changed The names of the embedded files that stay because they changed.
      */
-    private function archiveAll(array $archives, array $copies, ProcessOutcomeBuilder $builder): void
+    private function archiveAll(array $archives, array $copies, ProcessOutcomeBuilder $builder, array $changed = []): void
     {
         $stayed = [];
         $originalStayed = false;
@@ -438,9 +442,46 @@ class StagedOutputInstaller
                 : new OutputFile($archive->finalPath, $archive->kind ?? OutputKind::Trash));
         }
 
+        $notes = [];
         if ($stayed !== []) {
-            $builder->report(FileReport::summary('Installed')->withDetail(FileReportDetail::text('Not moved to the trash: ' . implode(', ', $stayed))));
+            $notes[] = FileReportDetail::text('Not moved to the trash: ' . implode(', ', $stayed));
         }
+        if ($changed !== []) {
+            $notes[] = FileReportDetail::text(ListWords::joined($changed) . ' changed after the output was staged, so ' . (count($changed) === 1 ? 'it stays' : 'they stay') . ' beside the video');
+        }
+        if ($notes !== []) {
+            $builder->report(array_reduce($notes, static fn(FileReport $report, FileReportDetail $note): FileReport => $report->withDetail($note), FileReport::summary('Installed')));
+        }
+    }
+
+    /**
+     * The files without the embedded subtitle files that another program changed or removed while a
+     * new version of the video waited, and the names of the changed ones. The video holds the words
+     * it was given, so the install goes on, while the trash would take newer words that no video
+     * holds. A split's subtitle files refuse the install instead, through {@see changedSource()},
+     * because its parts were cut from them.
+     *
+     * @param list<StagedFile> $files
+     * @return array{list<StagedFile>, list<string>}
+     */
+    private static function withoutChangedSubtitles(array $files): array
+    {
+        if (!array_any($files, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Replacement)) {
+            return [$files, []];
+        }
+        $same = [];
+        $changed = [];
+        foreach ($files as $file) {
+            $recorded = $file->role === StagedFileRole::Archive && $file->kind === OutputKind::TrashConsumed ? $file->sourceStamp() : null;
+            $now = $recorded === null ? null : FileStamp::of($file->tempPath);
+            if ($recorded === null || $recorded->matches($now)) {
+                $same[] = $file;
+            } elseif ($now !== null) {
+                $changed[] = basename($file->tempPath);
+            }
+        }
+
+        return [$same, $changed];
     }
 
     /**
@@ -592,14 +633,15 @@ class StagedOutputInstaller
      * Install a held new version over the original. The container comes from the path the
      * output was held for, and the version tag is computed again from the original.
      *
+     * @param list<string> $consumed The files beside the original that go to the trash after it.
      * @return Result<null>
      */
-    private function installReplacement(StagedFile $file, TaskRunFile $original): Result
+    private function installReplacement(StagedFile $file, TaskRunFile $original, array $consumed = []): Result
     {
         $extension = strtolower(FileExtension::of($file->finalPath));
         $forcedExtension = $extension !== '' && $extension !== strtolower($original->getExtension()) ? $extension : null;
 
-        $installed = $this->fileInstaller->installHeldVersion($original, $file->tempPath, $forcedExtension)
+        $installed = $this->fileInstaller->installHeldVersion($original, $file->tempPath, $forcedExtension, $consumed)
             ->log($this->resultHandler, __METHOD__);
         if ($installed->isFailure()) {
             return Result::fileSystemFailure(LogText::name(basename($file->finalPath)) . ': ' . ReaderMessage::of($installed))->withCause($installed);

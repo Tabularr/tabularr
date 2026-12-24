@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
@@ -28,10 +29,10 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\SafetyChoices;
 
 /**
- * What the setup's Safety step shows: Library Access, Tasks Outside Libraries, Media Tools and
- * Trash Directory, read from the settings.
+ * What the setup's Safety step shows: Library Access, Tasks Outside Libraries, Finished Output,
+ * Media Tools and Trash Directory, read from the settings.
  *
- * The two choices post to the General page's save and the folder to the Trash page's. Where
+ * The three choices post to the General page's save and the folder to the Trash page's. Where
  * the Media Tools installer downloads builds, on Windows, each tool is a box and the save
  * starts the checked downloads through it. Anywhere else the step lists what is installed and
  * the one command that adds the rest. Read Only hides no tool.
@@ -67,6 +68,7 @@ final readonly class SetupSafetyStep
      *     readOnly: bool,
      *     access: list<SafetyChoice>,
      *     outside: list<SafetyChoice>,
+     *     finishedOutput: list<SafetyChoice>,
      *     trashDir: string,
      *     installable: bool,
      *     tools: list<SafetyTool>,
@@ -92,6 +94,11 @@ final readonly class SetupSafetyStep
                 SafetyChoices::tasksOutsideLibraries(),
                 $outside ? '1' : '0',
                 [Icon::OutsideLibrariesRefused, Icon::OutsideLibrariesAllowed],
+            ),
+            'finishedOutput'     => self::cards(
+                SafetyChoices::finishedOutput(),
+                (FinishedOutput::fromStored($this->config->settingString(FinishedOutput::SETTING)) ?? FinishedOutput::registered())->value,
+                [Icon::AutomaticRule, Icon::StagedNeedsLook, Icon::StagedFiles],
             ),
             'trashDir'           => $this->config->fileSettingString('trash_dir'),
             'installable'        => $this->toolInventory->supportsThisPlatform(),

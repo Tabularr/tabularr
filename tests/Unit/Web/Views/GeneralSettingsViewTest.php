@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use DOMDocument;
@@ -66,11 +67,11 @@ final class GeneralSettingsViewTest extends TestCase
     }
 
     /**
-     * The Safety section leads the page in the accent card, and each of its two settings is
-     * a large two-choice control of names. The anchor is the section id, because every Read
+     * The Safety section leads the page in the accent card, and each of its three settings is
+     * a large control of names. The anchor is the section id, because every Read
      * Only refusal links straight at it and a reader who followed one has to land on the row.
      */
-    public function testSafetyLeadsThePageWithTwoLargeChoices(): void
+    public function testSafetyLeadsThePageWithThreeLargeChoices(): void
     {
         $html = $this->render([]);
         $xpath = $this->xpath($html);
@@ -81,12 +82,30 @@ final class GeneralSettingsViewTest extends TestCase
         self::assertSame(1, $this->queryCount($xpath, '//section[@id="safety"]/div[contains(@class, "card--accent")]'));
         self::assertSame(['1' => 'Read Only', '0' => 'Read and Write'], $this->choiceNames($xpath, 'library_read_only'));
         self::assertSame(['0' => 'Refused', '1' => 'Allowed'], $this->choiceNames($xpath, 'tasks_outside_libraries'));
-        self::assertSame(2, $this->queryCount($xpath, '//section[@id="safety"]//*[contains(concat(" ", @class, " "), " segmented-control--fill ")]'));
+        self::assertSame(['install' => 'Automatic', 'wait-when-unsure' => 'Wait When Unsure', 'always-wait' => 'Always Wait'], $this->choiceNames($xpath, 'tasks.default_finished_output'));
+        self::assertSame(3, $this->queryCount($xpath, '//section[@id="safety"]//*[contains(concat(" ", @class, " "), " segmented-control--fill ")]'));
         self::assertSame(0, $this->queryCount($xpath, '//section[@id="safety"]//*[contains(@class, "segmented-control--lg")]'));
         self::assertStringContainsString(
             'Read Only stops every task and action that creates, changes, moves, or deletes a file.',
             strip_tags($html),
         );
+    }
+
+    /**
+     * Finished Output is the third row, with the stored choice checked, Automatic when none is
+     * stored, and with the sentence about the edits no choice holds back in the words Edit Tracks uses.
+     */
+    public function testFinishedOutputStandsInSafetyWithTheStoredChoice(): void
+    {
+        foreach (['' => 'install', 'install' => 'install', 'wait-when-unsure' => 'wait-when-unsure', 'always-wait' => 'always-wait'] as $stored => $checked) {
+            $xpath = $this->xpath($this->render($stored === '' ? [] : ['tasks.default_finished_output' => $stored]));
+            self::assertSame(1, $this->queryCount($xpath, '//section[@id="safety"]//input[@name="tasks.default_finished_output" and @value="' . $checked . '" and @checked]'), $stored);
+            self::assertSame(1, $this->queryCount($xpath, '//div[@data-setting-key="tasks.default_finished_output" and @data-choice="' . $checked . '"]'), $stored);
+        }
+        $html = $this->render([]);
+        self::assertStringContainsString(FinishedOutput::WRITTEN_AT_ONCE, $html);
+        $tasks = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/settings/tasks.php', ['values' => [], 'defaults' => SettingsRegistry::definitions(), 'taskDefinitions' => []]);
+        self::assertStringNotContainsString('tasks.default_finished_output', $tasks, 'The setting stands on one page.');
     }
 
     /**

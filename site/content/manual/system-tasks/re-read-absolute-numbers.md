@@ -38,6 +38,8 @@ It changes no media file, so there is nothing to undo. It only updates Tabularr'
 *Run Task* asks for folders. The numbers come from the file names, so nothing else is needed. MediaInfo reads any files the run adds along the way, unless {setting:scan.read_mediainfo} is off.
 
 ## Options
+<!-- earlier name: include-all-libraries-and-libraries-to-cover -->
+<!-- earlier name: worker-memory-limit -->
 
 <!-- task:options 0f412423 -->
 

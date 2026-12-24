@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Config\Cli\FinishedOutput;
 use App\Core\Utils\CountFormatter;
 use App\Tasks\Execution\Models\TaskDefinition;
 
 /**
- * The value each task runs with for one of the run options that Settings → Tasks sets for
- * every task, such as Skip Files in Use.
+ * The value each task runs with for one of the run options a setting gives every task, such as
+ * Skip Files in Use on Settings → Tasks and Finished Output in the Safety section of Settings →
+ * General.
  *
  * A task that declares the option in its `#[Task(defaults: …)]` keeps that value whatever the
  * switch says, and every other task that has the option follows the switch. The list beside
@@ -58,36 +60,38 @@ final readonly class TaskOptionValues
     }
 
     /**
-     * The values of a run option with more than two values, such as Finished Output, which a
-     * picker sets rather than a switch. `$choices` are the option's values and labels in order,
-     * and `$dark` names the values whose dot is not lit.
+     * What each task does with a new version, for the Finished Output row of Settings → General.
+     * A task with a value of its own takes the stricter of that value and the setting, so it
+     * follows the setting too once that is the stricter one. The dot of a task whose new version
+     * waits is not lit.
      *
      * @param array<string, TaskDefinition> $definitions
-     * @param list<array{value: string, label: string}> $choices
-     * @param list<string> $dark
+     * @param string $chosen The setting's stored value.
      */
-    public static function ofChoice(string $key, array $definitions, string $chosen, array $choices, array $dark = []): self
+    public static function ofFinishedOutput(array $definitions, string $chosen): self
     {
-        $labels = array_column($choices, 'label', 'value');
+        $labels = array_column(SafetyChoices::finishedOutput(), 'label', 'value');
+        $dark = [FinishedOutput::AlwaysWait->value];
         $tasks = [];
         foreach ($definitions as $definition) {
-            if (!self::offers($definition, $key)) {
+            if (!self::offers($definition, FinishedOutput::OPTION)) {
                 continue;
             }
-            $defaults = $definition->getDefaultOptions();
-            $own = array_key_exists($key, $defaults) && is_string($defaults[$key]) && isset($labels[$defaults[$key]]);
-            $value = $own ? (string) $defaults[$key] : $chosen;
+            $declared = $definition->getDefaultOptions();
+            $own = FinishedOutput::fromStored($declared[FinishedOutput::OPTION] ?? null)->value ?? '';
+            $value = FinishedOutput::defaultOf($declared, $chosen)->value;
             $tasks[] = new TaskOptionValue(
                 $definition->getKey(),
                 $definition->getLabel(),
                 !in_array($value, $dark, true),
-                !$own,
+                $value !== $own,
                 $labels[$value] ?? $value,
+                $own,
             );
         }
         usort($tasks, static fn(TaskOptionValue $a, TaskOptionValue $b): int => strcasecmp($a->label, $b->label));
 
-        return new self($tasks, !in_array($chosen, $dark, true), $labels[$chosen] ?? $chosen, array_values($dark));
+        return new self($tasks, !in_array($chosen, $dark, true), $labels[$chosen] ?? $chosen, $dark);
     }
 
     /**
@@ -122,13 +126,16 @@ final readonly class TaskOptionValues
      * now, such as "61 of the 78 tasks that have this option follow this switch, which is On
      * now, and 17 keep a value of their own." The word On or Off carries
      * `data-task-option-switch`, so the page changes it as the switch changes.
+     *
+     * The Finished Output list shows no such sentence, because which tasks follow that setting
+     * changes with the setting itself, as the list's own column says.
      */
     public function countsHtml(): string
     {
         $total = count($this->tasks);
         $follow = $this->followCount();
         $own = $this->ownCount();
-        $state = '<span data-task-option-switch>' . ViewEscape::escape($this->chosenLabel !== '' ? $this->chosenLabel : ($this->switchOn ? 'On' : 'Off')) . '</span>';
+        $state = '<span data-task-option-switch>' . ($this->switchOn ? 'On' : 'Off') . '</span>';
         $control = $this->control();
         if ($follow === 0) {
             return 'Each of the ' . self::number($total) . ' tasks that have this option keeps a value of its own, so this ' . $control . ' changes none of them.';

@@ -54,6 +54,8 @@ It changes no media file, so there is nothing to undo. It only writes Tabularr's
 It needs a TMDB connection that is turned on, on {page:Settings.Connections}. A released build comes with a TMDB key, so the connection needs no key of its own. Music libraries are never read, because TMDB holds no albums.
 
 ## Options
+<!-- earlier name: include-all-libraries-and-libraries-to-cover -->
+<!-- earlier name: worker-memory-limit -->
 
 <!-- task:options 2522e26c -->
 

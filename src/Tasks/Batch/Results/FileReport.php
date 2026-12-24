@@ -145,6 +145,16 @@ final readonly class FileReport
         public array  $outputCues = [],
     ) {}
 
+    /** The name of the task whose waiting output a skip's reason names, or '' for a reason that names none. */
+    public static function stagedTaskOf(string $summary): string
+    {
+        [$before, $after] = explode('%s', self::REASON_STAGED_BY_OTHER_TASK, 2);
+
+        return str_starts_with($summary, $before) && str_ends_with($summary, $after)
+            ? substr($summary, strlen($before), -strlen($after))
+            : '';
+    }
+
     /**
      * A report that is one line. A message of several lines, such as a failure carrying a
      * command's output, keeps its first line as the summary and the rest as output.

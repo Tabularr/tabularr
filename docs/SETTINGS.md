@@ -319,8 +319,9 @@ setting that lets Tabularr ask presets.tabularr.com for anything by itself. List
 Subtitles, `new_subtitles.list_embedded`, is left out of the step because its
 `FeatureSetting::$inSetup` is false, so it is shown and saved only on the Scanning page, and a save
 of the step leaves its value as it is. What a task does
-with a finished output by default, `tasks.default_finished_output`, stays on the Tasks page only, because it is how a task
-behaves rather than a feature. A feature's first setting is its switch and the settings after it
+with a finished output by default, `tasks.default_finished_output`, is no feature either. It stands in Safety on the General page, and
+in Setup's Safety step, which posts it through the General page's save, because it decides whether a new version takes the place
+of a person's file unseen. A feature's first setting is its switch and the settings after it
 dim while it is off, except that `Feature::switches()` gives both guard settings, which each turn
 one kind of wrong episode on and off, so the feature has no other setting and neither switch dims
 the other. Specials Shown as Another Episode, `episode_guard.specials`, sits beside them on the

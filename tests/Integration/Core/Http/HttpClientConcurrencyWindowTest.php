@@ -128,7 +128,7 @@ final class HttpClientConcurrencyWindowTest extends TestCase
     public function testGetEachSendsEveryRequestAtOnceWithItsOwnHeaders(): void
     {
         $count = SettingsRegistry::SATELLITE_HTTP_CONCURRENCY + 2;
-        $port = $this->startServer($count);
+        $port = $this->startServer($count, together: $count);
 
         $requests = [];
         for ($index = 0; $index < $count; $index++) {
@@ -183,8 +183,8 @@ final class HttpClientConcurrencyWindowTest extends TestCase
         self::assertCount($count, $timed);
     }
 
-    /** Starts the helper listener and returns the port it chose. */
-    private function startServer(int $expected = self::REQUEST_COUNT): int
+    /** Starts the helper listener, which answers once `$together` requests are open at once, and returns the port it chose. */
+    private function startServer(int $expected = self::REQUEST_COUNT, int $together = 0): int
     {
         $script = dirname(__DIR__, 3) . '/Support/Http/concurrent_echo_server.php';
         self::assertFileExists($script);
@@ -199,7 +199,7 @@ final class HttpClientConcurrencyWindowTest extends TestCase
         // definition. The FrankenPHP caveat that PhpCliCommand exists for cannot apply
         // to a test process.
         $process = proc_open(
-            [PHP_BINARY, $script, $this->portFile(), $this->statsFile(), (string) self::RESPONSE_DELAY_MS, (string) $expected, (string) self::SERVER_LIFETIME_SECONDS],
+            [PHP_BINARY, $script, $this->portFile(), $this->statsFile(), (string) self::RESPONSE_DELAY_MS, (string) $expected, (string) self::SERVER_LIFETIME_SECONDS, (string) $together],
             $descriptors,
             $pipes,
         );

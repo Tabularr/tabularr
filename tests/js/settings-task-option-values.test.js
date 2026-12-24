@@ -64,3 +64,46 @@ describe("Each task's value under a run option switch", () => {
         expect(toggle.dataset.taskOptionValuesBound).toBe("1");
     });
 });
+
+/** Finished Output stands on Settings → General with three choices, and the stricter value holds. */
+describe("Each task's value under Finished Output", () => {
+    /** @param {string} key @param {string} own @param {string} label @param {string} source */
+    const row = (key, own, label, source) => `<tr data-task-key="${key}"${own === "" ? " data-follows-switch" : ` data-own-value="${own}"`}><th>${key}</th>
+        <td><span class="state-dot"></span> <span data-task-option-value>${label}</span></td><td data-task-option-source>${source}</td></tr>`;
+
+    beforeEach(() => {
+        const choices = [["install", "Automatic"], ["wait-when-unsure", "Wait When Unsure"], ["always-wait", "Always Wait"]];
+        document.body.innerHTML = `
+            <div class="settings-row" data-choice="install">
+                <div class="settings-row-key"><details data-task-default="finished_output" data-dark-values="always-wait"><table><tbody>
+                    ${row("remux", "", "Automatic", "This setting")}
+                    ${row("delay", "wait-when-unsure", "Wait When Unsure", "The task")}
+                    ${row("split", "always-wait", "Always Wait", "The task")}
+                </tbody></table></details></div>
+                <div class="settings-row-value">${choices.map(([value, label]) => `<input type="radio" name="tasks.default_finished_output" id="fo-${value}" value="${value}"><label for="fo-${value}">${label}</label>`).join("")}</div>
+            </div>`;
+        initTaskOptionValues();
+    });
+
+    /** @param {string} value */
+    function choose(value) {
+        const radio = /** @type {HTMLInputElement} */ (document.getElementById(`fo-${value}`));
+        radio.checked = true;
+        radio.dispatchEvent(new Event("change", {bubbles: true}));
+        return Array.from(document.querySelectorAll("tbody tr")).map((task) => [
+            task.querySelector("[data-task-option-value]")?.textContent,
+            task.querySelector("[data-task-option-source]")?.textContent,
+            task.querySelector(".state-dot")?.classList.contains("state-dot--muted"),
+        ]);
+    }
+
+    it("gives every task Always Wait", () => {
+        expect(choose("always-wait")).toEqual([["Always Wait", "This setting", true], ["Always Wait", "This setting", true], ["Always Wait", "The task", true]]);
+    });
+
+    it("leaves a stricter value of a task's own", () => {
+        choose("always-wait");
+        expect(choose("install")).toEqual([["Automatic", "This setting", false], ["Wait When Unsure", "The task", false], ["Always Wait", "The task", true]]);
+        expect(choose("wait-when-unsure")).toEqual([["Wait When Unsure", "This setting", false], ["Wait When Unsure", "The task", false], ["Always Wait", "The task", true]]);
+    });
+});

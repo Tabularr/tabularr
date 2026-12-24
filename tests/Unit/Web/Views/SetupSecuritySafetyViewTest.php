@@ -147,6 +147,11 @@ final class SetupSecuritySafetyViewTest extends TestCase
         self::assertSame(1, $this->hits($xpath, '//form[@data-setup-each][@data-setup-pending]'));
         self::assertSame(['1', '0'], $this->values($xpath, '//input[@name="library_read_only"]'));
         self::assertSame(['0', '1'], $this->values($xpath, '//input[@name="tasks_outside_libraries"]'));
+        self::assertSame(
+            ['install', 'wait-when-unsure', 'always-wait'],
+            $this->values($xpath, '//form[@data-save-url="/settings/general/save"]//div[@data-setup-muted-when="library_read_only=1"]//input[@name="tasks.default_finished_output"]'),
+            'Finished Output posts with the General page, dimmed while nothing can write.',
+        );
         self::assertSame('trash_dir', $this->attribute($xpath, '//form[@data-save-url="/settings/trash/save"]//input[@type="text"]', 'name'));
     }
 
@@ -301,6 +306,7 @@ final class SetupSecuritySafetyViewTest extends TestCase
             'readOnly' => true,
             'access' => [$card('1', 'Read Only', true), $card('0', 'Read and Write', false)],
             'outside' => [$card('0', 'Refused', true), $card('1', 'Allowed', false)],
+            'finishedOutput' => [$card('install', 'Automatic', true), $card('wait-when-unsure', 'Wait When Unsure', false), $card('always-wait', 'Always Wait', false)],
             'trashDir' => '',
             'installable' => true,
             'tools' => [

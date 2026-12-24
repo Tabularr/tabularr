@@ -36,7 +36,7 @@ a person waits on and no timing, which moves with the machine's load.
 | Command | What it does |
 |---|---|
 | `php tools/gate.php land <branch> --message="..." [--into=master]` | Queues the branch, tests its merge, and moves `develop` to it, or `master` with `--into=master`. |
-| `php tools/gate.php status` | Shows the landing at work, the branches that wait, the checks, the last landings, the last failure, each test that failed beside other work and passed alone since 2026-11-24 15:59 UTC, with how often, and how much memory PHPStan used at the last landing. |
+| `php tools/gate.php status` | Shows the landing at work with about how long is left, the branches that wait with about when the turn of each comes, the checks, the last landings, the last failure, each test that failed beside other work and passed alone since 2026-11-24 15:59 UTC, with how often, and how much memory PHPStan used at the last landing. |
 | `php tools/gate.php stop [<branch>]` | Ends the landing of the branch this worktree is on. With a branch it ends that branch's landing, or takes the branch out of the line. |
 | `php tools/gate.php check [--keep-going] [<test file>]...` | Runs the guards, the tests that name what this worktree changed, or the test files named, and the tools on the changed files, to the first failure. `--keep-going` runs them all. |
 | `php tools/gate.php renumber [--into=master]` | Merges `develop` into the branch of this worktree, or `master` with `--into=master`, and gives the branch's new schema steps the numbers after the trunk's, as "Renumbering a schema step" describes. |
@@ -136,6 +136,39 @@ The merge message gains a `Fewer-tests: <n>` line.
 The summary of a landing, `status`, and the `outcome.json` of a run give how many processors the
 landing kept busy, and how many the whole machine did over the same seconds. They are near each other
 when nothing else works.
+
+### How long is left
+
+`status` names the landing at work, what it does, how many of its parts are done, and about how long is
+left. For each branch that waits it says about when its turn comes.
+
+```
+Landing  claude/a-branch, for 7 min 12 s: checks, 6 min 2 s
+         about 9 min left
+         402 of 846 parts done, 20 running
+Waiting  1
+  1. claude/another-branch, 3 min 5 s, process 41428, its turn in about 9 min
+```
+
+The landing's own command prints the same each time it begins something else, such as
+`gate: checks, about 15 min left.`, so its log shows that it moves.
+
+A landing has four steps: it prepares the merge, runs the checks, runs what failed again and asks the
+trunk about it, and moves the trunk. Each entry of `<git dir>/gate/history.jsonl` holds the seconds of
+every step under `steps`. The time left is what the middle one of the last ten landings took for the
+steps that are not over, less what this landing has spent on them, and a branch that waits adds a whole
+landing for each one before it. `tools/gate/progress.php` works it out. While no entry holds the steps
+yet, the time left is that of a whole landing.
+
+A step that runs a minute longer than it usually does is named with how much longer. One that has run
+more than twice as long as it ever did, and at least five minutes longer, says so:
+
+```
+         this step has run for 40 min 1 s, and the longest on record took 16 min 20 s, so the landing may be stuck
+```
+
+It ends nothing, because a slow machine looks the same. `php tools/gate.php stop <branch>` ends it. While
+a landing may be stuck, no turn after it is guessed at.
 
 A branch that moved while it waited exits 3, unless it was submitted again, and so does one that
 another landing already brought to the trunk.

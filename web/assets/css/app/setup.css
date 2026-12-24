@@ -928,6 +928,7 @@
    setting while the feature is off, dims as an unavailable choice card does. */
 .setup-tool.is-unavailable,
 .setup-row.is-unavailable,
+.setup-options.is-unavailable,
 .setup-narrow.is-unavailable {
     opacity: var(--ctl-disabled-opacity);
 }

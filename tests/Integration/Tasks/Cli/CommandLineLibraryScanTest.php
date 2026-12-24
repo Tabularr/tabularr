@@ -38,7 +38,7 @@ final class CommandLineLibraryScanTest extends TestCase
 
         [$exitCode, $output] = $this->runScan($dataRoot);
 
-        $database = new SqliteConnection($dataRoot . '/databases/tabularr.db', SQLITE3_OPEN_READONLY);
+        $database = $this->open($dataRoot);
         $this->awaitLaunchedJobs($database);
         $libraryPaths = $database->querySingle('SELECT COUNT(*) FROM library_paths');
         $files = $database->querySingle("SELECT COUNT(*) FROM media_files WHERE file_path LIKE '%Arrival (2016).mkv'");
@@ -86,7 +86,7 @@ final class CommandLineLibraryScanTest extends TestCase
     /** @return list<array{mixed, string, mixed}> the title each file gives, its title folder below the media root, and whether it won */
     private function nfoTitles(string $dataRoot, string $mediaRoot): array
     {
-        $database = new SqliteConnection($dataRoot . '/databases/tabularr.db', SQLITE3_OPEN_READONLY);
+        $database = $this->open($dataRoot);
         $this->awaitLaunchedJobs($database);
         $result = $database->query('SELECT n.title, t.title_path, n.is_winner FROM nfo_titles n JOIN media_titles t ON t.id = n.media_title_id');
         self::assertNotFalse($result);
@@ -134,6 +134,15 @@ final class CommandLineLibraryScanTest extends TestCase
             usleep(100_000);
         } while (microtime(true) < $deadline);
         self::fail('A job the scan launched was still running after 60 seconds.');
+    }
+
+    /** The scan's database, which waits for a worker that holds it for a moment, as the end of its last write does. */
+    private function open(string $dataRoot): SqliteConnection
+    {
+        $database = new SqliteConnection($dataRoot . '/databases/tabularr.db', SQLITE3_OPEN_READONLY);
+        $database->busyTimeout(10_000);
+
+        return $database;
     }
 
     /** @param list<array<string, mixed>> $libraries */

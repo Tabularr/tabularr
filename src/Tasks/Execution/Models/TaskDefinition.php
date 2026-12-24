@@ -984,6 +984,10 @@ class TaskDefinition
         $fields = [];
         foreach (MasterOptions::SCHEMA as $schemaField) {
             $field = Cast::toStringKeyedArray($schemaField);
+            // The option's own earlier default was never the default of a task that declares its own.
+            if (array_key_exists($schemaField['key'], $this->defaultOptions)) {
+                unset($field['earlier_defaults']);
+            }
             $earlier = $this->sharedOptionEarlierDefaults[$schemaField['key']] ?? [];
             if ($earlier !== []) {
                 $field['earlier_defaults'] = [...(is_array($field['earlier_defaults'] ?? null) ? $field['earlier_defaults'] : []), ...$earlier];

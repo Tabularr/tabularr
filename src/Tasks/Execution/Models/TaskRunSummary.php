@@ -121,6 +121,8 @@ final readonly class TaskRunSummary implements TaskOutcome
         public int $failedForConnections = 0,
         /** Whether a run its time limit stopped was a dry run, whose line says what it found rather than what it changed. */
         public bool $dryRun = false,
+        /** @var array<string, int> Files skipped because an output waits for them in Staged Files, by the task that made it, '' for this one. */
+        public array $waitingInStagedFiles = [],
     ) {}
 
     /**
@@ -154,6 +156,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             'outsideLibrary' => 0,
             'notReached'     => $units->pending(),
             'protectedBy'    => [],
+            'waitingInStagedFiles' => [],
             'units'          => null,
         ]);
     }
@@ -255,6 +258,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             notReached: $state->getTotalSkippedRunTimeLimit(),
             repeatsAutomatically: $repeatsAutomatically,
             protectedBy: $state->getProtectedBy(),
+            waitingInStagedFiles: $state->getWaitingInStagedFiles(),
             unseenFiles: $state->getUnseenFiles(),
             closingNote: $state->getClosingNote(),
             scopeIncomplete: $state->isScopeIncomplete(),
@@ -916,6 +920,9 @@ final readonly class TaskRunSummary implements TaskOutcome
         }
         foreach ($this->protectedBy as $policy => $count) {
             $reasons[] = CountFormatter::format($count) . ' protected by "' . $policy . '"';
+        }
+        foreach ($this->waitingInStagedFiles as $task => $count) {
+            $reasons[] = CountFormatter::format($count) . ' with ' . ($count === 1 ? 'an output' : 'outputs') . ($task === '' ? '' : ' of ' . $task) . NameMark::fromStars(' waiting in *Staged Files*');
         }
 
         return implode(', ', $reasons);

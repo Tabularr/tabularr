@@ -685,6 +685,15 @@ class RunOptions
         return $this->getFinishedOutput()->value;
     }
 
+    /**
+     * The stored value of the Finished Output setting, whatever this run's own value is, which a
+     * task's declared value is compared with. See {@see FinishedOutput::underSetting()}.
+     */
+    public function getFinishedOutputSettingValue(): string
+    {
+        return (FinishedOutput::fromStored($this->masterDefaultSettings[FinishedOutput::SETTING] ?? null) ?? FinishedOutput::registered())->value;
+    }
+
     /** The run's Write to Log File option. What a log file takes now is {@see logsToFile()}. */
     public function isWriteLogFile(): bool
     {

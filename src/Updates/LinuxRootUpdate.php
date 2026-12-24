@@ -11,7 +11,9 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\NameMark;
+use App\Core\Utils\SystemMonotonicClock;
 
 /**
  * Asks the root updater of a Linux package for an update, and reads its answer.
@@ -65,6 +67,7 @@ final readonly class LinuxRootUpdate
     /**
      * @param bool|null $linux Whether this is Linux, or null to ask this host.
      * @param string|null $ownRequest The file that keeps the token of this installation's last request, or null for the one under the data root.
+     * @param (\Closure(int): void)|null $pause Waits this many microseconds between two looks at the updater's answer, or null to sleep.
      */
     public function __construct(
         private string $request = self::REQUEST,
@@ -74,6 +77,8 @@ final readonly class LinuxRootUpdate
         private int $startWaitSeconds = self::START_WAIT_SECONDS,
         private ?string $ownRequest = null,
         private int $quietSeconds = self::QUIET_SECONDS,
+        private MonotonicClock $clock = new SystemMonotonicClock(),
+        private ?\Closure $pause = null,
     ) {}
 
     /** Whether this is a Linux package with the root updater's watch installed. */
@@ -119,7 +124,7 @@ final readonly class LinuxRootUpdate
     {
         $started = false;
         $saidAt = null;
-        $deadline = hrtime(true) + $this->startWaitSeconds * 1_000_000_000;
+        $deadline = $this->clock->now() + $this->startWaitSeconds;
         do {
             $outcome = $this->outcome();
             if ($outcome !== null && $token !== '' && $outcome['token'] === $token) {
@@ -135,13 +140,13 @@ final readonly class LinuxRootUpdate
                 if (!$started || $said !== $saidAt) {
                     $started = true;
                     $saidAt = $said;
-                    $deadline = hrtime(true) + $this->quietSeconds * 1_000_000_000;
+                    $deadline = $this->clock->now() + $this->quietSeconds;
                 }
             }
-            if (hrtime(true) >= $deadline) {
+            if ($this->clock->now() >= $deadline) {
                 break;
             }
-            usleep(self::POLL_MICROSECONDS);
+            ($this->pause ?? usleep(...))(self::POLL_MICROSECONDS);
         } while (true);
 
         return Result::commandFailure($started

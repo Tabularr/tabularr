@@ -64,6 +64,7 @@ A version tag is a short token in a file's name, such as `TBv1`, that marks the 
 The *Sample* under *Placement* shows an episode's file name with the tag, written as these settings and the *Standard Episode Format* below say, so a change to *Wrap* or *Placement* shows right next to it. It includes changes you haven't saved yet.
 
 ## Naming Formats
+<!-- earlier name: filename-layouts -->
 
 These are the formats Sonarr and Radarr name files and folders with, one row each, under the names they have there. {task:edf12298} names files with them when the run has no template of its own, {task:dc7f9e6d} names the folders of the titles Sonarr and Radarr do not manage, and the format of a file also says where the version tag goes and helps *Long Name Handling* find the title in its name.
 

@@ -1851,6 +1851,17 @@ A run's options arrive in tiers, and a later tier only overrides the ones below 
 5. per-run options, from the Run Task panel, the API, a trigger, or the CLI
    `--option key=value`
 
+Finished Output is the one option whose tiers 2 and 3 do not simply override each other. The stricter
+of the setting and the task's own value holds, where `always-wait` is stricter than
+`wait-when-unsure`, and that than `install`, because a person who chose Always Wait in Safety is told
+that every new version waits. `FinishedOutput::underSetting()` decides it, and `TaskOptionApplier`,
+the panel through `MasterOptions::resolveDefaults()`, and the notes of the dialogs all read the
+defaults through it. Tiers 4 and 5 still win. Run Task, the API, and a preset send every value the
+panel shows, so `TaskHandler::launch()` and `TaskPresetEditor` leave out a Finished Output that equals
+the default of that moment through `FinishedOutput::withoutDefault()`, and the run or the preset
+follows the setting. A run started again compares its value with the default its first run recorded,
+through `RepeatedRunOptions`.
+
 The CLI refuses an `--option` key the task does not declare, and nothing runs. The panel,
 the API, and a trigger drop such a key with a warning instead, through
 `LaunchOptionSanitizer`, because a form posts every field. `--dry-run` asks for a preview, in
@@ -2059,6 +2070,10 @@ writes nothing. `FinishedOutput` holds its three values:
 | `always-wait` | Waits in Staged Files until a person accepts or rejects it |
 | `wait-when-unsure` | Takes the original's place unless the task is unsure of it by its own measure, and then waits with a review reason that says why |
 
+The setting stands in Safety on Settings, General, and in Setup's Safety step, where `install` is
+named Automatic, because a few tasks make their output wait by themselves. `SafetyChoices::finishedOutput()`
+gives both pages the names and effects.
+
 `tasks.default_finished_output` is `install`, because a staged video takes its disk space a second
 time until it is accepted, and a scheduled run whose outputs wait installs nothing until a person
 comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md),
@@ -2069,7 +2084,7 @@ comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/spli
 `always-wait`, and the three that read image-based subtitles hold every output whatever the run says, because Tesseract misreads some cues, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md),
 [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md),
 and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolby-vision-layer.md) declare
-`wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
+`wait-when-unsure`, which gives way to a stricter setting as [Task options](#task-options) says. `AbstractBatchProcessor::holdsOutput()` reads the value, and
 `waitsWhenUnsure()` tells a task whether to hold an output it is unsure of, which
 `holdWhenUnsure()` does with the clause that says why. `WaitWhenUnsureSentence` writes the review
 reason around that clause, the whole sentence the task monitor shows, and takes the clause back out
@@ -2101,7 +2116,20 @@ which the scan and the watcher ignore, under a name that starts with a dot and e
 `.tabularr-part`, which no media server lists, see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder). Nothing after the install happens: no
 `OutputFileReconciler` pass, no Servarr rescan or media server notification, no version tag,
 and no `task_file_processed` row. The outcome is `ProcessOutcome::staged()`, and the file's
-state is staged. A task may also stage an output for a look whatever Finished Output says,
+state is staged.
+
+An edit that changes only the titles, languages, or flags of an MKV never waits, because the file is
+edited where it stands and a copy of the whole video would wait for a few kilobytes.
+`FinishedOutput::WRITTEN_AT_ONCE` and `UNDO_AT_ONCE` hold the words that say so in the Run Options of
+each such task, in the row in Safety, and in the note `StagedOutputNote` writes beside Apply. A task
+that only renames, moves, or deletes, and one that writes a file where none was, makes no new version
+either. `TaskStagesItsNewVersionsInventoryTest` fails a task that changes files and declares no
+`stagesOutput`, unless its list names the task with the reason.
+
+A subtitle file a task takes into the new video, as Embed Subtitles does, is held as
+`StagedFile::$embeddedFiles` with an entry that sends it to the trash, and stays beside the video
+until Accept. Accept leaves a file that changed since staging where it is and names it, because the
+new version does not hold the change. A task may also stage an output for a look whatever Finished Output says,
 through `ProcessOutcome::needingALook()`, and the reason shows on the Staged Files page.
 
 | Part | What it does |
@@ -2113,7 +2141,7 @@ through `ProcessOutcome::needingALook()`, and the reason shows on the Staged Fil
 | Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. The staging run's row of the file offers Allow Again while that row stands, which the monitor's `skip_stands` column reads, and a later run's row that passed over the file offers it too. The row's stored report says only "Rejected in Staged Files", and `StagedDecisionReport::shown()` adds ", and skipped on later runs" while `skip_stands` holds, so the words follow the skip as the button does. A decided row also leaves out the ", waiting in Staged Files" a split or a join says while its output waits. Reject with the skip, Allow Again, and Return to Staged Files tell the open monitors of the runs that rejected the file through `StagedOutputNotifier::skipChanged()`, so the button and the words change on those rows without a reload. |
 | `StagedOutputReturner` | Return to Staged Files on Settings, Trash, run by [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md). It moves every file of the output into a fresh output temp, writes the `staged_outputs` row back, deletes the snapshot and the copies, lifts a skip on later runs, and sets the run's file back to staged. It refuses while a file is gone from the trash, while another output of that task and file waits, and when the original's size or modified time no longer match. A purge does not refuse it, because a staged output finds its original by path. |
 | `staged_output_rejections` | The snapshot a return reads. Its foreign key to `jobs` refuses to lose the run, so `JobsPruner` and the bulk delete keep the run while the snapshot lasts. `TrashCopyRepository::delete()` deletes a snapshot once its last copy is gone, whichever of Delete, Empty, or retention removed it, which releases the run. It releases only the outputs of the copies it deletes, because Reject writes the snapshot before it moves the files, and a snapshot with no copy yet belongs to a Reject still moving them. |
-| `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". A task that declares `mutatesFiles` also skips a file whose output from another task waits, "The output of <task> is waiting in Staged Files, so accept or reject it first", with the code `FileReport::CODE_STAGED_BY_OTHER_TASK`, because the changed original is a new file with a new row, so the waiting output would have no original to replace and its own rerun would stage a second row beside it. Accept Staged Output is the one task that changes files and skips no waiting output. None of these skips depends on Skip Processed Files, because the user decided each file by name. |
+| `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". A task that declares `mutatesFiles` also skips a file whose output from another task waits, "The output of <task> is waiting in Staged Files, so accept or reject it first", with the code `FileReport::CODE_STAGED_BY_OTHER_TASK`, because the changed original is a new file with a new row, so the waiting output would have no original to replace and its own rerun would stage a second row beside it. Accept Staged Output is the one task that changes files and skips no waiting output. None of these skips depends on Skip Processed Files, because the user decided each file by name. The run counts the files each waiting output made it skip, by the task that made it, in `ProcessState::recordWaitingInStagedFiles()`, for its closing sentence, and `TaskFileHistoryRepository::waitingInStagedFilesForJobs()` counts them for its row on the Task Dashboard. |
 | `WaitingOutputCheck` | Answers `App\Library\Restore\WaitingOutputs` for the restores, which change an original outside a task run: Restore File Version refuses when an output waits for the file it puts back, for the live version it sets aside, or for a split part it sets aside, and Restore Backup Copy refuses when an output waits for the file its copy replaces. Each refusal names the task and changes nothing. |
 | `StagedSizeHealthCheck` | Raises a health issue past `tasks.staged.size_warning_gb`, reading the `bytes` column and never the disk. |
 
@@ -3097,7 +3125,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 
 These steps add a built-in task. A user adds a task of their own as one file in the data
 root's `tasks/` folder, which [SCRIPT_TASKS.md](SCRIPT_TASKS.md) describes. Steps 2 to 6 apply
-to a script too, except that a script cannot declare `stagesOutput`.
+to a script too, except that a script cannot declare a `stagedAdjustment`.
 
 1. Create the class in `src/Tasks/User/`, extending `AbstractBatchProcessor`, and give it a
    `#[Task(key: …, label: …, writesFiles: …, description: …, icon: …, category: …)]`
@@ -3216,7 +3244,9 @@ to a script too, except that a script cannot declare `stagesOutput`.
    through `ImageBasedModelNeeds`, and `TasksThatReadWithTesseractCheckTheirModelsTest` holds every
    task that needs Tesseract to it. `TaskManualPagesTest` fails a task page that names a
    tool its task declares neither way. Declare `stagesOutput` when the task produces a file
-   that replaces or splits the original.
+   that replaces or splits the original, which `TaskStagesItsNewVersionsInventoryTest` checks. A task
+   that also edits an MKV where it stands takes `FinishedOutput::DESCRIPTION_WITH_MKV_EDITS` in
+   `sharedOptionDescriptions`.
 6. Emit progress through the reporter, and check `isCancelRequested()` in a long loop that
    runs no external command.
 7. Test it. `AbstractBatchProcessor` gives dry-run for free, and a dry-run test that only

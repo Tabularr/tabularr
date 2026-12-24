@@ -343,6 +343,36 @@ final class TaskFileHistoryRepositoryTest extends TestCase
     }
 
     /**
+     * A run says how many files it skipped because an output waited for them, by the task that made
+     * the output, whether the reason stands in the file's report or in the run's list of reasons. A
+     * skip for another reason counts for none.
+     */
+    public function testWaitingOutputsAreCountedByTheTaskThatMadeThem(): void
+    {
+        $other = static fn(string $task): string => "'" . FileReport::summary(sprintf(FileReport::REASON_STAGED_BY_OTHER_TASK, $task))
+            ->withCode(FileReport::CODE_STAGED_BY_OTHER_TASK)->toJson() . "'";
+        $this->db->exec(
+            'INSERT INTO "runtime"."job_files" (job_id, media_file_id, status, effect, report_json) VALUES
+                (1, 701, \'skipped\', NULL, ' . $other('Convert to MKV') . '),
+                (1, 702, \'skipped\', NULL, ' . $other('Convert to MKV') . '),
+                (1, 703, \'skipped\', NULL, ' . $other('Fix Audio Sync Delay') . '),
+                (1, 704, \'skipped\', NULL, \'' . FileReport::summary(FileReport::REASON_STAGED)->toJson() . '\'),
+                (1, 705, \'skipped\', NULL, NULL),
+                (1, 706, \'skipped\', NULL, \'{broken\'),
+                (2, 707, \'skipped\', NULL, NULL)',
+        );
+        $repo = $this->repo();
+        $this->db->exec('INSERT INTO "runtime"."job_file_reasons" (job_id, reason_id, summary) VALUES (1, 1, \'' . FileReport::REASON_STAGED . '\'), (2, 1, \'In use\')');
+        $this->db->exec('UPDATE "runtime"."job_listed_files" SET reason_id = 1 WHERE media_file_id IN (705, 707)');
+
+        self::assertSame(
+            [1 => ['' => 2, 'Convert to MKV' => 2, 'Fix Audio Sync Delay' => 1]],
+            self::assertSucceeded($repo->waitingInStagedFilesForJobs([1, 2, 3])),
+        );
+        self::assertSame([], self::assertSucceeded($repo->waitingInStagedFilesForJobs([])));
+    }
+
+    /**
      * A file the run put off leaves the Skipped tab for Deferred, so a run that waits on files
      * shows which ones Retry Deferred takes, and a skip for another reason stays under Skipped.
      */

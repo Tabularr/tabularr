@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Diagnostics;
 
 use App\Core\Diagnostics\ProcessImagePath;
+use App\Core\Platform\HostPlatform;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -13,12 +14,6 @@ use PHPUnit\Framework\TestCase;
  */
 final class ProcessImagePathTest extends TestCase
 {
-    /** Sets the cached kernel32 binding: false stands for a Windows process whose FFI cannot reach kernel32, null binds again. */
-    public static function setBinding(?bool $binding): void
-    {
-        (new \ReflectionProperty(ProcessImagePath::class, 'kernel32'))->setValue(null, $binding);
-    }
-
     public function testThisProcessIsThePhpThatRunsTheTests(): void
     {
         if (PHP_OS_FAMILY === 'Darwin') {
@@ -34,6 +29,12 @@ final class ProcessImagePathTest extends TestCase
 
         self::assertNotSame('', $path);
         self::assertSame(strtolower((string) realpath(PHP_BINARY)), strtolower((string) realpath($path)));
+    }
+
+    /** A test whose process numbers are made up asks as macOS, which answers nothing on any computer. */
+    public function testAskedAsMacOsItReadsNoProcessOfThisComputer(): void
+    {
+        self::assertSame('', (new ProcessImagePath(HostPlatform::MacOs))->of((int) getmypid()));
     }
 
     public function testAProcessThatDoesNotExistHasNoPath(): void

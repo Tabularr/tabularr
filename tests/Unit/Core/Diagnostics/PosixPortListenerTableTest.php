@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Diagnostics;
 
 use App\Core\Diagnostics\PosixPortListenerTable;
+use App\Core\Diagnostics\ProcessImagePath;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Process\ExecutableSearch;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Runtime\FakeCommandOutputReader;
@@ -35,9 +37,19 @@ final class PosixPortListenerTableTest extends TestCase
     LISTEN 0      128          0.0.0.0:22         0.0.0.0:*    users:(("sshd",pid=655,fd=3))
     TXT;
 
+    /** A table that asks this computer about no process, because a fixture's pid can be a real one here. */
     private function table(FakeCommandOutputReader $reader): PosixPortListenerTable
     {
-        return new PosixPortListenerTable($reader);
+        return new PosixPortListenerTable($reader, new ProcessImagePath(HostPlatform::MacOs));
+    }
+
+    /** The pid of this very process stands for a fixture's pid that a real process holds. */
+    public function testAFixturesPidIsNeverLookedUpOnTheComputerThatRunsTheTests(): void
+    {
+        $pid = getmypid();
+        $listeners = $this->table(new FakeCommandOutputReader([]))->parse("LISTEN 0 5 0.0.0.0:7676 0.0.0.0:* users:((\"fixture\",pid={$pid},fd=3))", 7676);
+
+        self::assertSame("fixture (pid {$pid})", $listeners[0]->program());
     }
 
     public function testFindsTheListenerWithItsOwner(): void

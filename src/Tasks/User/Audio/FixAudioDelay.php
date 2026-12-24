@@ -57,6 +57,7 @@ use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
 use DI\DependencyException;
@@ -75,6 +76,11 @@ use DI\NotFoundException;
     triggerable  : Triggerable::Yes,
     lossy        : true,
     stagesOutput : true,
+    // Before version 5 every preset held the value the panel showed, so one that holds this task's own
+    // value of Finished Output follows the stricter of that value and the setting now.
+    sharedOptionEarlierDefaults: [
+        FinishedOutput::OPTION => [['version' => 5, 'value' => 'wait-when-unsure', 'saved' => TaskOptionHistory::FOLLOW]],
+    ],
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
         'reason' => 'It reads each audio track\'s delay from the container, where mkvmerge and MediaInfo must not disagree, and pads the audio by that delay, so it guesses no time a person could move.',
     ]),

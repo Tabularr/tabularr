@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\DataRoot\PinsATemporaryDataRoot;
 use Tests\Support\Process\NoCommandDeadline;
+use Tests\Support\Process\OutlivingPhpChild;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TempPathProviderFactory;
 use Tests\Support\ToolAvailabilityFactory;
@@ -37,6 +38,9 @@ final class ScriptTaskProbeTest extends TestCase
 
     private HandFilledFolder $folder;
 
+    /** Where the runner of the last probe keeps what its child writes. */
+    private string $runnerTemp = '';
+
     protected function setUp(): void
     {
         $this->pinTemporaryDataRoot();
@@ -46,8 +50,10 @@ final class ScriptTaskProbeTest extends TestCase
         $this->folder = new HandFilledFolder($tasks);
     }
 
+    /** On Windows a child that was ended holds the files it wrote to for a moment longer. */
     protected function tearDown(): void
     {
+        OutlivingPhpChild::awaitRelease($this->runnerTemp);
         $this->unpinTemporaryDataRoot();
     }
 
@@ -79,7 +85,7 @@ final class ScriptTaskProbeTest extends TestCase
             new SystemMonotonicClock(),
             $logger,
             ToolAvailabilityFactory::configured(),
-            TempPathProviderFactory::under($this->createTemporaryDirectory('script-probe-temp')),
+            TempPathProviderFactory::under($this->runnerTemp = $this->createTemporaryDirectory('script-probe-temp')),
             new NoCommandDeadline(),
         );
 
@@ -128,6 +134,19 @@ final class ScriptTaskProbeTest extends TestCase
         self::assertSame(['max_size_mb'], array_column($definition->getOptionsSchema(), 'key'));
     }
 
+    /** A script that hands its new version to FileInstaller has it wait as a built-in task does. */
+    public function testAScriptTaskMayHaveItsOutputWait(): void
+    {
+        $this->place(self::FIXTURES . '/StagesOutput.php', 'StagesOutput.php');
+
+        $answer = $this->answer($this->probe(), 'StagesOutput.php');
+
+        self::assertNull($answer->error);
+        $definition = $answer->declaration?->definition();
+        self::assertTrue($definition?->stagesOutput());
+        self::assertContains('finished_output', array_column($definition->getMasterOptionsSchema(), 'key'));
+    }
+
     /** @return iterable<string, array{string, string}> */
     public static function refusedFixtures(): iterable
     {
@@ -150,7 +169,7 @@ final class ScriptTaskProbeTest extends TestCase
         yield 'an unknown category' => ['UnknownCategory', 'declares the category "general"'];
         yield 'a plan' => ['DeclaresAPlan', 'declares a plan'];
         yield 'built-in presets' => ['DeclaresBuiltInPresets', 'declares built-in presets'];
-        yield 'staged output' => ['StagesOutput', 'declares stagesOutput, and a script cannot stage its output'];
+        yield 'staged output of a task that changes no file' => ['StagesWithoutChanging', 'declares stagesOutput without mutatesFiles'];
         yield 'new in its attribute' => ['BuildsInItsAttribute', 'builds an object with new in an attribute'];
         yield 'no attribute' => ['NoTaskAttribute', 'carries no #[Task] attribute'];
         yield 'an attribute that cannot be built' => ['MissingWritesFiles', 'cannot be read'];

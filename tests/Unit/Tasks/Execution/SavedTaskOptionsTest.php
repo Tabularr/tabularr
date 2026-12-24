@@ -10,6 +10,9 @@ use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
+use App\Tasks\User\Audio\FixAudioDelay;
+use App\Tasks\User\Convert\Remux;
+use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
@@ -35,11 +38,31 @@ final class SavedTaskOptionsTest extends TestCase
         $definition = self::definition();
 
         self::assertSame(['delay' => 2, 'finished_output' => 'always-wait'], SavedTaskOptions::forRun($definition, ['auto_accept' => false, 'delay' => 2], 0));
-        self::assertSame(['finished_output' => 'install'], SavedTaskOptions::forRun($definition, ['auto_accept' => true], 0));
-        self::assertSame(['finished_output' => 'install'], SavedTaskOptions::forRun($definition, ['auto_accept' => 'true'], 0));
+        self::assertSame([], SavedTaskOptions::forRun($definition, ['auto_accept' => true], 0), 'On was the default, so the set follows the setting.');
+        self::assertSame([], SavedTaskOptions::forRun($definition, ['auto_accept' => 'true'], 0));
         self::assertSame(['finished_output' => 'always-wait'], SavedTaskOptions::forRun($definition, ['auto_accept' => '0'], 0));
         self::assertSame(['finished_output' => 'install'], SavedTaskOptions::asRan($definition, ['auto_accept' => 1]));
-        self::assertSame(['finished_output' => 'install'], SavedTaskOptions::forRun(null, ['auto_accept' => 1], 0), 'A master option reads the same for a task this version lacks.');
+        self::assertSame(['finished_output' => 'always-wait'], SavedTaskOptions::forRun(null, ['auto_accept' => 0], 0), 'A master option reads the same for a task this version lacks.');
+    }
+
+    /**
+     * Run Task saved the Finished Output it showed into every preset, so a set from before version 5
+     * that holds the value the task had by default follows the setting now, and one that holds
+     * another value keeps it.
+     */
+    public function testASavedSetFollowsTheSettingWhereItHoldsTheTasksDefaultFinishedOutput(): void
+    {
+        $registry = new TaskRegistry();
+        $remux = $registry->forClass(Remux::class);
+        $delay = $registry->forClass(FixAudioDelay::class);
+        $split = $registry->forClass(SplitMultiEpisodeFile::class);
+
+        self::assertSame([], SavedTaskOptions::forRun($remux, ['finished_output' => 'install'], 4));
+        self::assertSame(['finished_output' => 'always-wait'], SavedTaskOptions::forRun($remux, ['finished_output' => 'always-wait'], 4));
+        self::assertSame(['finished_output' => 'install'], SavedTaskOptions::forRun($remux, ['finished_output' => 'install'], 5), 'A set saved since holds only a value a person chose.');
+        self::assertSame([], SavedTaskOptions::forRun($delay, ['finished_output' => 'wait-when-unsure'], 4));
+        self::assertSame(['finished_output' => 'install'], SavedTaskOptions::forRun($delay, ['finished_output' => 'install'], 4), 'Install was never this task\'s default, so a person chose it.');
+        self::assertSame(['finished_output' => 'install'], SavedTaskOptions::forRun($split, ['finished_output' => 'install'], 4));
     }
 
     /**

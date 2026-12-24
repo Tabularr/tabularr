@@ -13,6 +13,7 @@ use App\Tasks\Jobs\RunWorkerLiveness;
 use App\Tasks\Jobs\RunWorkerVerdict;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Process\NoSuchProcess;
 
 /** Pins the liveness question the stale-run reaper and the bulk status override share. */
 final class RunWorkerLivenessTest extends TestCase
@@ -111,7 +112,7 @@ final class RunWorkerLivenessTest extends TestCase
             'own pid, no mark, updated just now'      => [new ProcessIdentity($own->pid, ''), $justNow, true],
             'own pid, no mark, updated long ago'      => [new ProcessIdentity($own->pid, ''), '2000-01-01 00:00:00', false],
             'own pid of the earlier version'          => [new ProcessIdentity($own->pid, ProcessIdentity::EARLIER_VERSION_MARK), $justNow, false],
-            'dead pid, updated just now'              => [new ProcessIdentity(999999, 'boot:1'), $within, false],
+            'dead pid, updated just now'              => [new ProcessIdentity(NoSuchProcess::PID, 'boot:1'), $within, false],
             'no pid inside the grace'                 => [ProcessIdentity::none(), $within, true],
             'no pid at the end of the grace'          => [ProcessIdentity::none(), $past, false],
             'no pid and an unreadable time'           => [ProcessIdentity::none(), 'invalid', true],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Audio;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -45,6 +46,8 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\SkipsAudioFfmpegCannotDecode;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Contracts\ToolFiles;
@@ -114,6 +117,11 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
         ],
     ],
     mutatesFiles : true,
+    stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It writes the languages it worked out into the tracks. A wrong one is corrected in ' . NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' once the output is accepted.',
+    ]),
+    sharedOptionDescriptions: [FinishedOutput::OPTION => FinishedOutput::DESCRIPTION_WITH_MKV_EDITS],
     leavesDiscTreesWhole: true,
     toolsFor: [
         'An MKV' => [ExternalTool::MkvPropEdit],

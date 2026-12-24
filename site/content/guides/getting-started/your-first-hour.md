@@ -183,7 +183,11 @@ The *Safety* step decides whether Tabularr may touch your files. *Read and Write
 | Metadata from Sonarr, Radarr, Lidarr, Plex, Jellyfin, Emby, TMDB, and TVDB | Replacing a file and moving the old one to the trash |
 | Playback, tags, and media server updates | Emptying the trash on its schedule |
 
-The same step decides whether a task may run on a folder outside your libraries, such as a downloads folder, and where the trash goes. It also lists the *Media Tools*. MediaInfo reads each file's tracks, so the first scan needs it. FFmpeg plays, checks, and converts files, and MKVToolNix edits MKV files. On Windows, check the tools and saving the step downloads them. Everywhere else they come from the system's package manager or the container image, and the step shows the command that installs any that are missing.
+The same step decides whether a task may run on a folder outside your libraries, such as a downloads folder, and where the trash goes.
+
+*Finished Output*, in the same step, decides what happens to the new version of a file that a task makes, such as a converted video. *Automatic* puts it in the original's place at once, and the original goes to the trash. *Always Wait* keeps every new version in {page:Staged} until you accept it, so you can look at each one first. You can change it later in {setting:tasks.default_finished_output} on {page:Settings.General}, and [Staged Files](/manual/tasks/staged-files) explains how waiting works.
+
+The step also lists the *Media Tools*. MediaInfo reads each file's tracks, so the first scan needs it. FFmpeg plays, checks, and converts files, and MKVToolNix edits MKV files. On Windows, check the tools and saving the step downloads them. Everywhere else they come from the system's package manager or the container image, and the step shows the command that installs any that are missing.
 
 ## Choose how it keeps up
 

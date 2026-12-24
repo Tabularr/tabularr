@@ -183,7 +183,8 @@ final class TasksDefinitions
                 ->constructorParameter('trackEditLaunchPlanner', get(TrackEditLaunchPlanner::class))
                 ->constructorParameter('endedOutputs', get(EndedOutputTemps::class))
                 ->constructorParameter('foundFiles', get(\App\Tasks\Execution\DryRunFoundFiles::class))
-                ->constructorParameter('planDraft', get(\App\Tasks\Jobs\PlanEntryDraft::class)),
+                ->constructorParameter('planDraft', get(\App\Tasks\Jobs\PlanEntryDraft::class))
+                ->constructorParameter('repeatedOptions', get(\App\Tasks\Execution\RepeatedRunOptions::class)),
             // Cancel and the reconciler remove the unfinished outputs of a worker that ended, which
             // the parameter is optional for only so that a test of something else may leave it out.
             TaskJobLifecycleRepository::class                 => autowire()

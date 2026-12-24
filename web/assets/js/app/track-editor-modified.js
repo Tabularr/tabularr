@@ -6,6 +6,7 @@
  * reorders enables Apply. It reads and writes the records of app/track-editor-model, so it
  * covers every file, drawn or not, and the drawn rows are painted from what it writes.
  */
+import {formatCount} from "app/count-formatter";
 import {appState} from "app/state";
 import {trackLabel, trackLabelTooltip} from "app/track-editor-ordering";
 import {FLAG_FIELDS, modelFiles} from "app/track-editor-model";
@@ -190,20 +191,60 @@ export function isReordered(file) {
 }
 
 /**
- * Whether the edits of the shown files write a new video. A video Edit Tracks writes with ffmpeg, as
- * the page states them, is rewritten by any edit, so is a video that is converted to MKV, and an MKV is by a removed or moved track. Every other MKV edit is made in place. It reads the marks
- * of `syncModifiedTracks()`.
+ * How many of the shown files with an edit are written as a new video, and how many are MKVs that
+ * the edit is written into where they stand. A video Edit Tracks writes with ffmpeg, as the page
+ * states them, is rewritten by any edit, so is a video that is converted to MKV, and an MKV is by a
+ * removed or moved track. Every other MKV edit is made in place. It reads the marks of
+ * `syncModifiedTracks()`.
  *
- * @returns {boolean}
+ * @returns {{newVideos: number, atOnce: number}}
  */
-export function writesNewVideo() {
-    return modelFiles().some((file) => {
+export function editedFileCounts() {
+    let newVideos = 0;
+    let atOnce = 0;
+    modelFiles().forEach((file) => {
         if (!file.supported || file.hidden || !file.tracks.some((track) => track.view.modifiedFields.length > 0)) {
-            return false;
+            return;
         }
-        if (file.converts || appState.editedByFfmpeg.includes(file.container)) {
-            return true;
+        if (file.converts || appState.editedByFfmpeg.includes(file.container) || isReordered(file) || file.tracks.some((track) => !track.keep)) {
+            newVideos++;
+        } else {
+            atOnce++;
         }
-        return isReordered(file) || file.tracks.some((track) => !track.keep);
     });
+    return {newVideos, atOnce};
+}
+
+/**
+ * Paints the note beside Apply Edits: what waits in Staged Files, and what is written into an MKV
+ * at once although Finished Output is Always Wait.
+ *
+ * `StagedOutputNote::forms()` writes every form of the note, so its words stand in one place, and
+ * this shows the form that fits the edits and writes the numbers into it. The page holds no note
+ * while nothing waits, and only the form about the replaced output when the dialog was opened from
+ * Staged Files.
+ *
+ * @param {{newVideos: number, atOnce: number}} counts from `editedFileCounts()`
+ */
+export function paintStagedNote({newVideos, atOnce}) {
+    const note = document.getElementById("et-staged-note");
+    if (!note) {
+        return;
+    }
+    const several = (/** @type {number} */ count) => (count === 1 ? "one" : "many");
+    let name = newVideos > 0 ? "waits" : "at-once";
+    if (newVideos > 0 && atOnce > 0 && note.querySelector('[data-staged-form="at-once"]')) {
+        name = `waits-${several(newVideos)}-at-once-${several(atOnce)}`;
+    }
+    let shown = false;
+    note.querySelectorAll("[data-staged-form]").forEach((form) => {
+        if (!(form instanceof HTMLElement)) {
+            return;
+        }
+        form.hidden = newVideos + atOnce === 0 || form.dataset.stagedForm !== name;
+        shown = shown || !form.hidden;
+        form.querySelectorAll('[data-staged-count="waits"]').forEach((number) => { number.textContent = formatCount(newVideos); });
+        form.querySelectorAll('[data-staged-count="at-once"]').forEach((number) => { number.textContent = formatCount(atOnce); });
+    });
+    note.hidden = !shown;
 }

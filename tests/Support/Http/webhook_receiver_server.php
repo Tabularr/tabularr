@@ -14,7 +14,10 @@ declare(strict_types=1);
  * lowercase name, its body and the number of connections open when it arrived. Every request
  * is answered with the same status after the same delay, and an empty body.
  *
- * Usage: php webhook_receiver_server.php <portFile> <logFile> [delayMs] [status] [lifetimeSeconds]
+ * With `together` it answers none before that many have been open at once, which proves that
+ * whoever sends them did so at the same time, however long a busy computer took to start them.
+ *
+ * Usage: php webhook_receiver_server.php <portFile> <logFile> [delayMs] [status] [lifetimeSeconds] [together]
  */
 
 $portFile = (string) ($argv[1] ?? '');
@@ -22,6 +25,8 @@ $logFile = (string) ($argv[2] ?? '');
 $delaySeconds = ((int) ($argv[3] ?? 0)) / 1000;
 $status = (int) ($argv[4] ?? 204);
 $lifetimeSeconds = (float) ($argv[5] ?? 60);
+$together = (int) ($argv[6] ?? 0);
+$mostOpen = 0;
 
 if ($portFile === '' || $logFile === '') {
     fwrite(STDERR, "usage: webhook_receiver_server.php <portFile> <logFile> [delayMs] [status] [lifetimeSeconds]\n");
@@ -66,6 +71,7 @@ while (microtime(true) < $deadline) {
         }
         stream_set_blocking($connection, false);
         $clients[] = ['socket' => $connection, 'buffer' => '', 'open' => count($clients) + 1, 'readyAt' => null];
+        $mostOpen = max($mostOpen, count($clients));
     }
 
     foreach ($clients as $index => $client) {
@@ -109,7 +115,7 @@ while (microtime(true) < $deadline) {
             ], JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX);
             continue;
         }
-        if (microtime(true) < $client['readyAt']) {
+        if ($mostOpen < $together || microtime(true) < $client['readyAt']) {
             continue;
         }
 
