@@ -13,6 +13,7 @@ covers:
   - web/assets/js/app/track-editor-drafts.js
   - web/assets/js/app/track-editor-presets.js
   - web/assets/js/app/track-editor-state.js
+  - web/assets/js/app/track-editor-fast-read.js
 ---
 
 *Tracks* under *Edit* in the right-click menu of a row in the {page:MediaTable}, or *Edit Tracks* in the *Tracks* section of the media panel, opens the dialog. It opens on one video, a selection of videos, or a folder. What you set in it is the plan, and *Apply Edits* starts {task:c89a360c} on the files with that plan. The task's page says what the task writes, which tool it uses, and how to undo it.
@@ -40,6 +41,12 @@ With the check on, *Apply Edits* converts each such video that you edited, with 
 - *Go Back* starts nothing and keeps your edits.
 
 The picture and the sound are copied without encoding them again. [Convert Unsupported Videos to MKV](../edit-tasks/edit-tracks.md#convert-unsupported-videos-to-mkv) on the task's page says what else the conversion does.
+
+## A notice that a codec can be wrong
+
+A library scan that finds many new files reads them with a fast MediaInfo read, which can show DTS for a DTS-HD Master Audio track, or leave out the channels or a part of the HDR format. A file whose tracks can be wrong in this way says so above them, until its *Detailed MediaInfo* is read. *Read Detailed MediaInfo* beside the notice reads it for every file in the list that waits for it, and then only the codecs and the details of those tracks change. Your edits, the order of the tracks, and your selection stay, and the presets you chose are applied again. Nothing is read until you choose the button, and you can apply your edits without it. The edit names each track by its place in the file, so it changes the track you chose, whatever the notice says of its codec.
+
+The run itself waits for the read as well. See [A file can wait for its Detailed MediaInfo](../edit-tasks/edit-tracks.md#a-file-can-wait-for-its-detailed-mediainfo).
 
 ## Removing tracks
 

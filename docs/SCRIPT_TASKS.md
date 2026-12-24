@@ -251,7 +251,8 @@ a whole library, `removesFiles` under a safety policy, the result profile, the p
 Files under Finished Output. The engine skips a protected file
 before a script sees it, whether the script claims its files or not. The declarations
 behind a task's labels in Run Task, `renamesOnly`, `keepsNoCopy`, `changesConnectedApps`,
-`lossy`, and `experimental`, work out its labels as TASK_ENGINE.md "Task labels" describes, and
+`lossy`, `experimental`, and `takesFilesOut` with the `removesFilesTitle` that words its tooltip,
+work out its labels as TASK_ENGINE.md "Task labels" describes, and
 a script also carries the Script label. A row stored before those declarations existed takes
 their defaults.
 

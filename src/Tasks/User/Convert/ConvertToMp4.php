@@ -115,6 +115,7 @@ use App\Tasks\Facts\LiveFileQuery;
     ],
     removesTracks: true,
     takesFilesOut: true,
+    removesFilesTitle: 'Puts an MP4 file in place of the original video, which goes to the trash.',
 )]
 class ConvertToMp4 extends AbstractBatchProcessor implements ScheduleOptionGuard, TriggerOptionGuard
 {

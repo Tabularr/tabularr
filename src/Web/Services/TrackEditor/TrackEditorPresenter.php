@@ -16,7 +16,11 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Rename\ArrMediaInfoFormatter;
 use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\DetailedMediaInfoField;
+use App\MediaInfo\DetailedMediaInfoNeed;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
+use App\MediaInfo\FastReadFacts;
+use App\MediaInfo\MediaInfoParseSpeed;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
@@ -69,7 +73,7 @@ final class TrackEditorPresenter
      * selection, because a file the database did not answer about is not one the library lost.
      *
      * @param list<int> $fileIds
-     * @return Result<list<array{mediaFileId:int,path:string,filename:string,container:string,iconHtml:string,supported:bool,converts:bool,reason:string,issues:list<array<string,mixed>>,analysis?:list<array<string,mixed>>,tracks:list<array<string,mixed>>}>>
+     * @return Result<list<array{mediaFileId:int,path:string,filename:string,container:string,iconHtml:string,supported:bool,converts:bool,reason:string,fastRead:bool,issues:list<array<string,mixed>>,analysis?:list<array<string,mixed>>,tracks:list<array<string,mixed>>}>>
      */
     public function fileViews(array $fileIds): Result
     {
@@ -98,12 +102,12 @@ final class TrackEditorPresenter
             ];
             $converts = TrackEditConversion::isUnsupportedVideo($file->filePath);
             if (!$converts && !in_array($container, self::SUPPORTED_CONTAINERS, true)) {
-                $views[] = $base + ['supported' => false, 'converts' => false, 'reason' => self::unsupportedReason($file->filePath, $container), 'issues' => [], 'tracks' => []];
+                $views[] = $base + ['supported' => false, 'converts' => false, 'reason' => self::unsupportedReason($file->filePath, $container), 'fastRead' => false, 'issues' => [], 'tracks' => []];
                 continue;
             }
             $record = $this->loadRecord($fileId);
             if (!$record instanceof MediaInfoRecord) {
-                $views[] = $base + ['supported' => false, 'converts' => false, 'reason' => NameMark::fromStars('The tracks of this file have not been read. Scan it, then open *Edit Tracks* again.'), 'issues' => [], 'tracks' => []];
+                $views[] = $base + ['supported' => false, 'converts' => false, 'reason' => NameMark::fromStars('The tracks of this file have not been read. Scan it, then open *Edit Tracks* again.'), 'fastRead' => false, 'issues' => [], 'tracks' => []];
                 continue;
             }
 
@@ -127,12 +131,30 @@ final class TrackEditorPresenter
                 // Whether an edit of the file is made in an MKV, because its own container holds none.
                 'converts'         => $converts,
                 'reason'           => '',
+                'fastRead'         => $this->canShowAWrongFact($record, $fileId),
                 'issues'           => TrackIssuePresenter::payload($issues),
                 'analysis'         => $analysis,
                 'tracks'           => $tracks,
             ];
         }
         return Result::successWithArray($views);
+    }
+
+    /**
+     * Whether the row the tracks are listed from is a fast read that can hold a wrong codec, channel
+     * layout, or HDR format for one of them, which the list then says. A row whose read fails counts as
+     * one that cannot, because the list is only a page that shows what is stored.
+     */
+    private function canShowAWrongFact(MediaInfoRecord $record, int $mediaFileId): bool
+    {
+        if ($record->general?->parseSpeed !== MediaInfoParseSpeed::Fast) {
+            return false;
+        }
+        $read = $this->mediainfoRepository->fastReadTracks($mediaFileId)->log($this->resultHandler, __METHOD__);
+        $fast = $read->isSuccess() ? $read->getValue() : null;
+        $shown = DetailedMediaInfoNeed::ofEveryTrack(DetailedMediaInfoField::AudioFormat, DetailedMediaInfoField::AudioChannelLayout, DetailedMediaInfoField::VideoHdrFormat);
+
+        return is_array($fast) && FastReadFacts::canHideAny($shown, $fast['audio'], $fast['video']);
     }
 
     /** Why a file is listed with no tracks to edit. */

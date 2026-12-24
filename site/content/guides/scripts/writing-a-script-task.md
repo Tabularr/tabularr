@@ -281,7 +281,7 @@ Set `movesFiles: true` as well when the script moves or deletes the files it is 
 
 Set `stagesOutput: true` when the script writes a new version of a file and installs it with `FileInstaller`. The script's *Run Options* then show *Finished Output*, and with it at *Always Wait* each new version waits in {page:Staged} until you accept it.
 
-Two more add a label of their own: `lossy: true` for a script that re-encodes audio or video, and `experimental: 'Why'` for one that is new or unproven, with your text as the label's tooltip.
+Three more add a label of their own: `lossy: true` for a script that re-encodes audio or video, `experimental: 'Why'` for one that is new or unproven, with your text as the label's tooltip, and `takesFilesOut: true` for one that can take files or folders out of the library, which shows the red *Removes Files*. With `removesFilesTitle: 'What goes'` beside it, the label's tooltip says in your words what goes and what takes its place.
 
 ## Give it a key of its own
 

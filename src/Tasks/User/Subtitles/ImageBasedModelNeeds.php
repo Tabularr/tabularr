@@ -27,8 +27,8 @@ use App\Tools\Provisioning\OcrModelSet;
 class ImageBasedModelNeeds
 {
     /**
-     * The MPEG program streams, a DVD's VOB files and their kin, whose VobSub tracks no model reads,
-     * because a DVD keeps their language and colors in its IFO files.
+     * The MPEG program streams, a DVD's VOB files and their kin, whose VobSub tracks wait for no
+     * model here, because their language is in the DVD's IFO file, which only the run opens.
      *
      * @var list<string>
      */

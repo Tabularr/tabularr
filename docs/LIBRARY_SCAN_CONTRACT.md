@@ -553,7 +553,9 @@ library, and each read took 61 ms, so a scan of new files does it in the same sc
 owe it. A scan that reads several files at once collects these files while its MediaInfo reads
 run and reads their writers together once its records are written, as many at once as its
 MediaInfo reads, because one read after another beside the MediaInfo reads made a warm scan of
-the lab library 19% slower.
+the lab library 19% slower. An ffprobe that hangs costs a read its whole time limit, 45 s, so once one
+such read of a scan has passed it, the scan ends the others and starts no more, which `StatisticsWriterRun`
+holds for every MediaInfo pass of the scan, and says so in one line of its log. The files stay owed.
 
 A file a library held before the column existed is read in the background by the runner's
 `StatisticsWriterBackfillDuty`, newest files first, as many at once as MediaInfo Workers allows,
@@ -1124,6 +1126,8 @@ sequence.
 | `name-trade` | Files that trade names, with the one that waits in a hidden folder, written before each step, with the number of the write as the subject | `NameTrades` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedNameTrades` |
 | `file-record` | What Sonarr, Radarr, or Lidarr records for a file a task renames, written before the rename, with the number of the write as the subject | `KeptFileRecords::keep()` | The run itself, or Finish Stopped Renames, through `StoppedFileRecords` |
 | `rename-run` | A run of a task that writes an Undo list, written before its first file, with the number of the write as the subject, and the run's job and the volume of each library folder that answers in the detail | `StoppedRunLists::begin()`, from `BatchProcessor` | The run itself once it ended whole, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedRunLists` |
+| `title-folder-move` | A title folder that Rename Title Folders to Match Media Manager asked Sonarr or Radarr to move, written before the request, with the number of the write as the subject, the folder before the move as the subject path, and the folder after it in the detail | `StoppedTitleFolderMoves::begin()` | The run itself once the library has the new folder, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedTitleFolderMoves` |
+| `reorder-rename` | The episodes a person chose in Reorder Files for a series no media manager manages, with the rename that follows them, written before the first choice is kept, with the number of the write as the subject, the series' folder as the subject path, and the choices in the detail | `ReorderFiles` | `ReorderFiles` once Rename Files to Episode Order is queued, or `ReorderRenameDuty` when the process was killed before that |
 | `speech-profile` | The speech profile of a video a subtitle sync asked for, with one attempt when it cannot be read | `SpeechProfileAsks::ask()` | Read Audio for Subtitle Checks |
 
 ## A scan over selected paths stays inside them

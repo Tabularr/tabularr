@@ -120,6 +120,7 @@ class TaskDefinition
      * @param list<string> $searchTerms The words a person may search for the task by that its name and description do not hold.
      * @param bool $reviewReasonForEveryFile Whether the reason a run gives for holding a file for a look is the same for every file.
      * @param TrackReplacement|null $replacesTracksWith What the task puts in the place of the tracks it removes, or null for nothing.
+     * @param string $removesFilesTitle What a run takes out of the library, what takes its place, and where the original goes, or an empty string for the general sentence.
      */
     public function __construct(
         private readonly string $key,
@@ -210,6 +211,7 @@ class TaskDefinition
         private readonly array $searchTerms = [],
         private readonly bool $reviewReasonForEveryFile = false,
         private readonly ?TrackReplacement $replacesTracksWith = null,
+        private readonly string $removesFilesTitle = '',
     ) {
         $this->requiredTools = array_values(array_filter(
             $requiredTools,
@@ -450,6 +452,12 @@ class TaskDefinition
     public function takesFilesOut(): bool
     {
         return $this->removesFiles || ($this->takesFilesOut && !$this->deletesWrittenFiles);
+    }
+
+    /** The tooltip the task declares for its Removes Files label, or an empty string when it declares none. */
+    public function removesFilesTitle(): string
+    {
+        return $this->removesFilesTitle;
     }
 
     /**

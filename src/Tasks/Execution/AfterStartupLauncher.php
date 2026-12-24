@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Background\RunnerStartupWait;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
+use App\Tasks\Jobs\TaskJob;
 
 /**
  * Launches a run that Tabularr starts by itself, and holds it until the startup wait has ended.
@@ -20,7 +21,8 @@ use App\Core\Utils\DbClock;
  * {@see TaskHandler::launchDelayed()}, so the Tasks page shows when it starts, and a restart or a
  * recycle of the runner keeps that start. The wait counts from the runner's first start in this
  * launch of the server, which {@see RunnerStartupWait} keeps through a recycle. Once the wait has
- * ended, a launch starts at once, as {@see TaskHandler::launch()} does.
+ * ended, a launch starts at once, as {@see TaskHandler::launch()} does. Every run launched through here
+ * is marked, so {@see StartupWaitDuty} knows which runs of the queue the wait is for.
  *
  * A person is never held by it. A person's Run Task queues a run of its own beside a run that
  * waits, a save, a restore, or a settings import starts the waiting run through
@@ -50,7 +52,11 @@ class AfterStartupLauncher
      */
     public function launch(array $input, bool $forAPerson = false): Result
     {
-        $left = $forAPerson ? 0 : $this->startupWait->secondsLeft();
+        if ($forAPerson) {
+            return $this->taskHandler->launch($input);
+        }
+        $input[TaskJob::STARTUP_WAIT_OPTION] = true;
+        $left = $this->startupWait->secondsLeft();
 
         return $left > 0 ? $this->taskHandler->launchDelayed($input, $left) : $this->taskHandler->launch($input);
     }

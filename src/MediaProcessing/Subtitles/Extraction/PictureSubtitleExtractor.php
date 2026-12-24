@@ -34,7 +34,8 @@ use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
  * folder, mkvextract writes its two files from there, and the MKV is deleted. mkvextract writes no
  * DVB track, so FFmpeg copies a DVB track of any container, an MKV included, into a transport
  * stream, the form a broadcast carries it in, with the times FFmpeg reads, which start where the
- * video starts.
+ * video starts. A VobSub track of a VOB file whose DVD's IFO file is known is written with the
+ * colors and the language of that IFO, with no MKV between.
  *
  * Before it copies anything, it asks for the room the copies need in the temp folder, each track's
  * stream size and twice that for a VobSub track that goes through a temp MKV, as every output asks
@@ -102,7 +103,23 @@ class PictureSubtitleExtractor
             }
         }
         if (!$matroska) {
+            $dvd = [];
             foreach ($vobSub as $track) {
+                $stream = $track->getDvdStream();
+                if ($stream !== null) {
+                    $dvd[] = ['stream' => $stream, 'file' => $track->getSubtitleFile()->getRealPath()];
+                }
+            }
+            if ($dvd !== []) {
+                $result = $this->reader->extractDvdTracks($taskRunFile->getRealPath(), $dvd)->log($this->resultHandler, __METHOD__);
+                if ($result->isFailure()) {
+                    return $this->failed($taskRunFile, $tracks, $result);
+                }
+            }
+            foreach ($vobSub as $track) {
+                if ($track->getDvdStream() !== null) {
+                    continue;
+                }
                 $result = $this->vobSubThroughMatroska($taskRunFile, $track)->log($this->resultHandler, __METHOD__);
                 if ($result->isFailure()) {
                     return $this->failed($taskRunFile, $tracks, $result);

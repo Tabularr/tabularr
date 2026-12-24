@@ -109,6 +109,16 @@ class StoppedRenameFolders
         return $this->locations->answeringFolders(array_values(array_unique($this->configured())));
     }
 
+    /**
+     * The library and work folders that hold `$folder` and answer, for the record of one title folder's move.
+     *
+     * @return list<string>
+     */
+    public function libraryFoldersOf(string $folder): array
+    {
+        return $this->locations->answeringFolders(array_values(array_unique(array_filter($this->configured(), static fn(string $root): bool => str_starts_with($folder, $root . '/')))));
+    }
+
     /** @return list<string> */
     private function configured(): array
     {

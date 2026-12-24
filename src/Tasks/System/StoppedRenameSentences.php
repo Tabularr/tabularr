@@ -123,6 +123,9 @@ final class StoppedRenameSentences
 
     private static function waiting(string $run, StoppedRename $rename): string
     {
+        if ($rename->isLibraryOnly && $rename->folders !== []) {
+            return sprintf('%s ended before the library had the new name of the title folder %s, because %s. Tabularr tries again by itself.', $run, basename((string) array_key_first($rename->folders)), rtrim((string) $rename->why, '.'));
+        }
         if ($rename->isLibraryOnly) {
             return sprintf('%s ended before the library had the new file names of its files, and the library still lists them by the old ones, because %s. Tabularr tries again by itself.', $run, rtrim((string) $rename->why, '.'));
         }

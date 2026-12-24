@@ -40,6 +40,7 @@ use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ListedRunTitles;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Processors\ReportUnitTracker;
+use App\Tasks\Batch\Processors\StoppedTitleFolderMoves;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\MetadataChangeKind;
@@ -94,6 +95,9 @@ final class SyncTitleFolderNameTest extends TestCase
 
     /** @var list<string> What the media manager, the kept names, and the stored paths were asked, in order. */
     private array $asked = [];
+
+    /** @var list<string> What the run wrote down of each move, and the request between, in order. */
+    private array $written = [];
 
     /** @var list<FileUseProbe> The checks Check File Use asks, none unless a test adds one. */
     private array $fileUseProbes = [];
@@ -200,6 +204,56 @@ final class SyncTitleFolderNameTest extends TestCase
 
         self::assertTrue($this->requestedRename($broadcaster, true)->changed);
         self::assertSame(['library Show (2020) > New Folder', 'server'], $this->asked);
+    }
+
+    /** @return iterable<string, array{Result<null>, bool, list<string>}> How a move ends, and what becomes of the note of it. */
+    public static function endsOfAMove(): iterable
+    {
+        yield 'the library follows the folder' => [Result::success(), true, ['write Show (2020) > New Folder', 'request', 'done']];
+        yield 'Sonarr did not finish in time' => [Result::runtimeFailure('Main command 9 (MoveSeries) was still started after 600 seconds.'), false, ['write Show (2020) > New Folder', 'request', 'left']];
+        yield 'this host sees the folder at neither path' => [Result::success(), false, ['write Show (2020) > New Folder', 'request', 'left']];
+    }
+
+    /**
+     * The move is written down before Sonarr is asked for it, and the note goes only once the library has
+     * the new folder, so a run stopped at any point in between leaves it for the background runner.
+     *
+     * @param Result<null> $finished
+     * @param list<string> $written
+     */
+    #[DataProvider('endsOfAMove')]
+    public function testTheMoveIsWrittenDownBeforeItIsAskedFor(Result $finished, bool $isSeen, array $written): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Show (2020)');
+        $this->servarrProcessor->method('renameTitleDirectory')->willReturnCallback(function (string $titlePath, ?array $files, ?\Closure $beforeRequest): Result {
+            self::assertNotNull($beforeRequest);
+            $beforeRequest('/media/Series/New Folder');
+            $this->written[] = 'request';
+
+            return Result::successWithObject(new MediaManagerFolderRename('New Folder', MediaManagerFolderRenameState::Requested, newTitlePath: '/media/Series/New Folder', itemId: 42));
+        });
+        $this->servarrProcessor->method('awaitTitleFolderMove')->willReturn($finished);
+        $this->remoteRenameWait->method('untilSeen')->willReturn($isSeen);
+
+        $this->processor()->processBatch(new BatchContext([new TaskRunFile('/media/Series/Show (2020)/S01/e01.mkv')]));
+
+        self::assertSame($written, $this->written);
+    }
+
+    /** The folder an option names is written down too, by the name the option gives it. */
+    public function testAMoveToAnOptionsNameIsWrittenDownToo(): void
+    {
+        $titlePath = $this->suggestsFor('/media/Series/Old', 'Café ★ A Title (2002) {tvdb-1}');
+        $this->servarrProcessor->method('moveTitleDirectory')->willReturnCallback(function (string $titlePath, string $name, ?\Closure $beforeRequest): Result {
+            self::assertNotNull($beforeRequest);
+            $beforeRequest(dirname($titlePath) . '/' . $name);
+
+            return Result::commandFailure('The media manager did not accept the title path update');
+        });
+
+        $this->processor(options: ['replace_special_characters' => true])->processBatch(new BatchContext([new TaskRunFile($titlePath . '/S01/e01.mkv')]));
+
+        self::assertSame(['write Old > Café _ A Title (2002) {tvdb-1}', 'left'], $this->written, 'Sonarr may have taken a request it gave no answer to');
     }
 
     /**
@@ -1152,6 +1206,18 @@ final class SyncTitleFolderNameTest extends TestCase
         $this->servarrProcessor->method('suggestTitleDirectory')->willReturn(Result::successWithObject(new MediaManagerFolderSuggestion('Show', 'New Folder', true)));
         $moved = new MovedTitleFolder($locations, $writes, $this->remoteRenameWait, $broadcaster, self::createStub(ResultHandler::class), $logger);
 
+        $written = self::createStub(StoppedTitleFolderMoves::class);
+        $written->method('begin')->willReturnCallback(function (string $oldPath, string $newPath): int {
+            $this->written[] = 'write ' . basename($oldPath) . ' > ' . basename($newPath);
+
+            return 9;
+        });
+        $written->method('end')->willReturnCallback(function (int $id, bool $isFollowed): void {
+            if ($id > 0) {
+                $this->written[] = $isFollowed ? 'done' : 'left';
+            }
+        });
+
         return new SyncTitleFolderName(
             $config,
             $logger,
@@ -1169,6 +1235,7 @@ final class SyncTitleFolderNameTest extends TestCase
             $moved,
             new TaskDeadline(new SettableMonotonicClock()),
             $this->runs ?? self::createStub(EpisodeRenameRunFactory::class),
+            $written,
         );
     }
 

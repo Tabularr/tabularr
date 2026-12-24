@@ -647,6 +647,7 @@ App\Web\Services\MediaTableService
 App\Web\Services\MixedEditSelectionResolver
 App\Web\Services\NoAccountPage
 App\Web\Services\PathActionPlanBuilder
+App\Web\Services\ReorderRenameDuty
 App\Web\Services\ServerFilesystemRoots
 App\Web\Services\SetEpisodeOrderPreview
 App\Web\Services\SettingsSearchIndex
