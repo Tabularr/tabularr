@@ -19,6 +19,7 @@ use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJob;
 
 /**
  * Translates a {@see Schedule} row into a {@see TaskHandler::launch()} input and fires it.
@@ -123,7 +124,7 @@ class ScheduledTaskLauncher
             $input['target_paths'] = $targetPaths;
         }
 
-        $launchResult = $startDelaySeconds > 0 ? $this->taskHandler->launchDelayed($input, $startDelaySeconds) : $this->taskHandler->launch($input);
+        $launchResult = $startDelaySeconds > 0 ? $this->taskHandler->launchDelayed([...$input, TaskJob::STARTUP_WAIT_OPTION => true], $startDelaySeconds) : $this->taskHandler->launch($input);
         if ($triggerSource === self::TRIGGER_MANUAL) {
             // Run Now shows the refusal, and nobody waits for a run that came due.
             $launchResult = $launchResult->asAnswer();

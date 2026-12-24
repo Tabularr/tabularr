@@ -25,9 +25,10 @@ interface MediaManagerFolderRenamer extends ConnectionPort
      * what prevents the request.
      *
      * @param list<TaskRunFile> $taskRunFiles The title's files in this run.
+     * @param (\Closure(string): void)|null $beforeRequest Called with the folder's new path right before the request that moves it is sent, and never where none is sent.
      * @return Result<MediaManagerFolderRename>
      */
-    public function renameTitleFolder(string $titlePath, array $taskRunFiles): Result;
+    public function renameTitleFolder(string $titlePath, array $taskRunFiles, ?\Closure $beforeRequest = null): Result;
 
     /**
      * Asks the media manager to move the title's folder to `$folderName` in the same parent
@@ -35,9 +36,10 @@ interface MediaManagerFolderRenamer extends ConnectionPort
      * {@see renameTitleFolder()} does. A dry run sends nothing. The answer carries the ID the media
      * manager holds the title under, as `tvdb-81189`.
      *
+     * @param (\Closure(string): void)|null $beforeRequest As in {@see renameTitleFolder()}.
      * @return Result<MediaManagerFolderRename>
      */
-    public function moveTitleFolder(string $titlePath, string $folderName): Result;
+    public function moveTitleFolder(string $titlePath, string $folderName, ?\Closure $beforeRequest = null): Result;
 
     /**
      * Waits until the media manager says it has done the move of a requested rename. A failure

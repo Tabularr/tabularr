@@ -37,7 +37,8 @@ class ImageBasedTrackReader
 {
     /**
      * The MPEG program streams, a DVD's VOB files and their kin, which hold neither a track's
-     * language nor a VobSub track's colors, because a DVD keeps both in its IFO files.
+     * language nor a VobSub track's colors, because a DVD keeps both in its IFO files. A track whose
+     * IFO file is beside its VOB carries both as its DVD stream and is read.
      *
      * @var list<string>
      */
@@ -95,10 +96,11 @@ class ImageBasedTrackReader
     {
         $name = self::trackName($track);
         $extension = strtolower($taskRunFile->getExtension());
-        if (in_array($extension, self::PROGRAM_STREAMS, true) && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub) {
+        if ($track->getDvdStream() === null && in_array($extension, self::PROGRAM_STREAMS, true) && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub) {
             return new ImageBasedTrackGap(
                 ImageBasedTrackGapKind::ProgramStream,
                 $name . ' is a VobSub track of ' . (str_starts_with($extension, 'm') ? 'an ' : 'a ') . strtoupper($extension) . ' file, which holds neither the language of the track nor its colors, so Tabularr cannot read it.',
+                $track->getDvdGap(),
                 container: strtoupper($extension),
             );
         }

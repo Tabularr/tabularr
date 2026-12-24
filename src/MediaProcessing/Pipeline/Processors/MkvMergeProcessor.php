@@ -47,6 +47,9 @@ class MkvMergeProcessor implements RemuxProcessorInterface
      */
     private array $trackEditOrder = [];
 
+    /** @var list<string>|null */
+    private ?array $subtitleFiles = null;
+
     public function __construct(
         private readonly LoggerInterface $logger,
         private readonly ResultHandler   $resultHandler,
@@ -107,6 +110,21 @@ class MkvMergeProcessor implements RemuxProcessorInterface
         $this->trackEditOrder = $trackOrder;
     }
 
+    /**
+     * Sets the subtitle files of one track each that the next remux adds after the source's tracks.
+     * They are the tracks of a DVD's VOB file, so the source is then read alone, where mkvmerge would
+     * otherwise join the VOB files numbered after it, such as `VTS_01_2.VOB` after `VTS_01_1.VOB`,
+     * whose subtitles these files do not hold. An empty list is a VOB file of a DVD that holds no
+     * subtitle, and null, the default, any other source. No file is a default track, because a DVD
+     * shows a subtitle only once a person turns it on.
+     *
+     * @param list<string>|null $files
+     */
+    public function setSubtitleFiles(?array $files): void
+    {
+        $this->subtitleFiles = $files;
+    }
+
     /** @return Result<string> */
     #[\Override]
     public function remux(TaskRunFile $taskRunFile, bool $isRepair = false): Result
@@ -147,7 +165,8 @@ class MkvMergeProcessor implements RemuxProcessorInterface
             ->with('-o', $this->tempFile)
             ->withAll($sourceOptions)
             ->withAll($this->trackEditPreInputArgs)
-            ->with($taskRunFile->getRealPath())
+            ->with(($this->subtitleFiles === null ? '' : '=') . $taskRunFile->getRealPath())
+            ->withAll(array_merge(...array_map(static fn(string $file): array => ['--default-track-flag', '0:no', $file], $this->subtitleFiles ?? [])))
             ->withWhen($this->trackEditOrder !== [], '--track-order', implode(',', $this->trackEditOrder));
 
         $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);

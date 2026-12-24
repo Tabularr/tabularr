@@ -57,6 +57,7 @@ final class FinishMediaServerReadsDutyTest extends TestCase
             'target_paths'   => ['/m/One', '/m/Two'],
             'trigger_source' => 'auto',
             'target_summary' => 'Jellyfin: 2 files in 2 titles (One). Read 1 of 3.',
+            'startup_wait'   => true,
         ])->willReturn(Result::successWithArray(['job_id' => 7, 'status' => 'starting']));
         $this->handler->expects(self::never())->method('launchDelayed');
 
@@ -177,6 +178,7 @@ final class FinishMediaServerReadsDutyTest extends TestCase
             'target_paths'   => ['/m/One'],
             'trigger_source' => 'auto',
             'target_summary' => 'Plex: 1 file in 1 title (One). Read 1 of 3.',
+            'startup_wait'   => true,
         ], SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60)->willReturn(Result::successWithArray(['job_id' => 7, 'status' => 'queued']));
 
         self::assertTrue($this->duty()->tick()->isSuccess());

@@ -22,6 +22,9 @@ export const FLAG_FIELDS = ["default", "forced", "enabled", "hearing_impaired", 
 /** The event a write announces on the document. */
 export const FIELD_CHANGED = "edit-tracks:field-changed";
 
+/** The event on the document that says detailed reads changed what tracks are, and no edit. */
+export const FACTS_READ = "edit-tracks:facts-read";
+
 /**
  * One flag of a track: its state in the file, and the decision the edits take on it.
  * @typedef {{source: "on"|"off"|"unknown", decision: "leave"|"on"|"off"}} FlagRecord
@@ -48,7 +51,7 @@ export const FIELD_CHANGED = "edit-tracks:field-changed";
 /**
  * One file of the dialog.
  * @typedef {{id: string, path: string, filename: string, container: string, iconHtml: string,
- *     supported: boolean, converts: boolean, reason: string, analysis: Array<Record<string, unknown>>, analysisHtml: string,
+ *     supported: boolean, converts: boolean, reason: string, fastRead: boolean, readNote: string, analysis: Array<Record<string, unknown>>, analysisHtml: string,
  *     tracks: TrackRecord[], sourceOrder: string[], counts: Record<string, number>, hidden: boolean,
  *     presetSkipped: boolean, changed: boolean, issueErrors: number, issueWarnings: number}} FileRecord
  */
@@ -90,12 +93,38 @@ function text(value) {
 }
 
 /**
+ * What a track is, as MediaInfo read it, which no edit changes.
+ * @param {Record<string, any>} view
+ * @returns {Pick<TrackRecord, "codec"|"codecRaw"|"spec"|"specTitles"|"tokens">}
+ */
+function trackFacts(view) {
+    const tokens = view.title_tokens && typeof view.title_tokens === "object" ? view.title_tokens : {};
+    return {
+        codec: text(view.codec),
+        codecRaw: text(view.codec_raw),
+        spec: Array.isArray(view.spec) ? view.spec.map(text) : [],
+        specTitles: view.spec_titles && typeof view.spec_titles === "object" ? view.spec_titles : {},
+        tokens: {
+            codecDisplay: text(tokens.codec_display),
+            codecFull: text(tokens.codec_full),
+            channels: text(tokens.channels),
+            channelMode: text(tokens.channel_mode),
+            channelLayout: text(tokens.channel_layout),
+            bitrate: text(tokens.bitrate),
+            sampleRate: text(tokens.sample_rate),
+            bitDepth: text(tokens.bit_depth),
+            resolution: text(tokens.resolution),
+            hdr: text(tokens.hdr),
+        },
+    };
+}
+
+/**
  * A track's record, from the server's view of it.
  * @param {FileRecord} file @param {Record<string, any>} view @param {number} sourcePlace
  * @returns {TrackRecord}
  */
 function trackRecord(file, view, sourcePlace) {
-    const tokens = view.title_tokens && typeof view.title_tokens === "object" ? view.title_tokens : {};
     const states = view.flag_states && typeof view.flag_states === "object" ? view.flag_states : {};
     /** @type {Record<string, FlagRecord>} */
     const flags = {};
@@ -116,22 +145,7 @@ function trackRecord(file, view, sourcePlace) {
         uid,
         identity: uid !== "" ? uid : id,
         type,
-        codec: text(view.codec),
-        codecRaw: text(view.codec_raw),
-        spec: Array.isArray(view.spec) ? view.spec.map(text) : [],
-        specTitles: view.spec_titles && typeof view.spec_titles === "object" ? view.spec_titles : {},
-        tokens: {
-            codecDisplay: text(tokens.codec_display),
-            codecFull: text(tokens.codec_full),
-            channels: text(tokens.channels),
-            channelMode: text(tokens.channel_mode),
-            channelLayout: text(tokens.channel_layout),
-            bitrate: text(tokens.bitrate),
-            sampleRate: text(tokens.sample_rate),
-            bitDepth: text(tokens.bit_depth),
-            resolution: text(tokens.resolution),
-            hdr: text(tokens.hdr),
-        },
+        ...trackFacts(view),
         originalLanguage: language,
         originalTitle: title,
         originalTitlePolicy: "leave",
@@ -165,6 +179,8 @@ function fileRecord(view) {
         supported: Boolean(view.supported),
         converts: Boolean(view.converts),
         reason: text(view.reason),
+        fastRead: Boolean(view.fastRead),
+        readNote: "",
         analysis: Array.isArray(view.analysis) ? view.analysis : [],
         analysisHtml: text(view.analysisHtml),
         tracks: [],
@@ -188,6 +204,26 @@ function fileRecord(view) {
     });
     file.sourceOrder = file.tracks.map((track) => track.identity);
     return file;
+}
+
+/**
+ * Takes in what a detailed read of a file says its tracks are, and leaves every edit, the order of the
+ * tracks, and what is removed as they are. A view that lists other tracks than the file opened with is
+ * of a file that changed since, so it is not taken in.
+ *
+ * @param {FileRecord} file @param {Record<string, any>} view the file as the server describes it now
+ * @returns {boolean} whether the view was taken in
+ */
+export function takeTrackFacts(file, view) {
+    /** @type {Array<Record<string, any>>} */
+    const tracks = Array.isArray(view.tracks) ? view.tracks : [];
+    const byIdentity = new Map(tracks.map((track) => [text(track.uid) !== "" ? text(track.uid) : text(track.id ?? 0), track]));
+    if (tracks.length !== file.tracks.length || file.tracks.some((track) => byIdentity.get(track.identity)?.type !== track.type)) {
+        return false;
+    }
+    file.tracks.forEach((track) => Object.assign(track, trackFacts(byIdentity.get(track.identity) ?? {})));
+    file.fastRead = false;
+    return true;
 }
 
 /**

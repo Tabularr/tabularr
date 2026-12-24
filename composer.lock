@@ -165,16 +165,16 @@
     },
     {
       "name": "php-di/php-di",
-      "version": "7.1.1",
+      "version": "7.1.2",
       "source": {
         "type": "git",
         "url": "https://github.com/PHP-DI/PHP-DI.git",
-        "reference": "f88054cc052e40dbe7b383c8817c19442d480352"
+        "reference": "56c4000eed389b9290fb2590f6c82d9ed626c976"
       },
       "dist": {
         "type": "zip",
-        "url": "https://api.github.com/repos/PHP-DI/PHP-DI/zipball/f88054cc052e40dbe7b383c8817c19442d480352",
-        "reference": "f88054cc052e40dbe7b383c8817c19442d480352",
+        "url": "https://api.github.com/repos/PHP-DI/PHP-DI/zipball/56c4000eed389b9290fb2590f6c82d9ed626c976",
+        "reference": "56c4000eed389b9290fb2590f6c82d9ed626c976",
         "shasum": ""
       },
       "require": {
@@ -222,19 +222,15 @@
       ],
       "support": {
         "issues": "https://github.com/PHP-DI/PHP-DI/issues",
-        "source": "https://github.com/PHP-DI/PHP-DI/tree/7.1.1"
+        "source": "https://github.com/PHP-DI/PHP-DI/tree/7.1.2"
       },
       "funding": [
         {
           "url": "https://github.com/mnapoli",
           "type": "github"
-        },
-        {
-          "url": "https://tidelift.com/funding/github/packagist/php-di/php-di",
-          "type": "tidelift"
         }
       ],
-      "time": "2025-08-16T11:10:48+00:00"
+      "time": "2026-12-20T18:25:54+00:00"
     },
     {
       "name": "psr/container",
@@ -7187,16 +7183,16 @@
     },
     {
       "name": "symfony/polyfill-mbstring",
-      "version": "v1.38.2",
+      "version": "v1.44.1",
       "source": {
         "type": "git",
         "url": "https://github.com/symfony/polyfill-mbstring.git",
-        "reference": "d3d318bad5e7a1bfbd026009c8bfb8d8f99ae6b6"
+        "reference": "405fab322b57b5de45db8af1b1ef00d2190c8637"
       },
       "dist": {
         "type": "zip",
-        "url": "https://api.github.com/repos/symfony/polyfill-mbstring/zipball/d3d318bad5e7a1bfbd026009c8bfb8d8f99ae6b6",
-        "reference": "d3d318bad5e7a1bfbd026009c8bfb8d8f99ae6b6",
+        "url": "https://api.github.com/repos/symfony/polyfill-mbstring/zipball/405fab322b57b5de45db8af1b1ef00d2190c8637",
+        "reference": "405fab322b57b5de45db8af1b1ef00d2190c8637",
         "shasum": ""
       },
       "require": {
@@ -7248,7 +7244,7 @@
         "shim"
       ],
       "support": {
-        "source": "https://github.com/symfony/polyfill-mbstring/tree/v1.38.2"
+        "source": "https://github.com/symfony/polyfill-mbstring/tree/v1.44.1"
       },
       "funding": [
         {
@@ -7268,7 +7264,7 @@
           "type": "tidelift"
         }
       ],
-      "time": "2026-05-27T06:59:30+00:00"
+      "time": "2026-12-05T12:29:41+00:00"
     },
     {
       "name": "symfony/polyfill-php80",

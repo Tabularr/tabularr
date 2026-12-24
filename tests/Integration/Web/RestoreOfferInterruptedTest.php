@@ -108,7 +108,7 @@ final class RestoreOfferInterruptedTest extends TestCase
         $this->restoreInAProcessThatStops($renames);
 
         // A runner counts as started, so the start shows the update without running one that outlives the test.
-        file_put_contents($this->root . '/runtime/' . MigrationRunnerStartClaim::FILE_NAME, (string) time());
+        file_put_contents($this->root . '/runtime/' . MigrationRunnerStartClaim::FILE_NAME, json_encode(['started_at' => time()], JSON_THROW_ON_ERROR));
         $page = (new WebKernel(new Bootstrap()))->handle(new Request('GET', '/'));
 
         $text = $this->text($page);

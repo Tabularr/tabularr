@@ -414,5 +414,11 @@ class Task
         // were. Run Task labels such a task Replaces Tracks, with the case's own tooltip, rather than
         // Removes Tracks. Null, the default, means the tracks go with nothing in their place.
         public readonly ?TrackReplacement  $replacesTracksWith = null,
+        // removesFilesTitle: the tooltip of the Removes Files label of a task that declares removesFiles
+        // or takesFilesOut. It says what the run takes out of the library, what takes its place where
+        // something does, where the original goes, and the option it depends on where there is one.
+        // TaskRemovalLabelsInventoryTest fails a built-in task that shows the label without it. A
+        // script may leave it empty, and its label then shows TaskLabels::REMOVES_FILES_TITLE.
+        public readonly string             $removesFilesTitle = '',
     ) {}
 }

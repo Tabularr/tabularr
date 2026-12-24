@@ -1744,7 +1744,9 @@ image-based subtitles repair what Tesseract read with too, so `TextErrors` count
 misreading the OCR task repairs and the two never repair differently. A repair joins that list
 only when it changes no line of 400,000 typed subtitle lines of its language, whole or wrapped
 into two lines, and one that changes typed lines stays in `OcrRepairs`, which only the OCR task
-makes. `OcrMisreadings::of()` holds a list for English, French, Swedish, and Spanish, keyed by the
+makes. An l read for the I that opens an English word, as in lwant or lnspector, is told from a name
+by the two word lists of `EnglishWordsReadWithL`, which are cut from the SCOWL list to the words the
+typed lines hold. `OcrMisreadings::of()` holds a list for English, French, Swedish, and Spanish, keyed by the
 ISO 639-2 code Tesseract's models use, and the fixer takes the list of the language
 `RepairLanguageRule` decides: the language `TextLanguageDetector` reads the cues' text as when
 `isReliable()` says it is sure, whatever the name claims, and otherwise the language the name

@@ -116,6 +116,40 @@ final class TrackEditFastReadPlanTest extends TestCase
     }
 
     /**
+     * A plan a person made by hand names each track by its place in the file and its UID, which a detailed
+     * read does not change, so once the read has replaced the fast row the run changes the track the person
+     * chose, here the AC-3 track they removed, and keeps the one the page called DTS.
+     */
+    public function testAPlanMadeByHandFromAFastReadChangesTheTrackThePersonChose(): void
+    {
+        $path = $this->mediaPath();
+        $kept = static fn(int $order, string $uid, string $kind): array => ['source_stream_order' => $order, 'uid' => $uid, 'stream_kind' => $kind, 'language_edit' => null, 'title_edit' => ['operation' => 'leave'], 'flags' => []];
+        $plan = ['version' => 2, 'entries' => [[
+            'media_file_id' => 1, 'path' => $path, 'container' => 'mkv',
+            'tracks' => [$kept(0, '1000', 'video'), $kept(1, '1001', 'audio')],
+            'source' => [
+                ['source_stream_order' => 0, 'uid' => '1000', 'stream_kind' => 'video', 'language' => '', 'title' => '', 'format' => 'AVC', 'channels' => null],
+                ['source_stream_order' => 1, 'uid' => '1001', 'stream_kind' => 'audio', 'language' => 'en', 'title' => '', 'format' => 'DTS', 'channels' => 6],
+                ['source_stream_order' => 2, 'uid' => '1002', 'stream_kind' => 'audio', 'language' => 'ja', 'title' => '', 'format' => 'AC-3', 'channels' => 6],
+            ],
+        ]]];
+
+        $detailed = $this->detailedRecord();
+        $record = new MediaInfoRecord(videoTracks: $detailed->videoTracks, audioTracks: [
+            $detailed->audioTracks[0],
+            new MediaInfoAudio(streamOrder: 2, streamKindOrder: 1, trackId: 2, uniqueId: '1002', format: 'AC-3', formatCommercialIfAny: 'Dolby Digital', language: 'ja', default: false, forced: false, channels: 6),
+        ]);
+
+        $outcome = $this->processedWith($plan, $path, $record);
+
+        self::assertTrue($outcome->wouldChange, $outcome->report->summary ?? '');
+        $said = json_encode($outcome->report, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        self::assertStringContainsString('Would remove 1 track', $said);
+        self::assertStringContainsString('Audio, ja', $said, 'the removed track is the one the person chose');
+        self::assertStringNotContainsString('Audio, en', $said);
+    }
+
+    /**
      * @param array<string, mixed> $plan
      */
     private function processedWith(array $plan, string $path, MediaInfoRecord $record): ProcessOutcome

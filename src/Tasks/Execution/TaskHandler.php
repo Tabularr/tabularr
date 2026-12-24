@@ -856,6 +856,10 @@ class TaskHandler
         if (Cast::toBool($input[TaskJob::RUN_AGAIN_OPTION] ?? false) && Cast::toInt($input['retry_of_job_id'] ?? 0) > 0) {
             $jobOptions[TaskJob::RUN_AGAIN_OPTION] = true;
         }
+        // The mark of a run the startup wait holds, engine plumbing as well, which StartupWaitDuty reads.
+        if (Cast::toBool($input[TaskJob::STARTUP_WAIT_OPTION] ?? false)) {
+            $jobOptions[TaskJob::STARTUP_WAIT_OPTION] = true;
+        }
         // The dry run whose found files a real run takes, engine plumbing as well, which the run
         // reads from that run's rows a page at a time.
         $foundByDryRun = TaskJob::foundByDryRunOf($input);
@@ -1292,6 +1296,51 @@ class TaskHandler
         }
 
         return Result::successWithInt(count($woken->getValue()), 'Waiting runs brought forward.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Moves the start of each run Tabularr started by itself that still waits in the queue to the end of
+     * the startup wait, `$seconds` from now, as {@see TaskQueueRepository::holdForStartupWait()} says, and
+     * announces each, because a run whose start had come had a card and a count.
+     *
+     * @return Result<int> How many runs wait for it now.
+     */
+    public function holdForStartupWait(int $seconds): Result
+    {
+        $held = $this->taskQueueRepository->holdForStartupWait(DbClock::fromTimestamp(time() + max(0, $seconds)));
+        if ($held->isFailure()) {
+            return $held;
+        }
+        foreach ($held->getValue() as $jobId => $taskKey) {
+            $this->announceLaterStart($jobId, $taskKey);
+        }
+
+        return Result::successWithInt(count($held->getValue()), 'Waiting runs held for the startup wait.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Lets each run start now that the startup wait alone still holds, once the wait has ended, and starts
+     * those the queue allows. The wait ends by the monotonic clock and a run's start is a time of day, so
+     * the two differ only after a change of the clock.
+     *
+     * @return Result<int> How many runs start sooner.
+     */
+    public function endStartupWait(): Result
+    {
+        $released = $this->taskQueueRepository->endStartupWait(DbClock::now());
+        if ($released->isFailure()) {
+            return $released;
+        }
+        foreach ($released->getValue() as $jobId => $taskKey) {
+            $this->mercurePublisher->publishJobQueued($jobId, $taskKey, JobLifecycle::Queued->value)->log($this->resultHandler, __METHOD__);
+        }
+        if ($released->getValue() !== []) {
+            $this->startWaitingRuns();
+        }
+
+        return Result::successWithInt(count($released->getValue()), 'Runs the startup wait held released.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

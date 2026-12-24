@@ -5,7 +5,6 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
@@ -60,34 +59,32 @@ fn open_file_and_wait(context: &glib::MainContext, parent: &str, file: &File) ->
     );
     let (answer, answered) = mpsc::channel();
 
-    // It subscribes before the call, because the portal can answer before the reply arrives.
-    let subscription = bus.signal_subscribe(
+    // It subscribes before the call, because the portal can answer before the reply arrives. The
+    // subscription ends when this function returns and drops it.
+    let _subscription = bus.subscribe_to_signal(
         Some(PORTAL_NAME),
         Some("org.freedesktop.portal.Request"),
         Some("Response"),
         Some(&request_path(&sender, &token)),
         None,
         gio::DBusSignalFlags::NONE,
-        move |_, _, _, _, _, parameters| {
-            let _ = answer.send(parameters.child_value(0).get::<u32>());
+        move |signal| {
+            let _ = answer.send(signal.parameters.child_value(0).get::<u32>());
         },
     );
 
-    let outcome = send_open_file(&bus, parent, file, &token).and_then(|()| loop {
+    send_open_file(&bus, parent, file, &token).and_then(|()| loop {
         if let Ok(code) = answered.try_recv() {
             break response_outcome(code);
         }
         context.iteration(true);
-    });
-    bus.signal_unsubscribe(subscription);
-
-    outcome
+    })
 }
 
 fn send_open_file(bus: &gio::DBusConnection, parent: &str, file: &File, token: &str) -> Result<(), String> {
     let descriptors = gio::UnixFDList::new();
     let handle = descriptors
-        .append(file.as_raw_fd())
+        .append(file)
         .map_err(|error| error.to_string())?;
 
     let options = HashMap::from([
@@ -95,8 +92,8 @@ fn send_open_file(bus: &gio::DBusConnection, parent: &str, file: &File, token: &
         ("handle_token", token.to_variant()),
     ]);
 
-    // A message rather than `call_with_unix_fd_list_sync`, whose gio 0.18 binding assumes the
-    // reply carries descriptors. This reply carries none.
+    // A message rather than `call_with_unix_fd_list_sync`, so the reply's own error is read below.
+    // The reply carries no descriptors.
     let message = gio::DBusMessage::new_method_call(
         Some(PORTAL_NAME),
         PORTAL_OBJECT,

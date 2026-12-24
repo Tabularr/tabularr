@@ -24,6 +24,7 @@ use App\Tasks\Batch\Processors\StoppedRenameFolders;
 use App\Tasks\Batch\Processors\StoppedRunLists;
 use App\Tasks\Batch\Processors\StoppedRunRecord;
 use App\Tasks\Batch\Processors\StoppedSidecarMoves;
+use App\Tasks\Batch\Processors\StoppedTitleFolderMoves;
 use App\Tasks\Results\TaskResultRepository;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
@@ -47,6 +48,7 @@ trait FinishesStoppedRenames
         ?int $now = null,
         ?KeptFileRecords $fileRecords = null,
         ?StoppedRunLists $runLists = null,
+        ?StoppedTitleFolderMoves $titleFolderMoves = null,
     ): StoppedSidecarMoves {
         $logger ??= new SpyLogger();
         $libraryRows ??= self::createStub(StoppedMoveLibraryRows::class);
@@ -72,6 +74,7 @@ trait FinishesStoppedRenames
             $updates ?? self::createStub(StoppedMoveUpdates::class),
             ($trades ?? new OwedNameTradesFactory())->stopped($libraryRows, $logger, $presenceOf, $runRecord, $managerRenames, self::stoppedFolders(), $shortenedNames ?? self::createStub(ShortenedFileNameRepository::class), $transfer, $fileRecords),
             $runLists ?? new StoppedRunLists(OwedRenameRunsFactory::repository(), $results, $libraryRows, $runRecord, self::stoppedFolders(), new SidecarFiles(FileTransferFactory::sameDevice(), new ResultHandler($logger), FixedLongNameConfig::policy(), $owed), self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class), new ResultHandler($logger), $logger, $transfer ?? FileTransferFactory::sameDevice()),
+            $titleFolderMoves ?? self::createStub(StoppedTitleFolderMoves::class),
             $presenceOf,
             $now === null ? null : static fn(): int => $now,
         );

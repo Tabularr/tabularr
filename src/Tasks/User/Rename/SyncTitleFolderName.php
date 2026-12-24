@@ -43,6 +43,7 @@ use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Processors\StartsRunFromTitles;
+use App\Tasks\Batch\Processors\StoppedTitleFolderMoves;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -178,6 +179,9 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
      */
     private array $unfinished = [];
 
+    /** The row that names the move the media manager is asked for now, or 0 while none is. */
+    private int $writtenMove = 0;
+
     /** The run that keeps the series' watch history, or null when it keeps none. */
     private ?EpisodeRenameRun $run = null;
 
@@ -201,6 +205,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         private readonly MovedTitleFolder $movedTitleFolder,
         private readonly TaskDeadline $deadline,
         private readonly EpisodeRenameRunFactory $runs,
+        private readonly StoppedTitleFolderMoves $writtenMoves,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->presenter = $presenter;
@@ -437,8 +442,27 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             }
             $this->askForRename($batch, $renamer, $titlePath, $itemsForTitle, $source, $planned);
         } finally {
+            // A move the library followed took its row away, so a row left here names one that did not end.
+            $this->endWrittenMove(false);
             $this->releaseFolder($claim);
         }
+    }
+
+    /**
+     * Writes the move down right before the media manager is asked for it, so the folder of a run that is
+     * stopped before the library follows it is followed by the background runner, see {@see StoppedTitleFolderMoves}.
+     */
+    private function writeMoveDown(string $titlePath, string $newTitlePath): void
+    {
+        $this->writtenMove = $this->writtenMoves->begin($titlePath, $newTitlePath);
+    }
+
+    /** Ends the row of the move, which goes once the library has the new folder, and otherwise waits for the background runner. */
+    private function endWrittenMove(bool $isFollowed): void
+    {
+        $written = $this->writtenMove;
+        $this->writtenMove = 0;
+        $this->writtenMoves->end($written, $isFollowed);
     }
 
     /**
@@ -488,7 +512,8 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             return;
         }
 
-        $renamed = $renamer->renameTitleFolder($titlePath, $itemsForTitle)->log($this->resultHandler, __METHOD__);
+        $renamed = $renamer->renameTitleFolder($titlePath, $itemsForTitle, fn(string $newTitlePath) => $this->writeMoveDown($titlePath, $newTitlePath))
+            ->log($this->resultHandler, __METHOD__);
 
         if ($renamed->isFailure()) {
             $this->presenter->setShowItemPath(true);
@@ -538,6 +563,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         }
         // getStatus() rather than isNoOp(): the isFailure() guard above narrows the Result past a
         // no-op for PHPStan.
+        $this->endWrittenMove($moved->getStatus() === ResultStatus::Success);
         if ($moved->getStatus() === ResultStatus::NoOp) {
             $report = $report->withDetail(FileReportDetail::text(($asks ? 'The media servers were not asked to scan the new folder. ' : '') . $moved->getMessage()));
         }
@@ -610,7 +636,8 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
     private function renameByOptions(BatchContext $batch, string $titlePath, string $source, string $name, string $reason): void
     {
         $dryRun = $this->runOptions->isDryRun();
-        $moved = $this->folderMove->move($titlePath, $name, $reason, $source, $dryRun, $this->runOptions->isAskConnectionsToRescan(), $this->run);
+        $moved = $this->folderMove->move($titlePath, $name, $reason, $source, $dryRun, $this->runOptions->isAskConnectionsToRescan(), $this->run, fn(string $newTitlePath) => $this->writeMoveDown($titlePath, $newTitlePath));
+        $this->endWrittenMove(!$moved->keepsName());
         if ($moved->isUnfinished) {
             $this->unfinished[$source] = basename($titlePath);
         }

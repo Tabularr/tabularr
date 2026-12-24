@@ -106,6 +106,10 @@ Sonarr or Radarr moves the folder itself, which can take minutes for a large ser
 
 When the move takes longer than 10 minutes, the title fails and its result says that Sonarr or Radarr did not finish. The run then defers every later title that the same Sonarr or Radarr manages, because it makes one move at a time and would not reach them. Wait for it to finish, and then choose *Retry Deferred*. When the move fails and the folder keeps its name, the result says that too. No media server is asked to scan in either case.
 
+### A run that stops after the move
+
+A run that stops after Sonarr or Radarr moved a title folder, and before Tabularr's library has its new name, leaves the library listing the title and its files in the old folder. {task:c5a94e17} has the library list them in the new folder within a minute.
+
 ### Subtitles do not play in Plex after the move
 
 When Tabularr did not tell Plex about the new folder, Plex finds the videos at its own next scan, and the subtitle files beside them do not play. That happens with *Ask Connections to Rescan* off, with *Scan Requests* off for Plex, and after a move that took too long. Choose *Refresh Metadata* on the show or movie in Plex, and they play again. [Plex after TVDB](/guides/connections/plex-after-thetvdb#rename-a-folder) says what else to set in Plex before you rename many folders.
