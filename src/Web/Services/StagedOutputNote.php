@@ -13,7 +13,6 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRoute;
 use App\Tasks\User\Convert\EditTracks;
-use App\Web\Presenters\OptionName;
 
 /**
  * The note beside Apply in Edit Subtitles and Edit Tracks: what waits in Staged Files, and what is
@@ -23,7 +22,7 @@ use App\Web\Presenters\OptionName;
  * run. Edit Tracks changes an MKV's languages, titles, and flags in place and stages nothing, which
  * a person who chose Always Wait has to know before the edit is written. {@see html()} writes the
  * sentences of both dialogs, and Edit Tracks draws every form of them, of which
- * `app/track-editor-staged-note` shows the ones that fit the edits as they change.
+ * `app/track-editor-modified` shows the ones that fit the edits as they change.
  */
 final readonly class StagedOutputNote
 {
@@ -105,55 +104,68 @@ final readonly class StagedOutputNote
     }
 
     /**
-     * The note's sentences as HTML. One kind of file alone needs no count, so `$waits` and `$atOnce`
-     * show only when both are given.
+     * The note's sentences, whose names carry their marks. One kind of file alone needs no count, so
+     * `$waits` and `$atOnce` show only when both are given.
      *
      * @param string $noun What waits, `file` or `video`, or an empty string when nothing does.
      * @param int $waits How many of them wait.
      * @param int $atOnce How many MKVs are edited where they stand.
      * @param bool $replaces Whether the run replaces an output waiting in Staged Files.
      */
-    public static function html(string $noun, int $waits = 0, int $atOnce = 0, bool $replaces = false): string
+    public static function text(string $noun, int $waits = 0, int $atOnce = 0, bool $replaces = false): string
     {
-        if ($replaces) {
-            return OptionName::marked(sprintf('The new %s takes the place of the output waiting in %s.', $noun, NameMark::fromStars('*Staged Files*')));
-        }
-        $counted = $noun !== '' && $waits > 0 && $atOnce > 0;
-        $because = NameMark::fromStars(' in *Staged Files*, because *Finished Output* is *Always Wait*.');
-        $sentences = match (true) {
-            $noun === '' => [],
-            $counted => [CountFormatter::withNoun($waits, 'new ' . $noun . ' waits', 'new ' . $noun . 's wait') . $because],
-            default => ['Each new ' . $noun . ' waits' . $because],
-        };
-        if ($atOnce > 0) {
-            $sentences[] = $counted
-                ? CountFormatter::withNoun($atOnce, 'MKV gets', 'MKV files get') . ' only new titles, languages, or flags, which are written into the ' . CountFormatter::noun($atOnce, 'file', 'files') . ' right away.'
-                : FinishedOutput::WRITTEN_AT_ONCE;
-            $sentences[] = FinishedOutput::UNDO_AT_ONCE;
-        }
-
-        return OptionName::marked(implode(' ', $sentences));
+        return implode('', array_map(
+            static fn(array $part): string => match ($part['count']) {
+                'waits'   => CountFormatter::format($waits),
+                'at-once' => CountFormatter::format($atOnce),
+                default   => '',
+            } . $part['text'],
+            self::parts($noun, $waits, $atOnce, $replaces),
+        ));
     }
 
     /**
-     * Every form the note of Edit Tracks can take, by the name `app/track-editor-staged-note` picks
-     * it by. The forms with counts hold each number in a `data-staged-waits` or
-     * `data-staged-at-once` element, which the script writes, with a form for one and for several.
+     * The sentences of {@see text()} with each number apart from the words after it.
      *
-     * @return array<string, string>
+     * @return list<array{count: 'waits'|'at-once'|'', text: string}>
+     */
+    private static function parts(string $noun, int $waits, int $atOnce, bool $replaces): array
+    {
+        if ($replaces) {
+            return [['count' => '', 'text' => sprintf('The new %s takes the place of the output waiting in %s.', $noun, NameMark::fromStars('*Staged Files*'))]];
+        }
+        $because = NameMark::fromStars(' in *Staged Files*, because *Finished Output* is *Always Wait*.');
+        if ($noun !== '' && $waits > 0 && $atOnce > 0) {
+            return [
+                ['count' => 'waits', 'text' => ' new ' . ($waits === 1 ? $noun . ' waits' : $noun . 's wait') . $because . ' '],
+                ['count' => 'at-once', 'text' => ($atOnce === 1 ? ' MKV gets' : ' MKV files get') . ' only new titles, languages, or flags, which are written into the '
+                    . CountFormatter::noun($atOnce, 'file', 'files') . ' right away. ' . FinishedOutput::UNDO_AT_ONCE],
+            ];
+        }
+        $sentences = $noun === '' ? [] : ['Each new ' . $noun . ' waits' . $because];
+        if ($atOnce > 0) {
+            array_push($sentences, FinishedOutput::WRITTEN_AT_ONCE, FinishedOutput::UNDO_AT_ONCE);
+        }
+
+        return [['count' => '', 'text' => implode(' ', $sentences)]];
+    }
+
+    /**
+     * Every form the note of Edit Tracks can take, by the name `app/track-editor-modified` picks it
+     * by. The page draws each `count` as an element of its own, whose number the script writes, with
+     * a form for one file and for several.
+     *
+     * @return array<string, list<array{count: 'waits'|'at-once'|'', text: string}>>
      */
     public static function forms(bool $replaces): array
     {
         if ($replaces) {
-            return ['waits' => self::html('video', replaces: true)];
+            return ['waits' => self::parts('video', 0, 0, true)];
         }
-        $forms = ['waits' => self::html('video'), 'at-once' => self::html('', atOnce: 1)];
+        $forms = ['waits' => self::parts('video', 0, 0, false), 'at-once' => self::parts('', 0, 1, false)];
         foreach (['one' => 1, 'many' => 2] as $waitsForm => $waits) {
             foreach (['one' => 1, 'many' => 2] as $atOnceForm => $atOnce) {
-                $forms['waits-' . $waitsForm . '-at-once-' . $atOnceForm] = strtr(self::html('video', $waits, $atOnce), [
-                    $waits . ' new video' => '<span data-staged-waits>' . $waits . '</span> new video',
-                    $atOnce . ' MKV'      => '<span data-staged-at-once>' . $atOnce . '</span> MKV',
-                ]);
+                $forms['waits-' . $waitsForm . '-at-once-' . $atOnceForm] = self::parts('video', $waits, $atOnce, false);
             }
         }
 

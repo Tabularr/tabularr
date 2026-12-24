@@ -241,6 +241,8 @@ final class BatchTaskCliExecutorOptionsTest extends TestCase
     /**
      * A run from the command line waits as strictly as the setting asks, also for a task that
      * declares less, and `--option finished_output=install` still wins, because a person typed it.
+     *
+     * @param array<string, mixed> $overrides
      */
     #[\PHPUnit\Framework\Attributes\TestWith(['always-wait', [], 'always-wait'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['install', [], 'wait-when-unsure'])]

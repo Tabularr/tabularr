@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\Cli\FinishedOutput;
+use App\Core\Utils\NameMark;
 
 /**
  * The names and effects of the three Safety choices, Library Access, Tasks Outside Libraries, and
@@ -44,8 +45,8 @@ final class SafetyChoices
     {
         return [
             ['value' => FinishedOutput::Install->value, 'label' => 'Automatic', 'effect' => "A new version takes the original's place at once, except from the few tasks that make it wait."],
-            ['value' => FinishedOutput::WaitWhenUnsure->value, 'label' => 'Wait When Unsure', 'effect' => 'A new version waits in Staged Files when the task is unsure of it.'],
-            ['value' => FinishedOutput::AlwaysWait->value, 'label' => 'Always Wait', 'effect' => 'Every new version waits in Staged Files until you accept it. Until then, other tasks that change files skip the original.'],
+            ['value' => FinishedOutput::WaitWhenUnsure->value, 'label' => 'Wait When Unsure', 'effect' => NameMark::fromStars('A new version waits in *Staged Files* when the task is unsure of it.')],
+            ['value' => FinishedOutput::AlwaysWait->value, 'label' => 'Always Wait', 'effect' => NameMark::fromStars('Every new version waits in *Staged Files* until you accept it. Until then, other tasks that change files skip the original.')],
         ];
     }
 }

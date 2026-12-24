@@ -156,7 +156,7 @@ final class TasksControllerTest extends TestCase
             ),
             $this->historyFilterResolver(self::createStub(TaskRegistry::class)),
             self::createStub(JobFolderProgressRepository::class),
-            new TaskPresetEditor(self::createStub(TaskPresetRepository::class), self::createStub(TaskRegistry::class), new LaunchOptionSanitizer(self::createStub(LoggerInterface::class)), self::createStub(ResultHandler::class)),
+            new TaskPresetEditor(self::createStub(TaskPresetRepository::class), self::createStub(TaskRegistry::class), new LaunchOptionSanitizer(self::createStub(LoggerInterface::class)), self::createStub(ResultHandler::class), self::createStub(\App\Config\Cli\RunOptions::class)),
             self::taskPresetTransfer(),
             new \App\Web\Services\ExportedViewFiles($this->jobRepo, self::createStub(TaskRegistry::class), self::createStub(ResultHandler::class)),
             $this->pathFiles ?? self::createStub(MediaFileRepository::class),

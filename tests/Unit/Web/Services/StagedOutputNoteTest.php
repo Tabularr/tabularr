@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Services;
 
 use App\Config\Config;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
@@ -12,7 +13,6 @@ use App\Tasks\SubtitleApply\SubtitleApplyRoute;
 use App\Tasks\User\Audio\FixAudioDelay;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Manage\JoinVideoParts;
-use App\Web\Presenters\OptionName;
 use App\Web\Services\StagedOutputNote;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -131,7 +131,7 @@ final class StagedOutputNoteTest extends TestCase
     #[DataProvider('sentences')]
     public function testTheNoteSaysWhatWaitsAndWhatIsWrittenAtOnce(string $noun, int $waits, int $atOnce, string $expected): void
     {
-        self::assertSame($expected, OptionName::plain(StagedOutputNote::html($noun, $waits, $atOnce)));
+        self::assertSame($expected, NameMark::plain(StagedOutputNote::text($noun, $waits, $atOnce)));
     }
 
     /** Edit Tracks draws every form at once, each number in an element its script writes. */
@@ -140,11 +140,10 @@ final class StagedOutputNoteTest extends TestCase
         $forms = StagedOutputNote::forms(false);
 
         self::assertSame(['waits', 'at-once', 'waits-one-at-once-one', 'waits-one-at-once-many', 'waits-many-at-once-one', 'waits-many-at-once-many'], array_keys($forms));
-        foreach (array_slice($forms, 2) as $name => $html) {
-            self::assertStringContainsString('<span data-staged-waits>', $html, $name);
-            self::assertStringContainsString('<span data-staged-at-once>', $html, $name);
+        foreach (array_slice($forms, 2) as $name => $parts) {
+            self::assertSame(['waits', 'at-once'], array_column($parts, 'count'), $name);
         }
-        self::assertSame(['waits' => StagedOutputNote::html('video', replaces: true)], StagedOutputNote::forms(true), 'A dialog opened from Staged Files says no more than before.');
+        self::assertSame(['waits' => [['count' => '', 'text' => StagedOutputNote::text('video', replaces: true)]]], StagedOutputNote::forms(true), 'A dialog opened from Staged Files says no more than before.');
     }
 
     /** Join Video Parts keeps Always Wait, and Fix Audio Sync Delay takes it from a stricter setting. */

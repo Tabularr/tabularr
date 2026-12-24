@@ -16,6 +16,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Services\MediaInfoService;
@@ -60,7 +61,7 @@ use DI\NotFoundException;
         'reason' => 'It writes track statistics it measures, not guesses, so the output holds no choice a person could correct.',
     ]),
     // mkvpropedit writes the statistics where the file stands, and File History holds no old ones.
-    sharedOptionDescriptions: [FinishedOutput::OPTION => FinishedOutput::DESCRIPTION . ' The statistics of an MKV are written into the file right away, unless Rebuild File Container is on.'],
+    sharedOptionDescriptions: [FinishedOutput::OPTION => FinishedOutput::DESCRIPTION . ' The statistics of an MKV are written into the file right away, unless ' . NameMark::OPEN . 'Rebuild File Container' . NameMark::CLOSE . ' is on.'],
     description  : 'Track size statistics are rebuilt when they disagree with the file size.',
     icon         : 'fa-weight-scale',
     category     : 'fix',

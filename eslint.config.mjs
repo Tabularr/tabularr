@@ -147,7 +147,6 @@ export default tseslint.config(
             "web/assets/js/app/title-template.js",
             "web/assets/js/app/track-editor-history.js",
             "web/assets/js/app/track-editor-modified.js",
-            "web/assets/js/app/track-editor-staged-note.js",
             "web/assets/js/app/track-editor-ordering.js",
             "web/assets/js/app/track-editor-presets.js",
             "web/assets/js/app/track-editor-rows.js",

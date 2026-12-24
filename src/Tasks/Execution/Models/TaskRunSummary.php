@@ -922,7 +922,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             $reasons[] = CountFormatter::format($count) . ' protected by "' . $policy . '"';
         }
         foreach ($this->waitingInStagedFiles as $task => $count) {
-            $reasons[] = CountFormatter::format($count) . ' with ' . ($count === 1 ? 'an output' : 'outputs') . ($task === '' ? '' : ' of ' . $task) . ' waiting in Staged Files';
+            $reasons[] = CountFormatter::format($count) . ' with ' . ($count === 1 ? 'an output' : 'outputs') . ($task === '' ? '' : ' of ' . $task) . NameMark::fromStars(' waiting in *Staged Files*');
         }
 
         return implode(', ', $reasons);

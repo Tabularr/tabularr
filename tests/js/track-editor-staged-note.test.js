@@ -3,17 +3,17 @@
  * The note beside Apply Edits in Edit Tracks shows the one form of its sentences that fits the
  * edits, which `StagedOutputNote::forms()` writes.
  *
- * Mirrors: web/assets/js/app/track-editor-staged-note.js
+ * Mirrors: web/assets/js/app/track-editor-modified.js
  */
 import {beforeEach, describe, expect, it} from "vitest";
-import {paintStagedNote} from "app/track-editor-staged-note";
+import {paintStagedNote} from "app/track-editor-modified";
 
 const FORMS = ["waits", "at-once", "waits-one-at-once-one", "waits-one-at-once-many", "waits-many-at-once-one", "waits-many-at-once-many"];
 
 /** @param {string[]} forms */
 function mount(forms) {
     document.body.innerHTML = `<span id="et-staged-note" hidden>${forms.map((form) =>
-        `<span data-staged-form="${form}" hidden>${form}: <b data-staged-waits>1</b> and <b data-staged-at-once>2</b></span>`).join("")}</span>`;
+        `<span data-staged-form="${form}" hidden>${form}: <b data-staged-count="waits">1</b> and <b data-staged-count="at-once">2</b></span>`).join("")}</span>`;
 }
 
 /** @returns {{hidden: boolean, shown: string[]}} */

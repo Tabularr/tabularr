@@ -32,7 +32,7 @@ final class SettingsChoice
                 . ($choice['value'] === $current ? ' checked' : '')
                 . ' data-action-change="settings.choice">'
                 . '<label class="segmented-control__item" for="' . $id . '">' . ViewEscape::escape($choice['label']) . '</label>';
-            $effects .= '<span class="settings-choice-effect" data-when="' . $value . '">' . ViewEscape::escape($choice['effect']) . '</span>';
+            $effects .= '<span class="settings-choice-effect" data-when="' . $value . '">' . OptionName::marked($choice['effect']) . '</span>';
         }
 
         return '<div class="segmented-control segmented-control--fill" role="radiogroup" aria-label="' . ViewEscape::escape($label) . '"'

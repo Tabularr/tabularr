@@ -879,7 +879,7 @@ final class TaskRunSummaryTest extends TestCase
     {
         $summary = new TaskRunSummary(total: 6, evaluated: 2, failed: 0, skipped: 4, changed: 2, waitingInStagedFiles: ['Convert to MKV' => 3, '' => 1]);
 
-        self::assertSame('Completed: 2 checked, 2 changed, 4 skipped (3 with outputs of Convert to MKV waiting in Staged Files, 1 with an output waiting in Staged Files) of 6.', $summary->terminalMessage());
+        self::assertSame('Completed: 2 checked, 2 changed, 4 skipped (3 with outputs of Convert to MKV waiting in Staged Files, 1 with an output waiting in Staged Files) of 6.', NameMark::plain($summary->terminalMessage()));
     }
 
     /** A run's progress push carries no counts before the run knows its files, and never a negative one. */

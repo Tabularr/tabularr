@@ -55,7 +55,7 @@ foreach ($choiceGroups as $choiceName => $cards) {
             . '<span class="choice-card__body">'
             . '<span class="icon-tile icon-tile--sm" aria-hidden="true">' . $card['iconHtml'] . '</span>'
             . '<span class="setup-option__text"><span class="choice-card__title">' . ViewEscape::escape($card['label']) . '</span>'
-            . '<span class="choice-card__desc">' . ViewEscape::escape($card['desc']) . '</span></span>'
+            . '<span class="choice-card__desc">' . OptionName::marked($card['desc']) . '</span></span>'
             . '</span></label>';
     }
 }

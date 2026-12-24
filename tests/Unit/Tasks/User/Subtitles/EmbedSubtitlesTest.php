@@ -665,7 +665,7 @@ final class EmbedSubtitlesTest extends TestCase
         $installer->method('installNewVersion')->willReturnCallback(
             function (TaskRunFile $taskRunFile, string $tempFile, ?string $forcedExtension = null) use (&$installedExtension, $sidecars, $renameOnInstall, $outputState): Result {
                 if ($taskRunFile->holdsOutput()) {
-                    $taskRunFile->holdOutput(new HeldOutput($tempFile, $taskRunFile->getRealPath()));
+                    self::assertTrue($taskRunFile->holdOutput(new HeldOutput($tempFile, $taskRunFile->getRealPath()))->isSuccess());
                 }
                 if ($outputState === 'install-fail') {
                     return Result::fileSystemFailure('tool detail');

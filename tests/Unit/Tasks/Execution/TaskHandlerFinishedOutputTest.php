@@ -142,8 +142,13 @@ final class TaskHandlerFinishedOutputTest extends TestCase
             $input += $preset === null ? [] : ['preset_ids' => [12]];
             self::assertSucceeded($handler->launch($input));
 
-            self::assertCount(1, $this->created);
-            self::assertSame($stored, is_array($this->created[0]) ? $this->created[0]['finished_output'] ?? null : null, $trigger);
+            self::assertSame([$stored], $this->storedValues(), $trigger);
         }
+    }
+
+    /** @return list<mixed> The Finished Output each job was made with. */
+    private function storedValues(): array
+    {
+        return array_map(static fn(mixed $options): mixed => is_array($options) ? $options['finished_output'] ?? null : null, $this->created);
     }
 }

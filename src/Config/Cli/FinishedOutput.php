@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Config\Cli;
 
 use App\Config\SettingsRegistry;
+use App\Core\Utils\NameMark;
 
 /**
  * The Finished Output run option of a task that declares `stagesOutput`: what happens to an
@@ -37,7 +38,6 @@ enum FinishedOutput: string
     /** The setting that gives every task its value unless the task declares its own. */
     public const string SETTING = 'tasks.default_finished_output';
 
-
     /** What the option does, as every task's Run Options say it. */
     public const string DESCRIPTION = 'What happens to a task\'s output once it passes verification. Install puts it in place of the original at once. Always Wait keeps it in Staged Files until you accept or reject it. Wait When Unsure installs it unless the task is unsure of it, by the measure its manual page gives, and then keeps it in Staged Files.';
 
@@ -50,7 +50,7 @@ enum FinishedOutput: string
     public const string WRITTEN_AT_ONCE = 'Edits that change only the titles, languages, or flags of an MKV are written into the file right away.';
 
     /** The way back from {@see WRITTEN_AT_ONCE}, which File History keeps for the newest edit of a file. */
-    public const string UNDO_AT_ONCE = 'File History can restore the old ones.';
+    public const string UNDO_AT_ONCE = NameMark::OPEN . 'File History' . NameMark::CLOSE . ' can restore the old ones.';
 
     /** The description in the Run Options of a task that edits an MKV where it stands. */
     public const string DESCRIPTION_WITH_MKV_EDITS = self::DESCRIPTION . ' ' . self::WRITTEN_AT_ONCE . ' ' . self::UNDO_AT_ONCE;

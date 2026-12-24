@@ -537,13 +537,13 @@ foreach ($files as $file) {
                             data-tooltip="Read subtitle text in the background so cue count and language checks can run.">Check Subtitle Content</button>
                 </div>
                 <div class="modal-footer__actions">
-                    <?php // app/track-editor-staged-note shows the form that fits the edits. A dialog
+                    <?php // app/track-editor-modified shows the form that fits the edits. A dialog
                     // opened from Staged Files only says that its new video replaces the waiting one.
                     if ($stagesOutput ?? false):
                         $stagedReplaces = Cast::toInt($replacesStaged ?? 0) > 0; ?>
                         <span class="et-footer-note" id="et-staged-note" hidden>
-                            <?php foreach (StagedOutputNote::forms($stagedReplaces) as $stagedForm => $stagedHtml): ?>
-                                <span data-staged-form="<?= ViewEscape::escape($stagedForm) ?>" hidden><?= $stagedHtml ?></span>
+                            <?php foreach (StagedOutputNote::forms($stagedReplaces) as $stagedForm => $stagedParts): ?>
+                                <span data-staged-form="<?= ViewEscape::escape($stagedForm) ?>" hidden><?php foreach ($stagedParts as $part): if ($part['count'] !== ''): ?><span data-staged-count="<?= ViewEscape::escape($part['count']) ?>"></span><?php endif; ?><?= OptionName::marked($part['text']) ?><?php endforeach; ?></span>
                             <?php endforeach; ?>
                         </span>
                     <?php endif; ?>

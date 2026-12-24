@@ -150,7 +150,7 @@ final class ScriptTaskInspector
             !in_array($task->category, self::CATEGORIES, true) => 'declares the category "' . $task->category . '", which is none of ' . implode(', ', self::CATEGORIES),
             $task->planClass !== null || $task->requiresPlan => 'declares a plan, which only a built-in dialog can write',
             $task->builtInPresets !== [] => 'declares built-in presets, which are written at every boot of the web worker',
-            $task->stagesOutput && !$task->mutatesFiles => 'declares stagesOutput without mutatesFiles, and only a new version that takes the place of a file can wait in Staged Files',
+            $task->stagesOutput && !$task->mutatesFiles => NameMark::fromStars('declares stagesOutput without mutatesFiles, and only a new version that takes the place of a file can wait in *Staged Files*'),
             $task->stagedAdjustment !== null => 'declares stagedAdjustment, which only a built-in task offers',
             $task->offersUndo => 'declares offersUndo, and only a built-in task has an undo',
             $task->fileHistoryRestores => NameMark::fromStars('declares fileHistoryRestores, and only a built-in task records the track properties that *File History* writes back'),

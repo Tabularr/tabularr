@@ -742,9 +742,9 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             <?php endif; ?>
                             <?php if ($noticeText !== ''): ?>
                                 <?= InlineStatus::html($noticeShown, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $noticeText], extra: 'td-row-notice', twoLines: true) ?>
-                            <?php endif; ?>
-                            <?php $waitingLine = $rowPresenter->waitingInStagedFilesLine($waitingCounts[$job->id] ?? []); ?>
-                            <?php if ($waitingLine !== ''): ?>
+                            <?php endif;
+                            $waitingLine = $rowPresenter->waitingInStagedFilesLine($waitingCounts[$job->id] ?? []);
+                            if ($waitingLine !== ''): ?>
                                 <?= InlineStatus::html($waitingLine, small: true, extra: 'td-row-notice', twoLines: true) ?>
                             <?php endif; ?>
                             <?php if ($errText !== ''): ?>

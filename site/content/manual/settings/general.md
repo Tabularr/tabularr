@@ -69,7 +69,7 @@ The list under {setting:tasks.default_finished_output} names every task that can
 
 Three things happen right away whatever you choose here:
 
-- Edits that change only the titles, languages, or flags of an MKV are written into the file right away. File History can restore the old ones.
+- Edits that change only the titles, languages, or flags of an MKV are written into the file right away. *File History* can restore the old ones.
 - Renames, moves, and deletions, which make no new version.
 - NFO files, and the files a task takes out of a video, such as an extracted subtitle.
 

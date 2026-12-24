@@ -55,8 +55,7 @@ import {
 import {CONVERT_LABEL, FIELD_CHANGED, FLAG_FIELDS, fileById, fileOfElement, flagChecked, flagUnknown, formatCounts, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
 import {drawnFileElement, mountList, reorderDrawnRows, repaintDrawn} from "app/track-editor-view";
 import {installTrackOrdering} from "app/track-editor-ordering";
-import {editedFileCounts, syncModifiedTracks} from "app/track-editor-modified";
-import {paintStagedNote} from "app/track-editor-staged-note";
+import {editedFileCounts, paintStagedNote, syncModifiedTracks} from "app/track-editor-modified";
 import {collectPlan, installTrackRows} from "app/track-editor-rows";
 import {hiddenHandEdits, hiddenHandEditsText, installTrackFileFilter, leftOutFiles, shownFileIds} from "app/track-editor-filter";
 import {appliedDraft, isUnsavedKey} from "app/track-editor-drafts";

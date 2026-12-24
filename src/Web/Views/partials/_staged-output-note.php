@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Web\Presenters\OptionName;
 use App\Web\Services\StagedOutputNote;
 
 /**
@@ -14,4 +15,4 @@ use App\Web\Services\StagedOutputNote;
  * @var int|null $stagedWaits How many files wait, for a run that also writes some at once.
  * @var int|null $stagedAtOnce How many MKVs are edited where they stand.
  */
-?><?= StagedOutputNote::html($stagedNoun, $stagedWaits ?? 0, $stagedAtOnce ?? 0, ($stagedReplaces ?? false) === true) ?>
+?><?= OptionName::marked(StagedOutputNote::text($stagedNoun, $stagedWaits ?? 0, $stagedAtOnce ?? 0, ($stagedReplaces ?? false) === true)) ?>

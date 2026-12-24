@@ -17,6 +17,7 @@ use App\Tasks\User\Convert\Remux;
 use App\Tasks\User\Manage\AddReleaseGroupTags;
 use App\Tasks\User\Manage\MoveToTrash;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -25,6 +26,8 @@ use Tests\Support\Tasks\TaskKeys;
  */
 final class TaskPresetEditorTest extends TestCase
 {
+    use AssertsResults;
+
     public function testACreateKeepsTheDeclaredOptionsOnly(): void
     {
         $key = TaskKeys::of(AddReleaseGroupTags::class);
@@ -99,10 +102,10 @@ final class TaskPresetEditorTest extends TestCase
         $always = new RunOptions([]);
         $always->applyMasterDefaults(['tasks.default_finished_output' => 'always-wait']);
 
-        $this->editor($repository)->create($key, 'as shown', '', ['finished_output' => 'install']);
-        $this->editor($repository)->create($key, 'chosen', '', ['finished_output' => 'always-wait']);
-        $this->editor($repository, $always)->create($key, 'install under Always Wait', '', ['finished_output' => 'install']);
-        $this->editor($repository, $always)->update(1, null, null, ['finished_output' => 'always-wait']);
+        self::assertSucceeded($this->editor($repository)->create($key, 'as shown', '', ['finished_output' => 'install']));
+        self::assertSucceeded($this->editor($repository)->create($key, 'chosen', '', ['finished_output' => 'always-wait']));
+        self::assertSucceeded($this->editor($repository, $always)->create($key, 'install under Always Wait', '', ['finished_output' => 'install']));
+        self::assertSucceeded($this->editor($repository, $always)->update(1, null, null, ['finished_output' => 'always-wait']));
 
         self::assertSame(['as shown' => null, 'chosen' => 'always-wait', 'install under Always Wait' => 'install', 'edited' => null], $stored);
     }

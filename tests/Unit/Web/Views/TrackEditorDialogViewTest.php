@@ -12,6 +12,7 @@ use App\Core\Utils\ResultHandler;
 use App\Web\Help\HelpTip;
 use App\Web\Help\HelpTopics;
 use App\Web\Presenters\HelpTipCallout;
+use App\Web\Presenters\OptionName;
 use DOMDocument;
 use DOMElement;
 use PHPUnit\Framework\TestCase;
@@ -433,7 +434,8 @@ final class TrackEditorDialogViewTest extends TestCase
         $drawn = $renderer->render('partials/ctx-dialog-edit-tracks.php', ['stagesOutput' => true]);
         self::assertStringContainsString('<span class="et-footer-note" id="et-staged-note" hidden>', $drawn);
         self::assertStringContainsString('<span data-staged-form="waits" hidden>Each new video waits in', $drawn);
-        self::assertStringContainsString('<span data-staged-form="at-once" hidden>' . FinishedOutput::WRITTEN_AT_ONCE . ' ' . FinishedOutput::UNDO_AT_ONCE . '</span>', $drawn);
+        self::assertStringContainsString('<span data-staged-form="at-once" hidden>' . OptionName::marked(FinishedOutput::WRITTEN_AT_ONCE . ' ' . FinishedOutput::UNDO_AT_ONCE) . '</span>', $drawn);
+        self::assertStringContainsString('<span data-staged-count="waits"></span> new videos wait in', $drawn);
         self::assertSame(6, substr_count($drawn, 'data-staged-form='), 'Every form is drawn, and the script shows the one that fits the edits.');
         $replacing = $renderer->render('partials/ctx-dialog-edit-tracks.php', ['stagesOutput' => true, 'replacesStaged' => 4]);
         self::assertSame(1, substr_count($replacing, 'data-staged-form='), 'A dialog opened from Staged Files says no more than before.');
