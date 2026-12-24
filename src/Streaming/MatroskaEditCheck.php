@@ -36,7 +36,13 @@ final class MatroskaEditCheck
         }
         // An edit leaves a part behind the clusters where it stood, or writes it after another one or at the file's end.
         $standing = $now->parts + $now->partsBehindTheClusters($handle, [...array_keys($before->parts), $before->fileBytes]);
+        // A header that is cut short hides the parts behind the cut, whose heads still stand where they were.
+        $untouched = $standing;
+        foreach ($now->clean ? [] : array_keys($before->parts) as $at) {
+            $untouched[$at] ??= MatroskaLayout::partAt($handle, $at);
+        }
         fclose($handle);
+        $isChangedSince = array_any($before->parts, static fn(array $part, int $at): bool => !in_array($part['id'], $writes, true) && ($untouched[$at] ?? null) !== $part);
 
         $torn = ($before->clean && !$now->clean) || $now->tracks < $before->tracks;
         $stood = self::placesOf($before->parts);
@@ -56,8 +62,8 @@ final class MatroskaEditCheck
         $isGone = !isset($stands[MatroskaSegment::ID_TAGS]) && isset($stood[MatroskaSegment::ID_TAGS]) && !isset($before->named[MatroskaSegment::ID_TAGS]);
 
         return match (true) {
-            $torn => self::isChangedSince($before, $standing, $writes) ? MatroskaEditTrace::TornAndChangedSince : MatroskaEditTrace::Torn,
-            $isGone && !self::isChangedSince($before, $standing, $writes) => MatroskaEditTrace::TagsGone,
+            $torn => $isChangedSince ? MatroskaEditTrace::TornAndChangedSince : MatroskaEditTrace::Torn,
+            $isGone && !$isChangedSince => MatroskaEditTrace::TagsGone,
             default => MatroskaEditTrace::Whole,
         };
     }
@@ -74,16 +80,5 @@ final class MatroskaEditCheck
         }
 
         return $places;
-    }
-
-    /**
-     * Whether a part that the stopped edit does not write has another place or length now, or is gone.
-     *
-     * @param array<int, array{id: int, bytes: int|null}> $standing
-     * @param list<int> $writes
-     */
-    private static function isChangedSince(MatroskaLayout $before, array $standing, array $writes): bool
-    {
-        return array_any($before->parts, static fn(array $part, int $at): bool => !in_array($part['id'], $writes, true) && ($standing[$at] ?? null) !== $part);
     }
 }

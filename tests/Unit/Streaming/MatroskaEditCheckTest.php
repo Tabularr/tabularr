@@ -60,6 +60,8 @@ final class MatroskaEditCheckTest extends TestCase
         yield 'no SeekHead: the tags are gone' => [$plain, self::with($plain, 'tags', Mkv::empty(strlen(self::part($plain, 'tags')))), MatroskaEditTrace::TagsGone];
         yield 'no SeekHead: another program took the chapters out' => [$plain, self::with($plain, 'chapters', Mkv::empty(strlen(self::part($plain, 'chapters')))), MatroskaEditTrace::Whole];
 
+        yield 'no SeekHead: a part that is half written hides every part behind it' => [$plain, self::with($plain, 'tracks', Mkv::TRACKS . pack('N', 0x10000000 | 7) . str_repeat("\0", strlen(self::part($plain, 'tracks')) - 8)), MatroskaEditTrace::Torn];
+
         $wrong = self::named($file, [Mkv::CUES => 7] + self::namesOf($file));
         yield 'the SeekHead named a wrong place before the edit as well' => [$wrong, self::with($wrong, 'info', Mkv::element(Mkv::INFO, Mkv::element("\x7B\xA9", 'another  title'))), MatroskaEditTrace::Whole];
     }
@@ -82,6 +84,18 @@ final class MatroskaEditCheckTest extends TestCase
         $covered = self::with($file, 'info', substr(Mkv::empty(strlen($info)), 0, 5) . substr($info, 5));
 
         self::assertSame(MatroskaEditTrace::Torn, $this->traceOf($file, $covered));
+    }
+
+    /** mkvpropedit writes the size of the Segment again when the file grew, and a kill can leave it at nothing. */
+    public function testASegmentThatSaysItIsEmptyIsTorn(): void
+    {
+        $file = self::parts();
+        file_put_contents($this->file, self::bytes($file));
+        $layout = MatroskaLayout::read($this->file);
+        self::assertNotNull($layout);
+        file_put_contents($this->file, str_replace("\x01\xFF\xFF\xFF\xFF\xFF\xFF\xFF", "\x01\0\0\0\0\0\0\0", self::bytes($file)));
+
+        self::assertSame(MatroskaEditTrace::Torn, MatroskaEditCheck::of($this->file, $layout, [MatroskaSegment::ID_TRACKS]));
     }
 
     public function testALayoutReadFromTheDiskAgainAnswersTheSame(): void

@@ -70,7 +70,7 @@ final readonly class MatroskaLayout
      * @param array<int, array{id: int, bytes: int|null}> $parts Each of {@see IDS_OF_PARTS} the file holds, by its position, and how
      *                        long it says it is.
      * @param array<int, bool> $named Each of those IDs a SeekHead names, and whether such an element stands where it says.
-     * @param bool $clean Whether every element before the clusters is one a Segment holds, and the fields of the parts
+     * @param bool $clean Whether the Segment holds any element, every one before the clusters is one a Segment holds, and the fields of the parts
      *                    an edit writes again fill them.
      * @param int $clustersAt Where the first cluster stands, or the end of the file without one.
      */
@@ -182,7 +182,7 @@ final readonly class MatroskaLayout
         $hasNoSize = (self::headerAt($window, $segment->position)['size'] ?? null) === null;
         $mayGrow = $hasNoSize && (array_last($elements)['id'] ?? null) === self::ID_CLUSTER;
 
-        return self::fromElements($window, $elements, $readTo, $fileBytes, $readable, $mayGrow, $named, $clean && $readable);
+        return self::fromElements($window, $elements, $readTo, $fileBytes, $readable, $mayGrow, $named, $clean && $readable && $elements !== []);
     }
 
     /**
@@ -294,6 +294,19 @@ final readonly class MatroskaLayout
         }
 
         return $at === $end;
+    }
+
+    /**
+     * The part whose head stands at one place of the open file, or null where another element stands there.
+     *
+     * @param resource $handle
+     * @return array{id: int, bytes: int|null}|null
+     */
+    public static function partAt($handle, int $at): ?array
+    {
+        $header = self::headerAt(new MediaFileWindow($handle, MatroskaSegment::HEADER_BYTES), $at);
+
+        return $header === null || !in_array($header['id'], self::IDS_OF_PARTS, true) ? null : ['id' => $header['id'], 'bytes' => $header['size']];
     }
 
     /**

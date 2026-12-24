@@ -700,7 +700,7 @@ fn start_in_the_tray(app: tauri::AppHandle, shell: Arc<Shell>) {
             }
 
             match build_window(&handle, FIRST_WINDOW, false) {
-                Ok(window) => watch_for_the_app(window, shell),
+                Ok(window) => watch_for_the_app(window, shell, None),
                 Err(error) => {
                     eprintln!("[shell] the window could not be opened: {error}");
                     handle.exit(1);
