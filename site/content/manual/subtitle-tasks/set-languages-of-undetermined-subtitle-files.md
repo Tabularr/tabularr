@@ -66,7 +66,7 @@ A file skipped with a reason keeps its name. To choose the language of a file Ta
 
 ### A short subtitle is not read
 
-A forced subtitle of a few lines, or a file of songs and signs, often holds too little text to tell its language, so the task leaves it for you. Its row says so and names the language it reads most like.
+Tabularr is sure of most languages from about 20 lines of dialogue on, and a few need more. A forced subtitle of fewer lines, or a file of songs and signs, often holds too little text to tell its language, so the task leaves it for you. Its row says so and names the language it reads most like.
 
 ### A dialect is written as its language
 
@@ -74,7 +74,11 @@ The text tells a language, not a region, so a subtitle in Brazilian Portuguese i
 
 ### Close languages may stay undetermined
 
-Languages that share most of their words, such as Croatian and Serbian, or Danish and Norwegian, can read alike. When they do, the task is not sure and leaves the file for you.
+Languages that share most of their words need more text. Indonesian, Malay, and Serbian in Latin letters need about 60 lines, and Croatian up to 200. Bosnian may stay undetermined in a long subtitle too, because its words are those of Croatian and Serbian. When the task is not sure, it leaves the file for you.
+
+### A language Tabularr does not read stays undetermined
+
+[The languages Tabularr reads](/manual/check-tasks/check-actual-subtitle-language#some-languages-are-never-compared) are listed with the task that checks subtitle languages. A subtitle in another language keeps its name, because the task does not take it for the closest one in the list.
 
 ## Examples
 

@@ -194,6 +194,11 @@ digits, so the file describes no real library. Measure a copy, never a server's 
 `MediaInfoFieldReferenceTest` fails when the page lags the catalog, or when a measured Misc key
 has become a column since.
 
+The page of Check Actual Subtitle Language and [docs/SUBTITLE_MANAGER.md](../docs/SUBTITLE_MANAGER.md)
+each hold one line that lists the languages Tabularr reads in a subtitle's text.
+`php tools/export-subtitle-languages.php` writes it from the app, and `SubtitleLanguagesPageTest` fails
+when it lags.
+
 Space on a page has four steps, which `.prose` declares in `site.css` and the app's `help-page.css`
 repeats: between paragraphs, around a box, above a subsection, and above a section. A change to one
 copy changes the other.

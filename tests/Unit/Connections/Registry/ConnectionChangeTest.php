@@ -13,10 +13,10 @@ use PHPUnit\Framework\TestCase;
 /** The permissions of a connection: what Tabularr may change in its service. */
 final class ConnectionChangeTest extends TestCase
 {
-    public function testEveryMediaServerOffersWatchHistoryEpisodeOrdersAndLocksPlexAloneItsLibraryAgentsAndSonarrAndRadarrFileQualities(): void
+    public function testEveryMediaServerOffersWatchHistoryEpisodeOrdersAndLocksPlexAloneItsLibraryAgentsAndSonarrAndRadarrFileQualitiesAndReleaseProfiles(): void
     {
         self::assertSame(
-            ['emby' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'jellyfin' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'plex' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::LibraryAgents, ConnectionChange::MetadataLocks], 'radarr' => [ConnectionChange::FileQualities], 'sonarr' => [ConnectionChange::FileQualities]],
+            ['emby' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'jellyfin' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'plex' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::LibraryAgents, ConnectionChange::MetadataLocks], 'radarr' => [ConnectionChange::FileQualities, ConnectionChange::ReleaseProfiles], 'sonarr' => [ConnectionChange::FileQualities, ConnectionChange::ReleaseProfiles]],
             ConnectionTypeCatalog::changesByType(),
         );
     }
@@ -24,7 +24,7 @@ final class ConnectionChangeTest extends TestCase
     public function testEveryPermissionIsNamedForWhatItAllows(): void
     {
         self::assertSame(
-            ['Allow Writing Watch History', 'Allow Setting Episode Orders', 'Allow Changing Library Agents', 'Allow Locking Metadata', 'Allow Changing File Qualities'],
+            ['Allow Writing Watch History', 'Allow Setting Episode Orders', 'Allow Changing Library Agents', 'Allow Locking Metadata', 'Allow Changing File Qualities', 'Allow Adding Release Profiles'],
             array_map(static fn(ConnectionChange $change): string => $change->label(), ConnectionChange::cases()),
         );
         self::assertSame('Plex Permissions', ConnectionChange::heading('plex'));

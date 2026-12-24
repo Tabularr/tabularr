@@ -22,6 +22,7 @@ enum ConnectionChange: string
     case LibraryAgents = 'library_agents';
     case MetadataLocks = 'metadata_locks';
     case FileQualities = 'file_qualities';
+    case ReleaseProfiles = 'release_profiles';
 
     /** The permission's name, which starts with Allow so that it reads as a permission and not as an action. */
     public function label(): string
@@ -32,6 +33,7 @@ enum ConnectionChange: string
             self::LibraryAgents => 'Allow Changing Library Agents',
             self::MetadataLocks => 'Allow Locking Metadata',
             self::FileQualities => 'Allow Changing File Qualities',
+            self::ReleaseProfiles => 'Allow Adding Release Profiles',
         };
     }
 

@@ -10,6 +10,8 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Models\Result;
 use App\Core\Utils\NameMark;
 use App\Core\ValueCatalog;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
@@ -27,7 +29,7 @@ use App\Tasks\Execution\TaskOptionRequirements;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     changesConnectedApps : true,
-    description  : 'The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. A tag locks nothing by itself until a release profile in Sonarr or Radarr requires the group for that tag.',
+    description  : 'The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. The tag alone locks nothing, and ' . NameMark::OPEN . 'Add Locking Tags' . NameMark::CLOSE . ' locks a title.',
     icon         : 'fa-tag',
     category     : 'connections',
     defaults     : [
@@ -61,6 +63,9 @@ use App\Tasks\Execution\TaskOptionRequirements;
 )]
 class AddReleaseGroupTags extends AbstractFilenameTagTask
 {
+    #[SkipReason(when: 'Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so *Add Release Group Tags* has no group to tag.')]
+    private const string NO_RELEASE_GROUP = '{manager} records no release group for this file';
+
     #[\Override]
     public static function optionRefusal(array $options): ?string
     {
@@ -75,5 +80,11 @@ class AddReleaseGroupTags extends AbstractFilenameTagTask
     protected function tagsReleaseGroups(): bool
     {
         return true;
+    }
+
+    #[\Override]
+    protected function withoutReleaseGroup(string $filePath): TaskSkip
+    {
+        return TaskSkip::of(self::NO_RELEASE_GROUP, manager: $this->router->connectionName($filePath));
     }
 }

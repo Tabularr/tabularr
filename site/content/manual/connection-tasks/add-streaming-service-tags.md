@@ -11,7 +11,7 @@ help:
 
 ## When to use it
 
-Use it when a show should keep coming from one streaming service, such as Disney+ or Netflix, so its episodes match. A tag on the title in Sonarr or Radarr does nothing by itself. A release profile or a custom format that looks for the tag does the keeping. {task:5184af5c} does the same for the release group.
+Use it when a show should keep coming from one streaming service, such as Disney+ or Netflix, so its episodes match. A tag on the title in Sonarr or Radarr does nothing by itself. A release profile or a custom format that looks for the tag does the keeping. {task:9c14f09e} adds a tag and the release profile together. {task:5184af5c} tags the release group.
 
 ## What it does
 

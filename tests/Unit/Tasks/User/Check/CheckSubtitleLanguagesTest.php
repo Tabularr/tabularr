@@ -99,7 +99,7 @@ final class CheckSubtitleLanguagesTest extends TestCase
     public function testATagTheDetectorCannotReadIsNotFlagged(): void
     {
         $video = $this->file('Movie.mkv');
-        $task = $this->task(['languages' => []], [$this->track(2, 'swa', self::english())]);
+        $task = $this->task(['languages' => []], [$this->track(2, 'zul', self::english())]);
 
         self::assertNotFlagged($this->runOne($task, $video));
     }
@@ -358,14 +358,14 @@ final class CheckSubtitleLanguagesTest extends TestCase
     public function testASubtitleTheCheckCannotJudgeIsNamedWithTheReason(): void
     {
         $video = $this->file('Movie.mkv');
-        $tracks = [$this->track(2, 'eng', self::english()), $this->track(3, 'swa', self::english()), $this->track(4, 'fre', self::SHORT_TEXT)];
+        $tracks = [$this->track(2, 'eng', self::english()), $this->track(3, 'zul', self::english()), $this->track(4, 'fre', self::SHORT_TEXT)];
 
         $outcome = $this->runOne($this->task(['languages' => []], $tracks), $video);
 
         self::assertNotFlagged($outcome);
         self::assertSame('The text matches its language tag in every subtitle the check could judge', $outcome?->report?->summary);
         self::assertSame(
-            ['Track 2: The text matches its English tag', 'Track 3: Tagged Swahili, a language the check cannot read', 'Track 4: Tagged French, but the language of the text could not be told'],
+            ['Track 2: The text matches its English tag', 'Track 3: Tagged Zulu, a language the check cannot read', 'Track 4: Tagged French, but the language of the text could not be told'],
             array_map(static fn($detail): string => $detail->text, $outcome->report->details),
         );
     }
@@ -378,8 +378,8 @@ final class CheckSubtitleLanguagesTest extends TestCase
      * @param list<string> $lines
      */
     #[\PHPUnit\Framework\Attributes\TestWith([[['fre', self::SHORT_TEXT]], 'The language of the text could not be told', ['Track 2: Tagged French, but the language of the text could not be told']])]
-    #[\PHPUnit\Framework\Attributes\TestWith([[['swa', self::SHORT_TEXT], ['swa', self::SHORT_TEXT]], 'The tag names a language the check cannot read', ['Track 2: Tagged Swahili, a language the check cannot read', 'Track 3: Tagged Swahili, a language the check cannot read']])]
-    #[\PHPUnit\Framework\Attributes\TestWith([[['swa', self::SHORT_TEXT], ['fre', self::SHORT_TEXT]], '2 subtitles could not be judged, for 2 different reasons', ['Track 2: Tagged Swahili, a language the check cannot read', 'Track 3: Tagged French, but the language of the text could not be told']])]
+    #[\PHPUnit\Framework\Attributes\TestWith([[['zul', self::SHORT_TEXT], ['zul', self::SHORT_TEXT]], 'The tag names a language the check cannot read', ['Track 2: Tagged Zulu, a language the check cannot read', 'Track 3: Tagged Zulu, a language the check cannot read']])]
+    #[\PHPUnit\Framework\Attributes\TestWith([[['zul', self::SHORT_TEXT], ['fre', self::SHORT_TEXT]], '2 subtitles could not be judged, for 2 different reasons', ['Track 2: Tagged Zulu, a language the check cannot read', 'Track 3: Tagged French, but the language of the text could not be told']])]
     public function testAFileNoneOfWhoseSubtitlesCouldBeJudgedNamesEveryCause(array $tagsAndTexts, string $summary, array $lines): void
     {
         $tracks = [];

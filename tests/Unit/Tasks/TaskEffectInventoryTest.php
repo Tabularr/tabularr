@@ -92,6 +92,7 @@ final class TaskEffectInventoryTest extends TestCase
         'JoinVideoParts'                  => 'modifies',
         'ListLibraryFiles'                => 'report-only',
         'LockMetadataInPlex'                    => 'connected-apps',
+        'LockTitlesToReleases'            => 'connected-apps',
         'MoveEpisodesIntoSeasonFolders'   => 'modifies',
         'MoveFiles'                       => 'modifies',
         'MoveToTrash'                     => 'modifies',

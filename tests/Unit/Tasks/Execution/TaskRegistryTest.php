@@ -462,6 +462,7 @@ final class TaskRegistryTest extends TestCase
         AddReleaseGroupTags::class                    => 'tagged',
         AddStreamingServiceTags::class                => 'tagged',
         AddToMediaManager::class                 => 'added',
+        \App\Tasks\User\Manage\LockTitlesToReleases::class => 'locked',
         \App\Tasks\User\Metadata\ExportArtwork::class => 'updated',
         UpdateMediaManagerFileLanguages::class => 'updated',
         \App\Tasks\User\Metadata\LockMetadataInPlex::class => 'locked',

@@ -22,6 +22,11 @@ final class TextLanguageDetectorTest extends TestCase
 {
     private const string FIXTURE = __DIR__ . '/../../../../../Fixtures/LanguageDetection/La Casa del Puerto (2020).fr.srt';
 
+    private const string DIALOGUE = __DIR__ . '/../../../../../Fixtures/LanguageDetection/Dialogue';
+
+    /** Croatian and Bosnian need a longer text to be told from each other. */
+    private const array NOT_SURE_AT_TWENTY_LINES = ['bs', 'hr'];
+
     private TextLanguageDetector $detector;
 
     protected function setUp(): void
@@ -103,8 +108,8 @@ final class TextLanguageDetectorTest extends TestCase
     /**
      * Serbian has a Latin and a Cyrillic list, and Latin text is judged by the Latin tally.
      *
-     * Judged by the Cyrillic tally it holds no words and reads as too short at confidence 0.
-     * Fourteen lines are still few to tell it from Croatian, which is the limit left.
+     * Judged by the Cyrillic tally it holds no words and reads as too short at confidence 0. Its
+     * spelling tells it from Croatian, as `ovde` and `vreme` do beside `ovdje` and `vrijeme`.
      */
     public function testSerbianInLatinLettersIsJudgedByTheLatinTally(): void
     {
@@ -129,17 +134,16 @@ final class TextLanguageDetectorTest extends TestCase
 
         self::assertSame('SR', $detection->language);
         self::assertSame('HR', $detection->runnerUp);
-        self::assertSame(LanguageEvidence::Close, $detection->evidence);
-        self::assertGreaterThan(0.4, $detection->confidence);
+        self::assertTrue($detection->isReliable(), 'confidence ' . $detection->confidence);
     }
 
     /** A listed language, a script-only language and a tag that agrees through a group are readable. */
     public function testCanReadTheLanguagesItAnswersFor(): void
     {
-        foreach (['EN', 'es', 'JA', 'ZH', 'EL', 'BS', 'NO', 'IW'] as $tag) {
+        foreach (['EN', 'es', 'JA', 'ZH', 'EL', 'BS', 'NO', 'NN', 'IW', 'SW', 'UR', 'YI'] as $tag) {
             self::assertTrue($this->detector->canRead($tag), $tag);
         }
-        foreach (['SW', 'UR', 'XX', ''] as $tag) {
+        foreach (['ZU', 'SU', 'XX', ''] as $tag) {
             self::assertFalse($this->detector->canRead($tag), $tag);
         }
     }
@@ -224,8 +228,8 @@ final class TextLanguageDetectorTest extends TestCase
 
     public function testTheWordAfterAnElisionCountsToo(): void
     {
-        // Italian lists `il` and neither prefix, so it is the runner-up only through the suffix.
-        $detection = $this->detector->detect("qu'il s'il");
+        // Italian lists `il` and neither whole word, so it is the runner-up only through the suffix.
+        $detection = $this->detector->detect("lorsqu'il puisqu'il");
 
         self::assertSame('FR', $detection->language);
         self::assertSame('IT', $detection->runnerUp);
@@ -312,9 +316,9 @@ I was at my sister's place, I told you.";
 
     public function testAFewRepeatedWordsOfOneListDoNotMakeTheLanguage(): void
     {
-        // Esperanto repeats `mi`, `vi`, `ni` and `ne`, which the Slovene list holds.
-        $text = str_repeat("Kion vi faras ĉi tie? Mi ne scias, sed ni devas foriri nun.\n"
-            . "Aŭskultu, mi ne volas problemojn kun via frato.\nBone, ni iru hejmen kaj parolu kun ŝi.\n", 10);
+        // Samoan repeats `o`, `le`, `a`, `ma`, and `i`, which the Italian list holds.
+        $text = str_repeat("O le a lau mea e fai iinei? Ou te le iloa, ae tatau ona tatou o nei.\n"
+            . "Faalogo mai, ou te le manao i se faafitauli ma lou uso.\nLelei, tatou o i le fale ma talanoa ma ia.\n", 10);
 
         $detection = $this->detector->detect($text);
 
@@ -331,6 +335,83 @@ I was at my sister's place, I told you.";
             $this->detector->detect($comma)->confidence,
             $this->detector->detect($cedilla)->confidence,
         );
+    }
+
+    /** @return iterable<string, array{string, string, bool}> the file, what it reads as, and whether that is sure */
+    public static function twentyLineProvider(): iterable
+    {
+        foreach (glob(self::DIALOGUE . '/*.txt') ?: [] as $path) {
+            $name = basename($path, '.txt');
+            // Cantonese has no two-letter code of its own, and Tabularr reads its `yue` tag as Chinese.
+            yield $name => [$path, $name === 'yue' ? 'ZH' : strtoupper(explode('-', $name)[0]), !in_array($name, self::NOT_SURE_AT_TWENTY_LINES, true)];
+        }
+    }
+
+    /** One scene of about twenty lines in each language, written for this test and not used to choose words. */
+    #[DataProvider('twentyLineProvider')]
+    public function testReadsTwentyLinesOfDialogueAndIsSureWhereItCanBe(string $path, string $expected, bool $sure): void
+    {
+        $detection = $this->detector->detect((string) file_get_contents($path));
+
+        self::assertSame($expected, $detection->language);
+        self::assertSame($sure, $detection->isReliable(), 'confidence ' . $detection->confidence . ', ' . $detection->evidence->value);
+    }
+
+    public function testEveryListHasADialogueOfItsOwn(): void
+    {
+        foreach ((new LanguageVocabulary())->lists() as $list) {
+            $name = match ($list['key']) {
+                'SR_CYRL' => 'sr-cyrl',
+                'KU_ARAB' => 'ku-arab',
+                'UZ_CYRL' => 'uz-cyrl',
+                default => strtolower($list['key']),
+            };
+            self::assertFileExists(self::DIALOGUE . '/' . $name . '.txt');
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unlistedProvider(): iterable
+    {
+        foreach (glob(self::DIALOGUE . '/Unlisted/*.txt') ?: [] as $path) {
+            yield basename($path, '.txt') => [$path];
+        }
+    }
+
+    /** However long the text is, a language with no list is never surely another one. */
+    #[DataProvider('unlistedProvider')]
+    public function testALanguageWithoutAListIsNeverSurelyItsNeighbor(string $path): void
+    {
+        $text = (string) file_get_contents($path);
+        foreach ([1, 5, 40] as $times) {
+            $detection = $this->detector->detect(str_repeat($text, $times));
+
+            self::assertFalse($detection->isReliable(), "$times times reads as {$detection->language} at {$detection->confidence}");
+        }
+    }
+
+    /** A subtitle of 200 lines in Bosnian says `šta` and `ko` often enough to be told from Croatian. */
+    public function testBosnianIsToldFromCroatianBySpellingAndWords(): void
+    {
+        $bosnian = (string) file_get_contents(self::DIALOGUE . '/bs.txt');
+
+        $detection = $this->detector->detect(str_repeat($bosnian, 5));
+
+        self::assertSame('BS', $detection->language);
+        self::assertTrue($detection->isReliable(), 'confidence ' . $detection->confidence);
+        self::assertTrue($detection->agreesWith('SR'), 'Serbian is also written with ije.');
+        self::assertFalse($detection->agreesWith('HR'));
+    }
+
+    /** Croatian without one word that only Croatian picks could be Bosnian, so it is not sure. */
+    public function testTextThatCouldBeCroatianOrBosnianIsNotSure(): void
+    {
+        $text = str_repeat("Gdje je bilo dijete prije dva dana?\nVidjela sam ga ovdje, ali nemam vremena.\nUvijek je lijepo vrijeme kad smo na moru.\nMorate mi vjerovati, nije tako loše.\n", 15);
+
+        $detection = $this->detector->detect($text);
+
+        self::assertFalse($detection->isReliable());
+        self::assertSame(LanguageEvidence::Close, $detection->evidence);
     }
 
     private function subtitleFile(string $path): SubtitleFile

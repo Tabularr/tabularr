@@ -19,17 +19,17 @@ final readonly class LanguageDetection
     /**
      * Tags the detector answers with another code, and the codes that agree with each.
      *
-     * Written Norwegian reads as Bokmål. Bosnian and the retired Serbo-Croatian tag read as
-     * Croatian or Serbian. `MO`, `IW` and `IN` are retired codes for Romanian, Hebrew and
-     * Indonesian.
+     * Norwegian is written as Bokmål or Nynorsk. A short text in Bosnian reads as Croatian or
+     * Serbian, and Serbian that is written with `ije` reads as Bosnian. `SH` is the retired tag of
+     * all three, and `MO`, `IW`, and `IN` are retired codes for Romanian, Hebrew, and Indonesian.
      *
      * @var array<string, list<string>>
      */
     private const array SAME_LANGUAGE = [
-        'NO' => ['NB'],
-        'NN' => ['NB'],
-        'BS' => ['HR', 'SR'],
-        'SH' => ['HR', 'SR'],
+        'NO' => ['NB', 'NN'],
+        'BS' => ['BS', 'HR', 'SR'],
+        'SR' => ['SR', 'BS'],
+        'SH' => ['HR', 'SR', 'BS'],
         'MO' => ['RO'],
         'IW' => ['HE'],
         'IN' => ['ID'],
@@ -72,7 +72,7 @@ final readonly class LanguageDetection
      *
      * A caller that offers the likely language of a subtitle with no tag, as the tasks that set
      * the languages of undetermined subtitles do, takes this rather than {@see isReliable()},
-     * because Croatian and Serbian read too alike to tell apart, while a text of a few words
+     * because Croatian and Bosnian read too alike to tell apart, while a text of a few words
      * names a language by chance.
      */
     public function nameableLanguage(): ?string
@@ -88,7 +88,7 @@ final readonly class LanguageDetection
     /**
      * Whether a tag names the detected language.
      *
-     * `NO` and `NN` agree with `NB`, and `BS` with `HR` or `SR`. See {@see agreeingLanguages()}.
+     * `NO` agrees with `NB` and `NN`, and `BS` with `HR` or `SR`. See {@see agreeingLanguages()}.
      */
     public function agreesWith(?string $iso2): bool
     {

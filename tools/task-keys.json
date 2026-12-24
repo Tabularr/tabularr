@@ -193,7 +193,8 @@
         "c0729c4a": "Edit Subtitle Tracks in Staged Files",
         "b6201732": "Edit Embedded Subtitles",
         "e3d29fdc": "Convert Image-Based Subtitles to SRT Files",
-        "fe2ebb3f": "Convert Image-Based Subtitles to SRT Tracks"
+        "fe2ebb3f": "Convert Image-Based Subtitles to SRT Tracks",
+        "9c14f09e": "Add Locking Tags"
     },
     "retired": [
         "3cde026f",

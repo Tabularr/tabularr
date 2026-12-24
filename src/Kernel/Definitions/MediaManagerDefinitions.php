@@ -29,6 +29,8 @@ use App\MediaManager\MediaManagerPathContextChain;
 use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\MediaManagerReleaseEditor;
 use App\MediaManager\MediaManagerReleaseEditors;
+use App\MediaManager\MediaManagerReleaseProfileEditor;
+use App\MediaManager\MediaManagerReleaseProfileEditors;
 use App\MediaManager\MediaManagerScanSync;
 use App\MediaManager\MediaManagerScanSyncs;
 use App\MediaManager\MediaManagerSeasonFolderSource;
@@ -183,6 +185,11 @@ final class MediaManagerDefinitions
             MediaManagerTrashUnmonitors::class => factory(
                 static fn(Container $container): MediaManagerTrashUnmonitors => new MediaManagerTrashUnmonitors(
                     self::keyed($container, MediaManagerTrashUnmonitor::class),
+                ),
+            ),
+            MediaManagerReleaseProfileEditors::class => factory(
+                static fn(Container $container): MediaManagerReleaseProfileEditors => new MediaManagerReleaseProfileEditors(
+                    self::keyed($container, MediaManagerReleaseProfileEditor::class),
                 ),
             ),
             MediaManagerTitleTaggers::class => factory(

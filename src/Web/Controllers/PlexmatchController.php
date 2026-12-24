@@ -326,6 +326,7 @@ final class PlexmatchController
         return Response::html($this->viewRenderer->render('partials/task-live-notices.php', [
             'notices'     => $definition === null ? [] : $this->liveNotices->of($definition->getClassName()),
             'nfoSchedule' => $definition !== null && $this->liveNotices->offersNfoSchedule($definition->getClassName()),
+            'notAllowing' => $definition === null ? [] : $this->liveNotices->withoutReleaseProfiles($definition->getClassName()),
         ]));
     }
 

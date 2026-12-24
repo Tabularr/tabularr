@@ -83,15 +83,17 @@ A track tagged `und`, or a file whose name gives no language, has no tag to agre
 
 ### Short subtitles are rarely flagged
 
-A forced track of a few signs, or a subtitle of names and numbers, has too few words for a clear reading, so it passes whatever its tag.
+Tabularr is sure of most languages from about 20 lines of dialogue on. Indonesian, Malay, and Serbian in Latin letters need about 60 lines, and Croatian up to 200. A forced track of a few signs, or a subtitle of names and numbers, has too few words for a clear reading, so it passes whatever its tag.
 
 ### Some languages are never compared
 
-The check reads the languages its word lists and writing systems know. A subtitle tagged in another language is passed over. With *Log Per-File Reasoning* on, the run log says the check cannot read its tag.
+Tabularr reads text in these languages: Afrikaans, Albanian, Amharic, Arabic, Armenian, Azerbaijani, Basque, Belarusian, Bengali, Bosnian, Breton, Bulgarian, Burmese, Catalan, Chinese, Croatian, Czech, Danish, Dutch, English, Esperanto, Estonian, Faroese, Finnish, French, Galician, Georgian, German, Greek, Gujarati, Haitian Creole, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Irish, Italian, Japanese, Kannada, Kazakh, Khmer, Korean, Kurdish, Kyrgyz, Lao, Latin, Latvian, Lithuanian, Luxembourgish, Macedonian, Malay, Malayalam, Maltese, Maori, Marathi, Mongolian, Nepali, Norwegian Bokmål, Norwegian Nynorsk, Pashto, Persian, Polish, Portuguese, Punjabi, Romanian, Russian, Serbian, Sinhala, Slovak, Slovenian, Spanish, Swahili, Swedish, Tagalog, Tajik, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Uzbek, Vietnamese, Welsh, and Yiddish.
+
+A subtitle tagged in another language is passed over. With *Log Per-File Reasoning* on, the run log says the check cannot read its tag. A text in another language, such as Occitan or Frisian, is not taken for the closest one in the list, so it is passed over too, whatever its tag.
 
 ### Close languages can read alike
 
-Two languages that share most of their common words, such as Spanish and Galician, can read as each other in a short subtitle. Read the cues of each subtitle in the run log before you change a tag.
+Languages that share most of their words need more text before Tabularr is sure which one it reads. Bosnian is the hardest to tell, because its words are those of Croatian and Serbian, so a subtitle in Bosnian is often passed over. A Bosnian tag also agrees with a text that reads as Croatian or Serbian, and the tag `no` agrees with both written forms of Norwegian, Bokmål and Nynorsk. Cantonese reads as Chinese. Read the cues of each subtitle in the run log before you change a tag.
 
 ## Examples
 

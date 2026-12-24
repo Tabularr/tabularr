@@ -2940,6 +2940,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | `accept-staged-output` | `484d8c6c` | `AcceptStagedOutput` |
 | [Add AC3 Track from DTS or TrueHD](../site/content/manual/audio-tasks/add-ac3-track-from-dts-or-truehd.md) | `add-ac3-track-from-dts-or-truehd` | `a0c5135a` | `AddAc3TrackFromDtsOrTrueHd` |
 | [Add Blank Forced Subtitle Tracks](../site/content/manual/subtitle-tasks/add-blank-forced-subtitle-tracks.md) | `add-blank-forced-subtitle-tracks` | `e14e526a` | `AddBlankForcedSubtitleTracks` |
+| [Add Locking Tags](../site/content/manual/connection-tasks/add-locking-tags.md) | `add-locking-tags` | `9c14f09e` | `LockTitlesToReleases` |
 | [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md) | `add-release-group-tags` | `5184af5c` | `AddReleaseGroupTags` |
 | [Add SRT Files from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-files-from-image-based-subtitles.md) | `add-srt-files-from-image-based-subtitles` | `38fe7369` | `AddSrtFilesFromImageBasedSubtitles` |
 | [Add SRT Tracks from ASS or VTT Subtitles](../site/content/manual/subtitle-tasks/add-srt-tracks-from-ass-or-vtt-subtitles.md) | `add-srt-tracks-from-ass-or-vtt-subtitles` | `b8e4abd5` | `AddSrtTrackFromAssOrVtt` |
