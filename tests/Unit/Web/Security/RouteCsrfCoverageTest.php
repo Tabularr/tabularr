@@ -145,6 +145,12 @@ final class RouteCsrfCoverageTest extends TestCase
 
         self::assertSame([], array_values(array_diff(SaveDuringCompactionGate::SAVES_NOTHING, $live)));
         self::assertSame(SaveDuringCompactionGate::SAVES_NOTHING, array_values(array_unique(SaveDuringCompactionGate::SAVES_NOTHING)));
+
+        $gone = array_filter(SaveDuringCompactionGate::WRITES_RUNTIME_TOO, static fn(string $route): bool => !array_any($live, static fn(string $path): bool => str_ends_with($route, '*')
+            ? str_starts_with($path, substr($route, 0, -1))
+            : $path === $route));
+        self::assertSame([], array_values($gone));
+        self::assertContains(SaveDuringCompactionGate::STOP_OF_A_TASK, $live);
     }
 
     /**

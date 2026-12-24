@@ -1466,13 +1466,35 @@ function GetCurrentThreadId(): Cardinal;
   external 'GetCurrentThreadId@kernel32.dll stdcall';
 function AttachThreadInput(idAttach, idAttachTo: Cardinal; fAttach: Boolean): Boolean;
   external 'AttachThreadInput@user32.dll stdcall';
+function GetTopWindow(hWnd: HWND): HWND;
+  external 'GetTopWindow@user32.dll stdcall';
+function GetWindow(hWnd: HWND; uCmd: Cardinal): HWND;
+  external 'GetWindow@user32.dll stdcall';
+function GetWindowTextLength(hWnd: HWND): Integer;
+  external 'GetWindowTextLengthW@user32.dll stdcall';
+function GetWindowStyle(hWnd: HWND; nIndex: Integer): Cardinal;
+  external 'GetWindowLongW@user32.dll stdcall';
+function IsIconic(hWnd: HWND): Boolean;
+  external 'IsIconic@user32.dll stdcall';
+function IsWindowEnabled(hWnd: HWND): Boolean;
+  external 'IsWindowEnabled@user32.dll stdcall';
+function DwmGetWindowAttribute(hWnd: HWND; dwAttribute: Cardinal; var pvAttribute: Cardinal; cbAttribute: Cardinal): Integer;
+  external 'DwmGetWindowAttribute@dwmapi.dll stdcall delayload';
 
 const
   HwndTopmost = -1;
   HwndNotTopmost = -2;
   SwpNoSize = $0001;
   SwpNoMove = $0002;
+  SwpNoActivate = $0010;
   SwpShowWindow = $0040;
+  GwHwndNext = 2;
+  GwOwner = 4;
+  GwlExStyle = -20;
+  WsExTopmost = $00000008;
+  WsExToolWindow = $00000080;
+  WsExNoActivate = $08000000;
+  DwmwaCloaked = 14;
 
 var
   FrontTimer: Longword;
@@ -1631,6 +1653,143 @@ begin
   end;
 end;
 
+// Whether this run shows its progress and asks nothing, which is how an update starts Setup in the session of
+// the person who chose it. WizardSilent is true for /VERYSILENT as well, which shows nothing, as in session 0,
+// where nobody could see it.
+function ShowsProgressAlone(): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/SILENT') = 0 then
+      Result := True;
+end;
+
+// Puts Setup's window in front of the others without the keyboard. The window that has the keyboard stands in
+// front of it otherwise, where a maximized one hides the progress.
+procedure RaiseWithoutTheKeyboard();
+begin
+  SetWindowPos(WizardForm.Handle, HwndTopmost, 0, 0, 0, 0, SwpNoMove or SwpNoSize or SwpNoActivate);
+  SetWindowPos(WizardForm.Handle, HwndNotTopmost, 0, 0, 0, 0, SwpNoMove or SwpNoSize or SwpNoActivate);
+end;
+
+var
+  KeyboardGivenBack: Boolean;
+  RefusingHolder: HWND;
+
+// Whether a window is one a person could have typed in: an ordinary window of another program that is on the
+// screen. Windows keeps the windows of sleeping apps as visible ones and cloaks them.
+function IsAnothersWindow(Window: HWND): Boolean;
+var
+  ProcessId: Cardinal;
+  Cloaked: Cardinal;
+begin
+  ProcessId := 0;
+  GetWindowThreadProcessId(Window, ProcessId);
+  Result := (ProcessId <> GetCurrentProcessId()) and IsWindowVisible(Window) and IsWindowEnabled(Window)
+    and not IsIconic(Window) and (GetWindow(Window, GwOwner) = 0) and (GetWindowTextLength(Window) > 0)
+    and (GetWindowStyle(Window, GwlExStyle) and (WsExTopmost or WsExToolWindow or WsExNoActivate) = 0);
+  if not Result then
+    Exit;
+  Cloaked := 0;
+  try
+    if (DwmGetWindowAttribute(Window, DwmwaCloaked, Cloaked, 4) = 0) and (Cloaked <> 0) then
+      Result := False;
+  except
+    Log('Windows did not say whether a window is cloaked: ' + GetExceptionMessage);
+  end;
+end;
+
+// Gives the keyboard back to the program the person types in, when Setup has it.
+//
+// Windows gives it to Setup as Setup starts, before its window shows, so there is no earlier window to
+// remember. The program that had it stands on top of the others, so the first ordinary window below Setup's own
+// gets it. Windows refuses that to a program that does not have the keyboard itself, as when the hidden window
+// that started Setup has it, unless the two share their input for the moment.
+procedure GiveTheKeyboardBack();
+var
+  Holder: HWND;
+  Window: HWND;
+  ProcessId: Cardinal;
+  HolderThread: Cardinal;
+  Attached: Boolean;
+begin
+  Holder := GetForegroundWindow();
+  ProcessId := 0;
+  HolderThread := 0;
+  if Holder <> 0 then
+    HolderThread := GetWindowThreadProcessId(Holder, ProcessId);
+  if (Holder <> 0) and (ProcessId <> GetCurrentProcessId()) and IsWindowVisible(Holder) then
+    Exit;
+  // Windows flashes the taskbar button of a window it refuses the keyboard, so it is asked once.
+  if (Holder <> 0) and (Holder = RefusingHolder) then
+    Exit;
+  Window := GetTopWindow(0);
+  while Window <> 0 do
+  begin
+    if IsAnothersWindow(Window) then
+    begin
+      Attached := (HolderThread <> 0) and (HolderThread <> GetCurrentThreadId())
+        and AttachThreadInput(GetCurrentThreadId(), HolderThread, True);
+      if not SetForegroundWindow(Window) then
+        RefusingHolder := Holder
+      else if not KeyboardGivenBack then
+      begin
+        KeyboardGivenBack := True;
+        Log('Setup left the keyboard with the window below its own.');
+      end;
+      if Attached then
+        AttachThreadInput(GetCurrentThreadId(), HolderThread, False);
+      if IsWindowVisible(WizardForm.Handle) then
+        RaiseWithoutTheKeyboard();
+      Exit;
+    end;
+    Window := GetWindow(Window, GwHwndNext);
+  end;
+end;
+
+var
+  KeyboardTimer: Longword;
+
+procedure StopLeavingTheKeyboard();
+begin
+  if KeyboardTimer <> 0 then
+    KillTimer(0, KeyboardTimer);
+  KeyboardTimer := 0;
+end;
+
+// Inno Setup shows its window again on each page and with it the button that cancels, and takes the keyboard.
+procedure LeaveTheKeyboard(Wnd, Msg, TimerId, Time: Longword);
+begin
+  if WizardForm.CancelButton.Visible then
+    WizardForm.CancelButton.Visible := False;
+  GiveTheKeyboardBack();
+end;
+
+procedure StartLeavingTheKeyboard();
+begin
+  if KeyboardTimer = 0 then
+    KeyboardTimer := SetTimer(0, 0, 100, CreateCallback(@LeaveTheKeyboard));
+end;
+
+// Shows the window with the progress, and leaves the keyboard with the program the person types in.
+//
+// Setup shows a silent run's window only once it copies files. Stopping {#AppName} comes before that and takes
+// much of the time, so the window shows from there on, on the page Setup is on then, with no button, because a
+// Cancel could leave {#AppName} half installed and there is nothing to choose.
+procedure ShowProgressWithoutTheKeyboard();
+begin
+  WizardForm.BackButton.Visible := False;
+  WizardForm.NextButton.Visible := False;
+  WizardForm.CancelButton.Visible := False;
+  WizardForm.Show();
+  WizardForm.Update();
+  GiveTheKeyboardBack();
+  RaiseWithoutTheKeyboard();
+  StartLeavingTheKeyboard();
+end;
+
 procedure InitializeWizard();
 var
   ExistingVersion: String;
@@ -1651,9 +1810,14 @@ begin
   // Before any page is created, because a page is laid out for the wizard's size.
   FitWizardToTheScreen();
 
-  // A silent install shows no wizard to bring forward.
+  // A silent install shows no wizard to bring forward, and one that shows its progress stays behind the keyboard.
   if not WizardSilent then
-    StartBringingSetupToFront();
+    StartBringingSetupToFront()
+  else if ShowsProgressAlone() then
+  begin
+    GiveTheKeyboardBack();
+    StartLeavingTheKeyboard();
+  end;
 
   // Before the early exit below, because the shape question is asked on every install rather
   // than only over an existing one. On an upgrade it is preselected on whatever is
@@ -2491,6 +2655,8 @@ begin
 
   // Before anything stops, so the update task the stop below ends has its answer by then.
   ReportUpdateOutcome('checked', '');
+  if ShowsProgressAlone() then
+    ShowProgressWithoutTheKeyboard();
 
   // First, before anything is unregistered, read which account the installed task runs as,
   // while there is still a task to ask. CurStepChanged needs the answer after this procedure
@@ -3471,15 +3637,10 @@ begin
   Result := PostInstallExitCode;
 end;
 
-// Configure the machine and register the service, and report a failure.
-//
-// It is not a [Run] entry, because those ignore exit codes, so a failure would leave the
-// user with an installed-looking app that never starts and no indication why. The log path
-// is named in the message, because the reason lives in the step's own output rather than in
-// anything the wizard shows.
 // Whether this run copied its files, so the scripts in the program folder are its own.
 var
   FilesInstalled: Boolean;
+  WindowsOpenedAgain: Boolean;
 
 // Setup ends the window of every signed-in person, because it holds a file Setup replaces, and the finish
 // page's entry that opens Tabularr is skipped in a silent run, which every update from the app is. So a
@@ -3490,7 +3651,9 @@ var
 // It runs at Setup's end, however that came. After an update the Server answers by then, and one that did
 // not start, or a Setup that stopped halfway, is what the window then says. Setup's own session is left out
 // where a person clicked through the pages, because the finish page offers to open Tabularr there. The
-// scripts of a program folder that was open to other accounts run only once Setup replaced them.
+// scripts of a program folder that was open to other accounts run only once Setup replaced them. An update
+// that shows its progress runs it while that window still stands, so Tabularr is back before it goes, and
+// the call at the end then has nothing left to do.
 procedure OpenWindowsAgain();
 var
   ResultCode: Integer;
@@ -3501,8 +3664,9 @@ var
   Lines: TArrayOfString;
   I: Integer;
 begin
-  if not FileExists(OpenWindowsList()) or (ProgramFolderWasOpen and not FilesInstalled) then
+  if WindowsOpenedAgain or not FileExists(OpenWindowsList()) or (ProgramFolderWasOpen and not FilesInstalled) then
     Exit;
+  WindowsOpenedAgain := True;
   Script := ExpandConstant('{app}\deploy\windows\open-windows-again.ps1');
   if not FileExists(Script) then
     Exit;
@@ -3523,10 +3687,17 @@ end;
 procedure DeinitializeSetup();
 begin
   StopFrontTimer();
+  StopLeavingTheKeyboard();
   OpenWindowsAgain();
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
+// Configure the machine and register the service, and report a failure.
+//
+// It is not a [Run] entry, because those ignore exit codes, so a failure would leave the
+// user with an installed-looking app that never starts and no indication why. The log path
+// is named in the message, because the reason lives in the step's own output rather than in
+// anything the wizard shows.
+procedure ConfigureTheInstall();
 var
   ResultCode: Integer;
   LogPath: String;
@@ -3537,8 +3708,6 @@ var
   ExecOk: Boolean;
   IssueText: String;
 begin
-  if CurStep <> ssPostInstall then
-    Exit;
   FilesInstalled := True;
 
   // A silent install has nobody to warn, so the libraries the service would miss go to the
@@ -3690,5 +3859,23 @@ begin
         + ' running (exit ' + IntToStr(ResultCode) + '). Your library and settings are kept.' + #13#10 + #13#10
         + 'Run Setup again. If it stops here again, the reason is in ' + LogPath + ', which an administrator can open.',
       PostInstallFailedExitCode);
+  end;
+end;
+
+// A window that shows the progress of an update closes at the end of the step that configures the install, so
+// {#AppName}'s own windows open within that step, and the person sees one or the other all along.
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssInstall) and ShowsProgressAlone() then
+    ShowProgressWithoutTheKeyboard();
+  if CurStep <> ssPostInstall then
+    Exit;
+  StopLeavingTheKeyboard();
+  ConfigureTheInstall();
+  if ShowsProgressAlone() and FileExists(OpenWindowsList()) then
+  begin
+    WizardForm.StatusLabel.Caption := 'Opening {#AppName} again...';
+    WizardForm.ProgressGauge.Style := npbstMarquee;
+    OpenWindowsAgain();
   end;
 end;

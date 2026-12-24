@@ -430,6 +430,12 @@ unexpectedly, or one the app could not confirm and that wrote nothing for an hou
 crash guard records it for an exception or a fatal exit. Each records once, only from the
 write that ended the run and only when no end row of that kind is stored.
 
+A system task whose work goes on after its run, as Install Update's does once Setup has started,
+names what goes on in `SystemTaskOutcome::$goesOnAs`, such as "Tabularr is updating". The notification
+of the window and the browser takes it as its title in place of the task's name and "finished", and the
+run's end row is recorded as `task.started`, whose label is "Task started", because nothing is
+finished yet.
+
 The recorder also hands the run's `task.finished` or `task.failed` notification its Events
 page sentence and whether the run changed something, which the Skip Unchanged Runs condition
 reads. A user task changed something when it changed a file. A system task changed something

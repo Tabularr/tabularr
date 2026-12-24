@@ -31,6 +31,23 @@ final readonly class WorkPause
         };
     }
 
+    /**
+     * Whether a request can write to the main database now, and to runtime.db too when `$runtimeToo`. It waits for the
+     * compaction of that database as {@see waitForCompaction()} does, and not for the steps that hold neither.
+     */
+    public function takesWrites(bool $runtimeToo): bool
+    {
+        return $this->sapi === 'cli'
+            ? $this->compaction->waitUntilOver()
+            : $this->compaction->waitForWrites($runtimeToo, SettingsRegistry::WEB_COMPACTION_WAIT_SECONDS);
+    }
+
+    /** Whether the process `$pid` is the one that compacts a database now. */
+    public function isCompactedBy(int $pid): bool
+    {
+        return $this->compaction->isRunBy($pid);
+    }
+
     /** Whether a compaction ended within the last `$seconds`, so a process that waited for it may not have written yet. */
     public function compactionEndedWithin(int $seconds): bool
     {

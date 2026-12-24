@@ -574,6 +574,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             }
         }
 
+        $note = $convertToMkv ? $this->embedder->leadNote($taskRunFile) : '';
         $installResult = $this->fileInstaller->installNewVersion($taskRunFile, $tempFile, $convertToMkv ? 'mkv' : null)
             ->log($this->resultHandler, __METHOD__);
         if ($installResult->isFailure()) {
@@ -586,9 +587,11 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $installedPath = $replacement->installedPath;
         $this->recordEmbeddedFiles($taskRunFile, $sidecars);
         $consumed = $this->optionEnabled('keep_subtitle_files', self::DEFAULT_KEEP_SUBTITLE_FILES) ? [] : self::consumedFiles($sidecars, $leftOut);
+        $report = $this->embeddedReport($sidecars, $carried, $leftOut, $convertToMkv, false);
+        $report = $note === '' ? $report : $report->withDetail(FileReportDetail::text($note));
         $held = $taskRunFile->takeHeldOutput();
         if ($held !== null) {
-            return $this->staged($taskRunFile, $held, $consumed, $this->embeddedReport($sidecars, $carried, $leftOut, $convertToMkv, false));
+            return $this->staged($taskRunFile, $held, $consumed, $report);
         }
 
         // The consumed sidecars are now embedded, so they are trashed on disk and each is
@@ -603,7 +606,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
                 $outcomeBuilder->withOutput(new OutputFile($file, OutputKind::TrashConsumed, trashPath: $trashPath));
             }
         }
-        $outcomeBuilder->report($this->embeddedReport($sidecars, $carried, $leftOut, $convertToMkv, false));
+        $outcomeBuilder->report($report);
 
         $this->logger->info('Embedded ' . CountFormatter::withNoun(count($sidecars), 'subtitle', 'subtitles') . ' into ' . LogText::name(basename($installedPath)), LogCategory::forClass(self::class));
 

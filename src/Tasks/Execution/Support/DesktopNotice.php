@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Support;
 
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 
 /**
@@ -22,6 +23,9 @@ final class DesktopNotice
     /** The key of the progress update that says whether the desktop window raises a notification. */
     public const string KEY = 'desktop_notice';
 
+    /** The key of the title that takes the place of the task's name and "finished", see {@see SystemTaskOutcome::$goesOnAs}. */
+    public const string TITLE_KEY = 'notice_title';
+
     /**
      * Whether a run that a person or `$origin` started, and that ended with `$outcome`, raises a
      * notification. A run that failed has no outcome.
@@ -34,10 +38,12 @@ final class DesktopNotice
     /**
      * The field a run's last progress update carries.
      *
-     * @return array{desktop_notice: bool}
+     * @return array{desktop_notice: bool, notice_title?: string}
      */
     public static function extra(string $origin, ?TaskOutcome $outcome): array
     {
-        return [self::KEY => self::raised($origin, $outcome)];
+        $goesOnAs = $outcome instanceof SystemTaskOutcome ? $outcome->goesOnAs : '';
+
+        return [self::KEY => self::raised($origin, $outcome), ...$goesOnAs === '' ? [] : [self::TITLE_KEY => $goesOnAs]];
     }
 }

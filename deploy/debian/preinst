@@ -10,8 +10,20 @@
 # Root writes the file directly in /run, which only root can write in, so no link the tabularr
 # account made is followed. It holds the time in seconds, and 0 in place of a process ID, because
 # apt runs dpkg once to unpack this package and again to set it up.
+#
+# It also notes a service that a person stopped and left turned on, because postinst starts a service that
+# does not run, and an update must not start what a person stopped. Two others are started as before: a
+# service that failed, and one that has not run since the computer started, because its first setup failed.
+# The note is in /run too, which a restart of the computer empties, and the service then starts with it.
 
 set -e
+
+rm -f /run/tabularr-was-stopped
+if [ "$1" = upgrade ] && [ -d /run/systemd/system ] &&
+    [ "$(systemctl is-active tabularr.service 2>/dev/null || true)" = inactive ] &&
+    [ "$(systemctl show -p InactiveEnterTimestampMonotonic --value tabularr.service 2>/dev/null || echo 0)" != 0 ]; then
+    : >/run/tabularr-was-stopped || true
+fi
 
 case "$1" in
 upgrade | install)
@@ -28,6 +40,7 @@ upgrade | install)
     fi
     ;;
 abort-upgrade)
+    rm -f /run/tabularr-was-stopped
     rm -f /run/tabularr-replacing
     ;;
 esac

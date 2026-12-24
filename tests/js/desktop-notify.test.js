@@ -94,6 +94,16 @@ describe('installDesktopNotifications', () => {
         });
     });
 
+    /** Install Update ends once Setup runs, and the update is not finished then. */
+    it('gives the title of a run whose work goes on without it', () => {
+        const shell = fakeShell();
+        installDesktopNotifications(shell);
+
+        emit(finished({task_label: 'Install Update', message: 'Tabularr 9.9 is being installed.', notice_title: 'Tabularr is updating'}));
+
+        expect(shell.calls[0].args.options).toEqual({title: 'Tabularr is updating', body: 'Tabularr 9.9 is being installed.'});
+    });
+
     /** The whole point of the feature's restraint. */
     it('says nothing while the user is looking at the app', () => {
         const shell = fakeShell();

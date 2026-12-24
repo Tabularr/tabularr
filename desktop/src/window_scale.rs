@@ -6,14 +6,16 @@
 //! plugin's file, and a window that opens at another scale is sized for it.
 //!
 //! The scale belongs to the size the plugin holds, so it is kept on the events the plugin keeps a
-//! size on, and on no other. A scale kept apart from its size would size a window twice.
+//! size on, and on no other, and it is written with that size and names it. A scale kept apart from
+//! its size would size a window twice.
 //!
 //! Only Windows has it. A Mac window's pixels and points are the system's own business, and on
 //! Linux the scale of a Wayland window is not known yet when it is built.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
+use serde::{Deserialize, Serialize};
 use tauri::{Manager, PhysicalPosition, PhysicalSize};
 
 use crate::{MINIMUM_SIZE, SCREEN_MARGIN};
@@ -71,13 +73,13 @@ fn placed_for(restored: Placed, saved: Option<f64>, scale: f64, room: Placed) ->
 
 /// Size a window the plugin has just restored for the scale it opened at.
 pub fn fit(window: &tauri::WebviewWindow) {
-    let Some(file) = file(window.app_handle()) else {
+    let Ok(folder) = window.app_handle().path().app_config_dir() else {
         return;
     };
     let Ok(scale) = window.scale_factor() else {
         return;
     };
-    let saved = read(&file).get(window.label()).copied();
+    let saved = scale_of(&folder, window.label());
     let maximized = window.is_maximized().unwrap_or(false);
     // A maximized window's size is the screen's, and the one it restores to is wrong only after a
     // change of scale.
@@ -116,39 +118,67 @@ pub fn keeps_a_size(event: &tauri::WindowEvent) -> bool {
     matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::CloseRequested { .. })
 }
 
-/// What was kept last, so a resize by hand does not read the file at every step.
+/// A size the plugin keeps, with the scale it was taken at.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+struct Scaled {
+    scale: f64,
+    width: u32,
+    height: u32,
+}
+
+/// The scale of each window's last size, until the plugin's file holds that size.
 static KEPT: std::sync::Mutex<BTreeMap<String, f64>> = std::sync::Mutex::new(BTreeMap::new());
 
-/// Keep the scale of the size the plugin keeps on this event. A failure costs the next open its
-/// correction alone.
+/// Note the scale of the size the plugin keeps on this event. `window_place.rs` has it written with the size.
 pub fn remember(window: &tauri::Window) {
     if window.is_maximized().unwrap_or(false) || window.is_minimized().unwrap_or(false) {
         return;
     }
-    let (Some(file), Ok(scale), Ok(mut kept)) = (file(window.app_handle()), window.scale_factor(), KEPT.lock()) else {
-        return;
-    };
-    if kept.insert(window.label().to_string(), scale) == Some(scale) {
-        return;
-    }
-    let mut scales = read(&file);
-    if scales.insert(window.label().to_string(), scale) == Some(scale) {
-        return;
-    }
-    let written = file
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(&file, serde_json::to_string(&scales).unwrap_or_default()));
-    if let Err(error) = written {
-        eprintln!("[shell] the window's scale was not kept: {error}");
+    if let (Ok(scale), Ok(mut kept)) = (window.scale_factor(), KEPT.lock()) {
+        kept.insert(window.label().to_string(), scale);
     }
 }
 
-fn file(app: &tauri::AppHandle) -> Option<PathBuf> {
-    app.path().app_config_dir().ok().map(|folder| folder.join(FILE))
+/// Write the scale of each size the plugin's file in `folder` holds now. A failure costs the next open its
+/// correction alone.
+pub fn write(folder: &Path) {
+    if let Ok(kept) = KEPT.lock() {
+        write_beside(folder, &kept);
+    }
 }
 
-fn read(file: &Path) -> BTreeMap<String, f64> {
+fn write_beside(folder: &Path, kept: &BTreeMap<String, f64>) {
+    let sizes: BTreeMap<String, Size> = read(&folder.join(crate::window_place::FILE));
+    let before: BTreeMap<String, Scaled> = read(&folder.join(FILE));
+    let mut scales = before.clone();
+    for (label, scale) in kept {
+        if let Some(Size { width, height }) = sizes.get(label) {
+            scales.insert(label.clone(), Scaled { scale: *scale, width: *width, height: *height });
+        }
+    }
+    if scales != before {
+        crate::window_place::replace(&folder.join(FILE), &serde_json::to_vec(&scales).unwrap_or_default());
+    }
+}
+
+/// The scale the size of the window `label` in the plugin's file was taken at, or `None` when that size came
+/// without one. Each scale names its size, so a process that was ended between the two writes leaves no
+/// scale that belongs to another size.
+fn scale_of(folder: &Path, label: &str) -> Option<f64> {
+    let size = read::<Size>(&folder.join(crate::window_place::FILE)).remove(label)?;
+    let scaled = read::<Scaled>(&folder.join(FILE)).remove(label)?;
+
+    (size == Size { width: scaled.width, height: scaled.height }).then_some(scaled.scale)
+}
+
+/// The part of the plugin's file this reads.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+struct Size {
+    width: u32,
+    height: u32,
+}
+
+fn read<T: serde::de::DeserializeOwned>(file: &Path) -> BTreeMap<String, T> {
     std::fs::read_to_string(file)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
@@ -208,13 +238,22 @@ mod tests {
     }
 
     #[test]
-    fn a_file_that_is_not_a_list_of_scales_is_an_empty_one() {
-        let file = std::env::temp_dir().join(format!("tabularr-scale-{}.json", std::process::id()));
-        assert!(read(&file).is_empty());
-        std::fs::write(&file, "{not json").unwrap();
-        assert!(read(&file).is_empty());
-        std::fs::write(&file, r#"{"main":1.5}"#).unwrap();
-        assert_eq!(read(&file).get("main"), Some(&1.5));
-        std::fs::remove_file(&file).ok();
+    fn a_scale_is_written_with_its_size_and_counts_for_no_other() {
+        let folder = std::env::temp_dir().join(format!("tabularr-scale-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let sizes = |text: &str| std::fs::write(folder.join(crate::window_place::FILE), text).unwrap();
+        assert_eq!(scale_of(&folder, "main"), None);
+
+        sizes(r#"{"main":{"width":1200,"height":800,"x":1,"y":2,"visible":true},"win-2":{"width":900,"height":600}}"#);
+        write_beside(&folder, &BTreeMap::from([("main".into(), 1.5), ("gone".into(), 2.0)]));
+        assert_eq!((scale_of(&folder, "main"), scale_of(&folder, "win-2"), scale_of(&folder, "gone")), (Some(1.5), None, None));
+
+        // The process was ended after the plugin wrote another size and before its scale was written.
+        sizes(r#"{"main":{"width":1000,"height":700}}"#);
+        assert_eq!(scale_of(&folder, "main"), None);
+
+        std::fs::write(folder.join(FILE), "{not json").unwrap();
+        assert_eq!(scale_of(&folder, "main"), None);
+        std::fs::remove_dir_all(&folder).ok();
     }
 }

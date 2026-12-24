@@ -26,6 +26,9 @@ final class Mp4VideoFrames
     /** The types of the sample description of an H.265 video, with and without Dolby Vision. */
     private const array H265 = ['hvc1', 'hev1', 'dvh1', 'dvhe'];
 
+    /** The bit of a frame's flags in a fragment that says that it is no keyframe. */
+    private const int NO_KEYFRAME = 0x10000;
+
     /** Where a `tkhd` box holds the track's number, after the two dates, which version 1 writes in eight bytes each. */
     private const int NUMBER_AFTER_SHORT_DATES = 12;
     private const int NUMBER_AFTER_LONG_DATES = 20;
@@ -38,9 +41,10 @@ final class Mp4VideoFrames
      * The frames of each video track, in the order of the file, and whether its edit list plays more
      * than one stretch of them. A program that follows such a list writes only the frames it plays, so
      * its copy can hold fewer and be whole. `hidden` is how many seconds of the video stand before the one
-     * stretch an edit list plays, which a player leaves out. The list is empty for a file of another kind.
+     * stretch an edit list plays, which a player leaves out. `lead` is how many frames of an H.265 video stand before
+     * its first keyframe, which `frames` leaves out. The list is empty for a file of another kind.
      *
-     * @return Result<list<array{frames: int, plays_parts: bool, hidden: float}>>
+     * @return Result<list<array{frames: int, plays_parts: bool, hidden: float, lead: int}>>
      */
     public function of(string $path): Result
     {
@@ -66,11 +70,13 @@ final class Mp4VideoFrames
         }
     }
 
-    /** @return Result<list<array{frames: int, plays_parts: bool, hidden: float}>> */
+    /** @return Result<list<array{frames: int, plays_parts: bool, hidden: float, lead: int}>> */
     private static function count(Mp4BoxReader $reader, int $fileBytes): Result
     {
         $tracks = [];
         $inFragments = [];
+        $leads = [];
+        $defaults = [];
         foreach ($reader->boxes(0, $fileBytes) as $box) {
             if ($box['type'] === 'moov') {
                 foreach (self::children($reader, $box) as $child) {
@@ -78,11 +84,20 @@ final class Mp4VideoFrames
                     if ($track !== null) {
                         $tracks[] = $track;
                     }
+                    foreach ($child['type'] === 'mvex' ? self::children($reader, $child) : [] as $extends) {
+                        if ($extends['type'] === 'trex') {
+                            $defaults[$reader->number($extends['start'] + 4) ?? 0] = $reader->number($extends['start'] + 20) ?? 0;
+                        }
+                    }
                 }
             } elseif ($box['type'] === 'moof') {
                 foreach (self::children($reader, $box) as $child) {
                     if ($child['type'] === 'traf') {
-                        [$number, $frames] = self::fragment($reader, $child);
+                        [$number, $frames, $lead] = self::fragment($reader, $child, $defaults);
+                        // The frames before the first keyframe go on until a fragment holds one.
+                        if (($leads[$number] ?? 0) === ($inFragments[$number] ?? 0)) {
+                            $leads[$number] = ($leads[$number] ?? 0) + $lead;
+                        }
                         $inFragments[$number] = ($inFragments[$number] ?? 0) + $frames;
                     }
                 }
@@ -92,19 +107,23 @@ final class Mp4VideoFrames
             return $reader->failure();
         }
 
-        return Result::successWithArray(array_map(static fn(array $track): array => [
-            'frames' => $track['frames'] + ($inFragments[$track['number']] ?? 0),
-            'plays_parts' => $track['plays_parts'],
-            'hidden' => $track['hidden'],
-        ], $tracks), '', LogLevel::Debug);
+        return Result::successWithArray(array_map(static function (array $track) use ($inFragments, $leads): array {
+            $fragmented = $inFragments[$track['number']] ?? 0;
+            $lead = $leads[$track['number']] ?? 0;
+            // A video of which no frame is called a keyframe says nothing about which can be shown.
+            $lead = $track['h265'] && $track['frames'] + $track['lead'] === 0 && $lead < $fragmented ? $lead : $track['lead'];
+
+            return ['frames' => $track['frames'] + $fragmented - ($lead - $track['lead']), 'plays_parts' => $track['plays_parts'], 'hidden' => $track['hidden'], 'lead' => $lead];
+        }, $tracks), '', LogLevel::Debug);
     }
 
     /**
      * A video track's number, the frames of its own table that count, whether its edit list plays several
-     * parts, and the seconds it hides at the start, or null for a track that is no video.
+     * parts, the seconds it hides at the start, the frames before its first keyframe that do not count, and whether it
+     * is H.265, or null for a track that is no video.
      *
      * @param array{type: string, start: int, size: int} $trak
-     * @return array{number: int, frames: int, plays_parts: bool, hidden: float}|null
+     * @return array{number: int, frames: int, plays_parts: bool, hidden: float, lead: int, h265: bool}|null
      */
     private static function videoTrack(Mp4BoxReader $reader, array $trak): ?array
     {
@@ -137,11 +156,16 @@ final class Mp4VideoFrames
         $listed = $tables['stsz'] ?? $tables['stz2'] ?? null;
         $frames = $listed !== null && $listed['size'] >= 12 ? $reader->number($listed['start'] + 8) ?? 0 : 0;
 
+        $isH265 = isset($tables['stsd']) && $tables['stsd']['size'] >= 16 && in_array($reader->bytes($tables['stsd']['start'] + 12, 4), self::H265, true);
+        $lead = $isH265 ? self::beforeTheFirstKeyframe($reader, $tables, $frames) : 0;
+
         return [
             'number' => $number,
-            'frames' => $frames - self::beforeTheFirstKeyframe($reader, $tables, $frames),
+            'frames' => $frames - $lead,
             'plays_parts' => count($played) > 1,
             'hidden' => count($played) === 1 && $timescale > 0 ? (float) (max(0, $played[0] - self::firstShownAt($reader, $tables)) / $timescale) : 0.0,
+            'lead' => $lead,
+            'h265' => $isH265,
         ];
     }
 
@@ -171,9 +195,8 @@ final class Mp4VideoFrames
      */
     private static function beforeTheFirstKeyframe(Mp4BoxReader $reader, array $tables, int $frames): int
     {
-        $kinds = $tables['stsd'] ?? null;
         $sync = $tables['stss'] ?? null;
-        if ($kinds === null || $sync === null || $kinds['size'] < 16 || $sync['size'] < 12 || !in_array($reader->bytes($kinds['start'] + 12, 4), self::H265, true)) {
+        if ($sync === null || $sync['size'] < 12) {
             return 0;
         }
         // Frames are counted from 1. Nearly every file starts on a keyframe, so its long list stays unread.
@@ -222,24 +245,61 @@ final class Mp4VideoFrames
     }
 
     /**
-     * The number of the track a fragment belongs to, and the frames the fragment lists.
+     * The number of the track a fragment belongs to, the frames the fragment lists, and how many of them stand
+     * before its first keyframe, which is all of them where it holds none.
      *
      * @param array{type: string, start: int, size: int} $traf
-     * @return array{int, int}
+     * @param array<int, int> $defaults The flags of a frame that says none, by the track's number.
+     * @return array{int, int, int}
      */
-    private static function fragment(Mp4BoxReader $reader, array $traf): array
+    private static function fragment(Mp4BoxReader $reader, array $traf, array $defaults): array
     {
         $number = 0;
         $frames = 0;
+        $lead = 0;
+        $flags = 0;
         foreach (self::children($reader, $traf) as $box) {
             if ($box['type'] === 'tfhd') {
                 $number = $reader->number($box['start'] + 4) ?? 0;
+                $holds = $reader->number($box['start']) ?? 0;
+                // The fragment's own flags stand behind a base offset of eight bytes and up to three numbers.
+                $at = $box['start'] + 8 + ($holds & 0x1 ? 8 : 0) + ($holds & 0x2 ? 4 : 0) + ($holds & 0x8 ? 4 : 0) + ($holds & 0x10 ? 4 : 0);
+                $flags = $holds & 0x20 ? $reader->number($at) ?? 0 : $defaults[$number] ?? 0;
             } elseif ($box['type'] === 'trun') {
-                $frames += $reader->number($box['start'] + 4) ?? 0;
+                $count = $reader->number($box['start'] + 4) ?? 0;
+                $lead += $lead === $frames ? self::beforeTheFirstKeyframeOfARun($reader, $box, $count, $flags) : 0;
+                $frames += $count;
             }
         }
 
-        return [$number, $frames];
+        return [$number, $frames, $lead];
+    }
+
+    /**
+     * How many frames of one run of a fragment stand before its first keyframe.
+     *
+     * @param array{type: string, start: int, size: int} $trun
+     */
+    private static function beforeTheFirstKeyframeOfARun(Mp4BoxReader $reader, array $trun, int $frames, int $default): int
+    {
+        $holds = $reader->number($trun['start']) ?? 0;
+        $at = $trun['start'] + 8 + ($holds & 0x1 ? 4 : 0);
+        $first = $holds & 0x4 ? $reader->number($at) ?? 0 : null;
+        $at += $holds & 0x4 ? 4 : 0;
+        $row = 4 * (($holds >> 8 & 1) + ($holds >> 9 & 1) + ($holds >> 10 & 1) + ($holds >> 11 & 1));
+        $inRow = 4 * (($holds >> 8 & 1) + ($holds >> 9 & 1));
+        for ($frame = 0; $frame < $frames; $frame++) {
+            $flags = match (true) {
+                $frame === 0 && $first !== null => $first,
+                ($holds & 0x400) !== 0          => $reader->number($at + $frame * $row + $inRow) ?? 0,
+                default                         => $default,
+            };
+            if (($flags & self::NO_KEYFRAME) === 0) {
+                return $frame;
+            }
+        }
+
+        return $frames;
     }
 
     /**

@@ -331,6 +331,31 @@ final class MediaServerOwedReadsTest extends TestCase
         self::assertSame('its count', $this->saysNow(), 'The first read the server answers brings the count back.');
     }
 
+    /** Two servers of which one is off, and a file that is renamed twice: each cell follows its own server, and the wait is that of the last name. */
+    public function testOfTwoServersOnlyTheOneThatIsOffSaysNotReadYet(): void
+    {
+        $this->libraryMarks = ['plex_main' => 'scan-1', 'jf_main' => 'scan-1'];
+        $this->seedTitleChain(10, '/m/Shows/Ten', '/m/Shows/Ten/Old.mkv');
+        $service = $this->service();
+        $servers = [MediaServerService::from('plex'), MediaServerService::from('jellyfin')];
+        $jellyfinAlone = ['jf_main'];
+        $service->recordMisses([$this->rename('Old.mkv', 'New.mkv')], $servers, true);
+        self::assertSame([[1, 2], []], [$this->updatingOn(), $this->silentOn()]);
+
+        $this->makeEveryRowDue();
+        $service->settle($service->due(), $jellyfinAlone);
+        self::assertSame([[2], [1]], [$this->updatingOn(), $this->silentOn()], 'Plex is off, and Jellyfin answers and does not list the file yet.');
+
+        $service->recordMisses([$this->rename('New.mkv', 'Newer.mkv')], $servers, true);
+        self::assertSame([[1, 2], []], [$this->updatingOn(), $this->silentOn()], 'Both are read again for the second name.');
+        $this->makeEveryRowDue();
+        $service->settle($service->due(), $jellyfinAlone);
+        self::assertSame([[2], [1]], [$this->updatingOn(), $this->silentOn()]);
+
+        self::assertTrue($this->connection->exec('UPDATE connections SET enabled = 0 WHERE id = 1'), $this->connection->lastErrorMsg());
+        self::assertSame([[2], []], [$this->updatingOn(), $this->silentOn()], 'A connection that is turned off in Tabularr keeps its count.');
+    }
+
     /**
      * NOT-READ-YET-STAYS-UNTIL-THE-SERVER-ANSWERS: 14 days after the rename the wait ends with its
      * notice and no read is planned, and the cell still says Not read yet, with no time, because no read

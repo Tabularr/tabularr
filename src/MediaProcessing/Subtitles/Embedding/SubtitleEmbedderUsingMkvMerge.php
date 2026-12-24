@@ -143,6 +143,12 @@ class SubtitleEmbedderUsingMkvMerge
         return Result::successWithString($tempFile, 'Subtitles embedded.');
     }
 
+    /** What the row says of the first frames of an MP4 that its MKV leaves out, or ''. It reads the original, so it is asked before the install. */
+    public function leadNote(TaskRunFile $taskRunFile): string
+    {
+        return $this->videoEnd->leadNote($taskRunFile->getRealPath());
+    }
+
     /**
      * How many subtitle tracks {@see embed()} adds to the video. A track that names its place in a
      * file with several counts as one, and a file given whole counts every track mkvmerge lists in

@@ -58,6 +58,7 @@ final class SaveDuringCompactionGateTest extends TestCase
         yield 'the power menu' => ['POST', '/ui/system/power/restart'];
         yield 'the video on the screen' => ['POST', '/ui/files/12/hls/0/alive'];
         yield 'a count of the selection' => ['POST', '/ui/media/selection/summary'];
+        yield 'a stop of a task, which answers for itself' => ['POST', '/ui/tasks/7/cancel'];
         yield 'a preview in a dialog' => ['POST', '/partials/ctx-dialog/edit-tracks/preview'];
     }
 
@@ -65,6 +66,29 @@ final class SaveDuringCompactionGateTest extends TestCase
     public function testARequestThatSavesNothingGoesOn(string $method, string $path): void
     {
         self::assertNull($this->during(new Request($method, $path)));
+    }
+
+    /** @return iterable<string, array{string, string, bool}> The database that is held, the route, and whether the save is refused. */
+    public static function savesByDatabase(): iterable
+    {
+        yield 'a setting, while runtime.db is compacted' => ['runtime', '/settings/save', false];
+        yield 'a task that is started, while runtime.db is compacted' => ['runtime', '/ui/tasks/launch', false];
+        yield 'a preset, while runtime.db is compacted' => ['runtime', '/ui/media/column-presets/save', false];
+        yield 'a backup that is restored writes both' => ['runtime', '/ui/system/backups/restore', true];
+        yield 'a tag locks both' => ['runtime', '/ui/tags/editor/12/merge', true];
+        yield 'a tag of one title locks both' => ['runtime', '/ui/title/4/tags/hide', true];
+        yield 'a setting, while the main database is compacted' => ['main', '/settings/save', true];
+        yield 'a backup that is restored, between two steps' => ['', '/ui/system/backups/restore', false];
+        yield 'a setting, between two steps' => ['', '/settings/save', false];
+    }
+
+    /** One database is compacted after the other, so a save is refused only while its own takes no write. */
+    #[DataProvider('savesByDatabase')]
+    public function testASaveIsRefusedOnlyWhileItsDatabaseTakesNoWrite(string $database, string $path, bool $refused): void
+    {
+        $answer = $this->during(new Request('POST', $path), $database);
+
+        self::assertSame($refused ? 503 : null, $answer?->getStatusCode());
     }
 
     /** The compaction of a small database is over before anybody notices, and its save is made. */
@@ -83,9 +107,9 @@ final class SaveDuringCompactionGateTest extends TestCase
         self::assertNull((new SaveDuringCompactionGate(HeldWorkPause::replacing($this->folder), new SpyLogger()))->answer(new Request('POST', '/settings/save')));
     }
 
-    private function during(Request $request): ?Response
+    private function during(Request $request, ?string $database = null): ?Response
     {
-        [$pause, $holder] = HeldWorkPause::compacting($this->folder, sinceSeconds: 60);
+        [$pause, $holder] = HeldWorkPause::compacting($this->folder, sinceSeconds: 60, database: $database);
         try {
             return (new SaveDuringCompactionGate($pause, new SpyLogger()))->answer($request);
         } finally {

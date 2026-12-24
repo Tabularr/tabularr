@@ -97,7 +97,7 @@ class MkvConversion
 
         // The sizes are read before the install replaces the source.
         $leftOut = TracksLeftOut::between($original, $output, $changes->removedAudio, $changes->removedSubtitles);
-        $converted = new MkvConverted($tempFile, self::sizeOf($taskRunFile->getRealPath()), self::sizeOf($tempFile), $leftOut);
+        $converted = new MkvConverted($tempFile, self::sizeOf($taskRunFile->getRealPath()), self::sizeOf($tempFile), $leftOut, $this->videoEnd->leadNote($taskRunFile->getRealPath()));
         if ($leftOut !== '') {
             $taskRunFile->setHoldsOutput(true);
         }

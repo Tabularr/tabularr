@@ -92,6 +92,41 @@ final class TrayStartsAgainAfterSetupTest extends TestCase
     }
 
     /**
+     * A person who signed out while Setup ran gets no task, because Windows never runs one of theirs and
+     * Setup would wait the whole time for it, with every other person waiting behind. A session that still
+     * runs programs is a signed-in one, and so is an account whose desktop runs in another session now.
+     */
+    public function testAPersonWhoSignedOutIsPassedOver(): void
+    {
+        $dir = $this->createTemporaryDirectory('signed-out');
+        $list = str_replace("'", "''", $dir . '/closed.txt');
+        $answer = $this->probe(self::SCRIPT, <<<PS
+            \$own = [string](Get-Process -Id \$PID).SessionId
+            \$others = @(Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | ForEach-Object { Get-TabularrProcessSid -Process \$_ } | Where-Object { \$_ -ne '' })
+            \$desktop = if (\$others.Count -gt 0) { \$others[0] } else { '' }
+            [System.IO.File]::WriteAllLines('{$list}', [string[]] @("99999`tS-1-5-21-1-2-3-1001", "\$own`tS-1-5-21-1-2-3-1002", "99999`t\$desktop"))
+            @{
+                gone     = Test-TabularrSignedOut -List '{$list}' -Sid 'S-1-5-21-1-2-3-1001'
+                there    = Test-TabularrSignedOut -List '{$list}' -Sid 'S-1-5-21-1-2-3-1002'
+                returned = \$desktop -ne '' -and (Test-TabularrSignedOut -List '{$list}' -Sid \$desktop)
+            }
+            PS);
+
+        self::assertSame([true, false, false], [$answer['gone'], $answer['there'], $answer['returned']]);
+
+        foreach (['deploy/windows/start-tray-again.ps1' => 'signed out after Setup closed the tray icon, so it was not started again.',
+            'deploy/windows/open-windows-again.ps1' => 'signed out after Setup closed the window, so it was not opened again.'] as $script => $line) {
+            file_put_contents($dir . '/closed.txt', "99999\tS-1-5-21-1-2-3-1001\n");
+            file_put_contents($dir . '/tray.lnk', '');
+            $process = new Process(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', (string) realpath($script), '-List', $dir . '\closed.txt',
+                ...str_contains($script, 'tray') ? ['-Shortcut', $dir . '\tray.lnk'] : []]);
+            $process->setTimeout(120);
+            $process->run();
+            self::assertSame('S-1-5-21-1-2-3-1001 ' . $line, trim($process->getOutput()));
+        }
+    }
+
+    /**
      * The task runs as the person, in their session and without administrator rights, opens the tray's
      * Startup shortcut through explorer.exe as the finish page's entry does, so no console shows, and is
      * one Windows deletes itself once its one run time has passed, should Setup not remove it.

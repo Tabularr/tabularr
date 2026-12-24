@@ -137,9 +137,21 @@ final class ArchPackageTest extends TestCase
         $install = $this->installFunction('post_install');
 
         // The root updater's watch starts with the package, because it runs nothing until the app asks.
-        self::assertDoesNotMatchRegularExpression('/^\s*systemctl (enable|start|restart|try-restart)\b(?! --now tabularr-update\.path )/m', $install);
+        self::assertDoesNotMatchRegularExpression('/^\s*systemctl (enable|start|restart)\b(?! --now tabularr-update\.path )/m', $install);
         self::assertStringContainsString("tabularr_report new\n", $install);
         self::assertStringContainsString('"    sudo systemctl enable --now {$service}"', $this->read('bin/install-summary.php'));
+    }
+
+    /**
+     * pacman runs post_install over a server that still runs when its record of the package is gone, as after a
+     * pacman that was killed halfway. That server would run on beside the new files, and every run it starts fails.
+     */
+    public function testAnInstallOverARunningServerRestartsIt(): void
+    {
+        self::assertStringContainsString(
+            "systemctl is-active --quiet tabularr.service; then\n        log \"restarting the service\"\n        systemctl try-restart tabularr.service || RESTART_FAILED=1\n    else\n        tabularr_port_check\n    fi\n    tabularr_report new\n",
+            $this->installFunction('post_install'),
+        );
     }
 
     /**
@@ -170,7 +182,7 @@ final class ArchPackageTest extends TestCase
         self::assertMatchesRegularExpression('/^\s+systemd-sysusers [^\n]+ \|\| \{\n[^\n]+\n\s+return 1\n/m', $configure);
         self::assertMatchesRegularExpression('/^\s+systemd-tmpfiles --create [^\n]+ \|\| \{\n[^\n]+\n\s+return 1\n/m', $configure);
 
-        foreach (['post_install' => 'FIRST_SETUP=1', 'post_upgrade' => 'trap \'rm -f \/run\/tabularr-replacing\' EXIT\n    tabularr_first_setup_is_owed && FIRST_SETUP=1'] as $function => $first) {
+        foreach (['post_install' => 'trap \'rm -f \/run\/tabularr-replacing\' EXIT\n    FIRST_SETUP=1', 'post_upgrade' => 'trap \'rm -f \/run\/tabularr-replacing\' EXIT\n    tabularr_first_setup_is_owed && FIRST_SETUP=1'] as $function => $first) {
             self::assertMatchesRegularExpression(
                 '/^    ' . $first . '\n    tabularr_configure \|\| \{\n\s+tabularr_configure_failed\n(?:\s+sh [^\n]+ arch \|\| true\n)?\s+return 1\n\s+\}\n/',
                 $this->installFunction($function),

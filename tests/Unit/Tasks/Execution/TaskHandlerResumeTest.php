@@ -221,6 +221,17 @@ final class TaskHandlerResumeTest extends TestCase
         self::assertSame('Tabularr is compacting its database, so it cannot take a new task until that has finished. Try again in a few minutes.', $answer->asAnswer()->getMessage(), 'the page shows the reason rather than that the database reported an error');
     }
 
+    /** The run is a row of the main database, so it is queued while runtime.db is compacted, and starts afterwards. */
+    public function testALaunchIsTakenWhileOnlyTheRuntimeDatabaseIsCompacted(): void
+    {
+        [$pause, $holder] = HeldWorkPause::compacting($this->createTemporaryDirectory('launch-taken'), sinceSeconds: 60, database: 'runtime');
+        $this->lifecycleRepo->expects(self::once())->method('reconcileOrphanedActiveJobs')->willReturn(Result::databaseFailure('The launch goes no further in this test.'));
+        $this->launcher->expects(self::never())->method('launch');
+
+        self::assertTrue($this->handler(workPause: $pause)->launch(['task_key' => 'test-task'])->isFailure());
+        $holder->end();
+    }
+
     private function handler(?TaskQueueRepository $queue = null, ?WorkPause $workPause = null): TaskHandler
     {
         $publisher = self::createStub(MercurePublisher::class);

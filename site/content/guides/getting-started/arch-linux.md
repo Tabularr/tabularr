@@ -175,6 +175,17 @@ An upgrade, or any restart, while a browser plays a video or downloads a file fr
 
 Nothing failed. Tabularr gives the video or the download 5 seconds before it stops and then closes the connection on purpose, and the web server records that as an error. An upgrade from 0.3.0-beta or an earlier version writes about seven such lines while a Tabularr page is open, some of them from the Mercure hub, which sends a page its live updates, because the earlier version writes them as it stops. A page connects again by itself once Tabularr is back. A line at level `error` at any other time than a stop is a real one.
 
+### An upgrade that was cut short
+
+When the power goes, or `pacman` is killed, while it replaces Tabularr's files, it can leave only a part of them and a record of the package it can't read. The next `pacman -U` then ends with "invalid or corrupted package". When it says instead that it is "unable to lock database", first run `sudo rm /var/lib/pacman/db.lck`, once no other `pacman` runs. Remove the record, and install the package you downloaded again, over the files that are there:
+
+```console title="Install it again"
+$ sudo rm -r /var/lib/pacman/local/tabularr-*
+$ sudo pacman -U --overwrite '*' ./{file:arch}
+```
+
+`--overwrite` writes over only the files the package holds. When the computer started again in the meantime, Tabularr does not run yet, and `sudo systemctl start tabularr` starts it. Your library, your settings, and the tasks that waited are in `/var/lib/tabularr`, which an upgrade never touches.
+
 ## Remove it
 
 `sudo pacman -R tabularr` removes Tabularr, and `sudo pacman -Rns tabularr` removes the dependencies nothing else needs as well. Both keep `/var/lib/tabularr`, because it holds your library database, settings, logs, backups, and the tools Tabularr downloaded, and a later install picks it up again. Your library files are never touched.

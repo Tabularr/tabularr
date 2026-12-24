@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Database\DatabaseCompaction;
 use App\Core\Database\DatabaseDamageHealthCheck;
@@ -17,6 +18,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\Json;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\SearchIndexCompactor;
@@ -331,14 +333,16 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         self::assertStringEndsWith('2 databases compacted.', $result->getMessage());
     }
 
-    /** Other processes are told to wait while the indexes and the databases are compacted, and at no other step. */
+    /** Other processes are told to wait while the indexes and the databases are compacted, and which database takes no write. */
     public function testOtherProcessesAreToldToWaitOnlyWhileItCompacts(): void
     {
         $lock = $this->runtimeDir . '/database-compaction.lock';
         $held = [];
         $note = static function (string $step, Result $result) use (&$held, $lock): Result {
             $handle = @fopen($lock, 'r');
-            $held[$step] = $handle !== false && !flock($handle, LOCK_SH | LOCK_NB);
+            $held[$step] = $handle !== false && !flock($handle, LOCK_SH | LOCK_NB)
+                ? Json::decodeStoredArrayOrEmpty((string) file_get_contents(dirname($lock) . '/' . AppDataRoot::DATABASE_COMPACTION_STATE))['database'] ?? 'no word'
+                : null;
 
             return $result;
         };
@@ -346,14 +350,32 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $this->mkvMergeCache->method('optimize')->willReturnCallback(static fn(): Result => $note('prune', Result::success()));
         $this->searchIndexCompactor = self::createStub(SearchIndexCompactor::class);
         $this->searchIndexCompactor->method('compact')->willReturnCallback(static fn(): Result => $note('indexes', Result::successWithInt(3)));
-        $this->taskDatabase->method('vacuum')->willReturn(Result::success());
-        $this->vacuumWith(static fn(): Result => $note('vacuum', Result::success()));
+        $runtimePath = $this->taskDatabase->getDatabasePath();
+        $this->taskDatabase = $this->createMock(RuntimeDatabase::class);
+        $this->taskDatabase->method('getDatabasePath')->willReturn($runtimePath);
+        $this->taskDatabase->method('vacuum')->willReturnCallback(static fn(): Result => $note('runtime', Result::success()));
+        $this->vacuumWith(static fn(): Result => $note('main', Result::success()));
         $this->plannerStatisticsRefresher = self::createStub(PlannerStatisticsRefresher::class);
         $this->plannerStatisticsRefresher->method('run')->willReturnCallback(static fn(): Result => $note('statistics', Result::successWithInt(1)));
 
-        self::assertTrue($this->createTask()->execute($this->createContext(), self::createStub(TaskProgressReporter::class))->isSuccess());
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message) use ($note): void {
+            if (str_starts_with($message, 'Vacuumed')) {
+                self::assertTrue($note('after ' . $message, Result::success())->isSuccess());
+            }
+        });
 
-        self::assertSame(['prune' => false, 'indexes' => true, 'vacuum' => true, 'statistics' => false], $held);
+        self::assertTrue($this->createTask()->execute($this->createContext(), $reporter)->isSuccess());
+
+        self::assertSame([
+            'prune' => null,
+            'indexes' => 'main',
+            'main' => 'main',
+            'after Vacuumed Main library database.' => '',
+            'runtime' => 'runtime',
+            'after Vacuumed Runtime database (runtime.db).' => '',
+            'statistics' => null,
+        ], $held);
     }
 
     /** Fills a table with rows of 4 KB and deletes the first ones, whose pages stay in the file as free ones. */

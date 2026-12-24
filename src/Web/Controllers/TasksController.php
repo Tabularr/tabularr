@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Config\SettingsRegistry;
+use App\Core\Background\WorkPauseReason;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -48,6 +49,7 @@ use App\Web\Http\Response;
 use App\Web\Models\TaskDashboardDateRange;
 use App\Web\Presenters\StatusCallout;
 use App\Web\Presenters\TaskDefinitionPresenter;
+use App\Web\Runtime\SaveDuringCompactionGate;
 use App\Web\Security\CsrfService;
 use App\Web\Services\ExportedViewFiles;
 use App\Web\Services\PinnedTasks\PinnedTaskService;
@@ -654,6 +656,9 @@ class TasksController
 
         $result = $this->taskLifecycleService->cancel($id)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
+            if ($result->getFailureReason() === WorkPauseReason::DatabaseCompaction) {
+                return SaveDuringCompactionGate::refusal($request, ReaderMessage::of($result), $this->logger, 'A task was not canceled, because *Optimize Databases* compacts a database.');
+            }
             $this->logger->notice('cancel failed id=' . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
             $status = $result->isFileNotFoundFailure() ? 404 : 500;
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], $status);
