@@ -187,7 +187,13 @@ through a connection to a file a restore had already replaced held the app at 50
 deleted it. A worker whose own start stopped at that record starts again on reopened connections.
 
 `Schema\CurrentSchema` owns the current shape as idempotent DDL, and a fresh database runs no
-historical step. Each `Migration\Steps\V{n}` class moves an existing database one version
+historical step. The shape adds most later columns to a table that is there already, because an existing
+database needs them so, and SQLite reads the whole schema again for each one. A new database
+therefore gets each table whole: `Schema\SchemaDraft` adds the columns to each table in a database in
+memory that holds nothing else, and `CurrentSchema::create()` makes the table from what SQLite says of
+it there. A new column needs nothing more than its line in `CurrentSchema`.
+
+Each `Migration\Steps\V{n}` class moves an existing database one version
 forward, and is idempotent, so a crash between a step and its stamp re-runs the step
 harmlessly. `MigrationStepRerunTest` runs every step a second time on the database its first run
 left, and fails a step that fails there or changes the schema again. A step copies the constants it needs rather than importing a live catalog, so its
