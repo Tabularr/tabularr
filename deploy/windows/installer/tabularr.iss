@@ -1486,6 +1486,7 @@ const
   HwndNotTopmost = -2;
   SwpNoSize = $0001;
   SwpNoMove = $0002;
+  SwpNoActivate = $0010;
   SwpShowWindow = $0040;
   GwHwndNext = 2;
   GwOwner = 4;
@@ -1665,6 +1666,14 @@ begin
       Result := True;
 end;
 
+// Puts Setup's window in front of the others without the keyboard. The window that has the keyboard stands in
+// front of it otherwise, where a maximized one hides the progress.
+procedure RaiseWithoutTheKeyboard();
+begin
+  SetWindowPos(WizardForm.Handle, HwndTopmost, 0, 0, 0, 0, SwpNoMove or SwpNoSize or SwpNoActivate);
+  SetWindowPos(WizardForm.Handle, HwndNotTopmost, 0, 0, 0, 0, SwpNoMove or SwpNoSize or SwpNoActivate);
+end;
+
 var
   KeyboardGivenBack: Boolean;
   RefusingHolder: HWND;
@@ -1732,6 +1741,8 @@ begin
       end;
       if Attached then
         AttachThreadInput(GetCurrentThreadId(), HolderThread, False);
+      if IsWindowVisible(WizardForm.Handle) then
+        RaiseWithoutTheKeyboard();
       Exit;
     end;
     Window := GetWindow(Window, GwHwndNext);
@@ -1775,6 +1786,7 @@ begin
   WizardForm.Show();
   WizardForm.Update();
   GiveTheKeyboardBack();
+  RaiseWithoutTheKeyboard();
   StartLeavingTheKeyboard();
 end;
 

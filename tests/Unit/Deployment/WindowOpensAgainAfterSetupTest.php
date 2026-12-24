@@ -147,7 +147,10 @@ final class WindowOpensAgainAfterSetupTest extends TestCase
         self::assertStringContainsString('WizardForm.CancelButton.Visible := False;', $show);
         self::assertStringContainsString('StartLeavingTheKeyboard();', $show);
         // Setup has the keyboard before its window shows, so there is no earlier window to remember.
-        self::assertStringContainsString('if IsAnothersWindow(Window) then', $this->routine($iss, 'procedure GiveTheKeyboardBack'));
+        $back = $this->routine($iss, 'procedure GiveTheKeyboardBack');
+        self::assertStringContainsString('if IsAnothersWindow(Window) then', $back);
+        self::assertStringContainsString('HwndTopmost, 0, 0, 0, 0, SwpNoMove or SwpNoSize or SwpNoActivate);', $this->routine($iss, 'procedure RaiseWithoutTheKeyboard'));
+        self::assertStringContainsString('RaiseWithoutTheKeyboard();', $show, 'A maximized program would hide the progress.');
         self::assertStringContainsString('GiveTheKeyboardBack();', $this->routine($iss, 'procedure InitializeWizard'));
     }
 
