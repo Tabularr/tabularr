@@ -754,7 +754,7 @@ no sign-in yet.
 - A streamed upload, `application/octet-stream`, is not covered. Its controller reads it in
   chunks of `SettingsRegistry::UPLOAD_CHUNK_BYTES`.
 - The largest body a page posts is a select all, which names every file the table matches by ID.
-  On a library of 717,000 files it is 4.7 MB, and over 1,000,000 files at most 7.6 MB.
+  On a library of more than 500,000 files it is 4.7 MB, and over 1,000,000 files at most 7.6 MB.
 - A dialog that opens on a selection, such as Edit Tracks, Edit Subtitles, Release Info, Bulk
   Rename, Move, Copy, or Delete, posts the selection as a JSON body to its `/open` route, which
   `Router::getWithPostedQuery()` registers beside the GET route and which answers what the GET

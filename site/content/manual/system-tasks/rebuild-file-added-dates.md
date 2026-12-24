@@ -68,13 +68,13 @@ It has no schedule of its own. A sync of a media server dates the files it reads
 
 ### A file shows its old File Added date until the run reaches it
 
-After a media server is turned off, a title already leaves that server's date out, but each of its files shows the date that server gave until this task reaches the file. On a library of 700,000 files, a server that held 366,651 of them took 9 to 16 seconds.
+After a media server is turned off, a title already leaves that server's date out, but each of its files shows the date that server gave until this task reaches the file. On a library of more than 500,000 files, a server that held half of them took 9 to 16 seconds.
 
 ## Examples
 
 | Moment | The closing line |
 |---|---|
-| A run after a Plex server was turned off | "366,651 File Added dates changed." |
+| A run after a Plex server was turned off | "27,600 File Added dates changed." |
 | A run after turning off a server whose date was never the earliest | "Every file of the media servers turned on or off kept its File Added date." |
-| A run that *Cancel* stopped, on its row on the {page:Tasks} | "The File Added date of 29,319 files changed so far." |
+| A run that *Cancel* stopped, on its row on the {page:Tasks} | "The File Added date of 9,000 files changed so far." |
 | A run with nothing left to do | "No file was waiting for its File Added date, so none changed." |

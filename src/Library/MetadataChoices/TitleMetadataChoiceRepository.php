@@ -129,7 +129,7 @@ class TitleMetadataChoiceRepository
         $out = [];
         foreach (PathScopeCondition::chunks($folders, [], PathScopeColumn::TitlePath) as $scope) {
             $rows = $this->runner->fetchAll(
-                /* bulk-read-allow: an int and a path per title under the folders, 13,800 on the reference library */
+                /* bulk-read-allow: an int and a path per title under the folders, 13,800 on a large library */
                 /* sql-identifier: the scope predicate is built by PathScopeCondition from a closed column enum, with every path bound */
                 'SELECT id, title_path FROM media_titles' . PathScopeCondition::TITLE_SCOPE_INDEX_HINT . ' WHERE (' . $scope->sql . ')',
                 $scope->bindings,
@@ -155,7 +155,7 @@ class TitleMetadataChoiceRepository
         $out = [];
         foreach (PathScopeCondition::chunks([$folder], [], PathScopeColumn::TitlePath) as $scope) {
             $ids = $this->runner->fetchColumnList(
-                /* bulk-read-allow: an int per series under the folder, 11,000 on the reference library */
+                /* bulk-read-allow: an int per series under the folder, 11,000 on a large library */
                 /* sql-identifier: the scope predicate is built by PathScopeCondition from a closed column enum, with every path bound */
                 'SELECT id FROM media_titles' . PathScopeCondition::TITLE_SCOPE_INDEX_HINT . ' WHERE (' . $scope->sql . ') AND kind = :kind',
                 [...$scope->bindings, ':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],

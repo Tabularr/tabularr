@@ -15,7 +15,7 @@ use App\Core\Models\Result;
 
 /**
  * v300 to v301: makes again the three indexes that steps since 2026-11-01 dropped and that SQLite
- * picks for a statement today on the statistics of a library of a million files.
+ * picks for a statement today on the statistics of a library of more than 500,000 files.
  *
  * An index is removed only when it is sure to be unused, so an index dropped since 2026-11-01 that a
  * statement uses today comes back, as docs/DATABASE.md "Query plans" states. Each of these was

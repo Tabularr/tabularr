@@ -398,7 +398,7 @@ final class MediaTableQueryBuilderTest extends TestCase
     /**
      * INDEXED BY is a hard constraint: forcing the sort index over a query whose filter
      * compiled to a `mf.media_item_id` semi-join takes away the one seek that makes it fast
-     * (429ms forced vs 35ms free, person-filter data query on the production copy). The
+     * (429ms forced vs 35ms free, person-filter data query on a copy of a large library). The
      * unfiltered page must keep its hint. That is what the hint was added for.
      */
     public function testASeekableIdentityFilterDropsTheForcedSortIndex(): void

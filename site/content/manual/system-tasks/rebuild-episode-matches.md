@@ -75,12 +75,12 @@ When an update changes how Tabularr matches, a series' card can change in the mi
 
 ### How long it takes
 
-A library of about 10,900 series took about three minutes in all, less than a fifth of a second for each 10 series. It takes no place from the tasks you start, so a task you start meanwhile does not wait for it.
+A large library took about three minutes in all, less than a fifth of a second for each 10 series. It takes no place from the tasks you start, so a task you start meanwhile does not wait for it.
 
 ## Examples
 
 | Moment | The closing line |
 |---|---|
-| The run after an update that changed how Tabularr matches | "The changes reach 2,980 matches. 82 of 10,888 series changed." |
+| The run after an update that changed how Tabularr matches | "The changes reach 596 matches. 16 of 2,178 series changed." |
 | A run a library scan ended | "Paused for a library scan. The next run goes on after the scan. The changes reach 310 matches. 12 of 2,000 series changed." |
 | A run with nothing left to do | "Every series was matched by this version of Tabularr already, so none was matched again." |

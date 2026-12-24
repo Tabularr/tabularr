@@ -42,13 +42,32 @@
 .PARAMETER ClosedList
     With -IconsAlone, the file to write the session and the account of each icon closed to, one line
     each, which Setup hands to start-tray-again.ps1 once the install finished.
+
+.PARAMETER WindowList
+    With -StopIn, the file to add the session and the account of each open Tabularr window to, one line
+    each, which Setup hands to open-windows-again.ps1 at its end. Setup gives it to both of its sweeps: the
+    first closes the icons alone and runs before the installed scripts end the windows, and the last ends
+    a window opened since.
 #>
 [CmdletBinding()]
 param(
     [string] $StopIn = '',
     [switch] $IconsAlone,
-    [string] $ClosedList = ''
+    [string] $ClosedList = '',
+    [string] $WindowList = ''
 )
+
+# The security identifier of a process's account, or '' when Windows does not say. The process still
+# closes then, and only its start afterwards is lost.
+function Get-TabularrProcessSid {
+    param([Parameter(Mandatory = $true)] $Process)
+
+    try {
+        return [string] (Invoke-CimMethod -InputObject $Process -MethodName GetOwnerSid -ErrorAction Stop).Sid
+    } catch {
+        return ''
+    }
+}
 
 # The icons of this install, in every session, each with the event that asks it to close, its
 # session, and the security identifier of its account, which is '' when Windows does not say.
@@ -80,12 +99,7 @@ function Get-TabularrTrayIcons {
             }
             if ($null -ne $icon) {
                 $icon.SessionId = [int] $process.SessionId
-                $icon.Sid = ''
-                try {
-                    $icon.Sid = [string] (Invoke-CimMethod -InputObject $process -MethodName GetOwnerSid -ErrorAction Stop).Sid
-                } catch {
-                    # The icon still closes, and only its start afterwards is lost.
-                }
+                $icon.Sid = Get-TabularrProcessSid -Process $process
                 $icons += $icon
             }
         }
@@ -115,7 +129,7 @@ function Stop-TabularrTrayIcons {
     $icons = @(Get-TabularrTrayIcons -AppRoot $AppRoot -LogPrefix $LogPrefix)
     if ($ClosedList -ne '' -and $icons.Count -gt 0) {
         try {
-            [System.IO.File]::WriteAllLines($ClosedList, [string[]] @(Format-TabularrClosedTrayIcons -Icons $icons))
+            [System.IO.File]::WriteAllLines($ClosedList, [string[]] @(Format-TabularrSessionLines -Closed $icons))
         } catch {
             Write-Host "$LogPrefix could not write the list of tray icons to start again"
         }
@@ -154,15 +168,55 @@ function Stop-TabularrTrayIcons {
     return $icons.Count
 }
 
-# One line for each icon whose account is known: its session, a tab, and its account's security
-# identifier.
-function Format-TabularrClosedTrayIcons {
-    param([object[]] $Icons)
+# One line for each icon or window whose account is known: its session, a tab, and its account's
+# security identifier.
+function Format-TabularrSessionLines {
+    param([object[]] $Closed)
 
-    foreach ($icon in $Icons) {
-        if ($icon.Sid) {
-            "{0}`t{1}" -f $icon.SessionId, $icon.Sid
+    foreach ($one in $Closed) {
+        if ($one.Sid) {
+            "{0}`t{1}" -f $one.SessionId, $one.Sid
         }
+    }
+}
+
+# The process of each open window of this install, in every session. One process holds all the windows
+# of a person, and it ends with the last of them, so a process here is a person with a window open.
+#
+# ExecutablePath rather than CommandLine, because the window is started by a shortcut with no
+# arguments, so its command line is its own quoted path, and comparing the property Windows resolved is
+# exact where a substring search over a bare path is not. It is null for a process this user cannot
+# open, which counts as another install's.
+function Get-TabularrWindowProcesses {
+    param([Parameter(Mandatory = $true)] [string] $AppRoot)
+
+    $program = (Join-Path $AppRoot 'deploy\windows\shell\TabularrShell.exe').Replace('/', '\')
+    return @(Get-CimInstance Win32_Process -Filter "Name='TabularrShell.exe'" -ErrorAction Stop |
+        Where-Object { $_.ExecutablePath -and $_.ExecutablePath.Replace('/', '\') -ieq $program })
+}
+
+# Adds the session and the account of each open window to the list, each once.
+function Add-TabularrOpenWindows {
+    param(
+        [Parameter(Mandatory = $true)] [string] $AppRoot,
+        [Parameter(Mandatory = $true)] [string] $WindowList,
+        [string] $LogPrefix = '[stop-install-processes]'
+    )
+
+    try {
+        $windows = @(Get-TabularrWindowProcesses -AppRoot $AppRoot | ForEach-Object {
+                @{ SessionId = [int] $_.SessionId; Sid = Get-TabularrProcessSid -Process $_ }
+            })
+        $known = @()
+        if (Test-Path -LiteralPath $WindowList -PathType Leaf) {
+            $known = @([System.IO.File]::ReadAllLines($WindowList))
+        }
+        $lines = @(@($known) + @(Format-TabularrSessionLines -Closed $windows) | Select-Object -Unique)
+        if ($lines.Count -gt $known.Count) {
+            [System.IO.File]::WriteAllLines($WindowList, [string[]] $lines)
+        }
+    } catch {
+        Write-Host "$LogPrefix could not write the list of windows to open again"
     }
 }
 
@@ -334,6 +388,9 @@ function Stop-OneTabularrProcess {
 }
 
 if ($StopIn -ne '') {
+    if ($WindowList -ne '') {
+        Add-TabularrOpenWindows -AppRoot $StopIn -WindowList $WindowList
+    }
     if ($IconsAlone) {
         Stop-TabularrTrayIcons -AppRoot $StopIn -ClosedList $ClosedList | Out-Null
     } else {

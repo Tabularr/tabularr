@@ -32,7 +32,7 @@ The task rewrites each such file as an MKV with mkvmerge. Every video and audio 
 2. It reads the source's duration from the library's MediaInfo, or from the file when no scan has read it.
 3. It reads the tracks' titles, languages, and flags with mkvmerge and FFprobe, and with MediaInfo too for an MP4, M4V, or MOV file. mkvmerge alone misses many of them in a container other than Matroska, and gets some wrong. When they cannot be read, the file fails with "Could not remux the file".
 4. mkvmerge copies every track it can read into a new MKV in the `.tmp` folder beside the source, and writes in the titles, languages, and flags from step 3. If the source cannot be read to the end, as on a share that drops or a failing disk, it stays as it was.
-5. For an MP4, M4V, or MOV file, it checks that the MKV holds every frame of the video. mkvmerge 92 leaves out the last seconds of an H.265 video when a subtitle or audio track ends earlier than the video does, as the subtitles of a film do before its credits. When frames are missing, mkvmerge reads the video again by itself and writes a second MKV with it, so for that time the `.tmp` folder holds two copies of the file. When frames are missing after that too, the file fails with "The new MKV does not hold the whole video", its row says how many frames are missing, and the source stays.
+5. For an MP4, M4V, or MOV file, it checks that the MKV holds every frame of the video. mkvmerge 92 leaves out the last seconds of an H.265 video when a subtitle or audio track ends earlier than the video does, as the subtitles of a film do before its credits. When frames are missing, mkvmerge reads the video again by itself and writes a second MKV with it, so for that time the `.tmp` folder holds two copies of the file. When frames are missing after that too, the file fails with "The new MKV does not hold the whole video", its row says how many frames are missing, and the source stays. The frames of an H.265 video before its first keyframe do not count, because no player can show them and mkvmerge leaves them out.
 6. It reads the new file's duration with MediaInfo and compares the two. When they differ by more than *Output Duration Tolerance* times the source's duration, or by more than *Minimum Output Duration Tolerance* on a short file, the new file is refused and the source stays.
 7. It counts the video, audio, and subtitle tracks of both. An MKV with fewer waits in *Staged Files* whatever *Finished Output* says, and its row says how many are missing, such as "mkvmerge left out 1 subtitle track".
 8. Unless *Finished Output* is *Always Wait*, the MKV takes the source's place under the `.mkv` extension, and the source goes to the trash. At *Always Wait*, the MKV waits in *Staged Files*.
@@ -58,6 +58,8 @@ It reads both durations with MediaInfo, so {setting:tools.mediainfo_path} has to
 ### Output Duration Tolerance and Minimum Output Duration Tolerance
 
 Together they set how far the new file's duration may drift before it is refused, and the larger of the two applies. 1% of a 44-minute episode is 26 seconds, so the 1-second minimum matters only for a clip shorter than 100 seconds. A remux keeps the duration within a fraction of a second, so a refusal usually means mkvmerge could read only part of the source.
+
+An MP4 can also hide seconds at its start, as [An MP4 that hides its start](#an-mp4-that-hides-its-start) describes, and its row then says so.
 
 ## What it skips
 
@@ -85,6 +87,10 @@ Up to three runs of this task can go at once, and a run can start while another 
 | Captions inside the video | Copied with the video |
 
 mkvmerge prints no warning for a track it leaves out. The source keeps it, so *Reject* the MKV to keep the subtitle, or extract it first with {task:df956d14}.
+
+### An MP4 that hides its start
+
+A program that cuts the start off an MP4 without encoding it again often keeps the seconds before the cut in the file and writes a list into it that tells a player not to show them. mkvmerge does not follow such a list, so the MKV would show those seconds. When they are more than the two tolerances allow, the file fails with "The file hides its start, which an MKV would show", its row says how many seconds the file hides, and the source stays.
 
 ### What each container holds
 

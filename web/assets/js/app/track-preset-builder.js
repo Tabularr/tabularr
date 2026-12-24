@@ -44,7 +44,7 @@ const PRESET_TYPE = "tracks";
 
 /**
  * How long typing in a text field rests before the form posts, in ms. A post compiles one
- * file in about 1 ms on the live copy, so the pause is set by the rhythm of typing alone.
+ * file in about 1 ms on a copy of a large library, so the pause is set by the rhythm of typing alone.
  */
 const INPUT_PAUSE_MS = 250;
 

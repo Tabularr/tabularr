@@ -39,7 +39,7 @@ final class TmdbModule implements ConnectionModule
                 443,
                 'tmdb',
                 null,
-                // Production's first scan of 2026-11-17 passed 47,000 titles through TMDB in 57 min 1 s.
+                // A large library's first scan of 2026-11-17 passed its titles through TMDB in 57 min 1 s.
                 // A deep scan of the lab's large copy sent 1 request a movie and 3.42 a series.
                 scanWeights: new ConnectionScanWeights(plainScan: 2, update: 6, deepUpdate: 6, rereadMediaInfo: 2, baseline: 4, titleMicroseconds: 45_000, seriesTitleMicroseconds: 174_000, recheckRequestsPerSeries: 3.42),
                 apiKeyUse: ProviderProjectKeys::theMovieDb() === '' ? ApiKeyUse::Required : ApiKeyUse::Optional,

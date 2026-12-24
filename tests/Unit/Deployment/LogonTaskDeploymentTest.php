@@ -1016,8 +1016,8 @@ final class LogonTaskDeploymentTest extends TestCase
         $prepare = (string) ($matches['body'] ?? '');
         self::assertNotSame('', $prepare, 'PrepareToInstall not found in the installer script.');
         $lastUninstallAt = strrpos($prepare, '-Uninstall');
-        $bundledSweepAt = strpos($prepare, "'\" -StopIn \"' + ExpandConstant('{app}') + '\"',");
-        $iconsAt = strpos($prepare, "'\" -StopIn \"' + ExpandConstant('{app}') + '\" -IconsAlone -ClosedList \"' + ClosedTrayIconsList() + '\"',");
+        $bundledSweepAt = strpos($prepare, "'\" -StopIn \"' + ExpandConstant('{app}') + '\" -WindowList \"' + OpenWindowsList() + '\"',");
+        $iconsAt = strpos($prepare, "'\" -StopIn \"' + ExpandConstant('{app}') + '\" -IconsAlone -ClosedList \"' + ClosedTrayIconsList()\n");
         self::assertIsInt($iconsAt, 'PrepareToInstall must close the tray icons with the copy it carries.');
         self::assertLessThan(strpos($prepare, '-Uninstall'), $iconsAt, 'The icons close first, or a removal ends one with the window that started it.');
         self::assertIsInt($lastUninstallAt);

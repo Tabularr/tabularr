@@ -13,7 +13,7 @@ final class SubtitleFormatTest extends TestCase
     /** @return iterable<string, array{string|null, string|null, SubtitleFormat}> */
     public static function mediaInfoCases(): iterable
     {
-        // The formats the reference library's text tracks hold, by count.
+        // The formats a large library's text tracks hold, by count.
         yield 'matroska srt' => ['UTF-8', 'S_TEXT/UTF8', SubtitleFormat::Srt];
         yield 'ass' => ['ASS', 'S_TEXT/ASS', SubtitleFormat::Ass];
         yield 'pgs' => ['PGS', 'S_HDMV/PGS', SubtitleFormat::Pgs];

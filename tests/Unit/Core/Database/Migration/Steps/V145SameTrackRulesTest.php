@@ -49,7 +49,7 @@ final class V145SameTrackRulesTest extends TestCase
         self::assertSame(145, (new V145SameTrackRules())->targetVersion());
     }
 
-    /** "PGS Subs" on the reference library: subtitle format and stream order shared the first track. */
+    /** "PGS Subs" on a large library: subtitle format and stream order shared the first track. */
     public function testRulesThatSharedOneTrackBecomeSame(): void
     {
         $this->preset(1, 'PGS Subs', [

@@ -205,7 +205,7 @@ final class JellyfinFamilyApiClientTest extends TestCase
     /**
      * A missing `TotalRecordCount` must be a LOUD failure, never "one page total".
      *
-     * Defaulting it to `count($items)` would end a 296k-item walk after page 1 with
+     * Defaulting it to `count($items)` would end a long walk after page 1 with
      * `pages_failed = 0`, and a force run's stale sweep would then delete every
      * satellite row past that page with the mass-delete guard silently bypassed. Both
      * live servers send the count on every response (verified live, including empty
@@ -526,7 +526,7 @@ final class JellyfinFamilyApiClientTest extends TestCase
 
     /**
      * The count probe asks for zero items and still gets the total. That is the whole
-     * reason deletion detection is affordable (measured ~0.5 s warm against a 296k-item
+     * reason deletion detection is affordable (measured ~0.5 s warm against a large
      * library, versus 2 h 39 m to page it).
      */
     public function testTheCountProbeReturnsTheTotalWithoutFetchingItems(): void
@@ -747,7 +747,7 @@ final class JellyfinFamilyApiClientTest extends TestCase
 
     /**
      * Jellyfin SILENTLY IGNORES a pipe-separated id list and answers with the entire
-     * library. 296,000 items, HTTP 200, `TotalRecordCount` unchanged. Measured live
+     * library. HTTP 200, `TotalRecordCount` unchanged. Measured live
      * 2026-08-12. Nothing downstream can tell that apart from a legitimately broad scope,
      * so the separator is the client's business and callers pass a list.
      */

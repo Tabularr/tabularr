@@ -215,7 +215,7 @@ Ubuntu carries a firewall, ufw, which stays off until someone turns it on, and D
 $ sudo ufw allow 7676/tcp
 ```
 
-The new rule goes after every rule you already have, so an address you or fail2ban banned stays banned. When a ufw rule of your own turns away every computer on your network, such as `sudo ufw deny 7676/tcp`, the report names that rule and prints no command, because only changing your rule would let them in. With firewalld in place of ufw, the report prints the two `firewall-cmd` commands that [the Fedora page](fedora-rocky-and-rhel.md#open-it) explains.
+The new rule goes after every rule you already have, so an address you or fail2ban banned stays banned. When a ufw rule of your own turns away every computer on your network, such as `sudo ufw deny 7676/tcp`, the report names that rule and prints no command, because only changing your rule would let them in. When your rules turn one network away and let other computers in, such as those of a VPN, the report says which network cannot reach Tabularr and that computers of other networks may. With firewalld in place of ufw, the report prints the two `firewall-cmd` commands that [the Fedora page](fedora-rocky-and-rhel.md#open-it) explains.
 
 The install leaves the port closed, because letting other computers in is your call. A report that says nothing about a firewall found none in the way, or found only rules it cannot read, which might let other computers in. If another computer still cannot open the address, check the firewall yourself. `sudo ufw status` prints `Status: active` when ufw is on, and a report printed before you turned it on did not check it.
 
@@ -280,15 +280,14 @@ For any other failure, `sudo journalctl -u tabularr -n 50 --no-pager` shows what
 
 ### Error lines in the journal
 
-An upgrade, or any restart, while a Tabularr page is open in a browser writes about seven lines at level `error` to the journal, from the web server and from the Mercure hub, which sends a page its live updates. They come in the same second as the stop and look like these, shortened here:
+An upgrade, or any restart, while a browser plays a video or downloads a file from Tabularr writes two lines at level `error` to the journal, from the web server. They come in the same second as the stop and look like these, shortened here:
 
 ```text title="Lines that are expected at a stop"
 {"level":"error","logger":"http","msg":"server shutdown","error":"server graceful shutdown 5s timeout"}
-{"level":"error","logger":"http.handlers.mercure","msg":"Failed to remove subscriber on shutdown","error":"hub: read/write on closed Transport"}
-{"level":"error","logger":"http.handlers.mercure","msg":"Failed to dispatch update"}
+{"level":"error","logger":"http","msg":"waiting for previous server shutdowns","error":"server graceful shutdown 5s timeout"}
 ```
 
-Nothing failed. Tabularr gives an open page 5 seconds before it stops and then closes the page's connection on purpose, and the web server and the hub record that as an error. The page connects again by itself once Tabularr is back. A line at level `error` at any other time than a stop is a real one.
+Nothing failed. Tabularr gives the video or the download 5 seconds before it stops and then closes the connection on purpose, and the web server records that as an error. An upgrade from 0.3.0-beta or an earlier version writes about seven such lines while a Tabularr page is open, some of them from the Mercure hub, which sends a page its live updates, because the earlier version writes them as it stops. A page connects again by itself once Tabularr is back. A line at level `error` at any other time than a stop is a real one.
 
 <!-- repository -->
 

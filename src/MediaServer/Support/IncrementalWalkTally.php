@@ -125,7 +125,7 @@ final class IncrementalWalkTally
     {
         $id = $item['Id'] ?? null;
         if (is_string($id) && $id !== '') {
-            // An eight-byte hash as an integer key keeps the record of a 296,000-track walk near
+            // An eight-byte hash as an integer key keeps the record of a large music library's walk near
             // 16 MB, where the ids themselves as string keys would cost about twice as much. Two
             // ids that share a hash count once, which fails the check and costs a full walk,
             // the safe direction, and is expected about once in 10^8 walks of that size.

@@ -212,7 +212,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
     }
 
     /**
-     * The progress line, such as "Asking TVDB for the orders of 150 of 10,900 series…", which counts
+     * The progress line, such as "Asking TVDB for the orders of 150 of 2,200 series…", which counts
      * the series of the provider it asks now, because the run asks one provider after the other.
      */
     public static function progress(string $provider, int $at, int $of): string

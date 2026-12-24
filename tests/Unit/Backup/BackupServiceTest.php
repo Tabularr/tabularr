@@ -2177,7 +2177,7 @@ final class BackupServiceTest extends TestCase
 
     /**
      * A killed backup or restore cannot clean up after itself, and its working file is as
-     * large as the whole database (5.9 GB on the reference library). Nothing else sweeps the
+     * large as the whole database (5.9 GB on a large library). Nothing else sweeps the
      * backup directory. Retention only unlinks files a `system_backups` row points at,
      * and an abandoned scratch copy has no row. So it would sit there forever.
      */

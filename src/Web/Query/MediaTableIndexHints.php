@@ -159,7 +159,7 @@ final class MediaTableIndexHints
         // Without a hint it chooses a filter index such as idx_media_files_library_live, reads
         // all matching rows, then sorts in a temp B-tree, taking 200 to 700 ms.
         // INDEXED BY forces the dedicated partial sort index, enabling early LIMIT termination
-        // (benchmarked at ~0.1-0.5ms on a 387K-row production DB).
+        // (benchmarked at ~0.1-0.5ms on a large library).
         //
         // Conditions that remain:
         //   - Flat or folder view, or directChildrenOnly tree-view: other cases are left without a hint.
@@ -194,7 +194,7 @@ final class MediaTableIndexHints
         // Path has no index of its own that leads with the directory, and the flat view's
         // `idx_media_files_sort_file_path` cannot seek one: forced on a slice, SQLite read that
         // whole index for every folder on the page, 0.86 to 9.8 s a folder on a library of
-        // 1,072,115 files. The extension's folder index seeks the folder and sorts its few files
+        // more than 500,000 files. The extension's folder index seeks the folder and sorts its few files
         // by path, 1.1 to 8 ms for the largest folder of that library. A key the catalog does not
         // know sorts by path too, as MediaTableMetadata::normalizeSortKey() says.
         $folderSortIndexMap = [
@@ -264,7 +264,7 @@ final class MediaTableIndexHints
      * sort index reads from the front of the whole library until a page matches. On the
      * 138,000-file copy of 2026-09-22 a 291-file library cost about 57 ms walked and 0.26 ms
      * seeked, and a 10-file folder about 69 ms against 0.05 ms. The one loss is a library that
-     * fills the front of the sort order: 63,400 music files read 0.12 ms walked, about 21 ms seeked.
+     * fills the front of the sort order: a music library reads 0.12 ms walked, about 21 ms seeked.
      *
      * A path is narrower than a library, so it wins when both are set.
      * `idx_media_files_path_range` carries both halves of a path-or-descendants OR.

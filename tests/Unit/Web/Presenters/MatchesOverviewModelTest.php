@@ -22,8 +22,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The Metadata Matches overview in every state the mockup of 2026-11-30 draws, on the counts of the
- * reference library that it drew: work at every step, the titles done, everything done, Match
+ * The Metadata Matches overview in every state the mockup of 2026-11-30 draws, on the counts of a large
+ * library that it drew: work at every step, the titles done, everything done, Match
  * Titles by Name off, no media server, and TMDB off. Each state says which step is suggested,
  * what the top bar counts and says, and which lines and notes each card has.
  *
@@ -46,7 +46,7 @@ final class MatchesOverviewModelTest extends TestCase
                 ['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 84, 'needed' => 84, 'unneeded' => [], 'fetchFailed' => 57],
                 ['service' => 'thetvdb', 'label' => 'TheTVDB', 'count' => 2738, 'needed' => 0, 'unneeded' => ['movie' => 2738], 'fetchFailed' => 0],
             ],
-            titles: 46605,
+            titles: 9321,
             lacking: 84,
             orderGroups: ['needs' => 318, 'switch' => 133, 'not' => 1, 'unmatched' => 23, 'unfetched' => 0, 'fits' => 10273, 'hidden' => 0, 'changed' => 0],
             serverGroups: ['switch' => 40, 'needs' => 20],
@@ -144,7 +144,7 @@ final class MatchesOverviewModelTest extends TestCase
             ['2,738 movies have no TheTVDB match.', ''],
             ['57 titles wait for an answer from TMDB.', ''],
         ], self::lines($model->step(MatchesArea::Titles)));
-        self::assertSame('46,521 of 46,605 titles have every match they need.', $model->step(MatchesArea::Titles)->progressText);
+        self::assertSame('9,237 of 9,321 titles have every match they need.', $model->step(MatchesArea::Titles)->progressText);
         self::assertSame('Choose a match for the 28 titles that Tabularr could not match by itself.', $model->step(MatchesArea::Titles)->suggestion);
         self::assertSame([
             ['133 series have an order with every episode at the same episode number that Tabularr does not number them by yet.', 'wait'],
@@ -175,7 +175,7 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame(0, $titles->waiting());
         self::assertSame('', $titles->suggestion);
         self::assertSame([['2,738 movies have no TheTVDB match.', ''], ['57 titles wait for an answer from TMDB.', '']], self::lines($titles));
-        self::assertSame('46,605 of 46,605 titles have every match they need.', $titles->progressText);
+        self::assertSame('9,321 of 9,321 titles have every match they need.', $titles->progressText);
     }
 
     public function testMatchingOffSaysSoAndMissingWaitsInsteadOfToDecide(): void
@@ -270,9 +270,9 @@ final class MatchesOverviewModelTest extends TestCase
      */
     public function testYourMatchesFollowsTheMatchedViewsAndWaitsForNothing(): void
     {
-        $matched = [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 46521], ['service' => 'thetvdb', 'label' => 'TVDB', 'count' => 9800]];
+        $matched = [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 9304], ['service' => 'thetvdb', 'label' => 'TVDB', 'count' => 1960]];
         $before = MatchesOverviewModel::of(self::all($matched));
-        $figures = new MatchesFigures(toDecide: 11, notFound: ['TMDB' => 17], titles: 46605, matched: $matched, yours: 1284);
+        $figures = new MatchesFigures(toDecide: 11, notFound: ['TMDB' => 17], titles: 9321, matched: $matched, yours: 1284);
         $menu = MatchesMenu::of($figures, MatchesOverviewModel::of($figures), new ReviewMatchesQuery(ReviewMatchesQuery::YOURS, providers: ['themoviedb', 'thetvdb']));
 
         $titles = $menu->areas[0]['views'];
@@ -291,7 +291,7 @@ final class MatchesOverviewModelTest extends TestCase
      */
     public function testTheMatchedViewsCloseTitlesAndCountNothingAsWaiting(): void
     {
-        $matched = [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 46521], ['service' => 'thetvdb', 'label' => 'TVDB', 'count' => 9800]];
+        $matched = [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 9304], ['service' => 'thetvdb', 'label' => 'TVDB', 'count' => 1960]];
         $before = MatchesOverviewModel::of(self::all());
         $figures = self::all($matched);
         $model = MatchesOverviewModel::of($figures);
@@ -300,7 +300,7 @@ final class MatchesOverviewModelTest extends TestCase
         $titles = $menu->areas[0]['views'];
         self::assertSame(['No Match'], array_slice(array_column($titles, 'label'), 0, 1), 'The view that waits comes first.');
         self::assertSame(['Matched TMDB', 'Matched TVDB'], array_slice(array_column($titles, 'label'), -3, 2));
-        self::assertSame([46521, 9800], array_slice(array_column($titles, 'count'), -3, 2));
+        self::assertSame([9304, 1960], array_slice(array_column($titles, 'count'), -3, 2));
         self::assertSame(['Title: Matched TMDB' => MatchesTone::Quiet, 'Title: Matched TVDB' => MatchesTone::Quiet], self::tones($menu, ['Title: Matched TMDB', 'Title: Matched TVDB']));
         self::assertSame('/metadata-matches/titles?view=matched-themoviedb', $titles[count($titles) - 3]['url']);
         self::assertSame(MatchesArea::Titles, $menu->currentArea());

@@ -40,8 +40,8 @@ final class MediaManagerReleaseGroupRepository
      * letter case, and in its most used spelling. Sonarr and Radarr keep a tag in lowercase, so
      * `NTb` and `NTB` are one group to a tag.
      *
-     * The query reads the whole table, which took 148 ms for the 636,000 rows of the
-     * maintainer's library on 2026-11-30. It runs when a person opens a field that offers the
+     * The query reads the whole table, which took 148 ms for every row of a large
+     * library on 2026-11-30. It runs when a person opens a field that offers the
      * groups, never on a page load.
      *
      * @return Result<list<string>>

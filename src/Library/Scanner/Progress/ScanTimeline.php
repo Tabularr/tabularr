@@ -132,7 +132,7 @@ final class ScanTimeline
      * earned over the time predicted. While a step whose time caps the bar runs, as the walk's
      * does, the bar stays within that step's share of the predicted time, because a walk that
      * finds more files than it was sized for grows that time behind a bar that keeps what it spent.
-     * Production's sliced first scan read 85% when its walk ended at a third. Each step still to
+     * A large library's sliced first scan read 85% when its walk ended at a third. Each step still to
      * come keeps its part of the bar, {@see ScanPlan::timeShareCeiling()}.
      */
     public function timePercent(bool $complete, ?ScanStep $current, ?ScanLaneGroup $group, int $reachedIndex, float $phaseStartedAt): int

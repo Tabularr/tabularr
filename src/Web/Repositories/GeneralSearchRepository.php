@@ -459,7 +459,7 @@ class GeneralSearchRepository
         $in = SqlBoundValues::of($titleIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         // CROSS JOIN pins the drive from media_items. With no statistics a plain JOIN drives
-        // from media_files through an index that holds every live row, which on a 706k-file
+        // from media_files through an index that holds every live row, which on a large
         // library walks the whole library.
         $fetch = $this->statementRunner->fetchAll(
             'SELECT DISTINCT mi.media_title_id AS media_title_id

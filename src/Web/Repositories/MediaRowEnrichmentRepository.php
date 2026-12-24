@@ -156,15 +156,15 @@ class MediaRowEnrichmentRepository
      *
      * The rendered cell cannot answer this. A General-grain `extra` or `misc` value is
      * projected as a preview capped at
-     * {@see MediaColumnReferenceCatalog::JSON_BLOB_DISPLAY_CAP} characters, and on the
-     * production library 518 of the 607 `"IsTruncated"` keys sit past that cap, so a style
+     * {@see MediaColumnReferenceCatalog::JSON_BLOB_DISPLAY_CAP} characters, and on a
+     * large library 518 of the 607 `"IsTruncated"` keys sit past that cap, so a style
      * evaluated against the cell decorates 89 files where the identically worded filter
      * finds 607. Reading the documents into PHP is not an option either, because a single
      * `misc` reaches 829 KB and 98 rows exceed 256 KB, all of them on music pages. The
      * matching therefore stays in SQL and only a set of ids comes back.
      *
      * It is scoped to the page's ids, which makes it an index seek per file, because
-     * `idx_mediainfo_general_tracks_media_file_id` is UNIQUE. On the production copy that measured
+     * `idx_mediainfo_general_tracks_media_file_id` is UNIQUE. On a copy of a large library that measured
      * 0.4 ms for a 100-row page and 6.7 ms at the 2000-row descendants cap.
      *
      * `$group` selects the table from the code-defined catalog, so no caller-supplied

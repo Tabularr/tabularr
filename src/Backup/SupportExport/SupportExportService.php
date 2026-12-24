@@ -142,7 +142,7 @@ class SupportExportService
         }
 
         // Redact before anything leaves this method. Every failure path from here on
-        // removes the working file rather than leaving a copy of the live database, keys
+        // removes the working file rather than leaving the live copy, keys
         // included, in a directory whose promise is the opposite.
         // One object of each for both files, so an address has one stand-in in the whole export, and
         // the stored secrets the library copy holds are replaced in the task-log copy too.

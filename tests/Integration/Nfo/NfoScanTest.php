@@ -1465,7 +1465,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
 
     /**
      * A file whose bytes are the ones read before keeps its values on a scan. Get Latest reads it whole
-     * again, so what an earlier reader stored wrong, as the live server's first scan dropped the joiner
+     * again, so what an earlier reader stored wrong, as a live server's first scan dropped the joiner
      * after a Malayalam virama, is mended there, and the title owes the merge that shows it.
      */
     public function testGetLatestStoresWhatTheReaderNowMakesOfBytesItReadBefore(): void

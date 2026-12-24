@@ -444,7 +444,7 @@ final class BulkReadMustBeBoundedRule implements Rule
      * {@see isBoundValue()} and {@see isBoundList()}, and a hole of a typed bound list reads as
      * such a pin. A join's `ON d.id = m.dir_id` compares it with every row of another table,
      * and `IN (SELECT id FROM temp.changed)` with as many rows as that table holds, so neither
-     * bounds the read: the kept Folder view's catch-up read 316,000 rows through both and ran a
+     * bounds the read: the kept Folder view's catch-up read every changed row through both and ran a
      * web worker out of its 256 MB. A migration step's reading takes any `=` or `IN` as a pin.
      *
      * @param list<array{word: string, depth: int}> $tokens
@@ -505,7 +505,7 @@ final class BulkReadMustBeBoundedRule implements Rule
      * placeholders, numbers, or texts, a runtime hole the constant fragments leave, or a subquery
      * over a list PHP binds (`json_each(:ids)`) or one that is itself bounded. `IN (SELECT id FROM
      * temp.changed)` is as big as that table, which nothing in the statement bounds: the kept
-     * Folder view's catch-up read 316,000 rows through it.
+     * Folder view's catch-up read every changed row through it.
      *
      * @param list<array{word: string, depth: int}> $tokens
      */

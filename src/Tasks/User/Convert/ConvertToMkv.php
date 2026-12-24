@@ -379,6 +379,7 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
             MkvConversionFailure::OutputUnread => Result::dependencyFailure('Could not read the output duration'),
             MkvConversionFailure::OutputWithoutDuration => Result::invalidMetadataFailure('Could not read the output duration'),
             MkvConversionFailure::DurationDiffers => Result::unexpectedValueFailure("The converted file's duration differs from the original\n" . $failure->getMessage()),
+            MkvConversionFailure::HiddenStart => Result::unexpectedValueFailure("The file hides its start, which an MKV would show\n" . $failure->getMessage()),
             MkvConversionFailure::FramesMissing => Result::commandFailure("The new MKV does not hold the whole video\n" . (explode("\n", $failure->getMessage(), 2)[1] ?? '')),
             MkvConversionFailure::Install => Result::fileSystemFailure('Could not install the converted file'),
             default => Result::commandFailure('Could not remux the file'),

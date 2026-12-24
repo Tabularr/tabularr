@@ -75,4 +75,4 @@ Tabularr reuses the freed space, and gives it back to the disk after *Optimize* 
 
 ## Examples
 
-A TMDB connection that kept the details of 46,000 movies and series held about 23 MB of them, about 5 MB for every 10,000 titles. After you set its *Details to Keep* to *Standard* and save, the dialog says how many rows go, and this task deletes them a range of titles at a time.
+A TMDB connection that kept the details of a large library's movies and series held about 23 MB of them, about 5 MB for every 10,000 titles. After you set its *Details to Keep* to *Standard* and save, the dialog says how many rows go, and this task deletes them a range of titles at a time.

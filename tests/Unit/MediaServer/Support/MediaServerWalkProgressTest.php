@@ -19,21 +19,21 @@ final class MediaServerWalkProgressTest extends TestCase
     public function testAPageLineNamesTheLibraryAndBothCounts(): void
     {
         self::assertSame(
-            'Music: 149,000 of 296,260 tracks',
-            MediaServerWalkProgress::page('Music', 'tracks', 149000, 296260),
+            'Music: 30,500 of 59,230 tracks',
+            MediaServerWalkProgress::page('Music', 'tracks', 30500, 59230),
         );
     }
 
     /**
-     * The caller counts by whole pages, so the last one overshoots. 593 × 500 = 296,500
-     * against a real 296,260. Printing the overshoot would discredit the one line the user
+     * The caller counts by whole pages, so the last one overshoots. 119 × 500 = 59,500
+     * against a real 59,230. Printing the overshoot would discredit the one line the user
      * turned to in order to believe the walk.
      */
     public function testTheFinalPageIsClampedToTheTotal(): void
     {
         self::assertSame(
-            'Music: 296,260 of 296,260 tracks',
-            MediaServerWalkProgress::page('Music', 'tracks', 296500, 296260),
+            'Music: 59,230 of 59,230 tracks',
+            MediaServerWalkProgress::page('Music', 'tracks', 59500, 59230),
         );
     }
 
@@ -118,14 +118,14 @@ final class MediaServerWalkProgressTest extends TestCase
      */
     /**
      * The half of a walk line that moves the BAR rather than the text. A phase counts
-     * libraries, so without this a 296,000-track library is one motionless unit. Measured
+     * libraries, so without this a large music library is one motionless unit. Measured
      * at 31 minutes (Jellyfin) and 56 (Emby) of a frozen percent.
      */
     public function testTheUnitFractionReportsHowFarThroughOneLibraryTheWalkIs(): void
     {
-        self::assertSame(0.0, MediaServerWalkProgress::unitFraction(0, 296260));
-        self::assertSame(0.5, MediaServerWalkProgress::unitFraction(148130, 296260));
-        self::assertSame(1.0, MediaServerWalkProgress::unitFraction(296260, 296260));
+        self::assertSame(0.0, MediaServerWalkProgress::unitFraction(0, 59230));
+        self::assertSame(0.5, MediaServerWalkProgress::unitFraction(29615, 59230));
+        self::assertSame(1.0, MediaServerWalkProgress::unitFraction(59230, 59230));
     }
 
     /**
@@ -135,8 +135,8 @@ final class MediaServerWalkProgressTest extends TestCase
      */
     public function testTheUnitFractionIsClampedForThePageThatOvershoots(): void
     {
-        self::assertSame(1.0, MediaServerWalkProgress::unitFraction(296500, 296260));
-        self::assertSame(0.0, MediaServerWalkProgress::unitFraction(-5, 296260));
+        self::assertSame(1.0, MediaServerWalkProgress::unitFraction(59500, 59230));
+        self::assertSame(0.0, MediaServerWalkProgress::unitFraction(-5, 59230));
     }
 
     /** An unknown denominator is "no idea", never "finished". */
@@ -159,9 +159,9 @@ final class MediaServerWalkProgressTest extends TestCase
     /** The count of a page names the library and the slow server as the message, and its count apart. */
     public function testAPageCountKeepsTheLibraryAsItsLabel(): void
     {
-        $count = MediaServerWalkProgress::count('Music', 'tracks', 149000, 296000, MediaServerWalkProgress::slowServer('Emby', 31.0));
+        $count = MediaServerWalkProgress::count('Music', 'tracks', 30500, 59200, MediaServerWalkProgress::slowServer('Emby', 31.0));
 
-        self::assertSame(['Music, Emby answers slowly, 31 s per page', '149,000 of 296,000 tracks'], [$count->label, $count->figure()]);
+        self::assertSame(['Music, Emby answers slowly, 31 s per page', '30,500 of 59,200 tracks'], [$count->label, $count->figure()]);
         self::assertSame('Emby answers slowly, 31 s per page', MediaServerWalkProgress::count('', 'tracks', 1, 2, ', Emby answers slowly, 31 s per page')->label);
     }
 

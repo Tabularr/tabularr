@@ -52,7 +52,7 @@ final class MediaServerUpdateScopeTest extends TestCase
 
     /**
      * A first scan's scope holds every title folder it found, and each title of the walk asks
-     * once. A lookup that read every scope path cost 7.4 ms per title at production's 46,500
+     * once. A lookup that read every scope path cost 7.4 ms per title at a large library's
      * titles, about six minutes per server pass, so a lookup reads the folder's own ancestors.
      */
     public function testALookupCostsNoMoreWithEveryTitleFolderInScope(): void

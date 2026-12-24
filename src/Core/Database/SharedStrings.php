@@ -13,9 +13,9 @@ use App\Core\Utils\CountFormatter;
  * The table of distinct long strings, its kinds, and the columns that reference each kind.
  *
  * A long string that repeats across many rows is stored once in `shared_strings`, and each
- * row holds its id in a reference column instead of the text. Production's 364,000 encoder
+ * row holds its id in a reference column instead of the text. A large library's encoder
  * command lines held 20,000 distinct values, 844 MB of text for 45 MB of distinct text, and
- * its 1.1 million episode and title overviews repeat across Plex, Jellyfin, Emby and Sonarr.
+ * its episode and title overviews repeat across Plex, Jellyfin, Emby and Sonarr.
  * A row keeps its own reference, so every source keeps its own value and nothing that picks
  * between sources changes.
  *

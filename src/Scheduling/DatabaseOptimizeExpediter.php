@@ -20,7 +20,7 @@ use App\Scheduling\Models\ScheduleCadence;
  *
  * A rebuilding migration copies a table, drops the original and renames. The file grows by
  * the new table, the old one's pages go on the freelist, and only a `VACUUM` returns them
- * to the disk. V72 did that on the reference library, taking the file from 5.86 GB to
+ * to the disk. V72 did that on a large library, taking the file from 5.86 GB to
  * 7.43 GB with 1.46 GB free inside it. The upgrade is correct and nothing leaked, but the
  * weekly schedule can be up to seven days out, and a week at 7 GB is a week of a user
  * looking at a number that has no explanation on the disk.

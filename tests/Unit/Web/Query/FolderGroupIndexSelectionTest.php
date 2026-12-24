@@ -107,8 +107,8 @@ final class FolderGroupIndexSelectionTest extends TestCase
                 (22, 12, '/media/lib/show/i.mkv', 'i.mkv', '/media/lib/show', NULL)",
         );
 
-        // Production's row and index cardinalities, so the planner decides as it does on the
-        // live copy. A plan test at a three-row table's statistics is how the last
+        // A large library's row and index cardinalities, so the planner decides as it does on a copy of a large
+        // library. A plan test at a three-row table's statistics is how the last
         // regression here hid: SQLite will seek anything when the table is small enough.
         $this->db->exec('ANALYZE');
         $this->db->exec('DELETE FROM sqlite_stat1');
@@ -307,8 +307,8 @@ final class FolderGroupIndexSelectionTest extends TestCase
     /**
      * A rule that names two or more libraries counts their folders from the library index only
      * when the libraries hold few files, because each library's folders then need sorting
-     * together. On a copy of 215,000 files two libraries of 16,000 files counted in about 40 ms
-     * sought and 210 ms walked, and two of 101,000 files in about 290 ms sought and 240 ms
+     * together. On a copy of a large library two small libraries counted in about 40 ms
+     * sought and 210 ms walked, and two large ones in about 290 ms sought and 240 ms
      * walked. With no breadth known the count walks, as it did before rules narrowed it.
      */
     public function testATwoLibraryRuleCountSeeksTheLibrariesOnlyWhenTheyHoldFewFiles(): void
@@ -445,7 +445,7 @@ final class FolderGroupIndexSelectionTest extends TestCase
      * The regression this band exists for: the scope predicate is a range on `file_path`,
      * the grouping indexes are keyed on the directory expression, so a path scope of any
      * size scanned every entry of a 138,600-entry index to find its first page. Measured
-     * 412 ms to 0.08 ms on the live copy for a 36,000-file scope.
+     * 412 ms to 0.08 ms on a copy of a large library for a scope of tens of thousands of files.
      */
     public function testADirectoryPathScopeSeeksTheGroupingIndex(): void
     {
@@ -798,7 +798,7 @@ final class FolderGroupIndexSelectionTest extends TestCase
     /**
      * A folder-view state carrying a path scope and a filter join keeps the grouping hint,
      * because the band gives it something to seek. Left planner-free the same query
-     * measured 407 ms on a 36,000-file scope against 0.06 ms hinted, as the planner takes
+     * measured 407 ms on such a scope against 0.06 ms hinted, as the planner takes
      * the join's index and rebuilds the grouping order in a temp B-tree.
      */
     public function testABandedPathScopeKeepsTheGroupingHintThroughAJoin(): void
@@ -815,7 +815,7 @@ final class FolderGroupIndexSelectionTest extends TestCase
     /**
      * A filter join walks the grouping index whatever its size, because the planner has
      * nothing to seek and groups every live file's match first. Files under 120 seconds,
-     * 21,000 of them, cost 424 ms planner-free and 1.4 ms walked on the live copy.
+     * 21,000 of them, cost 424 ms planner-free and 1.4 ms walked on a copy of a large library.
      *
      * @return iterable<string, array{0: int|null}>
      */
@@ -863,7 +863,7 @@ final class FolderGroupIndexSelectionTest extends TestCase
     /**
      * A materialized filter set seeks its few rows, so the planner keeps it up to the seek
      * limit and the structure walks past it. Files under 30 seconds, 2,123 of them, cost
-     * 2.7 ms planner-free and 48 ms walked to the last group on the live copy.
+     * 2.7 ms planner-free and 48 ms walked to the last group on a copy of a large library.
      */
     public function testAMaterializedFilterSetKeepsThePlannerUpToTheSeekLimit(): void
     {
@@ -905,7 +905,7 @@ final class FolderGroupIndexSelectionTest extends TestCase
     /**
      * A title rule compiles to a list of the matching titles' items, so the count and the
      * structure read no row of the item, the episode or the title, and leave out their joins.
-     * For a series rule on the live copy the three joins cost about 450 ms of a walked count.
+     * For a series rule on a copy of a large library the three joins cost about 450 ms of a walked count.
      */
     public function testAGroupingQueryLeavesOutTheJoinsItsConditionsNeverRead(): void
     {
@@ -931,7 +931,7 @@ final class FolderGroupIndexSelectionTest extends TestCase
      * The count of a broad title rule walks the grouping index, as the structure does past the
      * seek limit, and counts what the planner-free count counts. The count knows its files only
      * once it has counted them, so it takes the total last counted for the same request. For a
-     * series rule on the live copy, 336,000 files, the planner-free count took 1,345 ms by seeking
+     * series rule on a copy of a large library, the planner-free count took 1,345 ms by seeking
      * each item's files and grouping them in a temp B-tree, and the walked count 405 ms.
      */
     public function testTheCountOfABroadRuleWalksTheGroupingIndexAndCountsTheSame(): void
@@ -999,7 +999,7 @@ final class FolderGroupIndexSelectionTest extends TestCase
 
     /**
      * A File Extension rule that keeps few files seeks the extension's index, where walking the
-     * grouping index tests every file of the library: srt, 180 files of 215,000, counted in
+     * grouping index tests every file of the library: srt, 180 files, counted in
      * about 120 ms walked and 2 ms sought.
      */
     public function testANarrowExtensionRuleCountSeeksTheExtensionIndexAndCountsTheSame(): void

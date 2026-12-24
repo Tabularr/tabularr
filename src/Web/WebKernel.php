@@ -34,6 +34,7 @@ use App\Realtime\Mercure\Events\MemSummaryEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Web\Api\HeldCalls\HeldCallClasses;
 use App\Web\Api\V1\Http\ErrorCode;
 use App\Web\Api\V1\Http\Problem;
 use App\Web\Api\V1\Http\V1Responder;
@@ -75,6 +76,7 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Routing\Router;
 use App\Web\Routing\RouteTable;
 use App\Web\Runtime\RequestTimingPolicy;
+use App\Web\Runtime\SaveDuringCompactionGate;
 use App\Web\Runtime\SlowRequestNames;
 use App\Web\Security\ApiCors;
 use App\Web\Security\ClientAddress;
@@ -687,7 +689,7 @@ class WebKernel
      * That work is request-independent, because nothing in
      * {@see WebRuntimeBootstrapper::bootstrap()} reads the request, the session or the
      * user. Leaving it on the first request charges a person for it, under the session
-     * lock, and the bill is not small. On the reference library,
+     * lock, and the bill is not small. On a large library,
      * {@see \App\Library\Libraries\LibraryRepository::recomputeMediaFileLibraryAffinity()}
      * inside the config sync took 5.8 seconds. Two workers collided in that one window,
      * with the second sitting the whole 5.8 seconds inside `session_start()` waiting for
@@ -744,8 +746,9 @@ class WebKernel
      * loads a table for the whole process, which is rare after a start.
      *
      * It compiles the title transliterator and loads ICU's tables for it, which took 84 ms of the
-     * first Title Matching page from a newly started worker, see {@see TitleNormalizer::warm()}, and
-     * builds the router with every controller, see {@see router()}.
+     * first Title Matching page from a newly started worker, see {@see TitleNormalizer::warm()}, loads
+     * what it takes to keep a webhook while a package replaces the program's files, see
+     * {@see HeldCallClasses}, and builds the router with every controller, see {@see router()}.
      */
     public function warmWorker(): void
     {
@@ -759,6 +762,7 @@ class WebKernel
                 return;
             }
             TitleNormalizer::warm();
+            HeldCallClasses::load();
             // The router is built here too, once the boot is done, because a worker that waits
             // for a migration boots on its first request instead.
             if ($this->booted) {
@@ -1158,7 +1162,7 @@ class WebKernel
         $bootstrapper->beginRequest($config, $cspNonce, $request);
 
         // The background-runner backstop does not sit here, and that position is what took
-        // the live server down. It spawns a process that never exits, and a spawn made
+        // a live server down. It spawns a process that never exits, and a spawn made
         // while this request still holds the session lock leaks the session descriptor into
         // it forever. It runs below, past releaseSessionLockForSafeMethod(). See
         // ensureBackgroundRunner().
@@ -1264,6 +1268,16 @@ class WebKernel
 
                 return $bodyRefusal;
             }
+        }
+
+        // A save that arrives while Optimize Databases compacts a database is told so before any of
+        // it is done, for every page from here. See SaveDuringCompactionGate.
+        $unsaved = $this->resolve($container, SaveDuringCompactionGate::class)->answer($request);
+        if ($unsaved !== null) {
+            $this->afterRequest($container);
+            $this->logRequestTiming($container, $reqStart, $request, $unsaved->getStatusCode());
+
+            return $unsaved;
         }
 
         // The Mercure subscriber token is issued to an authenticated request only. The hub
@@ -2112,7 +2126,7 @@ class WebKernel
      * inside it goes dormant and scheduling carries on.
      *
      * It is called from here, after the session lock is released. This is the one thing on
-     * the request path that spawns a process which never exits, and that took the live
+     * the request path that spawns a process which never exits, and that took a live
      * server down completely. The child inherits the descriptors this process holds, one of
      * which is the session file PHP has an exclusive `flock()` on, and because the lock
      * belongs to the open file description rather than the process, the runner holding an

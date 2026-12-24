@@ -64,7 +64,7 @@ final readonly class ExistingSubtitlesListed
 
     /**
      * The line under the List Existing Subtitles button, such as "40 external subtitles of Chinese
-     * Shows are listed on the New Subtitles page. 51,806 embedded subtitles were left out." Each
+     * Shows are listed on the New Subtitles page. 10,361 embedded subtitles were left out." Each
      * kind of subtitle left out is named by why, so that the line needs no reason after it.
      */
     public function sentence(): string

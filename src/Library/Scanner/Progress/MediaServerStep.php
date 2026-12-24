@@ -25,13 +25,13 @@ final class MediaServerStep extends LaneStep
 {
     /**
      * Time in microseconds the media servers' lanes take over their first pass before any title.
-     * On production's repeat scan of 2026-11-20 they took 9.7 s to 25.6 s for 70 titles.
+     * On a large library's repeat scan of 2026-11-20 they took 9.7 s to 25.6 s for 70 titles.
      */
     public const int LANE_FIRST_PASS_FIXED_COST_MICROSECONDS = 20_000_000;
 
     /**
      * Time in microseconds the media servers' lanes take per title of their first pass.
-     * Production's first scan of 2026-11-20 ended them 23.4 min in for 47,000 titles.
+     * A large library's first scan of 2026-11-20 ended them 23.4 min in.
      */
     public const int LANE_FIRST_PASS_TITLE_COST_MICROSECONDS = 30_000;
 

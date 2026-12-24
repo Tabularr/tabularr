@@ -1643,7 +1643,9 @@ so `EmbeddedTrackChecks::oweListing()` keeps it as a `subtitle-track-listing` ro
 ledger `scan_owed_work_items`. A
 later scan's gap fill reads only the live files with no MediaInfo, and the chunk that reads an
 owed video takes it with `takeOwedListings()` and lists its tracks, so no scan reads a video
-again for this. A forced MediaInfo pass takes every owed video. `owedListingFollows()` moves an owed
+again for this. A forced MediaInfo pass takes every owed video except one in the trash, whose listing stays
+owed until its copy leaves the trash or its record is purged, and a restore, which reads the MediaInfo of the
+video itself, lists its tracks. `owedListingFollows()` moves an owed
 listing to the new file when a task writes the video again, to each part of a split, to a joined or
 renamed video, and to the original a person restores, and `listOwed()` lists the new file's tracks once
 the batch has read its MediaInfo. The tracks a task added did not arrive with the video, so they stay
@@ -2373,7 +2375,7 @@ wait for their video's tracks to be extracted for the timing comparison, two ext
 | The web worker's answer to the New Subtitles list | A median of 10 ms with no run and 11 ms with a run, 21 ms at the 95th percentile |
 | A library scan that starts while a run reads | It starts at once and never waits for the run. The run ends 2 seconds later, between two batches, and the next run starts 5 seconds after the scan |
 
-On a copy of a large library's database, 451,143 rows of New Subtitles, the page with the Alerts
+On a copy of a large library's database, with every subtitle in New Subtitles, the page with the Alerts
 menu takes 1.65 seconds, of which the menu's counts take 0.37 seconds, and a filtered page takes
 1.7 to 2.4 seconds, the most for No Alerts, which matches half the rows.
 

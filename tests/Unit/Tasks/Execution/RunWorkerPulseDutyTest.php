@@ -35,7 +35,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * The background runner tells an open Task Dashboard whether each running run's worker still
- * works. On the live server on 2026-11-28 a card said "no update for 3m" while Sync Recent
+ * works. On a live server on 2026-11-28 a card said "no update for 3m" while Sync Recent
  * Changes read thousands of titles and logged debug lines nobody saw, and a person took the
  * run for hung. A run that logged any line lately works, one that wrote nothing for the
  * silent limit may be stuck, and one whose worker is gone may be stuck at once. On real SQLite.

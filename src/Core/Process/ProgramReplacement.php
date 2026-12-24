@@ -11,9 +11,17 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ProcessUtils;
 
 /**
- * Whether a Linux package replaces the program's files under the running server now.
+ * Whether the program's files are replaced under the running server now, by a Linux package or by
+ * `brew upgrade`.
  *
- * The packages replace the files while the old server still runs, and a process that starts in
+ * Homebrew starts the server through a link to the version's own folder. `brew upgrade` points the
+ * link at the new version's folder and then deletes the old one, while the old server runs until
+ * `deploy/run-app.sh` sees that the link has moved. That script hands its processes the link and the
+ * folder it named in {@see LINK_ENV} and {@see FOLDER_ENV}, so the old server starts no run once the
+ * two differ. It never holds the queue for good, because the same script then stops that server and
+ * starts the new one.
+ *
+ * The Linux packages replace the files while the old server still runs, and a process that starts in
  * those seconds loads half of each version and fails. So the script a package runs before any file
  * changes writes {@see SIGN}, and the script it runs last removes it once the service was
  * restarted: `deploy/debian/preinst` and `postinst`, `%pre` and `%post` of `deploy/rpm/tabularr.spec`,
@@ -21,7 +29,7 @@ use App\Core\Utils\ProcessUtils;
  * server of the old version starts no run and no script of `bin/`, and the new server starts what
  * waited.
  *
- * Nothing can hold the queue for good. The sign is
+ * That sign cannot hold the queue for good either. It is
  *
  * - empty of meaning to a server that started after it was written, which `deploy/run-app.sh`
  *   tells its processes by handing them the sign it found in {@see SEEN_ENV},
@@ -40,6 +48,15 @@ final readonly class ProgramReplacement
     /** The sign that stood when this server started, which says nothing about it. */
     public const string SEEN_ENV = 'TABULARR_REPLACEMENT_SEEN';
 
+    /** The link this server was started through, or unset where it was started from its own folder. */
+    public const string LINK_ENV = 'TABULARR_PROGRAM_LINK';
+
+    /** The folder that link named when this server started. */
+    public const string FOLDER_ENV = 'TABULARR_PROGRAM_FOLDER';
+
+    /** A folder of every version, which holds the script that starts the server. */
+    private const string FOLDER_IN_EACH_VERSION = '/deploy';
+
     /** @var \Closure(int): ?bool */
     private \Closure $processIsAlive;
 
@@ -57,6 +74,31 @@ final readonly class ProgramReplacement
     }
 
     public function isUnderWay(): bool
+    {
+        return $this->linkHasMoved() || $this->packageSignStands();
+    }
+
+    /**
+     * Whether the link this server was started through names another folder now, or none.
+     *
+     * The two are compared by the identity of a folder inside them, read with `lstat()`, because PHP
+     * keeps where a link led for two minutes and gives that answer to `realpath()` and `stat()`.
+     */
+    private function linkHasMoved(): bool
+    {
+        $link = (string) getenv(self::LINK_ENV);
+        $folder = (string) getenv(self::FOLDER_ENV);
+        if ($link === '' || $folder === '') {
+            return false;
+        }
+        clearstatcache();
+        $now = @lstat($link . self::FOLDER_IN_EACH_VERSION);
+        $own = @lstat($folder . self::FOLDER_IN_EACH_VERSION);
+
+        return $now === false || $own === false || $now['ino'] !== $own['ino'] || $now['dev'] !== $own['dev'];
+    }
+
+    private function packageSignStands(): bool
     {
         if (!($this->onLinux ?? HostPlatform::current() === HostPlatform::Linux)) {
             return false;

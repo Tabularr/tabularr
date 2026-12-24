@@ -598,7 +598,7 @@ class TitleSetMaterializer
      * brought up to date from the journal of changed files, which reads only the files that
      * changed since, so after a scan's commit a set is ordered and stored again without matching
      * every file of the library, which took 1.1 to 1.2 s with the disk cache dropped on a library
-     * of a million files. A view is kept as the Folder views are: built as a task run starts when
+     * of more than 500,000 files. A view is kept as the Folder views are: built as a task run starts when
      * a page read it in the last day, or while a run runs, and read by every later page, so a
      * view a run never built is matched the usual way. The view's lock is held throughout, so one
      * worker brings it up to date at a time.

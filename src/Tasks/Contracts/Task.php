@@ -116,7 +116,7 @@ class Task
         // is not a modification. The verb fits "N files {verb}" and "would be {verb}".
         public readonly string            $changeVerb = '',
         // processedVerb: an optional past participle for examined but not accomplished,
-        // as in "10 files processed" or "42,000 of 366,000 processed". Empty, the
+        // as in "10 files processed" or "8,400 of 73,200 processed". Empty, the
         // default, is "checked" on a Finder and "processed" on every other profile. The
         // accomplishment verb does not belong here: a running copy that said "copied"
         // would claim files it has not copied yet.

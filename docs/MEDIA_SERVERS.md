@@ -228,8 +228,8 @@ the rule that no session outlives the dialog.
 ## A title in several libraries
 
 A title can have several rows on one server, because a file can live in several libraries.
-Plex holds a documentary series in TV Shows and in Documentary Shows as two items. On the second
-purge's database 900 Plex titles sit in two sections and 12,000 Plex files have two rows.
+Plex holds a documentary series in TV Shows and in Documentary Shows as two items. Such a title
+sits in two sections, and each of its files has two rows.
 
 - `MediaServerWinningRow` picks the title's row per service: the lowest `connection_id`, then a
   library whose type matches the title's kind, then the lowest `remote_library_id` as a number
@@ -253,7 +253,7 @@ purge's database 900 Plex titles sit in two sections and 12,000 Plex files have 
   to, a handful of rows, and never by an index that leads with the service, such as the indexes of
   the date added. A service matches about a third of the table, and on a database without
   statistics for such an index the planner chose it, so a series episode's detail read every Plex
-  episode and took about a minute on a library of a million files.
+  episode and took about a minute on a library of more than 500,000 files.
   `MediaServerKeyedLookupQueryPlanTest` reads the plans on a freshly migrated database, which has
   no statistics.
 - The cast comes from the same item. The sync writes people only from the item that wins the
@@ -500,7 +500,7 @@ request and no walk.
   library's items goes to the full walk after its first page, because the full walk reads the
   whole library in about the time the filtered walk reads that part of it, and the count check
   would send it there afterwards. While a server saved its whole library again, a filtered walk
-  of 60,000 of 92,783 episodes took 6 minutes before the full walk read them all.
+  of two thirds of a large library's episodes took 6 minutes before the full walk read them all.
 - An unfiltered music walk counts each album's tracks itself and asks for album pages without
   `ChildCount` and `RecursiveItemCount`. Emby 4.9.5.0 took 30.7 s for an album page of 500
   with them and 0.6 s without. A walk that lost a track page asks for them as before.
@@ -584,7 +584,7 @@ request and no walk.
   `SettingsRegistry::MEDIASERVER_TIED_PAGE_MAX_BYTES`, 8 MB, counts as a failed page too, with a
   warning on the Events page, and the walk goes on with the next library. A page of 8,000
   episodes was about 18 MB of JSON and took about five times that once decoded, so a stand-in
-  that gave 17,202 episodes one sort name ended Finish Media Server Reads at its memory limit
+  that gave thousands of episodes one sort name ended Finish Media Server Reads at its memory limit
   before the bound. The listing moved when the next page does not open with as many items of that
   sort name as the run held, when the page on which the run ends lacks an item of the run read
   before, or when it lists an item outside the run that the walk read already. Emby kept its order
@@ -680,8 +680,8 @@ request and no walk.
   library in full for a file the server still has not scanned. The row goes when the server
   lists the file or the file is no longer live, and the no-match check ends every row of its
   connection. Before 2026-11-29 every new file counted, so the 9 files
-  of a small scan, which Jellyfin had not scanned yet, sent four libraries of 200,000 items to
-  a full walk that could not find them.
+  of a small scan, which Jellyfin had not scanned yet, sent four large libraries to a full
+  walk that could not find them.
 - On a server whose change feed the scan read up to the present, the run carries a
   `MediaServerWalkCover`, and both that check and the stamp gate's check for files Tabularr
   tracked since `last_walked_at` leave out a new file whose title the feed did not name,

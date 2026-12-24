@@ -553,7 +553,7 @@ an artist already known for it, which they learn in two ways that cost no list.
 
 - An album an earlier read found holds that artist's ID in `mediamanager_titles.artist_remote_id`,
   the row its own connection wrote. This is how a changed file of an album the app knows finds its
-  artist, which is the owed read that cost production's job 15 the 28 seconds.
+  artist, which is the owed read that cost a large library's job 15 the 28 seconds.
 - A new album is named in the record of the import that wrote its track files. The pass reads
   Lidarr's history of the last `SettingsRegistry::SERVARR_HISTORY_LOOKUP_SECONDS`, a day, a page
   of 5,000 records at a time, newest first, while an album of the pass that has no stored artist

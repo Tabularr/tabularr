@@ -20,7 +20,7 @@ use App\Core\Models\Result;
  * The episodes each media server shows add up `leaf_count` over the series rows of
  * `mediaserver_titles`, and without an index that holds the library type and the count, the sum
  * reads every title row of each server, about 50,000 a server on a large library, which took 1.4
- * seconds on the live server. Different Seasons reads each season's episode count, which the
+ * seconds on a live server. Different Seasons reads each season's episode count, which the
  * unique index of `metadataprovider_volumes` lacks, so it read a row of the table for each season.
  *
  * It makes no index on `media_titles.kind`. Without statistics, SQLite would take such an index

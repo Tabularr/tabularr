@@ -5,9 +5,9 @@
 	admin {{ADMIN}}
 
 	# A stop waits this long for open connections once the PHP requests in flight have
-	# finished. A Mercure subscription never ends on its own, so without a grace period a stop
-	# with a browser tab open waits for the supervisor's SIGKILL. The browser reconnects to the
-	# next server. SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS holds the value and why.
+	# finished, which a download or a video that is being sent uses. The live connection of an
+	# open page never ends on its own, so the hub ends it by itself, as its drain_timeout below
+	# says. SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS holds the value and why.
 	grace_period {{SHUTDOWN_GRACE_SECONDS}}s
 
 	# Mercure logs every subscribe and unsubscribe at INFO. With HTMX reconnecting an
@@ -108,6 +108,12 @@
 			path "{{MERCURE_HISTORY_PATH}}"
 			size 1000
 		}
+
+		# A stop ends the live connection of every open page within this time, at a moment of
+		# its own each, and the page connects to the next server. Without it a stop with a page
+		# open waits for the whole grace period and then writes errors about each connection it
+		# cut. A reload of the settings ends none.
+		drain_timeout {{HUB_DRAIN_MILLISECONDS}}ms
 
 		# `anonymous` is deliberately ABSENT. With it, any client that can reach this
 		# port could subscribe to /tasks and watch real file paths stream past — the
@@ -268,6 +274,13 @@
 		# deployment that receives no HTTP traffic at all runs no background work.
 		worker {
 			file index.php
+			# A trigger's call goes to the worker, which is in memory, without a look for
+			# index.php on the disk. pacman removes the old files before it writes the new
+			# ones, and a webhook that came in those seconds was answered 404 and lost, because
+			# Sonarr and the others send one once. HeldCallGate keeps the call. A worker with a
+			# match serves only the paths it names, so index.php is named too, which every other
+			# address is rewritten to once the file is found.
+			match /hooks/triggers/* /index.php /index.php/*
 			# This does not reach web/index.php's boot pass on every build. `env` populates the
 			# request environment, and a worker's boot pass has no request, so
 			# getenv('APP_FRANKENPHP_WORKER') was measured false before the request loop on a
@@ -280,7 +293,7 @@
 			env APP_FRANKENPHP_WORKER 1
 			# Each worker is an independent PHP interpreter with its own container, and
 			# therefore its own library SQLite connection and page cache, so every worker adds
-			# memory. On a Debian 13 guest with 167,267 files and 8 cores, the web process held
+			# memory. On a Debian 13 guest with 8 cores, the web process held
 			# 235 MB at rest with 2 workers, 288 MB with 4, and 383 MB with 8, about 25 MB for each
 			# added worker, and 311 MB, 423 MB, and 570 MB while six tabs loaded pages, about 43 MB
 			# for each. This bounds concurrent HTTP requests only. Web

@@ -694,15 +694,15 @@ class MediaColumnReferenceCatalog
 
     /**
      * How many characters of a General-grain `extra` or `misc` JSON document reach the
-     * table cell. It is sized as a preview rather than a viewer. On the production library
+     * table cell. It is sized as a preview rather than a viewer. On a large library
      * the longest `extra` is 322 KB and the longest `misc` 829 KB, both music tag dumps of
      * lyrics and credit lists, and a page of 100 such rows would ship tens of megabytes to
      * render an unreadable cell.
      *
      * The cap is display only, and nothing that matches may read a capped value. A filter
      * does not, because {@see \App\Web\Query\FilterConditionBuilder} compiles against the
-     * full column. A style evaluated in PHP over the rendered row would, and on the
-     * production library 518 of the 607 `"IsTruncated"` keys sit past this cap, so such a
+     * full column. A style evaluated in PHP over the rendered row would, and on a
+     * large library 518 of the 607 `"IsTruncated"` keys sit past this cap, so such a
      * badge decorates 89 files where the same rule as a filter finds 607. Styles on these
      * columns are decided in SQL ahead of the render and delivered as a match set. See
      * {@see \App\Web\Services\MediaRowEnricher::resolveStyleMatchSets()} and
@@ -717,7 +717,7 @@ class MediaColumnReferenceCatalog
      * {@see \App\Core\Utils\RowCast::mapToJson()}, a `json_encode()` over a PHP array, and
      * an empty PHP array encodes as `[]`, so a track that carried no extra fields stores
      * '[]' rather than '{}'. An empty `misc` is stored as NULL, and a row MediaInfo has not
-     * read since that change still holds '[]'. On the production library 57,800 of 136,000
+     * read since that change still holds '[]'. On a large library 57,800 of 136,000
      * `mediainfo_general_tracks` rows hold '[]' in `extra`, and no row holds '{}' in any of
      * the eight columns. '{}' and 'null' cover a hand-edited row or a future
      * writer that emits an object. They cost one literal each and cannot misfire, because
@@ -743,7 +743,7 @@ class MediaColumnReferenceCatalog
      * {@see self::JSON_BLOB_DISPLAY_CAP}.
      *
      * Anything that matches against the document, a style rule as well as a filter, reads
-     * the real column rather than the rendered cell. On the production library 518 of the
+     * the real column rather than the rendered cell. On a large library 518 of the
      * 607 `"IsTruncated"` keys sit past the cap, so a style evaluated against the preview
      * misses 85% of the files its identically worded filter finds.
      * {@see \App\Web\Services\MediaRowEnricher::resolveStyleMatchSets()} exists to

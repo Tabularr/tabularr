@@ -187,7 +187,7 @@ class EpisodeOrderReviewRepository
         $on = SqlFragment::inList('s.shown_episode', $kinds, new SqlPlaceholderAllocator());
         $wrong = $this->runner->fetchAll(
             /* sql-identifier: ShownEpisodeRepository::judged() gives static SQL over a literal alias, and the kinds are a bound list */
-            'SELECT /* bulk-read-allow: one row per series and media server that shows a file of it wrong, about 370 series on the reference library */ me.media_title_id AS title_id, s.connection_id,
+            'SELECT /* bulk-read-allow: one row per series and media server that shows a file of it wrong, about 370 series on a large library */ me.media_title_id AS title_id, s.connection_id,
                     MAX(CASE WHEN mv.number IS 0 THEN 0 ELSE 1 END) AS regular
                FROM mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode
                CROSS JOIN media_entries me ON me.id = s.media_entry_id
@@ -450,7 +450,7 @@ class EpisodeOrderReviewRepository
         $extensions = SqlFragment::inList('lower(mf.file_extension)', FileTypeService::primaryMediaExtensions(), new SqlPlaceholderAllocator());
         $read = $this->kept->remember('series-unplaced-files', fn(): Result => $this->runner->fetchAll(
             /* sql-identifier: the kind constants are literal, and the extension list is bound */
-            "SELECT /* bulk-read-allow: one row per series file a scan placed on no episode, one on the reference library */ mt.id AS title, mf.id, mf.file_path AS path
+            "SELECT /* bulk-read-allow: one row per series file a scan placed on no episode, one on a large library */ mt.id AS title, mf.id, mf.file_path AS path
                FROM media_titles mt
                JOIN media_items mi ON mi.media_title_id = mt.id AND mi.kind = '" . MediaItemKind::MEDIA . "'
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL

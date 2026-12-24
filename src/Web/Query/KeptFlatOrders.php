@@ -26,8 +26,8 @@ use App\Core\Utils\RowCast;
  * Keeps the order of a Flat view, the ids of every file the view shows by their position, so each
  * block of the grid reads its 200 files by position rather than sorting every file the view shows
  * again. A Flat view with a filter, or sorted by a column no index of `media_files` holds, sorted
- * every matching file for each block: 1.2 to 2.4 s a block for the series of a library of a million
- * files, and up to 22 s a block sorted by a track's column, where a block read by position takes
+ * every matching file for each block: 1.2 to 2.4 s a block for the series of a library of more than
+ * 500,000 files, and up to 22 s a block sorted by a track's column, where a block read by position takes
  * under a millisecond.
  *
  * An order is built in one read of the database, with the marks of the change journal, see

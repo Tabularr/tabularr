@@ -931,7 +931,7 @@ class ScanEnrichmentRunner
      * because the changed files live here.
      *
      * It is a phase of its own because it can take hours on a first scan, where every file
-     * changed. Production's ran 3 h 17 min under no phase, shown under Emby's name.
+     * changed. A large library's ran 3 h 17 min under no phase, shown under Emby's name.
      */
     private function runUnlistedPhase(ScanState $state): void
     {
@@ -3176,7 +3176,7 @@ class ScanEnrichmentRunner
      *
      * The scope is the changed-title ledger rather than the scanned directories. Passing the
      * directories here made a plain scan a library-wide gap fill, because every title that had
-     * ever failed to sync came back on every run: 3,559 of them on the reference library,
+     * ever failed to sync came back on every run: 3,559 of them on a large library,
      * including 687 under `Trash/` that can never resolve to a Servarr connection and 2,848 music
      * titles that dragged in a 500-call Lidarr artist probe each time. None of that is new, and
      * refreshing it belongs to Scan & Update. See docs/LIBRARY_SCAN_CONTRACT.md.

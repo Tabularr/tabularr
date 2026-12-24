@@ -574,7 +574,7 @@ filter reads.
 The step also makes `connection_owed_title_merges`, one row for each connection that a save turned
 on or off, deleted, marked missing, or brought back, with an AUTOINCREMENT `id`. Such a save used
 to owe the merge of every title the connection holds a row of inside its own transaction, which
-took about 5.5 seconds for a media server on a library of 700,000 files, almost all of it the read
+took about 5.5 seconds for a media server on a library of more than 500,000 files, almost all of it the read
 of the connection's episodes. `ConnectionUseOwedMerges` now writes only this row, and
 `MediaTitleOwedMergeRepository::oweRecordedConnections()`, which every repayment of owed merges and
 every scan calls first, reads the connection's titles outside any write transaction, owes them a
@@ -781,7 +781,7 @@ that is not valid JSON moves as it is, so its run says that it is damaged.
 `V368FileKeepsItsLine` puts the earlier versions of each file that was renamed or moved on the line the
 file is on now, as MEDIA_IDENTITY.md "A line per file" describes. It is one transaction, and its work
 tables hold numbers alone and only for the files that were renamed or moved. On a copy of a library with
-1,037,453 files it took 2.2 seconds and 12 MB of memory. It also writes the `title-handover` rows that
+more than 500,000 files it took 2.2 seconds and 12 MB of memory. It also writes the `title-handover` rows that
 named the item a file left with the title of that item, because the item goes along with the file now.
 
 `V369RunHeldFolders` adds `job_held_folders`, the title folders a running run moves files in, with the
@@ -822,8 +822,8 @@ value moves as it is, and the columns are dropped. The change count of `metadata
 the trigger that marks a series owed a new Episode Matching group named one of the columns, so the step
 makes both again and gives the new table its own, and it drops no index. The year a title without one
 of its own shows follows the Year field's own order in Metadata Priority, so the change count of
-`app_settings` counts the writes to `metadata.field_precedence` beside `metadata.source_precedence`. On a copy of a library of
-90,605 provider rows, 21,776 of them counted, the step took 1.7 seconds. METADATA_PROVIDERS.md "The
+`app_settings` counts the writes to `metadata.field_precedence` beside `metadata.source_precedence`. On a copy of a large library
+the step took 1.7 seconds. METADATA_PROVIDERS.md "The
 episode map" has the rules of the table.
 
 `V374PlanEntriesAsRows` adds `job_plan_entries` and moves the entries of every stored plan out of
@@ -850,14 +850,14 @@ moves as it is, and a value of 0 gets no row, which reads as 0. The change count
 `metadataprovider_titles` named `id_conflict`, so the step makes it again and counts the four new
 tables beside it, and it drops no index. The media table's ID Conflict fields read the new table through
 `IdConflictFields`, so a saved preset, filter, sort, or group that names one keeps working.
-On a copy of a library of 1,720,430 media server episode rows and 90,605 provider rows, 26 of them in
-conflict and no server row marked, the step took 7.5 seconds.
+On a copy of a large library, with a few provider rows in conflict and no server row marked, the
+step took 7.5 seconds.
 
 `V376SeriesRuntimesOfEpisodes` sets the `duration` of each series of `metadataprovider_titles` to the
 usual length of its stored regular episodes, as every write of them does since, because TMDB's answer
 gave many series the length of their last episode. A series with no episode of a known length keeps
-what it has. METADATA_PROVIDERS.md says how the usual length is chosen. On a copy of a library of
-21,776 series rows and 782,014 episodes, the two statements took 0.6 seconds.
+what it has. METADATA_PROVIDERS.md says how the usual length is chosen. On a copy of a large library
+the two statements took 0.6 seconds.
 
 ## A replaced file
 
@@ -908,11 +908,12 @@ compaction that ran out of room gives back all it took.
 | The check that starts a background runner | Starts none, although the lease reads as stale |
 | The queue | Claims no run. The Tasks page names Optimize Databases as what each run waits for |
 | A task worker, a notification sender, and every script of `bin/` | Waits in `SqliteBusyRetry` for as long as the compaction lasts, and its tries are not used up |
-| A launch a person makes on a page | Waits during the first `WEB_COMPACTION_WAIT_SECONDS` of the compaction, 10, and is told after them to try again in a few minutes, because a small machine has two web workers and each request that waited longer would hold one |
+| A change a person saves or a launch they make on a page | Waits during the first `WEB_COMPACTION_WAIT_SECONDS` of the compaction, 10, and is answered 503 after them with the sentence that nothing was saved or started and to try again in a few minutes, because a small machine has two web workers and each request that waited longer would hold one. The kernel asks `SaveDuringCompactionGate` before it routes the request, so nothing of it was done, and the page keeps what was typed |
 | A webhook under `/hooks/triggers/` | Is kept in `runtime/held-calls`, answered 200, and taken up by `HeldCallsDuty` afterwards, see [API.md](API.md#calls-that-arrive-while-tabularr-can-take-none) |
 | A change through `/api/v1` | Waits during the same 10 seconds and is answered 503 with `Retry-After` after them |
 | A read through `/api/v1` | Goes on, and leaves no mark of when its token was last used |
-| Any other request of a page that writes | Waits the busy timeout, as for any other writer, and then fails |
+| A request of a page that is not a read and saves nothing, such as the preview in a dialog, the test of a connection, or Restart | Goes on. `SaveDuringCompactionGate::SAVES_NOTHING` names its route, and any route it does not name counts as a save |
+| A read of a page that also writes, such as one that remembers the page size | Waits the busy timeout, as for any other writer, and then fails |
 
 ## Invariants
 

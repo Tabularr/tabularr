@@ -472,7 +472,7 @@ final class ProcessUtils
      * the only answer.
      *
      * That is the shape CODING_STANDARDS § "Never let the development machine decide what
-     * a test covers" describes, over the pair of prologues whose difference took the live
+     * a test covers" describes, over the pair of prologues whose difference took a live
      * server down. {@see shellWithFdCleanup()} has what dash does with the wrong one. With
      * the path as an argument both compositions are pinned here.
      *

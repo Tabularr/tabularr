@@ -10,7 +10,9 @@ use App\Config\Deployment\CaddyfileSettings;
 use App\Config\Deployment\FfiSupply;
 use App\Config\Deployment\MercureHubIdentity;
 use App\Config\Deployment\StartedWebServerSize;
+use App\Config\SettingsRegistry;
 use App\Core\Diagnostics\FrankenPhpRuntime;
+use App\Web\Routing\HookRoutes;
 use App\Web\Runtime\RequestTimingPolicy;
 use PHPUnit\Framework\TestCase;
 
@@ -195,6 +197,35 @@ final class CaddyfileRendererTest extends TestCase
     }
 
     /**
+     * The live connection of an open page never ends on its own, so the hub ends it when the stop
+     * begins. Without the line every stop with a page open waits for the whole grace period and
+     * logs an error for each connection it cuts.
+     */
+    public function testAStopEndsTheLiveConnectionsOfOpenPagesWellWithinTheGracePeriod(): void
+    {
+        $rendered = $this->render($this->settings());
+
+        $hub = substr($rendered, (int) strpos($rendered, "\n\tmercure {\n"));
+        $hub = substr($hub, 0, (int) strpos($hub, "\n\t}\n"));
+        self::assertMatchesRegularExpression('/^\t\tdrain_timeout ' . SettingsRegistry::LIVE_UPDATES_DRAIN_MILLISECONDS . 'ms$/m', $hub);
+        self::assertGreaterThan(0, SettingsRegistry::LIVE_UPDATES_DRAIN_MILLISECONDS, 'Zero turns the drain off.');
+        self::assertLessThan(SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS_IN_CONTAINER * 1000, SettingsRegistry::LIVE_UPDATES_DRAIN_MILLISECONDS * 2);
+    }
+
+    /**
+     * A trigger's call reaches the worker, which is in memory, without a look for index.php, because
+     * pacman removes that file for some seconds of an update. A worker that names paths serves only
+     * those, so the file every other address is rewritten to is named too.
+     */
+    public function testATriggersCallReachesTheWorkerWithoutALookForTheFile(): void
+    {
+        $rendered = $this->render($this->settings(workerMode: true));
+
+        self::assertMatchesRegularExpression('#^\t\t\tmatch ' . preg_quote(HookRoutes::TRIGGER_PREFIX, '#') . '\* /index\.php /index\.php/\*$#m', $rendered);
+        self::assertStringNotContainsString('match ' . HookRoutes::TRIGGER_PREFIX, $this->render($this->settings(workerMode: false)));
+    }
+
+    /**
      * PHP's default adds `X-Powered-By` with its version to every answer, and every packaged
      * install serves through this file, so the PHP block turns it off for all of them.
      */
@@ -355,7 +386,7 @@ final class CaddyfileRendererTest extends TestCase
     /**
  * The worker block declares the mode marker itself rather than relying on FrankenPHP to
  * set one. FrankenPHP's own `FRANKENPHP_WORKER` is present on 1.12.6 and absent on the
- * build this repo is deployed against, and a detector that trusted it took the production
+ * build this repo is deployed against, and a detector that trusted it took a production
  * server offline. This is only the *hint*. {@see \App\Core\Diagnostics\FrankenPhpRuntime}
  * discovers the mode by entering the loop. But it is what lets the scheduler and watcher
  * start at boot rather than on first traffic.

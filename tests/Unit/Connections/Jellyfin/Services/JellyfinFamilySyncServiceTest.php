@@ -641,11 +641,11 @@ final class JellyfinFamilySyncServiceTest extends TestCase
      * `library_type = 'album'` title row carrying the denormalized album artist.
      *
      * This covers the only path that a live walk never proved. The
-     * 2026-08-06 music walk completed its track pass (293,000 entries / 296,000 files /
+     * 2026-08-06 music walk completed its track pass (every entry, every file,
      * 0 unmatched) and then died in the album pass on a stale-process error, so the
      * album half had ZERO end-to-end evidence. It is also the half that cannot be
      * retried cheaply: `$titleIdByAlbumId` is built during the track pass and lives only
-     * in memory, so re-running the album pass means re-walking all 296k tracks (~2.4 h).
+     * in memory, so re-running the album pass means re-walking every track (~2.4 h).
      * That asymmetry is exactly why it belongs in a test rather than in a live walk.
      */
     public function testTheAlbumPassLinksAlbumsToTracksByAlbumId(): void
@@ -662,7 +662,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         // app's own music identity chain (a media_volume + a media_entry whose number
         // matches `IndexNumber`. See selectCanonicalEntry()), which this fixture does
         // not build. That half already has live proof: the 2026-08-06 walk wrote 293,000
-        // entries and 296,000 files with 0 unmatched. What it never proved is below.
+        // entries and files with 0 unmatched. What it never proved is below.
         self::assertSame(1, $stats->getFiles(), 'the track pass must match the file');
         self::assertSame(1, $stats->getTitles(), 'the album pass must write the title');
         self::assertSame(1, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE service = 'jellyfin' AND library_type = 'album' AND remote_id = 'alb-1'"));
@@ -808,7 +808,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     // Walk progress: the line the dashboard shows for the ~35 minutes
 
     /**
-     * The reported failure: a 296,000-track walk reports its progress in LIBRARIES, so
+     * The reported failure: a walk of a large music library reports its progress in LIBRARIES, so
      * a single music library moves the counter 0 → 1 and then says nothing for ~35
      * minutes. That is indistinguishable from a hung scan, and users read it as one.
      *
@@ -906,7 +906,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
 
     /**
      * The page loop must send the BAR something, not just the line. A phase counts
-     * libraries, so a 296,000-track music library is one motionless unit; the note's
+     * libraries, so a large music library is one motionless unit; the note's
      * fraction is the only thing that moves the percent during the tens of minutes it
      * takes to cross.
      */
@@ -941,8 +941,8 @@ final class JellyfinFamilySyncServiceTest extends TestCase
      * The 87-minute regression. A scan that touched one artist folder must fetch that
      * artist's tracks, not enumerate the library.
      *
-     * Measured on the production server 2026-08-11: seeding a music library spent 87 of the
-     * scan's 90 minutes walking 296,000 tracks on Jellyfin and Emby to keep the 3,300 in
+     * Measured on a production server 2026-08-11: seeding a music library spent 87 of the
+     * scan's 90 minutes walking every track on Jellyfin and Emby to keep the few in
      * scope. The same work Plex did in 79 seconds. Unlike the incremental walk, this
      * narrowing needs no prior state, which is what makes it available on the run that
      * costs the most.
@@ -1161,7 +1161,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     /**
      * An album whose files all came after the server's last scan of the library cannot be on
      * the server yet, so the pass leaves it out of the albums it must come home with rather
-     * than walking 296,295 tracks for it at every scan until the server scans it. The scan
+     * than walking the whole library for it at every scan until the server scans it. The scan
      * time here is the newest file the server reports, and the album's files are half an hour
      * older than it, inside the hour the clock margin allows.
      */
@@ -1913,7 +1913,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
      * `getLibraries` is the discriminator: it is the first call of every walk, so
      * asserting it is never made proves the walk did not merely finish early. It never
      * started. Before the targeted path existed, this scope walked Emby's entire TV
-     * library (2,700 titles / 91,000 files) to decorate one show.
+     * library to decorate one show.
      */
     public function testAResolvedTitleIsFetchedByIdWithoutWalkingTheLibrary(): void
     {
@@ -2149,8 +2149,8 @@ final class JellyfinFamilySyncServiceTest extends TestCase
      * or changed, which are the titles under its scope paths, and of no other show, because the
      * episodes of every other show keep their empty columns for Scan & Update, as
      * docs/LIBRARY_SCAN_CONTRACT.md "A pass writes only what changed" says. Without that, the
-     * first plain scan after an update that walks a library with 90,000 episodes would send
-     * Jellyfin 90,000 requests for one new episode. A pass that refreshes asks about every show.
+     * first plain scan after an update that walks a large library would send Jellyfin a
+     * request an episode for one new episode. A pass that refreshes asks about every show.
      */
     public function testAPlainWalkAsksForTheSegmentsOfTheShowsInItsScopeAlone(): void
     {
@@ -3267,7 +3267,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
      *
      * A filtered walk re-stamps only the items the server said changed. If its library
      * reached the sweep scope, `sweepStale()` would delete every satellite row the
-     * filter legitimately skipped, ~296 K rows for a large music library, and the
+     * filter legitimately skipped, every row of a large music library, and the
      * precedence merge would then blank the canonical columns those rows fed. The sweep
      * is enabled here (`$sweep = true`, i.e. the force pass) precisely so the test fails
      * if the append to `$walkedLibraryIds` ever moves out of the full-walk branch.
@@ -4028,7 +4028,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     // Counts that heal, sweeps the count check earns, and listings that move
 
     /**
-     * A clean full walk replaces a stored count it proved, not only an absent one. Production's TV
+     * A clean full walk replaces a stored count it proved, not only an absent one. A large library's TV
      * Shows held a stored count of 92,772 while the server counted 92,783, with nothing removed,
      * and every run of Get Recent Changes from Managers and Servers walked it in full because the
      * stored count could change only on a pass that sweeps. Here the stored count says 1, the
@@ -4059,7 +4059,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     }
 
     /**
-     * Production's Anime Shows lost episodes on the server, so its full walk left rows of items the
+     * A large library's Anime Shows lost episodes on the server, so its full walk left rows of items the
      * server no longer lists, and only a sweep may settle them. When the count check starts that
      * full walk and the walk sees every item, Get Recent Changes from Managers and Servers removes
      * those rows in the same run and records the count, as docs/LIBRARY_SCAN_CONTRACT.md says. A

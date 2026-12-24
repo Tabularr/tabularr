@@ -271,7 +271,7 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
     /**
      * An owed read of albums whose Lidarr row an earlier read stored with their artist walks each
      * album under that artist, read by its id, and downloads neither the artist list nor the
-     * history, which is the read production's job 15 spent 28 seconds of its 48 on.
+     * history, which is the read a large library's job 15 spent 28 seconds of its 48 on.
      */
     public function testAnOwedReadOfAlbumsWithAStoredArtistSkipsTheArtistListAndTheHistory(): void
     {

@@ -22,7 +22,7 @@ use App\Core\Utils\CountFormatter;
  * Results are cached in memory per Servarr type, base URL and item id, in a
  * {@see LruMemoryCache} holding {@see SettingsRegistry::SERVARR_ITEM_RESPONSE_CACHE_ENTRIES}
  * items. That is enough for the repeat asks of one title's processing and bounded, so a
- * library-wide walk of about 384,000 file records cannot accumulate the whole catalog in
+ * library-wide walk of the file records cannot accumulate the whole catalog in
  * memory.
  */
 class ServarrFilesClient extends AbstractServarrClient
@@ -95,7 +95,7 @@ class ServarrFilesClient extends AbstractServarrClient
                 // record is not: an upgrade that adds one field adds it to every file, so a
                 // `continue` here turns a cosmetic drift into a total file-sync outage for
                 // every title on that server. Drift is reported once per connection and
-                // field-set, so a 300k-file walk cannot flood the log with the same line.
+                // field-set, so a walk of a large library cannot flood the log with the same line.
                 $this->reportFieldDrift($context, $unknownKeys);
             }
             /** @var array<string, mixed> $fileData */

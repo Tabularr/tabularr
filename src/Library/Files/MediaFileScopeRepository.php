@@ -909,7 +909,7 @@ class MediaFileScopeRepository
      *
      * The `LIMIT` sits inside each branch's subquery and carries no `ORDER BY`, because the range
      * scan already delivers `file_path` order, so the limit short-circuits after $limit rows,
-     * taking 2.5 ms on a 63k-file folder, where an explicit sort would first collect every row
+     * taking 2.5 ms on a large folder, where an explicit sort would first collect every row
      * in the subtree into a temp b-tree.
      *
      * @param list<string> $roots
