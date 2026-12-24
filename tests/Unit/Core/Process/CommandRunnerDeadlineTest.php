@@ -65,10 +65,10 @@ final class CommandRunnerDeadlineTest extends TestCase
     public static function limits(): iterable
     {
         yield 'run uses deadline' => ['run', null, 1.0];
-        yield 'timeout uses earlier deadline' => ['timeout', 10, 1.0];
-        yield 'timeout uses earlier explicit limit' => ['timeout', 1, 10.0];
+        yield 'timeout uses earlier deadline' => ['timeout', 40, 1.0];
+        yield 'timeout uses earlier explicit limit' => ['timeout', 1, 40.0];
         yield 'watched uses deadline without explicit limit' => ['watched', null, 1.0];
-        yield 'watched uses earlier explicit limit' => ['watched', 1, 10.0];
+        yield 'watched uses earlier explicit limit' => ['watched', 1, 40.0];
     }
 
     /**
@@ -76,9 +76,10 @@ final class CommandRunnerDeadlineTest extends TestCase
      * on the child rather than on its start. A PHP child measured past 1 s to its first line
      * beside parallel suites.
      *
-     * The child proves the earlier limit ended it by never marking itself late, at 4 s of its
-     * own life. The wall time also holds the child's exit and the release of its files, up to
-     * 4 s more on Windows by design, so it only has to end well before the child's life would.
+     * The child proves the earlier limit ended it by being gone without having marked itself late,
+     * which it does at 20 s of its own life, between the earlier limit and the later one. The wall
+     * time also holds the child's exit and the release of its files, up to 4 s more on Windows by
+     * design, so it only has to end well before the child's life would.
      */
     #[DataProvider('limits')]
     public function testEarlierLimitStopsARealChild(string $entry, ?int $explicit, float $left): void
@@ -88,7 +89,7 @@ final class CommandRunnerDeadlineTest extends TestCase
         $command = $this->command($this->child->code());
         $result = match ($entry) {
             'run' => $runner->run($command),
-            'timeout' => $runner->runWithTimeout($command, $explicit ?? 10),
+            'timeout' => $runner->runWithTimeout($command, $explicit ?? 40),
             default => $runner->runWatched($command, $explicit, static function (): void {}, static fn(): bool => false),
         };
         $returnedAt = hrtime(true) / 1e9;

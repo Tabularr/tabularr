@@ -62,6 +62,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Docs — An old link into the manual still finds its heading.** When a heading of the manual or the
+  guides got another name, a bookmark of its address opened the page at its top. An address with an
+  earlier name now goes to the heading, on the website and in the app's help panel.
 - **Tasks — A background job that cannot start no longer stops the others.** When a part of the
   background service could not start, the whole service did not start, and no schedule or folder
   watcher ran. Now the other parts go on, the Events page says which one failed and why, and

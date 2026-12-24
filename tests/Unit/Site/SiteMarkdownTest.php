@@ -60,6 +60,34 @@ final class SiteMarkdownTest extends TestCase
     }
 
     /**
+     * A renamed heading carries the names it had, and an address with one of them goes to it. The
+     * contents list and a link inside the site go by the name it has.
+     */
+    public function testAHeadingAnswersToItsEarlierNames(): void
+    {
+        $rendered = $this->render("## MediaInfo and Matching\n<!-- earlier name: Metadata Enrichment -->\n<!-- earlier name: a-b -->\n\nText.\n\n### *Part*\n\n<!-- earlier name: Old Part -->\n\nMore.\n");
+
+        self::assertStringContainsString('<h2 id="mediainfo-and-matching"><span id="a-b"></span><span id="metadata-enrichment"></span>MediaInfo and Matching</h2>', $rendered->bodyHtml);
+        self::assertStringContainsString('<h3 id="part"><span id="old-part"></span>', $rendered->bodyHtml);
+        self::assertStringNotContainsString('earlier name', $rendered->bodyHtml);
+        self::assertSame(['mediainfo-and-matching', 'part'], $rendered->ids);
+        self::assertSame(['MediaInfo and Matching', 'Part'], array_column($rendered->toc, 'text'));
+        self::assertSame([], $rendered->problems);
+    }
+
+    /** An earlier name with no heading over it, or one the page uses already, would go nowhere or to two places. */
+    public function testAnEarlierNameThatGoesToNoHeadingOrToTwoIsAProblem(): void
+    {
+        $form = ', and an earlier name reads <!-- earlier name: TEXT --> on a line of its own right under its heading';
+        $taken = 'gives a heading the earlier name "One", which another heading of the page has or had';
+
+        self::assertSame(['has <!-- earlier name: Old -->' . $form], $this->render("## One\n\nText.\n\n<!-- earlier name: Old -->\n")->problems);
+        self::assertSame(['has <!-- earlier: Old -->' . $form], $this->render("## One\n<!-- earlier: Old -->\n")->problems);
+        self::assertSame([$taken], $this->render("## One\n\n## Two\n<!-- earlier name: One -->\n")->problems);
+        self::assertSame([str_replace('One', 'Old', $taken)], $this->render("## One\n<!-- earlier name: Old -->\n\n## Two\n<!-- earlier name: Old -->\n")->problems);
+    }
+
+    /**
      * A page or a task shows its icon at its first mention in each `##` section, and never in a
      * heading, in a link or on a setting.
      */

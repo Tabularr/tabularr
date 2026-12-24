@@ -360,9 +360,13 @@ final class GateCommands
         echo $repository->target, ' is ', substr($repository->head(), 0, 9), "\n\n";
         if ($working && isset($run['branch'])) {
             echo 'Landing  ', $run['branch'], ', for ', gate_seconds(time() - (int) $run['started_at']), ': ', $run['phase'], ', ', gate_seconds(time() - (int) $run['phase_at']), "\n";
+            $history = GateLanding::history($repository);
+            $progress = GateProgress::of($run, $history, time());
+            echo $progress['says'] === '' ? '' : '         ' . $progress['says'] . "\n";
             $details = (array) ($run['details'] ?? []);
             if (isset($details['done'])) {
-                echo '         ', $details['done'], ' done, ', count((array) $details['running']), ' running, ', $details['waiting'], " waiting\n";
+                $running = count((array) $details['running']);
+                echo '         ', $details['done'], ' of ', (int) $details['done'] + $running + (int) $details['waiting'], ' parts done, ', $running, " running\n";
                 echo '         ', implode(', ', array_slice(array_map(strval(...), (array) $details['running']), 0, 8)), "\n";
             }
         } else {
@@ -370,8 +374,13 @@ final class GateCommands
         }
         $waiting = array_values(array_filter($live, static fn(array $ticket): bool => !$working || !self::isOf($ticket, $run)));
         echo 'Waiting  ', count($waiting), "\n";
+        // Nobody knows when a landing that may be stuck ends, so no turn after it is guessed at.
+        $turn = $progress['left'] ?? null;
+        $whole = GateProgress::whole($history ?? []);
         foreach ($waiting as $index => $ticket) {
-            echo '  ', $index + 1, '. ', $ticket['branch'] ?? $ticket['id'], ', ', gate_seconds(time() - (int) ($ticket['queued_at'] ?? time())), ', process ', $ticket['pid'] ?? '?', "\n";
+            echo '  ', $index + 1, '. ', $ticket['branch'] ?? $ticket['id'], ', ', gate_seconds(time() - (int) ($ticket['queued_at'] ?? time())), ', process ', $ticket['pid'] ?? '?',
+            $turn === null ? '' : ', its turn in ' . GateProgress::roughly($turn), "\n";
+            $turn = $turn === null || $whole === null ? null : $turn + $whole;
         }
         self::checks($repository);
         $history = GateFile::tail($repository->state('history.jsonl'), 200);

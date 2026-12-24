@@ -17,7 +17,12 @@ declare(strict_types=1);
  * mark of simultaneously open connections, which is the quantity in question, measured at the
  * only place that can see it.
  *
- * Usage: php concurrent_echo_server.php <portFile> <statsFile> [delayMs] [expected] [lifetimeSeconds]
+ * With `together` it answers no request before that many are open at once, however long the client
+ * takes to open them, because a delay alone answered the first of eight requests before a busy
+ * computer had opened the last. A client that never has that many open gets no answer, so its own
+ * time limit fails it.
+ *
+ * Usage: php concurrent_echo_server.php <portFile> <statsFile> [delayMs] [expected] [lifetimeSeconds] [together]
  *   portFile, where the chosen port is written once listening. The bind is on port 0, so the
  *             test never has to guess a free port or race another suite for one.
  *   statsFile, holding JSON {max_concurrent, served}, rewritten as those change.
@@ -28,6 +33,7 @@ $statsFile = (string) ($argv[2] ?? '');
 $delaySeconds = ((int) ($argv[3] ?? 300)) / 1000;
 $expected = (int) ($argv[4] ?? 0);
 $lifetimeSeconds = (float) ($argv[5] ?? 30);
+$together = (int) ($argv[6] ?? 0);
 
 if ($portFile === '' || $statsFile === '') {
     fwrite(STDERR, "usage: concurrent_echo_server.php <portFile> <statsFile> [delayMs] [expected] [lifetimeSeconds]\n");
@@ -116,7 +122,7 @@ while (microtime(true) < $deadline) {
             continue;
         }
 
-        if (microtime(true) < $client['respondAt']) {
+        if ($maxConcurrent < $together || microtime(true) < $client['respondAt']) {
             continue;
         }
 

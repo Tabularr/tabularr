@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\DataRoot\PinsATemporaryDataRoot;
 use Tests\Support\Process\NoCommandDeadline;
+use Tests\Support\Process\OutlivingPhpChild;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TempPathProviderFactory;
 use Tests\Support\ToolAvailabilityFactory;
@@ -37,6 +38,9 @@ final class ScriptTaskProbeTest extends TestCase
 
     private HandFilledFolder $folder;
 
+    /** Where the runner of the last probe keeps what its child writes. */
+    private string $runnerTemp = '';
+
     protected function setUp(): void
     {
         $this->pinTemporaryDataRoot();
@@ -46,8 +50,10 @@ final class ScriptTaskProbeTest extends TestCase
         $this->folder = new HandFilledFolder($tasks);
     }
 
+    /** On Windows a child that was ended holds the files it wrote to for a moment longer. */
     protected function tearDown(): void
     {
+        OutlivingPhpChild::awaitRelease($this->runnerTemp);
         $this->unpinTemporaryDataRoot();
     }
 
@@ -79,7 +85,7 @@ final class ScriptTaskProbeTest extends TestCase
             new SystemMonotonicClock(),
             $logger,
             ToolAvailabilityFactory::configured(),
-            TempPathProviderFactory::under($this->createTemporaryDirectory('script-probe-temp')),
+            TempPathProviderFactory::under($this->runnerTemp = $this->createTemporaryDirectory('script-probe-temp')),
             new NoCommandDeadline(),
         );
 

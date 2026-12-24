@@ -79,6 +79,7 @@ Tesseract reports no italics, so a line the picture shows in italics is written 
 Tabularr has no model of these languages, so a track in one of them is left with its reason.
 
 ### A VOB file needs the IFO file beside it
+<!-- earlier name: a-vobsub-track-of-a-vob-or-an-mpg-file-is-not-read -->
 
 A DVD keeps the language and the colors of its subtitles in its `.IFO` files and not in the `.VOB` files that hold the video. In a DVD folder copied whole, the two are beside each other: `VTS_01_0.IFO` belongs to `VTS_01_1.VOB`, `VTS_01_2.VOB`, and the other files whose names start with `VTS_01`. Tabularr reads the IFO file, never changes it, and names the SRT file after the VOB file, such as `VTS_01_1.en.srt`. When a DVD spreads one film over several VOB files, each VOB file gets SRT files of its own, whose times count from the start of that VOB file.
 

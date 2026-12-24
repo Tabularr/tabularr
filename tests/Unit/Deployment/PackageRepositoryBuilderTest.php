@@ -182,6 +182,42 @@ final class PackageRepositoryBuilderTest extends TestCase
         ], $answer);
     }
 
+    /**
+     * On 2026-12-23 a File Explorer window stood in the upload folder, and the build ended with a
+     * Python traceback. Windows refuses to move the folder then, as each refused move here does.
+     */
+    public function testAFolderAnotherProgramHoldsOpenIsNamedAndTheOldLayoutStaysWhole(): void
+    {
+        $answer = $this->python(self::PUBLISHED . <<<'PY'
+            import pathlib, tempfile
+            real, held = pathlib.Path.rename, []
+            def rename(folder, target):
+                if folder.name in held:
+                    raise PermissionError(13, "Permission denied", str(folder))
+                return real(folder, target)
+            pathlib.Path.rename = rename
+            answer = []
+            with tempfile.TemporaryDirectory() as scratch:
+                output = pathlib.Path(scratch)
+                (output / "public").mkdir()
+                (output / "public/a.deb").write_text("new")
+                (output / "upload/1-packages").mkdir(parents=True)
+                (output / "upload/1-packages/a.deb").write_text("old")
+                layout = lambda: [(output / "upload/1-packages/a.deb").read_text(), (output / ".upload-old").exists()]
+                for folder in ("upload", ".upload-next"):
+                    held[:] = [folder]
+                    answer.append([refused(repository.write_upload, output).replace(str(output / folder), "the folder"), *layout()])
+                held[:] = ["public"]
+                (output / ".next-x").mkdir()
+                answer.append([refused(repository.switch, output, output / ".next-x").replace(str(output / "public"), "the folder"), (output / "public/a.deb").read_text()])
+                held[:] = []
+                answer.append([refused(repository.write_upload, output), *layout()])
+            PY);
+
+        $says = 'another program, such as a File Explorer window, holds the folder open, so close its windows and run this command again, which is all that is needed';
+        self::assertSame([[$says, 'old', false], [$says, 'old', false], [$says, 'new'], ['accepted', 'new', false]], $answer);
+    }
+
     public function testAWithdrawnPackageHasToLeaveTheHost(): void
     {
         $answer = $this->python(self::PUBLISHED . <<<'PY'

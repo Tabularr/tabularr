@@ -22,6 +22,7 @@ use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -182,11 +183,11 @@ final class TaskJobMutationTest extends TestCase
             (1, 'first', 'queued', NULL), (2, 'second', 'queued', NULL),
             (3, 'old', 'completed', 0), (4, 'live', 'running', 0)");
         $this->db->exec("INSERT INTO job_path_locks (path, job_id) VALUES ('/one', 1), ('/two', 3), ('/live', 4)");
-        $claimed = $this->queue->claimQueuedJobWithPathLocks(1, 456, ['/one', '/two']);
+        $claimed = $this->queue->claimQueuedJobWithPathLocks(1, NoSuchProcess::PID, ['/one', '/two']);
         self::assertTrue($claimed->isSuccess());
         self::assertTrue($claimed->getValue());
         self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM job_path_locks WHERE job_id = 1'));
-        $blocked = $this->queue->claimQueuedJobWithPathLocks(2, 457, ['/two', '/live']);
+        $blocked = $this->queue->claimQueuedJobWithPathLocks(2, NoSuchProcess::OTHER_PID, ['/two', '/live']);
         self::assertTrue($blocked->isSuccess());
         self::assertFalse($blocked->getValue());
         self::assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = 2'));

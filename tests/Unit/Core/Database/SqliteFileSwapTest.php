@@ -402,15 +402,20 @@ final class SqliteFileSwapTest extends TestCase
     }
 
     /**
-     * Another process that holds the swap lock until `release` is there, for at most ten seconds,
+     * Another process that holds the swap lock until `release` is there, for at most two minutes,
      * so a swap that waits for it fails the test rather than waiting for good.
+     *
+     * A start that finds the lock held looks again 500 times with a short nap between, which takes
+     * about ten seconds on Windows. The holder outlasts that by far, because one that gave up after
+     * ten seconds of its own sometimes let the lock go first on a busy computer, and the start then
+     * settled the journal that the test expects it to leave.
      *
      * @return resource
      */
     private function holdSwapLock(string $livePath, int $operation)
     {
         $code = sprintf(
-            '$l = fopen(%s, "c+"); flock($l, %d); echo "held\n"; for ($i = 0; $i < 200 && !is_file(%s); $i++) { usleep(50000); clearstatcache(); }',
+            '$l = fopen(%s, "c+"); flock($l, %d); echo "held\n"; $until = time() + 120; while (time() < $until && !is_file(%s)) { usleep(50000); clearstatcache(); }',
             var_export(SqliteFileSwap::applyLockPath($livePath), true),
             $operation,
             var_export($this->dir . '/release', true),

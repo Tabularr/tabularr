@@ -34,6 +34,7 @@ use Tests\Support\Background\HeldWorkPause;
 use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\NoWaitingScans;
 use Tests\Support\ToolAvailabilityFactory;
@@ -117,10 +118,10 @@ final class TaskHandlerResumeTest extends TestCase
         $this->launcher->expects($this->once())
             ->method('launch')
             ->with(909)
-            ->willReturn(Result::successWithInt(4321));
+            ->willReturn(Result::successWithInt(NoSuchProcess::PID));
         $this->lifecycleRepo->expects($this->once())
             ->method('recordStartedWorker')
-            ->with(909, self::callback(static fn(ProcessIdentity $worker): bool => $worker->pid === 4321))
+            ->with(909, self::callback(static fn(ProcessIdentity $worker): bool => $worker->pid === NoSuchProcess::PID))
             ->willReturn(Result::successWithInt(1));
 
         $this->handler()->resumePendingJobs();
@@ -137,7 +138,7 @@ final class TaskHandlerResumeTest extends TestCase
             self::assertSucceeded(TaskJob::fromRow(['id' => 913, 'task_key' => 'test-task', 'status' => 'starting'])),
             null,
         );
-        $this->launcher->expects(self::once())->method('launch')->with(913)->willReturn(Result::successWithInt(4321));
+        $this->launcher->expects(self::once())->method('launch')->with(913)->willReturn(Result::successWithInt(NoSuchProcess::PID));
         $this->lifecycleRepo->method('recordStartedWorker')->willReturn(Result::successWithInt(1));
 
         $this->handler()->startWaitingRuns();
@@ -285,12 +286,12 @@ final class TaskHandlerResumeTest extends TestCase
         $this->lifecycleRepo->expects(self::once())->method('reconcileOrphanedActiveJobs')
             ->with(true)->willReturn(Result::successWithInt(0));
         $this->lifecycleRepo->expects(self::once())->method('recordStartedWorker')
-            ->with(911, self::callback(static fn(ProcessIdentity $worker): bool => $worker->pid === 4321))->willReturn(Result::successWithInt(1));
+            ->with(911, self::callback(static fn(ProcessIdentity $worker): bool => $worker->pid === NoSuchProcess::PID))->willReturn(Result::successWithInt(1));
         $first = self::assertSucceeded(TaskJob::fromRow(['id' => 910, 'task_key' => 'test-task', 'status' => 'starting']));
         $second = self::assertSucceeded(TaskJob::fromRow(['id' => 911, 'task_key' => 'test-task', 'status' => 'starting']));
         $this->gate->method('claimNextEligible')->willReturnOnConsecutiveCalls($first, $second, null);
         $this->launcher->expects(self::exactly(2))->method('launch')
-            ->willReturnOnConsecutiveCalls(Result::runtimeFailure('Spawn failed.'), Result::successWithInt(4321));
+            ->willReturnOnConsecutiveCalls(Result::runtimeFailure('Spawn failed.'), Result::successWithInt(NoSuchProcess::PID));
         $queue = $this->createMock(TaskQueueRepository::class);
         $queue->expects(self::once())->method('requeueClaimedJob')->with(910)->willReturn(Result::successWithBool(true));
         $this->handler($queue)->resumePendingJobs();

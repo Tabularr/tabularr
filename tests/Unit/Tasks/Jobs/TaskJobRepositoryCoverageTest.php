@@ -14,6 +14,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -148,7 +149,7 @@ final class TaskJobRepositoryCoverageTest extends TestCase
     {
         $pid = (int) getmypid();
         $mark = \SQLite3::escapeString(ProcessIdentity::current()->startMark);
-        $this->db->exec("UPDATE jobs SET worker_pid = 999999, updated_at = '2000-01-01 00:00:00' WHERE id = 1");
+        $this->db->exec("UPDATE jobs SET worker_pid = " . NoSuchProcess::PID . ", updated_at = '2000-01-01 00:00:00' WHERE id = 1");
         $this->db->exec("INSERT INTO jobs (id, task_key, status, worker_pid, worker_start_mark, updated_at) VALUES
             (3, 'scan', 'completed', NULL, '', '2000-01-01 00:00:00'),
             (4, 'scan', 'failed', NULL, '', '2000-01-01 00:00:00'),
@@ -172,7 +173,7 @@ final class TaskJobRepositoryCoverageTest extends TestCase
      */
     public function testBulkStatusOverEveryMatchingRunChangesOnlyTheStuckOnes(): void
     {
-        $this->db->exec("UPDATE jobs SET worker_pid = 999999, updated_at = '2000-01-01 00:00:00' WHERE id = 1");
+        $this->db->exec("UPDATE jobs SET worker_pid = " . NoSuchProcess::PID . ", updated_at = '2000-01-01 00:00:00' WHERE id = 1");
         $this->db->exec("INSERT INTO jobs (id, task_key, status, updated_at) VALUES
             (3, 'scan', 'completed', '2000-01-01 00:00:00'), (4, 'scan', 'failed', '2000-01-01 00:00:00')");
         $matching = $this->repo->historyJobIds(new TaskHistoryFilter());
