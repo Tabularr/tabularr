@@ -4345,6 +4345,13 @@ final class SettingsRegistry
      * posters for as long, so a provider that is down costs a page two waits rather than one for each.
      */
     public const int METADATA_PROVIDER_IMAGE_PAUSE_SECONDS = 60;
+    /**
+     * How long after such a pause a single request finds out whether the provider answers again, while
+     * every other poster goes on waiting. A page shows many posters and a browser asks for several at
+     * once, so without it each page a person opens while the provider is down holds as many of the web
+     * server's threads until each request gives up.
+     */
+    public const int METADATA_PROVIDER_IMAGE_AWAY_SECONDS = 900;
     /** Maximum response bytes for a metadata provider's image. A `w1280` backdrop is about 300 KB. */
     public const int METADATA_PROVIDER_IMAGE_MAX_BYTES = 5242880;
     /** Metadata provider credits one expiry or connection purge deletes per transaction. */
