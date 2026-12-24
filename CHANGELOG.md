@@ -52,6 +52,15 @@ All notable changes to this project are documented here. The format follows
   26.12 also names the container of an MP4 or MOV file differently and swaps the width and height of a
   video recorded upright. Tabularr stores both as it did before, whichever version reads the file, so
   your filters and file name templates find new files as they find the old ones.
+- **Performance — Tabularr on Windows starts its work sooner.** Each task, and each part of the app
+  that runs beside it, looked for FFmpeg, MediaInfo, and the other tools by asking the disk for every
+  possible name in every folder of the system's `PATH`, which took about half a second where `PATH` is
+  long. It now reads each folder once. A library scan on a computer without FFmpeg no longer starts
+  PowerShell for each new file.
+- **Performance — A new database is made in a tenth of the time.** The first start of a new install
+  and Start a New Database wait less than before.
+- **Performance — The Media page works out the names of its columns once.** It made them again
+  several times for each page.
 
 ### Fixed
 
@@ -219,6 +228,9 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — Every message of the Windows uninstaller has Tabularr's name.** The last one, which says
   what happened to your data, had the title Uninstall. Its title is now Tabularr Uninstall, as on the
   messages before it.
+- **Tasks — A preset opens at once from Edit Tracks with many files.** The preset builder compared
+  each file in the list with every one before it, so it took a minute with 300,000 files. It now reads
+  only as many as it shows samples of.
 
 ### Security
 
