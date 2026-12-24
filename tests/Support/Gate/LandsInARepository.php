@@ -165,7 +165,7 @@ trait LandsInARepository
      */
     protected function tearDown(): void
     {
-        foreach (glob($this->root . '/*', GLOB_ONLYDIR) ?: [] as $tree) {
+        foreach ([...glob($this->root . '/*', GLOB_ONLYDIR) ?: [], ...glob($this->root . '/*/*', GLOB_ONLYDIR) ?: []] as $tree) {
             \GateCompiled::forget($tree);
         }
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS)) as $item) {
