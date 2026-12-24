@@ -30,11 +30,11 @@ $ready = $panel['state'] === 'ready';
     <div class="sm-act-title">
         <h3><?= Icon::EditItem->html() ?> Edit Cues</h3>
         <span class="sm-act-desc">Changes the text and times of cues, and splits, merges, inserts, and deletes them.</span>
+        <?php if ($ready): ?>
+            <?php // Spelling shows the same cues with the changes made here, so a person goes there and back without a save.?>
+            <button type="button" class="btn btn--sm" data-action="subtitles.switch-step" data-step="spelling"<?= ($panel['spellingRefusal'] ?? '') === '' ? '' : ' disabled' ?> data-tooltip="<?= ViewEscape::escape(($panel['spellingRefusal'] ?? '') === '' ? 'Shows the image each cue was read from over its text' : $panel['spellingRefusal']) ?>"><?= Icon::SubtitleSpelling->html() ?> Check Spelling</button>
+        <?php endif; ?>
     </div>
-    <?php if ($ready): ?>
-        <?php // Spelling shows the same cues with the changes made here, so a person goes there and back without a save.?>
-        <button type="button" class="btn btn--sm" data-action="subtitles.switch-step" data-step="spelling"<?= ($panel['spellingRefusal'] ?? '') === '' ? '' : ' disabled' ?> data-tooltip="<?= ViewEscape::escape(($panel['spellingRefusal'] ?? '') === '' ? 'Shows the image each cue was read from over its text' : $panel['spellingRefusal']) ?>"><?= Icon::SubtitleSpelling->html() ?> Check Spelling</button>
-    <?php endif; ?>
     <?php include __DIR__ . '/_subtitle-step-video-size.php'; ?>
 </div>
 <div class="sm-vl-frame">

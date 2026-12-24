@@ -188,7 +188,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
         <span class="sm-foot-note<?= $stagedAtOnce > 0 ? ' is-long' : '' ?>"><?= Icon::StatusInfo->html() ?> <span><?php include __DIR__ . '/_staged-output-note.php'; ?></span></span>
     <?php endif; ?>
     <?php // The Edit step's Save is pressed by Ctrl+S, the key of a builder's Save, through app/builder-keys.
-    $savesByKey = $step['action'] === 'edit'; ?>
+    $savesByKey = in_array($step['action'], ['edit', 'spelling'], true); ?>
     <div class="modal-footer__actions">
         <?php $afterOptionsFileUse = $step['action'] !== 'upload';
         // The panel's own options are the action's, and these are the run's.

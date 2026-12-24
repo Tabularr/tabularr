@@ -84,8 +84,10 @@ final class CueImagesTest extends TestCase
     {
         $path = $this->track('sup', self::cues(3));
         $map = self::images()->map($path)->getValue();
-        $broken = $map->cues;
-        $broken[1]['from'] += 7;
+        $broken = [];
+        foreach ($map->cues as $number => $cue) {
+            $broken[] = ['from' => $cue['from'] + ($number === 1 ? 7 : 0)] + $cue;
+        }
 
         $images = self::images()->draw($path, new CueImageMap($map->file, $map->letter, 0, $broken), [1])->getValue();
 

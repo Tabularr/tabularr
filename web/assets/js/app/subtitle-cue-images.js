@@ -30,7 +30,7 @@ const CAPITAL = 0.698;
 const NARROWEST = 0.86;
 const WIDEST = 1.16;
 
-/** A line whose letters are this many times as high as the track's is drawn by its own height, as a title is. */
+/** With no text under it, a line whose letters are this many times as high as the track's is drawn by its own height. */
 const LARGE = 1.6;
 
 /**
@@ -107,6 +107,10 @@ function mostTogether(cues, image) {
  * high as the text's, and the one across, which brings its width to that of the text within what still looks
  * like the same letters.
  *
+ * The capitals are as high as the track's usual ones, because a line of small letters alone does not show how
+ * high its capitals would be. A line in letters of another size, as a title or a line a disc made smaller to fit
+ * the picture, is drawn by its own height, which it shows by its width beside that of its text.
+ *
  * @param {ImageLine} line
  * @param {number} letter
  * @param {number} em the size of the text, in pixels
@@ -114,10 +118,13 @@ function mostTogether(cues, image) {
  * @returns {{across: number, down: number, width: number}}
  */
 export function lineScale([top, , left, right, base], letter, em, textWidth = 0) {
-    const own = base - top;
-    const height = letter > 0 && own <= letter * LARGE ? letter : own;
-    const down = (CAPITAL * em) / Math.max(1, height);
-    const plain = Math.max(1, right - left) * down;
+    const own = Math.max(1, base - top);
+    const scaleOf = (/** @type {number} */ height) => (CAPITAL * em) / height;
+    const wide = Math.max(1, right - left);
+    const off = (/** @type {number} */ height) => Math.abs(Math.log(textWidth / (wide * scaleOf(height))));
+    const isOther = letter <= 0 || (textWidth > 0 ? off(letter) > Math.log(WIDEST) && off(own) < off(letter) : own > letter * LARGE);
+    const down = scaleOf(isOther ? own : letter);
+    const plain = wide * down;
     const pull = textWidth > 0 ? Math.min(WIDEST, Math.max(NARROWEST, textWidth / plain)) : 1;
     return {across: down * pull, down, width: plain * pull};
 }

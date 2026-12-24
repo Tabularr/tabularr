@@ -15,6 +15,7 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\ImageTrackCopier;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\ImageTracks;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
+use App\MediaProcessing\Subtitles\Ocr\CueImageMap;
 use App\MediaProcessing\Subtitles\Ocr\CueImages;
 use App\MediaProcessing\Subtitles\Ocr\DvbSubReader;
 use App\MediaProcessing\Subtitles\Ocr\PgsReader;
@@ -67,8 +68,12 @@ final class ImageTracksTest extends TestCase
     {
         $tracks = $this->tracks(static fn(): Result => Result::commandFailure('The index does not hold the track.'));
 
-        self::assertSame(EmbeddedTextState::Pending, $tracks->lookup(8, $this->video, 2, 4, SubtitleFormat::Pgs)->state);
-        self::assertSame(EmbeddedTextState::Pending, $tracks->lookup(8, $this->video, 2, 4, SubtitleFormat::Pgs)->state);
+        $states = [];
+        foreach ([1, 2] as $time) {
+            $states[$time] = $tracks->lookup(8, $this->video, 2, 4, SubtitleFormat::Pgs)->state;
+        }
+
+        self::assertSame([1 => EmbeddedTextState::Pending, 2 => EmbeddedTextState::Pending], $states);
 
         self::assertCount(1, $this->launched);
         self::assertStringEndsWith('-image2', $this->launched[0]);
@@ -87,6 +92,7 @@ final class ImageTracksTest extends TestCase
         self::assertSame(EmbeddedTextState::Failed, $tracks->lookup(8, $this->video . '.gone', 2, 4, SubtitleFormat::Pgs)->state);
     }
 
+    /** @return Result<CueImageMap> */
     private function copyInto(string $directory): Result
     {
         $file = $directory . '/images.sup';

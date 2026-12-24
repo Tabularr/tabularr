@@ -369,7 +369,8 @@ function fill(row, view, index) {
     if (cueOf.get(row) !== cue) {
         cueOf.set(row, cue);
         part(row, "t").textContent = clock(cue.start);
-        if (readText(text) !== cue.text || text.childNodes.length === 0) {
+        if (document.activeElement !== text || readText(text) !== cue.text) {
+            // A tag the person typed shows as what it does once they have left the text.
             text.innerHTML = textHtml(cue.text);
         }
     }

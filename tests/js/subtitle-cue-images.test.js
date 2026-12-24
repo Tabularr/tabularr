@@ -47,6 +47,17 @@ describe('a line of an image', () => {
         expect(lineScale([0, 120, 0, 300, 100], 40, 16).down * 100).toBeCloseTo(16 * 0.698, 5);
     });
 
+    it('is drawn by its own height when its width shows that its letters are of another size', () => {
+        // A disc made this line smaller to fit the picture, and its text is as wide as larger letters are.
+        const small = [0, 40, 0, 1000, 30];
+        const own = lineScale(small, 30, 16).width;
+        expect(lineScale(small, 40, 16, own * 0.98).width).toBeCloseTo(own * 0.98, 5);
+        // Small letters alone are low as well, but as wide as the usual ones.
+        const low = [10, 40, 0, 200, 40];
+        const usual = lineScale(low, 40, 16).width;
+        expect(lineScale(low, 40, 16, usual * 1.05).down).toBe(lineScale(low, 40, 16).down);
+    });
+
     it('and its text are drawn smaller when the longer of the two does not fit', () => {
         expect(fittingSize([300, 420], 500, 16, 8)).toBe(16);
         expect(fittingSize([300, 700], 500, 16, 8)).toBe(11.4);

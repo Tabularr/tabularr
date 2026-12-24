@@ -60,11 +60,15 @@ final class SubtitleCueImagesControllerTest extends TestCase
         self::assertSame('no-store', $response->getHeaders()['Cache-Control'] ?? null);
         $data = Json::decodeValue($response->getBody(), $problem);
         self::assertIsArray($data);
-        $images = $data['data']['images'];
-        self::assertSame([0, 1], array_keys($images));
-        self::assertSame([false, true], array_column($images, 'own'));
-        self::assertSame([22, 14], [$images[0]['width'], $images[0]['height']]);
-        self::assertStringStartsWith("\x89PNG", (string) base64_decode($images[0]['png'], true));
+        self::assertIsArray($data['data']);
+        self::assertIsArray($data['data']['images']);
+        self::assertSame([0, 1], array_keys($data['data']['images']));
+        self::assertSame([false, true], array_column($data['data']['images'], 'own'));
+        $first = $data['data']['images'][0];
+        self::assertIsArray($first);
+        self::assertSame([22, 14], [$first['width'], $first['height']]);
+        self::assertIsString($first['png']);
+        self::assertStringStartsWith("\x89PNG", (string) base64_decode($first['png'], true));
     }
 
     /** @return array<string, array{0: array<string, string>, 1: int, 2: string}> */

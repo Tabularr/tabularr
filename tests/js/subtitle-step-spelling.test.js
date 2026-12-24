@@ -133,6 +133,16 @@ describe('typing', () => {
         expect(applySources()[0].cues.map((cue) => cue.text)).toContain('<i>Go to bed.</i>\nNow.');
     });
 
+    it('shows an italic tag a person typed as italics once they have left the text', async () => {
+        draw();
+        type(texts()[2], '&lt;i&gt;He paid.&lt;/i&gt;');
+        expect(texts()[2].textContent).toBe('<i>He paid.</i>');
+        document.activeElement.blur();
+        await settle();
+        expect(texts()[2].querySelector('i').textContent).toBe('He paid.');
+        expect(listOf(KEY)[2].text).toBe('<i>He paid.</i>');
+    });
+
     it('is one undo for one visit to a text, and Undo goes to its cue', async () => {
         const root = draw();
         type(texts()[1], '<i>Go to b.</i>');

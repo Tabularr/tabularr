@@ -172,20 +172,28 @@ final class SubtitleActionRulesTest extends TestCase
      */
     public function testSpellingOpensOnlyWhereTheVideoHasImagesInTheLanguageOfTheSubtitle(): void
     {
-        $refusal = static function (array $tracks, string $format = 'srt'): string {
-            $source = static fn(SubtitleOrigin $origin, SubtitleFormat $format, string $language): SubtitleSource => new SubtitleSource($origin, 41, '/tv/Show.mkv', 'Show', '', null, 2, '', $language, $language, false, false, false, false, $format, '', null, null, null, null);
-            $own = $source(SubtitleOrigin::External, SubtitleFormat::from($format), 'en');
-            $video = new VideoSubtitles(41, '/tv/Show.mkv', 'Show', [], '', null, new SourceFingerprint(10, 1), [$own, ...array_map(static fn(array $track): SubtitleSource => $source(SubtitleOrigin::Embedded, ...$track), $tracks)]);
+        self::assertSame('', self::spellingOf([[SubtitleFormat::Srt, 'en'], [SubtitleFormat::Pgs, 'en']]));
+        self::assertSame('', self::spellingOf([[SubtitleFormat::VobSub, '']]));
+        self::assertSame(SubtitleActionRules::SPELLING_NO_IMAGES, self::spellingOf([[SubtitleFormat::Pgs, 'fr'], [SubtitleFormat::Srt, 'en']]));
+        self::assertSame(SubtitleActionRules::SPELLING_NO_IMAGES, self::spellingOf([]));
+        self::assertSame(SubtitleActionRules::SPELLING_FORMAT, self::spellingOf([[SubtitleFormat::Pgs, 'en']], 'ass'));
+        self::assertSame(SubtitleActionRules::IMAGE_BASED, self::spellingOf([[SubtitleFormat::Pgs, 'en']], 'pgs'));
+    }
 
-            return (new SubtitleActionRules())->refusal(SubtitleAction::Spelling, $own, '', '/tv/Show.mkv', $video);
-        };
+    /**
+     * Why Spelling does not open for a subtitle file in English beside a video with these tracks.
+     *
+     * @param list<array{0: SubtitleFormat, 1: string}> $tracks
+     */
+    private static function spellingOf(array $tracks, string $format = 'srt'): string
+    {
+        $source = static fn(SubtitleOrigin $origin, SubtitleFormat $format, string $language): SubtitleSource => new SubtitleSource($origin, 41, '/tv/Show.mkv', 'Show', '', null, 2, '', $language, $language, false, false, false, false, $format, '', null, null, null, null);
+        $sources = [$own = $source(SubtitleOrigin::External, SubtitleFormat::from($format), 'en')];
+        foreach ($tracks as [$trackFormat, $language]) {
+            $sources[] = $source(SubtitleOrigin::Embedded, $trackFormat, $language);
+        }
 
-        self::assertSame('', $refusal([[SubtitleFormat::Srt, 'en'], [SubtitleFormat::Pgs, 'en']]));
-        self::assertSame('', $refusal([[SubtitleFormat::VobSub, '']]));
-        self::assertSame(SubtitleActionRules::SPELLING_NO_IMAGES, $refusal([[SubtitleFormat::Pgs, 'fr'], [SubtitleFormat::Srt, 'en']]));
-        self::assertSame(SubtitleActionRules::SPELLING_NO_IMAGES, $refusal([]));
-        self::assertSame(SubtitleActionRules::SPELLING_FORMAT, $refusal([[SubtitleFormat::Pgs, 'en']], 'ass'));
-        self::assertSame(SubtitleActionRules::IMAGE_BASED, $refusal([[SubtitleFormat::Pgs, 'en']], 'pgs'));
+        return (new SubtitleActionRules())->refusal(SubtitleAction::Spelling, $own, '', '/tv/Show.mkv', new VideoSubtitles(41, '/tv/Show.mkv', 'Show', [], '', null, new SourceFingerprint(10, 1), $sources));
     }
 
     /**

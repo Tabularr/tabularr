@@ -188,6 +188,9 @@ there, the `.idx` and `.sub` files of a VobSub track and the line ends of a text
   small video can hold far more once it is unpacked.
 - `EmbeddedTextCachePruner` deletes entries unread for 7 days, then the least recently read
   until the cache is under 256 MiB, and never an entry whose lock is held.
+- The copy of an image-based track that the Spelling step draws its images from is an entry of its own,
+  whose `EmbeddedTextKey` names the track, so the text of a video is read without its images and either
+  can be there without the other. "The Spelling step" says when it is made.
 
 ## Edit Tracks analysis
 
@@ -706,6 +709,53 @@ make them higher. `listPlace()` reads it before the step is drawn again, and `ke
 it last, once the chips, the folds, and the size of the video are painted. The list on the left is folded,
 and the options are opened, before the step enters the page, because both change how wide the cues are.
 
+### The Spelling step
+
+Tabularr reads an image-based subtitle with Tesseract and repairs what it is known to misread. Half of the
+words that are still wrong are ordinary words, which no spell checker marks, so the Spelling step shows each
+line of a cue's image over the same line of its text, and a person who reads it sees them. The step corrects
+nothing by itself, marks nothing, and never says that a subtitle is checked.
+
+Edit and Spelling read and write one list of cues, `readCueList()` of
+`subtitle-step-table`, so a person goes from one to the other with unsaved changes, through `switchStep()`,
+which also opens the other step at the cue they were in. The undo and the redo list stand in that list.
+Undo in one step takes back what was done in the other, what is typed in one visit to a text is one
+undo, and the history lasts while the dialog is open. A save, and Discard Edits, end it, because the
+lists before them no longer fit. Spelling saves through the action `edit`, so its Save is Edit's.
+
+`SubtitleCueImageFinder` looks in the library's video, also for a subtitle
+that waits in Staged Files, because that video keeps its image-based tracks until the output is accepted.
+What Tesseract read of each track is kept in `runtime.cache_ocr_readings`, and a subtitle finds its reading by
+the starts of its cues and by its words, so it finds it through a rename, an edit, a save, and Accept. The
+reading names its track by the times and the sizes of its pictures, which no other track shares. The
+record can be lost: a subtitle without one gets the track of its own language whose cues start when its own
+do. When there are no images, the step says why in one line and shows the text alone. `SubtitleActionRules`
+opens the step only for SRT whose video has an image-based track in its language or in none.
+
+`ImageTracks` keeps a copy of the one track in the embedded text cache, with a
+`CueImageMap` that gives each cue's times, its size, the place of its lines, and the bytes of the copy it is
+drawn from. A PGS or a VobSub track the index of an MKV holds is copied while the page waits. Any other
+track means a read of the whole video, so `ImageTrackCopier` copies it in the worker that extracts text, by the
+choices the tasks make, the step says that the images are being read, and
+`MercureTopics::embeddedText($id)` draws it again when they are there.
+
+`GET /ui/subtitles/cue-images` draws the images asked for from their own bytes of the copy, and
+keeps none. An image that does not come out of its part at the size the map gives is drawn from the whole
+track. `CueInk` makes plain ink of the letters from the cue's color table: the color that touches what is
+clear most often is the edge or the box, and the ink of a pixel is how far its color lies from there toward the
+letters' color. So black letters with a white edge, letters on a box, and letters on a half-clear box come out
+as white letters with a black edge do. A PNG carries the ink as its opacity, and the page paints the
+text's color through it, so one image serves the light and the dark theme. A cue whose letters have two
+colors keeps its own look on a dark ground, because the colors say who speaks, and so does a picture with no
+line of text in it. Two colors are two speakers when the letters of one do not touch those of the other.
+
+`subtitle-cue-images` pairs images and cues: a cue keeps the image it was read from wherever a
+person moves it, both halves of a split cue have it, and the image of a cue that was merged away goes to the
+cue that shows at its time. The capitals of an image are drawn as high as the text's, on one line for each
+line of the image, and up to 16% wider or narrower, so the words stand over each other. A line too long for
+its column is drawn smaller, image and text alike. The rows are those of `subtitle-step-rows`, and only the
+images of the rows in the page are asked for, one request at a time.
+
 ### A long list of cues
 
 `subtitle-step-rows` keeps only the rows near the screen in the page, because the time the browser takes
@@ -945,9 +995,11 @@ opens. Apply of the Edit step writes the cues into the waiting temp file itself,
 no trash copy, so the file keeps waiting until a person accepts it, and Edit Subtitle Files declares
 it an untracked output, because the library holds no row for it. The run registers none for it
 either, because `LiveFileRegistrar` leaves a file in the output temp folder alone, as every scan
-does, so the New Subtitles page lists only the file that Accept installs. Every other action on a waiting
+does, so the New Subtitles page lists only the file that Accept installs. Check Spelling stands beside
+Edit Cues for a file Tesseract read, and sends `step=spelling`, which opens the same file on the Spelling
+step. Every other action on a waiting
 file is refused with `WaitingSubtitleFile::ONLY_EDIT`, by `SubtitleActionRules` and
-`SubtitleApplyRouter` alike, because only the Edit step leaves the staged output whole.
+`SubtitleApplyRouter` alike, because only the cues those two steps save leave the staged output whole.
 
 A subtitle track a run wrote into a copy of a video that waits in Staged Files, as the report's
 `subtitle_outputs` names it, is listed the same way. `StagedVideoTracks` finds those tracks for the
@@ -2223,6 +2275,7 @@ it was. Schema step
 | `GET /partials/subtitles/preview/raw` | The raw text view |
 | `GET /ui/subtitles/source-file` | A source's text or PGS stream, for a player, or with `download=1` the file as it is on disk. An external file that is a link to a file outside every library answers `403`, and a text file larger than 16 MB answers `413` with a sentence, which the video of a step 2 panel shows in its place |
 | `GET /ui/subtitles/cues` | An embedded track's cues, or a pending state |
+| `GET /ui/subtitles/cue-images` | The images of up to 60 cues of an image-based track, as PNGs in base64. `media_file_id` names the video, `track` the track's place among its subtitle tracks, and `cues` the cues, counted from 0. A cue or a track that does not exist answers `404`, and a track whose copy is gone `409` |
 | `POST /ui/subtitles/received`, `PUT …/received/{id}`, `POST …/received/{id}/analyze`, `DELETE …/received/{id}`, `POST …/received/discard` | Receiving, analyzing, and discarding a dropped file |
 | `POST /partials/subtitles/step/{action}` | Step 2 for the posted subtitles, as three `data-step-part` parts: header, body, and footer. A previewed action also takes `options`, `preset`, and `focus`. An external file that is a link to a file outside every library previews no text |
 | `POST /ui/subtitles/apply/{action}/check` | The routing and every refusal, without launching |
@@ -2240,7 +2293,10 @@ what cannot be a partial.
 | `subtitle-filters.js` | Which rows the filters hide, and everything the modal says about it, in the words of `hidden-line.js` |
 | `received-subtitles.js` | Dropped files, their transfer and analysis |
 | `subtitle-preview.js` | The player mount, the cue table, sorting, Follow video, which a person's scroll of the cue list turns off, and the Timing switch |
-| `subtitle-step-table.js` | Step 2's rows, row selection with modifier keys, and the bulk controls |
+| `subtitle-step-table.js` | Step 2's rows, row selection with modifier keys, the bulk controls, and the list of cues Edit and Spelling share, with its undo history |
+| `subtitle-step-spelling.js` | The Spelling step: each cue's image over its text, the text edited in place, and the keys |
+| `subtitle-cue-images.js` | Which image belongs to which cue, where its lines stand, and the requests for the images near the screen |
+| `subtitle-word-places.js` | Where Find Next and Replace All find a text, with Whole Words on only where it is no part of a longer word |
 | `diff-view.js` | Every diff's folds and their reveals, Surrounding cues, Changes only, and the kind chips, kept apart per scope |
 | `subtitle-diff.js` | Keep and Remove, the Only with changes switch, and the analysis of every selected subtitle in Clean, Fix, and Cover |
 | `subtitle-step-options.js` | Step 2's options panel, the More Options count of changed options, the preset menu, and Save As |

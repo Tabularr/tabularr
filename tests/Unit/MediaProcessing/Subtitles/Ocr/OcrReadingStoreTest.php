@@ -57,11 +57,16 @@ final class OcrReadingStoreTest extends TestCase
     {
         $store = $this->store();
         self::assertTrue($store->save(self::reading('english', self::ENGLISH))->isSuccess());
-        $cues = self::cues(self::ENGLISH);
-        // A person corrected a word, took one cue out, moved another, and put in one of their own.
-        $cues[1]['text'] = 'The Ferry leaves at <i>noon</i>.';
-        $cues[3]['start'] += 250;
-        array_splice($cues, 5, 1, [['start' => 99_000, 'text' => 'My own words.']]);
+        // A person corrected a word, moved a cue, took another out, and put in one of their own.
+        $cues = [];
+        foreach (self::cues(self::ENGLISH) as $index => $cue) {
+            $cues[] = match ($index) {
+                1 => ['start' => $cue['start'], 'text' => 'The Ferry leaves at <i>noon</i>.'],
+                3 => ['start' => $cue['start'] + 250, 'text' => $cue['text']],
+                5 => ['start' => 99_000, 'text' => 'My own words.'],
+                default => $cue,
+            };
+        }
 
         self::assertSame('english', $store->find($cues)->getValue()?->trackKey);
     }

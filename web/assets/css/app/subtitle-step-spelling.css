@@ -82,7 +82,7 @@
 
 .sm-pair-text {
     position: relative;
-    margin-bottom: -12px;
+    margin: 6px 0 -12px;
     outline: none;
     color: var(--text);
     caret-color: var(--accent);
@@ -93,7 +93,7 @@
 
 /* A cue with no image over it reads as plain lines of text. */
 .sm-pair.is-plain .sm-pair-text {
-    margin-bottom: 0;
+    margin: 0;
     line-height: 24px;
 }
 

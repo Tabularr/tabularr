@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Check the text of an image-based subtitle beside its images.** Tesseract misreads some
+  words as other real words, which no spell checker notices. The new Spelling step of Edit Subtitles
+  shows each line of a cue's image right over the same line of its text, so you see what was misread and
+  correct it where you click. Check Spelling opens it from the row of each SRT file and SRT track that
+  waits in Staged Files after Tabularr read it from images, and Spelling in the bar of Edit Subtitles
+  opens it later, while the video still holds the image-based track. It corrects nothing by itself. You
+  can go from Edit to Spelling and back with unsaved changes, and Undo works across both.
+- **Processing — Replace All can leave longer words alone.** With Whole Words checked in the Edit step of
+  Edit Subtitles, Find Next and Replace All take a text only where it is a whole word, so replacing `can`
+  no longer changes `cannot`.
 - **Tasks — Eight more tasks can wait for your approval.** Embed Subtitles, Add Blank Forced Subtitle
   Tracks, Mark Commentary Tracks, Set Languages of Undetermined Audio Tracks, Set Languages of
   Undetermined Subtitle Tracks, Remove Words from Track Titles, Name Tracks from MediaInfo, and Set

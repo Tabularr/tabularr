@@ -31,14 +31,14 @@ $commandKey = CommandKey::current();
 $redoChord = $commandKey === CommandKey::Cmd ? '+Shift+Z' : '+Y';
 $nonce = ViewEscape::escape(Cast::toString($cspNonce ?? ''));
 ?>
-<div class="sm-act-head">
+<div class="sm-act-head sm-act-head--video">
     <div class="sm-act-title">
         <h3><?= Icon::SubtitleSpelling->html() ?> Check Spelling</h3>
         <span class="sm-act-desc">Read each line of text under its image. Click the text to correct it.</span>
+        <?php if ($ready): ?>
+            <button type="button" class="btn btn--sm" data-action="subtitles.switch-step" data-step="edit" data-tooltip="Changes the times of the same cues, and splits, merges, inserts, and deletes them"><?= Icon::EditItem->html() ?> Edit Cues</button>
+        <?php endif; ?>
     </div>
-    <?php if ($ready): ?>
-        <button type="button" class="btn btn--sm" data-action="subtitles.switch-step" data-step="edit" data-tooltip="Changes the times of the same cues, and splits, merges, inserts, and deletes them"><?= Icon::EditItem->html() ?> Edit Cues</button>
-    <?php endif; ?>
 </div>
 <?php if ($panel['focus'] === ''): ?>
     <?= EmptyState::open(small: true, tag: 'p') ?>No subtitle can be checked. Check one on the left.<?= EmptyState::close('p') ?>
