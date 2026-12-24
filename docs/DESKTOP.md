@@ -455,8 +455,11 @@ So Setup opens the windows again itself, for each person who had one open.
 - Where Setup runs in the person's own session, as `start-update.ps1` and the tray icon start it, it gets
   `/SILENT /NOCANCEL` and shows a small window with its progress, from before it stops Tabularr until the
   windows are open again. `ShowProgressWithoutTheKeyboard()` shows it earlier than Inno Setup would, with no
-  button, and gives the foreground back to the program the person types in. A service on Local System starts
-  Setup in session 0, where nobody could see a window, so it keeps `/VERYSILENT`.
+  button, and `RaiseWithoutTheKeyboard()` puts it in front of a maximized program without the focus. Windows
+  still gives the new window the keyboard for an instant, so `GiveTheKeyboardBack()` hands it to the program
+  the person types in. Inno Setup hides the window after its last step, so the windows are opened within that
+  step. A service on Local System starts Setup in session 0, where nobody could see a window, so it keeps
+  `/VERYSILENT`.
 - The Server answers by then. Where it did not start, or Setup stopped halfway, the window opens too
   and says why. A Setup a person clicked through leaves its own session to the finish page.
 - Each window comes back on its page. `desktop/src/open_windows.rs` keeps the page of every open window
@@ -466,7 +469,19 @@ So Setup opens the windows again itself, for each person who had one open.
   window with `--port=N` writes none. A version that kept no such file gives one window on the first
   page.
 - The window opens above the other windows and takes no keyboard focus from the one a person types in,
-  because the update ends at a moment nobody chose.
+  because the update ends at a moment nobody chose. The window state plugin shows and focuses each window
+  whose visibility it keeps, so after an update it is not asked to keep that.
+- Each window comes back where it stood, as "Where a window stood" below says.
+
+### Where a window stood
+
+`tauri-plugin-window-state` keeps each window's size, place, and whether it is maximized, and writes them to
+`.window-state.json` only when the process ends by itself. Setup, a loss of power, and a system that ends the
+window give it no such end, so `desktop/src/window_place.rs` asks the plugin to write once no window has moved
+or changed its size for 0.7 seconds, on every system. On Windows the scale of each size is written in the same
+step, see `window_scale.rs`, so the two files agree. The plugin writes its file in place, and a file cut short
+reads as none, so a whole copy stands beside it as `.window-state.kept.json`, which the next start puts back
+when the file does not read. A window minimized at its end opens as a window a person can see.
 
 ### Service control
 
