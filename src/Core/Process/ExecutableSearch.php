@@ -25,7 +25,8 @@ use App\Core\Platform\HostPlatform;
  *
  * It is dependency-free and uncached. A caller that asks repeatedly caches the verdict
  * itself, as {@see ToolAvailability} does under `CONFIG_GLOBAL`, and the installer asks three
- * times in its life and wants a live answer.
+ * times in its life and wants a live answer. A caller that looks for several programs at one
+ * moment asks inside {@see inOnePass()}, which reads each folder once for all of them.
  */
 final class ExecutableSearch
 {
@@ -71,6 +72,40 @@ final class ExecutableSearch
      * itself open a window for the build being rejected.
      */
     private const int PE_SUBSYSTEM_GUI = 2;
+
+    /**
+     * What each searched folder holds, by the folder and in lower case, while {@see inOnePass()}
+     * runs, and null at any other time. A folder that cannot be listed holds null.
+     *
+     * @var array<string, array<string, true>|null>|null
+     */
+    private ?array $listings = null;
+
+    /**
+     * Runs several searches as one, so each folder is read once rather than asked for each name.
+     *
+     * On Windows a bare name is a name for each `PATHEXT` suffix, and a file that is not there is
+     * asked for on the disk each time, so ten tools along a long `PATH` were over ten thousand
+     * questions and half a second in every process that started. What a folder holds is forgotten
+     * at the end, because a later search has to find a program that was installed since.
+     *
+     * @template T
+     * @param callable(): T $searches
+     * @return T
+     */
+    public function inOnePass(callable $searches): mixed
+    {
+        // On POSIX a program has one name, and a pass inside a pass is a part of it.
+        if ($this->listings !== null || HostPlatform::current()->isPosix()) {
+            return $searches();
+        }
+        $this->listings = [];
+        try {
+            return $searches();
+        } finally {
+            $this->listings = null;
+        }
+    }
 
     /**
      * Resolves a program the way a shell would. A bare name is searched along `PATH`, and a
@@ -307,11 +342,28 @@ final class ExecutableSearch
     private function inDirectory(string $dir, string $program, bool $gui): ?string
     {
         $prefix = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR;
+        if ($this->listings !== null && !$this->mayHold($prefix, $program)) {
+            return null;
+        }
 
         return $this->firstMatching(array_map(
             static fn(string $name): string => $prefix . $name,
             [$program],
         ), $gui);
+    }
+
+    /** Whether a folder holds a file under one of the program's names, by its list, or cannot be listed. */
+    private function mayHold(string $folder, string $program): bool
+    {
+        if (!array_key_exists($folder, $this->listings ?? [])) {
+            $names = @scandir($folder, SCANDIR_SORT_NONE);
+            $this->listings[$folder] = $names === false ? null : array_fill_keys(array_map(strtolower(...), $names), true);
+        }
+        $listed = $this->listings[$folder] ?? null;
+
+        return $listed === null
+            ? is_dir($folder)
+            : array_any($this->candidateNames($program), static fn(string $name): bool => isset($listed[strtolower($name)]));
     }
 
     /**

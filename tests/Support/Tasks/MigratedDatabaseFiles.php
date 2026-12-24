@@ -31,6 +31,12 @@ final class MigratedDatabaseFiles
         }
     }
 
+    /** Whether the files of a kind are kept, so what a set-up seeds beside the migrations is in them already. */
+    public static function holds(string $kind): bool
+    {
+        return isset(self::$files[$kind]);
+    }
+
     /** Keeps the files of a folder whose databases were just migrated, once in a process. */
     public static function keep(string $directory, SqliteConnection $main, string $kind): void
     {

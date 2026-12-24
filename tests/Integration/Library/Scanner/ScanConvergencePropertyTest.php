@@ -566,7 +566,8 @@ final class ScanConvergencePropertyTest extends TestCase
         self::assertIsArray($config['global_config']);
         $config['global_config']['db_dir'] = $dataRoot . '/databases';
         foreach (['mediainfo', 'ffprobe', 'ffmpeg', 'mkvmerge', 'mkvextract', 'mkvpropedit'] as $tool) {
-            $config['tools.' . $tool . '_path'] = $dataRoot . '/no-tools/' . $tool;
+            // Under global_config, where the app reads it, so no program of this computer reads a made-up file.
+            $config['global_config']['tools.' . $tool . '_path'] = $dataRoot . '/no-tools/' . $tool;
         }
         $config['libraries'] = [
             ['id' => 'tv', 'name' => 'TV', 'paths' => [['path' => $this->tv, 'media_type' => 'series', 'inotify_enabled' => false, 'media_servers' => []]]],

@@ -391,6 +391,9 @@ final class GateCommands
                 echo '            by the gate of ', $entry['gate'], "\n";
             }
         }
+        $landed = array_keys(array_filter($history, static fn(array $entry): bool => $entry['result'] === 'landed'));
+        $dearer = $landed === [] ? '' : GateCost::says($history[end($landed)], array_slice($history, 0, end($landed)));
+        echo $dearer === '' ? '' : "\nCost\n  " . $dearer . "\n";
         $failed = array_values(array_filter($history, static fn(array $entry): bool => $entry['result'] !== 'landed'));
         if ($failed !== []) {
             $last = end($failed);

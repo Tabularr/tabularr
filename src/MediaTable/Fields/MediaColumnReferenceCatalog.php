@@ -38,6 +38,9 @@ class MediaColumnReferenceCatalog
      */
     private static ?array $columnsMemo = null;
 
+    /** @var array<string, string>|null the key of the first column of each sort key, by the sort key */
+    private static ?array $sortedColumnsMemo = null;
+
     /**
      * Memoized {@see sqlSelectExpressions()} (the whole-catalog projection).
      *
@@ -888,6 +891,27 @@ class MediaColumnReferenceCatalog
         'emby_title.rating_audience' => ['Audience'],
         'calc_title.volume_count' => ['Seasons'],
     ];
+
+    /**
+     * The first column that sorts by a sort key, or null when none does.
+     *
+     * A page asks it several times for each sort, so the columns are walked once in a process, for
+     * the same reason {@see self::columns()} is kept.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function columnSortedBy(string $sortKey): ?array
+    {
+        if (self::$sortedColumnsMemo === null) {
+            self::$sortedColumnsMemo = [];
+            foreach (self::columns() as $key => $column) {
+                self::$sortedColumnsMemo[Cast::toString($column['sort_key'] ?? '')] ??= $key;
+            }
+        }
+        $key = $sortKey === '' ? null : self::$sortedColumnsMemo[$sortKey] ?? null;
+
+        return $key === null ? null : self::columns()[$key];
+    }
 
     /**
      * The full column catalog, keyed `group.column`.

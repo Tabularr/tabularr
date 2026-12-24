@@ -41,6 +41,12 @@ final class SchemaDdlOperations
         $this->db = $mainDatabase->getDb();
     }
 
+    /** The same operations on another connection, which a draft of the schema uses. */
+    public function on(MainConnection $database): self
+    {
+        return new self($database, $this->logger);
+    }
+
     /**
      * Creates a covering index only on first creation, then runs ANALYZE on the table.
      *

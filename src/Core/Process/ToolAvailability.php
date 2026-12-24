@@ -282,7 +282,7 @@ final class ToolAvailability
         // the system's package manager installs is found without a restart.
         $key = 'external_tool_locations.trust.' . $this->toolLocator->managedState() . '.' . $this->toolLocator->searchedFoldersState();
         /** @var array<string, mixed> $stored */
-        $stored = $this->cache->get(CacheNamespace::CONFIG_GLOBAL, $key, function (): array {
+        $stored = $this->cache->get(CacheNamespace::CONFIG_GLOBAL, $key, fn(): array => $this->toolLocator->inOnePass(function (): array {
             $probed = [];
             foreach (ExternalTool::cases() as $tool) {
                 $location = $this->toolLocator->locate($tool);
@@ -297,7 +297,7 @@ final class ToolAvailability
             }
 
             return $probed;
-        });
+        }));
 
         $probed = [];
         foreach ($stored as $name => $entry) {

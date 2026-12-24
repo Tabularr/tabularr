@@ -129,6 +129,8 @@ final class GateLanding
     private array $run = [];
     private string $work = '';
     private ?GateMeter $meter = null;
+    /** @var list<GateUnit> the processes that ran, which say what each part cost */
+    private array $units = [];
     /** The checkout whose gate lands it, when that is not the target branch's own. */
     private ?string $gate = null;
 
@@ -148,9 +150,10 @@ final class GateLanding
      * When the head already holds a schema step number the tip's new steps take, the merge brings
      * a commit on the tip that renumbers them to the next free numbers, and its message names each
      * one, as {@see GateRenumber} describes. A clash it cannot renumber safely is rejected with the
-     * reason.
+     * reason. A section of the changelog that the merge holds twice is joined, as
+     * {@see GateChangelog} describes.
      *
-     * @return array{commit: string, tree: string, renumbered: list<string>}
+     * @return array{commit: string, tree: string, renumbered: list<string>, sections: list<string>}
      */
     public static function merge(GateRepository $repository, string $head, string $tip, string $message, bool $changelog, string $branch = ''): array
     {
@@ -177,6 +180,8 @@ final class GateLanding
             $second = $tip;
             $renumbering = [];
         }
+        ['tree' => $tree, 'sections' => $sections] = GateChangelog::inTree($repository->common, $tree);
+        $message = self::withTrailers($message, array_map(static fn(string $section): string => 'Joined-section: ' . $section, $sections));
         if ($changelog && GateGit::run($repository->common, ['diff', '--quiet', $head, $tree, '--', 'CHANGELOG.md'])['exit'] === 0) {
             throw new GateRefusal(
                 'it does not change CHANGELOG.md. Add its entry under [Unreleased] in the branch, or pass --no-verify when the change has '
@@ -185,7 +190,7 @@ final class GateLanding
             );
         }
 
-        return ['commit' => GateGit::out($repository->common, ['commit-tree', $tree, '-p', $head, '-p', $second, '-F', '-'], [], $message . "\n"), 'tree' => $tree, 'renumbered' => $renumbering];
+        return ['commit' => GateGit::out($repository->common, ['commit-tree', $tree, '-p', $head, '-p', $second, '-F', '-'], [], $message . "\n"), 'tree' => $tree, 'renumbered' => $renumbering, 'sections' => $sections];
     }
 
     /**
@@ -241,8 +246,11 @@ final class GateLanding
             $this->settle('failed', $text, microtime(true) - $began, null);
             throw new GateRefusal($text);
         }
+        $landings = self::history($this->repository);
         $this->settle('landed', $outcome['summary'], microtime(true) - $began, $outcome['commit']);
         echo "\n", $outcome['summary'], "\n";
+        $dearer = GateCost::says(GateFile::tail($this->repository->state('history.jsonl'), 1)[0] ?? [], $landings);
+        echo $dearer === '' ? '' : 'gate: ' . $dearer . "\n";
 
         return 0;
     }
@@ -267,6 +275,9 @@ final class GateLanding
             echo 'gate: ', str_starts_with($line, 'Joined: ')
                 ? 'both ' . $repository->target . ' and the branch add lines at the same place of a schema file, so the merge puts ' . $repository->target . '\'s first and then the branch\'s. '
                 : $repository->target . ' already holds the number, so the merge brings a commit that renumbers the step. ', $line, ".\n";
+        }
+        if ($merge['sections'] !== []) {
+            echo 'gate: the merge held ', implode(' and ', array_map(static fn(string $section): string => '`### ' . $section . '`', $merge['sections'])), ' more than once in ', GateChangelog::PATH, ", so it brings their entries under one heading each. No entry is lost.\n";
         }
         echo 'gate: testing ', substr($candidate, 0, 9), ', the merge of ', $this->request['branch'], ' into ', $repository->target, ' ', substr($head, 0, 9), ', ', count($changes), " files changed.\n";
 
@@ -298,6 +309,7 @@ final class GateLanding
             isOwn: fn(GateFailure $failure): bool => $this->isOwn($failure, $changes),
             finishesFirstPhase: true,
         );
+        $this->units = $outcome->units;
         $this->reportRun($outcome, $prepared);
 
         if ($outcome->ended !== null) {
@@ -527,7 +539,7 @@ final class GateLanding
     /**
      * Rejects the branch at the first failure that is confirmed as its own.
      *
-     * The first phase ran to its end, so every failure in it is named with its output, and with
+     * The failure's phase ran to its end, so every failure in it is named with its output, and with
      * whether the target branch is on record to fail it. What failed in the rest is named only.
      */
     private function endEarly(GateOutcome $outcome, string $head, string $candidate): never
@@ -547,7 +559,7 @@ final class GateLanding
         $known = array_map(static fn(GateFailure $failure): string => $target . ($isKnown($failure) ? ' is known to fail it.' : ' is not known to fail it.'), $inFirst);
         throw new GateRefusal(
             self::describe($ended === null ? [] : [$ended])
-            . ($inFirst === [] ? '' : "\n\nThese also failed in the first phase, which ran to its end, and did not run again alone:" . self::details($inFirst, $known))
+            . ($inFirst === [] ? '' : "\n\nThese also failed in " . ($outcome->endedAfter === GateUnit::QUICK ? 'the quick part of the first phase' : 'the first phase') . ", which ran to its end, and did not run again alone:" . self::details($inFirst, $known))
             . "\n\nThe landing ended there. These had not run to their end: " . $outcome->notRun . '.'
             . ($open === [] ? '' : "\n\n" . count($open) . ' more failed beside the other work and did not run again: ' . self::names($open)),
             GateRefusal::REJECTED,
@@ -555,7 +567,7 @@ final class GateLanding
     }
 
     /**
-     * The test files and the tools of the first phase, which a landing lets run to its end.
+     * The test files and the tools of the phase that a landing let run to its end.
      *
      * @return array<string,true>
      */
@@ -563,7 +575,7 @@ final class GateLanding
     {
         $first = [];
         foreach ($outcome->units as $unit) {
-            if ($unit->tier === GateUnit::FIRST) {
+            if ($unit->tier <= $outcome->endedAfter) {
                 $first += array_fill_keys([...$unit->files, ...$unit->scripts], true) + ($unit->isTests() ? [] : [$unit->name => true]);
             }
         }
@@ -960,6 +972,7 @@ final class GateLanding
             'at' => date('c'), 'branch' => $this->request['branch'], 'tip' => $this->request['tip'], 'result' => $result,
             'seconds' => round($seconds, 1), 'commit' => $commit, 'text' => substr($text, 0, 12000), 'work' => $this->work,
             'processors' => $this->used(''),
+            ...(($cost = GateCost::of($this->meter?->used(), $this->units)) === [] ? [] : ['cost' => $cost]),
             'steps' => array_map(static fn(float $spent): float => round($spent, 1), GateProgress::spent($this->run, time())),
             ...($this->gate === null ? [] : ['gate' => $this->gate]),
         ]);

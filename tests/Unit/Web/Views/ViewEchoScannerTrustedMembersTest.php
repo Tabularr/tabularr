@@ -148,6 +148,33 @@ final class ViewEchoScannerTrustedMembersTest extends TestCase
     private static function filesMatching(array $patterns): array
     {
         $found = [];
+        foreach (self::sources() as $path => $code) {
+            foreach ($patterns as $pattern) {
+                if (preg_match($pattern, $code) === 1) {
+                    $found[] = $path;
+
+                    break;
+                }
+            }
+        }
+
+        sort($found);
+
+        return $found;
+    }
+
+    /**
+     * Every PHP file of the app by its repository-relative path, read once in a process, because
+     * each trusted name is looked for in all of them.
+     *
+     * @return array<string, string>
+     */
+    private static function sources(): array
+    {
+        static $sources = [];
+        if ($sources !== []) {
+            return $sources;
+        }
 
         /** @var iterable<SplFileInfo> $it */
         $it = new RecursiveIteratorIterator(
@@ -159,19 +186,11 @@ final class ViewEchoScannerTrustedMembersTest extends TestCase
                 continue;
             }
 
-            $code = (string) file_get_contents($file->getPathname());
-            foreach ($patterns as $pattern) {
-                if (preg_match($pattern, $code) === 1) {
-                    $found[] = self::relative($file->getPathname());
-
-                    break;
-                }
-            }
+            $sources[self::relative($file->getPathname())] = (string) file_get_contents($file->getPathname());
         }
+        self::assertGreaterThan(1000, count($sources));
 
-        sort($found);
-
-        return $found;
+        return $sources;
     }
 
     /** @param class-string $class */

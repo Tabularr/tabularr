@@ -138,6 +138,12 @@ final class MediaCompletenessInspector
             return CompletenessVerdict::Unknown;
         }
 
+        // Without FFmpeg nothing can answer, and on Windows the command would still start PowerShell
+        // for each file, which takes longer than the rest of a small scan.
+        if (!$this->toolPaths->canRun(ExternalTool::Ffmpeg)) {
+            return CompletenessVerdict::Unknown;
+        }
+
         if ($this->probesSpent >= SettingsRegistry::FILE_USE_COMPLETENESS_PROBES_PER_RUN) {
             if (!$this->budgetExhaustionReported) {
                 $this->budgetExhaustionReported = true;
