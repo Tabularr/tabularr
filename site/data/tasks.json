@@ -3006,7 +3006,7 @@
             "changes": {
                 "writes_files": true,
                 "mutates_files": true,
-                "stages_output": false,
+                "stages_output": true,
                 "reversible": false,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
@@ -3093,6 +3093,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -3127,7 +3128,9 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged",
                 "staged-by-other-task",
+                "rejected",
                 "in-use",
                 "processed",
                 "filtered",
@@ -3861,7 +3864,7 @@
             "changes": {
                 "writes_files": true,
                 "mutates_files": true,
-                "stages_output": false,
+                "stages_output": true,
                 "reversible": false,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
@@ -4045,6 +4048,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -4080,7 +4084,9 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged",
                 "staged-by-other-task",
+                "rejected",
                 "in-use",
                 "processed",
                 "filtered",
@@ -4238,7 +4244,7 @@
             "changes": {
                 "writes_files": true,
                 "mutates_files": true,
-                "stages_output": false,
+                "stages_output": true,
                 "reversible": false,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
@@ -4338,6 +4344,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -4373,7 +4380,9 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged",
                 "staged-by-other-task",
+                "rejected",
                 "in-use",
                 "processed",
                 "filtered",
@@ -6183,7 +6192,7 @@
             "changes": {
                 "writes_files": true,
                 "mutates_files": true,
-                "stages_output": false,
+                "stages_output": true,
                 "reversible": false,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
@@ -6284,6 +6293,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -6318,7 +6328,9 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged",
                 "staged-by-other-task",
+                "rejected",
                 "in-use",
                 "processed",
                 "filtered",
@@ -9532,7 +9544,7 @@
             "changes": {
                 "writes_files": true,
                 "mutates_files": true,
-                "stages_output": false,
+                "stages_output": true,
                 "reversible": false,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
@@ -9633,6 +9645,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -9667,7 +9680,9 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged",
                 "staged-by-other-task",
+                "rejected",
                 "in-use",
                 "processed",
                 "filtered",
@@ -20635,7 +20650,7 @@
             "changes": {
                 "writes_files": true,
                 "mutates_files": true,
-                "stages_output": false,
+                "stages_output": true,
                 "reversible": false,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
@@ -20707,6 +20722,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -20741,7 +20757,9 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged",
                 "staged-by-other-task",
+                "rejected",
                 "in-use",
                 "processed",
                 "filtered",
@@ -23110,7 +23128,7 @@
             "changes": {
                 "writes_files": true,
                 "mutates_files": true,
-                "stages_output": false,
+                "stages_output": true,
                 "reversible": false,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
@@ -23179,6 +23197,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -23214,7 +23233,9 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged",
                 "staged-by-other-task",
+                "rejected",
                 "in-use",
                 "processed",
                 "filtered",
@@ -23643,7 +23664,7 @@
             "changes": {
                 "writes_files": true,
                 "mutates_files": true,
-                "stages_output": false,
+                "stages_output": true,
                 "reversible": false,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
@@ -23746,6 +23767,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -23780,7 +23802,9 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged",
                 "staged-by-other-task",
+                "rejected",
                 "in-use",
                 "processed",
                 "filtered",
@@ -23798,7 +23822,7 @@
                 },
                 {
                     "reason": "The video has a data stream that cannot be preserved by this remux",
-                    "when": "An MP4 or M4V holds a data stream, such as a timecode or chapter text track, which the remux would drop."
+                    "when": "An MP4 or M4V holds a data stream that is no timecode, such as the GPS track of an action camera, which the remux would drop."
                 },
                 {
                     "reason": "The video already has a forced subtitle track",

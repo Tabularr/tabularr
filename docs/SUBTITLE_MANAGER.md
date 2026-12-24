@@ -965,7 +965,9 @@ renames an external file to match.
 Cover, whether each original stays or is kept in the trash, from the options the tasks run with.
 With Finished Output at Always Wait, `StagedOutputNote` says beside Apply, here and in Edit Tracks, that each
 new file or video waits in [Staged Files](TASK_ENGINE.md#staged-output). A label change of an MKV
-track is made in place, so it says nothing. Edit Subtitles opened from a staged row, by Open in Edit
+track is made in place, so the note says that it is written right away and that File History can
+restore the old values, with `StagedOutputNote::labelCounts()` counting the videos of each kind when a
+change covers both. Edit Subtitles opened from a staged row, by Open in Edit
 Subtitles, sends the row's ID with each step as `replaces_staged`, and its Apply runs Always Wait
 whatever the setting says, so the sentence says the new file takes the place of the output waiting
 in Staged Files, and the originals note is left out.

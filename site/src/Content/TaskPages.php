@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Site\Content;
 
+use Site\Markdown\HeadingIds;
+
 /**
  * Holds the manual's task groups to one page per built-in task, each in the shape a task page
  * has.
@@ -423,7 +425,8 @@ final readonly class TaskPages
                 $sections[$current] = [];
                 continue;
             }
-            if ($current !== null && $trimmed !== '') {
+            // An earlier name stands right under its heading and draws nothing, so the section opens after it.
+            if ($current !== null && $trimmed !== '' && ($fence !== null || preg_match(HeadingIds::EARLIER_NAME, $trimmed) !== 1)) {
                 $sections[$current][] = $trimmed;
             }
         }

@@ -107,6 +107,7 @@ final class StagingSkipsTest extends TestCase
         $set = $this->skips($repository)->forTask($ac3);
 
         self::assertSame(NameMark::fromStars('The output of Add Stereo AAC Track is waiting in *Staged Files*, so accept or reject it first'), $set->reportFor(1)?->summary);
+        self::assertSame('Add Stereo AAC Track', $set->waitingFor(1), 'The run\'s own line names the task too.');
         self::assertSame(FileReport::CODE_STAGED_BY_OTHER_TASK, $set->reportFor(1)->code);
         self::assertSame(FileReport::REASON_STAGED, $set->reportFor(2)?->summary, 'its own output keeps its own reason');
         self::assertSame(FileReport::REASON_STAGED, $set->reportFor(3)?->summary);

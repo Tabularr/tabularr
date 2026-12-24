@@ -258,7 +258,7 @@ abstract class NfoWriterDatabaseTest extends LibraryMutationDatabaseTest
                 return ['themoviedb', 'thetvdb'];
             }
 
-            public function fetchTitleArt(\App\Connections\Registry\Connection $connection, string $path, \App\Library\Models\ArtworkKind $kind, bool $original = false): ?\App\ImageCache\CoverImage
+            public function fetchTitleArt(\App\Connections\Registry\Connection $connection, string $path, \App\Library\Models\ArtworkKind $kind, bool $original = false, ?\App\ImageCache\ArtworkFetchDiagnostics $diagnostics = null): ?\App\ImageCache\CoverImage
             {
                 return null;
             }

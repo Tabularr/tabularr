@@ -12,7 +12,8 @@ final readonly class OrderWaitingFile
 {
     /**
      * @param string $remoteId The server's id of the item that plays the file.
-     * @param ServerEpisode $then The episode the server's list of the order gives the file.
+     * @param ServerEpisode $then The episode the server's list of the order gives the file, with the
+     *                            IDs of the episode the file holds where it is that episode.
      * @param string $label The file's season, episode, and title, such as "S01E11 Secrets and Lies".
      */
     public function __construct(
@@ -24,7 +25,7 @@ final readonly class OrderWaitingFile
     /** The file of a planned episode, or null for one the order gives no episode. */
     public static function of(PlannedEpisode $planned): ?self
     {
-        return $planned->then === null ? null : new self($planned->now->remoteId, $planned->then, self::labelOf($planned));
+        return $planned->then === null ? null : new self($planned->now->remoteId, $planned->then->withIdsOf($planned->held), self::labelOf($planned));
     }
 
     /**

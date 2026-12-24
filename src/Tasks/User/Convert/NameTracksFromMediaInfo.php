@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -36,6 +37,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -123,6 +126,11 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
         ],
     ],
     mutatesFiles        : true,
+    stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It writes each title from the track\'s MediaInfo, so the output holds no choice a person could correct, and another form of the titles is chosen in ' . NameMark::OPEN . 'Run Again with Other Options' . NameMark::CLOSE . '.',
+    ]),
+    sharedOptionDescriptions: [FinishedOutput::OPTION => FinishedOutput::DESCRIPTION_WITH_MKV_EDITS],
     leavesDiscTreesWhole: true,
     toolsFor            : [
         ToolFiles::MKV => [ExternalTool::MkvPropEdit],

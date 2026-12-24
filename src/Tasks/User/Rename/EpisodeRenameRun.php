@@ -309,7 +309,7 @@ final class EpisodeRenameRun
                 array_keys($this->titles),
                 fn(string $titlePath): bool => array_any(array_keys($this->moved), static fn(string $path): bool => str_starts_with($path, $titlePath . '/')),
             ));
-            $this->merge->mergeTitles(array_values(array_filter(array_intersect_key($this->titles, array_flip($changed)))))->log($this->resultHandler, __METHOD__);
+            $this->merge->mergeTitles(array_values(array_filter(array_intersect_key($this->titles, array_flip($changed)))), judgeServers: false)->log($this->resultHandler, __METHOD__);
             $this->broadcaster->afterRenumber($changed, $askMediaServers, array_values($this->moved));
         }
         $this->release();

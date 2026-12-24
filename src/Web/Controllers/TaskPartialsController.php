@@ -342,6 +342,7 @@ class TaskPartialsController
             'failureReasons'  => $failureReasons,
             'stagedCounts'    => $stagedResult->isSuccess() ? $stagedResult->getValue() : [],
             'blockedCounts'   => $this->blockedCounts($pageJobs),
+            'waitingCounts'   => $this->waitingInStagedFiles($pageJobs),
             'summary'         => $summary,
             'showReviewed'    => $filter->showReviewed,
             'page'            => $page,
@@ -396,6 +397,29 @@ class TaskPartialsController
         }
 
         return $counts;
+    }
+
+    /**
+     * How many files each finished run skipped because an output waited for them in Staged Files, by
+     * the task that made it, in one read for the page.
+     *
+     * @param array<int, TaskJob> $jobs
+     * @return array<int, array<string, int>> keyed by job id, without the runs that skipped none
+     */
+    private function waitingInStagedFiles(array $jobs): array
+    {
+        $jobIds = [];
+        foreach ($jobs as $job) {
+            if (!JobLifecycle::isUnfinishedStatus($job->status) && $job->resultSkipped > $job->resultDeferred) {
+                $jobIds[] = $job->id;
+            }
+        }
+        if ($jobIds === []) {
+            return [];
+        }
+        $result = $this->taskFileHistoryRepository->waitingInStagedFilesForJobs($jobIds)->log($this->resultHandler, __METHOD__);
+
+        return $result->isSuccess() ? $result->getValue() : [];
     }
 
     /**

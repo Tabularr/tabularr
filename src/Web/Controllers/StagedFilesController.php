@@ -132,8 +132,8 @@ class StagedFilesController
 
     /**
      * GET /ui/timeline/keyframes with `at`, and `staged_id` or `file_id`: the keyframes near a mark
-     * in the original of a staged output or in a library file, from twice as far around with `wide`, and with
-     * `indexed` as an earlier answer gave it.
+     * in the original of a staged output or in a library file, from twice as far around with `wide`, with
+     * `indexed` as an earlier answer gave it, and with `opens` for the read the dialog opens with.
      */
     public function timelineKeyframes(Request $request): Response
     {
@@ -144,6 +144,7 @@ class StagedFilesController
             Cast::toFloat($request->getQueryParam('at', 0)),
             Cast::toBool($request->getQueryParam('wide', false)),
             $indexed === null ? null : Cast::toBool($indexed),
+            Cast::toBool($request->getQueryParam('opens', false)),
         );
 
         return $this->answer($result, 'keyframes_unread');

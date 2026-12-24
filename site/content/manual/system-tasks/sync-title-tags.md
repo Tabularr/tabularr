@@ -73,6 +73,7 @@ Its built-in schedule runs it every day at 04:00, and a connection's own schedul
 ## Pitfalls and quirks
 
 ### Media servers tag only movies and series
+<!-- earlier name: plex-music-has-no-labels -->
 
 Plex labels only movies and series, and Tabularr sends Jellyfin and Emby tags only to movies and series too, so no link reaches an album.
 

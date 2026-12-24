@@ -35,7 +35,9 @@ use App\MediaServer\Support\MediaServerSyncStats;
  * leave the pending table.
  *
  * A read that failed is no answer. Its rows wait for the next read, and a row that has waited
- * {@see SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS} ends as unanswered. A row that
+ * {@see SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS} ends as unanswered. The end of the
+ * wait for a renamed file is kept as {@see \App\Library\Owed\OwedWorkLedger::MEDIA_SERVER_UNANSWERED}
+ * until the server answers, because what Tabularr holds of the series there is of the old names. A row that
  * ends because the server scanned without listing its file is recorded as the server's answer
  * for its title, which name matching reads.
  *
@@ -1170,7 +1172,8 @@ class MediaServerOwedReads
 
     /**
      * Ends rows older than {@see SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS} as the
-     * server's answer, with a notice per title.
+     * server's answer, with a notice per title. That a server gave no answer for a renamed file is
+     * kept, see {@see MediaServerOwedReadRepository::keepUnanswered()}.
      *
      * @param list<OwedRead>|list<LibraryWait> $rows
      * @param array<int, ReadableServer> $services
@@ -1180,6 +1183,8 @@ class MediaServerOwedReads
         if ($rows === []) {
             return;
         }
+        $this->repository->keepUnanswered(array_map(static fn(array $row): array => ['connection_id' => $row['connection_id'], 'media_file_id' => $row['media_file_id']], $rows))
+            ->log($this->resultHandler, __METHOD__);
         $this->endAnswered($rows);
         foreach (self::groupByTitle($rows) as $group) {
             $row = $group['row'];

@@ -1561,6 +1561,32 @@ final class MediaServerSyncPipelineTest extends TestCase
         self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM mediaserver_libraries WHERE remote_library_id = '3'"), 'a library not walked stores none');
     }
 
+    /**
+     * MEDIA-SERVER-MATCHING-KEEPS-ITS-MARKS-WHILE-A-SERVER-IS-OFF: a series whose renamed files the server
+     * gave no answer for is merged, which judges it, by the first pass that reads it, also one that
+     * changed no row. A targeted pass answers for the titles it fetched, and a walk for the folders of
+     * the libraries it read in full.
+     */
+    public function testThePassThatGetsTheAnswerMergesTheSeriesThatWaitedForIt(): void
+    {
+        $this->seedKnownTitle();
+        $asked = [];
+        $owedReads = self::createStub(MediaServerOwedReadRepository::class);
+        $owedReads->method('answered')->willReturnCallback(static function (int $connectionId, array $titleIds, \App\Core\Utils\FolderRoots $folders) use (&$asked): Result {
+            $asked[] = [$connectionId, $titleIds, $folders->holds('/media/Film')];
+
+            return Result::successWithArray([2]);
+        });
+        $merge = $this->createMock(MetadataMergeService::class);
+        $merge->expects(self::exactly(2))->method('mergeTitles')->with([2])->willReturn(Result::successWithInt(0));
+        $pipeline = $this->pipeline($merge, owedReads: $owedReads);
+
+        $pipeline->syncScopedForPaths(new FakeMediaServerSyncAdapter([], targetedWrites: false), MediaServerService::from('plex'), new stdClass(), ['/media/Film'], false, false, null, MusicSectionMode::Include);
+        $pipeline->syncConnection(new FakeMediaServerSyncAdapter([$this->library('1', MediaKind::Movie)]), $this->plex(), new stdClass(), null, false, false, null, MusicSectionMode::Include);
+
+        self::assertSame([[1, [2], false], [1, [], true]], $asked);
+    }
+
     /** A targeted plain pass that wrote and swept nothing neither sweeps nor merges. */
     public function testATargetedPassThatChangedNothingMergesNothing(): void
     {
@@ -1733,12 +1759,14 @@ final class MediaServerSyncPipelineTest extends TestCase
     {
         $owedReads = $this->createMock(MediaServerOwedReadRepository::class);
         $owedReads->expects(self::once())->method('forgetConnection')->with(self::greaterThan(0))->willReturn(Result::successWithInt(4));
+        $owedReads->method('answered')->willReturn(Result::successWithArray([]));
 
         $adapter = new FakeMediaServerSyncAdapter([$this->library('1', MediaKind::Movie, '/elsewhere')]);
         $this->pipeline(owedReads: $owedReads)->syncConnection($adapter, $this->plex(), new stdClass(), ['/media'], false, true, null, MusicSectionMode::Include);
 
         $kept = $this->createMock(MediaServerOwedReadRepository::class);
         $kept->expects(self::never())->method('forgetConnection');
+        $kept->method('answered')->willReturn(Result::successWithArray([]));
         $matched = new FakeMediaServerSyncAdapter([$this->library('1', MediaKind::Movie)], matchedFiles: 1, unmatchedFiles: 3);
         $this->pipeline(owedReads: $kept)->syncConnection($matched, $this->plex(), new stdClass(), ['/media'], false, true, null, MusicSectionMode::Include);
     }
@@ -2290,6 +2318,7 @@ final class MediaServerSyncPipelineTest extends TestCase
     {
         $owedReads = self::createStub(MediaServerOwedReadRepository::class);
         $owedReads->method('forgetConnection')->willReturn(Result::successWithInt(0));
+        $owedReads->method('answered')->willReturn(Result::successWithArray([]));
 
         return $owedReads;
     }

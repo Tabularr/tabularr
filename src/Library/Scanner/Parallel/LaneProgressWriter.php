@@ -186,6 +186,9 @@ final class LaneProgressWriter implements WorkProgressListener, ChangeCountListe
      * @param list<int> $mergeTitleIds
      * @param list<WaveTwoPassResult> $waveTwo
      * @param array<string, mixed> $notRead
+     * @param list<int> $fullSyncs The connections a media manager's lane read in a full sync but for
+     *        the albums it held back, from which wave 2 knows that it completes one, see
+     *        {@see \App\MediaManager\HeldBackAlbums}.
      */
     public function summary(
         array            $counts,
@@ -196,6 +199,7 @@ final class LaneProgressWriter implements WorkProgressListener, ChangeCountListe
         ?LaneServerReads $serverReads = null,
         array            $waveTwo = [],
         array            $notRead = [],
+        array            $fullSyncs = [],
     ): void {
         $summary = [
             'type' => 'summary',
@@ -210,6 +214,9 @@ final class LaneProgressWriter implements WorkProgressListener, ChangeCountListe
         $notRead = array_filter($notRead, static fn(mixed $found): bool => $found !== []);
         if ($notRead !== []) {
             $summary['notRead'] = $notRead;
+        }
+        if ($fullSyncs !== []) {
+            $summary['fullSyncs'] = $fullSyncs;
         }
         // Only a wave 2 lane makes passes of its own to report.
         if ($waveTwo !== []) {

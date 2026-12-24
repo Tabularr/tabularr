@@ -164,6 +164,23 @@ class TriggerRepository
     }
 
     /**
+     * Whether an app that Setup connected may still call the earlier URL of its trigger.
+     *
+     * @return Result<bool>
+     */
+    public function hasRetiredConnectionUrl(): Result
+    {
+        $any = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT EXISTS (SELECT 1 FROM triggers WHERE retired_hook_path IS NOT NULL AND connection_config_key IS NOT NULL)',
+            [],
+            'hasRetiredConnectionUrl',
+            LogCategory::forClass(self::class),
+        );
+
+        return $any->isFailure() ? $any : Result::successWithBool($any->getValue() === 1);
+    }
+
+    /**
      * Records the path the calling app may still call, such as the URL a settings file held, so
      * Settings, Triggers asks for the new one to be copied.
      *

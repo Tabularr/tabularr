@@ -12,6 +12,7 @@ use App\Streaming\HlsProcessSupervisor;
 use App\Tasks\Housekeeping\HlsSessionSweeper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\Temp\CreatesDirectoryLinks;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -176,7 +177,7 @@ final class HlsSessionSweeperTest extends TestCase
     /** A PID that is certainly not running, in the lock's own `pid:<n>` format. */
     private function writeDeadLock(string $session): void
     {
-        file_put_contents($session . '/.hls.lock', 'pid:999123');
+        file_put_contents($session . '/.hls.lock', 'pid:' . NoSuchProcess::PID);
     }
 
     /**

@@ -48,6 +48,7 @@ final class SetupSafetyStepTest extends SettingsControllerFixture
         self::assertSame(['Read Only', 'Read and Write'], array_column($view['access'], 'label'));
         self::assertSame([true, false], array_column($view['access'], 'checked'));
         self::assertSame(['Refused', 'Allowed'], array_column($view['outside'], 'label'));
+        self::assertSame(['Automatic' => true, 'Wait When Unsure' => false, 'Always Wait' => false], array_column($view['finishedOutput'], 'checked', 'label'));
         self::assertSame(['mediainfo', 'ffmpeg', 'mkvtoolnix'], array_column($view['tools'], 'package'));
         self::assertSame([false, false, false], array_column($view['tools'], 'installed'));
         self::assertSame([true, true, false], array_column($view['tools'], 'checked'));

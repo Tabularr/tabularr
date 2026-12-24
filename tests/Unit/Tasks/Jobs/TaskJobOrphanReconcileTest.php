@@ -41,6 +41,7 @@ use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\Tasks\RecordingTaskLogRepository;
 use Tests\Support\Tasks\StoppedRunLogs;
 use Tests\Support\Tasks\StoredRuns;
@@ -67,7 +68,7 @@ final class TaskJobOrphanReconcileTest extends TestCase
     use CreatesTemporaryDirectories;
 
     /** A PID that is certainly not alive. */
-    private const int DEAD_PID = 999999;
+    private const int DEAD_PID = NoSuchProcess::PID;
 
     private string $tempDir;
     private string $previousDataRoot = '';

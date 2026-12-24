@@ -50,7 +50,6 @@ final class RebuildEpisodeMatchesDuty implements BackgroundDuty
 
     public function __construct(
         private readonly EpisodeMapRepository $maps,
-        private readonly EpisodeMapBuilder $builder,
         private readonly ActiveLibraryScans $scans,
         private readonly BackgroundTaskRoom $room,
         private readonly AfterStartupLauncher $launcher,
@@ -81,7 +80,7 @@ final class RebuildEpisodeMatchesDuty implements BackgroundDuty
             return Result::noOp();
         }
         $this->lastTick = $this->clock->now();
-        $waiting = $this->maps->seriesMatchedBefore($this->builder->keyMark(), 0, 1)->log($this->handler, __METHOD__);
+        $waiting = $this->maps->seriesMatchedBefore(EpisodeMapBuilder::markOf(EpisodeMapBuilder::VERSION), 0, 1)->log($this->handler, __METHOD__);
         if ($waiting->isFailure()) {
             $this->wait = self::TICK_SECONDS;
 

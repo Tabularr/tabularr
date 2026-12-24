@@ -113,7 +113,7 @@ does. These differ, and each has failed a test on Linux that passed on Windows.
 | Linux lists a folder in no order | It sorts, or reads the order from the disk |
 | Linux runs a script by its name only when it is marked as a program | It calls `chmod()` on the script it wrote |
 | `escapeshellarg()` and the name limit are the system's own | It asks for the system's own form |
-| A test beside it, or before it, shares the machine | It uses no process number another program can have, no clock from the machine's start, and no memory limit below what the process already uses |
+| A test beside it, or before it, shares the machine | It uses no process number another program can have, but `NoSuchProcess::PID`, no clock from the machine's start, and no memory limit below what the process already uses |
 
 A test is left out on Linux only when what it checks exists on Windows alone, with
 `#[RequiresOperatingSystemFamily('Windows')]`, whose message says so.
@@ -131,6 +131,7 @@ Each shape below passes against broken code.
 | `isSuccess() \|\| isFailure()` | It accepts every outcome, a crash included. | Assert the one outcome the test is about. |
 | Reflection into a private method | The test calls the method under inputs production never computes. | The public entry point, observed where the result lands. |
 | `usleep()` and a time bound | The bound passes on a slow machine and on a wrong accumulator. | An injected clock and exact values. |
+| A pause before the test acts, or a limit near what the work takes | A landing runs a program 20 times slower than a quiet machine, so the pause ends too soon and the limit meets a right answer. | The event itself: a line the child writes once it is ready, a lock it holds while it lives, or a record that only the right path leaves. |
 | A test in a legacy folder | It is not found beside its subject, and duplicates grow beside it. | The mirrored path, with any unique case folded into the mirror. |
 
 `Result` is final, so PHPUnit cannot generate a return value for a mocked method that returns

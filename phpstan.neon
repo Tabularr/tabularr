@@ -84,6 +84,7 @@ parameters:
         - tools/gate/checked.php
         - tools/gate/renumber.php
         - tools/gate/landing.php
+        - tools/gate/progress.php
         - tools/gate/environment.php
         # PreviewServerTest loads the preview launcher's path rules directly.
         - tools/preview-server-core.php
@@ -134,6 +135,9 @@ parameters:
         # And for the release record: ReleasedSchemasTest require_once's this, so the rules it
         # holds the code to are the ones `tools/released-schemas.php` writes by.
         - tools/released-schemas-core.php
+        # And for the published headings: PublishedHeadingsTest require_once's this, so the rules it
+        # holds the pages to are the ones `tools/published-headings.php` writes the record by.
+        - tools/published-headings-core.php
         - tools/audit-desktop-crates-core.php
     treatPhpDocTypesAsCertain: false
 
@@ -258,6 +262,10 @@ services:
                 # SettingReadMustUseRegistryDefaultRule keeps it unreachable in committed
                 # code, so the LogicException tripwire is the correct shape here.
                 - App\Config\SettingsRegistry
+                # PHP makes the service of a lazy proxy inside a call of the service's own method,
+                # so a service the container cannot build has no Result to be returned in.
+                # DeferredDuty turns the failure into one.
+                - App\Core\Background\DeferredService
                 # The preset website's build stops at the first thing it cannot draw, and only its
                 # command calls it, so there is no Result chain to return a failure to.
                 - PresetSite\Preview\CatalogBuilder

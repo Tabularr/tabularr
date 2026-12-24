@@ -364,13 +364,73 @@ final class MediaServerNotifierTest extends TestCase
         self::assertSame(['forget', 'plex', $root . '/Old'], $left->getArrayCopy()[count($left) - 1]);
     }
 
+    /**
+     * At the end of a run Plex is asked soon about the folder a title left only where a video of the title
+     * has an identical copy, and only once the run sent its library scans. The other title's folder waits
+     * for a read that sees a file there, so it costs Plex no request.
+     */
+    public function testOnlyTheFolderOfATitleWithACopiedVideoIsAskedAboutAfterTheRun(): void
+    {
+        $left = new \ArrayObject();
+        $this->leftFolders = $this->leftFolderSpy($left);
+        $this->copiedFrom = ['C:/media/Copied'];
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], new LibraryPath('C:/media', 'series', 1, null, false, ['plex']));
+        $plex->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'Location' => [['path' => '/srv/media']]]]));
+        $plex->expects(self::never())->method('getMetadata');
+        $plex->method('refreshSectionPath')->willReturnCallback(static function (string ...$with) use ($left): Result {
+            $left->append(['library scan', $with[3]]);
+
+            return Result::success();
+        });
+        $changes = [
+            ['kind' => 'folder', 'oldPath' => 'C:/media/Copied', 'newPath' => 'C:/media/Copied New'],
+            ['kind' => 'folder', 'oldPath' => 'C:/media/Alone', 'newPath' => 'C:/media/Alone New'],
+        ];
+
+        $notifier->beginRun();
+        $notifier->afterMoveOrRename($changes, true);
+        self::assertNotContains('askSoon', array_column($left->getArrayCopy(), 0), 'The run goes on.');
+        $notifier->endRun();
+        $calls = array_values($left->getArrayCopy());
+        self::assertSame([['askSoon', 'plex', 'C:/media/Copied']], array_slice($calls, -1));
+        self::assertCount(1, array_keys(array_column($calls, 0), 'askSoon', true));
+        self::assertContains('library scan', array_column($calls, 0));
+
+        $left->exchangeArray([]);
+        $notifier->afterMoveOrRename([$changes[0]], true);
+        self::assertSame([['askSoon', 'plex', 'C:/media/Copied']], array_slice(array_values($left->getArrayCopy()), -1), 'A move outside a run is asked about too.');
+    }
+
+    /** While Plex lists a file at the old folder alone, a title with a copied video is asked about again and any other waits for a read. */
+    public function testAFolderPlexIsNotDoneWithIsAskedAboutAgainOnlyForACopiedVideo(): void
+    {
+        $root = str_replace('\\', '/', $this->createTemporaryDirectory('left-folder-again'));
+        mkdir($root . '/New');
+        $left = new \ArrayObject();
+        $this->leftFolders = $this->leftFolderSpy($left);
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], new LibraryPath($root, 'series', 1, null, false, ['plex']), items: [$root . '/New' => ['900']]);
+        $plex->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'Location' => [['path' => '/srv/media'], ['path' => $root]]]]));
+        $plex->method('getMetadata')->willReturn(Result::successWithArray(['type' => 'movie', 'librarySectionID' => 7, 'Media' => [['Part' => [['file' => $root . '/Old/a.mkv']]]]]));
+        $plex->expects(self::never())->method('refreshSectionPath');
+
+        self::assertFalse($notifier->dropLeftFolder('plex', $root . '/Old', $root . '/New'));
+        $this->copiedFrom = [$root . '/Old'];
+        self::assertFalse($notifier->dropLeftFolder('plex', $root . '/Old', $root . '/New'));
+
+        self::assertSame([['wait', 'plex', $root . '/Old'], ['askAgain', 'plex', $root . '/Old']], $left->getArrayCopy());
+    }
+
+    /** @var list<string> The folders left by a title one of whose videos has an identical copy. */
+    private array $copiedFrom = [];
+
     private ?\App\MediaServer\Repositories\MediaServerLeftFolderRepository $leftFolders = null;
 
     /** @param \ArrayObject<int, list<string>> $calls */
     private function leftFolderSpy(\ArrayObject $calls): \App\MediaServer\Repositories\MediaServerLeftFolderRepository
     {
         $left = self::createStub(\App\MediaServer\Repositories\MediaServerLeftFolderRepository::class);
-        foreach (['record', 'forget', 'wait'] as $method) {
+        $left->method('holdsACopiedVideo')->willReturnCallback(fn(string $from): Result => Result::successWithBool(in_array($from, $this->copiedFrom, true)));
+        foreach (['record', 'forget', 'wait', 'askSoon', 'askAgain'] as $method) {
             $left->method($method)->willReturnCallback(static function (?string ...$with) use ($calls, $method): Result {
                 $calls->append([$method, ...array_values(array_filter($with, is_string(...)))]);
 

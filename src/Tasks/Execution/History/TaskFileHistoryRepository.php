@@ -536,6 +536,59 @@ class TaskFileHistoryRepository
     }
 
     /**
+     * How many files each of these runs skipped because an output waited for them in Staged Files,
+     * by the task that made it, or '' for the run's own task. A run that skipped none is left out.
+     * A file whose reason names another task keeps its report, and the run's list of reasons holds
+     * the sentence for its own task's outputs, so neither read goes through the run's whole list.
+     *
+     * @param list<int> $jobIds
+     * @return Result<array<int, array<string, int>>>
+     */
+    public function waitingInStagedFilesForJobs(array $jobIds): Result
+    {
+        if ($jobIds === []) {
+            return Result::successWithArray([], 'No job IDs provided.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $allocator = new SqlPlaceholderAllocator();
+        $in = SqlFragment::placeholders($jobIds, $allocator, SQLITE3_INTEGER);
+        /* sql-identifier: fixed identifiers and bound predicates */
+        $rowsResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT job_id, summary, COUNT(1) AS total FROM (
+                 SELECT f.job_id, json_extract(f.report_json, \'$.summary\') AS summary
+                 FROM "runtime"."job_files" f
+                 WHERE f.job_id IN (' . $in->sql . ') AND f.status = \'skipped\' AND json_valid(f.report_json)
+                     AND (json_extract(f.report_json, \'$.code\') = :other_task OR json_extract(f.report_json, \'$.summary\') = :own_task)
+                 UNION ALL
+                 SELECT r.job_id, r.summary
+                 FROM "runtime"."job_file_reasons" r
+                 JOIN "runtime"."job_listed_files" l ON l.job_id = r.job_id AND l.state = :skipped AND l.reason_id = r.reason_id
+                 WHERE r.job_id IN (' . $in->sql . ') AND r.summary = :own_task
+                     AND NOT EXISTS (SELECT 1 FROM "runtime"."job_files" d WHERE d.id = l.job_file_id AND d.report_json IS NOT NULL)
+             )
+             GROUP BY job_id, summary
+             ORDER BY job_id, total DESC, summary',
+            $in->bindings + [
+                ':other_task' => [FileReport::CODE_STAGED_BY_OTHER_TASK, SQLITE3_TEXT],
+                ':own_task'   => [FileReport::REASON_STAGED, SQLITE3_TEXT],
+                ':skipped'    => [JobFileState::Skipped->value, SQLITE3_INTEGER],
+            ],
+            'waitingInStagedFilesForJobs',
+            LogCategory::forClass(self::class),
+        );
+        if ($rowsResult->isFailure()) {
+            return $rowsResult;
+        }
+
+        $waiting = [];
+        foreach ($rowsResult->getValue() as $row) {
+            $waiting[RowCast::int($row['job_id'])][FileReport::stagedTaskOf(RowCast::string($row['summary']))] = RowCast::int($row['total']);
+        }
+
+        return Result::successWithArray($waiting, 'Files with a waiting output counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Whether the file listed in `l` has a blocked reason, as 1 or 0. A file whose detail row
      * holds a report keeps its reason there, and any other file in the run's list of reasons.
      *

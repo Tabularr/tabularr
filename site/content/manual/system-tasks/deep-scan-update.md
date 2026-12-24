@@ -39,6 +39,8 @@ It changes no media file, so there is nothing to undo. It only updates Tabularr'
 The same as {task:df67aee3}. Without a Jellyfin or Emby connection, it does exactly what {task:df67aee3} does.
 
 ## Options
+<!-- earlier name: include-all-libraries-and-libraries-to-cover -->
+<!-- earlier name: worker-memory-limit -->
 
 <!-- task:options 46b98506 -->
 
@@ -68,7 +70,7 @@ Comparing is cheaper than writing, but every source is still read in full, so a 
 
 ### TMDB or TVDB can stop answering partway
 
-A provider that keeps answering that it has too many requests, or that stops answering, ends its part of the run early. Every title it did not reach keeps what Tabularr held, with nothing marked as failed, and the next {task:df67aee3} asks the provider for none of them. The closing line names the provider and why it stopped, as in "60 titles checked against TMDB, none corrected, 12 could not be checked, and the rest were not checked, because TMDB still answered that it had too many requests after every retry, so the next Deep Scan & Update checks them". Only the next {task:46b98506} checks those titles again, so run it once more by hand when you want them checked sooner.
+A provider that keeps answering that it has too many requests, or that stops answering, ends its part of the run early. Every title it did not reach keeps what Tabularr held, with nothing marked as failed, and the next {task:df67aee3} asks the provider for none of them. The closing line names the provider and why it stopped, as in "60 titles checked against TMDB, none corrected, 12 could not be checked, and the rest were not checked, because TMDB still answered that it had too many requests after every retry, so the next Deep Scan & Update checks them". Only the next {task:46b98506} checks those titles again. It starts with them and then goes on to the others, so run it once more by hand when you want them checked sooner.
 
 ### It does not read MediaInfo again
 

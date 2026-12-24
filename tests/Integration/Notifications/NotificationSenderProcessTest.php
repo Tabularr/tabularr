@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Notifications;
 
 use App\Config\AppDataRoot;
+use App\Config\SettingsRegistry;
 use App\Core\Process\ProcessEnvironment;
 use App\Core\Utils\RowCast;
 use App\Notifications\NotificationDeliveryDraft;
@@ -54,9 +55,10 @@ final class NotificationSenderProcessTest extends ControllerDatabaseTest
 
     public function testTwoSendersWithoutTheLockDeliverEachRowOnceAndInOrder(): void
     {
-        // Each answer waits 400 ms, so one sender alone would take over two seconds and the
-        // second boots while the first is still sending.
-        $port = $this->startReceiver(400);
+        // One sender has at most four requests open, one for each target of its round, so the
+        // fifth is the other sender's. The receiver answers none before it, so neither sender can
+        // have sent everything while the other has not begun.
+        $port = $this->startReceiver(400, SettingsRegistry::NOTIFICATIONS_WEBHOOK_CONCURRENCY + 1);
         $targets = [];
         // Eight targets are two rounds' worth, so each sender finds heads the other has not
         // claimed. With four or fewer the first sender's round claims every head.
@@ -65,8 +67,13 @@ final class NotificationSenderProcessTest extends ControllerDatabaseTest
         }
         $this->queue($targets, 3);
 
-        $first = $this->start(dirname(__DIR__, 2) . '/Support/Notifications/run_sender.php');
-        $second = $this->start(dirname(__DIR__, 2) . '/Support/Notifications/run_sender.php');
+        $first = $this->start(dirname(__DIR__, 2) . '/Support/Notifications/run_sender.php', $this->work);
+        $second = $this->start(dirname(__DIR__, 2) . '/Support/Notifications/run_sender.php', $this->work);
+        $until = microtime(true) + 90;
+        while (count(glob($this->work . '/started-*') ?: []) < 2 && microtime(true) < $until) {
+            usleep(10_000);
+        }
+        touch($this->work . '/go');
         $pids = [$this->finish($first), $this->finish($second)];
 
         $received = $this->received();
@@ -175,7 +182,7 @@ final class NotificationSenderProcessTest extends ControllerDatabaseTest
     }
 
     /** @return resource */
-    private function start(string $script)
+    private function start(string $script, string ...$arguments)
     {
         self::assertFileExists($script);
         // A ParaTest worker can carry a variable named with digits alone, which getenv() would
@@ -184,7 +191,7 @@ final class NotificationSenderProcessTest extends ControllerDatabaseTest
         self::assertTrue($environment->isSuccess(), $environment->getMessage());
         $name = basename($script, '.php') . '-' . uniqid();
         $process = proc_open(
-            [PHP_BINARY, $script],
+            [PHP_BINARY, $script, ...array_values($arguments)],
             [0 => ['file', $this->nullDevice(), 'r'], 1 => ['file', $this->work . '/' . $name . '.out', 'w'], 2 => ['file', $this->work . '/' . $name . '.err', 'w']],
             $pipes,
             null,
@@ -217,11 +224,11 @@ final class NotificationSenderProcessTest extends ControllerDatabaseTest
         return $pid;
     }
 
-    private function startReceiver(int $delayMs): int
+    private function startReceiver(int $delayMs, int $together = 0): int
     {
         $script = dirname(__DIR__, 2) . '/Support/Http/webhook_receiver_server.php';
         $process = proc_open(
-            [PHP_BINARY, $script, $this->work . '/port', $this->work . '/requests.ndjson', (string) $delayMs, '204', '120'],
+            [PHP_BINARY, $script, $this->work . '/port', $this->work . '/requests.ndjson', (string) $delayMs, '204', '120', (string) $together],
             [0 => ['file', $this->nullDevice(), 'r'], 1 => ['file', $this->work . '/receiver.out', 'w'], 2 => ['file', $this->work . '/receiver.err', 'w']],
             $pipes,
         );

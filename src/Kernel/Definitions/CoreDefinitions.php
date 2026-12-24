@@ -15,9 +15,12 @@ use App\Connections\Registry\ConnectionAvailabilityHealthCheck;
 use App\Connections\Registry\ConnectionHostLabels;
 use App\Connections\Registry\ConnectionKeyHealthCheck;
 use App\Connections\Registry\ConnectionMonitoringDuty;
+use App\Core\Background\BackgroundDuties;
+use App\Core\Background\BackgroundDuty;
 use App\Core\Background\BackgroundLauncher;
 use App\Core\Background\BackgroundRunner;
 use App\Core\Background\BackgroundSupervisor;
+use App\Core\Background\DeferredDuty;
 use App\Core\Background\RunnerStartupWait;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\DatabaseEpoch;
@@ -394,11 +397,71 @@ final class CoreDefinitions
             // The read half, bound to the store, so the player, the backup task, trash and
             // the output temp path depend on the question rather than on a table.
             DirectoryWriteAccess::class          => get(DirectoryWriteProbeRepository::class),
-            // The one always-on background process. Its duty list is an array, which
-            // autowiring cannot fill, and the order is the tick order. Scheduling comes
-            // first so a due schedule is never held behind a watch pass that blocks on its
-            // inotify pipe. Notification dispatch follows it, so a due retry starts its sender
-            // in the same pass, and the script task watch follows that.
+            // The duties of the one always-on background process, by the name each gives itself, in
+            // tick order. Scheduling comes first so a due schedule is never held behind a watch pass
+            // that blocks on its inotify pipe. Notification dispatch follows it, so a due retry
+            // starts its sender in the same pass, and the script task watch follows that. The
+            // runner's own memory release looks last, so a duty that just took on a backlog keeps
+            // the runner from counting as idle. Each duty is made at its first tick, and a new one
+            // each time, because a duty whose services could not be made starts afresh. A service
+            // that a duty needs only once it has something to do is deferred() in the duty's own
+            // definition, so the runner never holds the code of work it does not do.
+            BackgroundDuties::class => static function (Container $container): BackgroundDuties {
+                $duties = [];
+                foreach ([
+                    'held-calls'                  => \App\Web\Api\HeldCalls\HeldCallsDuty::class,
+                    // Before the scheduling duty, whose first pass starts what waits in the queue.
+                    'startup-wait'                => \App\Tasks\Execution\StartupWaitDuty::class,
+                    'scheduling'                  => SchedulingDuty::class,
+                    'notification-dispatch'       => NotificationDispatchDuty::class,
+                    'script-task-watch'           => \App\Tasks\Scripts\ScriptTaskWatchDuty::class,
+                    'job-deadlines'               => \App\Tasks\Execution\JobDeadlineDuty::class,
+                    'task-stalls'                 => \App\Tasks\Execution\TaskStallDuty::class,
+                    'run-worker-pulse'            => \App\Tasks\Execution\RunWorkerPulseDuty::class,
+                    'hls-output'                  => \App\Streaming\HlsOutputDuty::class,
+                    'hls-idle'                    => \App\Streaming\HlsIdleSessionDuty::class,
+                    'finish-media-server-reads'   => \App\Tasks\System\FinishMediaServerReadsDuty::class,
+                    'scan-feed-follow-up'         => \App\Tasks\System\ScanFeedFollowUpDuty::class,
+                    'owed-media-server-scans'     => \App\MediaServer\Notify\OwedScanDuty::class,
+                    'left-title-folders'          => \App\MediaServer\Notify\LeftFolderDuty::class,
+                    'nfo-reads'                   => \App\MediaServer\NfoReads\NfoReadDuty::class,
+                    'save-posters'                => \App\Tasks\System\SavePostersDuty::class,
+                    'connection-data-clears'      => \App\Tasks\System\ConnectionDataClearDuty::class,
+                    'fetch-other-orders-catch-up' => \App\Tasks\System\FetchOtherOrdersCatchUpDuty::class,
+                    'compress-update-backups'     => \App\Tasks\System\CompressUpdateBackupsDuty::class,
+                    'rebuild-episode-matches'     => \App\Tasks\System\RebuildEpisodeMatchesDuty::class,
+                    'connection-use-owed'         => \App\Tasks\System\ConnectionUseOwedDuty::class,
+                    'setup-trigger-urls'          => \App\Web\Setup\SetupTriggerUrlDuty::class,
+                    'reorder-renames'             => \App\Web\Services\ReorderRenameDuty::class,
+                    'subtitle-downloads'          => \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class,
+                    'read-new-subtitles'          => \App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty::class,
+                    'read-speech-profiles'        => \App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty::class,
+                    'watch-history-put-back'      => \App\Tasks\System\WatchPutBackDuty::class,
+                    'owed-trash-records'          => \App\Tasks\System\OwedTrashRecordDuty::class,
+                    'stopped-renames'             => \App\Tasks\System\StoppedRenamesDuty::class,
+                    'stopped-mkv-edits'           => \App\MediaProcessing\Pipeline\Services\StoppedMkvEditsDuty::class,
+                    'episode-order-groups'        => \App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty::class,
+                    'statistics-writer-backfill'  => \App\Tasks\System\StatisticsWriterBackfillDuty::class,
+                    'mediainfo-derivation'        => \App\Tasks\System\MediaInfoDerivationDuty::class,
+                    'connections'                 => ConnectionMonitoringDuty::class,
+                    'plex-provider-host-lookup'   => \App\Web\PlexProvider\PlexProviderHostLookupDuty::class,
+                    'this-machine-names'          => \App\Core\Net\ThisMachineNamesDuty::class,
+                    'unfinished-downloads'        => \App\Tools\Provisioning\UnfinishedDownloadsDuty::class,
+                    'library-write-recheck'       => RefusedLibraryRecheckDuty::class,
+                    'refused-share-scans'         => \App\Tasks\System\RefusedShareScanDuty::class,
+                    'held-folders'                => \App\Tasks\System\HeldFolderDuty::class,
+                    'waiting-folder-ignore'       => \App\Tasks\System\WaitingFolderIgnoreDuty::class,
+                    'library-root-presence'       => LibraryRootPresenceDuty::class,
+                    'health-notifications'        => \App\Notifications\HealthNotificationDuty::class,
+                    'watch'                       => WatchDuty::class,
+                    'runner-memory-release'       => RunnerMemoryReleaseDuty::class,
+                ] as $name => $class) {
+                    $duties[] = new DeferredDuty($name, static fn(): BackgroundDuty => self::makeNew($container, $class), self::resolve($container, MonotonicClock::class));
+                }
+
+                return new BackgroundDuties($duties);
+            },
+            // The one always-on background process.
             BackgroundRunner::class => function (Container $container) {
                 return new BackgroundRunner(
                     self::resolve($container, \App\Core\Utils\MonotonicClock::class),
@@ -410,54 +473,7 @@ final class CoreDefinitions
                     self::resolve($container, PendingSchemaMigration::class),
                     self::resolve($container, ResultHandler::class),
                     self::resolve($container, Logger::class),
-                    [
-                        self::resolve($container, \App\Web\Api\HeldCalls\HeldCallsDuty::class),
-                        // Before the scheduling duty, whose first pass starts what waits in the queue.
-                        self::resolve($container, \App\Tasks\Execution\StartupWaitDuty::class),
-                        self::resolve($container, SchedulingDuty::class),
-                        self::resolve($container, NotificationDispatchDuty::class),
-                        self::resolve($container, \App\Tasks\Scripts\ScriptTaskWatchDuty::class),
-                        self::resolve($container, \App\Tasks\Execution\JobDeadlineDuty::class),
-                        self::resolve($container, \App\Tasks\Execution\TaskStallDuty::class),
-                        self::resolve($container, \App\Tasks\Execution\RunWorkerPulseDuty::class),
-                        self::resolve($container, \App\Streaming\HlsOutputDuty::class),
-                        self::resolve($container, \App\Streaming\HlsIdleSessionDuty::class),
-                        self::resolve($container, \App\Tasks\System\FinishMediaServerReadsDuty::class),
-                        self::resolve($container, \App\Tasks\System\ScanFeedFollowUpDuty::class),
-                        self::resolve($container, \App\MediaServer\Notify\OwedScanDuty::class),
-                        self::resolve($container, \App\MediaServer\Notify\LeftFolderDuty::class),
-                        self::resolve($container, \App\MediaServer\NfoReads\NfoReadDuty::class),
-                        self::resolve($container, \App\Tasks\System\SavePostersDuty::class),
-                        self::resolve($container, \App\Tasks\System\ConnectionDataClearDuty::class),
-                        self::resolve($container, \App\Tasks\System\FetchOtherOrdersCatchUpDuty::class),
-                        self::resolve($container, \App\Tasks\System\CompressUpdateBackupsDuty::class),
-                        self::resolve($container, \App\Tasks\System\RebuildEpisodeMatchesDuty::class),
-                        self::resolve($container, \App\Tasks\System\ConnectionUseOwedDuty::class),
-                        self::resolve($container, \App\Web\Setup\SetupTriggerUrlDuty::class),
-                        self::resolve($container, \App\Web\Services\ReorderRenameDuty::class),
-                        self::resolve($container, \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class),
-                        self::resolve($container, \App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty::class),
-                        self::resolve($container, \App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty::class),
-                        self::resolve($container, \App\Tasks\System\WatchPutBackDuty::class),
-                        self::resolve($container, \App\Tasks\System\OwedTrashRecordDuty::class),
-                        self::resolve($container, \App\Tasks\System\StoppedRenamesDuty::class),
-                        self::resolve($container, \App\MediaProcessing\Pipeline\Services\StoppedMkvEditsDuty::class),
-                        self::resolve($container, \App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty::class),
-                        self::resolve($container, \App\Tasks\System\StatisticsWriterBackfillDuty::class),
-                        self::resolve($container, \App\Tasks\System\MediaInfoDerivationDuty::class),
-                        self::resolve($container, ConnectionMonitoringDuty::class),
-                        self::resolve($container, \App\Web\PlexProvider\PlexProviderHostLookupDuty::class),
-                        self::resolve($container, \App\Core\Net\ThisMachineNamesDuty::class),
-                        self::resolve($container, \App\Tools\Provisioning\UnfinishedDownloadsDuty::class),
-                        self::resolve($container, RefusedLibraryRecheckDuty::class),
-                        self::resolve($container, \App\Tasks\System\RefusedShareScanDuty::class),
-                        self::resolve($container, \App\Tasks\System\HeldFolderDuty::class),
-                        self::resolve($container, \App\Tasks\System\WaitingFolderIgnoreDuty::class),
-                        self::resolve($container, LibraryRootPresenceDuty::class),
-                        self::resolve($container, \App\Notifications\HealthNotificationDuty::class),
-                        self::resolve($container, WatchDuty::class),
-                        self::resolve($container, RunnerMemoryReleaseDuty::class),
-                    ],
+                    self::resolve($container, BackgroundDuties::class)->all,
                     self::resolve($container, EventFlusher::class),
                     self::resolve($container, EventRecorder::class),
                     startupWait: self::resolve($container, RunnerStartupWait::class),
@@ -491,7 +507,8 @@ final class CoreDefinitions
                 : new InProcessWatchScopeCounter(),
             RefusedLibraryRecheckDuty::class => autowire(),
             \App\Tasks\System\RefusedShareScanDuty::class => autowire(),
-            \App\Tasks\System\HeldFolderDuty::class => autowire(),
+            \App\Tasks\System\HeldFolderDuty::class => autowire()
+                ->constructorParameter('scans', self::deferred(\App\Tasks\System\HeldFolderScans::class)),
             \App\Tasks\System\WaitingFolderIgnoreDuty::class => autowire(),
             LibraryRootPresenceDuty::class   => autowire(),
             // App-wide memory reporting. ProcessMemoryReader's constructor parameters are its
@@ -608,23 +625,14 @@ final class CoreDefinitions
             AutomaticSettings::class       => autowire(),
             RunnerReleaseRequest::class    => fn(): RunnerReleaseRequest
                 => new RunnerReleaseRequest(AppDataRoot::runtimeDir() . '/' . RunnerReleaseRequest::FILE_NAME),
-            // The runner's own release looks last in a pass, so a duty that just took on a
-            // backlog keeps it from counting as idle. The duties that work in the runner's own
-            // process are the same instances the runner ticks.
+            // It asks the duties the runner ticks whether one has work in hand.
             RunnerMemoryReleaseDuty::class => fn(Container $container): RunnerMemoryReleaseDuty => new RunnerMemoryReleaseDuty(
                 self::resolve($container, MonotonicClock::class),
                 self::resolve($container, Config::class),
                 self::resolve($container, TaskJobRepository::class),
                 self::resolve($container, MemoryReclaimer::class),
                 self::resolve($container, RunnerReleaseRequest::class),
-                [
-                    self::resolve($container, \App\MediaServer\Notify\OwedScanDuty::class),
-                    self::resolve($container, \App\MediaServer\NfoReads\NfoReadDuty::class),
-                    self::resolve($container, \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class),
-                    self::resolve($container, \App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty::class),
-                    self::resolve($container, \App\Tasks\System\StatisticsWriterBackfillDuty::class),
-                    self::resolve($container, \App\Tasks\System\MediaInfoDerivationDuty::class),
-                ],
+                self::resolve($container, BackgroundDuties::class)->all,
                 self::resolve($container, ByteFormatter::class),
                 self::resolve($container, ResultHandler::class),
                 self::resolve($container, Logger::class),
@@ -684,6 +692,8 @@ final class CoreDefinitions
             //
             // Order does not matter, because SystemHealthService sorts by severity, so a new
             // check is appended rather than inserted.
+            \App\Notifications\HealthNotificationDuty::class => autowire()
+                ->constructorParameter('health', self::deferred(SystemHealthService::class)),
             SystemHealthService::class    => function (Container $container): SystemHealthService {
                 return new SystemHealthService(
                     [

@@ -171,13 +171,16 @@ final class ChildProcessDirectoryHandleOpenerTest extends TestCase
     /**
      * The answers until the opener owes none, read the way the backend reads them, pass by pass.
      *
+     * The opener has limits of its own for a child that does not start and for one that does not
+     * answer, and it owes nothing once one of them has passed, so this loop needs none. One of
+     * 15 seconds gave up on a child whose PHP a busy computer had not started yet.
+     *
      * @return list<array{handle: int, error: int}>
      */
     private function collect(ChildProcessDirectoryHandleOpener $opener): array
     {
         $answers = [];
-        $deadline = hrtime(true) + 15e9;
-        while ($opener->isPending() && hrtime(true) < $deadline) {
+        while ($opener->isPending()) {
             $answers = [...$answers, ...$opener->answers(1.0)];
         }
 

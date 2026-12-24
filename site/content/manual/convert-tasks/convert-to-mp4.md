@@ -31,7 +31,7 @@ The task rewrites each such file with FFmpeg as an MP4, puts the index at the st
 3. It sorts the subtitle tracks the same MediaInfo lists. SRT, ASS, SSA, and other text tracks can go into an MP4. WebVTT tracks and image-based subtitles, such as PGS from a Blu-ray or VobSub from a DVD, cannot.
 4. When a track cannot go into an MP4, *Incompatible Subtitle Handling* decides. *Skip File* skips the file and names the tracks, and *Drop Tracks* converts it without them.
 5. FFmpeg writes the new file:
-   - It copies the video, audio, and data tracks and the chapters.
+   - It copies the video, audio, and data tracks and the chapters. The timecode a camera wrote into a MOV or an M4V reads the same in the MP4.
    - It marks H.265 video the way Apple asks for, `hvc1`, and Dolby Vision profile 5 as `dvh1`.
    - It writes each text subtitle as an MP4 text track.
    - It puts the index at the start of the file.

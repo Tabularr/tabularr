@@ -27,6 +27,7 @@ A release can put a commentary track first, tag English audio as undetermined, m
 The task writes the tracks you want, in the order you want, with the languages, titles, and flags you set, and leaves out the ones you remove. The picture and sound are copied as they are.
 
 ## How it works
+<!-- earlier name: a-reload-keeps-your-edits -->
 
 <!-- task:summary c89a360c -->
 
@@ -48,6 +49,7 @@ The two kinds of change take very different time and space. mkvpropedit changes 
 The task monitor reports "Removed 2 tracks", with a tag for each track that went, or "Edited the tracks" when it only reordered or changed properties. A file that already matches the plan reads "The tracks already match the edit".
 
 ### The Tracks Preset Builder
+<!-- earlier name: a-preset-that-is-not-saved-stays-applied -->
 
 A preset of this task is made and changed in the *Tracks Preset Builder*, which *Edit Presets* in *Run Task* opens. [Task presets](/guides/tasks/task-presets#presets-of-edit-tracks) says how a run combines several presets, and offers templates to start from.
 
@@ -88,7 +90,7 @@ A rewrite, which removing or reordering tracks and any MP4 edit is, waits in [St
 
 A converted video is a rewrite too: the original goes to the trash, and the MKV beside it keeps its filename with the extension `.mkv`.
 
-An in-place edit of an MKV keeps no copy of the file. It changes the file at once, whatever *Finished Output* says, and nothing goes to *Staged Files* or the trash. The run stores the languages, titles, and flags it changed, and *Restore* on the old version in *File History* writes them back with mkvpropedit. The file keeps its current name.
+An in-place edit of an MKV keeps no copy of the file. It changes the file at once, whatever *Finished Output* says, and nothing goes to *Staged Files* or the trash. With *Finished Output* at *Always Wait*, the track editor says so beside *Apply* before you apply it. The run stores the languages, titles, and flags it changed, and *Restore* on the old version in *File History* writes them back with mkvpropedit. The file keeps its current name.
 
 An in-place edit that does not finish, such as on a full disk, at a time limit, or when you cancel the run, leaves the file as it was. Tabularr keeps the part of the file an edit changes until the edit is done, puts it back, and says so on the file's row. When it cannot put it back, such as on a share that drops during the edit and does not come back within seconds, the row says that the file is damaged, and Tabularr puts the file back once it can be read and written again.
 
@@ -185,6 +187,7 @@ On Linux, open a terminal and type `mediainfo --version`. The last line names th
 <!-- /fold -->
 
 ### An AVI or WebM is edited only as an MKV
+<!-- earlier name: an-avi-webm-or-mov-is-skipped -->
 
 The task writes MKV, MP4, M4V, and MOV files. A run over a folder passes an AVI or a WebM by, and a run that names one skips it, unless [Convert Unsupported Videos to MKV](#convert-unsupported-videos-to-mkv) is on. A WMV, an ASF, and a DV file are skipped either way, because they cannot be converted to MKV.
 

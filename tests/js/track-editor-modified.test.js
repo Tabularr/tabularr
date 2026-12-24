@@ -7,7 +7,7 @@
  */
 import {afterEach, describe, expect, it} from "vitest";
 import {fileById, orderTracks} from "app/track-editor-model";
-import {syncModifiedTracks, writesNewVideo} from "app/track-editor-modified";
+import {editedFileCounts, syncModifiedTracks} from "app/track-editor-modified";
 import {drawnRow, reorderDrawnRows} from "app/track-editor-view";
 import {fileView, mountDialog, trackView} from "./support/edit-tracks-dialog.js";
 
@@ -396,14 +396,14 @@ it("names the trash action for removed and kept tracks and keeps the checkbox na
     expect(trash.dataset.tooltip).toBe("Remove this track. This rewrites the whole file.");
 });
 
-describe("the edits that write a new video", () => {
+describe("the edits that write a new video, and those written into an MKV at once", () => {
     /** @param {string} container @param {() => void} edit */
     const after = (container, edit) => {
         mount([track({id: 0, uid: "one"}), track({id: 1, uid: "two"})], container);
         syncModifiedTracks();
         edit();
         syncModifiedTracks();
-        return writesNewVideo();
+        return editedFileCounts();
     };
     const retitle = () => { t("one").title = "Other"; };
     const remove = () => { t("one").keep = false; };
@@ -411,14 +411,15 @@ describe("the edits that write a new video", () => {
     const nothing = () => {};
 
     it.each([
-        ["mkv", "a title", retitle, false],
-        ["mkv", "a removed track", remove, true],
-        ["mkv", "a moved track", move, true],
-        ["mkv", "nothing", nothing, false],
-        ["mp4", "a title", retitle, true],
-        ["m4v", "a removed track", remove, true],
-        ["mp4", "nothing", nothing, false],
+        ["mkv", "a title", retitle, {newVideos: 0, atOnce: 1}],
+        ["mkv", "a removed track", remove, {newVideos: 1, atOnce: 0}],
+        ["mkv", "a moved track", move, {newVideos: 1, atOnce: 0}],
+        ["mkv", "nothing", nothing, {newVideos: 0, atOnce: 0}],
+        ["mp4", "a title", retitle, {newVideos: 1, atOnce: 0}],
+        ["m4v", "a removed track", remove, {newVideos: 1, atOnce: 0}],
+        ["mkv", "a removed track beside a changed title", () => { remove(); t("two").title = "Other"; }, {newVideos: 1, atOnce: 0}],
+        ["mp4", "nothing", nothing, {newVideos: 0, atOnce: 0}],
     ])("%s, %s", (container, name, edit, expected) => {
-        expect(after(container, edit)).toBe(expected);
+        expect(after(container, edit)).toEqual(expected);
     });
 });

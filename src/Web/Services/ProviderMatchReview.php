@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\ProviderAvailability;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
@@ -22,8 +23,9 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TitleYear;
+use App\ImageCache\ArtworkCacheEntry;
 use App\ImageCache\ArtworkCacheStore;
-use App\ImageCache\CoverImage;
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\Library\EpisodeGuard\ShownEpisodeRow;
 use App\Library\Models\ArtworkKind;
 use App\Library\TitleNames\TitleNameRepository;
@@ -901,29 +903,54 @@ class ProviderMatchReview
 
     /**
      * A candidate's poster from the provider's image host, cached under its own key so the
-     * provider image expiry deletes it. A provider that answers no image is remembered as a miss.
+     * provider image expiry deletes it, or that the provider answered it has none, which is kept as a
+     * miss. A provider that did not answer says nothing of the poster, so the answer is null then and
+     * the poster is asked for again at the next look, once
+     * {@see SettingsRegistry::METADATA_PROVIDER_IMAGE_PAUSE_SECONDS} have gone by.
      */
-    public function poster(string $service, string $path): ?CoverImage
+    public function poster(string $service, string $path): ?ArtworkCacheEntry
     {
         $key = MetadataProviderImageKeys::CANDIDATE_PREFIX . $service . ':' . $path;
         $cached = $this->artworkCache->read($key);
         if ($cached !== null) {
-            return $cached->isMiss() ? null : $cached->image;
+            return $cached;
         }
         $connection = $this->availability->usableConnections($service)[0] ?? null;
         $artwork = $this->artworkRegistry->forType($service);
-        if ($connection === null || $artwork === null) {
+        $image = $service . ':' . $path;
+        if ($connection === null || $artwork === null || $this->isPosterPaused($service) || $this->isPosterPaused($image)) {
             return null;
         }
-        $image = $artwork->fetchTitleArt($connection, $path, ArtworkKind::Poster);
-        if ($image === null) {
+        $diagnostics = new ArtworkFetchDiagnostics(quiet: true);
+        $poster = $artwork->fetchTitleArt($connection, $path, ArtworkKind::Poster, diagnostics: $diagnostics);
+        if ($poster !== null) {
+            $this->artworkCache->storeImage($key, $poster);
+
+            return ArtworkCacheEntry::image($poster);
+        }
+        if (!$diagnostics->mayAnswerLater) {
             $this->artworkCache->storeMiss($key);
 
-            return null;
+            return ArtworkCacheEntry::miss();
         }
-        $this->artworkCache->storeImage($key, $image);
+        $this->pausePoster($image);
+        if (!$diagnostics->answered) {
+            // One request without an answer can be a dropped connection, and a second one is a provider that is away.
+            $once = $service . ':once';
+            $this->pausePoster($this->isPosterPaused($once) ? $service : $once);
+        }
 
-        return $image;
+        return null;
+    }
+
+    private function isPosterPaused(string $what): bool
+    {
+        return $this->artworkCache->read(MetadataProviderImageKeys::CANDIDATE_PAUSE_PREFIX . $what) !== null;
+    }
+
+    private function pausePoster(string $what): void
+    {
+        $this->artworkCache->storeMiss(MetadataProviderImageKeys::CANDIDATE_PAUSE_PREFIX . $what, '', SettingsRegistry::METADATA_PROVIDER_IMAGE_PAUSE_SECONDS);
     }
 
     /** Whether the provider type has an artwork service, so its candidates show posters. */

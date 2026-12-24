@@ -73,21 +73,7 @@ class StagedCopyReplacer
                 clearstatcache(true, WindowsLongPath::forPhp($oldCopy));
                 $oldSize = @filesize(WindowsLongPath::forPhp($oldCopy));
                 $bytes += $newSize - ($oldSize === false ? 0 : $oldSize);
-                $files[] = new StagedFile(
-                    $newCopy,
-                    $file->finalPath,
-                    $file->role,
-                    $file->kind,
-                    $file->startSeconds,
-                    $file->lengthSeconds,
-                    $file->probe === null ? null : $this->prober->probe($newCopy),
-                    $file->sourceSize,
-                    $file->sourceMtime,
-                    $file->sourceIdentity,
-                    $file->fromPath,
-                    $file->sourceEdges,
-                    $file->addedSubtitles,
-                );
+                $files[] = $file->withTempPath($newCopy)->withProbe($file->probe === null ? null : $this->prober->probe($newCopy));
                 $replaced = true;
                 continue;
             }

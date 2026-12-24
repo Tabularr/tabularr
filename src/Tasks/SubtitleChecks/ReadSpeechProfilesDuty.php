@@ -8,7 +8,7 @@ use App\Core\Background\BackgroundDuty;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
-use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\BackgroundTaskRoom;
@@ -67,7 +67,7 @@ final class ReadSpeechProfilesDuty implements BackgroundDuty
 
     public function __construct(
         private readonly SpeechProfileAsks $asks,
-        private readonly SpeechChecks $checks,
+        private readonly SpeechCheckStore $checks,
         private readonly ActiveLibraryScans $scans,
         private readonly BackgroundTaskRoom $room,
         private readonly AfterStartupLauncher $launcher,

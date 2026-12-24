@@ -24,6 +24,7 @@ use App\Tasks\Staging\StagedOutputProbe;
 use App\Tasks\Staging\StagedProbeTrack;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Web\Presenters\StagedChangesPresenter;
 use PHPUnit\Framework\TestCase;
@@ -174,6 +175,20 @@ final class StagedChangesPresenterTest extends TestCase
 
         self::assertNotNull($removed);
         self::assertSame([['a.en.sup'], 'No part gets it.'], [$removed['removed'], $removed['note']]);
+    }
+
+    /** An embed names the subtitle files Accept sends to the trash, because its new version holds them. */
+    public function testAnEmbedNamesTheSubtitleFilesThatLeave(): void
+    {
+        $row = new StagedOutput(1, 12, TaskKeys::of(EmbedSubtitles::class), 40, '/tv/a.mkv', 100, 1, [
+            new StagedFile('/tv/.tmp/a.mkv', '/tv/a.mkv', StagedFileRole::Replacement),
+            new StagedFile('/tv/a.en.srt', '/trash/a.en.srt', StagedFileRole::Archive, OutputKind::TrashConsumed),
+        ], 99, '2026-09-24 10:00:00');
+
+        $removed = array_column($this->presenter()->present($row, null)['rows'], null, 'label')['Subtitles moved to the trash'] ?? null;
+
+        self::assertNotNull($removed);
+        self::assertSame([['a.en.srt'], 'The new version holds it as a track.'], [$removed['removed'], $removed['note']]);
     }
 
     public function testAnOutputWithoutAProbeListsTheSizeAndSaysWhy(): void

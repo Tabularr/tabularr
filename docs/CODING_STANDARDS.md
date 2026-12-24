@@ -2923,6 +2923,12 @@ Never invent a default for a tier the task did not speak to, because a fabricate
 default overrides the user's tier-2 setting, and tier 1 already answers what happens when the
 task says nothing. Enforced: `TaskOptionPrecedenceTest`, `TaskOptionSchemaContractTest`.
 
+Finished Output is the one exception: between tiers 2 and 3 the stricter value holds, so a task that
+declares its own is never less strict than the setting. A task that writes a new version of a file
+declares `stagesOutput`, so the version can wait in Staged Files, and one that may not is named with
+its reason in the list of `TaskStagesItsNewVersionsInventoryTest`, which fails for any other. See
+[TASK_ENGINE.md "Staged output"](TASK_ENGINE.md#staged-output).
+
 `TaskOptionApplier` is the single merge point used by both front doors. `RunOptions`, the
 master options, and `TaskRunOptions`, the task options, are both DI singletons holding per-run
 state, so read them live at use time and never latch a value in a constructor. A task gets
@@ -3596,7 +3602,9 @@ is read as one.
 One background runner at a time via the atomic `ProcessLeaseRepository` claim (role
 `background`); `BackgroundSupervisor` relaunches a stale one. Scheduling shares that process
 with the filesystem watcher. Each is a `BackgroundDuty`, and a duty goes dormant rather than
-exiting, so neither can end the other. See
+exiting, so neither can end the other. A service a duty needs only once it has work is
+`deferred()` in the duty's definition, because the runner keeps every class it loads until it
+ends, and `BackgroundDutiesTest` holds the list. See
 [SCHEDULING.md "The background runner"](SCHEDULING.md#the-background-runner).
 
 ---

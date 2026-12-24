@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\MediaProcessing\Splitting;
+namespace Tests\Unit\MediaProcessing\Pipeline\Services;
 
-use App\MediaProcessing\Splitting\PartTimecode;
+use App\MediaProcessing\Pipeline\Services\PartTimecode;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -34,7 +34,7 @@ final class PartTimecodeTest extends TestCase
 
         self::assertNotNull($read);
         self::assertSame($expected, $read->at($seconds));
-        self::assertSame(['-metadata:s:v:0', 'timecode=' . $expected, ...$rate === '25/1' && $video === '50/1' ? ['-r:v:0', '25/1'] : []], $read->options($seconds));
+        self::assertSame(['-metadata:s:v:0', 'timecode=' . $expected, '-r:v:0', $rate], $read->options($seconds));
     }
 
     /** A track that starts half a second after the video counts from there. */

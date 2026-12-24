@@ -25,6 +25,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Background\HeldWorkPause;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -45,7 +46,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
         $this->repo->expects(self::never())->method('countTotalRunningWorkers');
         $this->repo->expects(self::once())->method('claimQueuedJob')->willReturn(Result::successWithBool(true));
-        self::assertSame(10, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99)?->id);
+        self::assertSame(10, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID)?->id);
     }
 
     /**
@@ -65,7 +66,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->expects(self::once())->method('countTotalRunningWorkers')->with([$beside])->willReturn(Result::successWithInt(4));
         $this->repo->expects(self::once())->method('claimQueuedJob')->with(11, self::anything())->willReturn(Result::successWithBool(true));
 
-        self::assertSame(11, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class), $beside], 99)?->id);
+        self::assertSame(11, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class), $beside], NoSuchProcess::PID)?->id);
     }
 
     /** No run starts while a package replaces the program or a database is compacted, and the next sweep afterwards starts it. */
@@ -77,12 +78,12 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->expects(self::once())->method('claimQueuedJob')->willReturn(Result::successWithBool(true));
         $keys = [TaskKeys::of(CleanSubtitleFiles::class)];
         $this->workPause = HeldWorkPause::replacing($this->createTemporaryDirectory('gate-pause'));
-        self::assertNull($this->gate()->claimNextEligible($keys, 99));
+        self::assertNull($this->gate()->claimNextEligible($keys, NoSuchProcess::PID));
         [$this->workPause, $holder] = HeldWorkPause::compacting($this->createTemporaryDirectory('gate-pause'));
-        self::assertNull($this->gate()->claimNextEligible($keys, 99));
+        self::assertNull($this->gate()->claimNextEligible($keys, NoSuchProcess::PID));
 
         $holder->end();
-        self::assertNotNull($this->gate()->claimNextEligible($keys, 99));
+        self::assertNotNull($this->gate()->claimNextEligible($keys, NoSuchProcess::PID));
     }
 
     public function testAFirstNonduplicateRunCanClaimItsFile(): void
@@ -92,7 +93,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $this->repo->method('runningPathHolds')->willReturn(Result::successWithObject(new PathHolds()));
         $this->repo->expects(self::once())->method('claimQueuedJobWithPathLocks')->willReturn(Result::successWithBool(true));
-        self::assertSame(10, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99)?->id);
+        self::assertSame(10, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID)?->id);
     }
 
     public function testFailedGlobalCountClaimsNothing(): void
@@ -101,7 +102,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::databaseFailure('Count unavailable.'));
         $this->repo->expects(self::never())->method('claimQueuedJob');
-        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID));
     }
 
     /** @var TaskQueueRepository&MockObject */
@@ -231,7 +232,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->expects($this->never())->method('claimQueuedJob');
         $this->room->hasRoom = false;
 
-        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID));
         self::assertSame([[TaskKeys::of(CleanSubtitleFiles::class), false]], $this->room->asked);
     }
 
@@ -256,10 +257,10 @@ final class QueuedJobGateTest extends TestCase
         // Mutating task to claims the job AND its per-file lock atomically.
         $this->repo->expects($this->once())
             ->method('claimQueuedJobWithPathLocks')
-            ->with(10, 99, ['/media/a.mkv'])
+            ->with(10, NoSuchProcess::PID, ['/media/a.mkv'])
             ->willReturn(Result::successWithBool(true));
 
-        $claimed = $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99);
+        $claimed = $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID);
         $this->assertInstanceOf(TaskJob::class, $claimed);
         $this->assertSame(10, $claimed->id);
     }
@@ -272,7 +273,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
-        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID));
     }
 
     public function testConflictsAreResolvedOncePerTaskInASweep(): void
@@ -286,7 +287,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $this->repo->expects($this->exactly(2))->method('claimQueuedJob')->willReturnOnConsecutiveCalls(Result::successWithBool(false), Result::successWithBool(true));
 
-        self::assertSame(11, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99)?->id);
+        self::assertSame(11, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID)?->id);
     }
 
     public function testConflictingQueuedTaskDoesNotBlockTheQueue(): void
@@ -297,7 +298,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $this->repo->expects($this->once())->method('claimQueuedJob')->willReturn(Result::successWithBool(true));
 
-        self::assertSame(10, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99)?->id);
+        self::assertSame(10, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID)?->id);
     }
 
     public function testSkipsWhenSamePathIsBusy(): void
@@ -311,7 +312,7 @@ final class QueuedJobGateTest extends TestCase
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
-        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID));
     }
 
     /**
@@ -339,7 +340,7 @@ final class QueuedJobGateTest extends TestCase
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
-        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID));
         self::assertSame([[[TaskKeys::of(CleanSubtitleFiles::class)], false], [[TaskKeys::of(CleanSubtitleFiles::class)], true]], $reads);
     }
 
@@ -356,10 +357,10 @@ final class QueuedJobGateTest extends TestCase
         // Mutating task to atomic claim-with-lock is the real arbiter.
         $this->repo->expects($this->once())
             ->method('claimQueuedJobWithPathLocks')
-            ->with(10, 99, ['/media/a.mkv'])
+            ->with(10, NoSuchProcess::PID, ['/media/a.mkv'])
             ->willReturn(Result::successWithBool(true));
 
-        $claimed = $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99);
+        $claimed = $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID);
         $this->assertInstanceOf(TaskJob::class, $claimed);
         $this->assertSame(10, $claimed->id);
     }
@@ -373,7 +374,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('runningPathHolds')->willReturn(Result::databaseFailure('busy'));
         $this->repo->expects($this->never())->method('claimQueuedJobWithPathLocks');
 
-        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID));
     }
 
     public function testFileSafeTaskSkipsPerFileExclusivityEntirely(): void
@@ -389,10 +390,10 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->expects($this->never())->method('runningPathHolds');
         $this->repo->expects($this->once())
             ->method('claimQueuedJob')
-            ->with(10, 99)
+            ->with(10, NoSuchProcess::PID)
             ->willReturn(Result::successWithBool(true));
 
-        $claimed = $this->gate()->claimNextEligible([TaskKeys::of(ExtractSubtitles::class)], 99);
+        $claimed = $this->gate()->claimNextEligible([TaskKeys::of(ExtractSubtitles::class)], NoSuchProcess::PID);
         $this->assertInstanceOf(TaskJob::class, $claimed);
     }
 
@@ -416,8 +417,8 @@ final class QueuedJobGateTest extends TestCase
         $several = new TaskDefinition($key, 'App\Tasks\User\Subtitles\ExtractSubtitles', 'Extract Subtitles', 'desc', true, true, 2, TaskDefinition::SCOPE_USER, [], [], 'fa-bolt', 'general', true, false, [], false);
         $this->registry->method('get')->willReturnOnConsecutiveCalls($single, $several);
 
-        $this->gate()->claimNextEligible([$key], 99);
-        $this->gate()->claimNextEligible([$key], 99);
+        $this->gate()->claimNextEligible([$key], NoSuchProcess::PID);
+        $this->gate()->claimNextEligible([$key], NoSuchProcess::PID);
 
         self::assertCount(2, $claimed);
         self::assertContains($key, $claimed[0], 'A task of one run at a time is checked against its own runs in the claim.');
@@ -435,7 +436,7 @@ final class QueuedJobGateTest extends TestCase
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
-        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID));
     }
 
     public function testSkipsWhenDuplicatesDisabledAndAlreadyRunning(): void
@@ -448,7 +449,7 @@ final class QueuedJobGateTest extends TestCase
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
-        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID));
     }
 
     public function testSkipsWhenGlobalWorkerCapReached(): void
@@ -462,7 +463,7 @@ final class QueuedJobGateTest extends TestCase
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
-        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID));
     }
 
     /**
@@ -491,7 +492,7 @@ final class QueuedJobGateTest extends TestCase
         // grouped fetch covers the whole loop rather than just the first job.
         $this->repo->method('claimQueuedJob')->willReturn(Result::successWithBool(false));
 
-        $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class), TaskKeys::of(ExtractSubtitles::class)], 99);
+        $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class), TaskKeys::of(ExtractSubtitles::class)], NoSuchProcess::PID);
 
         // The grouped map was fetched exactly once across the whole sweep.
         self::assertSame(1, $this->summarizeCalls);
@@ -514,6 +515,6 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->expects($this->never())->method('claimQueuedJob');
         $this->repo->expects($this->never())->method('claimQueuedJobWithPathLocks');
 
-        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], NoSuchProcess::PID));
     }
 }

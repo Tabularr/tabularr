@@ -12,7 +12,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
-use App\Library\RecentChanges\RecentChangesSync;
+use App\Library\RecentChanges\FeedConnections;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -56,7 +56,7 @@ final class ScanFeedFollowUpDuty implements BackgroundDuty
     public function __construct(
         private readonly TaskJobRepository $jobs,
         private readonly MediaServerOwedReadRepository $owedReads,
-        private readonly RecentChangesSync $feeds,
+        private readonly FeedConnections $feeds,
         private readonly TaskHandler $taskHandler,
         private readonly TaskRegistry $taskRegistry,
         private readonly MonotonicClock $clock,
@@ -166,7 +166,7 @@ final class ScanFeedFollowUpDuty implements BackgroundDuty
     private function waiting(): array
     {
         $names = [];
-        foreach ($this->feeds->feedConnections() as $connection) {
+        foreach ($this->feeds->usable() as $connection) {
             if (MediaServerService::tryFrom(strtolower($connection->type)) !== null) {
                 $names[$connection->id] = $connection->name;
             }

@@ -10,6 +10,8 @@ covers:
   - deploy/windows/installer/version-compare-check.iss
   - tools/released-schemas.php
   - tools/released-schemas.json
+  - tools/published-headings.php
+  - tools/published-headings-core.php
 ---
 
 # Versioning standard
@@ -427,7 +429,9 @@ Publishing goes in this order, so no link is live before its file:
    [The image's tags](#the-images-tags) says.
 4. The apt and rpm repositories, as [PACKAGING.md](PACKAGING.md#the-package-repository) describes.
 5. The Homebrew formula.
-6. `site/` copied over the repository's and landed. Then
+6. `site/` copied over the repository's, `php tools/published-headings.php` run, which records the
+   headings this website publishes in `tools/published-headings.json`, as
+   [site/README.md](../site/README.md#the-headings-addresses) describes, and both landed. Then
    `php tools/prepare-release.php verify` checks every signature, downloads every file the website
    or `SHA256SUMS` names, and compares it. Its first line says which file of certificate authorities
    its requests trust: the one `--ca=FILE` names, else the one PHP's `curl.cainfo` names, else a bundle

@@ -55,6 +55,8 @@ use function DI\get;
  */
 final class TasksDefinitions
 {
+    use ResolvesFromContainer;
+
     /** @return array<string, mixed> */
     public static function definitions(): array
     {
@@ -79,7 +81,21 @@ final class TasksDefinitions
             // The connection monitor hears no other observer of a connection that answers.
             \App\Connections\Registry\ConnectionAnswerObserver::class => autowire(\App\Tasks\System\OwedRecentChangesReadLauncher::class),
             \App\Connections\Registry\ConnectionCheckObserver::class => get(\App\Tasks\Execution\AwaitedOutages::class),
-            \App\Tasks\Execution\JobDeadlineDuty::class => autowire()->constructorParameter('clock', get(\App\Core\Utils\AwakeClock::class)),
+            \App\Tasks\Execution\JobDeadlineDuty::class => autowire()
+                ->constructorParameter('clock', get(\App\Core\Utils\AwakeClock::class))
+                ->constructorParameter('tasks', self::deferred(\App\Tasks\Execution\TaskLifecycleService::class)),
+            \App\Tasks\System\FinishMediaServerReadsDuty::class => autowire()
+                ->constructorParameter('owedReads', self::deferred(\App\MediaServer\Sync\MediaServerOwedReads::class)),
+            \App\Tasks\System\SavePostersDuty::class => autowire()
+                ->constructorParameter('saver', self::deferred(\App\Library\Artwork\TitlePosterSaver::class)),
+            \App\Tasks\System\FetchOtherOrdersCatchUpDuty::class => autowire()
+                ->constructorParameter('fetch', self::deferred(\App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch::class)),
+            \App\Tasks\System\WatchPutBackDuty::class => autowire()
+                ->constructorParameter('putBack', self::deferred(\App\MediaServer\WatchHistory\PutBack\WatchPutBackService::class)),
+            \App\Tasks\System\MediaInfoDerivationDuty::class => autowire()
+                ->constructorParameter('followUp', self::deferred(\App\MediaInfo\Services\MediaInfoReadFollowUp::class)),
+            \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class => autowire()
+                ->constructorParameter('notifier', self::deferred(\App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier::class)),
             // The sanctioned container wrapper, on the NoServiceLocatorInjectionRule
             // allowlist. Autowiring cannot pick the implementation for the interface, so
             // this binding stays explicit.
@@ -114,13 +130,13 @@ final class TasksDefinitions
             TaskRegistry::class                               => autowire()
                 ->constructorParameter('scriptTasks', get(\App\Tasks\Scripts\ScriptTaskCatalog::class))
                 ->constructorParameter('definitionCache', get(\App\Tasks\Execution\TaskDefinitionCache::class)),
-            // A task worker reads the user tasks' definitions from the file the processes that
-            // start runs write, so it loads only the class of the run it runs.
+            // A task worker and the background runner read the user tasks' definitions from the file
+            // the processes that start runs write, so neither loads the class of a task it does not run.
             \App\Tasks\Execution\TaskDefinitionCache::class  => factory(static fn(\App\Config\Config $config): \App\Tasks\Execution\TaskDefinitionCache => new \App\Tasks\Execution\TaskDefinitionCache(
                 \App\Config\AppDataRoot::runtimeDir(),
                 $config->getAppDir(),
                 TaskRegistry::userTaskDir(),
-                \App\Tasks\Execution\TaskDefinitionCache::runsInATaskWorker(),
+                \App\Tasks\Execution\TaskDefinitionCache::readsInThisProcess(),
             )),
             \App\Tasks\Execution\TaskCatalogTable::class     => autowire()
                 ->constructorParameter('definitionCache', get(\App\Tasks\Execution\TaskDefinitionCache::class))
@@ -167,7 +183,8 @@ final class TasksDefinitions
                 ->constructorParameter('trackEditLaunchPlanner', get(TrackEditLaunchPlanner::class))
                 ->constructorParameter('endedOutputs', get(EndedOutputTemps::class))
                 ->constructorParameter('foundFiles', get(\App\Tasks\Execution\DryRunFoundFiles::class))
-                ->constructorParameter('planDraft', get(\App\Tasks\Jobs\PlanEntryDraft::class)),
+                ->constructorParameter('planDraft', get(\App\Tasks\Jobs\PlanEntryDraft::class))
+                ->constructorParameter('repeatedOptions', get(\App\Tasks\Execution\RepeatedRunOptions::class)),
             // Cancel and the reconciler remove the unfinished outputs of a worker that ended, which
             // the parameter is optional for only so that a test of something else may leave it out.
             TaskJobLifecycleRepository::class                 => autowire()

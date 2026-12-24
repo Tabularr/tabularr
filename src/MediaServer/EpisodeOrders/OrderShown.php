@@ -35,8 +35,9 @@ final readonly class OrderShown
 
     /**
      * What one read of the server shows of a plan's episodes. A file the list gives another
-     * episode or none is named, and is never a file that waits, because the person was told of it
-     * before the change. A file the server no longer lists is left out.
+     * episode or none is named, because the person was told of it before the change, and one it gives
+     * another episode waits too while the server does not show it there, so the later reads count the
+     * series as the server ends up showing it. A file the server no longer lists is left out.
      *
      * @param list<PlannedEpisode> $planned
      * @param list<ServerEpisode> $shown what the server answered
@@ -53,7 +54,6 @@ final readonly class OrderShown
         foreach ($planned as $episode) {
             if ($episode->result->notRight()) {
                 $listedWrong[] = OrderWaitingFile::labelOf($episode);
-                continue;
             }
             $file = OrderWaitingFile::of($episode);
             $now = $byId[$episode->now->remoteId] ?? null;

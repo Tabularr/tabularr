@@ -43,6 +43,10 @@ final class ToolOutputFormatsTest extends TestCase
             ['ffmpeg', '-i', '/media/a.mkv', '-shortest', self::DIR . '.a.a1b2c3d4.mp4.tabularr-part'],
             ['ffmpeg', ...$in, '-shortest', '-f', 'mp4', self::DIR . '.a.a1b2c3d4.mp4.tabularr-part'],
         ];
+        yield 'an output after a map that leaves a track out' => [
+            ['ffmpeg', '-i', '/media/a.mkv', '-map', '0', '-map', '-0:2', self::DIR . '.a.a1b2c3d4.mp4.tabularr-part'],
+            ['ffmpeg', ...$in, '-map', '0', '-map', '-0:2', '-f', 'mp4', self::DIR . '.a.a1b2c3d4.mp4.tabularr-part'],
+        ];
         yield 'an output whose format is stated' => [
             ['ffmpeg', '-i', '/media/a.mkv', '-f', 'mp4', self::DIR . '.a.a1b2c3d4.m4v.tabularr-part'],
             ['ffmpeg', ...$in, '-f', 'mp4', self::DIR . '.a.a1b2c3d4.m4v.tabularr-part'],

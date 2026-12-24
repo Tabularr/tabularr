@@ -26,6 +26,7 @@ use Site\Content\UiNames;
 use Site\Markdown\Node\AppName;
 use Site\Markdown\Node\Callout;
 use Site\Markdown\Node\Caveat;
+use Site\Markdown\Node\EarlierName;
 use Site\Markdown\Node\Fold;
 use Site\Markdown\Node\PageList;
 use Site\Markdown\Node\Section;
@@ -366,28 +367,49 @@ final class PageProcessor
 
     private function headings(Document $document): void
     {
-        $slugs = new SlugNormalizer();
-        $used  = [];
+        $ids = new HeadingIds();
         foreach ($this->nodes($document, Heading::class) as $heading) {
             $text = trim(StringContainerHelper::getChildText($heading));
             if ($heading->getLevel() === 1) {
                 $this->problems[] = 'uses a level 1 heading, "' . $text . '", and the page title is the only one';
             }
 
-            $base = $slugs->normalize($text);
-            $base = $base === '' ? 'section' : $base;
-            $id   = $base;
-            for ($n = 1; isset($used[$id]); $n++) {
-                $id = $base . '-' . $n;
-            }
-            $used[$id] = true;
-
+            $id = $ids->next($text);
             $heading->data->set('attributes/id', $id);
             $this->ids[] = $id;
             if ($heading->getLevel() === 2 || $heading->getLevel() === 3) {
                 $this->toc[] = ['level' => $heading->getLevel(), 'id' => $id, 'text' => $text];
             }
         }
+        foreach ($this->nodes($document, HtmlBlock::class) as $html) {
+            $this->earlierName($html, $ids);
+        }
+    }
+
+    /**
+     * Puts the name of an `<!-- earlier name: TEXT -->` into the heading above it, once every heading
+     * of the page has its id. A comment above it is another earlier name of the same heading.
+     */
+    private function earlierName(HtmlBlock $html, HeadingIds $ids): void
+    {
+        $comment = trim($html->getLiteral());
+        if (preg_match('~^<!--\s*earlier\b~', $comment) !== 1) {
+            return;
+        }
+        $heading = $html->previous();
+        if (preg_match(HeadingIds::EARLIER_NAME, $comment, $m) !== 1 || !$heading instanceof Heading) {
+            $this->problems[] = 'has ' . $comment . ', and an earlier name reads <!-- earlier name: TEXT --> on a line of its own right under its heading';
+
+            return;
+        }
+        $id = $ids->earlier($m[1]);
+        if ($id === null) {
+            $this->problems[] = 'gives a heading the earlier name "' . $m[1] . '", which another heading of the page has or had';
+
+            return;
+        }
+        $heading->prependChild(new EarlierName($id));
+        $html->detach();
     }
 
     /**

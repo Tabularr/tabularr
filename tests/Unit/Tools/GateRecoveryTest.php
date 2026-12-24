@@ -71,9 +71,9 @@ final class GateRecoveryTest extends TestCase
         $status = $this->gate('status')['out'];
         self::assertStringContainsString('Landing  slow', $status);
         $before = $this->written();
-        $at = \GateFile::read($this->state(\GateLanding::RUN))['phase_at'] ?? null;
+        $at = \GateFile::read($this->state(\GateLanding::RUN))['said_at'] ?? null;
         $until = microtime(true) + 300;
-        while ((\GateFile::read($this->state(\GateLanding::RUN))['phase_at'] ?? $at) === $at) {
+        while ((\GateFile::read($this->state(\GateLanding::RUN))['said_at'] ?? $at) === $at) {
             self::assertLessThan($until, microtime(true), 'the landing says nothing of itself');
             usleep(20_000);
         }

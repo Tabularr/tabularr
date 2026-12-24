@@ -206,6 +206,7 @@ A folder outside every library that a task ran on shows here, with its file coun
 ## Pitfalls
 
 ### A library added to config.json by hand does not appear
+<!-- earlier name: every-change-is-refused-after-a-restore -->
 
 Tabularr keeps your libraries in its database, and this page is where you add, change, and remove them. After every change, Tabularr writes a copy of them to `libraries-and-connections.json` in its data folder, which only a new database reads. A library you add to that file or to `config.json` by hand changes nothing, so add it here. [Where the libraries and connections are kept](backups.md#where-the-libraries-and-connections-are-kept) says more.
 

@@ -16,7 +16,8 @@ use App\Core\Platform\HostPlatform;
  * Windows answers through `QueryFullProcessImageNameW` in kernel32 over FFI, for any process an
  * administrator may open, and with no FFI, as under `frankenphp php-cli` before its php.ini exists,
  * it answers ''. Linux answers from `/proc/<pid>/exe`, which root may read for every process and
- * any other account for its own. macOS answers ''.
+ * any other account for its own. macOS answers '', so a test whose process numbers are made up asks
+ * as macOS, and reads no program of the computer it runs on.
  *
  * Every FFI call is `@`-suppressed and wrapped in a catch, for the reason
  * {@see FilesystemTypeReader::ffiDriveType()} gives, because the port check runs before any logger
@@ -33,13 +34,16 @@ final class ProcessImagePath
     /** The kernel32 binding, false once this process has found it cannot be made. */
     private static \FFI|false|null $kernel32 = null;
 
+    /** @param ?HostPlatform $platform The platform to ask as, or the running host when null. */
+    public function __construct(private readonly ?HostPlatform $platform = null) {}
+
     public function of(int $pid): string
     {
         if ($pid <= 0) {
             return '';
         }
 
-        return match (HostPlatform::current()) {
+        return match ($this->platform ?? HostPlatform::current()) {
             HostPlatform::Windows => $this->windows($pid),
             HostPlatform::Linux, HostPlatform::Other => $this->linux($pid),
             default => '',

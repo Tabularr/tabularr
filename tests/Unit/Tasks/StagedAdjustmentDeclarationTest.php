@@ -68,6 +68,14 @@ final class StagedAdjustmentDeclarationTest extends TestCase
         'Split Multi-Episode Files'                 => StagedAdjustmentKind::Timeline,
         'Trim Embedded Subtitles to Video Duration' => StagedAdjustmentKind::None,
         'Write ReplayGain Tags'                     => StagedAdjustmentKind::None,
+        'Add Blank Forced Subtitle Tracks'          => StagedAdjustmentKind::None,
+        'Embed Subtitles'                           => StagedAdjustmentKind::None,
+        'Mark Commentary Tracks'                    => StagedAdjustmentKind::None,
+        'Name Tracks from MediaInfo'                => StagedAdjustmentKind::None,
+        'Remove Words from Track Titles'            => StagedAdjustmentKind::None,
+        'Set File Titles from Media Titles'         => StagedAdjustmentKind::None,
+        'Set Languages of Undetermined Audio Tracks' => StagedAdjustmentKind::None,
+        'Set Languages of Undetermined Subtitle Tracks' => StagedAdjustmentKind::None,
     ];
 
     public function testEveryTaskThatStagesItsOutputDeclaresItsAdjustment(): void

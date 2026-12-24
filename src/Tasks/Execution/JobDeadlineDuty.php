@@ -6,6 +6,7 @@ namespace App\Tasks\Execution;
 
 use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundDuty;
+use App\Core\Background\DeferredService;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessPresence;
 use App\Core\Utils\MonotonicClock;
@@ -90,6 +91,8 @@ class JobDeadlineDuty implements BackgroundDuty
         if ($job->deadlineClock === null || $worker->presenceBySpawning() !== ProcessPresence::Running) {
             return Result::noOp();
         }
+        // The stop request below must be followed by the signal.
+        DeferredService::make($this->tasks);
         $asked = $this->lifecycle->requestStopOfOverdueRun($job->id, $worker, $job->deadlineClock)->log($this->handler, __METHOD__);
         if ($asked->isFailure()) {
             return $asked;

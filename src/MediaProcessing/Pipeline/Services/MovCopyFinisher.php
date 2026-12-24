@@ -23,7 +23,10 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
  * without the description that says what they mean. And with the option that keeps the tags of a
  * camera, it writes the title, the artist, and the movie's other texts as tags of FFmpeg's own, where
  * MediaInfo and QuickTime do not look for them. A lab guest measured each (the private
- * verify/mov-records-and-camera-tags-2026-12-23).
+ * verify/mov-records-and-camera-tags-2026-12-23). It copies the number a timecode track starts at without the flags
+ * that say how it counts, such as the one of a track that leaves numbers out, as 29.97 frames a second do, so an hour in the
+ * copy read 3.6 seconds too early (the private verify/exact-cuts-small-leftovers-2026-12-23). The name of the reel in
+ * the same description stays, unless the MP4 writer wrote the MOV.
  *
  * The record and the description are the source's own bytes. FFprobe reads the copy before and after,
  * and a copy whose record is not the source's then, or whose tracks changed, is made again what FFmpeg
@@ -81,7 +84,8 @@ class MovCopyFinisher
         $copied = FfmpegStreamMap::outputs($command, $streams);
         $texts = Mp4DolbyVision::hasCameraTags($tags) ? self::texts([...$tags, ...Mp4DolbyVision::tagsOf($command)]) : [];
         $undescribed = array_filter($copied, static fn(?int $index): bool => $index !== null && self::hasNoCodec(array_column($streams, null, 'index')[$index] ?? []));
-        if (!$owes && $texts === [] && $undescribed === []) {
+        $timecodes = array_column(array_filter($streams, Mp4Timecode::isTimecode(...)), 'index');
+        if (!$owes && $texts === [] && $undescribed === [] && $timecodes === []) {
             return Result::success('', LogLevel::Debug);
         }
 
@@ -94,7 +98,7 @@ class MovCopyFinisher
         $read = $this->index->tracks($sourcePath)->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
         $own = $read->isSuccess() ? self::byStream($read->getValue(), $streams) : [];
         $wanted = $owes ? self::wantedRecords($copied, $streams, $records) : [];
-        $edits = self::edits($written->getValue(), $copied, $own, $wanted, array_column($streams, 'codec_tag_string', 'index'));
+        $edits = self::edits($written->getValue(), $copied, $own, $wanted, array_column($streams, 'codec_tag_string', 'index'), count($timecodes) === 1 ? $own[Cast::toInt($timecodes[0])] ?? null : null);
         if ($edits === [] && $texts === []) {
             return $this->settled($original, $owes);
         }
@@ -185,9 +189,10 @@ class MovCopyFinisher
      * @param array<int, MovTrack> $own the tracks of the source, by the number of the stream
      * @param array<int, array<array-key, mixed>> $wanted
      * @param array<array-key, mixed> $tags the tag of each stream of the source
+     * @param ?MovTrack $timecode the source's timecode track where it has one, which the MP4 writer makes again rather than copies
      * @return array<int, MovTrackEdit>
      */
-    private static function edits(array $tracks, array $copied, array $own, array $wanted, array $tags): array
+    private static function edits(array $tracks, array $copied, array $own, array $wanted, array $tags, ?MovTrack $timecode): array
     {
         $numbers = array_map(static fn(MovTrack $track): int => $track->number, $tracks);
         $edits = [];
@@ -203,6 +208,11 @@ class MovCopyFinisher
                 );
             } elseif ($track->entry === '' && $source !== null && $source->entry !== '') {
                 $edits[$track->number] = new MovTrackEdit(description: $source, references: self::references($source, $own, $copied, $numbers));
+            } elseif (Mp4Timecode::isTimecode(['codec_tag_string' => $track->entry])) {
+                $counts = $source ?? $timecode;
+                if ($counts !== null && $counts->entry === $track->entry && $counts->descriptions !== $track->descriptions) {
+                    $edits[$track->number] = new MovTrackEdit(descriptions: $counts->descriptions);
+                }
             }
         }
 

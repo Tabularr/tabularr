@@ -219,6 +219,8 @@ final class PackageSigningKeyScriptTest extends TestCase
         }
 
         $git = new Process(['git', '--exec-path']);
+        // The limit of the script's own runs above, because a busy computer once took over a minute to start Git.
+        $git->setTimeout(240);
         $git->run();
         if (!$git->isSuccessful()) {
             return null;

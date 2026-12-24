@@ -262,9 +262,9 @@ final class SettingsTextSweepTextsTest extends TestCase
             'FFmpeg reads the last second of a recently modified video or audio file, to tell an incomplete copy from a finished file.',
             'Recently modified media is checked with ffmpeg to tell an incomplete copy from a finished file.',
         ];
-        yield 'Says what each value of Finished Output does with a verified output, by the value\'s own name' => [
-            'partials/settings/tasks/section-run-options.php',
-            'Install puts a verified output in place of the original at once. Always Wait keeps it in Staged Files until you accept or reject it, and Wait When Unsure keeps only an output the task is unsure of.',
+        yield 'Says what Finished Output decides, and each choice says its own effect under the row' => [
+            'partials/settings/general/section-safety.php',
+            'What happens to the new version that a task makes of a video, a music file, or a subtitle file. Renames, moves, and deletions always happen right away.',
             'When this is on, verified output replaces the original, and when it is off, the output waits in Staged Files until you accept it.',
         ];
         yield 'Names the schedule by the name Settings → System Schedules shows (ScheduleSeeder database-backup, Database Bac' => [

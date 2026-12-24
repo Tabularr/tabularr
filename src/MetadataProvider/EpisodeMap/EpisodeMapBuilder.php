@@ -56,7 +56,13 @@ class EpisodeMapBuilder
     /** The start of every map key this matcher writes, which names its version, such as "v13:". */
     public function keyMark(): string
     {
-        return 'v' . $this->version . ':';
+        return self::markOf($this->version);
+    }
+
+    /** The start of every map key the matcher of a version writes, which the background runner asks by without a matcher. */
+    public static function markOf(int $version): string
+    {
+        return 'v' . $version . ':';
     }
 
     /**

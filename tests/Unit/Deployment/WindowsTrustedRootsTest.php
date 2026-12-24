@@ -234,6 +234,12 @@ final class WindowsTrustedRootsTest extends TestCase
      * a missing file fails it. Windows PowerShell's Move-Item -Force deletes the target before it
      * moves the new file in, which a reader found missing 12,938 times in 234,699 reads during 300
      * replacements on 2026-12-05. A replacement that cannot be made leaves no partial file behind.
+     *
+     * The reader here opens the file again and again without a pause, which no program does, and
+     * Windows refuses a replacement at every moment it has the file open, a quarter of them on a
+     * quiet computer. A reader that a busy computer sets aside with the file open holds it for longer
+     * than the writer tries, so the writer rightly gives up and leaves the old file, and the loop
+     * goes on until 150 replacements were made.
      */
     public function testAReaderFindsTheFileWhileItIsReplaced(): void
     {
@@ -244,15 +250,15 @@ final class WindowsTrustedRootsTest extends TestCase
         file_put_contents($dir . '\cacert.pem', str_repeat("## a line of the shipped bundle\n", 6000));
         $this->write($dir, "'Cert:\LocalMachine\Disallowed'");
         $reader = new Process([PHP_BINARY, '-r', <<<'PHP'
-            $file = getenv('PROBE_FILE'); $missing = 0; $reads = 0;
+            $file = getenv('PROBE_FILE'); $missing = 0; $reads = 0; $why = '';
             fwrite(STDOUT, "ready\n");
             while (!is_file(getenv('PROBE_DONE'))) {
                 $reads++;
                 $handle = @fopen($file, 'rb');
-                if ($handle === false) { $missing++; continue; }
+                if ($handle === false) { $missing++; $why = error_get_last()['message'] ?? ''; continue; }
                 fclose($handle);
             }
-            fwrite(STDOUT, "reads=$reads missing=$missing\n");
+            fwrite(STDOUT, "reads=$reads missing=$missing $why\n");
             PHP], null, ['PROBE_FILE' => $dir . '\out.pem', 'PROBE_DONE' => $dir . '\done']);
         $reader->setTimeout(180);
         $reader->start();
@@ -263,8 +269,13 @@ final class WindowsTrustedRootsTest extends TestCase
 ", [
                 '$ErrorActionPreference = "Stop"',
                 '. (Join-Path $env:PROBE_APP_ROOT "deploy\render-php-ini.ps1")',
-                'for ($i = 0; $i -lt 150; $i++) {',
-                '    Write-TabularrTrustedRoots -CaBundle (Join-Path $env:PROBE_DIR "cacert.pem") -Target (Join-Path $env:PROBE_DIR "out.pem") -Stores @() | Out-Null',
+                'for ($made = 0; $made -lt 150; ) {',
+                '    try {',
+                '        Write-TabularrTrustedRoots -CaBundle (Join-Path $env:PROBE_DIR "cacert.pem") -Target (Join-Path $env:PROBE_DIR "out.pem") -Stores @() | Out-Null',
+                '        $made++',
+                '    } catch {',
+                '        if ($_.Exception.Message -notmatch "could not be replaced, Windows error (5|32)\\.$") { throw }',
+                '    }',
                 '}',
                 '',
             ]));
@@ -281,7 +292,7 @@ final class WindowsTrustedRootsTest extends TestCase
             $reader->wait();
         }
 
-        self::assertMatchesRegularExpression('/reads=\d{3,} missing=0\b/', $reader->getOutput(), 'A reader found no file of trusted roots while it was replaced.');
+        self::assertMatchesRegularExpression('/reads=\d{3,} missing=0\b/', $reader->getOutput(), 'A reader found no file of trusted roots while it was replaced: ' . $reader->getOutput());
         self::assertSame([], glob($dir . '\*.tmp') ?: [], 'A replacement left its partial file behind.');
     }
 

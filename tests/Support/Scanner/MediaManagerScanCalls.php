@@ -6,6 +6,7 @@ namespace Tests\Support\Scanner;
 
 use App\Core\Progress\WorkProgressListener;
 use App\Library\Merge\DeferredMerge;
+use App\MediaManager\HeldBackAlbums;
 use App\MediaManager\MediaManagerReadPace;
 use App\MediaManager\MediaManagerSyncStats;
 
@@ -55,6 +56,7 @@ interface MediaManagerScanCalls
         array                 $skipTitleIds = [],
         ?DeferredMerge        $deferredMerge = null,
         ?string               $onlyType = null,
+        ?HeldBackAlbums       $heldBack = null,
     ): MediaManagerSyncStats;
 
     /**

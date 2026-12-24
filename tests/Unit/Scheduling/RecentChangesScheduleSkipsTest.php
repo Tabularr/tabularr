@@ -10,7 +10,7 @@ use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\Connection;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
-use App\Library\RecentChanges\RecentChangesSync;
+use App\Library\RecentChanges\FeedConnections;
 use App\Scheduling\Models\Schedule;
 use App\Scheduling\RecentChangesScheduleSkips;
 use App\Scheduling\ScheduleSeeder;
@@ -98,11 +98,11 @@ final class RecentChangesScheduleSkipsTest extends TestCase
         $repository->method('listActiveJobs')->willReturn(Result::successWithArray($jobs));
         $libraries = self::createStub(LibraryRegistry::class);
         $libraries->method('getLibraries')->willReturn([new Library('1', 'Series', '', [new LibraryPath('/media/Series', 'tv', 1, null, false)])]);
-        $sync = self::createStub(RecentChangesSync::class);
-        $sync->method('feedConnections')->willReturn($connections);
-        $sync->method('keylessFeedConnections')->willReturn($keyless);
+        $feeds = self::createStub(FeedConnections::class);
+        $feeds->method('usable')->willReturn($connections);
+        $feeds->method('keyless')->willReturn($keyless);
 
-        return new RecentChangesScheduleSkips($repository, new TaskRegistry(), $libraries, $sync);
+        return new RecentChangesScheduleSkips($repository, new TaskRegistry(), $libraries, $feeds);
     }
 
     /** @param list<string> $targets */

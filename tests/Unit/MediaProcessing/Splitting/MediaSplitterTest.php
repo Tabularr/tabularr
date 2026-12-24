@@ -390,6 +390,7 @@ final class MediaSplitterTest extends TestCase
             exactCutter: $exact ?? \Tests\Support\ExactCutterFactory::unread(),
             trackProperties: $this->properties(),
             partLines: $this->partLines ?? \Tests\Support\KeyframePartLinesFactory::none(),
+            leadingPictures: $this->leadingPictures ?? \Tests\Support\LeadingPicturesFactory::none(),
         );
     }
 
@@ -410,6 +411,7 @@ final class MediaSplitterTest extends TestCase
             exactCutter: $exact ?? \Tests\Support\ExactCutterFactory::unread(),
             trackProperties: $this->properties(),
             partLines: $this->partLines ?? \Tests\Support\KeyframePartLinesFactory::none(),
+            leadingPictures: $this->leadingPictures ?? \Tests\Support\LeadingPicturesFactory::none(),
         );
     }
 
@@ -793,20 +795,106 @@ final class MediaSplitterTest extends TestCase
         self::assertSame(1351.759, $alone->getValue()[1]->startInFile());
     }
 
+    private ?\App\MediaProcessing\Splitting\LeadingPictures $leadingPictures = null;
+
+    /** FFmpeg moves an exact part of an MP4 so that no picture is decoded before zero, so it shows its first one 80 ms in, and the file beside it is told so. */
+    public function testAnExactPartWithASubtitleFileBesideItNamesWhenItShowsItsFirstPicture(): void
+    {
+        $asked = [];
+        $this->partLines = self::createStub(\App\MediaProcessing\Splitting\KeyframePartLines::class);
+        $this->partLines->method('pictureAt')->willReturnCallback(static function (string $part) use (&$asked): Result {
+            $asked[] = (string) file_get_contents($part);
+
+            return Result::successWithFloat(0.083);
+        });
+        $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.5, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.2, 1353.0, 32, 1351.2, 0, 1348.0)]);
+        $cut = fn(string ...$files): Result => $this->splitter($this->ffmpegWriting(2), null, $this->secondPass(static function (string $output): Result {
+            file_put_contents($output, 'exact');
+
+            return Result::success();
+        }, 0.5), \Tests\Support\ExactCutterFactory::writesParts(self::createStub(\App\MediaProcessing\Splitting\ExactCutter::class)))->cut($this->source('Show - S01E01-E02.mp4'), [1351.2], self::EPISODES, 2700.0, new SplitOptions(exact: $plan), array_values($files));
+
+        $beside = $cut('.en.srt');
+        self::assertTrue($beside->isSuccess(), $beside->getMessage());
+        self::assertSame([[0.5, 0.0], [1351.7, 0.083]], array_map(static fn(SplitSegment $segment): array => [$segment->startInFile(), $segment->pictureAt], $beside->getValue()));
+        self::assertSame(['exact'], $asked);
+        array_map(static fn(SplitSegment $segment): bool => unlink($segment->tempPath), $beside->getValue());
+        self::assertSame([0.0, 0.0], array_map(static fn(SplitSegment $segment): float => $segment->pictureAt, $cut()->getValue()));
+    }
+
+    /** The pictures a part cannot show are left out of the cut, and the part says how many. */
+    public function testAPartIsCutWithoutThePicturesItCannotShow(): void
+    {
+        $this->leadingPictures = \Tests\Support\LeadingPicturesFactory::finding([['keyframe' => 1351.7, 'lost' => [1351.62, 1351.66]]]);
+        [$filters, $segments, $logger] = $this->cutWithLeadingPictures([null, 1351.7]);
+
+        self::assertSame([["noise=drop='between(pts*tb\\,1351.618000\\,1351.622000)+between(pts*tb\\,1351.658000\\,1351.662000)'"]], $filters);
+        self::assertSame([0, 2], array_map(static fn(SplitSegment $segment): int => $segment->lostBefore, $segments));
+        self::assertSame([], $logger->messagesAt(\App\Core\Models\LogLevel::Warning));
+    }
+
+    /** Left out before a keyframe no part starts on, they would leave a hole in a part, so the file is cut again with all of them. */
+    public function testAPartThatStartsOnAnotherKeyframeKeepsEveryPicture(): void
+    {
+        $this->leadingPictures = \Tests\Support\LeadingPicturesFactory::finding([['keyframe' => 1351.7, 'lost' => [1351.62]]]);
+        [$filters, $segments] = $this->cutWithLeadingPictures([null, 1349.7]);
+
+        self::assertCount(2, $filters);
+        self::assertSame([], $filters[1]);
+        self::assertSame([0, 0], array_map(static fn(SplitSegment $segment): int => $segment->lostBefore, $segments));
+    }
+
+    /** An FFmpeg whose filter refuses the option cuts the file as before, and the log says what that leaves. */
+    public function testAnFfmpegThatCannotLeaveAPictureOutCutsTheFileAsBefore(): void
+    {
+        $this->leadingPictures = \Tests\Support\LeadingPicturesFactory::finding([['keyframe' => 1351.7, 'lost' => [1351.62]]]);
+        [$filters, $segments, $logger] = $this->cutWithLeadingPictures([null, 1351.7], refuses: true);
+
+        self::assertCount(2, $filters);
+        self::assertSame([], $filters[1]);
+        self::assertSame([0, 0], array_map(static fn(SplitSegment $segment): int => $segment->lostBefore, $segments));
+        self::assertStringContainsString('The first pictures of a part can be broken', implode("\n", $logger->messagesAt(\App\Core\Models\LogLevel::Warning)));
+    }
+
+    /**
+     * @param list<float|null> $starts Where the parts are found to start.
+     * @return array{list<list<string>>, list<SplitSegment>, SpyLogger} The filters of each cut, the parts, and the log.
+     */
+    private function cutWithLeadingPictures(array $starts, bool $refuses = false): array
+    {
+        $asked = [];
+        $this->partLines = $this->linesAcross([], $asked, $starts);
+        $filters = [];
+        $writes = $this->ffmpegWriting(2, segmentList: ["part_000.mkv,0.000000,1351.759000\n", "part_001.mkv,1351.759000,2700.000000\n"]);
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(static function (CommandLine $command) use (&$filters, $writes, $refuses): Result {
+            $argv = $command->argv();
+            $at = array_search('-bsf:v:0', $argv, true);
+            $filters[] = $at === false ? [] : [$argv[$at + 1]];
+
+            return $refuses && $at !== false ? Result::commandFailure('Option drop not found') : $writes->run($command);
+        });
+        $logger = new SpyLogger();
+        $cut = $this->splitter($runner, logger: $logger)->cut($this->source('Show - S01E01-E02.mkv'), [1351.0], self::EPISODES, 2700.0, new SplitOptions());
+        self::assertTrue($cut->isSuccess(), $cut->getMessage());
+
+        return [$filters, $cut->getValue(), $logger];
+    }
+
     /**
      * A later part of a MOV with a timecode is copied once more for its own, from the picture it starts on rather than
      * the time FFmpeg names, both ways of cutting. A copy that fails leaves a part without one, and the log says so.
      */
     public function testALaterPartOfAFileWithATimecodeIsToldThePictureItStartsOn(): void
     {
-        $timecode = \App\MediaProcessing\Splitting\PartTimecode::of([
+        $timecode = \App\MediaProcessing\Pipeline\Services\PartTimecode::of([
             ['codec_type' => 'video', 'avg_frame_rate' => '24/1'],
             ['codec_type' => 'data', 'codec_tag_string' => 'tmcd', 'avg_frame_rate' => '24/1', 'tags' => ['timecode' => '01:00:00:00']],
         ]);
         $list = ["part_000.mov,0.000000,1351.759000\n", "part_001.mov,1351.759000,2700.000000\n"];
         $plan = new \App\MediaProcessing\Splitting\ExactCutPlan(['codec_name' => 'h264'], [], 0.5, 0.0, [new \App\MediaProcessing\Splitting\ExactCutPoint(1351.2, 1353.0, 32, 1351.2, 0, 1348.0)]);
         $source = $this->source('Show - S01E01-E02.mov');
-        $run = function (?\App\MediaProcessing\Splitting\ExactCutPlan $exact, ?Result $fails, SpyLogger $logger) use ($timecode, $list, $source): array {
+        $run = function (?\App\MediaProcessing\Splitting\ExactCutPlan $exact, ?Result $fails, SpyLogger $logger) use ($timecode, &$list, &$source): array {
             $asked = [];
             $writer = self::createStub(SplitPartWriter::class);
             $writer->method('read')->willReturnCallback(static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', true, videoStart: 0.5, timecode: $timecode)));
@@ -832,6 +920,12 @@ final class MediaSplitterTest extends TestCase
 
         self::assertSame([[1351.2], ['segment 0', 'copied']], $run(null, null, new SpyLogger()));
         self::assertSame([null, 1351.2], $run($plan, null, new SpyLogger())[0]);
+        // FFmpeg copies none into an MP4, so its first part is copied once more too.
+        $list = ["part_000.mp4,0.000000,1351.759000\n", "part_001.mp4,1351.759000,2700.000000\n"];
+        $source = $this->source('Show - S01E01-E02.mp4');
+        self::assertSame([[0.0, 1351.2], ['copied', 'copied']], $run(null, null, new SpyLogger()));
+        self::assertSame([0.0, 1351.2], $run($plan, null, new SpyLogger())[0]);
+        $source = $this->source('Show - S01E01-E02.mov');
         $logger = new SpyLogger();
         self::assertSame([[1351.2], ['segment 0', 'segment 1']], $run(null, Result::commandFailure('No space left on device'), $logger));
         self::assertStringContainsString('Part 2: It has no timecode, because the copy that adds one could not be written.', implode("\n", $logger->messagesAt(\App\Core\Models\LogLevel::Warning)));
