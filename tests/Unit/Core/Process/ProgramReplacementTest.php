@@ -68,6 +68,26 @@ final class ProgramReplacementTest extends TestCase
         self::assertTrue($this->replacement()->refusal()?->isFailure());
     }
 
+    /**
+     * pacman removes the old files before it writes the new ones, so one that was killed in between leaves a server
+     * that can run nothing, and a webhook it took would be lost. The wait lasts until the files are back.
+     */
+    public function testAServerWhoseProgramIsGoneWaitsUntilItIsBack(): void
+    {
+        $program = dirname($this->sign) . '/program';
+        mkdir($program . '/web', recursive: true);
+        $this->write((time() - SettingsRegistry::PROGRAM_REPLACEMENT_LIMIT_SECONDS - 60) . ' 4242');
+        $replacement = new ProgramReplacement($this->sign, static fn(int $pid): bool => false, true, $program);
+        self::assertTrue($replacement->isUnderWay());
+
+        file_put_contents($program . '/web/index.php', '<?php');
+        self::assertFalse($replacement->isUnderWay());
+
+        unlink($program . '/web/index.php');
+        unlink($this->sign);
+        self::assertFalse($replacement->isUnderWay(), 'no package replaces the program');
+    }
+
     /** A package manager that was killed, or that failed, ends the wait at once where the sign names it. */
     public function testTheSignOfAPackageManagerThatEndedIsOver(): void
     {

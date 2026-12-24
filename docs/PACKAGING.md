@@ -1249,7 +1249,9 @@ ask the disk for a page, `disk-answer.php` and `trash-survey.php`.
 
 Nothing holds the queue for good. The file is about no server that started after it was written,
 because `run-app.sh` hands its processes what it found there in `TABULARR_REPLACEMENT_SEEN`. It ends
-once the package manager's process it names has ended, which the `.rpm` and the Arch package name.
+once the package manager's process it names has ended, which the `.rpm` and the Arch package name, unless
+the program's `web/index.php` is missing then, as after a pacman that was killed between removing the old
+files and writing the new ones, because that server can run nothing until the package is installed again.
 apt runs dpkg twice, so the `.deb` names none. It ends 15 minutes after it was written,
 `PROGRAM_REPLACEMENT_LIMIT_SECONDS`, and `/run` is empty after a restart of the machine. `/run` is
 root's, so the service account can neither write the file nor put a link in its place.
