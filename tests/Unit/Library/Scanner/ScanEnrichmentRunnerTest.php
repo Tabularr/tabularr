@@ -2004,13 +2004,14 @@ final class ScanEnrichmentRunnerTest extends TestCase
      * @param list<int> $merge
      * @param list<int> $updated
      * @param list<int> $files
+     * @param list<int> $fullSyncs
      */
-    private function laneSupervisorThatWrote(string $type, array $merge, array $updated = [], array $files = [], string $waitFor = ''): \App\Library\Scanner\Parallel\LaneSupervisor
+    private function laneSupervisorThatWrote(string $type, array $merge, array $updated = [], array $files = [], string $waitFor = '', array $fullSyncs = [], int $exitCode = 0): \App\Library\Scanner\Parallel\LaneSupervisor
     {
         $base = $this->createTemporaryDirectory('enrich_lane_merge');
         mkdir($base . '/app/bin', 0777, true);
         mkdir($base . '/ipc', 0777, true);
-        $summary = json_encode(['type' => 'summary', 'phase' => $type, 'counts' => ['updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'failed' => 0], 'merge' => $merge, 'changed' => ['titles' => $updated, 'files' => $files]], JSON_THROW_ON_ERROR);
+        $summary = json_encode(['type' => 'summary', 'phase' => $type, 'counts' => ['updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'failed' => 0], 'merge' => $merge, 'changed' => ['titles' => $updated, 'files' => $files], 'fullSyncs' => $fullSyncs], JSON_THROW_ON_ERROR);
         file_put_contents($base . '/app/bin/scan-enrich.php', "<?php\n" . sprintf(<<<'PHP'
             $scope = json_decode(file_get_contents(getenv('SCRIPTS_SCAN_ENRICH_SCOPE')), true);
             $waitFor = %s;
@@ -2018,8 +2019,8 @@ final class ScanEnrichmentRunnerTest extends TestCase
                 usleep(50000);
             }
             file_put_contents($scope['progressFile'], %s . "\n", FILE_APPEND);
-            exit(0);
-            PHP, var_export($waitFor, true), var_export($summary, true)));
+            exit(%d);
+            PHP, var_export($waitFor, true), var_export($summary, true), $exitCode));
         $laneConfig = self::createStub(Config::class);
         $laneConfig->method('getAppDir')->willReturn($base . '/app');
         $supervisor = new \App\Library\Scanner\Parallel\LaneSupervisor(new \App\Core\Utils\SystemMonotonicClock(), $laneConfig, $this->logger);
@@ -2503,6 +2504,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $plex = new \App\Connections\Plex\Services\PlexSyncService($plexApi, $writer, $titles, $entries, $files, new \App\MediaServer\Repositories\MediaServerTagRepository($main, $factory, $logger), $targets, new \App\Library\Identity\PeopleRepository($main, $factory, $logger), $connectionRepo, $handler, self::createStub(\App\MediaServer\FolderWatchStatusStore::class), new \App\Core\Utils\SystemMonotonicClock(), self::createStub(\App\MediaServer\ProviderSetup\ProviderPrimaryLibraries::class), new \App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries(self::createStub(\App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class)), self::createStub(\App\MediaServer\ProviderSetup\ProviderAgentLibraries::class), $libraries, self::createStub(\App\MediaServer\EpisodeOrders\SameShowCheck::class));
         $familyApi = $this->createMock(\App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient::class);
         $familyApi->expects(self::exactly(2))->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'tv', 'CollectionType' => 'tvshows', 'Locations' => ['/media']]]));
+        $familyApi->method('getEpisodeSources')->willReturn(Result::successWithArray(['TheTVDB' => true]));
         $familyApi->expects(self::exactly(2))->method('findTitlesByName')->with(self::anything(), self::anything(), 'tv', 'Series', 'Scrubs')->willReturn(Result::successWithArray([
             ['Id' => 'old', 'Name' => 'Scrubs', 'Path' => $oldPath],
             ['Id' => '2001', 'Name' => 'Scrubs (2001)', 'Path' => '/media/TV-MAIN/Scrubs (2001) {tvdb-76156}'],
@@ -4267,6 +4269,54 @@ final class ScanEnrichmentRunnerTest extends TestCase
         );
 
         self::assertSame([['/lib/Deferred Album']], $seen);
+    }
+
+    /**
+     * Wave 2's sync of the albums wave 1 held back is told which albums they are and which
+     * connections wave 1's lane read in full, so the two waves count as one full sync. A lane that
+     * did not end well read none in full.
+     *
+     * @param list<int> $fullSyncs
+     */
+    #[DataProvider('fullLanes')]
+    public function testWaveTwoIsToldWhatWaveOneReadInFull(int $exitCode, array $fullSyncs): void
+    {
+        $this->mediainfoRepository->method('getLiveMediaFileIdsWithoutMediaInfo')->willReturn([]);
+        $this->plexSyncService->method('syncScopedForPaths')->willReturn([]);
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/lib');
+        $given = [];
+        $this->servarrSyncService->method('syncForceForDirectories')
+            ->willReturnCallback(function (array $paths, bool $bulk, mixed $progress, array $skip, mixed $merge, ?string $type, ?\App\MediaManager\HeldBackAlbums $heldBack) use (&$given): MediaManagerSyncStats {
+                $given[(string) $type] = $heldBack?->toSaved();
+
+                return $this->servarrStats();
+            });
+        $this->servarrSyncService->method('syncOwedTitles')->willReturn($this->servarrStats());
+
+        $this->runEnrichment(
+            ScanGates::scanAndUpdate(),
+            rawDirs: ['/lib'],
+            cleanupDirs: ['/lib'],
+            state: $this->stateWithChangedTitles(['/lib/Deferred Album']),
+            parallelPlan: \App\Library\Scanner\Parallel\ParallelEnrichmentPlan::parallel(
+                [],
+                ['/lib/Deferred Album'],
+                [11],
+                [ScanPhases::lane('lidarr')],
+                servarrForce: true,
+                mediaServerForce: true,
+            ),
+            laneSupervisor: $this->laneSupervisorThatWrote('lidarr', merge: [], fullSyncs: [3], exitCode: $exitCode),
+        );
+
+        self::assertSame(['lidarr' => ['titleIds' => [11], 'fullSyncs' => $fullSyncs]], $given);
+    }
+
+    /** @return iterable<string, array{int, list<int>}> */
+    public static function fullLanes(): iterable
+    {
+        yield 'the lane ended well' => [0, [3]];
+        yield 'the lane failed' => [1, []];
     }
 
     /**

@@ -6,6 +6,7 @@ namespace App\Tasks\SubtitleChecks;
 
 use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundDuty;
+use App\Core\Background\DeferredService;
 use App\Core\Background\DutyWithBacklog;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
@@ -139,6 +140,8 @@ final class SubtitleDownloadDuty implements BackgroundDuty, DutyWithBacklog
         if ($pass === []) {
             return Result::noOp();
         }
+        // A read that is stored is told to the pages.
+        DeferredService::make($this->notifier);
         $read = $this->reader->read($pass, SubtitleReadDeadline::after($this->clock, self::PASS_SECONDS))->log($this->handler, __METHOD__);
         $stored = $read->isSuccess() ? $read->getValue() : [];
         if ($stored === []) {

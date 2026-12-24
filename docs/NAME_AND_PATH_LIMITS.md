@@ -242,11 +242,21 @@ ends in a dot. The title keeps at least Fewest Characters Kept in the Folder's T
 the file name floors.
 
 A name with no year in parentheses can hold the year Replace Special Characters wrote when "(" and ")"
-are among its extra characters: four digits with the same text on both sides, as `_2024_`, dots and
-the year after a space, as ` .2024` at the end of a name, or a year from 1800 to 2199 that stands
-alone, as a space or a blank replacement writes it. Such a year counts only at the end of the title,
+are among its extra characters: four digits with the same text on both sides, as `_2024_`, a dot and
+the year after a space or a sign, as ` .2024` or `_.2024` at the end of a name, or a year from 1800 to
+2199 that stands alone, as a space or a blank replacement writes it. Such a year counts only at the end of the title,
 with nothing but signs before the first tag, and the three dots of an earlier cut never stand after
 it, so `Blade Runner 2049 _2017_` keeps 2049 in its title.
+
+The separator that a naming puts before the year belongs to the title, and a cut drops it, as it does
+before a year in parentheses. Where the separator is the replacement too, `Starship!_(2026)_{tvdbid=1}`
+becomes `Starship!__2026__{tvdbid=1}`, so a text that stands on both sides of the year and is one text
+twice is the separator and the replacement. That holds only where the year touches the title and a tag:
+a space beside it, the end of the name, or two tags with nothing between them says that the naming has
+no such separator. Two readings stay open, because the name alone cannot settle them. A replacement of
+two equal characters, such as `--`, in a naming with no separator and one tag loses one of the two
+before the year, and a blank replacement beside a separator such as `_` reads as `_` on both sides. The
+year and every tag stay in both.
 
 The name alone cannot tell a year that a digit as the replacement, or a blank one with no space before
 the year, joins to the title, as `Eighty Six2021` or `Eighty Six020210`, from the title, nor a name
@@ -266,7 +276,7 @@ title with `TitleFolderCut::toMostCharacters()` to Most Characters in the Title,
 included, whatever the length of any path. A title written without spaces is cut after a whole
 character. With nothing after the title, the cut ends without the three dots. Both cuts work from
 these parts, so a second run of either changes nothing, and Shorten the Title Folder gives the name
-Shorten Long Titles gives when it needs the same room. A cut of Shorten Long Titles never ends inside
+Shorten Long Titles gives when it needs the same room, but for the two readings above. A cut of Shorten Long Titles never ends inside
 braces or brackets, so it keeps or drops a group such as `{Rail Zeppelin}` whole.
 
 A title that holds braces or brackets, such as Sonarr's `Lord El-Melloi II's Case Files {Rail

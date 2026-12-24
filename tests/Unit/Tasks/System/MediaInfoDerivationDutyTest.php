@@ -22,6 +22,7 @@ use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoReadFollowUp;
 use App\Tasks\Jobs\ActiveLibraryScans;
+use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\System\MediaInfoDerivationDuty;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -55,6 +56,16 @@ final class MediaInfoDerivationDutyTest extends TestCase
     private SpyLogger $logger;
 
     private bool $scanning = false;
+
+    private int $running = 0;
+
+    private int $queued = 0;
+
+    /** @var list<int> How long the duty rested after each batch, in milliseconds. */
+    private array $rests = [];
+
+    /** @var (\Closure(): void)|null What a task does while the duty rests. */
+    private ?\Closure $onRest = null;
 
     private ?MediaInfoReadFollowUp $followUp = null;
 
@@ -244,6 +255,35 @@ final class MediaInfoDerivationDutyTest extends TestCase
         $this->clock->advance(MediaInfoDerivationDuty::SCAN_WAIT_SECONDS);
         self::assertTrue($duty->tick()->isSuccess());
         self::assertSame(MediaInfoDerivation::VERSION, $this->db->querySingle('SELECT derivation_version FROM mediainfo_general_tracks'));
+    }
+
+    /**
+     * 966 6: while a task is at work the duty rests after each batch, so the task keeps most of its
+     * speed, and the pass still ends. A task that only waits in the queue holds nothing.
+     */
+    public function testTheDutyRestsAfterEachBatchWhileATaskIsAtWork(): void
+    {
+        for ($id = 1; $id <= 2 * MediaInfoDerivationDuty::BATCH + 1; $id++) {
+            $this->released($id, ['format' => 'Matroska', 'duration' => 720.0]);
+        }
+        $this->queued = 1;
+        $duty = $this->duty();
+        $this->clock->advance(MediaInfoDerivationDuty::FIRST_LOOK_SECONDS);
+        $this->running = 1;
+
+        self::assertTrue($duty->tick()->isSuccess());
+
+        self::assertSame([MediaInfoDerivationDuty::REST_MILLISECONDS, MediaInfoDerivationDuty::REST_MILLISECONDS, MediaInfoDerivationDuty::REST_MILLISECONDS], $this->rests);
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks WHERE derivation_version < ' . MediaInfoDerivation::VERSION));
+
+        $this->db->exec('UPDATE mediainfo_general_tracks SET derivation_version = 0');
+        $this->rests = [];
+        $this->running = 0;
+        $this->clock->advance(MediaInfoDerivationDuty::SETTLED_SECONDS);
+        self::assertTrue($duty->tick()->isSuccess());
+
+        self::assertSame([], $this->rests, 'With no task at work it does not rest.');
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks WHERE derivation_version < ' . MediaInfoDerivation::VERSION));
     }
 
     /**
@@ -467,12 +507,12 @@ final class MediaInfoDerivationDutyTest extends TestCase
     public function testAFileThatMovesWhileTheDutyWorksIsWorkedOutBeforeItSettles(): void
     {
         $this->released(1, ['duration' => 60.0]);
-        $this->followUp = self::createStub(MediaInfoReadFollowUp::class);
-        $this->followUp->method('filesRead')->willReturnCallback(function (): void {
+        $this->running = 1;
+        $this->onRest = function (): void {
             if ($this->db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks') === 1) {
                 $this->released(9, ['duration' => 60.0]);
             }
-        });
+        };
 
         $this->runToTheEnd();
 
@@ -506,7 +546,16 @@ final class MediaInfoDerivationDutyTest extends TestCase
         $scans = self::createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
 
-        return new MediaInfoDerivationDuty($this->repository(), $scans, $this->clock, new ResultHandler($this->logger), $this->logger, $this->followUp ?? self::createStub(MediaInfoReadFollowUp::class));
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('countUnfinished')->willReturnCallback(fn(): Result => Result::successWithArray(['queued' => $this->queued, 'running' => $this->running]));
+
+        return new MediaInfoDerivationDuty($this->repository(), $scans, $this->clock, new ResultHandler($this->logger), $this->logger, $this->followUp ?? self::createStub(MediaInfoReadFollowUp::class), $jobs, function (int $milliseconds): void {
+            $this->rests[] = $milliseconds;
+            if ($this->onRest !== null) {
+                ($this->onRest)();
+            }
+            $this->clock->advance($milliseconds / 1000);
+        });
     }
 
     private function repository(): MediaInfoRepository

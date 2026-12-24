@@ -50,16 +50,21 @@ class TaskCatalogTable
     }
 
     /**
-     * Brings the table, and the task definitions file the task workers read, up to the registry.
+     * Brings the table, and the task definitions file that a task worker and the background runner
+     * read, up to the registry.
      *
      * @return Result<int> The number of rows written, 0 when the table already matched.
      */
     public function sync(): Result
     {
-        // The worker reads the file and never writes it, so its own reading never replaces the
-        // one a process that read every class wrote.
-        if ($this->definitionCache !== null && !$this->definitionCache->readsHere() && $this->resultHandler !== null) {
-            $this->definitionCache->write($this->taskRegistry->userTaskDefinitions())->log($this->resultHandler, __METHOD__);
+        // Only a reading of the classes is written. The background runner takes the definitions from
+        // the file while it is current, and one that finds none reads the classes and writes them,
+        // so the runner after it finds them.
+        if ($this->definitionCache !== null && $this->resultHandler !== null) {
+            $definitions = $this->taskRegistry->userTaskDefinitions();
+            if (!$this->taskRegistry->readUserTasksFromFile()) {
+                $this->definitionCache->write($definitions)->log($this->resultHandler, __METHOD__);
+            }
         }
 
         $wanted = [];

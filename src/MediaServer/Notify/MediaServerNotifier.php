@@ -97,6 +97,9 @@ class MediaServerNotifier
     /** @var array<string, true> The title folders the open run changed files of in place, written down and not asked about yet. */
     private array $changesWritten = [];
 
+    /** @var list<array{connections: list<string>, from: string, to: string}> The folders the open run's titles left whole, with the connections they were written down for. */
+    private array $leftThisRun = [];
+
     /**
      * How many batches of requests failed in this process, so a change whose requests did not all
      * leave keeps its moves untold, and a run stopped while it sends them owes them still.
@@ -484,6 +487,7 @@ class MediaServerNotifier
         $this->movesWritten = [];
         $this->recordsKeptWritten = [];
         $this->changesWritten = [];
+        $this->leftThisRun = [];
     }
 
     /**
@@ -507,6 +511,7 @@ class MediaServerNotifier
         $owed = self::oncePerServer($owed);
         $ledger = $this->ledger;
         $this->ledger = null;
+        $left = $this->leftThisRun;
         $this->forgetRun();
         $gapMs = $owed === [] ? 0 : $this->config->settingInt('library.media_server_notify_gap_ms');
         $waiting = array_values(array_filter($owed, static fn(OwedRequest $request): bool => $request->waitsForListing));
@@ -529,6 +534,40 @@ class MediaServerNotifier
             }
         }
         $ledger?->finish();
+        $this->askSoonAboutCopies($left);
+    }
+
+    /**
+     * Has {@see LeftFolderDuty} ask each server soon about the folders the run's titles left, for the
+     * titles alone one of whose videos has an identical copy, because only of such a video does a
+     * server keep the old path. The run has sent its library scans by now.
+     *
+     * @param list<array{connections: list<string>, from: string, to: string}> $left
+     */
+    private function askSoonAboutCopies(array $left): void
+    {
+        foreach ($left as ['connections' => $connections, 'from' => $from, 'to' => $to]) {
+            if (!$this->holdsACopiedVideo($from, $to)) {
+                continue;
+            }
+            foreach ($connections as $connectionId) {
+                $this->leftFolders?->askSoon($connectionId, $from)->log($this->resultHandler, __METHOD__);
+            }
+        }
+    }
+
+    private function holdsACopiedVideo(string $from, string $to): bool
+    {
+        $holds = $this->leftFolders?->holdsACopiedVideo($from, $to)->log($this->resultHandler, __METHOD__);
+
+        return $holds !== null && $holds->isSuccess() && $holds->getValue();
+    }
+
+    /** A folder the server is not done with yet, which is asked about again only for a title with a copied video. */
+    private function waitForLeftFolder(string $connectionId, string $from, string $to): void
+    {
+        $waits = $this->holdsACopiedVideo($from, $to) ? $this->leftFolders?->askAgain($connectionId, $from) : $this->leftFolders?->wait($connectionId, $from);
+        $waits?->log($this->resultHandler, __METHOD__);
     }
 
     /**
@@ -817,10 +856,21 @@ class MediaServerNotifier
         if ($this->leftFolders === null || $this->runOptions->isDryRun() || !$this->isTitleFolder($from) || !$this->isTitleFolder($to)) {
             return;
         }
+        $connections = [];
         foreach ($this->connectionsForPath($to, false, false) as $connection) {
-            if ($this->notifyClients->forType($connection->type)?->keepsLeftFolders() === true) {
-                $this->leftFolders->record($connection->id, $from, $to)->log($this->resultHandler, __METHOD__);
+            if ($this->notifyClients->forType($connection->type)?->keepsLeftFolders() === true
+                && $this->leftFolders->record($connection->id, $from, $to)->log($this->resultHandler, __METHOD__)->isSuccess()) {
+                $connections[] = $connection->id;
             }
+        }
+        if ($connections === []) {
+            return;
+        }
+        $left = ['connections' => $connections, 'from' => $from, 'to' => $to];
+        if ($this->runIsOpen) {
+            $this->leftThisRun[] = $left;
+        } else {
+            $this->askSoonAboutCopies([$left]);
         }
     }
 
@@ -857,7 +907,7 @@ class MediaServerNotifier
         // Where the library folder does not answer, a folder that is not there is not known to be gone.
         $itemIds = $this->isGone($from) && !$this->isGone($to) ? $this->heldItemIds($connection, [$to]) : [];
         if ($itemIds === [] || ($this->runWatch !== null && !$this->runWatch->mayAsk($connection->id))) {
-            $this->leftFolders?->wait($connectionId, $from)->log($this->resultHandler, __METHOD__);
+            $this->waitForLeftFolder($connectionId, $from, $to);
 
             return false;
         }
@@ -885,8 +935,11 @@ class MediaServerNotifier
                 $sent = $sent || $built->now !== [];
             }
         }
-        $settled = $sent || $isAnswered ? $this->leftFolders?->forget($connection->id, $from) : $this->leftFolders?->wait($connection->id, $from);
-        $settled?->log($this->resultHandler, __METHOD__);
+        if ($sent || $isAnswered) {
+            $this->leftFolders?->forget($connection->id, $from)->log($this->resultHandler, __METHOD__);
+        } else {
+            $this->waitForLeftFolder($connection->id, $from, $to);
+        }
 
         return $sent;
     }

@@ -455,7 +455,9 @@ drops this index first.
 V296 adds `episode_order` to `mediaserver_libraries`, the default episode order of a Plex library
 of series as Plex names it, such as `tmdbAiring` or `aired`, which the Episode Matching card names
 for a series that sets no order of its own. A read of the libraries that gets no answer for it
-keeps the value an earlier read stored, and the column stays empty until the first read.
+keeps the value an earlier read stored, and the column stays empty until the first read. For a
+Jellyfin or Emby library of series the column holds the provider that library reads its episodes
+from, `tmdb` or `tvdb`.
 
 V297 adds the triggers that write to the change journal each file whose video, audio, or text
 track is added, changed, or removed, so a kept Folder view that reads a track stays kept while a

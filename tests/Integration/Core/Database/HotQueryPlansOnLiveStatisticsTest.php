@@ -285,15 +285,17 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
     {
         $reads = $this->service(RenamedFileReads::class);
         $awaited = $this->plansOfWhatRuns(static fn(): bool => $reads->awaited([7, 9])->isSuccess());
+        $unanswered = $this->plansOfWhatRuns(static fn(): bool => $reads->unanswered([7, 9])->isSuccess());
         $unrecorded = $this->plansOfWhatRuns(static fn(): bool => $reads->notRecordedYet([7, 9], [2])->isSuccess());
         $titles = $this->plansOfWhatRuns(static fn(): bool => $reads->titlesOf([7, 9])->isSuccess());
 
-        foreach ([$awaited, $unrecorded, $titles] as $plans) {
+        foreach ([$awaited, $unanswered, $unrecorded, $titles] as $plans) {
             $plan = $this->naming($plans, 'media_files');
             self::assertMatchesRegularExpression('~SEARCH old .*\(media_item_id=\?~', $plan);
             self::assertDoesNotMatchRegularExpression('~SCAN (?:mi|mf|old|p|f)\b~', $plan);
         }
         self::assertStringContainsString('USING INDEX idx_scan_owed_work_items_subject (reason=? AND subject_id=?)', $this->naming($awaited, 'scan_owed_work_items'));
+        self::assertStringContainsString('USING INDEX idx_scan_owed_work_items_subject (reason=? AND subject_id=?)', $this->naming($unanswered, 'scan_owed_work_items'));
         self::assertMatchesRegularExpression('~SEARCH mi .*\(media_title_id=\?\)~', $this->naming($awaited, 'media_items'));
     }
 

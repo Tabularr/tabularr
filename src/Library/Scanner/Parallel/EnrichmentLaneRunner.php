@@ -85,6 +85,7 @@ final class EnrichmentLaneRunner
         $changedRows = new ChangedRows();
         $serverReads = new LaneServerReads();
         $waveTwo = [];
+        $fullSyncs = [];
 
         $this->logger->verbose(sprintf(
             '%s lane started (%s shape): %s, %s, %d deferred.',
@@ -100,7 +101,7 @@ final class EnrichmentLaneRunner
             $counts = match (true) {
                 $scope->isWaveTwo() => $this->runWaveTwoLane($scope, $writer, $abort, $deferredMerge, $waveTwo),
                 $scope->lane->isMetadataProvider() => $this->metadataProviderLane->run($scope, $writer, $abort, new LaneInbox($scope->inboxFile), $deferredMerge, $changedRows, $pass),
-                $scope->lane->isMediaManager() => $this->runMediaManagerLane($scope, $writer, $abort, $deferredMerge, $changedRows),
+                $scope->lane->isMediaManager() => $this->runMediaManagerLane($scope, $writer, $abort, $deferredMerge, $changedRows, $fullSyncs),
                 default => $this->runMediaServerLane($scope, $writer, $abort, $deferredMerge, $changedRows, $serverReads),
             };
         } catch (Throwable $throwable) {
@@ -128,6 +129,7 @@ final class EnrichmentLaneRunner
             $serverReads,
             $waveTwo,
             $notRead,
+            $fullSyncs,
         );
 
         $this->logger->verbose(LogText::name($scope->lane->label()) . ' lane finished.', LogChannel::SCAN_ENRICH_LANE);
@@ -148,6 +150,10 @@ final class EnrichmentLaneRunner
      * album titles, and so Lidarr, into wave 1. The parent runs it in wave 2, where the
      * mediainfo output it depends on exists.
      *
+     * `$fullSyncs` gets the connections the pass read in full but for the deferred albums, and none
+     * when the lane was told to stop.
+     *
+     * @param list<int> $fullSyncs
      * @return array<string, int>
      */
     private function runMediaManagerLane(
@@ -156,6 +162,7 @@ final class EnrichmentLaneRunner
         LaneAbortWatch     $abort,
         DeferredMerge      $deferredMerge,
         ChangedRows        $changedRows,
+        array              &$fullSyncs,
     ): array {
         $laneScope = $scope->force ? $this->titlePathsOf($scope->scanDirectories) : $scope->titlePaths;
         if ($laneScope === []) {
@@ -183,7 +190,9 @@ final class EnrichmentLaneRunner
             )
             : $sync->syncChangedTitlesForScan($type, $scope->fence()->select($laneScope), $abort, $deferredMerge);
         $changedRows->absorb($stats->changedRows());
-        $writer->endPhase($abort->aborted() ? 'stopped' : '');
+        $stopped = $abort->aborted();
+        $fullSyncs = $stopped ? [] : $stats->fullSyncs();
+        $writer->endPhase($stopped ? 'stopped' : '');
 
         return [
             'updated' => $stats->getUpdated(),
@@ -354,7 +363,7 @@ final class EnrichmentLaneRunner
         }
         $paths = $scope->fence()->select($pass->scopePaths);
         $stats = $pass->force
-            ? $sync->syncForceForScan($type, $paths, $pass->preferBulkPathLookup, $abort, deferredMerge: $deferredMerge)
+            ? $sync->syncForceForScan($type, $paths, $pass->preferBulkPathLookup, $abort, deferredMerge: $deferredMerge, heldBack: $pass->heldBack)
             : $sync->syncChangedTitlesForScan($type, $paths, $abort, $deferredMerge);
 
         return new WaveTwoPassResult($pass->kind, managerStats: $stats);

@@ -229,4 +229,39 @@ final class TitleFolderNameOptionsTest extends TestCase
             self::assertSame($named, TitleFolderCut::cut($cleaned, mb_strlen($cleaned) - mb_strlen($named), 20));
         }
     }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function separatorsThatAreTheReplacement(): iterable
+    {
+        foreach (['_', '-', '.', '--'] as $sign) {
+            yield $sign . ' before one tag' => [$sign, $sign, '{tvdbid=1}'];
+            yield $sign . ' between two tags' => [$sign, $sign, '{tvdbid=1}' . $sign . '[tmdbid=5]'];
+            yield $sign . ' and a year that ends the name' => [$sign, $sign, ''];
+        }
+        yield 'a dash beside an underscore' => ['-', '_', '{tvdbid=1}'];
+        yield 'an underscore beside a letter' => ['_', 'x', '{tvdbid=1}'];
+        yield 'an underscore beside a digit' => ['_', '0', '{tvdbid=1}'];
+        yield 'an underscore beside a dot that ends the name' => ['_', '.', ''];
+    }
+
+    /**
+     * The separator of a folder format can be the replacement too, as in
+     * `Starship!_(2026)_{tvdbid=1}`, and both cuts then count the one before the year with the
+     * title, so for the same room both keep the same words.
+     */
+    #[DataProvider('separatorsThatAreTheReplacement')]
+    public function testBothCutsCountTheSeparatorBeforeTheYearWithTheTitle(string $separator, string $replacement, string $tags): void
+    {
+        $given = 'Reborn as a Space Mercenary - I Woke Up Piloting the Strongest Starship!' . $separator . '(2026)' . ($tags === '' ? '' : $separator . $tags);
+        $characters = [...self::REPLACE, 'replacement_character' => $replacement, 'extra_characters' => ['()']];
+        $cleaned = self::options($characters)->nameFor($given);
+        $named = self::options([...$characters, ...self::SHORTEN])->nameFor($given);
+
+        self::assertStringStartsWith('Reborn as a Space Mercenary - I Woke Up...' . $replacement . '2026', $named);
+        self::assertSame($named, TitleFolderCut::cut($cleaned, mb_strlen($cleaned) - mb_strlen($named), 20, [2026]), 'with the year from the library');
+        if ($replacement !== '0') {
+            self::assertSame($named, TitleFolderCut::cut($cleaned, mb_strlen($cleaned) - mb_strlen($named), 20), 'without a year from the library');
+        }
+        self::assertNull(TitleFolderCut::cut($named, 0, 20, [2026]), 'a folder an earlier run shortened that fits stays as it is');
+    }
 }

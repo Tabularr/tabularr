@@ -11,6 +11,7 @@ use App\Connections\Servarr\Models\ServarrHistoryImports;
 use App\Connections\Servarr\Resolution\ServarrTitlePath;
 use App\Core\Progress\WorkProgressListener;
 use App\Library\Scanner\ScanFence;
+use App\MediaManager\HeldBackAlbums;
 use App\MediaManager\MediaManagerSyncStats;
 use Closure;
 
@@ -129,6 +130,7 @@ final class ServarrSyncPass
      * @param list<string> $libraryFolders Every library folder a media manager covers, the longest first.
      * @param array<int, true> $handedTitleIds Every title the caller handed over, by title.
      * @param Closure(ServarrContext): ServarrTitlePath $newTitlePath Builds a connection's path check.
+     * @param HeldBackAlbums|null $heldBack The albums wave 1 of a parallel scan held back, when this is wave 2's pass.
      */
     public function __construct(
         public readonly bool $forceCompare,
@@ -138,6 +140,7 @@ final class ServarrSyncPass
         public readonly array $libraryFolders,
         public readonly array $handedTitleIds,
         private readonly Closure $newTitlePath,
+        public readonly ?HeldBackAlbums $heldBack = null,
     ) {
         $this->stats = new MediaManagerSyncStats();
     }

@@ -14,6 +14,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\DatabaseOptimizeSystemTask;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\Tasks\TaskKeys;
 
 /** Verifies both directions of the optimize conflict through the queue drain. */
@@ -36,7 +37,7 @@ final class TaskConflictTest extends TestCase
                 $logger = self::createStub(LoggerInterface::class);
                 $gate = new QueuedJobGate($queue, $registry, self::createStub(Config::class), new ResultHandler($logger), $logger, self::createStub(\App\Library\Libraries\LibraryRepository::class), new \Tests\Support\Tasks\FixedBackgroundRoom());
 
-                self::assertNull($gate->claimNextEligible([$waiting], 99), $waiting . ' waits for ' . $running);
+                self::assertNull($gate->claimNextEligible([$waiting], NoSuchProcess::PID), $waiting . ' waits for ' . $running);
             }
         }
     }

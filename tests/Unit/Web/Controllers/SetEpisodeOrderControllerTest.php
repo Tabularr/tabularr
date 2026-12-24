@@ -85,7 +85,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     private string $renamed = '';
 
     /** When Tabularr tries again to read a server that gave no answer after a rename, '' while each answers, for a read from before that rename. */
-    private string $silent = '';
+    private ?string $silent = null;
 
     /** @var list<EpisodeOrderLine> The series' orders as its card's season table lists them. */
     private array $lines = [];
@@ -443,7 +443,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('server-shows-wrong?connection=plex-1', $unread, 'The cell opens the dialog it opened before.');
         self::assertStringContainsString('<span data-reads-waiting hidden></span>Not read yet</button>', $unread, 'It has no busy icon, and is drawn again when the server answers.');
         self::assertStringNotContainsString('missing', $unread);
-        $this->silent = '';
+        $this->silent = null;
         self::assertStringContainsString('1 missing', $cell());
 
         $this->renamed = NameMark::fromStars('when *Finish Media Server Reads* runs');
@@ -570,8 +570,10 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame(4, substr_count($html, '>Missing</span>'));
         self::assertStringNotContainsString('data-server-shows-right', $html, 'Nothing is known to be wrong, so nothing is said of what puts it right.');
 
+        // The dialog asks Plex again, so it lists what Plex holds now and not the read it kept a moment ago.
         $this->orders->shown['900'] = [];
         $html = $dialog();
+        self::assertStringContainsString('>Files Missing in Plex<', $html);
         self::assertStringNotContainsString('now shows every file of this series as the right episode', $html, 'Plex holds no episode of the four files on disk.');
     }
 
@@ -1120,7 +1122,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $review->method('available')->willReturn(true);
         $review->method('applyingOrders')->willReturnCallback(fn(): array => $this->applying === '' ? [] : [1 => array_fill(0, 50, $this->applying)]);
         $review->method('renamedReadAt')->willReturnCallback(fn(): string => $this->renamed);
-        $review->method('unansweredReadAt')->willReturnCallback(fn(): string => $this->silent);
+        $review->method('unansweredReadAt')->willReturnCallback(fn(): ?string => $this->silent);
         $review->method('fetchOrders')->willReturnCallback(function (int $titleId): Result {
             $this->fetched[] = $titleId;
 

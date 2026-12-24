@@ -22,6 +22,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The background service uses less memory.** It is the part of Tabularr that runs
+  all day, and it now loads what a job needs once there is work for it rather than at its start. On
+  a Debian computer with a small library, it held 116 MB of memory after its start rather than 139
+  MB.
+- **Performance — A task keeps most of its speed after an update that works MediaInfo values out
+  again.** Tabularr then goes through every file once in the background, and a task beside that work
+  took up to twice as long. The work now rests while a task runs. On a computer with 2 cores, a move
+  of 3,000 files took 46 seconds beside it and now takes 30, where it takes 22 with nothing beside
+  it. The work itself ends later when tasks run meanwhile.
+- **Performance — Update Library Statistics and Rebuild Music Credits use less memory on a large
+  library.** On a library of more than 500,000 files, Update Library Statistics held 17 MB rather
+  than 61 MB for its counting, and Rebuild Music Credits 3 MB rather than 27 MB, in the same time as
+  before.
 - **Tasks — Removes Files says what goes and what takes its place.** The tooltip of the red label in
   Run Task said the same for every task, that nothing takes the place of a file. Each task now has a
   sentence of its own, such as "Puts a new file for each episode in place of the original video,
@@ -56,6 +69,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Docs — An old link into the manual still finds its heading.** When a heading of the manual or the
+  guides got another name, a bookmark of its address opened the page at its top. An address with an
+  earlier name now goes to the heading, on the website and in the app's help panel.
+- **Tasks — A background job that cannot start no longer stops the others.** When a part of the
+  background service could not start, the whole service did not start, and no schedule or folder
+  watcher ran. Now the other parts go on, the Events page says which one failed and why, and
+  Tabularr tries it again every minute.
 - **Processing — A capital I that OCR read as a small L is repaired at the start of any common English
   word.** OCR reads "I want" as `lwant`, "It's" as `lt's`, and "Inspector" as `lnspector`. Repair Text
   Errors of the Fix tasks and the tasks that read image-based subtitles now write such words right, by
@@ -64,6 +84,26 @@ All notable changes to this project are documented here. The format follows
 - **Processing — The French word ici that OCR read as `lvl` is written as ici.** Repair Text Errors
   wrote it as `Ivl`, which is no word. `lvl` that is short for level, as in `lvl 20`, stays, and so do
   abbreviations such as `lcd` and `ltd`, which became `Icd` and `Itd`.
+- **Connections — Plex drops the old path of a renamed title soon after the rename.** Plex can go on
+  listing a video at its old path when the library holds an identical copy of it. Tabularr now asks
+  Plex about such a title a minute after the run, and has Plex scan the old folder when the path is
+  still there. Before, that waited for the next Scan & Update. Titles without a copy cost Plex nothing
+  more.
+- **Connections — An album with new files leaves Tabularr together with the other albums of its
+  artist.** After you delete an artist in Lidarr, an album whose new files a large Scan & Update was
+  still reading stayed for one Scan & Update longer than the artist's other albums.
+- **Tasks — Deep Scan & Update goes on where TMDB or TheTVDB stopped it.** When a provider ends the
+  check early, the next run starts with the titles that were not checked and then goes round to the
+  first one. Before, every run started from the first title, so the last titles of a large library
+  could wait for many runs.
+- **UI — A poster on Title Matching that failed to load comes back.** When TMDB or TheTVDB does not
+  answer for a moment, Tabularr asks for the poster again the next time you look, after a minute.
+  Before, the poster stayed missing for six hours.
+- **Tasks — Shorten the Title Folder keeps as many words as Shorten Long Titles does.** In a folder
+  name such as `Starship!__2026__{tvdbid=1}`, where the separator is also the replacement for the
+  parentheses, it could cut one word more than it needed to.
+- **Connections — Deep Scan & Update notices a changed rating that holds a `|`.** Two different
+  ratings of TMDB or TheTVDB could read as the same one when their text held that sign.
 - **Processing — A power cut in the middle of an edit of an MKV is undone.** Edit Tracks and the
   other tasks that change an MKV where it stands could leave it with no tracks when the power went,
   or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file
@@ -158,6 +198,36 @@ All notable changes to this project are documented here. The format follows
   of a series were renamed, a server that did not answer said "1 missing" on the series' *Episode
   Matching* card, though Tabularr had not read it since. Its cell now says *Not read yet*, and its
   tooltip says why and when Tabularr tries again. The count is back once the server answers.
+- **Connections — A media server that stays off keeps saying Not read yet after a rename.** After 14
+  days, the *Episode Matching* card showed the count from before the rename again, such as "1 missing".
+  It now says *Not read yet* until the server answers. *Media Server Matching* and the notifications
+  no longer name the series meanwhile for files Tabularr could not ask the server about.
+- **Connections — Tabularr knows when Jellyfin reads its episodes from TMDB.** Jellyfin gives such
+  episodes only a TVDB ID, so Tabularr took it for a server that reads TVDB. *Episode Matching* put
+  Jellyfin on TVDB's orders and asked you to put TMDB first, where it already was. The next sync of
+  Jellyfin corrects it.
+- **Connections — A server that lists no episode of a series no longer says All correct.** An *Episode
+  Matching* card said *All correct*, and its dialog said that the server shows every file right, when
+  Jellyfin had not listed a new series' episodes yet. Both now count the files as missing.
+- **Connections — The dialog of wrong files reads the server each time you open it.** It could list
+  files as wrong that the server already showed right, because it drew an earlier read.
+- **Connections — The dialog of wrong files names steps that work.** It suggested *Rename Files to
+  Episode Order* where the media server numbers the episodes in another way, and a metadata refresh in
+  Emby, which reads the wrong episodes again. For Emby it now names *Identify*.
+- **Connections — Setting an order in a Jellyfin that reads TMDB no longer warns about right files.**
+  The run said that Jellyfin still showed files elsewhere when it showed them right, and the dialog
+  said that Jellyfin does not offer an order it does. *Closest Order of Each Series* now finds that
+  order there too.
+- **Connections — An Episode Matching card counts what the server shows after you set an order.** An
+  order that leaves files wrong kept the old count until the next sync, such as "1 not known" in place
+  of "11 wrong".
+- **Connections — A rename no longer changes which files are marked wrong before a server is read.**
+  The marks under *Media Server Matching* were judged again at once, by what the server showed before
+  the rename.
+- **Library — A card left open in an old tab no longer acts for another order.** On an *Episode
+  Matching* card, *Rename Files to Episode Order* and *Write .plexmatch Files* started for the order in
+  use at that moment, even if the card showed another one, and *Undo* took back an order you had chosen
+  since in another tab. The card now starts nothing, shows the order as it is, and says so.
 - **Processing — A subtitle file beside a restored video waits for a check like the others.** A
   subtitle file you had checked with the video a task made stayed checked when you restored the
   earlier video. It now waits in *New Subtitles* unless you checked it with the restored video.

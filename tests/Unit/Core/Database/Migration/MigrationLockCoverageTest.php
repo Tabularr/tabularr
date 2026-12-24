@@ -9,6 +9,7 @@ use App\Core\Database\Migration\MigrationLock;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\AwaitsProcessOutput;
+use Tests\Support\Process\LockOfAnEndedProcess;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** Pins lock ownership through independent processes and disposable lock files. */
@@ -52,6 +53,7 @@ final class MigrationLockCoverageTest extends TestCase
     {
         $holder = $this->holder();
         $holder->stop();
+        LockOfAnEndedProcess::awaitFreed($this->path);
         $lock = new MigrationLock($this->path);
         try {
             self::assertSame([false, true], [$lock->isHeldByAnother(), $lock->acquire()]);
@@ -66,6 +68,7 @@ final class MigrationLockCoverageTest extends TestCase
         $lock = new MigrationLock($this->path);
         self::assertTrue($lock->isHeldByAnother());
         $holder->stop();
+        LockOfAnEndedProcess::awaitFreed($this->path);
         self::assertFalse($lock->isHeldByAnother());
     }
 

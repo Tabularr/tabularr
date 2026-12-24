@@ -114,7 +114,7 @@ class OrderTargetRepository
                 $titleId = RowCast::int($row['id'] ?? null);
                 $year = RowCast::int($row['release_year'] ?? null);
                 $found[$titleId]['name'] = TitleYear::name(RowCast::string($row['title'] ?? null), $year);
-                $found[$titleId]['best'] = $best->getValue()[$titleId] ?? '';
+                [$found[$titleId]['best'], $found[$titleId]['group']] = $best->getValue()[$titleId] ?? ['', ''];
                 $found[$titleId]['from'] = $providers->getValue()[$titleId] ?? null;
                 $found[$titleId]['ids'][] = RowCast::string($row['remote_id'] ?? null);
                 $found[$titleId]['status'] = RowCast::string($row['status'] ?? null);
@@ -129,7 +129,7 @@ class OrderTargetRepository
         }
         $targets = [];
         foreach ($found as $titleId => $of) {
-            $targets[] = new OrderTarget($titleId, $of['name'], array_values(array_unique($of['ids'])), $of['best'], $of['from'], $of['status'], $of['items']);
+            $targets[] = new OrderTarget($titleId, $of['name'], array_values(array_unique($of['ids'])), $of['best'], $of['from'], $of['status'], $of['items'], $of['group']);
         }
         usort($targets, static fn(OrderTarget $a, OrderTarget $b): int => strnatcasecmp($a->name, $b->name));
 
@@ -357,8 +357,10 @@ class OrderTargetRepository
     }
 
     /**
-     * The provider a server reads a series' episodes from, as the IDs on the episodes it shows say:
-     * TMDB when one holds a TMDB ID, TVDB when one holds only a TVDB ID, and null otherwise.
+     * The provider a server reads a series' episodes from: TMDB when an episode it shows holds a TMDB
+     * ID, or when the series' library reads its episodes from TMDB and they hold TVDB IDs alone, as
+     * Jellyfin gives them ({@see LibraryEpisodeProvider}), TVDB when one holds only a TVDB ID, and null
+     * otherwise.
      *
      * @return Result<ExternalIdScheme|null>
      */
@@ -380,7 +382,8 @@ class OrderTargetRepository
     {
         $in = SqlFragment::inList('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
-            'SELECT /* bulk-read-allow: one row per series of the chunk asked for */ me.media_title_id, MAX(e.tmdb_id IS NOT NULL) AS tmdb, MAX(e.tvdb_id IS NOT NULL) AS tvdb
+            /* sql-identifier: readsTmdbSql() is literal SQL over the literal aliases it is given */
+            'SELECT /* bulk-read-allow: one row per series of the chunk asked for */ me.media_title_id, MAX(e.tmdb_id IS NOT NULL OR (e.tvdb_id IS NOT NULL AND ' . LibraryEpisodeProvider::readsTmdbSql('me.media_title_id', 'c.id') . ')) AS tmdb, MAX(e.tvdb_id IS NOT NULL) AS tvdb
                FROM media_entries me
                JOIN mediaserver_entries e ON e.media_entry_id = me.id
                JOIN connections c ON c.id = e.connection_id AND c.deleted_at IS NULL
@@ -468,11 +471,11 @@ class OrderTargetRepository
     /**
      * The order that fits each series best, of the provider the server reads it from, as
      * {@see OrderTarget::$bestOrder} names it: the order with the most files at their own number,
-     * else the aired order where its files all fit it.
+     * else the aired order where its files all fit it, with {@see OrderTarget::$bestGroup}.
      *
      * @param non-empty-list<int> $titleIds
      * @param array<int, ExternalIdScheme> $providers By title, see {@see providers()}.
-     * @return Result<array<int, string>> by title
+     * @return Result<array<int, array{string, string}>> by title
      */
     private function best(array $titleIds, array $providers): Result
     {
@@ -496,7 +499,7 @@ class OrderTargetRepository
      * {@see best()} for series read from one provider.
      *
      * @param non-empty-list<int> $titleIds
-     * @return Result<array<int, string>> by title
+     * @return Result<array<int, array{string, string}>> by title
      */
     private function bestOf(ExternalIdScheme $scheme, array $titleIds): Result
     {
@@ -518,16 +521,22 @@ class OrderTargetRepository
             return $fitting;
         }
         $best = [];
+        $groups = [];
+        foreach ($stored->getValue() as $order) {
+            if ($order->orderId !== '') {
+                $groups[$order->mediaTitleId][$order->order->value][] = $order->orderId;
+            }
+        }
         foreach ($stored->getValue() as $order) {
             // TMDB names an episode group by its id, and TVDB names each of its orders by its season type.
             $best[$order->mediaTitleId] ??= match (true) {
-                $order->orderId !== ''                                                => $order->orderId,
-                $scheme === ExternalIdScheme::Tvdb || $order->order === EpisodeOrder::Aired => $order->order->value,
-                default                                                               => '',
+                $order->orderId !== ''                                                => [$order->orderId, count($groups[$order->mediaTitleId][$order->order->value] ?? []) === 1 ? $order->order->value : ''],
+                $scheme === ExternalIdScheme::Tvdb || $order->order === EpisodeOrder::Aired => [$order->order->value, ''],
+                default                                                               => ['', ''],
             };
         }
         foreach ($fitting->getValue() as $row) {
-            $best[RowCast::int($row['media_title_id'] ?? null)] ??= EpisodeOrder::Aired->value;
+            $best[RowCast::int($row['media_title_id'] ?? null)] ??= [EpisodeOrder::Aired->value, ''];
         }
 
         return Result::successWithArray($best, '', LogLevel::Debug);

@@ -628,24 +628,49 @@ def link(source, target):
         shutil.copy2(source, target)
 
 
+def held_open(folder, error):
+    """The refusal for a folder that Windows did not let go of, or the error when that is not why.
+
+    The output folder is on a Windows drive, which the rig reaches from Linux, and Windows moves and
+    deletes no folder that a program has open, as a File Explorer window has the one it shows.
+    """
+    if not os.access(folder.parent, os.W_OK):
+        return error
+    return Refusal(f"another program, such as a File Explorer window, holds {folder} open, so close its windows and run this command again, which is all that is needed")
+
+
+def move(folder, target):
+    try:
+        folder.rename(target)
+    except PermissionError as error:
+        raise held_open(folder, error) from error
+
+
+def delete(folder):
+    try:
+        shutil.rmtree(folder)
+    except PermissionError as error:
+        raise held_open(folder, error) from error
+
+
 def recover(output):
     """Put the last finished folder back after a run that was killed between its two renames."""
     public, previous = output / "public", output / ".previous"
     if previous.exists() and not public.exists():
-        previous.rename(public)
+        move(previous, public)
         log("the last run was stopped while it switched folders, so the folder from before it is back")
     for leftover in (previous, output / ".upload-next", output / ".upload-old", *output.glob(".next-*")):
         if leftover.exists():
-            shutil.rmtree(leftover)
+            delete(leftover)
 
 
 def switch(output, finished):
     public, previous = output / "public", output / ".previous"
     if public.exists():
-        public.rename(previous)
-    finished.rename(public)
+        move(public, previous)
+    move(finished, public)
     if previous.exists():
-        shutil.rmtree(previous)
+        delete(previous)
 
 
 def upload_stage(path):
@@ -662,20 +687,26 @@ def write_upload(output):
     """Lay the finished folder out again in upload order, as links to the same files.
 
     The old layout is moved away whole before it is deleted, so a run that is killed here leaves
-    no half of one. upload.sh refuses a layout that is older than the folder.
+    no half of one. A layout that another program holds open stays where it is, whole, and the run
+    says which folder that is. upload.sh refuses a layout that is older than the folder.
     """
     public, target, fresh, old = output / "public", output / "upload", output / ".upload-next", output / ".upload-old"
     for leftover in (fresh, old):
         if leftover.exists():
-            shutil.rmtree(leftover)
+            delete(leftover)
     for file in sorted(path for path in public.rglob("*") if path.is_file()):
         relative = file.relative_to(public).as_posix()
         link(file, fresh / upload_stage(relative) / relative)
     if target.exists():
-        target.rename(old)
-    fresh.rename(target)
+        move(target, old)
+    try:
+        move(fresh, target)
+    except (Refusal, OSError):
+        if old.exists():
+            old.rename(target)
+        raise
     if old.exists():
-        shutil.rmtree(old)
+        delete(old)
 
 
 def load_state(output):

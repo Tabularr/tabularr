@@ -21,6 +21,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 use Tests\Support\Tasks\StoppedRunLogs;
 use Tests\Support\Tasks\TaskKeys;
@@ -87,7 +88,7 @@ final class CliRunOpensRunningTest extends TestCase
         };
         $repository->afterCreate = static function (int $jobId) use ($queue, $repository, &$claims): void {
             // A drain claims the run for a worker it starts, and that worker claims it in turn.
-            $claims['drain'] = $queue->claimQueuedJob($jobId, 424242, [], ProcessIdentity::none())->getValue();
+            $claims['drain'] = $queue->claimQueuedJob($jobId, NoSuchProcess::PID, [], ProcessIdentity::none())->getValue();
             $claims['worker'] = $repository->markClaimedRunning($jobId)->getValue();
         };
 

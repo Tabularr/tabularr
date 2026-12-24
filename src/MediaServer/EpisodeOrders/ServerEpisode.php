@@ -6,6 +6,7 @@ namespace App\MediaServer\EpisodeOrders;
 
 use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\PathNormalizer;
+use App\Library\EpisodeGuard\HeldEpisode;
 use App\Library\EpisodeGuard\ShownEpisode;
 use App\Library\Scanner\AirDateName;
 use App\MetadataProvider\EpisodeMap\EpisodeName;
@@ -109,7 +110,8 @@ final readonly class ServerEpisode
      * Whether two name one episode. The server may hold it under an older GUID than its metadata
      * service lists, and the provider ids are the same then. Jellyfin and Emby hold an episode whose
      * metadata came with no ID of TMDB or TheTVDB under no GUID of a provider, and such an episode is
-     * the one the other names where {@see standsFor()} says so.
+     * the one the other names where {@see standsFor()} says so. So are two whose GUIDs name different providers, as Jellyfin shows an episode it reads from TMDB
+     * under its TVDB ID, which TMDB's list of the order does not name.
      */
     public function isSameAs(?self $other): bool
     {
@@ -121,7 +123,19 @@ final readonly class ServerEpisode
         }
 
         return $this->guid === $other->guid
-            || array_any($this->ids, static fn(array $ids, string $scheme): bool => array_intersect($ids, $other->ids[$scheme] ?? []) !== []);
+            || array_any($this->ids, static fn(array $ids, string $scheme): bool => array_intersect($ids, $other->ids[$scheme] ?? []) !== [])
+            || (strstr($this->guid, '://', true) !== strstr($other->guid, '://', true) && $this->standsFor($other));
+    }
+
+    /**
+     * The same episode with the IDs of other providers that the episode a file holds has, where an ID
+     * says that the two are one episode, so it is compared with what a server shows under any of them.
+     */
+    public function withIdsOf(?HeldEpisode $held): self
+    {
+        $isHeld = array_any($held->ids ?? [], fn(array $ids, string $scheme): bool => array_intersect($ids, $this->ids[$scheme] ?? []) !== []);
+
+        return $isHeld && $held !== null ? clone($this, ['ids' => $this->ids + $held->ids]) : $this;
     }
 
     /**

@@ -674,7 +674,7 @@ final class GateLanding
         if (isset($run['branch'], $run['pid']) && $run['pid'] !== getmypid()) {
             // Its process ended without a word, so its end is told here, unless `stop` tells it.
             self::atWork($repository) === [] || GateFile::append($repository->state('history.jsonl'), [
-                'at' => date('c'), 'branch' => $run['branch'], 'tip' => $run['tip'] ?? '', 'result' => 'ended', 'seconds' => (int) ($run['phase_at'] ?? 0) - (int) ($run['started_at'] ?? 0),
+                'at' => date('c'), 'branch' => $run['branch'], 'tip' => $run['tip'] ?? '', 'result' => 'ended', 'seconds' => (int) ($run['said_at'] ?? $run['phase_at'] ?? 0) - (int) ($run['started_at'] ?? 0),
                 'commit' => null, 'text' => 'The process of this landing was killed or crashed during: ' . ($run['phase'] ?? ''), 'work' => '',
             ]);
             @unlink($repository->state(self::RUN));
@@ -923,13 +923,35 @@ final class GateLanding
         }
     }
 
-    /** @param array<string,mixed> $details */
+    /**
+     * Writes down what the landing does now, which the checks say again each second. When that is
+     * something else than before, the command says so with how long is left.
+     *
+     * @param array<string,mixed> $details
+     */
     private function phase(string $phase, array $details = []): void
     {
-        $this->run['phase'] = $phase;
-        $this->run['details'] = $details;
-        $this->run['phase_at'] = time();
+        $now = time();
+        $begins = ($this->run['phase'] ?? null) !== $phase;
+        if ($begins) {
+            $this->run = ['steps' => GateProgress::spent($this->run, $now), 'phase' => $phase, 'phase_at' => $now] + $this->run;
+        }
+        $this->run = ['details' => $details, 'said_at' => $now] + $this->run;
         GateFile::write($this->repository->state(self::RUN), $this->run);
+        if ($begins) {
+            $says = GateProgress::of($this->run, self::history($this->repository), $now)['says'];
+            echo 'gate: ', $phase, $says === '' ? '' : ', ' . $says, ".\n";
+        }
+    }
+
+    /**
+     * The landings on record that say how long one takes, the newest last.
+     *
+     * @return list<array<array-key,mixed>>
+     */
+    public static function history(GateRepository $repository): array
+    {
+        return GateFile::tail($repository->state('history.jsonl'), 400);
     }
 
     private function settle(string $result, string $text, float $seconds, ?string $commit): void
@@ -938,6 +960,7 @@ final class GateLanding
             'at' => date('c'), 'branch' => $this->request['branch'], 'tip' => $this->request['tip'], 'result' => $result,
             'seconds' => round($seconds, 1), 'commit' => $commit, 'text' => substr($text, 0, 12000), 'work' => $this->work,
             'processors' => $this->used(''),
+            'steps' => array_map(static fn(float $spent): float => round($spent, 1), GateProgress::spent($this->run, time())),
             ...($this->gate === null ? [] : ['gate' => $this->gate]),
         ]);
         @unlink($this->repository->state(self::RUN));

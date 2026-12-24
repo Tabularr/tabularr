@@ -6,9 +6,12 @@ namespace App\MediaServer\Repositories;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -28,6 +31,10 @@ use App\Library\Owed\OwedWorkLedger;
  * & Update does with every file, which {@see noteListed()} marks, and then
  * {@see \App\MediaServer\Notify\LeftFolderDuty} asks about that one folder. A row no read marked goes
  * after {@see SettingsRegistry::MEDIASERVER_LEFT_FOLDER_DAYS}.
+ *
+ * Only a title one of whose videos has an identical copy can have such a path, and Tabularr's own
+ * file rows tell it, see {@see holdsACopiedVideo()}. The folder of such a title waits for no read:
+ * {@see askSoon()} has the duty ask about it soon after the run that moved it.
  */
 class MediaServerLeftFolderRepository
 {
@@ -67,7 +74,7 @@ class MediaServerLeftFolderRepository
                 ]],
                 ['INSERT INTO scan_owed_work_items (reason, source, subject_path, detail, written_at, written_seq)
                   VALUES (:reason, :source, :from, :to, :now, :seq)
-                  ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET detail = excluded.detail, due_at = NULL, written_at = excluded.written_at, written_seq = excluded.written_seq', [
+                  ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET detail = excluded.detail, due_at = NULL, attempts = 0, written_at = excluded.written_at, written_seq = excluded.written_seq', [
                     ':from' => [$from, SQLITE3_TEXT],
                     ':to'   => [$to, SQLITE3_TEXT],
                     ':now'  => [$now, SQLITE3_TEXT],
@@ -123,16 +130,67 @@ class MediaServerLeftFolderRepository
     }
 
     /**
-     * The folders a read saw a file at, the longest seen first.
+     * Whether a video of the title that went from one folder to the other has an identical copy
+     * among the library's other live files, which the edge hash and the size of its row say, as they
+     * tell a moved file. Neither the disk nor a server is read. The title is looked for at both
+     * folders, because its row can still name the one it left.
+     *
+     * @return Result<bool>
+     */
+    public function holdsACopiedVideo(string $from, string $to): Result
+    {
+        $names = new SqlPlaceholderAllocator();
+        $video = SqlFragment::inList('LOWER(mf.file_extension)', FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO), $names);
+        /* sql-identifier: a run of named placeholders, one per video extension */
+        $row = $this->runner->fetchOne(
+            'SELECT 1 AS found FROM media_titles mt
+               JOIN media_items mi ON mi.media_title_id = mt.id
+               JOIN media_files mf ON mf.media_item_id = mi.id
+              WHERE mt.title_path IN (:from, :to) AND mf.deleted_at IS NULL AND mf.file_size > 0 AND ' . $video->sql . '
+                AND EXISTS (SELECT 1 FROM media_files copy
+                             WHERE copy.deleted_at IS NULL AND copy.edge_hash = mf.edge_hash AND copy.file_size = mf.file_size AND copy.id <> mf.id)',
+            [':from' => [$from, SQLITE3_TEXT], ':to' => [$to, SQLITE3_TEXT]] + $video->bindings,
+            'a copy of a moved video',
+            self::category(),
+        );
+        if ($row->isFailure()) {
+            return Result::databaseFailure($row->getMessage());
+        }
+
+        return Result::successWithBool($row->getValue() !== null, 'Looked for a copy of a moved video.', LogLevel::Debug);
+    }
+
+    /**
+     * Has the duty ask about a folder without waiting for a read to see a file there, soon after the
+     * run that moved the title.
+     *
+     * @return Result<null>
+     */
+    public function askSoon(string $connectionKey, string $folder, ?string $now = null): Result
+    {
+        return $this->change(
+            'UPDATE scan_owed_work_items SET due_at = datetime(:now, :wait), attempts = 1 WHERE reason = :reason AND source = :source AND subject_path = :folder',
+            [
+                ':now'    => [$now ?? DbClock::now(), SQLITE3_TEXT],
+                ':wait'   => ['+' . SettingsRegistry::MEDIASERVER_LEFT_FOLDER_ASK_SECONDS . ' seconds', SQLITE3_TEXT],
+                ':source' => [$connectionKey, SQLITE3_TEXT],
+                ':folder' => [$folder, SQLITE3_TEXT],
+            ],
+        );
+    }
+
+    /**
+     * The folders due to be asked about, the longest due first: the ones a read saw a file at, and
+     * the ones {@see askSoon()} set a time for.
      *
      * @return Result<list<array{connection: string, from: string, to: string}>>
      */
-    public function listed(): Result
+    public function due(?string $now = null): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT source, subject_path, detail FROM scan_owed_work_items WHERE reason = :reason AND due_at IS NOT NULL ORDER BY due_at, id',
-            [':reason' => [OwedWorkLedger::LEFT_FOLDER, SQLITE3_TEXT]],
-            'folders titles left that a server lists',
+            'SELECT source, subject_path, detail FROM scan_owed_work_items WHERE reason = :reason AND due_at <= :now ORDER BY due_at, id',
+            [':reason' => [OwedWorkLedger::LEFT_FOLDER, SQLITE3_TEXT], ':now' => [$now ?? DbClock::now(), SQLITE3_TEXT]],
+            'folders titles left that are due',
             self::category(),
         );
         if ($rows->isFailure()) {
@@ -155,6 +213,29 @@ class MediaServerLeftFolderRepository
     public function wait(string $connectionKey, string $folder): Result
     {
         return $this->change('UPDATE scan_owed_work_items SET due_at = NULL WHERE reason = :reason AND source = :source AND subject_path = :folder', [':source' => [$connectionKey, SQLITE3_TEXT], ':folder' => [$folder, SQLITE3_TEXT]]);
+    }
+
+    /**
+     * The folder of a title with a copied video is asked about again, each time after twice the wait
+     * before, because the server has not moved every file of the title yet. Once it was asked about
+     * {@see SettingsRegistry::MEDIASERVER_LEFT_FOLDER_ASKS} times it waits as in {@see wait()}.
+     *
+     * @return Result<null>
+     */
+    public function askAgain(string $connectionKey, string $folder, ?string $now = null): Result
+    {
+        return $this->change(
+            "UPDATE scan_owed_work_items SET attempts = attempts + 1,
+                    due_at = CASE WHEN attempts < :most THEN datetime(:now, '+' || (:seconds << attempts) || ' seconds') END
+              WHERE reason = :reason AND source = :source AND subject_path = :folder",
+            [
+                ':most'    => [SettingsRegistry::MEDIASERVER_LEFT_FOLDER_ASKS, SQLITE3_INTEGER],
+                ':seconds' => [SettingsRegistry::MEDIASERVER_LEFT_FOLDER_ASK_SECONDS, SQLITE3_INTEGER],
+                ':now'     => [$now ?? DbClock::now(), SQLITE3_TEXT],
+                ':source'  => [$connectionKey, SQLITE3_TEXT],
+                ':folder'  => [$folder, SQLITE3_TEXT],
+            ],
+        );
     }
 
     /**

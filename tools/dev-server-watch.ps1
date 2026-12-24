@@ -36,6 +36,9 @@ $watched = @(Get-Held $DevServer)
 $heldParent = if ($Parent -gt 0) { Get-Held $Parent } else { $null }
 if ($null -ne $heldParent -and -not $heldParent.HasExited) { $watched += $heldParent }
 
+# Says that every process is held, which DevServerWatchTest waits for before it ends one.
+Write-Output 'watching'
+
 while (-not $heldServer.HasExited) {
     if (@($watched | Where-Object { $null -eq $_ -or $_.HasExited }).Count -gt 0) {
         & "$env:SystemRoot\System32\taskkill.exe" /T /F /PID $Server | Out-Null

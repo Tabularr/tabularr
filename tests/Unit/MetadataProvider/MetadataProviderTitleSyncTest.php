@@ -2423,6 +2423,98 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertStringContainsString(NameMark::fromStars('The next *Deep Scan & Update* checks the titles it did not reach.'), $stats->endMessage);
     }
 
+    /**
+     * A recheck that the provider ends early keeps the last title it was answered for, and the next one
+     * starts after it and goes round to the first title, so the last titles of a large library get
+     * their turn. A recheck that reached every title begins at the first one again.
+     */
+    public function testARecheckTheProviderEndedGoesOnFromThereAndRoundToTheFirstTitle(): void
+    {
+        $this->sixSeries();
+
+        self::assertSame([[1, 2, 3, 4, 5], 2], $this->recheckUntilLimitedAt([3, 4, 5]));
+        self::assertSame([[3, 4, 5, 6, 1], 4], $this->recheckUntilLimitedAt([5, 6, 1]));
+        self::assertSame([[5, 6, 1, 2, 3, 4], null], $this->recheckUntilLimitedAt([]));
+        self::assertSame([[1, 2, 3, 4, 5, 6], null], $this->recheckUntilLimitedAt([]));
+    }
+
+    /** A recheck that got no answer at all keeps the place it started from, and so does one of some titles that ran to its end. */
+    public function testARecheckMovesItsPlaceOnlyByTheTitlesItWasAnsweredFor(): void
+    {
+        $this->sixSeries();
+        $this->recheckUntilLimitedAt([4, 5, 6]);
+
+        self::assertSame([[4, 5, 6], 3], $this->recheckUntilLimitedAt([4, 5, 6]));
+        self::assertSame([[5, 1, 2], 3], $this->recheckUntilLimitedAt([], [1, 2, 5]), 'It covered some titles alone.');
+        self::assertSame([[4, 5, 6, 1, 2, 3], null], $this->recheckUntilLimitedAt([]));
+    }
+
+    /** The place goes with the pass of a scan's lane that ends its process to wait, and only a recheck reads or moves it. */
+    public function testTheRechecksPlaceIsKeptOverAWaitAndLeftAloneByOtherPasses(): void
+    {
+        $this->sixSeries();
+        $this->recheckUntilLimitedAt([3, 4, 5]);
+        $this->provider->fetched = [];
+        $this->sync([1, 2, 3, 4, 5, 6], forceFetch: true);
+        self::assertSame(['series:11', 'series:12'], array_slice($this->provider->fetched, 0, 2), 'Get Latest begins at the first title.');
+        self::assertSame(2, $this->recheckPlace());
+
+        $service = $this->service();
+        $lane = $service->openRounds($this->connection(), [], true, recheck: true);
+        self::assertInstanceOf(\App\MetadataProvider\MetadataProviderSyncContext::class, $lane);
+        $this->limitedAt([5, 6, 1]);
+        $this->provider->fetched = [];
+        $service->workRound($lane, array_fill_keys(range(1, 6), true), true, false, new NullWorkProgress());
+        self::assertSame(['series:13', 'series:14', 'series:15', 'series:16', 'series:11'], $this->provider->fetched);
+        $again = $service->resumeRounds($this->connection(), $lane->toSaved());
+        self::assertInstanceOf(\App\MetadataProvider\MetadataProviderSyncContext::class, $again);
+        self::assertTrue($service->closeRounds($again, true)->isSuccess());
+        self::assertSame(4, $this->recheckPlace());
+    }
+
+    private function sixSeries(): void
+    {
+        foreach (range(1, 6) as $id) {
+            $this->title($id, '/tv/Show ' . $id);
+            $this->sonarr($id, ['tmdb_id' => 10 + $id]);
+            $this->provider->titles['series:' . (10 + $id)] = new MetadataProviderTitle((string) (10 + $id), MediaKind::Series, 'Show ' . $id, 'Show ' . $id, 2001, 'en', externalIds: ['tmdb' => (string) (10 + $id)]);
+        }
+        $this->sync(range(1, 6));
+    }
+
+    /** @param list<int> $titleIds The titles whose fetch the provider answers with 429 after every retry. */
+    private function limitedAt(array $titleIds): void
+    {
+        $this->provider->failures = [];
+        $this->provider->statuses = [];
+        foreach ($titleIds as $id) {
+            $this->provider->failures['series:' . (10 + $id)] = MetadataProviderFailure::RateLimited;
+            $this->provider->statuses['series:' . (10 + $id)] = [429, 429, 429];
+        }
+    }
+
+    /**
+     * @param list<int> $limited See {@see limitedAt()}.
+     * @param list<int>|null $only The titles of a recheck that does not cover every title.
+     * @return array{list<int>, int|null} The titles asked, in order, and the place kept afterwards.
+     */
+    private function recheckUntilLimitedAt(array $limited, ?array $only = null): array
+    {
+        $this->limitedAt($limited);
+        $this->provider->fetched = [];
+        $result = $this->service()->syncTitles($this->connection(), $only ?? range(1, 6), true, $only === null, new NullWorkProgress(), recheck: true);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+
+        return [array_map(static fn(string $asked): int => (int) substr($asked, strlen('series:')) - 10, $this->provider->fetched), $this->recheckPlace()];
+    }
+
+    private function recheckPlace(): ?int
+    {
+        $rows = $this->rows("SELECT json_extract(properties_json, '$.recheck_stopped_after') AS place FROM connections WHERE id = 3");
+
+        return isset($rows[0]['place']) ? Cast::toInt($rows[0]['place']) : null;
+    }
+
     public function testARefusedKeyIsRecordedAndAFinishedPassReplacesIt(): void
     {
         $this->title(1, '/tv/Show');

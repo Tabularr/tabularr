@@ -39,6 +39,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Files\FakeSameFileOnDisk;
+use Tests\Support\Process\NoSuchProcess;
 use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -108,7 +109,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         $gate = new \App\Tasks\Execution\QueuedJobGate($this->repo, $registry, $config, new ResultHandler($logger), $logger, self::createStub(\App\Library\Libraries\LibraryRepository::class), new \Tests\Support\Tasks\FixedBackgroundRoom());
 
-        $claimed = $gate->claimNextEligible(array_keys($registry->all()), 4321);
+        $claimed = $gate->claimNextEligible(array_keys($registry->all()), NoSuchProcess::PID);
 
         self::assertSame(900, $claimed?->id);
         self::assertSame('starting', $this->db->querySingle('SELECT status FROM jobs WHERE id = 900'));
@@ -180,14 +181,14 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testAtomicConflictClaimWaitsForFinishAndIgnoresQueuedJobs(): void
     {
         $this->db->exec("INSERT INTO jobs (id,task_key,status) VALUES (130,'scan','queued'),(131,'optimize','queued')");
-        $scan = $this->repo->claimQueuedJob(130, 4321, ['optimize']);
+        $scan = $this->repo->claimQueuedJob(130, NoSuchProcess::PID, ['optimize']);
         self::assertTrue($scan->isSuccess());
         self::assertTrue($scan->getValue());
-        $waiting = $this->repo->claimQueuedJob(131, 4322, ['scan']);
+        $waiting = $this->repo->claimQueuedJob(131, NoSuchProcess::OTHER_PID, ['scan']);
         self::assertTrue($waiting->isSuccess());
         self::assertFalse($waiting->getValue());
         $this->db->exec("UPDATE jobs SET status='completed' WHERE id=130");
-        $optimize = $this->repo->claimQueuedJob(131, 4322, ['scan']);
+        $optimize = $this->repo->claimQueuedJob(131, NoSuchProcess::OTHER_PID, ['scan']);
         self::assertTrue($optimize->isSuccess());
         self::assertTrue($optimize->getValue());
     }
@@ -214,20 +215,20 @@ final class TaskQueueRepositoryTest extends TestCase
         self::assertSame(1, $this->repo->countTotalRunningWorkers()->getValue());
         self::assertSame(['scan' => 1], $this->repo->summarizeRunningByTaskKey()->getValue());
         self::assertTrue($this->repo->hasActiveJobForPath('/media/live.mkv', runningOnly: true)->getValue());
-        self::assertFalse($this->repo->claimQueuedJob(131, 4322, ['scan'])->getValue());
-        self::assertFalse($this->repo->claimQueuedJobWithPathLocks(131, 4322, ['/media/free.mkv'], ['scan'])->getValue());
+        self::assertFalse($this->repo->claimQueuedJob(131, NoSuchProcess::OTHER_PID, ['scan'])->getValue());
+        self::assertFalse($this->repo->claimQueuedJobWithPathLocks(131, NoSuchProcess::OTHER_PID, ['/media/free.mkv'], ['scan'])->getValue());
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM job_path_locks'));
     }
 
     public function testPathLockClaimAlsoChecksTaskConflictsAtomically(): void
     {
         $this->db->exec("INSERT INTO jobs (id,task_key,status) VALUES (130,'scan','running'),(131,'optimize','queued')");
-        $waiting = $this->repo->claimQueuedJobWithPathLocks(131, 4322, ['/media/free.mkv'], ['scan']);
+        $waiting = $this->repo->claimQueuedJobWithPathLocks(131, NoSuchProcess::OTHER_PID, ['/media/free.mkv'], ['scan']);
         self::assertTrue($waiting->isSuccess());
         self::assertFalse($waiting->getValue());
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM job_path_locks'));
         $this->db->exec("UPDATE jobs SET status='completed' WHERE id=130");
-        $claim = $this->repo->claimQueuedJobWithPathLocks(131, 4322, ['/media/free.mkv'], ['scan']);
+        $claim = $this->repo->claimQueuedJobWithPathLocks(131, NoSuchProcess::OTHER_PID, ['/media/free.mkv'], ['scan']);
         self::assertTrue($claim->isSuccess());
         self::assertTrue($claim->getValue());
     }
@@ -2268,8 +2269,8 @@ final class TaskQueueRepositoryTest extends TestCase
         StoredRuns::giveTargets($this->db, 68, (string) json_encode(['/media/Movies/Ahead']));
 
         $this->assertSame([68], $this->drainableIds($taskKey));
-        $this->assertTrue(self::assertSucceeded($this->repo->claimQueuedJobWithPathLocks(68, 4323, ['/media/Movies/Ahead'])));
-        $this->assertFalse(self::assertSucceeded($this->repo->claimQueuedJob(69, 4324)));
+        $this->assertTrue(self::assertSucceeded($this->repo->claimQueuedJobWithPathLocks(68, NoSuchProcess::PID, ['/media/Movies/Ahead'])));
+        $this->assertFalse(self::assertSucceeded($this->repo->claimQueuedJob(69, NoSuchProcess::OTHER_PID)));
     }
 
     public function testAnOrdinaryQueuedJobIsUnaffected(): void
@@ -2287,7 +2288,7 @@ final class TaskQueueRepositoryTest extends TestCase
     {
         $this->insertQueuedJob(63, TaskKeys::of(CleanSubtitleFiles::class), 300);
 
-        $claim = $this->repo->claimQueuedJob(63, 4321);
+        $claim = $this->repo->claimQueuedJob(63, NoSuchProcess::PID);
         $this->assertTrue($claim->isSuccess());
         $this->assertFalse($claim->getValue());
         $this->assertSame('queued', $this->db->querySingle('SELECT status FROM "jobs" WHERE id = 63'));
@@ -2298,7 +2299,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $this->insertQueuedJob(64, TaskKeys::of(CleanSubtitleFiles::class), 300);
         StoredRuns::giveTargets($this->db, 64, (string) json_encode(['/media/Movies/Mother']));
 
-        $claim = $this->repo->claimQueuedJobWithPathLocks(64, 4322, ['/media/Movies/Mother']);
+        $claim = $this->repo->claimQueuedJobWithPathLocks(64, NoSuchProcess::OTHER_PID, ['/media/Movies/Mother']);
         $this->assertTrue($claim->isSuccess());
         $this->assertFalse($claim->getValue());
         $this->assertNull($this->db->querySingle("SELECT job_id FROM job_path_locks WHERE path = '/media/Movies/Mother'"));
@@ -2407,12 +2408,12 @@ final class TaskQueueRepositoryTest extends TestCase
             $firstList = $this->repo->listQueuedJobsByTaskKeys(['race']);
             $secondList = $other->listQueuedJobsByTaskKeys(['race']);
             $first = $withLocks
-                ? $this->repo->claimQueuedJobWithPathLocks(200, 101, ['/media/race.mkv'])
-                : $this->repo->claimQueuedJob(200, 101);
+                ? $this->repo->claimQueuedJobWithPathLocks(200, NoSuchProcess::PID, ['/media/race.mkv'])
+                : $this->repo->claimQueuedJob(200, NoSuchProcess::PID);
             $second = $withLocks
-                ? $other->claimQueuedJobWithPathLocks(200, 202, ['/media/race.mkv'])
-                : $other->claimQueuedJob(200, 202);
-            self::assertSame([200, 200, true, false, ['status' => 'starting', 'worker_pid' => 101], $withLocks ? 101 : 0], [
+                ? $other->claimQueuedJobWithPathLocks(200, NoSuchProcess::OTHER_PID, ['/media/race.mkv'])
+                : $other->claimQueuedJob(200, NoSuchProcess::OTHER_PID);
+            self::assertSame([200, 200, true, false, ['status' => 'starting', 'worker_pid' => NoSuchProcess::PID], $withLocks ? NoSuchProcess::PID : 0], [
                 ($firstList->isSuccess() && ($firstJob = $firstList->getValue()[0]) instanceof TaskJob) ? $firstJob->id : null,
                 ($secondList->isSuccess() && ($secondJob = $secondList->getValue()[0]) instanceof TaskJob) ? $secondJob->id : null,
                 $first->isSuccess() ? $first->getValue() : null,
@@ -2438,8 +2439,8 @@ final class TaskQueueRepositoryTest extends TestCase
         self::assertSucceeded($this->repo->listQueuedJobsByTaskKeys(['cancel-race']));
         $this->db->exec("UPDATE jobs SET status='canceled', canceled_at=CURRENT_TIMESTAMP WHERE id=201");
         $this->db->exec("INSERT INTO job_path_locks (path, job_id, worker_pid) VALUES ('/media/canceled.mkv',201,77)");
-        $plain = $this->repo->claimQueuedJob(201, 88);
-        $locked = $this->repo->claimQueuedJobWithPathLocks(201, 88, ['/media/canceled.mkv']);
+        $plain = $this->repo->claimQueuedJob(201, NoSuchProcess::PID);
+        $locked = $this->repo->claimQueuedJobWithPathLocks(201, NoSuchProcess::PID, ['/media/canceled.mkv']);
         self::assertSame([false, false, 'canceled', 77], [
             $plain->isSuccess() ? $plain->getValue() : null,
             $locked->isSuccess() ? $locked->getValue() : null,
@@ -2569,7 +2570,7 @@ final class TaskQueueRepositoryTest extends TestCase
             BEGIN SELECT RAISE(ABORT, 'Lock insert rejected'); END");
         $this->db->enableExceptions(false);
         try {
-            $result = $this->repo->claimQueuedJobWithPathLocks(208, 88, ['/media/rollback.mkv']);
+            $result = $this->repo->claimQueuedJobWithPathLocks(208, NoSuchProcess::PID, ['/media/rollback.mkv']);
         } finally {
             $this->db->enableExceptions(true);
         }

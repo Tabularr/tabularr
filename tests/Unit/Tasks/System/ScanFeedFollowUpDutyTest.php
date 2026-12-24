@@ -8,7 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
-use App\Library\RecentChanges\RecentChangesSync;
+use App\Library\RecentChanges\FeedConnections;
 use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -188,8 +188,8 @@ final class ScanFeedFollowUpDutyTest extends TestCase
         $owed->method('unansweredLibraryWaits')->willReturnCallback(fn(): Result => Result::successWithArray($this->waiting));
         $owed->method('unansweredLibraryWaitFiles')->willReturnCallback(fn(): Result => Result::successWithInt($this->waitingFiles ?? array_sum($this->waiting)));
 
-        $feeds = self::createStub(RecentChangesSync::class);
-        $feeds->method('feedConnections')->willReturnCallback(fn(): array => array_map(static fn(string $key): \App\Connections\Registry\Connection => StubConnectionRegistry::connection($key), array_keys($this->servers)));
+        $feeds = self::createStub(FeedConnections::class);
+        $feeds->method('usable')->willReturnCallback(fn(): array => array_map(static fn(string $key): \App\Connections\Registry\Connection => StubConnectionRegistry::connection($key), array_keys($this->servers)));
 
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $input): Result {

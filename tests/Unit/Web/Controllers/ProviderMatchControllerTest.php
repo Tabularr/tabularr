@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\ImageCache\ArtworkCacheEntry;
 use App\ImageCache\CoverImage;
 use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchCandidateFacts;
@@ -684,13 +685,19 @@ final class ProviderMatchControllerTest extends TestCase
     public function testThePosterIsServedFromThisOrigin(): void
     {
         $review = self::createStub(ProviderMatchReview::class);
-        $review->method('poster')->willReturnCallback(static fn(string $service, string $path): ?CoverImage => $path === '/heat.jpg' ? new CoverImage('jpeg', 'image/jpeg') : null);
+        $review->method('poster')->willReturnCallback(static fn(string $service, string $path): ?ArtworkCacheEntry => match ($path) {
+            '/heat.jpg' => ArtworkCacheEntry::image(new CoverImage('jpeg', 'image/jpeg')),
+            '/none.jpg' => ArtworkCacheEntry::miss(),
+            default     => null,
+        });
 
         $served = $this->controller($review)->poster(new Request('GET', '/ui/provider-match/poster', ['service' => 'themoviedb', 'path' => '/heat.jpg']));
         $missing = $this->controller($review)->poster(new Request('GET', '/ui/provider-match/poster', ['service' => 'themoviedb', 'path' => '/none.jpg']));
+        $unanswered = $this->controller($review)->poster(new Request('GET', '/ui/provider-match/poster', ['service' => 'themoviedb', 'path' => '/later.jpg']));
 
         self::assertSame([200, 'jpeg', 'image/jpeg'], [$served->getStatusCode(), $served->getBody(), $served->getHeaders()['Content-Type'] ?? '']);
-        self::assertSame(404, $missing->getStatusCode());
+        self::assertSame([404, 'private, max-age=3600'], [$missing->getStatusCode(), $missing->getHeaders()['Cache-Control'] ?? '']);
+        self::assertSame([404, 'no-store'], [$unanswered->getStatusCode(), $unanswered->getHeaders()['Cache-Control'] ?? ''], 'No browser keeps that the provider did not answer.');
     }
 
     /** @param array<string, string> $body */

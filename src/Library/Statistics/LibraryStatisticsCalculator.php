@@ -531,7 +531,7 @@ final class LibraryStatisticsCalculator
                     INNER JOIN media_files mf ON mf.media_item_id = mi.id
                     WHERE {$libCond}mf.deleted_at IS NULL AND mi.media_title_id IS NOT NULL
                 )
-                SELECT /* bulk-read-allow: one row per distinct combination of the grouped title columns */ MIN(mt.id) AS media_title_id, mt.id IS NOT NULL AS has_title,
+                SELECT MIN(mt.id) AS media_title_id, mt.id IS NOT NULL AS has_title,
                        mt.kind, mtd.status, mtd.certification, mtd.original_language,
                        " . ShownTitleIdentity::titleYearSql() . " AS release_year, mtd.studio, mtd.genres_json,
                        EXISTS (
@@ -546,15 +546,6 @@ final class LibraryStatisticsCalculator
                 LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id
                 GROUP BY " . implode(', ', $groupedColumns);
 
-        /* sql-identifier: the library predicate is built by libraryScope() over bound values, and the grouped columns are this class's own literals */
-        $fetchResult = $reads->noted($this->runner->fetchAll(
-            $sql,
-            $this->toBindings($params),
-            'queryTitleAggregates',
-            LogCategory::forClass(self::class),
-        ));
-        $rows = $fetchResult->isFailure() ? [] : $fetchResult->getValue();
-
         $titleCount = 0;
         $missingMediaManager = 0;
         $coveredTotal = 0;
@@ -568,12 +559,13 @@ final class LibraryStatisticsCalculator
         $dimensionCounts = [];
         /** @var array<int|string, int> $genreCounts */
         $genreCounts = [];
-
-        foreach ($rows as $row) {
+        // Folded a row at a time, because a library can have as many rows as it has titles and they
+        // took about 1 MB of memory for each 1,000 of them when they were held together.
+        $fold = function (array $row) use (&$titleCount, &$missingMediaManager, &$coveredTotal, &$serviceLinked, &$providerLinked, &$byKind, &$dimensionCounts, &$genreCounts): bool {
             $count = RowCast::int($row['cnt'] ?? 0);
             $titleCount += $count;
             if (RowCast::int($row['has_title'] ?? 0) !== 1) {
-                continue;
+                return true;
             }
 
             $coveredTotal += $count;
@@ -620,6 +612,21 @@ final class LibraryStatisticsCalculator
             foreach ($this->decodeGenres($row['genres_json'] ?? null, RowCast::int($row['media_title_id'] ?? null)) as $genre) {
                 $genreCounts[$genre] = ($genreCounts[$genre] ?? 0) + $count;
             }
+
+            return true;
+        };
+        /* sql-identifier: the library predicate is built by libraryScope() over bound values, and the grouped columns are this class's own literals */
+        $folded = $reads->noted($this->runner->fetchUntil(
+            $sql,
+            $this->toBindings($params),
+            'queryTitleAggregates',
+            $fold,
+            LogCategory::forClass(self::class),
+        ));
+        if ($folded->isFailure()) {
+            // A read that failed partway counts nothing, as one that failed at its start does.
+            $titleCount = $missingMediaManager = $coveredTotal = 0;
+            $serviceLinked = $providerLinked = $byKind = $dimensionCounts = $genreCounts = [];
         }
 
         $titleStats = [];

@@ -553,6 +553,15 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame(1, $this->check());
         self::assertSame([101 => null, 102 => 'another', 103 => null], $this->marks(), 'The new file is not marked, the mark from before the rename stays, and the one set since goes.');
 
+        // MEDIA-SERVER-MATCHING-KEEPS-ITS-MARKS-WHILE-A-SERVER-IS-OFF: neither a read the server did not answer nor the end of the wait moves a mark.
+        $this->exec("UPDATE scan_owed_work_items SET detail = json_set(detail, '$.unanswered', 1)");
+        self::assertSame(0, $this->check(), 'The server gave no answer.');
+        $this->exec("UPDATE scan_owed_work_items SET reason = 'media-server-unanswered', due_at = NULL");
+        self::assertSame(0, $this->check(), 'Tabularr stopped asking it.');
+        $this->exec("UPDATE mediaserver_entries SET shown_episode = 'unmatched', shown_episode_since = '2026-11-24 12:00:05' WHERE media_entry_id = 103");
+        self::assertSame(1, $this->check());
+        self::assertSame([101 => null, 102 => 'another', 103 => null], $this->marks(), 'A mark set since the rename from the old read goes.');
+
         $this->exec('DELETE FROM scan_owed_work_items');
         self::assertSame(2, $this->check(), 'Once no read is owed, a file Plex still shows wrong is said to be wrong.');
         self::assertSame([101 => 'another', 102 => 'another', 103 => 'unmatched'], $this->marks());

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Web\Controllers;
 
 use App\Config\SettingsRegistry;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\NameMark;
@@ -28,6 +29,7 @@ use App\Web\Controllers\NewSubtitlesController;
 use App\Web\Controllers\TopbarController;
 use App\Web\Http\Request;
 use App\Web\Services\NewSubtitleRows;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Speech\SpeechCheckExamples;
 use Tests\Support\Subtitles\DialogueInLanguages;
 use Tests\Support\Subtitles\FixedSubtitleComparisons;
@@ -718,7 +720,10 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $html = $this->controller()->facts(new Request('POST', '/ui/new-subtitles/facts', body: ['ids' => [(string) self::ENGLISH, (string) self::FRENCH]]))->getBody();
 
-        self::assertStringContainsString('>Reads as French<', $this->rowOf(self::ENGLISH, $html));
+        // Once, in a landing, the row said that it was not read yet, which only the log explains.
+        $logger = $this->service(LoggerInterface::class);
+        $log = $logger instanceof SpyLogger ? json_encode($logger->entries, JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_UNESCAPED_SLASHES) : '';
+        self::assertStringContainsString('>Reads as French<', $this->rowOf(self::ENGLISH, $html), 'The log says: ' . $log);
         self::assertStringContainsString('This subtitle is tagged English, but its text reads as French.', $this->rowOf(self::ENGLISH, $html));
         self::assertStringNotContainsString('Reads as', $this->rowOf(self::FRENCH, $html));
     }
@@ -791,7 +796,8 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         $english = (string) file_get_contents($path);
         file_put_contents($path, strrev($english));
         self::assertSame(strlen($english), (int) filesize($path));
-        touch($path, time() - 540);
+        $rewrittenAt = time() - 540;
+        touch($path, $rewrittenAt);
         $facts();
         $afterRewrite = $reads();
         self::assertGreaterThan($first, $afterRewrite, 'A rewrite that keeps the size is read.');
@@ -800,7 +806,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         // A rewrite in the same second with the same size is the same version to the scan too.
         file_put_contents($path, $english);
-        touch($path, time() - 540);
+        touch($path, $rewrittenAt);
         $facts();
         self::assertSame($afterRewrite, $reads(), 'A rewrite that keeps the size and the second is not seen.');
 

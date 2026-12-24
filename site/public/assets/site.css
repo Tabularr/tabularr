@@ -251,6 +251,8 @@ details[open] > summary > .docs-nav-chevron { transform: rotate(90deg); }
 .prose > h2::before { content: ""; position: absolute; top: 0.3em; bottom: calc(12px + 0.3em); left: -18px; width: 3px; background: var(--accent); border-radius: 2px; }
 .prose .meta + h2, .prose .meta + .steps { margin-top: 0; }
 .prose h3 { margin: var(--gap-sub) 0 8px; font-size: 19px; font-weight: 600; color: var(--emphasis); scroll-margin-top: var(--jump-stop); }
+/* An earlier name of a heading, which an old address goes to, stops where the heading does. */
+.prose :is(h2, h3, h4) > span[id] { scroll-margin-top: inherit; }
 .prose p { margin: 0 0 var(--gap-text); }
 .prose ul, .prose ol { padding-left: 36px; margin: 0 0 var(--gap-text); }
 .prose li { margin: 0; }

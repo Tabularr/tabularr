@@ -591,7 +591,7 @@ final class CachedTitleArtworkLifetimeTest extends ArtworkTest
         $this->link('radarr', remoteId: '50');
         $this->artwork->image(1, ArtworkKind::Poster);
         $this->age(60);
-        self::assertSame((string) (time() - 60), $this->artwork->version(1, ArtworkKind::Poster, ArtworkFrom::Sources, $this->resolver->origin(1)));
+        self::assertSame((string) filemtime($this->path($this->key())), $this->artwork->version(1, ArtworkKind::Poster, ArtworkFrom::Sources, $this->resolver->origin(1)));
 
         $this->relink('radarr', '51');
 

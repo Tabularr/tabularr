@@ -8,6 +8,7 @@ use App\Core\Background\BackgroundDuty;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\Tasks\Triggers\TriggerRepository;
 use Override;
 
 /**
@@ -22,6 +23,7 @@ final class SetupTriggerUrlDuty implements BackgroundDuty
     private ?float $lastTick = null;
 
     public function __construct(
+        private readonly TriggerRepository $triggers,
         private readonly SetupTriggers $setupTriggers,
         private readonly MonotonicClock $clock,
         private readonly ResultHandler $handler,
@@ -48,7 +50,8 @@ final class SetupTriggerUrlDuty implements BackgroundDuty
             return Result::noOp();
         }
         $this->lastTick = $this->clock->now();
-        if (!$this->setupTriggers->hasRetiredUrls()) {
+        $retired = $this->triggers->hasRetiredConnectionUrl()->log($this->handler, __METHOD__);
+        if ($retired->isFailure() || !$retired->getValue()) {
             return Result::noOp();
         }
         $written = $this->setupTriggers->rewriteRetiredUrls()->log($this->handler, __METHOD__);
