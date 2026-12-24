@@ -1961,7 +1961,8 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   first. A library that puts TheTVDB first and whose episodes carry no TheTVDB ID reads from TMDB, because
   TheTVDB did not know the series and the next source answered. `JellyfinFamilyEpisodeSource` finds the library's provider from the
   episode sources the server has installed, `/Libraries/AvailableOptions`, and the ones the library
-  uses in their order, for a library of series and for one that mixes series and movies, and each listing keeps it in `mediaserver_libraries.episode_order`. The icon stands on that provider's row of the kind, or the aired order when the
+  uses in their order, for a library of series and for one that mixes series and movies. A Jellyfin library
+  that chooses no source uses those Jellyfin turns on by default, and an Emby library that chooses none asks none. Each listing keeps it in `mediaserver_libraries.episode_order`. The icon stands on that provider's row of the kind, or the aired order when the
   series sets none. A server that names neither provider stands on the first row of the kind,
   TMDB's before TheTVDB's. A
   row lists only the apps that use its order, centered side by side in the order Tabularr, then the

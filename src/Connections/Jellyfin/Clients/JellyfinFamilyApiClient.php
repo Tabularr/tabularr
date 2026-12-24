@@ -148,7 +148,7 @@ class JellyfinFamilyApiClient
 
     /**
      * GET /Libraries/AvailableOptions, each source of episode metadata the server has installed, in its
-     * order, and whether a series library that chooses none uses it.
+     * order, and whether the server calls it enabled by default.
      *
      * @return Result<array<string, bool>>
      */
