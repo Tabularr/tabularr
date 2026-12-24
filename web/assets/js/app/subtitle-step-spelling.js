@@ -37,6 +37,10 @@ const BESIDE = 60 + 90 + 20;
 /** The least room the larger image takes. A narrower window shows the pairs alone. */
 const LARGER_ROOM = 180;
 
+/** What stands between the texts and the end of the list, and around the larger image. */
+const INSET = 20;
+const LARGER_INSET = 28;
+
 /**
  * @typedef {import("app/subtitle-step-table").EditedCue} EditedCue
  * @typedef {import("app/subtitle-cue-images").ImageTrack} ImageTrack
@@ -529,8 +533,10 @@ function paintHistory(root, view) {
 /** @param {HTMLElement} host @param {View} view */
 function measureRoom(host, view) {
     const width = host.clientWidth > 0 ? host.clientWidth : BESIDE + WIDEST;
-    view.room = Math.max(120, Math.min(WIDEST, width - BESIDE - (width - BESIDE - LARGER_ROOM > 360 ? LARGER_ROOM : 0)) - 24);
-    view.side = Math.max(0, Math.floor(width - BESIDE - view.room - 24 - 28));
+    // The larger image has its room only where the pairs keep enough of their own.
+    const beside = width - BESIDE - INSET - LARGER_ROOM - LARGER_INSET;
+    view.room = Math.max(120, Math.min(WIDEST, beside >= 300 ? beside : width - BESIDE - INSET));
+    view.side = Math.max(0, Math.floor(width - BESIDE - INSET - view.room - LARGER_INSET));
     host.style.setProperty("--sm-pair-room", `${view.room + 20}px`);
 }
 
