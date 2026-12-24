@@ -419,7 +419,7 @@ class MediaTableMetadata
         $idn = static fn(string $l): array => ['type' => 'integer', 'value_type' => 'free', 'operators' => $idMapOps, 'label' => $l];
         // $js is a raw JSON document, either `extra`, which is mediainfo's dumping ground,
         // or `misc`, which is this app's, searched as TEXT against the serialized string.
-        // It is not a JSON1 query. On the production library json_extract over
+        // It is not a JSON1 query. On a large library json_extract over
         // mediainfo_general_tracks costs the same as LIKE, about 500 ms, because the cost is
         // scanning 222 MB rather than matching, json_tree costs 50% more, and only the text
         // search reaches a nested key such as ConformanceErrors. Searching with the quotes

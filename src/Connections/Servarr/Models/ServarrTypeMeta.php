@@ -317,8 +317,8 @@ final readonly class ServarrTypeMeta
     /**
      * The only keys of a bulk catalog item this app reads.
      * {@see \App\Connections\Servarr\Clients\ServarrBulkClient} drops everything else at ingest. The bulk
-     * map is one entry per title held for a whole run, 35,000 movies and 11,000 series on the
-     * production server, so the unread bulk of each record is the difference between a 649 MB
+     * map is one entry per title held for a whole run, every movie and series of a large
+     * library, so the unread bulk of each record is the difference between a 649 MB
      * map and a 226 MB one. Reading a new field means adding it here first, or it is absent
      * on the bulk path and present on the targeted one.
      *
@@ -337,7 +337,7 @@ final readonly class ServarrTypeMeta
      * scalar field is read, mapping the key to that field. The list is replaced by the bare values,
      * and the object by a list of its one.
      *
-     * Measured against a production Radarr of 37,000 movies and 131,000 alternate titles:
+     * Measured against the Radarr of a large library:
      * 13.5 MB flattened against about 61 MB for the same data as one-element arrays, which is
      * the difference between a title-variant feature that costs 5% of the bulk map and one
      * that costs a quarter of it. Applied after {@see $itemNestedKeys} and only on the bulk
@@ -353,7 +353,7 @@ final readonly class ServarrTypeMeta
      * {@see JOINED_FIELD_SEPARATOR}, in order, and a field may name a nested object's field with
      * a dot, as `language.name` does.
      *
-     * Measured for 10,800 series of 15 translations each: 16.5 MB joined against 79.8 MB as
+     * Measured for the series of a large library, 15 translations each: 16.5 MB joined against 79.8 MB as
      * `{language, title}` objects. Applied on the bulk path only, so a reader accepts the
      * provider's own shape as well.
      *

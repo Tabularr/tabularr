@@ -42,7 +42,7 @@ use Override;
  *
  * The library's total, which every drawing shows, is stored once for every process, and the
  * process that changed the files counts it again, as the counts of the top bar are, because
- * counting every file took 120 ms warm on a library of a million files.
+ * counting every file took 120 ms warm on a library of more than 500,000 files.
  *
  * It reads the library through the table's own query and cell classes, writes nothing, and sends
  * nothing anywhere. A filter with a rule this version cannot apply is refused, as an import is. One

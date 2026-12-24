@@ -19,7 +19,7 @@ use Tests\Support\RecordingScanProgressListener;
 use Tests\Support\Scanner\ScanPhases;
 
 /**
- * Replays production's first scan after a purge through the real reporter, a walk the planner
+ * Replays a large library's first scan after a purge through the real reporter, a walk the planner
  * split into 12 slices because the database held a few rows. The fixture holds each slice's
  * files and the files the walk compared and media info read in each minute, from the task row
  * read every 10 minutes. The steps after media info take the first scan's measured times. The

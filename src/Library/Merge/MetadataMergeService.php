@@ -914,7 +914,7 @@ class MetadataMergeService
         // QueryPlanAuditor's SCAN advisory names the one thing that cannot change. The scan
         // is also the optimal walk, because `id` is an INTEGER PRIMARY KEY, so `ORDER BY id`
         // is the rowid order the table is stored in and costs no sort. It took about 6 ms for
-        // 13,800 ids on the reference library, which is why this collects ids rather than
+        // 13,800 ids on a large library, which is why this collects ids rather than
         // rows.
         $idsResult = $this->sqliteStatementRunner->fetchColumnList(
             'SELECT /* plan-audit-allow */ id FROM media_titles ORDER BY id',
@@ -952,7 +952,7 @@ class MetadataMergeService
         $titleIds = $this->withReleaseSharers($titleIds);
 
         // A merge reports its position, because it is otherwise indistinguishable from a
-        // hang. One chunk costs about 111 s on the reference library, and a whole-library
+        // hang. One chunk costs about 111 s on a large library, and a whole-library
         // merge held one scan on a single unchanging line for 5.3 hours. The counter is the
         // only evidence the pass is alive.
         $written = 0;
@@ -1734,7 +1734,7 @@ class MetadataMergeService
                 --
                 -- CROSS JOIN pins the join order. With plain JOINs and no statistics, the
                 -- planner drives from media_files through an index that holds every live row.
-                -- For a title with no music file, 9,200 of the reference library\'s 13,800
+                -- For a title with no music file, 9,200 of a large library\'s 13,800
                 -- titles, MIN() then walks all 138,000 live files to conclude NULL. Measured on
                 -- that library, 400 movie titles took about 17s, and 0.002s with the order pinned, for
                 -- identical results.

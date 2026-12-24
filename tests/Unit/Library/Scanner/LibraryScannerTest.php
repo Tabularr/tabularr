@@ -517,7 +517,7 @@ final class LibraryScannerTest extends TestCase
      * wiring: a plain scan that finds every file unchanged does no remote work.
      *
      * This is the regression that took `system-library-scan` from ~1 minute to ~50
-     * minutes on the reference library. The scan was correct the whole time. `new=0`,
+     * minutes on a large library. The scan was correct the whole time. `new=0`,
      * nothing to do, but its Servarr and Plex phases were scoped to the scanned
      * *directories* rather than to what the scan changed, so every run re-examined
      * 3,559 titles that could never sync and paid a 500-call Lidarr artist probe to
@@ -3565,7 +3565,7 @@ final class LibraryScannerTest extends TestCase
      * `.part` minting an episode. The walk is sorted, and `…-GROUP.en.srt` sorts before
      * `…-GROUP.mkv`. Resolved in that order the subtitle found no season 1 and created the
      * title's own item, and the companion pass then moved it and left that item empty, 58
-     * times on production's first scan. The repository here answers as the database does, so
+     * times on a large library's first scan. The repository here answers as the database does, so
      * season 1 exists only once the video has created it.
      */
     public function testASidecarWalkedBeforeItsVideoIsPlacedOnTheEpisodeAndNoTitleItemIsCreated(): void

@@ -16,7 +16,7 @@ final class CompanionStep extends ScanStep
 {
     /**
      * Time in microseconds the companion check takes per changed title. Its one read took about
-     * 0.26 s for production's 13,800 titles.
+     * 0.26 s for a large library's 13,800 titles.
      */
     public const int TITLE_COST_MICROSECONDS = 18;
 

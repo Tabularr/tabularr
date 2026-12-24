@@ -167,7 +167,7 @@ final class MusicTagNormalizer
 
     /**
      * Ignored fields, kept out of `misc` because they are unnecessary rather than because
-     * they route elsewhere. They are the acoustic fingerprints, about 3 KB across 300k files,
+     * they route elsewhere. They are the acoustic fingerprints, about 3 KB a file,
      * so about 1 GB of unqueryable blob. This is the one category exempt from the popularity
      * radar. The fingerprint usually lives in `extra`, and {@see MediaInfoJsonParser} strips
      * it there too.

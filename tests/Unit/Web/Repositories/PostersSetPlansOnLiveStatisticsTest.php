@@ -16,8 +16,8 @@ use Tests\Support\Web\SeedsMediaTableRows;
 
 /**
  * Pins the plan of every statement that builds the Posters view's set, on the statistics of a
- * library of 1,076,730 files, 701,252 media items, and 69,512 titles, which `ANALYZE` wrote on a
- * copy of the live server's database on 2026-12-04. The plan does not depend on the machine.
+ * library of more than 500,000 files, which `ANALYZE` wrote on a
+ * copy of a live server's database on 2026-12-04. The plan does not depend on the machine.
  *
  * The statement that counts each title's live files reads the index of the live files by media
  * item, which holds every column it reads. Without that index SQLite read the whole of

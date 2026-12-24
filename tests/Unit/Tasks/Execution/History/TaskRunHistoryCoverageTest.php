@@ -120,7 +120,7 @@ final class TaskRunHistoryCoverageTest extends TestCase
 
     /**
      * A purge finds the run rows of its files on indexes. A scan of either table costs a
-     * purge of 500 files about 28 ms on a run history of 700,000 listed files.
+     * purge of 500 files about 28 ms on the run history of a large library.
      */
     public function testAPurgeSeeksTheRunRowsOfItsFiles(): void
     {

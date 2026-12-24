@@ -295,7 +295,7 @@ final class MediaTableQuerySqlContractTest extends TestCase
             'tree created_at'     => ['tree', 'created_at', true, 'idx_media_files_sort_group_created_at'],
             // NOT idx_media_files_sort_file_path: that index is keyed on file_path
             // alone and cannot seek an equality on the dir expression, which is what the
-            // tree's WHERE is. Forcing it made SQLite SCAN (~200 ms vs <1 ms on 400K rows).
+            // tree's WHERE is. Forcing it made SQLite SCAN (~200 ms vs <1 ms on a large library).
             'tree file.file_path' => ['tree', 'file.file_path', true, 'idx_media_files_sort_group_file_extension'],
         ];
     }

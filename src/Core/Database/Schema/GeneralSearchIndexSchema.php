@@ -200,7 +200,7 @@ final class GeneralSearchIndexSchema
      * more than three characters is found as a phrase of its runs, which the smaller details refuse.
      * It holds every row, a removed file's too, because the Media table lists a run's removed
      * files, and its rows are the files' own ids, `content_rowid='id'`. A name is about 60
-     * characters, so the index is about 240 bytes a file, 254 MB for 1,076,730 files.
+     * characters, so the index is about 240 bytes a file.
      *
      * These statements are kept apart from {@see ddl()}, which V214NfoTables also runs, so a
      * database migrated from before V299 gets them only from V299, after every step that rebuilds

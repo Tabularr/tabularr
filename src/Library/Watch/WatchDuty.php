@@ -282,7 +282,7 @@ class WatchDuty implements BackgroundDuty
      * established and reused for every later spawn of the same scope.
      *
      * The walk behind it stats the whole library tree, which measured about 15 s and roughly
-     * 1.5M syscalls on a 90k-directory library, so it does not ride along with the periodic
+     * more than a million syscalls on a large library, so it does not ride along with the periodic
      * re-exec, which respawns the child against an unchanged scope. Null means no count is
      * available and there is no kernel limit to compare against.
      */

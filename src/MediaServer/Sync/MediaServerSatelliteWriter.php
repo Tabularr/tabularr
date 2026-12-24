@@ -482,7 +482,7 @@ final class MediaServerSatelliteWriter
     /**
      * Runs one fetched page's satellite writes inside a single transaction.
      *
-     * A full music walk of 296k tracks writes one file row and one entry row per track, so
+     * A full music walk writes one file row and one entry row per track, so
      * autocommitting each upsert costs about 600k separate commits and as many
      * fsync-bounded WAL frames. The fetch has completed by the time this is called, so the
      * writer lock is never held across the network.
@@ -695,7 +695,7 @@ final class MediaServerSatelliteWriter
         $lastKey = null;
         $untold = false;
         $readingOn = false;
-        // The hash of each key the walk applied, as an integer, which holds a 296,000-track walk
+        // The hash of each key the walk applied, as an integer, which holds a large music library's walk
         // in about 16 MB. Two keys that share a hash count as a move, the safe direction, which
         // is expected about once in 10^8 walks of that size.
         /** @var array<int, true> $read */

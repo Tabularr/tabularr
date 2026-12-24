@@ -321,7 +321,7 @@ final class MediaServerScopeDispatchTest extends TestCase
 
     /**
      * The decision has to be readable in a log line. It was previously invisible, which
-     * is why a run that walked 102,207 items looked like one that fetched three.
+     * is why a run that walked whole libraries looked like one that fetched three.
      */
     public function testDescribeCarriesTheStrategyAndTheReason(): void
     {
@@ -367,7 +367,7 @@ final class MediaServerScopeDispatchTest extends TestCase
     }
 
     /**
-     * Fifty-three resolved series in one show library of 37,908 files. Fetching them costs
+     * Fifty-three resolved series in one show library. Fetching them costs
      * about 16 s against about 42 s for the walk, so they are fetched by id.
      */
     public function testFiftyThreeTitlesInALargeLibraryAreFetchedById(): void

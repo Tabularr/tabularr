@@ -84,8 +84,8 @@ tags were answered. 20,000 titles with 300 labels took 402 MB while the answers 
 last label was read, and take 23 MB. A row another writer changed while the read ran, such as a
 person's change in the title editor, stays as that change left it (`ReadBackLabels`). Each
 section's titles are recorded as soon as every link of them is read, and the read stops between
-sections at a Stop or the run's time limit, so the next run reads the rest. On a copy of a library
-with 46,754 titles in 16 Plex sections and 487 Plex links that is 7,808 requests to Plex and 45
+sections at a Stop or the run's time limit, so the next run reads the rest. On a copy of a large
+library with several hundred Plex links that is thousands of requests to Plex and 45
 seconds of Tabularr's own work. That is the first read of those items,
 which records what they hold and changes no title, so a change a person makes in the server
 afterwards is read as that server's change. A connection whose read fails is read at the next run.

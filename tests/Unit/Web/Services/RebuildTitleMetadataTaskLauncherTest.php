@@ -17,7 +17,7 @@ use Tests\Support\Tasks\TaskKeys;
 /**
  * The canonical re-merge must go through a task, never the request.
  *
- * Run inline it took ~37 seconds on the reference library even writing nothing, held the PHP
+ * Run inline it took ~37 seconds on a large library even writing nothing, held the PHP
  * session lock for all of it, and so froze every other page in the browser. The reported
  * "switching preferred metadata hangs the whole app".
  */

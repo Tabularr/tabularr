@@ -22,7 +22,7 @@ use App\Core\Utils\CountFormatter;
  *
  * A media server that walks a library instead counts the library's own items, so the line keeps
  * how many titles the read asks for and adds the walk's note in parentheses, such as "Reading
- * 3,494 titles again from Jellyfin (Movies: 1,500 of 34,000 movies).". Every note a pass gives,
+ * 3,494 titles again from Jellyfin (Movies: 1,500 of 6,800 movies).". Every note a pass gives,
  * such as "merging metadata", follows the line in parentheses, and an empty note gives no line.
  *
  * The task's reporter spaces the lines it writes and publishes to

@@ -33,7 +33,7 @@ use App\MediaServer\MediaServerService;
  *
  * There is no cross-service media-server group. Four unified `mediaserver_*` groups, taking
  * the winning row across all services ranked by `metadata.source_precedence`, were removed
- * on 2026-08-06 after measurement against the reference library, because they sit between the two
+ * on 2026-08-06 after measurement against a large library, because they sit between the two
  * useful positions and hold neither.
  *
  * They pick a whole row rather than a field, so they never fill a gap from a

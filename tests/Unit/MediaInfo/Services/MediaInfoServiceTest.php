@@ -372,8 +372,8 @@ final class MediaInfoServiceTest extends TestCase
      * stats alone no longer mean "fresh": a row that describes NOTHING is treated as
      * stale however well its size and mtime match, because that is exactly what a failed
      * mediainfo probe leaves behind (see
-     * {@see \App\MediaInfo\Services\MediaInfoService::isCacheFresh()}. 365 files on the
-     * reference library sat permanently undescribed behind the old test). Without these
+     * {@see \App\MediaInfo\Services\MediaInfoService::isCacheFresh()}. 365 files on a large
+     * library sat permanently undescribed behind the old test). Without these
      * fields this fixture describes a failed probe, and the plain path would rightly
      * re-extract it.
      *

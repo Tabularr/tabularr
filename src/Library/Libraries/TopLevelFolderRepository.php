@@ -23,8 +23,8 @@ use App\Core\Utils\RowCast;
  * below it that hold live media.
  *
  * {@see namesUnder()} seeks the path index once per name rather than reading every file under
- * the path, by jumping past each folder's subtree to the next name. On a copy of the live
- * library the music path's 740 folders over 63,400 files took about 6 ms this way, against
+ * the path, by jumping past each folder's subtree to the next name. On a copy of a large
+ * library the music path's folders took about 6 ms this way, against
  * about 80 ms for a `DISTINCT` over every file, which the planner runs through the `deleted_at`
  * index. {@see mediaDirectoriesUnder()} needs every folder and reads them all through the path
  * index, 4,600 of them in about 30 ms.

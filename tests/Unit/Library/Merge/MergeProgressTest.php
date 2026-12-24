@@ -15,9 +15,9 @@ use Tests\Support\RecordingWorkProgress;
  *
  * Every assertion here is a regression that actually shipped. Six of the seven
  * `mergeTitles()` call sites announced the merge and passed no chunk callback, so the
- * line froze for the entire pass, at ~111 s per 400-title chunk on the reference library,
+ * line froze for the entire pass, at ~111 s per 400-title chunk on a large library,
  * one of them froze it for four hours and was reported as a hung scan. A seventh
- * cleared nothing, and its label rode ~18,000 later files.
+ * cleared nothing, and its label rode thousands of later files.
  */
 final class MergeProgressTest extends TestCase
 {

@@ -56,6 +56,8 @@ mod notice;
 mod launch_agent;
 #[cfg(target_os = "macos")]
 mod on_screen;
+#[cfg(any(windows, test))]
+mod open_windows;
 #[cfg(target_os = "linux")]
 mod open_with;
 mod paste_witness;
@@ -343,6 +345,8 @@ fn main() {
         after_update: std::sync::atomic::AtomicBool::new(launch.after_update.is_some()),
     });
     let tray_start = launch.tray || launch.after_update == Some(args::AfterUpdate::MenuBar);
+    #[cfg(windows)]
+    let after_update = launch.after_update.is_some();
 
     // The Mac app was quit when an update replaced it, so its new Server is set up with nothing on
     // the screen, before anything here asks macOS for a Dock icon.
@@ -530,8 +534,18 @@ fn main() {
                 jump_list::write_in_the_background(app_id);
             }
 
+            // Setup ended this app's windows for an update, so each opens again on its page.
+            #[cfg(windows)]
+            if after_update && open_the_windows_again(app.handle(), &shell)? {
+                return Ok(());
+            }
+
             let window = build_window(app.handle(), FIRST_WINDOW, selftest)?;
-            watch_for_the_app(window, shell.clone());
+            #[cfg(windows)]
+            if after_update {
+                raise_without_the_keyboard(&window);
+            }
+            watch_for_the_app(window, shell.clone(), None);
             #[cfg(any(target_os = "linux", target_os = "macos"))]
             show_the_tray(app.handle().clone(), shell.clone());
             // macOS shows its question about notifications only to an app in front, and the page
@@ -1064,6 +1078,10 @@ fn what_a_later_launch_asks(argv: &[String], opens_another_window: bool) -> Late
     if launch.silence_notice || launch.start_at_sign_in.is_some() {
         return LaterLaunch::SettingsChanged;
     }
+    // Setup opens Tabularr again after an update. A person who opened it first has their window.
+    if launch.after_update.is_some() {
+        return LaterLaunch::ShowTheApp;
+    }
     if opens_another_window && !launch.focus {
         return LaterLaunch::AnotherWindow;
     }
@@ -1265,10 +1283,44 @@ fn open_window_at(
         // The same start-or-attach path the first window takes. It short-circuits when the
         // port already answers, which is the case for every window after the first, so this
         // costs one connect and then navigates.
-        None => watch_for_the_app(window.clone(), shell),
+        None => watch_for_the_app(window.clone(), shell, None),
     }
 
     Ok(window)
+}
+
+/// Open the windows Setup ended for an update again, each on the page it showed, and say whether
+/// there were any. An update from a version that kept no note has none, and its one window then opens
+/// on the first page.
+#[cfg(windows)]
+fn open_the_windows_again(app: &tauri::AppHandle, shell: &Arc<Shell>) -> Result<bool, Box<dyn std::error::Error>> {
+    let left = open_windows::left_open(app);
+    for open_windows::OpenWindow { label, page } in &left {
+        let window = build_window(app, label, false)?;
+        raise_without_the_keyboard(&window);
+        watch_for_the_app(window, shell.clone(), Some(page.clone()));
+    }
+
+    Ok(!left.is_empty())
+}
+
+/// Put a window in front of the others and leave the keyboard where it is.
+///
+/// Setup opens Tabularr again about half a minute after the person asked for the update. Windows opens
+/// a program's window behind the one a person works in, where nobody would see that Tabularr is
+/// back. A window that took the keyboard then would get the keys the person is typing, so this only
+/// raises it, by making it topmost and then not, which leaves it above every ordinary window.
+#[cfg(windows)]
+fn raise_without_the_keyboard(window: &WebviewWindow) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+
+    if let Ok(handle) = window.hwnd() {
+        for place in [HWND_TOPMOST, HWND_NOTOPMOST] {
+            unsafe { SetWindowPos(handle.0.cast(), place, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) };
+        }
+    }
 }
 
 /// Bring a window that is already open to the front. False when there is none.
@@ -2236,6 +2288,13 @@ fn build_window(
     #[cfg(windows)]
     window_scale::fit(&window);
 
+    // The page the window shows, for an update that ends it. See open_windows.rs.
+    #[cfg(windows)]
+    {
+        open_windows::opened(app, label);
+        open_windows::watch(&window);
+    }
+
     // Files dragged in from Explorer. It is best effort, because a window without a drop
     // target is a window without drag-in rather than one that failed to open. See drop_in.rs.
     drop_in::install(&window);
@@ -2267,7 +2326,11 @@ fn session_is_ending() -> bool {
 }
 
 /// Start the app if it is not up, tell the splash how it is going, then navigate.
-fn watch_for_the_app(window: WebviewWindow, shell: Arc<Shell>) {
+///
+/// `page` is the page to open, for a window that comes back after an update, and `None` is the
+/// app's first page.
+#[cfg_attr(not(windows), allow(unused_variables))]
+fn watch_for_the_app(window: WebviewWindow, shell: Arc<Shell>, page: Option<String>) {
     std::thread::spawn(move || {
         let endpoint = &shell.endpoint;
 
@@ -2340,7 +2403,9 @@ fn watch_for_the_app(window: WebviewWindow, shell: Arc<Shell>) {
         }
 
         shell.allow_the_servers_port(window.app_handle());
-        if let Ok(url) = endpoint.url().parse() {
+        if let Ok(url) = endpoint.url().parse::<tauri::Url>() {
+            #[cfg(windows)]
+            let url = page.and_then(|page| open_windows::address(&url, &page)).unwrap_or(url);
             let _ = window.navigate(url);
         }
     });
@@ -2835,6 +2900,8 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         if let Some(shell) = window.try_state::<Arc<Shell>>() {
             shell.inner().remember_focus(window.label());
         }
+        #[cfg(windows)]
+        open_windows::used(window.app_handle(), window.label());
 
         return;
     }
@@ -2843,6 +2910,13 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     if matches!(event, tauri::WindowEvent::Destroyed) {
         let label = window.label();
         on_screen::note(window.app_handle().webview_windows().keys().any(|other| other != label));
+
+        return;
+    }
+
+    #[cfg(windows)]
+    if matches!(event, tauri::WindowEvent::Destroyed) {
+        open_windows::closed(window.app_handle(), window.label());
 
         return;
     }
@@ -3811,6 +3885,13 @@ mod tests {
         assert_eq!(later_launch(&[], true), LaterLaunch::AnotherWindow);
         assert_eq!(later_launch(&["--port=8080"], true), LaterLaunch::AnotherWindow);
         assert_eq!(later_launch(&["--focus"], true), LaterLaunch::ShowTheApp);
+    }
+
+    /// Setup opens Tabularr again once an update is in place. A person who opened it a moment before
+    /// keeps that one window rather than getting a second.
+    #[test]
+    fn the_launch_after_an_update_opens_no_second_window() {
+        assert_eq!(later_launch(&["--after-update=window"], true), LaterLaunch::ShowTheApp);
     }
 
     /// On Linux and macOS a launch shows the app, as their docks and app menus do for a running

@@ -28,12 +28,12 @@ interface ScanProgressListener
      * @param int                $percent Overall scan progress, 0–100.
      * @param string             $message One-line description of the current work, already
      *                                    formatted for display, such as
-     *                                    "Reading MediaInfo 12,000 of 366,000 files, step 3 of 6".
+     *                                    "Reading MediaInfo 2,400 of 73,200 files, step 3 of 6".
      *                                    It reads left to right in falling importance, because
      *                                    the dashboard chip shows about its first 45 characters
      *                                    and hides the rest behind a hover title.
      * @param ProgressCount|null $checked The files the walk has checked of the files it walks,
-     *                                    which the run's results bar shows as "12,000 of 366,000
+     *                                    which the run's results bar shows as "2,400 of 73,200
      *                                    checked", so the message leaves that count out, as
      *                                    "Scanning files, step 1 of 6". It is null for every
      *                                    other step, whose message keeps its count.

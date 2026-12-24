@@ -410,8 +410,8 @@ final class TaskHistoryPrunerTest extends TestCase
      * out like any other. A progress emit carrying a terminal status would trip
  * markFinished()'s first-terminal-write-wins WHERE and leave the column NULL
  * forever; keying the prune on `finished_at IS NOT NULL` then made those
- * rows immortal. And job_logs is the bulkiest table in tasks.db. On the
- * reference library 180 such jobs had piled up, holding 81% of tasks.db as
+ * rows immortal. And job_logs is the bulkiest table in tasks.db. On a large
+ * library 180 such jobs had piled up, holding 81% of tasks.db as
  * unreclaimable free pages after the file rows around them were deleted.
  */
     public function testPruneDeletesRunDataOfTerminalJobsWithNoFinishedAt(): void

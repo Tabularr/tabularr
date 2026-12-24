@@ -216,7 +216,7 @@ final class MediaFormatClassifierTest extends TestCase
      * The client reads a null as assume it plays and change nothing, so a codec only
      * belongs here when guessing would be worse than the status quo: a format string
      * nothing can identify, or a raw container codec ID that leaked through in place of
-     * one. `V_QUICKTIME` is the real example. 9 files in the reference library carry it,
+     * one. `V_QUICKTIME` is the real example. 9 files in a large library carry it,
      * and what is actually inside them is anyone's guess.
      */
     public function testAnUnidentifiableCodecYieldsNoOpinion(): void
@@ -240,7 +240,7 @@ final class MediaFormatClassifierTest extends TestCase
      */
     public function testACodecNoBrowserCanDecodeIsNamedSoTheProbeCanRefuseIt(): void
     {
-        // Real format strings from the reference library: 4 files "MPEG Video", 1 "VC-1".
+        // Real format strings from a large library: 4 files "MPEG Video", 1 "VC-1".
         self::assertSame('video/mp4; codecs="mp4v.61"', $this->classifier->browserVideoMimeType('MPEG Video'));
         self::assertSame('video/mp4; codecs="vc-1"', $this->classifier->browserVideoMimeType('VC-1'));
         self::assertSame('video/mp4; codecs="mp4v.20.9"', $this->classifier->browserVideoMimeType('MPEG-4 Visual'));

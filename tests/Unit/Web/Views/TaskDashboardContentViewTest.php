@@ -851,7 +851,7 @@ final class TaskDashboardContentViewTest extends TestCase
 
     /**
      * Regression: a completed System-profile task that DID discover files (e.g.
-     * Scan & Update walking 600k files) used to fall through to the
+     * Scan & Update walking 120k files) used to fall through to the
      * general breakdown path, where the System profile contributes 0 to the
      * "positive" segment. So every discovered item became "neutral" and the bar
      * rendered 100% gray despite the run being marked Completed. A system task's

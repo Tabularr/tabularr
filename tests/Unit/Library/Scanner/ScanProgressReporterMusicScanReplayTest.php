@@ -27,7 +27,7 @@ use Tests\Support\Scanner\ScanStepFeeds;
  * new cover images in 46 albums of 4 artists, media info over the new tracks with two reads at
  * once, Lidarr's read of the new albums at its own pace, and the unlisted check, which took 5 ms.
  * Priced at one fixed 3.7 s, that check held the bar 45 points behind the time once media info ended.
- * The walk and media info of so small a library are priced at production's costs a file, which
+ * The walk and media info of so small a library are priced at a large library's costs a file, which
  * this replay does not judge, so it reads the bar from the moment Lidarr is done.
  */
 final class ScanProgressReporterMusicScanReplayTest extends TestCase

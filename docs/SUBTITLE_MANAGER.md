@@ -1747,7 +1747,9 @@ image-based subtitles repair what Tesseract read with too, so `TextErrors` count
 misreading the OCR task repairs and the two never repair differently. A repair joins that list
 only when it changes no line of 400,000 typed subtitle lines of its language, whole or wrapped
 into two lines, and one that changes typed lines stays in `OcrRepairs`, which only the OCR task
-makes. `OcrMisreadings::of()` holds a list for English, French, Swedish, and Spanish, keyed by the
+makes. An l read for the I that opens an English word, as in lwant or lnspector, is told from a name
+by the two word lists of `EnglishWordsReadWithL`, which are cut from the SCOWL list to the words the
+typed lines hold. `OcrMisreadings::of()` holds a list for English, French, Swedish, and Spanish, keyed by the
 ISO 639-2 code Tesseract's models use, and the fixer takes the list of the language
 `RepairLanguageRule` decides: the language `TextLanguageDetector` reads the cues' text as when
 `isReliable()` says it is sure, whatever the name claims, and otherwise the language the name
@@ -2375,7 +2377,7 @@ wait for their video's tracks to be extracted for the timing comparison, two ext
 | The web worker's answer to the New Subtitles list | A median of 10 ms with no run and 11 ms with a run, 21 ms at the 95th percentile |
 | A library scan that starts while a run reads | It starts at once and never waits for the run. The run ends 2 seconds later, between two batches, and the next run starts 5 seconds after the scan |
 
-On a copy of a large library's database, 451,143 rows of New Subtitles, the page with the Alerts
+On a copy of a large library's database, with every subtitle in New Subtitles, the page with the Alerts
 menu takes 1.65 seconds, of which the menu's counts take 0.37 seconds, and a filtered page takes
 1.7 to 2.4 seconds, the most for No Alerts, which matches half the rows.
 

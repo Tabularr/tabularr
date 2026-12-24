@@ -168,7 +168,7 @@ final class VersionedCacheTest extends TestCase
 
     /**
      * `field_population` is the one namespace that expires by age. It replaced a write-side
-     * bump fired once per committed row, which drove that counter past 2.1M on a 700k-file
+     * bump fired once per committed row, which drove that counter past 2.1M on a large
      * library and, because any background write invalidated everything, meant the cache
      * seldom lived long enough to spare anyone the multi-second recompute it exists for.
      */

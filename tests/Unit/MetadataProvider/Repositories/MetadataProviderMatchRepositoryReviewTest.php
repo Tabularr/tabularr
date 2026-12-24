@@ -286,7 +286,7 @@ final class MetadataProviderMatchRepositoryReviewTest extends LibraryMutationDat
     /**
      * A count of Title Matching reads the titles a provider holds a fetched row for once, from the
      * index of fetched rows, and never looks each title up in `metadataprovider_titles`, which on a
-     * large library read a row of the table for each of about 46,000 titles. Not Found starts from
+     * large library read a row of the table for each title. Not Found starts from
      * the titles the matcher found nothing for, which are few. The plans are those of a database
      * without statistics, which a fresh install has.
      */

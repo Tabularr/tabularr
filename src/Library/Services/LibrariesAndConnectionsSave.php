@@ -193,7 +193,7 @@ class LibrariesAndConnectionsSave
      *        itself, after it answers, by passing the value's `affinity_paths` to
      *        {@see LibraryRepository::recomputeMediaFileLibraryAffinityUnder()}. A path moved to
      *        another library rewrites the library of every file under it, which took 2.7 s for
-     *        317,117 files, so the person who moved it is answered first. The save records the
+     *        hundreds of thousands of files, so the person who moved it is answered first. The save records the
      *        paths as owed, and the caller passes them to {@see settleDeferredAffinity()}, which
      *        takes them off. A start settles what a process that stopped in between left owed.
      * @return Result<mixed>

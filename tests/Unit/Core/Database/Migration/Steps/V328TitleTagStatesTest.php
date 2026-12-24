@@ -116,32 +116,43 @@ SQL);
     }
 
     /**
-     * A library's labels are read once for all its links, not once for each link: a server with
-     * hundreds of links and tens of thousands of titles, as the live server's Plex has 487 links
-     * and 178,758 titles, records what each link holds in seconds rather than minutes.
+     * The step goes through a server's titles once for all its links, not once for each link, because
+     * going through them for each link took minutes on a server with hundreds of links and tens of
+     * thousands of titles. It asks SQLite whether each title's labels are JSON before it reads them, so
+     * a `json_valid()` of the test's own sees which title the step is at, whatever the computer's
+     * speed. A step that went through the titles again would come back to one it had left.
      */
     public function testTheLabelsOfAServerWithManyLinksAreReadOnce(): void
     {
+        $links = 30;
+        $titles = 200;
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'plex-3', 'Big Plex', 'plex')");
+        $numbers = static fn(int $count): string => "(WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < {$count}) SELECT value FROM n)";
         $this->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at)
-            SELECT 100 + value, 'tag-' || value, 'Tag ' || value, 'tag ' || value, '', '' FROM (WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 300) SELECT value FROM n)");
+            SELECT 100 + value, 'tag-' || value, 'Tag ' || value, 'tag ' || value, '', '' FROM {$numbers($links)}");
         $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at)
-            SELECT 100 + value, 'bidirectional', 3, 'Label ' || value, 'Label ' || value, 100 + value, '', '' FROM (WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 300) SELECT value FROM n)");
+            SELECT 100 + value, 'bidirectional', 3, 'Label ' || value, 'Label ' || value, 100 + value, '', '' FROM {$numbers($links)}");
         $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
-            SELECT 1000 + value, 'T' || value, 't' || value, '/m/t' || value, 'movie', '', '' FROM (WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 40000) SELECT value FROM n)");
+            SELECT 1000 + value, 'T' || value, 't' || value, '/m/t' || value, 'movie', '', '' FROM {$numbers($titles)}");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, library_type, labels_json, created_at, updated_at)
             SELECT 1000 + value, 3, 'plex', 'big-' || value, 'movie',
-                   json_array('Label ' || (value % 300 + 1), 'label ' || ((value * 7 + 1) % 300 + 1), 'Unlinked'), '', ''
-              FROM (WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 40000) SELECT value FROM n)");
+                   json_array('Label ' || (value % {$links} + 1), 'label ' || ((value + 1) % {$links} + 1), 'On Big Plex ' || value), '', ''
+              FROM {$numbers($titles)}");
 
-        $started = microtime(true);
+        $visits = 0;
+        $at = '';
+        $this->db->createFunction('json_valid', static function (?string $labels) use (&$visits, &$at): int {
+            if (str_contains($labels ?? '', 'On Big Plex') && $labels !== $at) {
+                $visits++;
+                $at = $labels;
+            }
+
+            return $labels !== null && json_validate($labels) ? 1 : 0;
+        }, 1);
         $this->apply();
-        $seconds = microtime(true) - $started;
 
-        self::assertSame([[80000]], $this->rows('SELECT COUNT(*) FROM tag_mapping_titles WHERE mapping_id > 100'));
-        // 7.5 s in a check running four processes, against 25 s alone when the step read every row
-        // once for each link.
-        self::assertLessThan(12.0, $seconds, 'the step read every row of the server once for each link');
+        self::assertSame([[2 * $titles]], $this->rows('SELECT COUNT(*) FROM tag_mapping_titles WHERE mapping_id > 100'));
+        self::assertSame($titles, $visits, 'the step went through the titles of the server once for each link');
     }
 
     private function apply(): void

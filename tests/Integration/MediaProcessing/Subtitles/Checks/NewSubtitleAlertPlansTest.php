@@ -20,7 +20,7 @@ use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
  *
  * The Alerts menu counts every kind in one statement, which reads each row's kept kinds through a
  * join. Read through the scalar subquery the filter uses, SQLite runs the subquery again for each
- * of the nine counts, which took 970 ms over 451,143 rows of a copy of a large library's database,
+ * of the nine counts, which took 970 ms over every row of a copy of a large library's database,
  * where the join took 374 ms. The duty's look at the newest listing reads the index of the rows
  * that wait, so it costs nothing however many rows the page holds.
  */

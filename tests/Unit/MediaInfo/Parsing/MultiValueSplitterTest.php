@@ -76,8 +76,8 @@ final class MultiValueSplitterTest extends TestCase
 
     /**
      * `M|A|R|R|S` is an artist, not a five-value list. The pipe's `AC/DC` case. Only a pipe
-     * with whitespace on BOTH sides separates, which is how 537 of the 540 piped rows in the
-     * reference library spell it.
+     * with whitespace on BOTH sides separates, which is how 537 of the 540 piped rows in a large
+     * library spell it.
      */
     public function testBarePipeIsNeverSplit(): void
     {
@@ -132,7 +132,7 @@ final class MultiValueSplitterTest extends TestCase
     }
 
     /**
-     * A comma is NOT a separator: 148,000 `performer_sort` rows in the reference library are
+     * A comma is NOT a separator: 148,000 `performer_sort` rows in a large library are
      * `Surname, Forename`, which splitting on `,` would shred into twice as many people.
      */
     public function testCommaIsNeverSplit(): void

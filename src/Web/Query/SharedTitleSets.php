@@ -25,7 +25,7 @@ use App\Core\Utils\RowCast;
  *
  * {@see TitleSetMaterializer} builds a set in TEMP tables of its own connection, which no other
  * worker sees. FrankenPHP runs two workers or more, and the page and the grid's first block often
- * land on two of them, so each built the set, which on a library of 70,000 titles takes half a
+ * land on two of them, so each built the set, which on a large library takes half a
  * second with the database in memory and five seconds after an idle spell. Each set is stored here
  * with what tells whether it still holds: the change count of each table its build read, the stamp
  * of its files when it shows the files of whole libraries, and when it was built. The materializer

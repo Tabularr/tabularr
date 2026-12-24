@@ -74,7 +74,7 @@ The copy keeps every track the run did not read as text, such as a track tagged 
 
 ### Only MKV, MP4, M4V, and MOV files
 
-Tabularr removes tracks only from these containers, so a transport stream or a VOB file is left with its reason. {task:4c0462e8} makes such a video an MKV file first.
+Tabularr removes tracks only from these containers, so a transport stream or a VOB file is left with its reason. {task:4c0462e8} makes such a video an MKV file first, and keeps the subtitles of a VOB file only when the IFO file of its DVD is beside it.
 
 ## Examples
 

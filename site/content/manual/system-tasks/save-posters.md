@@ -86,6 +86,6 @@ A poster from TMDB took about a fifth of a second and 75 KB, so 1,000 posters ta
 | Moment | The closing line |
 |---|---|
 | The run after a first scan | "60 posters saved." |
-| A run in a library whose posters do not all fit | "Save Posters stopped because the space Tabularr keeps for artwork is full, which then keeps pictures only for the 1,000 newest titles. The rest load when a page first shows them. 24,900 of 69,600 posters saved." |
+| A run in a library whose posters do not all fit | "Save Posters stopped because the space Tabularr keeps for artwork is full, which then keeps pictures only for the 1,000 newest titles. The rest load when a page first shows them. 4,980 of 13,900 posters saved." |
 | A run for three new titles after the space filled up | "To make room, Tabularr dropped 3 older pictures, which load again when a page shows them. 3 posters saved." |
 | A run a library scan ended | "Paused for a library scan. The next run goes on after the scan. 250 of 1,200 posters saved." |

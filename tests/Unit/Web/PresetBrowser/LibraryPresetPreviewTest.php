@@ -261,7 +261,7 @@ final class LibraryPresetPreviewTest extends TestCase
     /**
      * A style under its cap is tested once: its count names the files it marks, and the drawing
      * reads those files by their ids rather than run the style's statement again, which on a
-     * library of a million files cost the style's whole time a second time.
+     * library of more than 500,000 files cost the style's whole time a second time.
      */
     public function testAStyleUnderItsCapRunsItsStatementOnce(): void
     {

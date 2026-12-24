@@ -28,7 +28,7 @@ Each media manager and media server keeps its own record of what it changed:
 
 This task reads that record from where the last run stopped, and acts on each change it finds. A change of Plex, Jellyfin, or Emby names the item the server saved, so the task reads that item by the server's own ID for it. A changed track of a Plex music library is read with the rest of its album, by Plex's ID for the album, up to 200 albums in one request, so a run does not read every album of the artist or the whole library. A title the server holds under another name than its folder's is therefore read too, and so are both movies of a folder that holds two release files, which Jellyfin and Emby list as two movies.
 
-While it reads a connection, its line on the {page:Tasks} names that connection and how far it got, such as "Reading the recent changes of Jellyfin, connection 2 of 7: 12,500 of 98,000 changed items read." While it reads the changed titles again, the line counts them as each answer arrives, as in "Reading titles again from Sonarr: 1,500 of 3,494." When Plex, Jellyfin, or Emby has so many changed titles that reading its library is quicker than asking for each title, the line counts that library's items page by page instead, as in "Reading 3,494 titles again from Jellyfin (Movies: 1,000 of 3,347 movies)." After the last connection, the line says which titles the run reads next: those whose read from a media manager is due, as in "Reading 12 titles again from Sonarr and Radarr.", and those whose files waited for Plex, Jellyfin, or Emby to list them, counted as each answer arrives, as in "Reading titles again from Jellyfin and Emby: 120 of 355."
+While it reads a connection, its line on the {page:Tasks} names that connection and how far it got, such as "Reading the recent changes of Jellyfin, connection 2 of 7: 2,500 of 19,600 changed items read." While it reads the changed titles again, the line counts them as each answer arrives, as in "Reading titles again from Sonarr: 1,500 of 3,494." When Plex, Jellyfin, or Emby has so many changed titles that reading its library is quicker than asking for each title, the line counts that library's items page by page instead, as in "Reading 3,494 titles again from Jellyfin (Movies: 1,000 of 3,347 movies)." After the last connection, the line says which titles the run reads next: those whose read from a media manager is due, as in "Reading 12 titles again from Sonarr and Radarr.", and those whose files waited for Plex, Jellyfin, or Emby to list them, counted as each answer arrives, as in "Reading titles again from Jellyfin and Emby: 120 of 355."
 
 ## How it works
 
@@ -135,10 +135,10 @@ When Jellyfin had saved its whole library again since the last run.
 Jellyfin had saved 2,200 of the 2,200 items it holds again, so Tabularr read its libraries TV Shows and Movies once rather than each change, and the next run reads only what it saves after that.
 ```
 
-When Plex had saved 21,560 movies of one library again, after the library was switched to another metadata agent, and saved 12 of them once more while the run read them.
+When Plex had saved 4,312 movies of one library again, after the library was switched to another metadata agent, and saved 12 of them once more while the run read them.
 
 ```text title="Closing line"
-Found 21,560 changes, so Tabularr looked again at 21,548 titles and queued 0 folders for a scan. Plex named 20,560 more titles in a library that Tabularr had already walked in this run, so Tabularr did not walk the library again: the walk answered 20,548, and the next run reads the 12 that Plex changed after the walk began. 1 connection checked.
+Found 4,312 changes, so Tabularr looked again at 4,300 titles and queued 0 folders for a scan. Plex named 4,112 more titles in a library that Tabularr had already walked in this run, so Tabularr did not walk the library again: the walk answered 4,100, and the next run reads the 12 that Plex changed after the walk began. 1 connection checked.
 ```
 
 When Jellyfin had saved many items again and its read passed the limit while it read the titles of its second part again.

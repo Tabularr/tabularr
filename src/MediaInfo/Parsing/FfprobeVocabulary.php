@@ -11,7 +11,7 @@ namespace App\MediaInfo\Parsing;
  * `format` is a filterable, facetable column on every `mediainfo_*` table, and the two
  * tools disagree on nearly every value:
  *
- *   mediainfo            ffprobe                 rows in the reference library
+ *   mediainfo            ffprobe                 rows in a large library
  *   Matroska             matroska,webm           368,000
  *   MPEG Audio           mp3                     295,000 (general) + 302,000 (audio)
  *   HEVC                 hevc                    366,000
@@ -106,7 +106,7 @@ final class FfprobeVocabulary
      * container.
      *
      * `subrip` is the one value that depends on where the track lives. mediainfo calls an SRT
-     * track muxed into an MKV `UTF-8`, across 329,000 rows, naming the text encoding because
+     * track muxed into an MKV `UTF-8`, naming the text encoding because
      * Matroska stores the cues as plain text, and calls a standalone `.srt` file `SubRip`,
      * across 524 rows. ffprobe says `subrip` for both, and {@see subtitleFormat()} keeps the
      * two apart by asking what the container is.

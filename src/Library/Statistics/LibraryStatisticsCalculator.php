@@ -102,7 +102,7 @@ final class LibraryStatisticsCalculator
     /**
      * Leaves a film's extras and their side files out of the track breakdowns, so a library's
      * resolutions and languages count its films rather than their trailers. SQLite reads the few extras once
-     * into a list, and the video sweep of the reference library took 640 ms with it and
+     * into a list, and the video sweep of a large library took 640 ms with it and
      * 600 ms without.
      */
     private const string FEATURES_ONLY = 'COALESCE(mf.media_item_id, 0) NOT IN (SELECT mi_x.id FROM media_items mi_x WHERE mi_x.media_title_extra_id IS NOT NULL) AND ';
@@ -357,7 +357,7 @@ final class LibraryStatisticsCalculator
      * Taken separately these numbers cost six sweeps, for the count, the total size, the
      * largest file, the size buckets, the missing-mediainfo count and the extension counts.
      * Each carries the same `library_id` and `deleted_at` scope and therefore the same table
-     * read, and on the reference library that read rather than the arithmetic is the whole
+     * read, and on a large library that read rather than the arithmetic is the whole
      * cost. One `GROUP BY extension, size-bucket` emits a few dozen rows that all six numbers
      * fold out of in PHP.
      *
@@ -1586,11 +1586,11 @@ final class LibraryStatisticsCalculator
      *
      * Taken separately the dimensions cost one query each, fourteen for audio and eight
      * apiece for video and text, and each re-walks the same join from a `mediainfo_*` table
-     * to media_files for the same scope. That join is the cost: on the reference library
+     * to media_files for the same scope. That join is the cost: on a large library
      * each of those queries measured within noise of the others whatever it grouped by.
      * Grouping on the whole tuple collapses them into one sweep whose result is small
      * enough to fold in PHP. Across all eleven libraries that is 10,000 video rows, 1,700
-     * audio and 484 text, against 368k, 709k and 442k table rows.
+     * audio and 484 text, against hundreds of thousands of table rows in each.
      *
      * @param array<string, mixed> $params
      * @return list<array{count: int, values: array<string, mixed>}>

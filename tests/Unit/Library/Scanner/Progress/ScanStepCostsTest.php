@@ -235,7 +235,7 @@ final class ScanStepCostsTest extends TestCase
     /**
      * The merge writes a title a source changed again with its files, which costs about five times a
      * title it leaves. Guest 941 merged 938 series whose provider data had all changed, 34,923
-     * files, in about 5.5 s, and production merged 69,499 titles few sources changed in 78.3 s.
+     * files, in about 5.5 s, and production merged titles few sources changed at 1.13 ms each.
      */
     public function testTheMergePricesAChangedTitleByItsFiles(): void
     {
@@ -247,7 +247,7 @@ final class ScanStepCostsTest extends TestCase
 
     /**
      * The unlisted-file check opens what each media server read, and each provider opens with
-     * reads that take seconds whatever they count. Production's repeat scan of 2026-11-20 read
+     * reads that take seconds whatever they count. A large library's repeat scan of 2026-11-20 read
      * three media servers, spent 3.7 s on 213 unlisted files, and 7.0 s in two providers that
      * fetched 6 titles. Guest 949's check of a Music library with Lidarr alone took 5 ms.
      */
@@ -265,7 +265,7 @@ final class ScanStepCostsTest extends TestCase
 
     /**
      * The media servers' lanes run their first pass beside media info for a fixed time and a
-     * cost per title: 9.7 s to 25.6 s for 70 titles on production's repeat scan, 23.4 min for
+     * cost per title: 9.7 s to 25.6 s for 70 titles on a large library's repeat scan, 23.4 min for
      * 46,547 on its first. Media info reads four times slower beside them.
      */
     public function testTheMediaServersLanesSlowMediaInfoForTheirFirstPass(): void
@@ -273,7 +273,7 @@ final class ScanStepCostsTest extends TestCase
         self::assertEqualsWithDelta(22.1, MediaServerStep::laneFirstPassSeconds(70), 1e-9);
         self::assertEqualsWithDelta(1_416.41, MediaServerStep::laneFirstPassSeconds(46_547), 1e-9);
         self::assertSame(4, MediaInfoStep::BESIDE_SERVER_LANES_SLOWDOWN);
-        // Production's repeat scan: 211 video files that cost 10.0 s, beside lanes for 22.1 s.
+        // A large library's repeat scan: 211 video files that cost 10.0 s, beside lanes for 22.1 s.
         self::assertEqualsWithDelta(22.1 + 10.0 - 22.1 / 4, MediaInfoStep::besideServerLanes(10.0, 22.1), 1e-9);
         self::assertEqualsWithDelta(20.0, MediaInfoStep::besideServerLanes(5.0, 22.1), 1e-9, 'Work that ends inside the window takes four times its cost.');
     }

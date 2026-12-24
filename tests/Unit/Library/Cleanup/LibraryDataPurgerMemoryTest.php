@@ -46,7 +46,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * The purge of a library takes no more memory for a larger library.
  *
- * The purge of the Music library on a copy of a real database, 317,117 files, peaked at
+ * The purge of the Music library on a copy of a large library peaked at
  * 185 MB in a web worker that has 256 MB, because every id of the scope passed through PHP
  * several times over. It now runs from TEMP tables a batch at a time, so the memory it takes
  * is one batch's. Each library here holds titles of ten episodes, as a series library does.

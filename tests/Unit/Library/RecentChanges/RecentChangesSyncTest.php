@@ -1275,7 +1275,7 @@ final class RecentChangesSyncTest extends TestCase
 
     /**
      * A run walks a library at most once. On a production server on 2026-12-07 Plex saved the
-     * 21,560 movies of one library again after the library was switched to another metadata
+     * every movie of one library again after the library was switched to another metadata
      * agent, and every run read the changes in parts of 1,000 titles and walked the whole library
      * for each part, about 65 seconds, 9 times in one run and 8 in the next, until its 10 minutes
      * ran out and the cursor stayed where the flood began. One walk answers every change of the
@@ -1559,7 +1559,7 @@ final class RecentChangesSyncTest extends TestCase
 
     /**
      * A Plex whose scoped pass walks the library `/lib` for more than 100 of its titles, as the
-     * cost model does for 1,000 changed titles of a library of 21,560, and fetches fewer by id,
+     * cost model does for 1,000 changed titles of a large library, and fetches fewer by id,
      * and the titles each pass was given.
      *
      * @return \ArrayObject<int, list<string>>
@@ -1623,7 +1623,7 @@ final class RecentChangesSyncTest extends TestCase
     }
 
     /**
-     * On the live server on 2026-11-28 the line stayed on "Reading 3,494 titles again from
+     * On a live server on 2026-11-28 the line stayed on "Reading 3,494 titles again from
      * Jellyfin." for many minutes while the worker read them, and a person took the run for
      * hung. The line counts up with each batch a media server answers, keeps the count while a
      * pass notes what it does, and adds a second pass of the same read onto the first.
