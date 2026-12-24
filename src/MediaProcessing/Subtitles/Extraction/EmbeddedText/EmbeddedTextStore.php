@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\StoredJsonProblem;
+use App\MediaProcessing\Subtitles\Ocr\CueImageMap;
 
 /**
  * The on-disk layout of the embedded text cache, and the only class that reads or writes it.
@@ -90,13 +91,20 @@ final class EmbeddedTextStore
         if ($encoded->isFailure()) {
             return $encoded;
         }
-        if (!$this->ensureEntryDirectory($manifest->key)) {
+
+        return $this->installManifest($manifest->key, $encoded->getValue());
+    }
+
+    /** @return Result<null> */
+    private function installManifest(EmbeddedTextKey $key, string $json): Result
+    {
+        if (!$this->ensureEntryDirectory($key)) {
             return Result::fileSystemFailure('Could not create the embedded text manifest folder.');
         }
 
-        $path = $this->path($manifest->key, self::MANIFEST_FILE);
+        $path = $this->path($key, self::MANIFEST_FILE);
         $temp = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (@file_put_contents($temp, $encoded->getValue()) === false) {
+        if (@file_put_contents($temp, $json) === false) {
             return Result::fileSystemFailure('Could not write the embedded text manifest.');
         }
         if (!@rename($temp, $path)) {
@@ -105,6 +113,30 @@ final class EmbeddedTextStore
         }
 
         return Result::success();
+    }
+
+    /** The map of the images of the copied track `$key` names, or null when the track is not copied yet. */
+    public function readImages(EmbeddedTextKey $key): ?CueImageMap
+    {
+        $json = @file_get_contents($this->path($key, self::MANIFEST_FILE));
+
+        return $json === false || $json === '' ? null : CueImageMap::fromJson($json);
+    }
+
+    /**
+     * Writes the map beside the copy of the track, as {@see writeManifest()} writes a manifest, once the
+     * copy is whole.
+     *
+     * @return Result<null>
+     */
+    public function writeImages(EmbeddedTextKey $key, CueImageMap $map): Result
+    {
+        $json = $map->toJson();
+        if ($json === null) {
+            return Result::invalidJsonFailure('Could not encode the map of the images of a subtitle.');
+        }
+
+        return $this->installManifest($key, $json);
     }
 
     /** Records a read, because pruning deletes the entries read longest ago first. */

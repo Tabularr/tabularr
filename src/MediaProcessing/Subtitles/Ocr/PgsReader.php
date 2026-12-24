@@ -33,6 +33,10 @@ final class PgsReader
     private const int PRESENTATION = 0x16;
     private const int END = 0x80;
 
+    /** The states of a presentation segment whose display set needs nothing sent before it. */
+    private const int ACQUISITION_POINT = 0x40;
+    private const int EPOCH_START = 0x80;
+
     /** A cue with no later display set shows for this long, as a player shows it. */
     private const int LAST_CUE_MS = 3000;
 
@@ -42,13 +46,14 @@ final class PgsReader
     /**
      * Every cue of the stream, or why the stream could not be read.
      *
+     * @param bool $colors Whether each cue keeps the colors of its pixels beside the gray Tesseract reads.
      * @return list<PictureCue>|string
      */
-    public function read(string $data): array|string
+    public function read(string $data, bool $colors = false): array|string
     {
         $length = strlen($data);
         $pos = 0;
-        /** @var array<int, array<int, array{0: int, 1: int}>> $palettes gray and opacity by palette and index */
+        /** @var array<int, array<int, array{0: int, 1: int, 2: int, 3: int, 4: int}>> $palettes gray, opacity, red, green, and blue by palette and index */
         $palettes = [];
         /** @var array<int, string> $objects each object's width, height, and run-length code */
         $objects = [];
@@ -57,6 +62,8 @@ final class PgsReader
         $presentation = null;
         $shown = null;
         $cues = [];
+        // Where the last display set that sends everything again starts, which a player can start at.
+        $fresh = 0;
         while ($pos + 13 <= $length) {
             if (substr($data, $pos, 2) !== 'PG') {
                 return 'it is not a PGS stream at byte ' . $pos;
@@ -67,8 +74,11 @@ final class PgsReader
             }
             $size = self::int($header['size']);
             $body = substr($data, $pos + 13, $size);
-            $pos += 13 + $size;
             $type = self::int($header['type']);
+            if ($type === self::PRESENTATION && in_array(ord($body[7] ?? "\0") & 0xC0, [self::ACQUISITION_POINT, self::EPOCH_START], true)) {
+                $fresh = $pos;
+            }
+            $pos += 13 + $size;
             if ($type === self::PRESENTATION) {
                 $presentation = self::presentation($body, intdiv(self::int($header['pts']), 90));
             } elseif ($type === self::PALETTE && strlen($body) >= 2) {
@@ -98,10 +108,11 @@ final class PgsReader
                 if ($placed === []) {
                     continue;
                 }
-                $cue = self::draw($time, $placed, $objects, $palettes[$paletteId] ?? [], $frame);
+                $cue = self::draw($time, $placed, $objects, $palettes[$paletteId] ?? [], $frame, $colors);
                 if ($cue === null) {
                     continue;
                 }
+                $cue = $cue->drawnFrom($fresh, $pos);
                 $previous = $cues === [] ? null : $cues[array_key_last($cues)];
                 if ($previous !== null && abs($previous->endMs - $time) < 50 && $previous->samePicture($cue)) {
                     array_pop($cues);
@@ -165,13 +176,14 @@ final class PgsReader
      *
      * @param list<array{0: int, 1: int, 2: int, 3: ?array{0: int, 1: int, 2: int, 3: int}}> $placed
      * @param array<int, string> $objects
-     * @param array<int, array{0: int, 1: int}> $palette
+     * @param array<int, array{0: int, 1: int, 2: int, 3: int, 4: int}> $palette
      * @param array{0: int, 1: int} $frame The video frame's width and height.
      */
-    private static function draw(int $time, array $placed, array $objects, array $palette, array $frame): ?PictureCue
+    private static function draw(int $time, array $placed, array $objects, array $palette, array $frame, bool $colors): ?PictureCue
     {
         [$all, $grayMap, $opaqueMap] = PictureCanvas::maps($palette);
         $parts = [];
+        $colored = [];
         foreach ($placed as [$id, $x, $y, $crop]) {
             $raw = $objects[$id] ?? '';
             if (strlen($raw) < 4) {
@@ -197,9 +209,10 @@ final class PgsReader
                 continue;
             }
             $parts[] = [$x, $y, $width, $height, strtr($indexes, $all, $grayMap), strtr($indexes, $all, $opaqueMap)];
+            $colored[] = [$indexes, $palette];
         }
 
-        return PictureCanvas::cue($time, $time + self::LAST_CUE_MS, $parts);
+        return PictureCanvas::cue($time, $time + self::LAST_CUE_MS, $parts, $colors ? $colored : null);
     }
 
     /**
@@ -253,9 +266,9 @@ final class PgsReader
 
     /**
      * A palette entry as gray over black and its opacity: BT.709 studio-range Y, Cr, and Cb to
-     * RGB, as Blu-ray writes them, then Leptonica's luminance, times the opacity.
+     * RGB, as Blu-ray writes them, then Leptonica's luminance, times the opacity. The RGB follows.
      *
-     * @return array{0: int, 1: int}
+     * @return array{0: int, 1: int, 2: int, 3: int, 4: int}
      */
     private static function gray(int $y, int $cr, int $cb, int $alpha): array
     {
@@ -267,7 +280,7 @@ final class PgsReader
         $b = max(0.0, min(255.0, round($luma + 1.8556 * $pb)));
         $gray = 0.3 * $r + 0.5 * $g + 0.2 * $b;
 
-        return [(int) round($gray * $alpha / 255), $alpha];
+        return [(int) round($gray * $alpha / 255), $alpha, (int) $r, (int) $g, (int) $b];
     }
 
     private static function int(mixed $value): int

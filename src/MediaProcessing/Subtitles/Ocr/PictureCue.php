@@ -16,9 +16,16 @@ namespace App\MediaProcessing\Subtitles\Ocr;
  * read them, and a picture is mostly black, so a track's pictures take about as much memory as the
  * track's own file rather than the area each cue names, which a damaged file can make as large as
  * the frame for every cue.
+ *
+ * A reader that is asked for the colors gives them as well, for a page that shows the cue. Every cue says
+ * which bytes of the track its picture is drawn from, so a page that shows a few cues has only those bytes
+ * read again.
  */
 final readonly class PictureCue
 {
+    /** The black margin around the picture Tesseract gets, in pixels. */
+    public const int MARGIN = 20;
+
     /** The gray bytes compressed with zlib, or as they are when `$compressed` is false. */
     private string $packed;
 
@@ -31,6 +38,10 @@ final readonly class PictureCue
      * @param int    $height  Its height.
      * @param string $gray    `$width * $height` bytes, row after row.
      * @param int    $top     Where the picture's top row is on the video frame.
+     * @param null|CueColors $colors The colors of its pixels, when the reader was asked for them.
+     * @param int    $from    The byte of the track from which on the picture can be drawn with nothing before it,
+     *     or -1 for a picture that needs the whole track.
+     * @param int    $to      The byte after the last one the picture is drawn from.
      */
     public function __construct(
         public int $startMs,
@@ -39,6 +50,9 @@ final readonly class PictureCue
         public int $height,
         string $gray,
         public int $top = 0,
+        public ?CueColors $colors = null,
+        public int $from = -1,
+        public int $to = -1,
     ) {
         $packed = gzcompress($gray, 1);
         $this->compressed = $packed !== false;
@@ -66,6 +80,12 @@ final readonly class PictureCue
             && $this->compressed === $other->compressed && $this->packed === $other->packed;
     }
 
+    /** The cue with the bytes of the track its picture is drawn from. */
+    public function drawnFrom(int $from, int $to): self
+    {
+        return clone($this, ['from' => $from, 'to' => $to]);
+    }
+
     /** The cue with another end, as a reader closes a cue when the next display set comes. */
     public function endingAt(int $endMs): self
     {
@@ -82,7 +102,7 @@ final readonly class PictureCue
      * The picture with a black margin around it as a binary PGM file, the format Tesseract reads
      * without converting it. A margin keeps a letter at the edge whole for Tesseract's line finder.
      */
-    public function pgm(int $margin = 20): string
+    public function pgm(int $margin = self::MARGIN): string
     {
         // pgmBytes() counts the bytes this writes, so a change here changes it too.
         $gray = $this->gray();
@@ -98,7 +118,7 @@ final readonly class PictureCue
     }
 
     /** The size of the file {@see pgm()} writes with the same margin, without drawing it. */
-    public function pgmBytes(int $margin = 20): int
+    public function pgmBytes(int $margin = self::MARGIN): int
     {
         $width = $this->width + 2 * $margin;
         $height = $this->height + 2 * $margin;

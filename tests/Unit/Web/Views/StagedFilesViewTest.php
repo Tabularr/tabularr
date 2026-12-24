@@ -364,6 +364,13 @@ final class StagedFilesViewTest extends TestCase
             . 'data-tooltip="Edit the cues of Show S01E03\.es\.srt in Edit Subtitles" aria-label="Edit the cues of Show S01E03\.es\.srt in Edit Subtitles">~',
             $html,
         );
+        // Check Spelling stands beside it, and opens the same file on the Spelling step.
+        self::assertSame(2, substr_count($html, '> Check Spelling</button>'));
+        self::assertMatchesRegularExpression(
+            '~Edit Cues</button>\s*<button type="button" class="btn btn--sm" data-action="staged\.adjust" data-id="8" data-kind="open-editor" data-editor="edit-subtitles" data-step="spelling" data-file="1"\s+'
+            . 'data-tooltip="Read the text of Show S01E03\.es\.srt under the images it was read from"~',
+            $html,
+        );
     }
 
     /**

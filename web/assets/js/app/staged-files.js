@@ -624,6 +624,10 @@ function openAdjustment(element) {
         if (element.dataset.file !== undefined) {
             params.set("file", String(element.dataset.file));
         }
+        // Check Spelling opens the same file on its own step.
+        if (element.dataset.step !== undefined) {
+            params.set("step", String(element.dataset.step));
+        }
         void import("app/context-menus").then((menus) => menus.loadCtxDialog("/partials/subtitles", params));
     } else if (kind === "open-editor" && element.dataset.editor === "track-editor") {
         void import("app/context-menus").then((menus) => menus.loadCtxDialog("/partials/ctx-dialog/edit-tracks", new URLSearchParams({staged_id: id})));

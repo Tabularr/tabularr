@@ -8,6 +8,7 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCachePrune
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextKey;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextManifest;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
+use App\MediaProcessing\Subtitles\Ocr\CueImageMap;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -50,6 +51,22 @@ final class EmbeddedTextCachePrunerTest extends TestCase
 
         self::assertCount(1, $this->store->keys());
         self::assertTrue($this->store->keys()[0]->equals($keep));
+    }
+
+    public function testTheTextAndTheImagesOfTheSameVideoStayBesideEachOther(): void
+    {
+        $text = $this->entry(1, 10, 60);
+        $images = new EmbeddedTextKey(1, $text->size, $text->mtime, 2);
+        $older = new EmbeddedTextKey(1, 400, $text->mtime, 2);
+        foreach ([$images, $older] as $key) {
+            self::assertSucceeded($this->store->writeImages($key, new CueImageMap('images.sup', 40, 0, [])));
+        }
+
+        self::assertSame(1, $this->prune($this->pruner(1000, 7 * self::DAY), $images));
+
+        self::assertDirectoryExists($this->store->entryDirectory($text));
+        self::assertDirectoryExists($this->store->entryDirectory($images));
+        self::assertDirectoryDoesNotExist($this->store->entryDirectory($older));
     }
 
     public function testTheLeastRecentlyReadEntriesGoFirstUntilTheTotalFits(): void

@@ -1027,6 +1027,16 @@ td.sm-ep {
     grid-column: 1 / -1;
 }
 
+/* Whole Words, under Replace All. */
+.sm-edit-check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--text);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+}
+
 .sm-edit-field {
     display: flex;
     align-items: center;

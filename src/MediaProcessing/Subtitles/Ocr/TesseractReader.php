@@ -28,9 +28,13 @@ use App\Core\Utils\TempPathProvider;
  * picture as one block of lines, as the measurement of 2026-12-17 chose. The cues go to Tesseract
  * a batch at a time through a list file, so one process reads a hundred cues and the pictures
  * of only one batch are on disk at a time. Tesseract writes a separator between the texts of two
- * cues, which is how each text finds its cue. The separator is {@see self::PAGE_SEPARATOR} rather
- * than Tesseract's own form feed, because the runner trims the output, and the PHP that Tabularr
- * ships trims a form feed too, so a first or last cue that reads as empty would lose its place.
+ * cues, {@see self::PAGE_SEPARATOR}, which is how each text finds its cue.
+ *
+ * Tesseract writes its text and, beside it, its table of words, with how sure it was of each word and
+ * where the word stands, into two files of the folder of pictures. Both are asked for by their
+ * settings, because the names `txt` and `tsv` stand for files of Tesseract's own model folder, which
+ * Tabularr's model folder does not have. The table costs no time that could be measured and leaves the
+ * text the same byte for byte. A table that is missing or cannot be read costs the words alone.
  *
  * Batches run side by side, as many at once as the task concurrency setting,
  * `tasks.max_parallel_workers`, allows, rather than one per core: on lab guest 1677 one Tesseract
@@ -58,6 +62,9 @@ final class TesseractReader
     /** How many cues one Tesseract process reads. */
     public const int BATCH = 100;
 
+    /** How many bytes the text and the table of words of one cue take at most, for the room they need. */
+    private const int BYTES_READ_PER_CUE = 1024;
+
     /** What Tesseract writes between the texts of two cues, which no text of a subtitle holds. */
     public const string PAGE_SEPARATOR = 'TABULARR-CUE-END';
 
@@ -84,6 +91,24 @@ final class TesseractReader
      * @return Result<list<string>>
      */
     public function read(array $cues, string $language, string $modelFolder, string $source, ?callable $onRead = null): Result
+    {
+        $read = $this->readCues($cues, $language, $modelFolder, $source, $onRead);
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::successWithArray(array_map(static fn(TesseractCue $cue): string => $cue->text, $read->getValue()), $read->getMessage(), LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * What {@see read()} gives, with the words of each cue beside its text.
+     *
+     * @param list<PictureCue> $cues
+     * @param null|callable(int): void $onRead
+     * @return Result<list<TesseractCue>>
+     */
+    public function readCues(array $cues, string $language, string $modelFolder, string $source, ?callable $onRead = null): Result
     {
         $scratch = $this->tempPaths->getProcessTempDir();
         $folder = $scratch . DIRECTORY_SEPARATOR . TempDirectoryNames::ocrPicturesDirectoryName();
@@ -133,7 +158,7 @@ final class TesseractReader
      */
     private static function largestBatchesBytes(array $batches, string $folder, int $atOnce): int
     {
-        $sizes = array_map(static fn(array $batch): int => self::largestBatchBytes($batch, $folder) + ($atOnce === 1 ? 0 : 3 * count($batch)), $batches);
+        $sizes = array_map(static fn(array $batch): int => self::largestBatchBytes($batch, $folder) + self::BYTES_READ_PER_CUE * count($batch), $batches);
         rsort($sizes);
 
         return array_sum(array_slice($sizes, 0, $atOnce));
@@ -144,7 +169,7 @@ final class TesseractReader
      * The texts come back in the order of the batches, whichever process ends first.
      *
      * @param list<list<PictureCue>> $wave
-     * @return Result<list<string>>
+     * @return Result<list<TesseractCue>>
      */
     private function readSideBySide(array $wave, string $language, string $modelFolder, string $folder): Result
     {
@@ -156,24 +181,23 @@ final class TesseractReader
                 return $pictures;
             }
             $written = [...$written, ...$pictures->getValue()];
-            // Each process prints its texts as one process does, into a file of its own.
-            $runs[] = ['command' => $this->command(self::listOf($folder, $number), $language, $modelFolder), 'output' => $folder . DIRECTORY_SEPARATOR . self::prefix($number) . 'texts.out'];
+            // A file for what the process prints, which is only what it says of itself.
+            $runs[] = ['command' => $this->command(self::listOf($folder, $number), self::outputOf($folder, $number), $language, $modelFolder), 'output' => self::outputOf($folder, $number) . '.out'];
         }
         $ran = $this->concurrent->run($runs, count($runs), self::ONE_THREAD)->log($this->resultHandler, __METHOD__);
         $texts = [];
         $failure = $ran->isFailure() ? Result::commandFailure('Tesseract could not read the cues')->withCause($ran) : null;
         foreach ($wave as $number => $batch) {
-            $output = (string) @file_get_contents(WindowsLongPath::forPhp($runs[$number]['output']));
+            $cues = self::takeOutput($folder, $number, count($batch));
             if ($failure === null && ($ran->getValue()[$number] ?? 1) !== 0) {
                 $failure = Result::commandFailure('Tesseract could not read the cues')
                     ->withCause(Result::commandFailure('Tesseract ended with exit code ' . ($ran->getValue()[$number] ?? 1) . '.'));
             }
             if ($failure === null) {
-                $page = self::texts($output, count($batch));
-                if ($page->isFailure()) {
-                    $failure = $page;
+                if ($cues->isFailure()) {
+                    $failure = $cues;
                 } else {
-                    array_push($texts, ...$page->getValue());
+                    array_push($texts, ...$cues->getValue());
                 }
             }
             @unlink(WindowsLongPath::forPhp($runs[$number]['output']));
@@ -246,11 +270,45 @@ final class TesseractReader
         return $folder . DIRECTORY_SEPARATOR . self::prefix($number) . 'cues.txt';
     }
 
-    /** Tesseract printing the texts of the pictures a list names. */
-    private function command(string $list, string $language, string $modelFolder): CommandLine
+    /** The path of what Tesseract writes of a batch, without the ending it adds to each of its two files. */
+    private static function outputOf(string $folder, int $number): string
+    {
+        return $folder . DIRECTORY_SEPARATOR . self::prefix($number) . 'texts';
+    }
+
+    /** Tesseract writing the texts and the table of words of the pictures a list names beside each other. */
+    private function command(string $list, string $output, string $language, string $modelFolder): CommandLine
     {
         return $this->toolPaths->commandLine(ExternalTool::Tesseract)
-            ->with($list, 'stdout', '--tessdata-dir', $modelFolder, '-l', $language, '--psm', '6', '-c', 'page_separator=' . self::PAGE_SEPARATOR);
+            ->with($list, $output, '--tessdata-dir', $modelFolder, '-l', $language, '--psm', '6', '-c', 'page_separator=' . self::PAGE_SEPARATOR)
+            ->with('-c', 'tessedit_create_txt=1', '-c', 'tessedit_create_tsv=1');
+    }
+
+    /**
+     * What Tesseract wrote of a batch, whose two files are deleted.
+     *
+     * @return Result<list<TesseractCue>>
+     */
+    private static function takeOutput(string $folder, int $number, int $count): Result
+    {
+        [$text, $table] = array_map(static function (string $ending) use ($folder, $number): string {
+            $file = WindowsLongPath::forPhp(self::outputOf($folder, $number) . $ending);
+            $written = (string) @file_get_contents($file);
+            @unlink($file);
+
+            return $written;
+        }, ['.txt', '.tsv']);
+        $texts = self::texts($text, $count);
+        if ($texts->isFailure()) {
+            return $texts;
+        }
+        $words = TesseractCue::wordsByPicture($table);
+        $cues = [];
+        foreach ($texts->getValue() as $index => $cue) {
+            $cues[] = new TesseractCue($cue, $words[$index] ?? []);
+        }
+
+        return Result::successWithArray($cues, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -276,7 +334,7 @@ final class TesseractReader
 
     /**
      * @param list<PictureCue> $batch
-     * @return Result<list<string>>
+     * @return Result<list<TesseractCue>>
      */
     private function readBatch(array $batch, string $language, string $modelFolder, string $folder): Result
     {
@@ -285,12 +343,12 @@ final class TesseractReader
             return $written;
         }
         $ran = $this->commandRunner->run(
-            $this->command(self::listOf($folder, 0), $language, $modelFolder),
+            $this->command(self::listOf($folder, 0), self::outputOf($folder, 0), $language, $modelFolder),
             [...(CommandRunner::inheritedEnvironment() ?? getenv()), ...self::ONE_THREAD],
             logDebug: false,
         );
-        $output = $this->commandRunner->stdout();
         $this->commandRunner->clearOutput();
+        $cues = self::takeOutput($folder, 0, count($batch));
         foreach ($written->getValue() as $path) {
             @unlink(WindowsLongPath::forPhp($path));
         }
@@ -298,6 +356,6 @@ final class TesseractReader
             return Result::commandFailure('Tesseract could not read the cues')->withCause($ran)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return self::texts($output, count($batch));
+        return $cues;
     }
 }

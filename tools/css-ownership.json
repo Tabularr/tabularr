@@ -148,6 +148,7 @@
     "subtitle-step-sync.css": {"kind": "feature", "feature": "subtitle-manager", "owns": []},
     "subtitle-step-convert.css": {"kind": "feature", "feature": "subtitle-manager", "owns": []},
     "subtitle-step-cover.css": {"kind": "feature", "feature": "subtitle-manager", "owns": []},
+    "subtitle-step-spelling.css": {"kind": "feature", "feature": "subtitle-manager", "owns": []},
     "setup.css": {"kind": "feature", "feature": "setup", "owns": ["setup"]},
 
     "style-decorations.css": {"kind": "state", "owns": ["style-deco", "utf-icon"]},

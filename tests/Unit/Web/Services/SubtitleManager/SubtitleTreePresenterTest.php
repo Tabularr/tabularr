@@ -54,7 +54,7 @@ final class SubtitleTreePresenterTest extends TestCase
         self::assertSame('SRT', $tracks[0]->formatLabel);
         self::assertTrue($tracks[0]->external);
         self::assertSame(
-            ['name' => '', 'clean' => '', 'fix' => '', 'edit' => '', 'sync' => '', 'speech' => '', 'convert' => '', 'cover' => '', 'extract' => SubtitleActionRules::EXTRACT_EXTERNAL, 'embed' => '', 'trash' => ''],
+            ['name' => '', 'clean' => '', 'fix' => '', 'edit' => '', 'spelling' => '', 'sync' => '', 'speech' => '', 'convert' => '', 'cover' => '', 'extract' => SubtitleActionRules::EXTRACT_EXTERNAL, 'embed' => '', 'trash' => ''],
             $tracks[0]->refusals,
             'An external file beside an MKV can be embedded into it, which the video path tells.',
         );
@@ -78,7 +78,7 @@ final class SubtitleTreePresenterTest extends TestCase
 
         self::assertSame([['kind' => 'waiting', 'label' => 'Waiting in Staged Files', 'title' => NameMark::fromStars(SubtitleTreePresenter::WAITING_TRACK)]], $statuses);
         self::assertStringNotContainsString('*', $statuses[0]['title'], 'A tooltip shows the names in their marks, never between asterisks.');
-        self::assertSame('A task wrote this track into a copy of the video that waits in *Staged Files*. Correct it in the *Edit* step, then accept the copy on the *Staged Files* page.', SubtitleTreePresenter::WAITING_TRACK);
+        self::assertSame('A task wrote this track into a copy of the video that waits in *Staged Files*. Correct it in the *Spelling* or the *Edit* step, then accept the copy on the *Staged Files* page.', SubtitleTreePresenter::WAITING_TRACK);
     }
 
     public function testAnExternalFileNotNamedAfterItsVideoSaysSoAndHowItMatched(): void

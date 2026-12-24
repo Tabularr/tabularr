@@ -1075,6 +1075,9 @@ enum Icon: string
     /** The subtitle manager's Fix action. */
     case SubtitleFix = 'subtitle-fix';
 
+    /** The subtitle manager's Spelling action, which shows each cue's image over its text. */
+    case SubtitleSpelling = 'subtitle-spelling';
+
     /** The subtitle manager's Convert action, which changes the format of a subtitle. */
     case SubtitleConvert = 'subtitle-convert';
 
@@ -1872,6 +1875,7 @@ enum Icon: string
             self::SubtitleBlacklist => 'fa-thumbs-down',
             self::SubtitleAskSync   => 'fa-wave-square',
             self::SubtitleSpeech    => 'fa-wave-square',
+            self::SubtitleSpelling  => 'fa-spell-check',
             self::SubtitleWaveform  => 'fa-wave-square',
             self::ZoomIn            => 'fa-magnifying-glass-plus',
             self::ZoomOut           => 'fa-magnifying-glass-minus',

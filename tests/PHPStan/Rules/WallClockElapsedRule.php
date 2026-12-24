@@ -143,6 +143,10 @@ final class WallClockElapsedRule implements Rule
         'MediaProcessing/Subtitles/Extraction/EmbeddedText/EmbeddedTextCachePruner.php' => [
             '$now - $used' => 'Cache entries expire by last-used filesystem timestamps shared across processes.',
         ],
+        'MediaProcessing/Subtitles/Extraction/EmbeddedText/ImageTracks.php' => [
+            '$now - $failure[\'failed_at\']' => 'Failure markers persist across subtitle worker processes.',
+            '$now - $request[\'requested_at\']' => 'Request markers coordinate extraction with another process.',
+        ],
         'MediaProcessing/Subtitles/Extraction/EmbeddedText/EmbeddedTextExtractionQueue.php' => [
             'time() - $reserved' => 'Reservation files coordinate subtitle workers across processes.',
         ],

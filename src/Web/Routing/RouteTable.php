@@ -120,6 +120,7 @@ final class RouteTable
         \App\Web\Controllers\SubtitleApplyController $subtitleApplyController,
         \App\Web\Controllers\SubtitlePreviewController $subtitlePreviewController,
         \App\Web\Controllers\SubtitleWaveformController $subtitleWaveformController,
+        \App\Web\Controllers\SubtitleCueImagesController $subtitleCueImagesController,
         \App\Web\Controllers\WorkFolderController $workFolderController,
         \App\Web\Controllers\ValueCatalogController $valueCatalogController,
         \App\Web\Controllers\StyleRangeController $styleRangeController,
@@ -193,7 +194,7 @@ final class RouteTable
         FileActionRoutes::register($router, $importController, $uploadController, $receivedSubtitleController, $mediainfoController, $dialogController, $folderPickerController, $pathActionController, $titleActionController, $trackEditorController, $trackPresetController, $releaseInfoController, $currentFile);
         SettingsPartialRoutes::register($router, $settingsBackupController, $extensionGroupsController, $openingRulesController, $exclusionPreviewController, $watchHistoryController, $newSubtitlesSettingsController);
         SubtitleManagerRoutes::register($router, $subtitleManagerController);
-        SubtitlePreviewRoutes::register($router, $subtitlePreviewController, $subtitleWaveformController);
+        SubtitlePreviewRoutes::register($router, $subtitlePreviewController, $subtitleWaveformController, $subtitleCueImagesController);
         HelpRoutes::register($router, $helpController);
         NotificationRoutes::register($router, $notificationController);
         ProviderMatchRoutes::register($router, $providerMatchController, $episodeOrderController, $metadataChoicesController, $setEpisodeOrderController);

@@ -21,6 +21,10 @@ use App\Tools\Provisioning\OcrModels;
  * misreads. The task that converts a track writes the cues as SRT, and the task that sets the
  * language of an undetermined track reads a sample of its cues with every installed model at once.
  *
+ * Every whole track it reads is kept in {@see OcrReadingStore}, with the text before and after the repairs
+ * and how sure Tesseract was of each word, for the person who checks the text. A reading that could not be
+ * kept is logged and costs the task nothing.
+ *
  * The class is not final so a test of a task that reads pictures can answer a reading without
  * Tesseract. Nothing in `src/` extends it.
  */
@@ -32,6 +36,7 @@ class PictureSubtitleOcr
         private readonly DvbSubReader $dvbSubReader,
         private readonly TesseractReader $tesseract,
         private readonly ResultHandler $resultHandler,
+        private readonly OcrReadingStore $readings,
     ) {}
 
     /**
@@ -51,7 +56,7 @@ class PictureSubtitleOcr
             return $cues;
         }
         $total = count($cues);
-        $read = $this->tesseract->read($cues, $model->code, OcrModels::directory(), $video ?? $path, $onRead === null ? null : static function (int $done) use ($onRead, $total): void {
+        $read = $this->tesseract->readCues($cues, $model->code, OcrModels::directory(), $video ?? $path, $onRead === null ? null : static function (int $done) use ($onRead, $total): void {
             $onRead($done, $total);
         })->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
@@ -59,14 +64,21 @@ class PictureSubtitleOcr
         }
         $texts = $read->getValue();
         $out = [];
+        $kept = [];
         $unread = 0;
         foreach ($cues as $index => $cue) {
-            $text = self::cueText($texts[$index] ?? '', $cue, $model->code, self::isDvb($path));
+            $asRead = $texts[$index] ?? new TesseractCue('');
+            $text = self::cueText($asRead->text, $cue, $model->code, self::isDvb($path));
+            $kept[] = ['start' => $cue->startMs, 'end' => $cue->endMs, 'read' => $asRead->text, 'repaired' => $text, 'words' => $asRead->words];
             if (trim($text) === '') {
                 $unread++;
                 continue;
             }
             $out[] = [$cue->startMs, $cue->endMs, $text];
+        }
+
+        if ($out !== []) {
+            $this->readings->save(new OcrReading(OcrReading::trackKeyOf($cues, $model->code), $model->code, $kept))->log($this->resultHandler, __METHOD__);
         }
 
         return Result::successWithArray(['cues' => $out, 'unread' => $unread], 'Read ' . count($out) . ' cues.', LogLevel::Debug)

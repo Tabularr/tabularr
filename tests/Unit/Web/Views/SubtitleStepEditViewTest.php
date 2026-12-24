@@ -86,7 +86,7 @@ final class SubtitleStepEditViewTest extends TestCase
             'Undo and download' => ['Undo', 'Redo', 'Download'],
             'Cues' => ['Insert Cue', 'Delete', 'Split at Cursor', 'Merge with Next'],
             'Times' => ['Set In', 'Set Out', 'Seconds to shift the checked cues by', 'Shift Checked Cues'],
-            'Find and Replace' => ['Text to find', 'Text to put in its place', 'Find Next', 'Replace All'],
+            'Find and Replace' => ['Text to find', 'Text to put in its place', 'Find Next', 'Replace All', 'Whole Words'],
             'View' => ['Show Waveform', 'Auto Scroll'],
         ], $groups);
         self::assertSame(0.0, $xpath->evaluate('count(//div[@role="toolbar"]/*[not(@role="group")])'), 'Every button stands in a group.');

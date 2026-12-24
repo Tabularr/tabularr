@@ -2401,6 +2401,14 @@ final class SettingsRegistry
     /** Maximum simultaneous embedded subtitle demux workers across requests. */
     public const int EMBEDDED_TEXT_MAX_WORKERS = 2;
 
+    // What Tesseract read ({@see \App\MediaProcessing\Subtitles\Ocr\OcrReadingStore}).
+
+    /** How many days after a reading was last opened it is deleted. */
+    public const int OCR_READING_KEEP_DAYS = 180;
+
+    /** The most space all readings may take, about 91 KB for the 1,500 cues of a long film, before the ones opened longest ago are deleted. */
+    public const int OCR_READING_MAX_BYTES = 209715200;
+
     /** Initial advisory track diagnosis heuristics. */
     public const int TRACK_ISSUE_MIN_REFERENCE_CUES = 100;
     public const int TRACK_ISSUE_MIN_FORCED_CUES = 50;

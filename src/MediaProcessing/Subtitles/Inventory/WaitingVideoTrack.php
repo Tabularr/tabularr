@@ -20,7 +20,7 @@ final readonly class WaitingVideoTrack
     /** The start of the key of every such track, which no other kind of subtitle's key has. */
     public const string KEY_PREFIX = 'staged:';
 
-    public const string ONLY_EDIT = 'This track is in a copy that waits in *Staged Files*, so only the *Edit* step changes it now. The other steps work on it once you accept the output.';
+    public const string ONLY_EDIT = 'This track is in a copy that waits in *Staged Files*, so only the *Edit* and *Spelling* steps change it now. The other steps work on it once you accept the output.';
 
     public function __construct(
         public int $stagedId,

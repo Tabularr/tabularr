@@ -27,7 +27,7 @@ final readonly class SubtitleTreePresenter
     public const string NO_LANGUAGE = '??';
 
     /** The tooltip of the status of a track a task wrote into a copy of the video that waits in Staged Files. */
-    public const string WAITING_TRACK = 'A task wrote this track into a copy of the video that waits in *Staged Files*. Correct it in the *Edit* step, then accept the copy on the *Staged Files* page.';
+    public const string WAITING_TRACK = 'A task wrote this track into a copy of the video that waits in *Staged Files*. Correct it in the *Spelling* or the *Edit* step, then accept the copy on the *Staged Files* page.';
 
     public function __construct(
         private SubtitleActionRules $rules,
@@ -182,7 +182,7 @@ final readonly class SubtitleTreePresenter
             imageBased: $source->isImageBased(),
             readsAsWarning: $readsAs !== '',
             statuses: $this->statuses($source, $runtimeSeconds, $details),
-            refusals: $this->rules->refusals($source, $writeRefusal, $video->path),
+            refusals: $this->rules->refusals($source, $writeRefusal, $video->path, $video),
             hearingImpairedFlag: $source->hearingImpairedFlag,
             subtitleFileId: $source->isExternal() ? $source->subtitleFileId : null,
             conversions: $this->rules->conversions($source, $video->path),
@@ -205,7 +205,7 @@ final readonly class SubtitleTreePresenter
         if ($source->isWaiting()) {
             $statuses[] = ['kind' => 'waiting', 'label' => 'Waiting in Staged Files', 'title' => $source->isWaitingTrack()
                 ? NameMark::fromStars(self::WAITING_TRACK)
-                : 'Tesseract read this file from pictures. Correct it in the Edit step, then accept it on the Staged Files page.'];
+                : 'Tesseract read this file from pictures. Correct it in the Spelling or the Edit step, then accept it on the Staged Files page.'];
         }
         if ($details !== null && $details->unreadable !== '') {
             $statuses[] = ['kind' => 'unreadable', 'label' => 'Unreadable', 'title' => $details->unreadable];

@@ -8,6 +8,8 @@ use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryFactory;
+use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\Web\Services\SubtitleManager\SubtitleAction;
@@ -50,7 +52,7 @@ final class SubtitleActionRulesTest extends TestCase
         $path = '/tv/Show/Show - S01E01.' . $container;
         $track = SubtitleSourceBuilder::embedded(1, $path, $format);
 
-        self::assertSame(self::keyed($refusals), (new SubtitleActionRules())->refusals($track, '', $path));
+        self::assertSame(self::keyed($refusals, in_array($track->format, [SubtitleFormat::Srt, SubtitleFormat::TimedText], true)), (new SubtitleActionRules())->refusals($track, '', $path));
     }
 
     /** @return iterable<string, array{string, string, list<string>}> */
@@ -81,7 +83,7 @@ final class SubtitleActionRulesTest extends TestCase
     {
         $file = SubtitleSourceBuilder::external(1, '/tv/Show/Show - S01E01.en.' . $extension);
 
-        self::assertSame(self::keyed($refusals), (new SubtitleActionRules())->refusals($file, '', '/tv/Show/Show - S01E01.' . $container));
+        self::assertSame(self::keyed($refusals, $extension === 'srt'), (new SubtitleActionRules())->refusals($file, '', '/tv/Show/Show - S01E01.' . $container));
     }
 
     /** @return iterable<string, array{0: SubtitleSource, 1: string, 2: array<string, string>}> */
@@ -141,11 +143,11 @@ final class SubtitleActionRulesTest extends TestCase
     }
 
     /**
-     * A text track a run wrote into a copy that waits in Staged Files is changed by Edit alone, and
-     * every other step says it works on the track once the output is accepted. A track of a copy that
+     * A text track a run wrote into a copy that waits in Staged Files is changed by Edit, and by Spelling when
+     * it is SRT, and every other step says it works on the track once the output is accepted. A track of a copy that
      * Edit reads no cues of says so as Edit does for a file.
      */
-    public function testATrackOfAWaitingCopyIsChangedByEditAloneAndTheOtherStepsSayWhy(): void
+    public function testATrackOfAWaitingCopyIsChangedByEditAndSpellingAloneAndTheOtherStepsSayWhy(): void
     {
         $copy = '/tv/Show/.tmp/Show - S01E01.mkv';
         $factory = new SubtitleInventoryFactory();
@@ -154,22 +156,51 @@ final class SubtitleActionRulesTest extends TestCase
         $rules = new SubtitleActionRules();
 
         foreach (SubtitleAction::cases() as $action) {
-            self::assertSame($action === SubtitleAction::Edit ? '' : NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT), $rules->refusal($action, $ass, '', '/tv/Show/Show - S01E01.mkv'), $action->value);
+            $expected = match ($action) {
+                SubtitleAction::Edit => '',
+                SubtitleAction::Spelling => SubtitleActionRules::SPELLING_FORMAT,
+                default => NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT),
+            };
+            self::assertSame($expected, $rules->refusal($action, $ass, '', '/tv/Show/Show - S01E01.mkv'), $action->value);
         }
         self::assertSame(SubtitleActionRules::EDIT_FORMAT, $rules->refusal(SubtitleAction::Edit, $sami, ''));
     }
 
     /**
+     * Spelling opens for an SRT whose video has an image-based track of its language, or of one nobody
+     * named, because it shows the images of that track over the text.
+     */
+    public function testSpellingOpensOnlyWhereTheVideoHasImagesInTheLanguageOfTheSubtitle(): void
+    {
+        $refusal = static function (array $tracks, string $format = 'srt'): string {
+            $source = static fn(SubtitleOrigin $origin, SubtitleFormat $format, string $language): SubtitleSource => new SubtitleSource($origin, 41, '/tv/Show.mkv', 'Show', '', null, 2, '', $language, $language, false, false, false, false, $format, '', null, null, null, null);
+            $own = $source(SubtitleOrigin::External, SubtitleFormat::from($format), 'en');
+            $video = new VideoSubtitles(41, '/tv/Show.mkv', 'Show', [], '', null, new SourceFingerprint(10, 1), [$own, ...array_map(static fn(array $track): SubtitleSource => $source(SubtitleOrigin::Embedded, ...$track), $tracks)]);
+
+            return (new SubtitleActionRules())->refusal(SubtitleAction::Spelling, $own, '', '/tv/Show.mkv', $video);
+        };
+
+        self::assertSame('', $refusal([[SubtitleFormat::Srt, 'en'], [SubtitleFormat::Pgs, 'en']]));
+        self::assertSame('', $refusal([[SubtitleFormat::VobSub, '']]));
+        self::assertSame(SubtitleActionRules::SPELLING_NO_IMAGES, $refusal([[SubtitleFormat::Pgs, 'fr'], [SubtitleFormat::Srt, 'en']]));
+        self::assertSame(SubtitleActionRules::SPELLING_NO_IMAGES, $refusal([]));
+        self::assertSame(SubtitleActionRules::SPELLING_FORMAT, $refusal([[SubtitleFormat::Pgs, 'en']], 'ass'));
+        self::assertSame(SubtitleActionRules::IMAGE_BASED, $refusal([[SubtitleFormat::Pgs, 'en']], 'pgs'));
+    }
+
+    /**
      * The refusals in the order of the actions, without Sync to Audio, which reads what Basic
-     * Sync reads and so refuses what Basic Sync refuses, in its own name.
+     * Sync reads and so refuses what Basic Sync refuses, in its own name, and without Spelling, which
+     * refuses what Edit refuses, and any text but SRT.
      *
      * @param list<string> $refusals
      * @return array<string, string>
      */
-    private static function keyed(array $refusals): array
+    private static function keyed(array $refusals, bool $isSrt): array
     {
         $sync = $refusals[4];
         array_splice($refusals, 5, 0, [$sync === SubtitleActionRules::SYNC_FORMAT ? SubtitleActionRules::SPEECH_SYNC_FORMAT : $sync]);
+        array_splice($refusals, 4, 0, [$refusals[3] !== '' || $isSrt ? $refusals[3] : SubtitleActionRules::SPELLING_FORMAT]);
 
         return array_combine(array_map(static fn(SubtitleAction $action): string => $action->value, SubtitleAction::cases()), $refusals);
     }

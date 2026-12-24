@@ -13,8 +13,8 @@ use App\Core\Utils\CountFormatter;
 /**
  * Keeps the embedded text cache inside its age and size limits.
  *
- * It deletes entries unread for longer than the age limit, every older entry of the video
- * just extracted, and then the least recently read entries until the total fits. An entry
+ * It deletes entries unread for longer than the age limit, every entry of an older version of the
+ * video just extracted, and then the least recently read entries until the total fits. An entry
  * with a running extraction is never deleted.
  */
 final class EmbeddedTextCachePruner
@@ -44,7 +44,7 @@ final class EmbeddedTextCachePruner
             }
 
             $used = $this->store->lastUsed($key);
-            if ($key->mediaFileId === $keep->mediaFileId || $now - $used > $this->maxAgeSeconds) {
+            if (($key->mediaFileId === $keep->mediaFileId && !$key->isOfSameFile($keep)) || $now - $used > $this->maxAgeSeconds) {
                 $removed += $this->store->delete($key) ? 1 : 0;
                 continue;
             }

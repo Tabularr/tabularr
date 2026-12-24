@@ -15,6 +15,7 @@ use App\Core\Process\ConcurrentCommands;
 use App\Core\Process\PhpCliCommand;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Ocr\PictureCue;
+use App\MediaProcessing\Subtitles\Ocr\TesseractCue;
 use App\MediaProcessing\Subtitles\Ocr\TesseractReader;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -26,8 +27,7 @@ use Tests\Support\ToolPaths;
 
 /**
  * Holds the reader to giving each cue its own text, whichever cues of a batch Tesseract reads as
- * empty, because the runner trims Tesseract's output, and the PHP that Tabularr ships trims a form
- * feed at either end of it as well as spaces and line ends.
+ * empty, and its own words with their confidence and place.
  */
 final class TesseractReaderTest extends TestCase
 {
@@ -45,7 +45,7 @@ final class TesseractReaderTest extends TestCase
 
     /**
      * Batches read side by side, as many as the task concurrency setting allows, by a stand-in for
-     * Tesseract that prints a fingerprint of each picture and ends after a random pause, so the
+     * Tesseract that writes a fingerprint of each picture and ends after a random pause, so the
      * processes end in any order. Every cue gets its own picture's text, in its place, whether the
      * batches run in one wave or in several, and each process runs with one thread.
      */
@@ -90,6 +90,28 @@ final class TesseractReaderTest extends TestCase
 
         self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertSame($texts, $read->getValue());
+    }
+
+    /**
+     * The table of words stands beside the text, and gives each cue its own words: how sure Tesseract was
+     * of each, its place in the cue's picture without the margin, and the line it stands on.
+     */
+    public function testEachCueGetsItsWordsWithTheirConfidenceAndPlace(): void
+    {
+        $texts = ['', "Two words\nMore", 'Last'];
+
+        $read = $this->reader($texts)->readCues([self::cue(0), self::cue(1), self::cue(2)], 'eng', '/models', '/tmp/Movie.sup');
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        $cues = $read->getValue();
+        self::assertSame($texts, array_map(static fn(TesseractCue $cue): string => $cue->text, $cues));
+        self::assertSame([], $cues[0]->words);
+        self::assertSame([
+            ['Two', 91, 10, 5, 9, 30, 0],
+            ['words', 91, 20, 5, 9, 30, 0],
+            ['More', 91, 10, 45, 9, 30, 1],
+        ], $cues[1]->words);
+        self::assertSame([['Last', 91, 10, 5, 9, 30, 0]], $cues[2]->words);
     }
 
     /**
@@ -163,7 +185,8 @@ final class TesseractReaderTest extends TestCase
     /**
      * A reader whose Tesseract reads the given texts, one for each picture of its list, and writes
      * them as Tesseract 5 does: the page separator between pages, and a line end after each line.
-     * The runner hands back the output trimmed of the characters PHP 8.6 trims, a form feed included.
+     * Beside them it writes the table of words, each word with a confidence of 91 and a place 10 pixels
+     * past the one before it.
      *
      * @param list<string> $texts
      * @param null|callable(string): float $freeSpace The temp disk's free bytes, plenty when null.
@@ -172,8 +195,6 @@ final class TesseractReaderTest extends TestCase
     private function reader(array $texts, ?string $temp = null, ?callable $freeSpace = null, ?\Closure $onRun = null, ?OutputTempPathProvider $temps = null): TesseractReader
     {
         $runner = new class ($texts, $onRun) extends CommandRunner {
-            private string $answer = '';
-
             /** @param list<string> $texts */
             public function __construct(private readonly array $texts, private readonly ?\Closure $onRun) {}
 
@@ -183,27 +204,10 @@ final class TesseractReaderTest extends TestCase
                 if ($this->onRun !== null) {
                     ($this->onRun)($environment);
                 }
-                $argv = $command->argv();
-                $separator = "\f";
-                foreach ($argv as $index => $argument) {
-                    if ($argument === '-c' && str_starts_with($argv[$index + 1] ?? '', 'page_separator=')) {
-                        $separator = substr($argv[$index + 1], strlen('page_separator='));
-                    }
-                }
-                $pages = array_map(static fn(string $text): string => $text === '' ? '' : $text . "\n", $this->texts);
-                $this->answer = trim(implode($separator, $pages), " \n\r\t\v\0\f");
+                TesseractReaderTest::writeAsTesseract($command->argv(), $this->texts);
 
                 return Result::success('ran');
             }
-
-            #[Override]
-            public function stdout(): string
-            {
-                return $this->answer;
-            }
-
-            #[Override]
-            public function clearOutput(): void {}
         };
 
         return new TesseractReader(
@@ -218,6 +222,41 @@ final class TesseractReaderTest extends TestCase
         );
     }
 
+    /**
+     * Writes the `.txt` and the `.tsv` file beside each other at the output base Tesseract is given, each
+     * only when the command asks for it.
+     *
+     * @param list<string> $argv
+     * @param list<string> $texts
+     */
+    public static function writeAsTesseract(array $argv, array $texts): void
+    {
+        $set = [];
+        foreach ($argv as $index => $argument) {
+            if ($argument === '-c') {
+                [$name, $value] = explode('=', $argv[$index + 1], 2);
+                $set[$name] = $value;
+            }
+        }
+        $base = $argv[(int) array_search('--tessdata-dir', $argv, true) - 1];
+        if (($set['tessedit_create_txt'] ?? '') === '1') {
+            file_put_contents($base . '.txt', implode($set['page_separator'] ?? "\f", array_map(static fn(string $text): string => $text === '' ? '' : $text . "\n", $texts)));
+        }
+        if (($set['tessedit_create_tsv'] ?? '') === '1') {
+            $rows = ["level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext"];
+            foreach ($texts as $page => $text) {
+                $rows[] = '1\t' . ($page + 1) . "\t0\t0\t0\t0\t0\t0\t640\t120\t-1\t";
+                foreach ($text === '' ? [] : explode("\n", $text) as $line => $words) {
+                    $rows[] = "4\t" . ($page + 1) . "\t1\t1\t" . ($line + 1) . "\t0\t20\t20\t600\t30\t-1\t";
+                    foreach (explode(' ', $words) as $place => $word) {
+                        $rows[] = implode("\t", ['5', $page + 1, '1', '1', $line + 1, $place + 1, 30 + 10 * $place, 25 + 40 * $line, 9, 30, '91.437500', $word]);
+                    }
+                }
+            }
+            file_put_contents($base . '.tsv', implode("\n", $rows) . "\n");
+        }
+    }
+
     /** A reader whose Tesseract is a stand-in program, with `$atOnce` as the task concurrency setting. */
     private function sideBySide(int $atOnce): TesseractReader
     {
@@ -225,7 +264,7 @@ final class TesseractReaderTest extends TestCase
         $script = $folder . '/tesseract.php';
         file_put_contents($script, <<<'PHP'
             <?php
-            // Prints a fingerprint of each picture the list names, the page separator between them.
+            // Writes a fingerprint of each picture the list names, the page separator between them, and no table of words.
             usleep(random_int(0, 200000));
             $separator = '';
             foreach ($argv as $i => $argument) {
@@ -237,7 +276,7 @@ final class TesseractReaderTest extends TestCase
             foreach (file($argv[1], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $picture) {
                 $pages[] = 'picture ' . md5((string) file_get_contents($picture)) . ' threads ' . getenv('OMP_THREAD_LIMIT') . "\n";
             }
-            echo implode($separator, $pages);
+            file_put_contents($argv[2] . '.txt', implode($separator, $pages));
             PHP);
         $command = CommandLine::fromPrefix(PhpCliCommand::prefix())->with($script)->render();
         if (DIRECTORY_SEPARATOR === '\\') {
