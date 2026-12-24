@@ -1051,7 +1051,7 @@ The package's script says with `--state` what it knows about the service.
 | `running`, the default | The app answers, or it waits for a held port, or it has not answered yet |
 | `failed` | It could not start, with the journal command to read why and the one that starts it |
 | `turned-off` | It was left stopped because its service is turned off |
-| `stopped` | It was left stopped, as it was before |
+| `stopped` | It was left stopped, as it was before. The `.deb`'s `preinst` notes in `/run/tabularr-was-stopped` that the service was stopped and still turned on, because its `postinst` starts a service that does not run |
 | `no-systemd` | It was not started, because the system does not run systemd |
 | `not-set-up` | A step of the setup failed, for the reason printed above |
 | `new` | The command that starts it, which an Arch install leaves to the user |

@@ -100,6 +100,37 @@ final class FailedSetupRestartsTheServiceTest extends TestCase
         self::assertFileDoesNotExist($this->root . '/replacing');
     }
 
+    /**
+     * An update leaves a service alone that a person stopped, as the .rpm and the Arch package do. One that runs is
+     * restarted, and one that never ran, because its first setup failed, is started, as is one installed again after a
+     * removal.
+     */
+    #[DataProvider('servicesBeforeAnUpdate')]
+    public function testAServiceThatAPersonStoppedIsNotedBeforeTheUpdate(string $unpacks, bool $runs, bool $ran, bool $noted): void
+    {
+        file_put_contents($this->root . '/active', $runs ? '1' : '');
+        if ($ran) {
+            touch($this->root . '/ran');
+        }
+        $debian = dirname(__DIR__, 3) . '/deploy/debian/';
+
+        [$status, $said] = $this->bash($this->withStandIns((string) file_get_contents($debian . 'preinst')), [$unpacks, '0.3.0']);
+
+        self::assertSame([0, $noted], [$status, is_file($this->root . '/was-stopped')], $said);
+        $postinst = (string) file_get_contents($debian . 'postinst');
+        self::assertMatchesRegularExpression('~elif \[ "\$SHOULD_RUN" = 1 \] && \[ -f /run/tabularr-was-stopped \]; then\n(?:\s+#[^\n]*\n)*\s+log "[^"]+"\n\s+elif \[ "\$SHOULD_RUN" = 1 \]; then~', $postinst);
+        self::assertStringContainsString("    rm -f /run/tabularr-was-stopped\n    rm -f /run/tabularr-replacing\n    exit \"\$STATUS\"", $postinst);
+    }
+
+    /** @return iterable<string, array{string, bool, bool, bool}> */
+    public static function servicesBeforeAnUpdate(): iterable
+    {
+        yield 'an update of a stopped one' => ['upgrade', false, true, true];
+        yield 'an update of one whose first setup failed' => ['upgrade', false, false, false];
+        yield 'an update of one that runs' => ['upgrade', true, true, false];
+        yield 'an install over a removed package' => ['install', false, true, false];
+    }
+
     /** The other two run the same script on a failure, before the sign is taken back. */
     public function testTheRpmAndArchScriptsRunItOnAFailure(): void
     {
@@ -135,6 +166,7 @@ final class FailedSetupRestartsTheServiceTest extends TestCase
             "POLICY=/usr/sbin/policy-rc.d\n"    => "POLICY='{$root}/bin/policy-rc.d'\n",
             '/run/systemd/system'               => "{$root}/systemd",
             '/run/tabularr-replacing'           => "{$root}/replacing",
+            '/run/tabularr-was-stopped'         => "{$root}/was-stopped",
             '/run/tabularr-put-back'            => "{$root}/put-back",
             '/var/lib/tabularr-removed'         => "{$root}/removed",
         ]);
@@ -154,7 +186,7 @@ final class FailedSetupRestartsTheServiceTest extends TestCase
         $restart = $restartRefused ? 'exit 1' : "echo 200 > '{$root}/pid'" . ($startFails ? "; : > '{$root}/active'" : '');
         $tools = [
             'app/runtime/frankenphp/frankenphp' => "#!/bin/sh\ncase \"\$*\" in\n*provision.php*) " . ($provisionFails ? "echo 'config.json is broken' >&2; exit 1" : 'exit 0') . " ;;\nesac\nexit 0\n",
-            'bin/systemctl' => "#!/bin/sh\ncase \"\$*\" in\n*is-active*) [ -s '{$root}/active' ] ;;\n*MainPID*) cat '{$root}/pid' ;;\n*try-restart*) {$restart} ;;\nesac\n",
+            'bin/systemctl' => "#!/bin/sh\ncase \"\$*\" in\n*is-active*--quiet*) [ -s '{$root}/active' ] ;;\n*InactiveEnterTimestampMonotonic*) if [ -e '{$root}/ran' ]; then echo 4200; else echo 0; fi ;;\n*is-active*) if [ -s '{$root}/active' ]; then echo active; else echo inactive; exit 3; fi ;;\n*MainPID*) cat '{$root}/pid' ;;\n*try-restart*) {$restart} ;;\nesac\n",
             'bin/deb-systemd-invoke' => "#!/bin/sh\n" . ($policyRefuses ? "exit 0\n" : "exec systemctl \"\$@\"\n"),
             'bin/policy-rc.d' => "#!/bin/sh\nexit " . ($policyRefuses ? '101' : '0') . "\n",
             'bin/journalctl' => "#!/bin/sh\necho 'the setting a-secret'\necho '[run-app] Tabularr cannot use this data folder for the reason above (exit 78), so the server is not started'\necho 'later a-secret'\n",
