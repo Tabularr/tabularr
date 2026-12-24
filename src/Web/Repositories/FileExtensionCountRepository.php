@@ -24,9 +24,9 @@ use Override;
  *
  * The query scans the partial index `idx_media_files_sort_file_extension`, which holds only
  * live rows. The planner otherwise picks the `deleted_at` index and sorts every row: 32 ms
- * against 320 ms on the 710,000 files of the live copy on 2026-10-03. It still reads one entry
- * for each live file, 1.04 s once the database's pages had left memory on a library of a million
- * files, so the list is stored once for every process in {@see SharedCounts}, and the process
+ * against 320 ms on a copy of a library of more than 500,000 files on 2026-10-03. It still reads one entry
+ * for each live file, 1.04 s once the database's pages had left memory on a library of more than
+ * 500,000 files, so the list is stored once for every process in {@see SharedCounts}, and the process
  * that changed the files counts it again, as the counts of the top bar are.
  */
 class FileExtensionCountRepository implements SharedCountSource

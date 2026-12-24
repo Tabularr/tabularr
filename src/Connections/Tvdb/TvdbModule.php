@@ -42,7 +42,7 @@ final class TvdbModule implements ConnectionModule
                 443,
                 'tvdb',
                 null,
-                // Production's first scan of 2026-11-17 passed 47,000 titles through TheTVDB in 56 min 53 s.
+                // A large library's first scan of 2026-11-17 passed its titles through TheTVDB in 56 min 53 s.
                 // A deep scan of the lab's large copy sent 1 request a movie and 3.67 a series.
                 scanWeights: new ConnectionScanWeights(plainScan: 2, update: 6, deepUpdate: 6, rereadMediaInfo: 2, baseline: 4, titleMicroseconds: 63_000, seriesTitleMicroseconds: 123_000, recheckRequestsPerSeries: 3.67),
                 apiKeyUse: ProviderProjectKeys::theTvdb() === '' ? ApiKeyUse::Required : ApiKeyUse::Optional,

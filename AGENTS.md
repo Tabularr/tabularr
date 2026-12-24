@@ -27,6 +27,11 @@ for the reasoning.
   maintainer's words, "The app is used by other people. Do not use my library as a reference for
   what is acceptable or unacceptable." A case is never called rare, or left, because that library,
   its database copy, or the lab does not hold it.
+- Nothing that is published refers to the maintainer's library or server, or gives the size of
+  either, exact or rounded, or a count of what they hold. Published means the app, the changelog, the
+  docs, the websites, a release post, a code comment, a test, and a commit message. Write "a large
+  library", and where a measured time needs a number to be true, say that the library holds more than
+  a round one.
 - A request that Tabularr sends another app on its own touches only the titles Tabularr changed.
   A library scan and a metadata refresh are two different requests: a library scan reads the disk
   for files that were added, moved, or removed, and is light, while a metadata refresh asks the

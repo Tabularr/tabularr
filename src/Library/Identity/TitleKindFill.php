@@ -35,7 +35,7 @@ use App\Library\Paths\TitlePathResolver;
  *
  * Each read is one range of the title path index per folder of the scan, which visits every title
  * of that folder and returns those that have no kind and hold a live file. A full scan of a Movie
- * path of 35,732 titles spends 10 ms on it, and a path whose titles all have a kind writes nothing.
+ * path of a large library spends 10 ms on it, and a path whose titles all have a kind writes nothing.
  */
 class TitleKindFill
 {

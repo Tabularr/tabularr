@@ -116,7 +116,7 @@ class Task
         // is not a modification. The verb fits "N files {verb}" and "would be {verb}".
         public readonly string            $changeVerb = '',
         // processedVerb: an optional past participle for examined but not accomplished,
-        // as in "10 files processed" or "42,000 of 366,000 processed". Empty, the
+        // as in "10 files processed" or "8,400 of 73,200 processed". Empty, the
         // default, is "checked" on a Finder and "processed" on every other profile. The
         // accomplishment verb does not belong here: a running copy that said "copied"
         // would claim files it has not copied yet.
@@ -414,5 +414,11 @@ class Task
         // were. Run Task labels such a task Replaces Tracks, with the case's own tooltip, rather than
         // Removes Tracks. Null, the default, means the tracks go with nothing in their place.
         public readonly ?TrackReplacement  $replacesTracksWith = null,
+        // removesFilesTitle: the tooltip of the Removes Files label of a task that declares removesFiles
+        // or takesFilesOut. It says what the run takes out of the library, what takes its place where
+        // something does, where the original goes, and the option it depends on where there is one.
+        // TaskRemovalLabelsInventoryTest fails a built-in task that shows the label without it. A
+        // script may leave it empty, and its label then shows TaskLabels::REMOVES_FILES_TITLE.
+        public readonly string             $removesFilesTitle = '',
     ) {}
 }

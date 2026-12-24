@@ -2479,12 +2479,14 @@ check someone pressed for ends red.
   sweep writes the session and the account of each icon to `closed-tray-icons.txt` in Setup's
   temporary folder. Once post-install.ps1 finished, `StartTrayAgainInOtherSessions()` runs
   `deploy/windows/start-tray-again.ps1`, which registers a one-time task `Tabularr Tray Icon <SID>`
-  for each account, Interactive and Limited, whose action opens the tray's Startup shortcut through
+  for each account through `deploy/windows/person-task.ps1`, Interactive and Limited, whose action opens the tray's Startup shortcut through
   `explorer.exe`, starts it, waits until it ran, and removes it. A task left behind by a Setup ended
   halfway runs two minutes later and Windows deletes it, because its one run time has passed. A Setup
   in session 0 starts no program in a person's session itself, so without the task the service's own
   update on Local System leaves every icon closed until the next sign-in. Setup's own session is left out
-  when the finish page or an update Tabularr started there starts the icon itself.
+  when the finish page or an update Tabularr started there starts the icon itself. The same sweep
+  writes each open window to `open-windows.txt`, and `OpenWindowsAgain()` opens them again at Setup's
+  end, as DESKTOP.md "The window after an update on Windows" says.
 - A Linux package installs `tabularr-update.path` and `tabularr-update.service` with the root
   updater, `deploy/tabularr-update.php`, run by the package's own FrankenPHP. The path unit
   watches for `/run/tabularr/update-request`, which only the service account and root may write,

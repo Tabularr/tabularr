@@ -88,6 +88,16 @@ final class TaskLabelsTest extends TestCase
         self::assertContains(TaskLabels::REMOVES_FILES, array_column(TaskLabels::of(self::definition(deletesWrittenFiles: true, removesFiles: true)), 'text'));
     }
 
+    /** A script that says only that it takes files out keeps its label with a plain sentence, and one that says more shows its own. */
+    public function testAScriptThatTakesFilesOutShowsAGeneralSentenceUntilItDeclaresItsOwn(): void
+    {
+        $general = array_column(TaskLabels::of(self::definition(script: true, takesFilesOut: true)), 'title', 'text');
+        $own = array_column(TaskLabels::of(self::definition(script: true, takesFilesOut: true, removesFilesTitle: 'Moves the samples to the trash.')), 'title', 'text');
+
+        self::assertSame('Can remove files or folders from the library.', $general[TaskLabels::REMOVES_FILES]);
+        self::assertSame('Moves the samples to the trash.', $own[TaskLabels::REMOVES_FILES]);
+    }
+
     public function testRemovePlexmatchFilesShowsItsEffectAndNoRedRemovesFiles(): void
     {
         $scanner = new TaskClassScanner();
@@ -198,6 +208,7 @@ final class TaskLabelsTest extends TestCase
         bool $deletesWrittenFiles = false,
         bool $takesFilesOut = false,
         bool $removesFiles = false,
+        string $removesFilesTitle = '',
     ): TaskDefinition {
         return new TaskDefinition(
             key: 'a1b2c3d4',
@@ -222,6 +233,7 @@ final class TaskLabelsTest extends TestCase
             deletesWrittenFiles: $deletesWrittenFiles,
             removesFiles: $removesFiles,
             takesFilesOut: $takesFilesOut,
+            removesFilesTitle: $removesFilesTitle,
         );
     }
 }

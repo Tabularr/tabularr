@@ -7,7 +7,7 @@ namespace Tests\Support\Contracts;
 /**
  * Cuts a recorded payload down to a committable sample.
  *
- * A live `GET /api/v3/series` is 11,000 records and a Plex section page is a megabyte. Neither
+ * A live `GET /api/v3/series` is thousands of records and a Plex section page is a megabyte. Neither
  * belongs in the repository, and neither says anything the first few records do not. Lists are
  * truncated to {@see $maxListItems} and long free text to {@see $maxStringLength} characters.
  *

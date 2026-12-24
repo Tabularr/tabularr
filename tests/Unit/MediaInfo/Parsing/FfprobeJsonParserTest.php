@@ -22,7 +22,7 @@ use PHPUnit\Framework\TestCase;
  * exact trap {@see MusicTagDialectCoverageTest} exists for, where four MusicBrainz
  * columns were structurally unreachable for months behind tests that passed. Every
  * fixture under `tests/Fixtures/Ffprobe/` came out of the real binary against a real file
- * from the reference library, so a wrong assumption about ffprobe's vocabulary fails here
+ * from a large library, so a wrong assumption about ffprobe's vocabulary fails here
  * rather than in production.
  *
  * The files, and why each is in the set:

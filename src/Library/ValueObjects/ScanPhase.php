@@ -22,7 +22,7 @@ use App\Core\Files\FileTypeService;
  * leave every later phase looking frozen.
  *
  * Every stretch of a scan belongs to a phase, so the phase times add up to the run's. The
- * companion pass, the unlisted-file check and the final merge ran for 7 hours of production's
+ * companion pass, the unlisted-file check and the final merge ran for 7 hours of a large library's
  * first scan under no phase at all, and the monitor showed nothing moving.
  *
  * Reconcile, companions, nfo, mediainfo, unlisted and merge are fixed. Every other phase is one
@@ -154,9 +154,9 @@ final class ScanPhase
     /**
      * Whether the stage row shows this phase's unit count.
      *
-     * A media server counts libraries, which is the bar's unit and not a reader's. Production's
+     * A media server counts libraries, which is the bar's unit and not a reader's. A large library's
      * first scan showed `Emby 20/24` for an hour and `Plex 3/3`, and nobody could say what
-     * either meant. Its row says the walk's own count instead, `Music: 152,500 of 296,000
+     * either meant. Its row says the walk's own count instead, `Music: 30,500 of 59,200
      * tracks`, in the note.
      */
     public function showsUnitCount(): bool

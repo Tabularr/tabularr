@@ -559,6 +559,8 @@ final class InstallTextsFollowTheCodeTest extends TestCase
         $iss = $this->read('deploy/windows/installer/tabularr.iss');
 
         self::assertStringContainsString("\nUninstalledAll=%1 was removed.\n", $iss);
+        // The message after it is the script's own, which Inno titles with this text, "Uninstall" unless it is set.
+        self::assertStringContainsString("\nUninstallAppTitle={#AppName} Uninstall\n", $iss);
         self::assertStringNotContainsString('unless you chose', $iss);
         self::assertMatchesRegularExpression(
             "/if \\(CurUninstallStep <> usDone\\) or UninstallSilent then\n    Exit;\n"

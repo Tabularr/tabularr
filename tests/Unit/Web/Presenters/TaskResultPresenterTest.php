@@ -181,13 +181,13 @@ final class TaskResultPresenterTest extends TestCase
         // Canonical Target UI language examples
         yield 'mutation partial result keeps both numbers' => [
             TaskResultProfile::Mutation,
-            ['total' => 366447, 'evaluated' => 366447, 'changed' => 9],
-            '9 of 366,447 files modified',
+            ['total' => 73289, 'evaluated' => 73289, 'changed' => 9],
+            '9 of 73,289 files modified',
         ];
         yield 'finder partial result keeps both numbers' => [
             TaskResultProfile::Finder,
-            ['total' => 366447, 'evaluated' => 366447, 'matched' => 9],
-            '9 found of 366,447 checked',
+            ['total' => 73289, 'evaluated' => 73289, 'matched' => 9],
+            '9 found of 73,289 checked',
         ];
         yield 'dry run reports the projection' => [
             TaskResultProfile::Mutation,
@@ -221,8 +221,8 @@ final class TaskResultPresenterTest extends TestCase
         ];
         yield 'active progress' => [
             TaskResultProfile::Mutation,
-            ['status' => 'running', 'total' => 366447, 'evaluated' => 42000, 'failed' => 130],
-            '42,130 of 366,447 processed',
+            ['status' => 'running', 'total' => 73289, 'evaluated' => 8400, 'failed' => 130],
+            '8,530 of 73,289 processed',
         ];
 
         // Compression: the part IS the whole, so say it once

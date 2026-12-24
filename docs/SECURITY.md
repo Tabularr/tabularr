@@ -754,7 +754,7 @@ no sign-in yet.
 - A streamed upload, `application/octet-stream`, is not covered. Its controller reads it in
   chunks of `SettingsRegistry::UPLOAD_CHUNK_BYTES`.
 - The largest body a page posts is a select all, which names every file the table matches by ID.
-  On a library of 717,000 files it is 4.7 MB, and over 1,000,000 files at most 7.6 MB.
+  On a library of more than 500,000 files it is 4.7 MB, and over 1,000,000 files at most 7.6 MB.
 - A dialog that opens on a selection, such as Edit Tracks, Edit Subtitles, Release Info, Bulk
   Rename, Move, Copy, or Delete, posts the selection as a JSON body to its `/open` route, which
   `Router::getWithPostedQuery()` registers beside the GET route and which answers what the GET
@@ -3737,9 +3737,6 @@ known-vulnerable PHP dependency, and it says nothing about the front-end tree.
   it makes carries no token of this install.
 - A canceled Sign In with Plex leaves its device listed on plex.tv until it is removed there. The
   app keeps no token of it.
-- The desktop window links glib 0.18, which carries the advisory RUSTSEC-2024-0429 for
-  `VariantStrIter`. Nothing the window links uses that type, and the crate audit leaves out this
-  one advisory with its reason. glib 0.20 comes with GTK 4.
 - The Linux build runs the `composer.phar` the build machine holds, which nothing checks against a
   pinned hash. It stages the package's `vendor/`, so whoever can change that file on the build
   machine changes the package.

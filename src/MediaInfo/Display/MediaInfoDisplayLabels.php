@@ -86,8 +86,8 @@ final class MediaInfoDisplayLabels
      * `format_profile` to a display name.
      *
      * `format_profile` is the authority here rather than `codec_id`, for two reasons both
-     * visible in the production library. `codec_id` is NULL for every MPEG Audio track
-     * inside a bare .mp3 file, of which there are about 295,000, while the profile is
+     * visible in a large library. `codec_id` is NULL for every MPEG Audio track
+     * inside a bare .mp3 file, while the profile is
      * populated. And where both exist they disagree, with rows whose codec id says
      * `A_MPEG/L1` while the profile says Layer 3.
      *

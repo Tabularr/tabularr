@@ -29,7 +29,7 @@ use App\Library\Identity\MediaIdentityRepository;
  * {@see \App\Core\Cache\CacheNamespace::FIELD_POPULATION} on every commit, so the builders'
  * hint cache refreshes across workers, runs once per committed row. During a scan that is a
  * `cache_versions` upsert per file, contending for the writer lock the scan needs, and it
- * drove that counter past 2.1M on a 700k-file library. A coalescing `bumpDeferred()` did not
+ * drove that counter past 2.1M on a large library. A coalescing `bumpDeferred()` did not
  * save it either. The hint cache ages out on its own and is bumped once, at the end of an
  * unscoped scan. See {@see \App\Core\Cache\CacheNamespace::ttlSeconds()}.
  */

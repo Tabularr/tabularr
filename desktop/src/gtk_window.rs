@@ -106,10 +106,10 @@ fn x11_time_now(window: &gtk::gdk::Window) -> Option<u32> {
     let x11 = window.clone().downcast::<gdkx11::X11Window>().ok()?;
     window.set_events(window.events() | gtk::gdk::EventMask::PROPERTY_CHANGE_MASK);
 
-    Some(gdkx11::functions::x11_get_server_time(&x11)).filter(|time| *time != 0)
+    Some(gdkx11::x11_get_server_time(&x11)).filter(|time| *time != 0)
 }
 
-/// GDK's `GDK_CURRENT_TIME`, the time that asks GTK to use its own idea of now, which gdk 0.18
+/// GDK's `GDK_CURRENT_TIME`, the time that asks GTK to use its own idea of now, which gdk 0.19
 /// exports only through its FFI crate.
 const GDK_CURRENT_TIME: u32 = 0;
 

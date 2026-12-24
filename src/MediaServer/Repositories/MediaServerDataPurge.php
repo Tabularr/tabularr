@@ -313,7 +313,7 @@ final class MediaServerDataPurge implements ConnectionDataPurge
                      WHERE other.media_title_id = own.media_title_id AND other.service = :service AND other.connection_id <> :connection_id
                        AND other.matched_another_work = 0';
 
-        // CROSS JOIN pins the titles first, 1.5 s for 1.2 million credits against 3 s driven from the credits.
+        // CROSS JOIN pins the titles first, 1.5 s on a large library against 3 s driven from the credits.
         return new SqlFragment(
             'FROM (SELECT DISTINCT own.media_title_id FROM ' . ($titleIds === null ? 'mediaserver_titles own' : '(SELECT id AS media_title_id FROM media_titles) own')
             . ' WHERE ' . $titles->sql . ' AND NOT EXISTS (' . $heldElsewhere . ')) held

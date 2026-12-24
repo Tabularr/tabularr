@@ -278,7 +278,7 @@ Nothing in `launch.json` names a database or a path. `tools/preview-server.php` 
 `<data root>/databases`, through `Config::getDbDir()`.
 
 `db_dir` is a per-machine value. `config.json` lives inside the data root, so it is not in the
-repository and not part of a deploy. The production server keeps its own, where the key is `""`
+repository and not part of a deploy. A production server keeps its own, where the key is `""`
 and the databases sit at the data-root default. A development machine holding a copy of a real
 library sets the key to that copy's directory:
 

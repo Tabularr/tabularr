@@ -24,7 +24,7 @@ final class TrackPosition
     public const string SAME = 'same';
     public const string NONE = 'none';
 
-    /** The highest position accepted. The reference library tops out at 55 subtitle tracks. */
+    /** The highest position accepted. A large library tops out at 55 subtitle tracks. */
     public const int MAX = 99;
 
     /**

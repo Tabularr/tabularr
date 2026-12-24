@@ -810,7 +810,7 @@ class MetadataProviderMatchRepository
 
     /**
      * The condition on title `mt` of a title {@see self::missing()} counts, unhidden, for a count
-     * over every title. A count reads each title of the kinds, about 46,000 on a large library, so it
+     * over every title. A count reads each title of the kinds, so it
      * reads the titles the provider type holds a fetched row for, the confirmed matches whose record
      * is gone, and the hidden titles once each as a list, from the index of fetched rows that V292
      * makes, where a page looks each title up in them. The `+` before `mt.id` keeps SQLite from

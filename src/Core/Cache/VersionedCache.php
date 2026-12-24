@@ -28,7 +28,7 @@ use App\Core\Models\Result;
  *
  * A bump never happens per row. It costs a `cache_versions` upsert on the shared library
  * database, and calling {@see bump()} once per scanned file drove the `field_population`
- * counter past 2.1M against a 700k-file library while contending for the writer lock the
+ * counter past 2.1M against a large library while contending for the writer lock the
  * scan needed. A coalescing `bumpDeferred()` did not help either, because
  * {@see beginRequest()} flushed unconditionally on every worker-loop iteration and collapsed
  * the deferred bump back to about one write per iteration. Invalidate where the data changes

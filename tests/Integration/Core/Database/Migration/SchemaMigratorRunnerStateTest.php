@@ -491,7 +491,7 @@ final class SchemaMigratorRunnerStateTest extends TestCase
      * weekly Optimize Databases forward.
      *
      * SQLite keeps those pages: the file does not shrink by a byte and only a `VACUUM` gives
-     * them back. A table rebuild left 1.46 GB that way on the reference library, and a user
+     * them back. A table rebuild left 1.46 GB that way on a large library, and a user
      * watching the size cannot tell that from a leak. The table dropped here is
      * `servarr_titles`, which V86 rebuilds as `mediamanager_titles`, filled wide enough that
      * the drop is worth measuring.

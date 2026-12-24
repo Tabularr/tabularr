@@ -82,7 +82,10 @@ last change.
 `mediainfo_general_tracks.source_size` and `source_mtime` before refreshing a record.
 `MediaInfoService` probes through `mediainfo --Output=JSON` without the full-output
 flag. A parallel read holds its records in a `MediaInfoWriteBatch` and writes them about fifty
-files to a transaction, as [MEDIAINFO_READS.md](MEDIAINFO_READS.md) describes. `MediaInfoJsonParser` maps General, Video, Audio, and Text tracks into typed models and
+files to a transaction, as [MEDIAINFO_READS.md](MEDIAINFO_READS.md) describes. `MediaInfoReleaseMeanings` first
+gives an answer of MediaInfo 26.12 or later the meaning older releases gave its container names and
+turned pictures, as [MEDIAINFO_READS.md](MEDIAINFO_READS.md#what-a-newer-mediainfo-says-differently)
+says, and `MediaInfoJsonParser` maps General, Video, Audio, and Text tracks into typed models and
 routes music tags through `MusicTagNormalizer`. Mapped fields become columns, and
 `MediaInfoFieldNames` names the MediaInfo key behind each one, which the parser, the task
 conditions of `FilterEvaluator`, and the manual's MediaInfo fields page read. The `extra`
@@ -295,7 +298,7 @@ to them. A file's custom formats are rows of a join table.
 
 `mediamanager_tags`, `mediaserver_labels`, `mediaserver_collections`, and
 `mediamanager_custom_formats` map a connection's remote ID to a name, and each references
-`connections`. On the reference library of 2026-09-26 no list held an ID or a name its
+`connections`. On a large library no list held an ID or a name its
 lookup lacked.
 
 ### List filters
@@ -323,7 +326,7 @@ a large reference snapshot, before and after schema 98:
 | Jellyfin label `eq`, `contains` | 102, 152 | 23, 31 |
 | Custom format `eq` | 1,923 | 4.0 |
 
-The join table holds 400,000 rows on the reference library, which V98 wrote in about 1.1 s. A
+The join table of a large library is written by V98 in about 1.1 s. A
 sync that brings a file's unchanged list reads it and writes nothing.
 
 ### Media-server satellite columns

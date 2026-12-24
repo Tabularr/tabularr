@@ -15,7 +15,7 @@ use App\Realtime\RowMutation\RowMutationEvent;
 /**
  * What follows a library path moved to another library, which changes the library of every
  * file under it and nothing else. It runs after the answer is sent, because pointing every
- * file under a large path at its new library took 2.7 s for 317,117 files.
+ * file under a large path at its new library took 2.7 s for a large music path.
  *
  * The files under the path are pointed at the library they moved to first. The save recorded the
  * path as owed, so a process that stops before this ends has the next start point them, see

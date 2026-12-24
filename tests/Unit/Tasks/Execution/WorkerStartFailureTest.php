@@ -145,7 +145,7 @@ final class WorkerStartFailureTest extends TestCase
 
     /**
      * A boot error followed by its stack trace names the error, not the trace's closing
-     * `#42 {main}`, which is what a job on the live server once reported.
+     * `#42 {main}`, which is what a job on a live server once reported.
      */
     public function testABootErrorWithATraceNamesTheErrorRatherThanTheLastFrame(): void
     {

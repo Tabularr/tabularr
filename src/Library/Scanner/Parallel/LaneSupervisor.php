@@ -88,7 +88,7 @@ final class LaneSupervisor
      * it across `proc_open()`.
      *
      * On 2026-08-17 the production Servarr lane died with
-     * `Allowed memory size of 134217728 bytes exhausted` while streaming a 38,000-item Radarr
+     * `Allowed memory size of 134217728 bytes exhausted` while streaming a large Radarr
      * catalog, on a worker whose limit was 2048M. The parent re-ran the same sync inline and
      * completed it at a 309.9 MB peak, so the work fits and the child was the only process
      * still on the default. It cost every scan its parallel Servarr pass and reported it only
@@ -1050,7 +1050,7 @@ final class LaneSupervisor
         $environment[ConsoleOutput::ENV_VAR] = '1';
         $environment[self::SCOPE_ENV] = $scopeFile;
         $environment[self::PASS_ENV] = (string) $pass;
-        // A lane child queries and does not serve the folder view. The production host
+        // A lane child queries and does not serve the folder view. A production host
         // configures a 400 MB page cache, and a ceiling costs roughly twice itself in
         // resident memory, so three processes at that size is the profile to avoid. A
         // smaller machine's Automatic cache is smaller still, and the lane takes that.

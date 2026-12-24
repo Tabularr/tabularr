@@ -25,9 +25,9 @@ use Tests\Support\Scanner\ScanPhases;
  * Replays Scan & Update and a deep scan through the real reporter, whose media managers, media
  * servers, and metadata providers read every title in scope.
  *
- * The first replay is production's Scan & Update of its series library, from the scan's own job
+ * The first replay is a large library's Scan & Update of its series library, from the scan's own job
  * row and log. The others are Scan & Update and a deep scan after a purge, which production has
- * not run: their walk and media info are production's first scan after its fourth purge, the
+ * not run: their walk and media info are a large library's first scan after its fourth purge, the
  * forced lanes read at the rates the Scan & Update measured, and wave 2, the providers, and the
  * merge take that first scan's times, because after a purge each owes every title. With the
  * weights, the walk of such a scan owned 2 points of the bar or fewer and held it near 1% for
@@ -59,7 +59,7 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
 
     private const float MEDIA_INFO_START_MINUTE = 316.0;
 
-    /** Radarr's forced pass per movie, from production's Scan & Update split, which the series library did not run. */
+    /** Radarr's forced pass per movie, from a large library's Scan & Update split, which the series library did not run. */
     private const float RADARR_SECONDS_PER_MOVIE = 0.064;
 
     private SettableMonotonicClock $clock;
@@ -76,7 +76,7 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
     private int $atWalkEnd = 0;
 
     /**
-     * Production's Scan & Update of its series library: a walk of known files, a few new ones,
+     * A large library's Scan & Update of its series library: a walk of known files, a few new ones,
      * and Sonarr and three media servers reading every title and file in scope for 4 minutes.
      * Its providers here fetch the walk's new series and pass every other title by, as a pass
      * that fetches only what is due does, and the bar keeps within 5 points of the time.

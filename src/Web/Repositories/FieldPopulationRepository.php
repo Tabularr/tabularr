@@ -48,7 +48,7 @@ use App\MetadataProvider\Support\MetadataProviderDetailFields;
  * that needs none, because the builders decorate fields rather than source options, as
  * `web/assets/js/app/field-population.js` shows, and a pass over an empty table is instant
  * and yields the same all-empty verdicts. What it does do is put a 26-subselect probe on
- * the render path, where a shared 700k-row table turns twelve of them into full scans and
+ * the render path, where a large shared table turns twelve of them into full scans and
  * the `/media` shell takes 533 ms. A decorative hint has no business on the render path,
  * so the path itself is the fence, and `MediaTableServiceTest` holds it.
  *

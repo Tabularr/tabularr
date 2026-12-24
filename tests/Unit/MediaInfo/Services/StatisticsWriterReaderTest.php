@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaInfo\Services;
 
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
@@ -15,7 +16,9 @@ use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\StatisticsWriterReader;
+use App\MediaInfo\Services\StatisticsWriterRun;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
 use Tests\Support\ToolPaths;
@@ -34,7 +37,7 @@ final class StatisticsWriterReaderTest extends TestCase
     private const string PE_OF_FF = '{"programs":[],"stream_groups":[],"streams":[{"index":0,"codec_type":"video","tags":{"ENCODER":"Lavc60.31.102 libx264","BPS":"1985571","_STATISTICS_WRITING_APP":"mkvpropedit v82.0 (\'I\'m The President\') 64-bit","_STATISTICS_TAGS":"BPS DURATION NUMBER_OF_FRAMES NUMBER_OF_BYTES"}},{"index":1,"codec_type":"audio","tags":{"language":"eng","_STATISTICS_WRITING_APP":"mkvpropedit v82.0 (\'I\'m The President\') 64-bit"}}]}';
 
     /**
-     * The ffprobe stand-in of the two tests of many files. A file under `/ok/` answers a writer once
+     * The ffprobe stand-in of the tests of many files. A file under `/ok/` answers a writer once
      * three of them have begun, however long a busy computer takes to start them, and logs when it
      * ran, `/fail/` fails as ffprobe does on a file it cannot open, and `/hang/` says that it runs
      * and never answers. One that is read alone, with too few beside it, answers after 20 seconds.
@@ -48,8 +51,8 @@ final class StatisticsWriterReaderTest extends TestCase
             exit(1);
         }
         if (str_contains($path, '/hang/')) {
-            touch('__RECORDS__/hangs');
-            sleep(60);
+            file_put_contents('__RECORDS__/hung.log', $name . "\n", FILE_APPEND | LOCK_EX);
+            sleep(30);
             exit(0);
         }
         $began = microtime(true);
@@ -128,14 +131,14 @@ final class StatisticsWriterReaderTest extends TestCase
      */
     public function testManyFilesAreReadAsManyAtOnceAsAllowedEachByItsKey(): void
     {
-        $records = $this->createTemporaryDirectory('statistics-writer-records');
+        [$reader, $records] = $this->overAStandIn(self::createStub(LoggerInterface::class));
         $paths = [];
         foreach ([11, 12, 13, 14, 15, 16] as $id) {
             $paths[$id] = '/ok/' . $id . '.mkv';
         }
         $paths[20] = '/fail/20.mkv';
 
-        $answers = $this->readerOfMany($records, new SystemMonotonicClock())->readMany($paths, 3, 300);
+        $answers = $reader->readMany($paths, 3, 300);
 
         self::assertSame(array_keys($paths), array_keys($answers));
         foreach ([11, 12, 13, 14, 15, 16] as $id) {
@@ -147,53 +150,98 @@ final class StatisticsWriterReaderTest extends TestCase
     }
 
     /**
-     * A read that passes its time is no answer, and the file after it is still read. The reader's
-     * clock stands still until the stand-in says that it hangs, and is then past the limit, so only
-     * the read that hangs meets it.
+     * A read that passes its time is no answer, and the file after it is still read where the caller
+     * names no run. The reader's clock stands still until the stand-in says that it hangs, and is then
+     * past the limit, so only the read that hangs meets it.
      */
     public function testAReadThatPassesItsTimeIsNoAnswerAndTheNextFileIsStillRead(): void
     {
-        $records = $this->createTemporaryDirectory('statistics-writer-records');
-        // The two other reads the file after it waits for.
-        touch($records . '/began-a');
-        touch($records . '/began-b');
-        $clock = new class ($records . '/hangs') implements MonotonicClock {
-            public function __construct(private readonly string $hangs) {}
+        $clock = new class implements MonotonicClock {
+            public string $hung = '';
 
             #[\Override]
             public function now(): float
             {
                 clearstatcache();
 
-                return is_file($this->hangs) ? 1000.0 : 0.0;
+                return is_file($this->hung) ? 1000.0 : 0.0;
             }
         };
+        [$reader, $records] = $this->overAStandIn(self::createStub(LoggerInterface::class), $clock);
+        $clock->hung = $records . '/hung.log';
+        // The two other reads the file after it waits for.
+        touch($records . '/began-a');
+        touch($records . '/began-b');
 
-        $answers = $this->readerOfMany($records, $clock)->readMany([21 => '/hang/21.mkv', 11 => '/ok/11.mkv'], 1, 300);
+        $answers = $reader->readMany([21 => '/hang/21.mkv', 11 => '/ok/11.mkv'], 1, 300);
 
         self::assertTrue($answers[21]->isFailure(), 'a read that passed its time is no answer');
         self::assertTrue($answers[11]->isSuccess(), $answers[11]->getMessage());
         self::assertSame('mkvpropedit v92.0 for 11', $answers[11]->getValue());
     }
 
-    /** A reader whose ffprobe is the stand-in, which keeps its records in `$records`. */
-    private function readerOfMany(string $records, MonotonicClock $clock): StatisticsWriterReader
+    /**
+     * An ffprobe that hangs holds a run once: the first read that passes its limit ends the reads of the run,
+     * those still running included, and the run's later calls read nothing. The run says so in one line.
+     */
+    public function testAHangingReadEndsTheReadsOfItsRun(): void
+    {
+        $logger = new SpyLogger();
+        [$reader, $records] = $this->overAStandIn($logger);
+        $paths = [];
+        foreach (range(1, 6) as $id) {
+            $paths[$id] = '/hang/' . $id . '.mkv';
+        }
+        $run = new StatisticsWriterRun();
+
+        $answers = $reader->readMany($paths, 2, 2, $run);
+
+        self::assertSame(array_keys($paths), array_keys($answers));
+        foreach ($answers as $answer) {
+            self::assertTrue($answer->isFailure(), 'a file that got no answer stays owed');
+        }
+        self::assertTrue($run->isOver());
+        self::assertTrue($reader->readMany([7 => '/hang/7.mkv'], 2, 30, $run)[7]->isFailure(), 'a later call of the run starts no read');
+        self::assertLessThanOrEqual(2, count(@file($records . '/hung.log') ?: []), 'the two reads at once are the only ones that started');
+        self::assertCount(1, $logger->messagesAt(LogLevel::Info));
+        self::assertStringContainsString('ffprobe did not finish within 2 seconds', $logger->messagesAt(LogLevel::Info)[0]);
+    }
+
+    /** A scan with one worker reads the writers one after another, and leaves the rest the same way. */
+    public function testAHangingReadOfOneFileEndsTheRunToo(): void
+    {
+        $run = new StatisticsWriterRun();
+        $reader = $this->reader('', timedOut: true);
+
+        self::assertEquals(self::record('HandBrake 1.9.2'), $reader->complete(self::record('HandBrake 1.9.2'), '/a.mkv', $run));
+        self::assertCount(1, $this->runs);
+        self::assertTrue($run->isOver());
+        $reader->complete(self::record('HandBrake 1.9.2'), '/b.mkv', $run);
+        self::assertCount(1, $this->runs);
+        $reader->complete(self::record('HandBrake 1.9.2'), '/c.mkv', new StatisticsWriterRun());
+        self::assertCount(2, $this->runs, 'the next run asks again');
+    }
+
+    /** @return array{StatisticsWriterReader, string} A reader whose ffprobe is the stand-in, and the folder it logs its runs in. */
+    private function overAStandIn(LoggerInterface $logger, MonotonicClock $clock = new SystemMonotonicClock()): array
     {
         $directory = $this->createTemporaryDirectory('statistics-writer-reads');
+        $records = $directory . '/records';
+        mkdir($records);
         $script = $directory . '/stand-in-ffprobe.php';
         file_put_contents($script, str_replace('__RECORDS__', addslashes($records), self::STAND_IN));
         $tempPaths = self::createStub(TempPathProvider::class);
         $tempPaths->method('getProcessTempDir')->willReturn($directory);
 
-        return new StatisticsWriterReader(
-            self::createStub(LoggerInterface::class),
+        return [new StatisticsWriterReader(
+            $logger,
             self::createStub(CommandRunner::class),
             ToolPaths::offPath(),
             ToolAvailabilityFactory::configured(['ffprobe' => __DIR__ . '/no-such-directory/ffprobe']),
             $clock,
             $tempPaths,
             CommandLine::create(PHP_BINARY)->with($script),
-        );
+        ), $records];
     }
 
     /** The most stand-in runs whose times overlap, from the start and end each one logged. */

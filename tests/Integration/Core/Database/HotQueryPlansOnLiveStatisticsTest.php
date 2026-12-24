@@ -23,6 +23,7 @@ use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Owed\OwedWorkLedger;
 use App\Library\Owed\RenamedFileReads;
 use App\Library\Rename\OwedNameTradeRepository;
+use App\Library\Rename\OwedRenameRows;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagChanges;
@@ -182,6 +183,21 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
     }
 
     /**
+     * Which kinds of unfinished renames wait, which the top bar's health and the Status page ask, seeks the
+     * ledger by their reasons, so it does not read the rest of the owed work.
+     */
+    public function testWhichUnfinishedRenamesWaitSeeksTheirReasons(): void
+    {
+        $renames = $this->service(OwedRenameRows::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $renames->reasonsThatWait()->isSuccess());
+
+        $ledger = $this->naming($plans, 'scan_owed_work_items');
+        self::assertMatchesRegularExpression('/SEARCH \w+ USING (COVERING )?INDEX \w+ \(reason=\?\)/', $ledger);
+        self::assertDoesNotMatchRegularExpression('/SCAN scan_owed_work_items(?! USING)( |$)/', $ledger);
+    }
+
+    /**
      * Taking the owed listings of subtitle tracks of some videos seeks the ledger by its reason and
      * those videos, and finds which of them are live by their IDs, so it reads neither the rest of the
      * owed work nor the library's files.
@@ -204,7 +220,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
 
     /**
      * A run that renames a file reads the record of the file at its earlier path, once for each file,
-     * and seeks that path, so a move of 51,791 files does not read every record it wrote before for
+     * and seeks that path, so a move of tens of thousands of files does not read every record it wrote before for
      * each file. The ledger is a queue that is empty most of the time, so the statistics SQLite keeps
      * for it are often those of a table of one row, as on a copy of a production database, and on them
      * SQLite would read every record of the reason in the order of their IDs to save sorting one row.
@@ -239,7 +255,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
      * release facts of the files it found gone in the folders it scanned, a chunk of 200 folders at a
      * time, inside the write lock. Each chunk seeks the paths of its folders. Through the index of the
      * deleted rows it read every deleted row of the library and tested each against every folder of
-     * the chunk: 4.8 s a chunk against 6.5 ms on a copy that holds 346,046 deleted rows, so a scan that
+     * the chunk: 4.8 s a chunk against 6.5 ms on a copy that holds hundreds of thousands of deleted rows, so a scan that
      * found 2,000 folders gone held every other writer for minutes.
      */
     public function testTheDataOfGoneFilesIsPurgedThroughThePathsOfTheirFolders(): void
@@ -307,8 +323,8 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
     /**
      * 757-REVIEW-SEARCH-COPIES-AND-TITLE-HISTORY: every fetch of the Media Table on a title asks
      * whether another title has the title's name, for the path bar's crumb, and finds those titles
-     * through the index of their search names, where reading every title's name took 23 ms on
-     * 69,613 titles.
+     * through the index of their search names, where reading every title's name took 23 ms on a
+     * large library.
      */
     public function testTheTitlePlaceOfATableFetchFindsTitlesOfItsNameThroughAnIndex(): void
     {
@@ -492,7 +508,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
      * episode read the index of those files, or one series' episodes, and never every file of a
      * media server, with the large library's statistics and with none. Without statistics SQLite
      * read every file of each media server through the table's unique key: 1.3 to 1.5 s against
-     * 0.1 ms on a library of 1.6 million media server files. A fresh install has no statistics
+     * 0.1 ms on a large library. A fresh install has no statistics
      * of `mediaserver_entries` until a scan or the night's maintenance analyzes it.
      *
      * @return iterable<string, array{0: bool, 1: string}>
@@ -567,7 +583,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
 
     /**
      * SPEED-HUNT 1: the check of whether any NFO file was filled reads the partial index of the
-     * filled files, which holds none on most libraries, where it read all 383,871 rows of
+     * filled files, which holds none on most libraries, where it read every row of
      * `nfo_files`: 0.01 ms against 110 ms warm and 2.3 s cold on a large library, two or three
      * times for every click on a row and every title page.
      */

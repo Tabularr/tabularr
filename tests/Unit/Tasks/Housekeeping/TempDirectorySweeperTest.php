@@ -60,7 +60,7 @@ final class TempDirectorySweeperTest extends TestCase
 
     /**
  * The headline case: a directory named for a PID that is gone, old enough to be
- * abandoned. This is the 384-directory leak on the live server.
+ * abandoned. This is the 384-directory leak on a live server.
  */
     public function testADeadProcessScratchDirectoryIsRemoved(): void
     {

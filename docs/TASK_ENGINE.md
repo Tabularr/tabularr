@@ -330,7 +330,7 @@ found files names them, and the named files that its processor says are elsewher
 after the files the walk found, as a run with the whole list lists them. Such a run keeps its whole
 list when the run names its files one by one, as Move Files and Accept Staged Output do with the
 files their plan names, because the run holds the named files already, so a working table saves it
-no memory, and a real move of 12,183 files took longer by pages. A batch of a named folder holds
+no memory, and a real move of many files took longer by pages. A batch of a named folder holds
 every file of that folder, which is what the mode asks for, and the rest of the run holds a page.
 
 A run that names files without holding them, Run for Real on the files a dry run found and a run
@@ -605,6 +605,15 @@ so Undo looks for the files where they are. Both the pass and Undo read a folder
 `RenameMoveList::folderMoveOnDisk()`, and Undo Rename and Undo Move follow only the folder moves it shows
 made, through `RenameMoveList::foldersMadeFromGroupValues()`, so an Undo launched before the pass took such
 a move back looks for the files where they are too.
+
+Rename Title Folders to Match Media Manager writes no Undo list, and Sonarr or Radarr moves its folders, so
+it writes each move down as a `title-folder-move` row right before it asks for the move, through
+`StoppedTitleFolderMoves::begin()`, and deletes the row once the library has the new folder. A run that is
+stopped in between leaves the row, and a move the run did not see through, because Sonarr or Radarr had not
+finished it in time, is handed on with no process. The pass has the library follow the folder when
+`RenameMoveList::folderMoveOnDisk()` shows it moved, and deletes the row when it does not. The first attempt
+is due half a minute after the row was written, because the media manager can still be moving the folder when
+the run is stopped, so a stopped move is finished within a minute. No other app is asked anything for it.
 
 The row waits while a library folder of the files does not answer or is not there, as
 `StoppedRenameFolders::whyLibraryAway()` reads it. The row keeps the volume of each library and work folder
@@ -1020,7 +1029,7 @@ which the scan reads the edge hash of, as FILESYSTEM_WATCHING.md "A file replace
 A join adds them to the waiting scan's inside SQLite, and a running scan that takes a waiting scan
 in takes them with its folders. No PHP process but the scan's own worker ever holds the list,
 because it grows with the changes a long scan waits behind: on 2026-11-27 a waiting scan held
-73,717 files, about 14 MB of JSON, and the background runner died 23 times at its 128 MB limit
+about 14 MB of JSON, and the background runner died 23 times at its 128 MB limit
 decoding it. `TaskJobRepository::JOB_COLUMNS` leaves `watched_files` out of every job read,
 `TaskJobRepository::watchedFiles()` reads it for the worker that runs the scan, and the join
 merges the new files in one `UPDATE`.
@@ -2564,6 +2573,7 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `WatchPutBackDuty` | Restore Watch History After Renames | No, it finishes a person's rename that a stop left, on the files it renamed, and puts back the marks a media server still owes once that server lists the renamed files |
 | `OwedTrashRecordDuty` | Record Trash Moves | No, it reads only the database and records the moves of a stopped run |
 | `StoppedRenamesDuty` | Finish Stopped Renames | No, it reads only the database, and a video in a hidden folder is missing everywhere until the task gave it a name |
+| `ReorderRenameDuty` | Rename Files to Episode Order | No, it queues the rename a person asked for in Reorder Files when a stop came before it was queued |
 | `ConnectionDataClearDuty` | Clear Connection Data | No, it finishes a person's removal of a connection, whose data the pages show until it ends |
 | `FinishMediaServerReadsDuty` | Finish Media Server Reads | Yes for a run of files alone, because the files a scan left waiting can be most of a library after its first scan and a restart finds every read that fell due while Tabularr was down; no for a series read, which falls due at the time a person's Set Episode Order set |
 | `SchedulingDuty` | A schedule's task | Yes for a schedule whose time fell in the `SCHEDULE_MISSED_GRACE_SECONDS`, fifteen minutes, before the first runner of a new launch started, as after a restart or an update just past a daily scan's time, whose run is queued at once with what is left of the wait; no for one due after that start, which a person's schedule set, and for one that a recycle within the launch passed, which runs at once. A schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour |
@@ -2595,6 +2605,24 @@ through `TaskHandler::launchNow()`, which brings the waiting merge forward and s
 `ReadSpeechProfilesDuty` starts its run at once, or brings a waiting one forward through
 `AfterStartupLauncher::bringForward()`, while a check a person asked for, as from Sync to Audio,
 waits.
+
+A run that `AfterStartupLauncher` launched carries the mark `TaskJob::STARTUP_WAIT_OPTION` among its
+options, and so does a schedule's run that waits for the end of the wait. No launch differs from another
+by the mark, and a retry leaves it out. `StartupWaitDuty` reads it twice in a launch of the server:
+
+- When the first runner of the launch starts, before the scheduling duty starts anything, the start of
+  each queued run that carries the mark moves to the end of the new wait, because a run that waited for
+  the earlier start's wait, or for a worker, would otherwise start in the first minutes of the new one.
+  A queued run that a schedule started at its time moves too, as a schedule due right before the start
+  waits. A run a person started and one another app asked for keep their start, and so does a run of a
+  duty that the table above says does not wait.
+- Once the wait has ended by the monotonic clock, each run that carries the mark and whose `not_before`
+  still lies ahead starts, because the start on the row is a time of day, and a clock set back during
+  the wait would hold the run for as long as the clock went back. A start time a person, a schedule, or
+  another app chose carries no mark and stays.
+
+A run loses the mark when its start gets another reason: when it is brought forward, or when it goes back
+to the queue to look again later.
 
 ## Starting a task from a trigger
 
@@ -2745,10 +2773,18 @@ none. A system task that Run Task does not offer shows no labels and has none.
   declares `deletesWrittenFiles` shows no Removes Files for what it declares through
   `takesFilesOut`, because it deletes only files Tabularr wrote, which its Removes files effect
   names, and no file of the library goes. Remove .plexmatch Files is such a task.
+- `removesFilesTitle` is the tooltip of that label, a sentence of the task's own that says what the
+  run takes out, what takes its place where something does, and where the original goes, as Split
+  Multi-Episode Files says "Puts a new file for each episode in place of the original video, which
+  goes to the trash." It names the option it depends on where there is one, and never says that a
+  file goes to the trash where the run deletes it. Every built-in task that shows the label declares
+  it. A script task may leave it out, and its label then says only that the script can remove files
+  or folders from the library.
 - The Irreversible effect takes the danger tone too, so no label looks riskier than it.
 - `TaskRemovalLabelsInventoryTest` holds the tasks of both labels, and fails a task that removes
   tracks through the shared track removal, or names a trash output in its code, without its label,
-  unless its effect is Removes files.
+  unless its effect is Removes files. It also fails a built-in task that shows Removes Files with no
+  `removesFilesTitle`.
   The labels come from the declarations and never from a list of names, so a new task gets its
   label from what it declares.
 - `lossy` marks a task that re-encodes audio or video, and adds a Lossy label after the effect and
@@ -3143,7 +3179,8 @@ to a script too, except that a script cannot declare `stagesOutput`.
    connected app, `#[ChangesMediaServer]` beside `#[Task]` for the change in a media server it
    exists to make, `lossy` for a re-encode, `removesTracks` for a run that can leave a video
    without some of its tracks, and `takesFilesOut` for one that can take files out of the library
-   with nothing in their place. [Task labels](#task-labels) lists the rules, and
+   with nothing in their place. A task that declares `takesFilesOut` or `removesFiles` also declares
+   `removesFilesTitle`, the tooltip of its Removes Files label. [Task labels](#task-labels) lists the rules, and
    `TaskEffectInventoryTest` and `TaskRemovalLabelsInventoryTest` take the new task's rows.
    Declare `searchTerms` for words a person may search for the task by that its name and
    description do not hold, as [Task search terms](#task-search-terms) says.

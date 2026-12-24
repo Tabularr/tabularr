@@ -36,7 +36,7 @@ use App\MediaInfo\MainVideoStream;
  *
  * A view's count is otherwise kept under a stamp or change counts that every commit of a scan
  * moves, so each page opened while a scan runs counted the view again, which took 2 to 6 seconds on
- * a library of a million files. A kept view holds, in runtime.db, the number of its files in each
+ * a library of more than 500,000 files. A kept view holds, in runtime.db, the number of its files in each
  * folder, spelled byte for byte, and the folder each of its files was counted in, see
  * {@see \App\Core\Database\Schema\RuntimeSchema::keptFolderViewStatements()}. A page reads the files
  * that changed since from {@see MediaChangeJournal} and from the file ids above the highest the
@@ -57,7 +57,7 @@ use App\MediaInfo\MainVideoStream;
  * before, or as a run ends for the views the run end counts, because a build reads every file of
  * the view once, about 2 seconds for a million files, and with no run writing, the usual stored
  * counts answer as fast. A page that built the view while the run's writes went on took up to 5
- * seconds on a library of a million files, so the run builds it before its first write. Each build
+ * seconds on a library of more than 500,000 files, so the run builds it before its first write. Each build
  * fills TEMP tables in one read of the database, so its files and its journal mark agree, and then
  * copies them to runtime.db in a short write. The caller holds the view's {@see FolderCountLock},
  * so one worker builds or brings up to date a view at a time.
@@ -549,7 +549,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
      *
      * Every step is one statement over TEMP tables, so the files never pass through PHP, and the
      * memory a catch-up takes does not grow with the number of files that changed. A catch-up that
-     * read them into PHP arrays ran a web worker out of its 256 MB on 316,000 files.
+     * read them into PHP arrays ran a web worker out of its 256 MB on a large library.
      *
      * @param array{total_files: int, total_dirs: int} $totals
      * @return array{totals: array{total_files: int, total_dirs: int}, moved: int}|null
@@ -787,7 +787,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
      * {@see totals()} answered reads them, because a view that could not be brought up to date,
      * such as while another connection held runtime.db, still holds the folders from before the
      * writes it missed, and a file moved from one folder to another keeps the number of files. A page reads them in place
-     * of grouping every file of the view again, which took about 400 ms for a view of 700,000 files
+     * of grouping every file of the view again, which took about 400 ms for a view of more than 500,000 files
      * after each commit of a scan, and up to 1.2 s while the commits went on.
      *
      * @return list<array{pos: int, label: string, count: int, spellings: int}>|null

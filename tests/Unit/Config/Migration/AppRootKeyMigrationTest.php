@@ -19,7 +19,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * Removing the retired `server.app_root` from config.json.
  *
- * The key leaves the document whatever it holds: the empty string every package and the
+ * The key leaves the document whatever it holds: the empty string every package and a
  * live server carry, and a path copied from a tree install. A document without it is a pure
  * read, so a boot past the first writes nothing.
  */

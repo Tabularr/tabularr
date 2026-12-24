@@ -13,7 +13,7 @@ namespace App\Core\Database;
  * switching it would need a full `VACUUM` anyway.
  *
  * That is why a rebuilding migration makes the file grow. V72 moved a 2,250-byte column out
- * of `mediainfo_video_tracks` and repacked the table, and the reference library's file went from
+ * of `mediainfo_video_tracks` and repacked the table, and a large library's file went from
  * 5.86 GB to 7.43 GB with 355,604 free pages, 1.46 GB, inside it. Nothing leaked. A user
  * reading `filesize()` alone cannot tell that from a leak, so Settings, Database reports
  * this figure beside the size and Optimize Databases returns it.

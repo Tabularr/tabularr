@@ -54,9 +54,9 @@ final class AutomaticScheduleIntervalTest extends TestCase
 
     public function testInsufficientHistoryAndEmptyRunsUseTheTier(): void
     {
-        $resolved = $this->resolver()->derive($this->schedule(), [$this->finishedRun(70000), $this->finishedRun(70000), $this->finishedRun(70000, count: 0)], 706761);
+        $resolved = $this->resolver()->derive($this->schedule(), [$this->finishedRun(70000), $this->finishedRun(70000), $this->finishedRun(70000, count: 0)], 300_000);
         self::assertSame(7, $resolved->asInt());
-        self::assertSame('Sized for 706,761 files until 3 runs have finished.', $resolved->derivation);
+        self::assertSame('Sized for 300,000 files until 3 runs have finished.', $resolved->derivation);
         self::assertSame('No library files yet. Runs wait 7 days until files are found.', $this->resolver()->derive($this->schedule(), [], 0)->derivation);
     }
 

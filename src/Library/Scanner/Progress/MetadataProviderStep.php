@@ -28,14 +28,14 @@ final class MetadataProviderStep extends ScanStep
 {
     /**
      * Time in microseconds a metadata provider's scan pass takes per title it holds and does not
-     * owe. Production's plain scan after its first passed 9,200 such titles through TheTVDB in
+     * owe. A large library's plain scan after its first passed 9,200 such titles through TheTVDB in
      * about 0.6 s and 9,200 through TMDB in about 2 s, and this is TMDB's, the slower.
      */
     public const int HELD_TITLE_COST_MICROSECONDS = 220;
 
     /**
      * Time in microseconds a metadata provider's scan pass takes before any title, in its opening
-     * reads and searches. On production's repeat scan of 2026-11-20 TheTVDB took 4.3 s for 6
+     * reads and searches. On a large library's repeat scan of 2026-11-20 TheTVDB took 4.3 s for 6
      * titles fetched and TMDB 2.7 s for none.
      */
     public const int FIXED_COST_MICROSECONDS = 3_500_000;
@@ -237,7 +237,7 @@ final class MetadataProviderStep extends ScanStep
     /**
      * A pass that has worked {@see ScanStep::paceEvidence()} seconds and
      * {@see ScanStep::PACE_AFTER_SHARE} of its titles is sized by its own pace, because only the
-     * pass learns which titles are due. Production's Scan & Update of 2026-11-24 found every
+     * pass learns which titles are due. A large library's Scan & Update of 2026-11-24 found every
      * series due and fetched them all.
      */
     #[Override]

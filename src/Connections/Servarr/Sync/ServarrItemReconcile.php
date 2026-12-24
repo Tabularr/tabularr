@@ -509,7 +509,7 @@ final class ServarrItemReconcile
      * Looks a local title path up in a bulk catalog keyed by the service's paths.
      *
      * The translation runs on the one path being asked about rather than on the catalog. A
-     * full Radarr pull is tens of thousands of items, 38,000 on the production server, and
+     * full Radarr pull is tens of thousands of items on a large library, and
      * re-keying that into local paths builds a second index over the whole library to answer
      * one question per title. Mapping the question costs one pass over the rules.
      *

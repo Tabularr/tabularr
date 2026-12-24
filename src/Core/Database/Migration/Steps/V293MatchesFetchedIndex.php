@@ -19,7 +19,7 @@ use App\Core\Models\Result;
  * Title Matching counts the titles each provider holds a fetched row for, and Compare Providers
  * compares the ids of the two providers' rows of a title. A row of the table holds a provider's
  * facts, its overview, and its names, so reading whether it was fetched read a page of the table
- * for each title, about 46,000 a provider on a large library, which took 40 to 130 ms a count. The
+ * for each title of a provider, which on a large library took 40 to 130 ms a count. The
  * index holds, for each fetched row, its connection, its title, and the ids the counts compare, so
  * a count reads the index alone.
  *

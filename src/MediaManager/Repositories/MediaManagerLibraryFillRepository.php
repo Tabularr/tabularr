@@ -60,7 +60,7 @@ class MediaManagerLibraryFillRepository
     public function servedLibraries(): Result
     {
         // It carries `/* bulk-read-allow */` because it returns one row per library and media
-        // manager bound to it, a few dozen on the reference library.
+        // manager bound to it, a few dozen on a large library.
         $fetch = $this->sqliteStatementRunner->fetchAll(
             /* sql-identifier: served() gives literal SQL and the authority's static condition */
             'SELECT /* bulk-read-allow */ DISTINCT lp.library_id, lp.media_manager_connection_id AS connection_id, c.config_key, c.type, l.config_key AS library_key ' . self::served()

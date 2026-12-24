@@ -201,7 +201,7 @@ class MediaRowColumnResolver
      * {@see MediaColumnReferenceCatalog::JSON_BLOB_DISPLAY_CAP} characters. See
      * {@see MediaColumnReferenceCatalog::isTruncatedJsonPreviewColumn()}. A style evaluated
      * against the cell text therefore sees a preview and answers "no match" for every
-     * document whose key sits past the cap. On the production library that is 518 of the
+     * document whose key sits past the cap. On a large library that is 518 of the
      * 607 files carrying `"IsTruncated"`, so a damaged-file badge decorates 89 files where
      * the identically worded filter finds 607. Reading the full documents into PHP is not
      * the alternative, because a single `misc` reaches 829 KB.

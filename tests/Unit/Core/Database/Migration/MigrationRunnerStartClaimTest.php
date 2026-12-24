@@ -7,6 +7,9 @@ namespace Tests\Unit\Core\Database\Migration;
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Database\Migration\MigrationRunnerStartClaim;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Process\ProcessPresence;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -78,7 +81,7 @@ final class MigrationRunnerStartClaimTest extends TestCase
         file_put_contents($this->path, "not a time\n");
 
         self::assertNull((new MigrationRunnerStartClaim($this->path, self::WINDOW))->claim(1_000));
-        self::assertSame('1000', file_get_contents($this->path));
+        self::assertSame(1, (new MigrationRunnerStartClaim($this->path, self::WINDOW))->claim(1_001), 'The new start is recorded.');
     }
 
     public function testARecordThatCannotBeWrittenStillLetsTheRunnerStart(): void
@@ -112,6 +115,74 @@ final class MigrationRunnerStartClaimTest extends TestCase
             putenv($previous === false ? 'TABULARR_DATA_DIR' : 'TABULARR_DATA_DIR=' . $previous);
             AppDataRoot::resetForTests();
         }
+    }
+
+    /**
+     * The update was killed eight seconds after its runner started, and Tabularr starts again a second
+     * later: the runner is gone, so the update goes on at once. The runner that replaces it keeps its claim
+     * for the whole window, so one that ends each time it starts is not started by every request.
+     */
+    public function testAStartAfterAKilledRunnerGoesOnAtOnce(): void
+    {
+        $this->startedRunner('here');
+
+        self::assertNull($this->claimWhoseRunnerIs(ProcessPresence::Gone, 'here')->claim(1_009));
+        $this->claimWhoseRunnerIs(ProcessPresence::Gone, 'here')->startedAs(1_009, new ProcessIdentity(78, 'later'));
+        self::assertSame(2, $this->claimWhoseRunnerIs(ProcessPresence::Gone, 'here')->claim(1_011));
+        self::assertNull($this->claimWhoseRunnerIs(ProcessPresence::Gone, 'here')->claim(1_009 + self::WINDOW));
+    }
+
+    /** @return iterable<string, array{ProcessPresence, string}> What the runner reads as, and the place of the process that asks. */
+    public static function runnersThatKeepTheClaim(): iterable
+    {
+        yield 'one that runs' => [ProcessPresence::Running, 'here'];
+        yield 'one whose start mark cannot be read' => [ProcessPresence::Unconfirmed, 'here'];
+        yield 'one in another container, whose pid names nothing here' => [ProcessPresence::Gone, 'here, in another container'];
+        yield 'one on another computer' => [ProcessPresence::Gone, 'another computer'];
+    }
+
+    #[DataProvider('runnersThatKeepTheClaim')]
+    public function testARunnerThatIsNotKnownToBeGoneKeepsTheClaim(ProcessPresence $presence, string $place): void
+    {
+        $this->startedRunner('here');
+
+        self::assertSame(9, $this->claimWhoseRunnerIs($presence, $place)->claim(1_009));
+    }
+
+    /** Between the claim and the spawn no runner is recorded, so nothing says that it is gone. */
+    public function testAClaimWithNoRunnerYetIsKept(): void
+    {
+        self::assertNull($this->claimWhoseRunnerIs(ProcessPresence::Gone, 'here')->claim(1_000));
+
+        self::assertSame(1, $this->claimWhoseRunnerIs(ProcessPresence::Gone, 'here')->claim(1_001));
+    }
+
+    /** A process of its own that was killed reads as gone through the real probe, and this one reads as running. */
+    public function testTheProcessTableAnswersForAKilledRunner(): void
+    {
+        $runner = new Process([PHP_BINARY, '-r', 'sleep(60);']);
+        $runner->start();
+        $identity = ProcessIdentity::of((int) $runner->getPid());
+        $claim = new MigrationRunnerStartClaim($this->path, self::WINDOW);
+        self::assertNull($claim->claim(1_000));
+        $claim->startedAs(1_000, $identity);
+        self::assertSame(1, $claim->claim(1_001), 'the runner runs');
+
+        $runner->stop(0);
+
+        self::assertNull($claim->claim(1_002));
+    }
+
+    private function startedRunner(string $place): void
+    {
+        $claim = $this->claimWhoseRunnerIs(ProcessPresence::Running, $place);
+        self::assertNull($claim->claim(1_000));
+        $claim->startedAs(1_000, new ProcessIdentity(77, 'mark'));
+    }
+
+    private function claimWhoseRunnerIs(ProcessPresence $presence, string $place): MigrationRunnerStartClaim
+    {
+        return new MigrationRunnerStartClaim($this->path, self::WINDOW, static fn(ProcessIdentity $runner): ProcessPresence => $presence, $place);
     }
 
     /**

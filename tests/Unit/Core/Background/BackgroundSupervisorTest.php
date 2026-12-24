@@ -650,7 +650,7 @@ final class BackgroundSupervisorTest extends TestCase
 
     /**
      * A runner cannot renew its lease while Optimize Databases vacuums the database, which took
-     * six minutes on a library of a million files. On 2026-11-27 a request read that lease as
+     * six minutes on a library of more than 500,000 files. On 2026-11-27 a request read that lease as
      * stale and started a second runner beside the first, which still ran. A late heartbeat
      * whose holder still runs on this host, for a server that still runs, is waited out.
      */

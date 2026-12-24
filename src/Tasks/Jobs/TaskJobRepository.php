@@ -1397,6 +1397,20 @@ class TaskJobRepository
     }
 
     /**
+     * The runs of a task that were queued or started at or after `$since`, a naive-UTC time, oldest first.
+     *
+     * @return Result<list<TaskJob>>
+     */
+    public function createdSince(string $taskKey, string $since): Result
+    {
+        return $this->fetchJobs(
+            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" WHERE task_key = :task_key AND created_at >= :since ORDER BY id',
+            [':task_key' => [$taskKey, SQLITE3_TEXT], ':since' => [$since, SQLITE3_TEXT]],
+            'createdSince',
+        );
+    }
+
+    /**
      * When the run of the task that a person stopped last started, a DbClock time, or when it was
      * stopped for one that never started, and '' when a person stopped no run of it. What was owed to
      * the task by then is what the person stopped. A run that ended because Tabularr was stopped or

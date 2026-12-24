@@ -78,7 +78,7 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
 
     /**
      * The width in pixels that a column's usual values need, its padding included, by the column's
-     * display type, as the Media Table measured them on a library of 700,000 files.
+     * display type, as the Media Table measured them on a library of more than 500,000 files.
      */
     private const array VALUE_WIDTHS = [
         'boolean' => 43, 'integer' => 37, 'decimal' => 74, 'seconds' => 79, 'bitrate' => 93, 'bytes' => 108, 'volume_plus_entry' => 70,

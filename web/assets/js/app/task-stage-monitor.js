@@ -161,7 +161,7 @@ export function elapsedLabel(value) {
 
 /**
  * One row's counter: `done / total`, or the figure of a stage with no total, as in `71 titles,
- * 3,707 files` that a finished media server read or `149,000 of 296,000 tracks` that one walks
+ * 3,707 files` that a finished media server read or `30,500 of 59,200 tracks` that one walks
  * now, or "".
  *
  * A stage with no counter is not a failure to report: a keyset sweep and a directory walk

@@ -85,7 +85,7 @@ final class SessionAndRetiredArtifactSweepTest extends TestCase
     /**
  * `bin/scheduler.php` and `bin/library-watcher.php` were merged into
  * `bin/background-runner.php`. Their output survives every upgrade and nothing else
- * will ever look at it. 38 MB and 6.2 MB on the live server.
+ * will ever look at it. 38 MB and 6.2 MB on a live server.
  */
     public function testRetiredSchedulerAndWatcherArtifactsAreRemoved(): void
     {

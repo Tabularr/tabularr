@@ -203,6 +203,8 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 |---|---|
 | `l'm`, `\|'m`, `/'m`, `l have`, `\| think`, `-l can't`, `I-l was`, `l...`, a lone `i` | `I'm`, `I have`, `I think`, `-I can't`, `I-I was`, `I...`, `I` |
 | `lcan't`, `lsn't` | `I can't`, `Isn't` |
+| `lwant`, `lthink`, `lwill` | `I want`, `I think`, `I will` |
+| `lt's`, `ls`, `ln`, `lf`, `lnspector`, `lmpossible` | `It's`, `Is`, `In`, `If`, `Inspector`, `Impossible` |
 | `1t`, `I-1 see`, `l1 think` | `It`, `I-I see`, `I think` |
 | `[ON TVI:`, `[ Screaming \|` | `[ON TV]:`, `[ Screaming ]` |
 | `I'l`, `I'lll`, `willl` | `I'll`, `will` |
@@ -214,7 +216,7 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 | `lan` | `Ian` |
 | `= \[e}`, `2 \\[o}`, `= \[e]`, `= \[e} sir`, `\[o]!` | `- No.`, `- No,`, `- No, sir`, `- No!` |
 
-Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, a Roman numeral such as `VIII` written `Vlll`, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
+An `l` at the start of a word becomes `I` only when Tabularr's list of common English words holds the word it makes, so a name such as `lwabe` stays. Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, a Roman numeral such as `VIII` written `Vlll`, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
 
 French, Swedish, and Spanish text get the repairs of their own language:
 
@@ -224,6 +226,7 @@ French, Swedish, and Spanish text get the repairs of their own language:
 | French | `Mais ll faut`, `Que fait-ll`, `où lls sont` | `Mais il faut`, `Que fait-il`, `où ils sont` |
 | French | `Ily a`, `s'ily a` | `Il y a`, `s'il y a` |
 | French | `lci`, `lmpossible`, `ltalie` | `Ici`, `Impossible`, `Italie` |
+| French | `assis lvl`, `sortir d'lvl` | `assis ici`, `sortir d'ici` |
 | French | `Je I'ai vu`, `I'homme` | `Je l'ai vu`, `l'homme` |
 | French | `Ca va`, `comme ca` | `Ça va`, `comme ça` |
 | French | `Ft alors` | `Et alors` |
@@ -232,7 +235,7 @@ French, Swedish, and Spanish text get the repairs of their own language:
 | Spanish | `iVamos!`, `-iNo, que es para el viaje!` | `¡Vamos!`, `-¡No, que es para el viaje!` |
 | French, Swedish, Spanish | `= \[e}`, `a \\[o} señor` | `- No.`, `- No, señor` |
 
-The French repair of `Ca` and `ca` also restores a cedilla that a person left out when typing the subtitle, and not only one OCR misread, because a French subtitle without its cedilla is wrong whoever wrote it. French text keeps `Louis II`, `5 lbs`, an English `I'm` inside a French line, `CA` in capitals, and the abbreviation `ca.` before a year. Spanish writes a small `i` before a capital as `¡` only where the line, or a later line of the same cue, ends in an exclamation mark, and keeps names that start that way, such as `iPhone`, `iPad`, and `iTunes`.
+The French repair of `Ca` and `ca` also restores a cedilla that a person left out when typing the subtitle, and not only one OCR misread, because a French subtitle without its cedilla is wrong whoever wrote it. French text keeps `Louis II`, `5 lbs`, `lvl` where it is short for level, as in `lvl 20` or `mon lvl`, an English `I'm` inside a French line, `CA` in capitals, and the abbreviation `ca.` before a year. Spanish writes a small `i` before a capital as `¡` only where the line, or a later line of the same cue, ends in an exclamation mark, and keeps names that start that way, such as `iPhone`, `iPad`, and `iTunes`.
 
 Each subtitle gets the repairs of the language its text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English repairs and never the French ones. When the text is too short or too mixed to tell its language, the name decides, and the *Text errors* alert of [New Subtitles](/manual/media-table/new-subtitles) counts the repairs of the same language: a subtitle named `.en.srt` gets the English repairs, and so does one named `.enm.srt`, the code for Middle English, which some releases give English subtitles. A subtitle in a language with no list, such as an Italian one, keeps `i ragazzi` as it is, and a subtitle too short to tell whose name says no language gets no repairs.
 

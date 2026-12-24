@@ -162,7 +162,7 @@ final class AppVersionTest extends TestCase
      *
      * This is the regression the two-line stamp exists for. `AppVersion::BUILD` is empty
      * in everything that was not packaged, so the surfaces used to print `dev` for the
-     * build and a three-part version on every unpackaged install. Including the live
+     * build and a three-part version on every unpackaged install. Including a live
      * server, a plain file copy of a checkout. The stamp file now carries the same
      * `rev-list --count` packaging would have written, so those installs report the
      * four-part form of the commit they are on.

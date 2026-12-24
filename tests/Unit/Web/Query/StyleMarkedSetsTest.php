@@ -221,7 +221,7 @@ final class StyleMarkedSetsTest extends TestCase
      * A style with groups on a file's general track, its release, its video tracks, its media
      * manager's file, season, or episode, or a title's or a season's completion is read from a set
      * for each, so its Preview never falls back to the table's statement, which tests every file of
-     * the library: 0.45 to 0.8 s for these three styles on a library of a million files. Each group
+     * the library: 0.45 to 0.8 s for these three styles on a library of more than 500,000 files. Each group
      * here marks a live file, a removed one, and one in a work folder, and the sets name the files
      * the table names.
      */
@@ -275,7 +275,7 @@ final class StyleMarkedSetsTest extends TestCase
     /**
      * The sets of a file's MediaInfo tracks are read after the others, and the sets of its general
      * track last, because a rule no index reads, such as Problem Marks' search of the general track's
-     * extra fields, reads a row of every file, 260 ms on a library of a million files when it finds
+     * extra fields, reads a row of every file, 260 ms on a library of more than 500,000 files when it finds
      * fewer files than the cap. Its media manager's set holds more files than the cap in 30 ms and
      * ends the read, and so does its video tracks' set where no media manager is connected.
      */

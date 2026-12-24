@@ -21,6 +21,8 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Dvd\DvdSubtitleStream;
+use App\MediaProcessing\Subtitles\Dvd\DvdVobPacks;
 use App\MediaProcessing\Subtitles\Extraction\Matroska\IndexedFiles;
 use App\MediaProcessing\Subtitles\Extraction\Matroska\IndexedSubtitleRead;
 use App\MediaProcessing\Subtitles\Extraction\Matroska\MatroskaSubtitleFrame;
@@ -39,6 +41,9 @@ use App\MediaProcessing\Subtitles\Extraction\Matroska\MkvExtractFormat;
  * mkvextract reads the whole file as before, so a caller never knows which way ran. Every other
  * container, and the codecs and clocks the index way does not write, are read by the tool that read
  * them before, over the whole file. Each read logs which way ran and why.
+ *
+ * The VobSub tracks of a DVD's VOB file whose IFO file is known are read by this class itself, over
+ * the whole file, because no tool writes them with the colors and the language the IFO holds.
  *
  * A caller that runs a tool its own way, with a limit on what it writes or a stop when a task moves
  * the video, hands over how to run the tool, and the reader builds the command line.
@@ -123,6 +128,79 @@ class EmbeddedSubtitleReader
         }
 
         return $this->ran($command, $run);
+    }
+
+    /**
+     * Writes VobSub tracks of a DVD's VOB file into `.idx` files, each with its `.sub` file beside
+     * it, with the colors and the language the DVD's IFO file gives each. The `.sub` file holds the
+     * track's packs as the VOB holds them. A picture whose start the VOB cuts off is left out.
+     *
+     * @param list<array{stream: DvdSubtitleStream, file: string}> $tracks each track and its `.idx` file
+     * @return Result<null>
+     */
+    public function extractDvdTracks(string $vobPath, array $tracks): Result
+    {
+        $started = $this->clock->now();
+        $entries = [];
+        $handles = [];
+        $files = [];
+        $failure = null;
+        $vob = @fopen(WindowsLongPath::forPhp($vobPath), 'rb');
+        if ($vob === false) {
+            return Result::fileSystemFailure('Could not open the VOB file: ' . LogText::path($vobPath))->withCategory(LogCategory::forClass(self::class));
+        }
+        foreach ($tracks as $track) {
+            $substream = $track['stream']->substream;
+            $sub = substr($track['file'], 0, -4) . '.sub';
+            $handle = @fopen(WindowsLongPath::forPhp($sub), 'wb');
+            if ($handle === false) {
+                $failure = $sub;
+                break;
+            }
+            array_push($files, $sub, $track['file']);
+            $handles[$substream] = $handle;
+            $entries[$substream] = [];
+        }
+        $written = array_fill_keys(array_keys($handles), 0);
+        if ($failure === null) {
+            foreach (DvdVobPacks::subtitles($vob, array_keys($handles)) as [$substream, $pack, $time]) {
+                if ($time !== null) {
+                    $entries[$substream][] = DvdSubtitleStream::indexEntry($time, $written[$substream]);
+                } elseif ($entries[$substream] === []) {
+                    continue;
+                }
+                if (@fwrite($handles[$substream], $pack) !== strlen($pack)) {
+                    $failure = $vobPath;
+                    break;
+                }
+                $written[$substream] += strlen($pack);
+            }
+        }
+        fclose($vob);
+        foreach ($handles as $handle) {
+            fclose($handle);
+        }
+        foreach ($failure === null ? $tracks : [] as $track) {
+            $index = $track['stream']->indexHeader() . implode('', $entries[$track['stream']->substream]);
+            if (@file_put_contents(WindowsLongPath::forPhp($track['file']), $index) !== strlen($index)) {
+                $failure = $track['file'];
+                break;
+            }
+        }
+        if ($failure !== null) {
+            foreach ($files as $file) {
+                if (is_file(WindowsLongPath::forPhp($file))) {
+                    @unlink(WindowsLongPath::forPhp($file));
+                }
+            }
+
+            return Result::fileSystemFailure('Could not write the VobSub tracks of ' . LogText::path($vobPath) . ' into the temp folder: '
+                . PhpErrorMessage::last('the write came back short'))->withCategory(LogCategory::forClass(self::class));
+        }
+        $this->logger->info('Read ' . CountFormatter::withNoun(count($tracks), 'VobSub track', 'VobSub tracks') . ' of ' . LogText::path($vobPath)
+            . ' with the colors of its IFO file over the whole file in ' . $this->millisecondsSince($started) . ' ms.', LogCategory::forClass(self::class));
+
+        return Result::success('', LogLevel::Debug);
     }
 
     /**

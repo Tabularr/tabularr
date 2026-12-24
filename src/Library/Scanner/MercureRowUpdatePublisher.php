@@ -31,7 +31,7 @@ use App\Realtime\RowMutation\RowMutationEvent;
  *
  * A row mutation or scanning badge that presence suppresses is counted rather than logged, and
  * each flush logs the counts in one line. A first scan inserts every file and reads media info
- * for each, and one line per file was 452,000 and 650,000 identical lines.
+ * for each, and one line per file was hundreds of thousands of identical lines.
  *
  * Every event goes to the media-rows topic, which the Media Table subscribes to by its exact
  * name. The browser routes each event to its row by the media_file_id in the payload, and the

@@ -178,7 +178,7 @@ class MetadataProviderSourceIdRepository
     {
         $kinds = SqlFragment::inList('kind', [MediaKind::Movie->titleKind(), MediaKind::Series->titleKind()], new SqlPlaceholderAllocator());
         $ids = $this->runner->fetchColumnList(
-            /* bulk-read-allow: one int per movie and series title, 47,000 on the reference library */
+            /* bulk-read-allow: one int per movie and series title, tens of thousands on a large library */
             'SELECT id FROM media_titles WHERE ' . $kinds->sql . ' ORDER BY id',
             $kinds->bindings,
             'metadata provider titles in every library',

@@ -267,7 +267,7 @@ final readonly class JobInputRepository
      *
      * The list is read a slice of {@see LIST_SLICE_BYTES} at a time, and each path is read out of the
      * slices as the JSON string it is stored as, because SQLite's own `json_each()` parses the whole
-     * document first, which for a list of 220,000 files took the runner to 234 MB. A list that is no
+     * document first, which for a list of hundreds of thousands of files took the runner to 234 MB. A list that is no
      * JSON array hands over none. A waiting scan's folders are read from `scan_owed_folders` as
      * {@see targetPaths()} reads them.
      *

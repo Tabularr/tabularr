@@ -153,6 +153,9 @@ class MediaInfoService
      */
     private ?array $writersToRead = null;
 
+    /** The reads of the writers of statistics tags of the run in progress, or null outside one. */
+    private ?StatisticsWriterRun $writerRun = null;
+
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
         private readonly Config              $config,
@@ -372,10 +375,12 @@ class MediaInfoService
      *          {@see SettingsRegistry::MEDIAINFO_STAT_ASK_BATCH} that reads several files at
      *          once checks. A scan says on its line that the files are checked until the
      *          first read ends.
+     * @param StatisticsWriterRun|null $writerRun The reads of the writers of statistics tags of the whole
+     *          run, which a scan passes to each of its calls, or null for a run of this call alone.
      *
      * @return array{processed:int, skipped:int, refreshed:int, failed:int, gone:int}
      */
-    public function populateForMediaFileIds(array $mediaFileIds, ?callable $onFilePopulated = null, ?SilentShareBudget $shares = null, array $inDetail = [], bool $readsTimedOutOnceMore = false, ?\Closure $onChecked = null): array
+    public function populateForMediaFileIds(array $mediaFileIds, ?callable $onFilePopulated = null, ?SilentShareBudget $shares = null, array $inDetail = [], bool $readsTimedOutOnceMore = false, ?\Closure $onChecked = null, ?StatisticsWriterRun $writerRun = null): array
     {
         // De-duplicated up front rather than through getLiveMediaFilesByIds()' own
         // array_unique, which sees a single chunk, so a duplicate id straddling two chunks
@@ -388,7 +393,7 @@ class MediaInfoService
         try {
             $detailed = array_values(array_intersect($ids, array_map('intval', $inDetail)));
             if ($detailed === []) {
-                return $this->withSilentShareBudget($shares, false, fn(): array => $this->populateIdsInChunks($ids, $onFilePopulated));
+                return $this->withSilentShareBudget($shares, false, fn(): array => $this->populateIdsInChunks($ids, $onFilePopulated), $writerRun);
             }
             $others = array_values(array_diff($ids, $detailed));
 
@@ -405,7 +410,7 @@ class MediaInfoService
                 }
 
                 return $stats;
-            });
+            }, $writerRun);
         } finally {
             $this->readsTimedOutOnceMore = false;
             $this->onChecked = null;
@@ -466,13 +471,16 @@ class MediaInfoService
      * No populate waits on a silent share without limit. Each share gets
      * {@see SettingsRegistry::SCAN_SILENT_FOLDER_LIMIT_SECONDS} of silence for the run, and its
      * files are left unread once that is spent. A caller that populates in several calls, such
-     * as a scan, passes one budget to all of them and reports it itself.
+     * as a scan, passes one budget to all of them and reports it itself. The reads of the writers of
+     * statistics tags end together in the same way, for `$writerRun` or for this populate alone.
      *
      * @param \Closure(): array{processed:int, skipped:int, refreshed:int, failed:int, gone:int} $populate
      * @return array{processed:int, skipped:int, refreshed:int, failed:int, gone:int}
      */
-    private function withSilentShareBudget(?SilentShareBudget $shares, bool $forced, \Closure $populate): array
+    private function withSilentShareBudget(?SilentShareBudget $shares, bool $forced, \Closure $populate, ?StatisticsWriterRun $writerRun = null): array
     {
+        $previousRun = $this->writerRun;
+        $this->writerRun = $writerRun ?? new StatisticsWriterRun();
         $previous = $this->shares;
         $budget = $shares ?? new SilentShareBudget();
         $this->shares = $budget;
@@ -481,6 +489,7 @@ class MediaInfoService
             return $populate();
         } finally {
             $this->shares = $previous;
+            $this->writerRun = $previousRun;
             $this->answeredAt = [];
             if ($shares === null) {
                 $budget->report($this->logger, LogCategory::forClass(self::LOG_CATEGORY), $forced);
@@ -647,11 +656,12 @@ class MediaInfoService
      *        long refresh moves the caller's progress bar.
      * @param SilentShareBudget|null $shares The scan's budget, which holds the roots the scan
      *        found lost, so their files are left unread and keep what they had.
+     * @param StatisticsWriterRun|null $writerRun As in {@see populateForMediaFileIds()}.
      * @return array{processed:int, skipped:int, refreshed:int, failed:int, gone:int}
      */
-    public function populateForLibraryForceRefresh(array $directoryPrefixes, WorkProgressListener $progress = new NullWorkProgress(), ?SilentShareBudget $shares = null): array
+    public function populateForLibraryForceRefresh(array $directoryPrefixes, WorkProgressListener $progress = new NullWorkProgress(), ?SilentShareBudget $shares = null, ?StatisticsWriterRun $writerRun = null): array
     {
-        return $this->withSilentShareBudget($shares, true, fn(): array => $this->populateForLibraryInternal($directoryPrefixes, true, $progress->advance(...)));
+        return $this->withSilentShareBudget($shares, true, fn(): array => $this->populateForLibraryInternal($directoryPrefixes, true, $progress->advance(...)), $writerRun);
     }
 
     /**
@@ -828,11 +838,11 @@ class MediaInfoService
     {
         $paths = $this->writersToRead ?? [];
         $this->writersToRead = [];
-        if ($paths === []) {
+        if ($paths === [] || $this->writerRun?->isOver() === true) {
             return;
         }
         $stored = [];
-        foreach ($this->statisticsWriters->readMany($paths, $atOnce) as $mediaFileId => $read) {
+        foreach ($this->statisticsWriters->readMany($paths, $atOnce, run: $this->writerRun) as $mediaFileId => $read) {
             if ($read->isFailure()) {
                 continue;
             }
@@ -1895,7 +1905,7 @@ class MediaInfoService
      * A failed probe writes a row too. mediainfo answers, the row records its version and
      * no usable field, with no format, no duration and no streams, and its `source_size`
      * and `source_mtime` match the file, because the file is fine and mediainfo could not
-     * read it. The stat test then says fresh forever. On the reference library that leaves
+     * read it. The stat test then says fresh forever. On a large library that leaves
      * 365 files permanently undescribed, 319 of them MP3s carrying ID3v2 tags up to
      * 17.8 MB, which mediainfo will not parse past, reproduced on MediaInfoLib v23.11,
      * v25.04 and v26.01, so it is neither a version gap nor a timeout.
@@ -2351,7 +2361,7 @@ class MediaInfoService
         if ($this->writersToRead !== null && VideoBitrate::needsStatisticsWriter($record)) {
             $this->writersToRead[$mediaFileId] = $filePath;
         } else {
-            $record = $this->statisticsWriters->complete($record, $filePath);
+            $record = $this->statisticsWriters->complete($record, $filePath, $this->writerRun);
         }
         $replaceResult = $this->storeRecord($record);
         if ($replaceResult->isFailure()) {
@@ -2644,6 +2654,13 @@ class MediaInfoService
             return Result::successWithString(MediaInfoReadCommand::NOTHING_READ);
         }
         if ($execResult->isFailure()) {
+            // MediaInfo 26.12 and later end with exit code 1 on a file they cannot open, and give the
+            // same answer with no media section that earlier releases gave with exit code 0, so it is
+            // the answer here too and the caller asks ffprobe about the file.
+            if ($this->execCommand->returnCode() === 1 && !$this->execCommand->timedOut() && $this->reportsNoMediaSection($this->execCommand->stdout())) {
+                return Result::successWithString($this->execCommand->stdout());
+            }
+
             return Result::invalidMetadataFailure('MediaInfo could not read ' . LogText::path($filePath))->withCause($execResult);
         }
 
@@ -3198,7 +3215,7 @@ class MediaInfoService
      * The condition is narrow: a fresh mediainfo probe that produced a record describing no
      * content. A healthy library therefore never invokes ffprobe, which matters because
      * ffprobe costs about 43 ms per file against mediainfo's 13 ms and cannot be batched.
-     * On the reference library it fires for 365 files, once.
+     * On a large library it fires for 365 files, once.
      *
      * When ffprobe cannot help either, the record still describes nothing, and
      * {@see persistFromJson()} stores the unreadable verdict through {@see recordUnreadable()},

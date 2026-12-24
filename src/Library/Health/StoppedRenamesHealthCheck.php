@@ -8,9 +8,12 @@ use App\Config\SettingsRegistry;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Rename\NameTradeAside;
 use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\OwedNameTrade;
@@ -19,6 +22,8 @@ use App\Library\Rename\OwedRenameRun;
 use App\Library\Rename\OwedRenameRunRepository;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\OwedSidecarMoves;
+use App\Library\Rename\OwedTitleFolderMove;
+use App\Library\Rename\OwedTitleFolderMoveRepository;
 use App\MediaManager\UnfinishedManagerRenames;
 use Override;
 
@@ -42,6 +47,9 @@ final class StoppedRenamesHealthCheck implements HealthCheck
     /** The title of a stopped run whose renamed files the library still lists by their old file names. */
     private const string RUN_TITLE = 'The library still lists renamed files by their old file names';
 
+    /** The title of a renamed title folder whose title the library still lists at the old folder. */
+    private const string TITLE_FOLDER_TITLE = 'The library still lists a title by its old folder name';
+
     /** What to do while the library folder of a stopped run's files does not answer or is not there. */
     private const string WHAT_TO_DO_FOR_THE_LIBRARY = 'Connect the disk or the network share that holds the library folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.';
 
@@ -54,6 +62,7 @@ final class StoppedRenamesHealthCheck implements HealthCheck
         private readonly OwedNameTradeRepository   $trades,
         private readonly OwedSidecarMoveRepository $sidecarMoves,
         private readonly OwedRenameRunRepository   $renameRuns,
+        private readonly OwedTitleFolderMoveRepository $titleFolderMoves,
         private readonly ResultHandler             $resultHandler,
     ) {}
 
@@ -61,16 +70,21 @@ final class StoppedRenamesHealthCheck implements HealthCheck
     #[Override]
     public function issues(): array
     {
-        $trades = $this->trades->all()->log($this->resultHandler, __METHOD__);
-        $sidecarMoves = $this->sidecarMoves->all()->log($this->resultHandler, __METHOD__);
-        $renameRuns = $this->renameRuns->all()->log($this->resultHandler, __METHOD__);
-        if ($trades->isFailure() || $sidecarMoves->isFailure() || $renameRuns->isFailure()) {
+        // Most of the time no rename waits, so one statement asks which kinds do, and only those are read.
+        $waiting = $this->titleFolderMoves->rows->reasonsThatWait()->log($this->resultHandler, __METHOD__);
+        $reasons = $waiting->isSuccess() ? $waiting->getValue() : [];
+        $trades = (in_array(OwedWorkLedger::NAME_TRADE, $reasons, true) ? $this->trades->all() : self::noneWait())->log($this->resultHandler, __METHOD__);
+        $sidecarMoves = (in_array(OwedWorkLedger::SIDECAR_MOVE, $reasons, true) ? $this->sidecarMoves->all() : self::noneWait())->log($this->resultHandler, __METHOD__);
+        $renameRuns = (in_array(OwedWorkLedger::RENAME_RUN, $reasons, true) ? $this->renameRuns->all() : self::noneWait())->log($this->resultHandler, __METHOD__);
+        $titleFolderMoves = (in_array(OwedWorkLedger::TITLE_FOLDER_MOVE, $reasons, true) ? $this->titleFolderMoves->all() : self::noneWait())->log($this->resultHandler, __METHOD__);
+        if ($waiting->isFailure() || $trades->isFailure() || $sidecarMoves->isFailure() || $renameRuns->isFailure() || $titleFolderMoves->isFailure()) {
             return [HealthIssue::notChecked(self::KEY, 'Could not check for files that a stopped task left without their file names', 'the renames in its database', 'any file waits for its file name')];
         }
         $issues = [
             ...array_map(self::trade(...), array_values(array_filter($trades->getValue(), static fn(OwedNameTrade $trade): bool => $trade->note->why !== ''))),
             ...array_map(self::sidecars(...), array_values(array_filter($sidecarMoves->getValue(), static fn(OwedSidecarMoves $owed): bool => $owed->note->why !== ''))),
             ...array_map(self::run(...), array_values(array_filter($renameRuns->getValue(), static fn(OwedRenameRun $run): bool => $run->note->why !== ''))),
+            ...array_map(self::titleFolder(...), array_values(array_filter($titleFolderMoves->getValue(), static fn(OwedTitleFolderMove $move): bool => $move->note->why !== ''))),
         ];
         $more = count($issues) - SettingsRegistry::STOPPED_RENAME_HEALTH_LIMIT;
         if ($more < 1) {
@@ -81,6 +95,12 @@ final class StoppedRenamesHealthCheck implements HealthCheck
             ...array_slice($issues, 0, SettingsRegistry::STOPPED_RENAME_HEALTH_LIMIT),
             new HealthIssue(self::KEY . '.more', HealthSeverity::Warning, 'More files wait for their file names', sprintf('Tabularr could not finish %s that stopped tasks left either.', CountFormatter::withNoun($more, 'more rename', 'more renames'))),
         ];
+    }
+
+    /** @return Result<array{}> */
+    private static function noneWait(): Result
+    {
+        return Result::successWithArray([], 'None waits.', LogLevel::Debug);
     }
 
     private static function trade(OwedNameTrade $trade): HealthIssue
@@ -120,6 +140,16 @@ final class StoppedRenamesHealthCheck implements HealthCheck
             HealthSeverity::Warning,
             self::RUN_TITLE,
             'A task was stopped after it renamed files, and the library still lists them by their old file names, because ' . rtrim($run->note->why, '.') . '. ' . self::WHAT_TO_DO_FOR_THE_LIBRARY,
+        );
+    }
+
+    private static function titleFolder(OwedTitleFolderMove $move): HealthIssue
+    {
+        return new HealthIssue(
+            self::KEY . '.title-folder.' . $move->id,
+            HealthSeverity::Warning,
+            self::TITLE_FOLDER_TITLE,
+            sprintf('A task was stopped while the title folder %s was renamed to %s, and the library still lists it by its old folder name, because %s. ', basename($move->oldPath), basename($move->newPath), rtrim($move->note->why, '.')) . self::WHAT_TO_DO_FOR_THE_LIBRARY,
         );
     }
 

@@ -29,7 +29,7 @@ use App\Web\Models\MediaQueryState;
  *
  * A style's conditions join with OR, each one on a different table, so no index answers the whole
  * condition and the table's own statement reads every file: two seconds for Recently Added or
- * Missing IDs on a library of a million files that marks fewer than a thousand. Here each OR group
+ * Missing IDs on a library of more than 500,000 files that marks fewer than a thousand. Here each OR group
  * is answered from the table of one of its rules, such as the Plex episodes added this week, and the
  * files those rows belong to are the files the group marks. A source's files are those of all its
  * groups, so Recently Added reads 15 sets: the file, the title, the Servarr title and file, the
@@ -288,7 +288,7 @@ final readonly class StyleMarkedSets
      * Media table's set of that rule, {@see FilterSetSourceBuilder::filterSetSourceForRule()}, so the
      * set holds every file the rule marks. That statement reads the rows of the one table, about
      * 30 ms for a media manager's files and 230 ms for the general tracks' extra fields on a library
-     * of a million files, where the table's own statement tests every file. The table's own
+     * of more than 500,000 files, where the table's own statement tests every file. The table's own
      * condition tests the set's files, which applies the rule that the media manager can be used.
      * Null for another source, and for a rule a missing row meets, which has no set of rows.
      *
@@ -529,7 +529,7 @@ final readonly class StyleMarkedSets
     /**
      * Whether a group is one rule on Duplicate Group Size, which no index of the table answers, so
      * a style of that rule alone is read from its set rather than by the table's statement, which
-     * groups every file of the library by its content: 7 to 9 s on a library of a million files.
+     * groups every file of the library by its content: 7 to 9 s on a library of more than 500,000 files.
      *
      * @param list<array<string, mixed>> $group
      */

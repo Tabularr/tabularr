@@ -165,7 +165,7 @@ The pattern language is a glob, specifically SQLite's `GLOB` dialect (`*` crossi
 `?`, `[abc]`, `[a-z]`, `[^abc]`, anchored at both ends), for three reasons that are all
 about where the pattern runs:
 
-1. It runs per file, every scan, over about 700k paths. A user-supplied regex can backtrack
+1. It runs per file, every scan, over every path of the library. A user-supplied regex can backtrack
    catastrophically, and the only symptom would be a scan that never finishes. A glob has
    no user-controlled quantifiers, so its compiled form is linear by construction.
 2. It has to mean the same thing in PHP and in SQL, which the section below covers. SQLite

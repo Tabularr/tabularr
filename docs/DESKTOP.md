@@ -8,6 +8,8 @@ covers:
   - deploy/windows/startup-shortcut.ps1
   - deploy/windows/stop-tray.ps1
   - deploy/windows/stop-install-processes.ps1
+  - deploy/windows/open-windows-again.ps1
+  - deploy/windows/person-task.ps1
   - deploy/windows/install-logon-task.ps1
   - deploy/windows/tabularr-task.xml
   - deploy/linux/tabularr-ui.sh
@@ -437,6 +439,30 @@ apps, in Task Manager, in the taskbar's list of icons, and on each notification.
 - `--port=N` and `--data-dir=PATH` point it at another server, and `--log` writes its states to the
   console it was started from. Every shortcut starts it without one.
 
+### The window after an update on Windows
+
+Setup ends every open window before it replaces the files, because the window holds one of them, and
+the finish page that offers to open Tabularr is skipped in the silent run of an update from the app.
+So Setup opens the windows again itself, for each person who had one open.
+
+- Setup's first sweep, `stop-install-processes.ps1` with `-WindowList`, writes the session and the
+  account of each open window before anything ends it, and its last sweep adds a window opened since.
+  One process holds all windows of a person, so the list has one line for each person.
+- At Setup's end, `OpenWindowsAgain()` in `tabularr.iss` runs `deploy/windows/open-windows-again.ps1`.
+  It writes a shortcut that passes `--after-update=window` into the program folder, opens it in the
+  session of each account through a one-time task, as `person-task.ps1` does for the tray icon, and
+  removes the shortcut. The person's own desktop starts the window, so it never runs elevated.
+- The Server answers by then. Where it did not start, or Setup stopped halfway, the window opens too
+  and says why. A Setup a person clicked through leaves its own session to the finish page.
+- Each window comes back on its page. `desktop/src/open_windows.rs` keeps the page of every open window
+  in `.open-windows.json` beside `.window-state.json`, from WebView2's `SourceChanged`, which it raises
+  for a page load and for an address a page gives itself. The path is kept without the port, and a path
+  that leads away from the Server is not opened. The file goes when the last window closes, and a
+  window with `--port=N` writes none. A version that kept no such file gives one window on the first
+  page.
+- The window opens above the other windows and takes no keyboard focus from the one a person types in,
+  because the update ends at a moment nobody chose.
+
 ### Service control
 
 In the Service shape the tray's Start Server, Stop Server, and Restart Server, the Start menu
@@ -575,8 +601,8 @@ open Tabularr again with `--port=N`. On Linux and macOS the dialog says to quit 
 icon in the tray or the menu bar instead.
 
 A later launch reaches the running process through `tauri-plugin-single-instance`, a named mutex
-and a hidden window that receives `WM_COPYDATA`. The plugin is a copy of 2.5.5, the release made
-for Tauri 2.12, in `desktop/crates/tauri-plugin-single-instance`, which `[patch.crates-io]` in
+and a hidden window that receives `WM_COPYDATA`. The plugin is a copy of 2.5.5, its newest
+release for Tauri 2, in `desktop/crates/tauri-plugin-single-instance`, which `[patch.crates-io]` in
 `desktop/Cargo.toml` puts in place of the published one, because the published one waits only 1 s
 for the running process's hidden window, so a launch that found the mutex before the running
 process had made that window exits with its arguments lost, and because it sends the arguments
@@ -588,7 +614,7 @@ do not match its bytes or whose text is not UTF-8, reads the "|"-joined text of 
 the first instance itself if the running process ends meanwhile. Its own tests send an argument
 that holds `|`, an empty argument, and one in another script, refuse a message cut short, and read
 an older build's joined text, and `DesktopTauriReleaseTest` holds the copy to the release the
-lockfile resolves and to the Tauri minor the window uses.
+lockfile resolves, and the lockfile to a Tauri no older than the copy needs.
 
 - The window process takes the app ID `com.tabularr.tabularr.shell`, which the Start menu
   shortcut declares, before its first window opens, so a window opened from the desktop icon
@@ -1456,7 +1482,8 @@ was replaced while it was closed may next start at sign-in.
 that an update put in place, so it comes back as the old one was. `nothing` sets the new Server up
 and ends before Tauri starts, so nothing shows on a Mac whose person had quit the app. In each case
 an app whose new Server does not come up opens its window and says why. PACKAGING.md "Updates" says
-how the script learns what was on the screen.
+how the script learns what was on the screen. On Windows Setup passes `window` alone, as "The window
+after an update on Windows" below says.
 
 Start at Sign-In, shown as Open in the Menu Bar When I Sign In, is the presence of
 `~/Library/LaunchAgents/com.tabularr.tabularr.window.plist`, which runs the app's own

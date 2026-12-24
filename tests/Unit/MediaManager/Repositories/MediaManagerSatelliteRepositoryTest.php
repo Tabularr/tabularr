@@ -850,7 +850,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
     /**
      * upsertEpisode find-or-create of both the volume and the entry for EVERY
      * caller minted a media_entries row for every episode/track the API
-     * reported. 54,000 phantom series entries and 876 music ones, none reachable from
+     * reported. Tens of thousands of phantom series entries and 876 music ones, none reachable from
      * any file. Both halves are asserted: no canonical row appears, and no satellite
      * row is written against a canonical row that does not exist.
      */

@@ -10,7 +10,7 @@ namespace App\Tasks\User\Subtitles;
  */
 enum ImageBasedTrackGapKind
 {
-    /** A VobSub track of a VOB or an MPG file, which holds neither its language nor its colors. */
+    /** A VobSub track of a VOB or an MPG file, which holds neither its language nor its colors, with no IFO file that gives them. */
     case ProgramStream;
     /** A track tagged undetermined, whose language picks no model. */
     case Undetermined;

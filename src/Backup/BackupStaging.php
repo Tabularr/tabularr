@@ -316,7 +316,7 @@ final readonly class BackupStaging
      * row out, because the identity chain keeps every row, so a backup that holds such a path is
      * refused whole. It is a backup written by hand, by another program, or before those checks.
      * The plain path columns of {@see nulByteColumns()} are read as bytes, and its JSON columns for
-     * the byte as JSON writes it, `\u0000`. On a copy of 1,076,730 files the read of
+     * the byte as JSON writes it, `\u0000`. On a copy of more than 500,000 files the read of
      * `media_files.file_path` and `nfo_files.file_path`, the two largest, took about 10.5 seconds, beside the
      * tens of seconds of `quick_check`. A table or a column an older backup lacks is passed by.
      *

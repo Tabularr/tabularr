@@ -24,7 +24,7 @@ use App\Library\Files\MediaWriteTransaction;
  *
  * Three triggers on `media_files` keep `fts5_search_file_names` in step, and the insert trigger
  * costs each new file about 1 ms and 14 pages of the write-ahead log, so a first scan of a
- * library of a million files spent 8 to 18 minutes on it where building the whole index once
+ * library of more than 500,000 files spent 8 to 18 minutes on it where building the whole index once
  * takes about 20 s. A walk about to pass {@see SettingsRegistry::SCAN_FILE_NAME_INDEX_ASIDE_FILES}
  * new files drops the three triggers in one transaction and writes the rest without them, and
  * when the walk ends, however it ends, the index is built again from `media_files` and the

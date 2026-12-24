@@ -152,7 +152,7 @@ class ServarrLookupClient extends AbstractServarrClient
      * Where the type declares {@see \App\Connections\Servarr\Models\ServarrTypeMeta::$lookupOmitsLibraryFields},
      * the item is read again by its internal id, because Sonarr's lookup
      * answers a held series without its alternate titles. The filtered library route,
-     * GET /series?tvdbId=, answers them too but costs about 8 s per call on a 12,000-series
+     * GET /series?tvdbId=, answers them too but costs about 8 s per call on a large
      * library, against about 0.05 s for GET /series/{id}.
      *
      * A failed read by id returns null, which the shared failure tracker has counted, rather

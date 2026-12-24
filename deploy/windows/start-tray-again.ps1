@@ -12,16 +12,9 @@
     finish page or after an update Tabularr started.
 
     So Setup's sweep, stop-install-processes.ps1 with -ClosedList, writes the session and the account
-    of each icon it closed, and Setup runs this once the install finished. For each account it
-    registers a one-time scheduled task of that account, as the Desktop shape's update does with its
-    'Tabularr Update' task, because Task Scheduler runs a task of a signed-in person in that person's
-    session with their own rights, and registering one for another account needs no password. The task
-    opens the tray's Startup shortcut through explorer.exe, as the finish page's entry does, so the icon
-    starts as it does at sign-in, without a console window, and the task ends at once. This removes the
-    task once it ran. A task left behind, by a Setup ended halfway, runs once two minutes later and
-    Windows then deletes it, because its one run time has passed.
-
-    An account signed in to two sessions gets one task, which Windows runs in one of them.
+    of each icon it closed, and Setup runs this once the install finished. For each account it opens the
+    tray's Startup shortcut in that person's session through a one-time task, as person-task.ps1 says,
+    so the icon starts as it does at sign-in.
 
     Dot-sourced without -List, it only defines its functions.
 
@@ -54,29 +47,7 @@ $ErrorActionPreference = 'Continue'
 
 $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $PSScriptRoot 'stop-install-processes.ps1')
-
-# The accounts to start the icon again for, each once, in the order of the list. A line that is not a
-# session and a security identifier is left out, and so is session 0, where no person signs in.
-function Get-TabularrTrayAccountsToStart {
-    param([string] $List, [int] $ExceptSession = -1)
-
-    $accounts = New-Object System.Collections.Generic.List[string]
-    if (-not (Test-Path -LiteralPath $List -PathType Leaf)) {
-        return $accounts.ToArray()
-    }
-    foreach ($line in [System.IO.File]::ReadAllLines($List)) {
-        if ($line -notmatch '^(\d+)\t(S-1-\d+(?:-\d+)+)$') {
-            continue
-        }
-        $session = [int] $Matches[1]
-        $sid = $Matches[2]
-        if ($session -eq 0 -or $session -eq $ExceptSession -or $accounts.Contains($sid)) {
-            continue
-        }
-        $accounts.Add($sid)
-    }
-    return $accounts.ToArray()
-}
+. (Join-Path $PSScriptRoot 'person-task.ps1')
 
 function Get-TabularrTrayTaskName {
     param([string] $Sid)
@@ -84,66 +55,16 @@ function Get-TabularrTrayTaskName {
     return 'Tabularr Tray Icon ' + $Sid
 }
 
-# The account's name, such as WIN11-LAB\pat, which Task Scheduler shows, or the security identifier
-# when Windows cannot name it.
-function Get-TabularrAccountName {
-    param([string] $Sid)
-
-    try {
-        return (New-Object System.Security.Principal.SecurityIdentifier $Sid).Translate([System.Security.Principal.NTAccount]).Value
-    } catch {
-        return $Sid
-    }
-}
-
-# The task's parts: it runs as the person, only while they are signed in, without administrator
-# rights, and has one run time two minutes ahead, after which Windows deletes it.
-function New-TabularrTrayTask {
-    param([string] $Sid, [string] $Shortcut)
-
-    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2)
-    $trigger.EndBoundary = (Get-Date).AddMinutes(3).ToString('s')
-    return @{
-        Action    = New-ScheduledTaskAction -Execute 'explorer.exe' -Argument ('"' + $Shortcut + '"')
-        Principal = New-ScheduledTaskPrincipal -UserId (Get-TabularrAccountName -Sid $Sid) -LogonType Interactive -RunLevel Limited
-        Settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-            -ExecutionTimeLimit (New-TimeSpan -Minutes 1) -DeleteExpiredTaskAfter (New-TimeSpan -Seconds 0)
-        Trigger   = $trigger
-    }
-}
-
-# Registers the task, starts it, waits until it ran, and removes it. Returns one line for Setup's log.
+# Starts the icon in the person's session and returns one line for Setup's log.
 function Start-TabularrTrayAgain {
     param([string] $Sid, [string] $Shortcut, [int] $Seconds)
 
-    $name = Get-TabularrTrayTaskName -Sid $Sid
     $account = Get-TabularrAccountName -Sid $Sid
-    try {
-        $task = New-TabularrTrayTask -Sid $Sid -Shortcut $Shortcut
-        Register-ScheduledTask -TaskName $name -TaskPath '\' -Action $task.Action -Principal $task.Principal `
-            -Settings $task.Settings -Trigger $task.Trigger -Force -ErrorAction Stop | Out-Null
-        Start-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction Stop
-    } catch {
-        Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
-        return "Could not start the tray icon of $account again: " + $_.Exception.Message
+    $task = Invoke-TabularrPersonTask -Name (Get-TabularrTrayTaskName -Sid $Sid) -Sid $Sid -Shortcut $Shortcut -Seconds $Seconds
+    if ($task.Reason -ne '') {
+        return "Could not start the tray icon of $account again: " + $task.Reason
     }
-
-    # A task that ran has a last run time and is no longer running. 267011 is Task Scheduler's "has not
-    # run yet", which stays when the person signed out since Setup closed the icon.
-    $deadline = (Get-Date).AddSeconds($Seconds)
-    $info = $null
-    $ran = $false
-    while ((Get-Date) -lt $deadline) {
-        Start-Sleep -Milliseconds 500
-        $info = Get-ScheduledTaskInfo -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
-        $state = (Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue).State
-        if ($null -ne $info -and $info.LastTaskResult -ne 267011 -and [string]$state -ne 'Running') {
-            $ran = $true
-            break
-        }
-    }
-    Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
-    if (-not $ran) {
+    if (-not $task.Ran) {
         return "The tray icon of $account did not start again within $Seconds seconds, which happens when $account signed out after Setup closed it."
     }
 
@@ -161,7 +82,7 @@ function Start-TabularrTrayAgain {
 
 if ($List -ne '') {
     $lines = @()
-    $accounts = @(Get-TabularrTrayAccountsToStart -List $List -ExceptSession $ExceptSession)
+    $accounts = @(Get-TabularrAccountsInList -List $List -ExceptSession $ExceptSession)
     if ($accounts.Count -gt 0 -and -not (Test-Path -LiteralPath $Shortcut -PathType Leaf)) {
         $lines += "The tray icon's Startup shortcut $Shortcut is gone, so no tray icon was started again."
     } else {

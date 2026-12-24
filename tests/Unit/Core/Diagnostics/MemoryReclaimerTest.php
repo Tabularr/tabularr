@@ -18,7 +18,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * The reclaimer's whole job is to measure across the release, so the tests drive it
  * with fakes that MOVE the fixture reading when the right step runs. Physics matter
- * here and were measured on the production box: `PRAGMA shrink_memory` frees pages
+ * here and were measured on a production server: `PRAGMA shrink_memory` frees pages
  * into the C allocator and the process does NOT shrink. Only the allocator trim
  * returns them to the OS. The fake releaser therefore moves nothing and the fake
  * trimmer moves the reading; a reclaimer that skipped the trim, or trimmed before

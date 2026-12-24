@@ -22,7 +22,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * The merge resolves each title's music tags through "the LOWEST live media_file of this
  * title carrying a mediainfo_music_tags row". Written as plain JOINs, SQLite plans it from
  * `media_files` through an index that holds every live row. For a title with no music file (every movie and
- * every series: 9,200 of the reference library's 13,800 titles) `MIN()` then had to walk all 138,000
+ * every series: 9,200 of a large library's 13,800 titles) `MIN()` then had to walk all 138,000
  * live files just to answer NULL.
  *
  * Measured on that library, per 400-title chunk of the real merge statement:

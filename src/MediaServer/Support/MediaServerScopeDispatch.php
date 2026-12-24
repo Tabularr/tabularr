@@ -278,7 +278,7 @@ final class MediaServerScopeDispatch
 
     /**
      * The decision as one log-ready clause, emitted unconditionally by both services. An
-     * invisible strategy choice makes a scan that walked 102,000 items instead of fetching
+     * invisible strategy choice makes a scan that walked whole libraries instead of fetching
      * three look like one that did the right thing. The cost estimates follow when they
      * were made.
      */
