@@ -179,7 +179,7 @@ Name: "longpaths"; Description: "Allow file paths longer than 260 characters (Wi
 ; ExamineTools() below therefore asks before the page is shown, unchecks what is already
 ; there, and says so.
 Name: "tools"; Description: "Download and install the media tools"; GroupDescription: "External tools:"
-Name: "tools\mediainfo"; Description: "MediaInfo - Reading file details (4 MB)"; GroupDescription: "External tools:"
+Name: "tools\mediainfo"; Description: "MediaInfo - Reading file details (5 MB)"; GroupDescription: "External tools:"
 Name: "tools\ffmpeg"; Description: "FFmpeg - Conversion and playback (37 MB)"; GroupDescription: "External tools:"
 Name: "tools\mkvtoolnix"; Description: "MKVToolNix - Editing and extracting (32 MB)"; GroupDescription: "External tools:"
 
@@ -451,6 +451,9 @@ ConfirmUninstall=Remove %1 and all of its components?%n%nYou can choose what hap
 ; Inno shows this one text whether the data was kept or not, so it says only that the program was
 ; removed. CurUninstallStepChanged says what happened to the data in a message right after it.
 UninstalledAll=%1 was removed.
+; Inno gives a script's message in the uninstaller this title, which is "Uninstall" by default, while its
+; own messages there name the app, so this makes both read the same.
+UninstallAppTitle={#AppName} Uninstall
 
 [Code]
 // The version-ordering helpers the maintenance page below judges a re-run with:

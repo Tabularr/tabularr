@@ -57,7 +57,7 @@ final class SetupSafetyStepTest extends SettingsControllerFixture
             array_map(static fn(string $use): bool => $use === '', array_column($view['tools'], 'readOnlyUse')),
             'Read Only plays and checks files with FFmpeg and reads MKV files with MKVToolNix.',
         );
-        self::assertSame(['3.99 MB', '34.97 MB', '30.26 MB'], array_column($view['tools'], 'size'));
+        self::assertSame(['5.07 MB', '34.97 MB', '30.26 MB'], array_column($view['tools'], 'size'));
         self::assertSame(HostPlatform::current()->isWindows(), $view['installable']);
         self::assertSame($view['installable'], $view['instruction'] === null);
     }

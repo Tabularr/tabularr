@@ -1,6 +1,6 @@
 # Tabularr's copy of tauri-plugin-single-instance 2.5.5
 
-This folder is tauri-plugin-single-instance 2.5.5 from crates.io, the release made for Tauri 2.12,
+This folder is tauri-plugin-single-instance 2.5.5 from crates.io, its newest release for Tauri 2,
 which `desktop/Cargo.toml` uses in place of the published crate through `[patch.crates-io]`. Only
 `src/platform_impl/windows.rs` differs, in two ways:
 

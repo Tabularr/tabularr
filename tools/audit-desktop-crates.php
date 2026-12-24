@@ -16,13 +16,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/audit-desktop-crates-core.php';
 
-/** The advisories a reading found out of reach, each with its reason. */
-const ADVISORIES_OUT_OF_REACH = [
-    // glib's VariantStrIter, which no crate the window links uses. Its fix is in glib 0.20, and
-    // the GTK 3 window needs the 0.18 series.
-    'RUSTSEC-2024-0429',
-];
-
 $project = dirname(__DIR__) . '/desktop';
 $lockfile = $project . '/Cargo.lock';
 
@@ -55,9 +48,6 @@ if ($run(['cargo', 'audit', '--version'], false)[0] !== 0) {
 }
 
 $command = ['cargo', 'audit', '--file', $lockfile, '--deny', 'unsound', '--deny', 'yanked', '--color', 'never'];
-foreach (ADVISORIES_OUT_OF_REACH as $advisory) {
-    array_push($command, '--ignore', $advisory);
-}
 [$status, $output] = $run($command, true);
 $lock = (string) file_get_contents($lockfile);
 $crates = preg_match_all('/^\[\[package\]\]\r?$/m', $lock);

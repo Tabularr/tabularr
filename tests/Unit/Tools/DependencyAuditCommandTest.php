@@ -101,13 +101,13 @@ final class DependencyAuditCommandTest extends TestCase
         );
     }
 
-    /** A crate that is vulnerable, unsound, or yanked fails the audit, and each exception is one a reading named. */
+    /** A crate that is vulnerable, unsound, or yanked fails the audit, with no exception. */
     public function testTheCrateAuditFailsOnMoreThanAVulnerability(): void
     {
         $audit = $this->read('tools/audit-desktop-crates.php');
 
         self::assertStringContainsString("'cargo', 'audit', '--file', \$lockfile, '--deny', 'unsound', '--deny', 'yanked'", $audit);
-        self::assertSame(1, preg_match_all("/^    'RUSTSEC-/m", $audit), 'A new exception needs its reason beside it, and this count with it.');
+        self::assertStringNotContainsString('--ignore', $audit, 'The audit leaves an advisory out. An exception needs its reason beside it, and this test with it.');
     }
 
     /** @return iterable<string, array{string, string, string}> */

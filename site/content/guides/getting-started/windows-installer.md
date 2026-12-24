@@ -84,7 +84,7 @@ The desktop app is installed either way. Run *Setup* again to switch from one to
 
 The media tools are these three:
 
-- MediaInfo (4 MB) reads the details of each file, such as its tracks and their languages.
+- MediaInfo (5 MB) reads the details of each file, such as its tracks and their languages.
 - FFmpeg (37 MB) converts files and plays them in the browser.
 - MKVToolNix (32 MB) edits and extracts the tracks of MKV files.
 
