@@ -1022,7 +1022,7 @@ final class LanguageVocabulary
             prenañ n'em piv benn bezañ daoust komz rae dre goude mintin pebezh reiñ tan neb aet kozh aze gav ken
             marv perak warc'hoazh dour eur nor sot tad pet kavout kenañ plijout tamm bepred lavar plac'h trugarez
             d'an daou eget ganti raen dra kavet pep teus bihan rit bugale hepken n'on paotr pegoulz evet teir bras
-            ganeoc'h ouzh blij vat d'ober ezhomm hanter labour lec'h peseurt ac'hanout nebeut eno atav paouez buan
+            ganeoc'h ouzh blij vat d'ober ezhomm hanter evelkent lec'h peseurt ac'hanout nebeut eno atav paouez buan
             dud evañ kaoc'h reas vont c'harr kement klevet maez nemet pell pezh sikour walc'h c'hwi hiziv ivez
             mignon polis anv c'hoari emaout gwir kuit tremen dro alies ganto gortoz muioc'h seurt gar gallout nann
             tra tri amann c'hwek demat deuit diaoul ec'h emaoc'h ganeomp hemañ klask raok traoù tud zi bep emaint
