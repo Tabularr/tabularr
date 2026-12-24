@@ -301,7 +301,11 @@ final class EpisodeRenameRun
         $this->map->carry(array_values(array_unique([...$left, ...$after])), $given)->log($this->resultHandler, __METHOD__);
     }
 
-    /** Ends the run: merges what the episodes are now, tells the media servers, and leaves the ledger to the task that puts history back. */
+    /**
+     * Ends the run: merges what the episodes are now, tells the media servers, and leaves the ledger to the
+     * task that puts history back. The read a server owes the renamed files judges what it shows, and the
+     * merge does where the run asks no server.
+     */
     public function finish(bool $askMediaServers): void
     {
         if ($this->moved !== []) {
@@ -309,7 +313,7 @@ final class EpisodeRenameRun
                 array_keys($this->titles),
                 fn(string $titlePath): bool => array_any(array_keys($this->moved), static fn(string $path): bool => str_starts_with($path, $titlePath . '/')),
             ));
-            $this->merge->mergeTitles(array_values(array_filter(array_intersect_key($this->titles, array_flip($changed)))), judgeServers: false)->log($this->resultHandler, __METHOD__);
+            $this->merge->mergeTitles(array_values(array_filter(array_intersect_key($this->titles, array_flip($changed)))), judgeServers: !$askMediaServers)->log($this->resultHandler, __METHOD__);
             $this->broadcaster->afterRenumber($changed, $askMediaServers, array_values($this->moved));
         }
         $this->release();

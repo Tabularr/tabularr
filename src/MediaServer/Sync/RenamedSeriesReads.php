@@ -67,6 +67,27 @@ class RenamedSeriesReads
     }
 
     /**
+     * Since when each of these series has a renamed file that a server is awaited to list, by series and
+     * connection, whether its cell says Updating or Not read yet. {@see \App\Library\EpisodeGuard\EpisodeGuard}
+     * marks nothing new on such a server, and it judges every other one, because the cards count them. A
+     * failed read of the database is logged and holds nothing back, and the next check puts a mark right.
+     *
+     * @param list<int> $titleIds
+     * @return array<int, array<int, string>> The time the first of the files was renamed, as the database stores it.
+     */
+    public function heldSince(array $titleIds): array
+    {
+        $since = [];
+        foreach ([$this->reads->awaited($titleIds), $this->reads->unanswered($titleIds)] as $read) {
+            foreach ($this->confirmed($read->log($this->resultHandler, __METHOD__)) as $row) {
+                $since[$row['titleId']][$row['connectionId']] = min($since[$row['titleId']][$row['connectionId']] ?? $row['since'], $row['since']);
+            }
+        }
+
+        return $since;
+    }
+
+    /**
      * The rows of the servers a timed read can confirm the change of the row on.
      *
      * @param Result<list<array{titleId: int, connectionId: int, appChange: bool, dueAt: string, since: string, renamedAt: string}>> $read

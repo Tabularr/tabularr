@@ -53,6 +53,12 @@ final readonly class OwedReorder
         );
     }
 
+    /** The same choices for the series at the folder it is in now. */
+    public function inFolder(string $titlePath): self
+    {
+        return clone($this, ['titlePath' => $titlePath]);
+    }
+
     /** @return array<string, mixed> What the row's detail holds. */
     public function stored(): array
     {

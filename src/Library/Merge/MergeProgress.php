@@ -49,6 +49,7 @@ final class MergeProgress
     /**
      * @param list<int> $titleIds
      * @param ChangedRows|null $changes Takes every row the merge changed.
+     * @param bool $judgeServers {@see MetadataMergeService::mergeTitles()}.
      * @return Result<int> number of titles whose canonical row changed
      */
     public static function mergeTitles(
@@ -57,6 +58,7 @@ final class MergeProgress
         WorkProgressListener $progress,
         string               $label = self::LABEL,
         ?ChangedRows         $changes = null,
+        bool                 $judgeServers = true,
     ): Result {
         // A merge that is not going to happen has nothing to say, and saying it would leave
         // a label behind for the next step to inherit.
@@ -65,7 +67,7 @@ final class MergeProgress
         }
 
         $progress->note($label);
-        $result = $merge->mergeTitles($titleIds, self::chunkNote($progress, $label), $changes);
+        $result = $merge->mergeTitles($titleIds, self::chunkNote($progress, $label), $changes, $judgeServers);
         self::clear($progress);
 
         return $result;

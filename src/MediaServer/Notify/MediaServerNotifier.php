@@ -191,6 +191,12 @@ class MediaServerNotifier
         $this->runAsksConnections = $this->runIsOpen && $asks;
     }
 
+    /** Whether the open run asks connections to rescan, which is true while no run is open. */
+    public function asksConnections(): bool
+    {
+        return !$this->runIsOpen || $this->runAsksConnections;
+    }
+
     /**
      * Writes down the title folder a file of the open run is about to leave and the one it goes to,
      * once for each two folders until the run asks about them, so a run that is stopped before it

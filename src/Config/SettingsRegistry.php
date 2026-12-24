@@ -2814,6 +2814,12 @@ final class SettingsRegistry
     public const int STOPPED_RENAME_FIRST_RETRY_SECONDS = 30;
     /** The longest time between two such attempts, so a disk that is back or a file that was closed is noticed soon. */
     public const int STOPPED_RENAME_LONGEST_RETRY_SECONDS = 900;
+    /**
+     * How often Finish Stopped Renames looks for a title folder a stopped run asked Sonarr or Radarr to move and
+     * that is still at its old path, because the request can wait behind their other work. With the waits
+     * above that is about 45 minutes, and then the folder counts as one that was not moved.
+     */
+    public const int STOPPED_FOLDER_MOVE_LOOKS = 8;
     /** A file that takes its name in a folder on another disk is copied, however long that takes, so Finish Stopped Renames has no limit. */
     public const int STOPPED_RENAME_RUN_TIME_LIMIT_SECONDS = 0;
     /** How many unfinished renames of stopped runs the Status page names before it counts the rest. */

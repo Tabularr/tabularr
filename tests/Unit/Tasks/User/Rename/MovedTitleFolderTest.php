@@ -45,6 +45,9 @@ final class MovedTitleFolderTest extends TestCase
     /** Whether another task moves the title to the new folder while the write waits for the database. */
     private bool $movesWhenTheWriteStarts = false;
 
+    /** Whether the database takes no write. */
+    private bool $isBusy = false;
+
     protected function setUp(): void
     {
         $this->logger = new SpyLogger();
@@ -132,9 +135,20 @@ final class MovedTitleFolderTest extends TestCase
         self::assertSame([], $this->asked);
     }
 
+    /** The folder moved, so the servers are told, and the value says that the library still has the old one, for the task to have it followed later. */
+    public function testAWriteTheDatabaseDoesNotTakeSaysTheLibraryDidNotFollow(): void
+    {
+        self::assertTrue($this->settle(Result::success(), true)->getValue());
+        $this->isBusy = true;
+        $settled = $this->settle(Result::success(), true);
+
+        self::assertTrue($settled->isSuccess());
+        self::assertFalse($settled->getValue());
+    }
+
     /**
      * @param Result<null> $await
-     * @return Result<null>
+     * @return Result<bool>|Result<null>
      */
     private function settle(Result $await, bool $askMediaServers, bool $seen = true, ?\App\Core\Files\MoveNotice $notice = null): Result
     {
@@ -151,7 +165,7 @@ final class MovedTitleFolderTest extends TestCase
                 $this->titlesAt = [self::OLD => 0, self::NEW => 1];
             }
 
-            return $operation();
+            return $this->isBusy ? null : $operation();
         });
         $wait = self::createStub(RemoteRenameWait::class);
         $wait->method('untilSeen')->willReturn($seen);

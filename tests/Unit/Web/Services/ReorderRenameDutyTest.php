@@ -47,6 +47,9 @@ final class ReorderRenameDutyTest extends TestCase
     /** @var list<TaskJob> The runs of the rename since the choices were made. */
     private array $runs = [];
 
+    /** The folder the library has the series in now, null when it no longer has it. */
+    private ?string $folderNow = '/tv/Show';
+
     protected function setUp(): void
     {
         $this->ledger = new OwedRenameRunsFactory();
@@ -80,6 +83,43 @@ final class ReorderRenameDutyTest extends TestCase
 
         self::assertSame([], $this->carriedOut);
         self::assertSame([], $this->ledger->reorders->all()->getValue());
+    }
+
+    /** A rename the person started from the card meanwhile names no parts, so it is not the one Reorder Files asked for. */
+    public function testARenameWithoutThePartsIsAnotherOne(): void
+    {
+        $this->owes(self::GONE);
+        $this->runs = [$this->renameOn('/tv/Show', '')];
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+
+        self::assertCount(1, $this->carriedOut);
+    }
+
+    /** The folder was renamed or moved to another library before the runner looked, so the rename works on the folder the series is in now. */
+    public function testTheRenameWorksOnTheFolderTheSeriesIsInNow(): void
+    {
+        $this->owes(self::GONE);
+        $this->folderNow = '/anime/Show (2020)';
+        self::assertTrue($this->duty()->tick()->isSuccess());
+        self::assertSame(['/anime/Show (2020)'], array_map(static fn(OwedReorder $reorder): string => $reorder->titlePath, $this->carriedOut));
+
+        $this->owes(self::GONE);
+        $this->runs = [$this->renameOn('/anime/Show (2020)')];
+        self::assertTrue($this->duty()->tick()->isSuccess());
+        self::assertCount(1, $this->carriedOut, 'It is queued already.');
+    }
+
+    public function testASeriesTheLibraryNoLongerHasIsRenamedByNothing(): void
+    {
+        $this->owes(self::GONE);
+        $this->folderNow = null;
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+
+        self::assertSame([], $this->carriedOut);
+        self::assertSame([], $this->ledger->reorders->all()->getValue());
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Warning));
     }
 
     public function testARunOnAnotherSeriesDoesNotCount(): void
@@ -127,9 +167,9 @@ final class ReorderRenameDutyTest extends TestCase
         self::assertTrue($this->ledger->reorders->write(new OwedReorder(0, 30, '/tv/Show', 'themoviedb', [51 => ['e3'], 52 => ['e5']], '{"parts":[[1,2]]}', new ProcessIdentity($pid, 'mark'), $at ?? time()))->isSuccess());
     }
 
-    private function renameOn(string $path): TaskJob
+    private function renameOn(string $path, string $parts = '{"parts":[[1,2]]}'): TaskJob
     {
-        return TaskJob::fromRow(['id' => 9, 'task_key' => TaskKeys::of(RenameToEpisodeOrder::class), 'status' => 'queued', 'target_paths_json' => json_encode([$path], JSON_THROW_ON_ERROR), 'created_at' => DbClock::now()])->getValue();
+        return TaskJob::fromRow(['id' => 9, 'task_key' => TaskKeys::of(RenameToEpisodeOrder::class), 'status' => 'queued', 'target_paths_json' => json_encode([$path], JSON_THROW_ON_ERROR), 'options_json' => json_encode(['chosen_parts' => $parts], JSON_THROW_ON_ERROR), 'created_at' => DbClock::now()])->getValue();
     }
 
     private function duty(): ReorderRenameDuty
@@ -137,6 +177,7 @@ final class ReorderRenameDutyTest extends TestCase
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('createdSince')->willReturnCallback(fn(): Result => Result::successWithArray($this->runs));
         $rename = self::createStub(ReorderRename::class);
+        $rename->method('inItsFolderNow')->willReturnCallback(fn(OwedReorder $reorder): Result => $this->folderNow === null ? Result::success() : Result::successWithObject($reorder->inFolder($this->folderNow)));
         $rename->method('carryOut')->willReturnCallback(function (OwedReorder $reorder): Result {
             $this->carriedOut[] = $reorder;
 

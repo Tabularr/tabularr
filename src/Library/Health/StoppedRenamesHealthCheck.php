@@ -55,6 +55,12 @@ final class StoppedRenamesHealthCheck implements HealthCheck
 
     private const string WHAT_TO_DO = 'Connect the disk or the network share, close any program that holds the file open, and check that Tabularr can write to the folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.';
 
+    /** What to do while a title folder is at both its old and its new path. */
+    private const string WHAT_TO_DO_FOR_BOTH_FOLDERS = 'If Sonarr or Radarr no longer moves the files of this title, run a library scan. Tabularr tries again by itself, at most 15 minutes after the last attempt.';
+
+    /** What to say where only another attempt helps. */
+    private const string TRIES_AGAIN = 'Tabularr tries again by itself, at most 15 minutes after the last attempt.';
+
     /** What to do while the media manager the `%s` names may still make the rename itself. */
     private const string WHAT_TO_DO_FOR_THE_MANAGER = 'Check that %s is running and that Tabularr can reach it. Tabularr tries again by itself, at most 15 minutes after the last attempt.';
 
@@ -149,7 +155,11 @@ final class StoppedRenamesHealthCheck implements HealthCheck
             self::KEY . '.title-folder.' . $move->id,
             HealthSeverity::Warning,
             self::TITLE_FOLDER_TITLE,
-            sprintf('A task was stopped while the title folder %s was renamed to %s, and the library still lists it by its old folder name, because %s. ', basename($move->oldPath), basename($move->newPath), rtrim($move->note->why, '.')) . self::WHAT_TO_DO_FOR_THE_LIBRARY,
+            sprintf('A task was stopped while the title folder %s was renamed to %s, and the library still lists it by its old folder name, because %s. ', basename($move->oldPath), basename($move->newPath), rtrim($move->note->why, '.')) . match ($move->note->why) {
+                OwedTitleFolderMove::WHY_DATABASE   => self::TRIES_AGAIN,
+                OwedTitleFolderMove::WHY_BOTH_THERE => self::WHAT_TO_DO_FOR_BOTH_FOLDERS,
+                default                             => self::WHAT_TO_DO_FOR_THE_LIBRARY,
+            },
         );
     }
 

@@ -1000,6 +1000,27 @@ class MediaServerOwedReadRepository
     }
 
     /**
+     * Ends each row of a wait that ended with no answer whose file is no longer live or is listed by the
+     * server now, as after another rename of the file or a purge of its title, because no read is planned
+     * for such a row and nothing else would take it away. It reads those rows alone, by their reason.
+     *
+     * @return Result<int> the rows ended
+     */
+    public function forgetSettledUnanswered(): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'DELETE FROM scan_owed_work_items
+              WHERE reason = :ended
+                AND (NOT EXISTS (SELECT 1 FROM media_files mf WHERE mf.id = scan_owed_work_items.subject_id AND mf.deleted_at IS NULL)
+                     OR EXISTS (SELECT 1 FROM mediaserver_files f
+                                 WHERE f.media_file_id = scan_owed_work_items.subject_id AND f.connection_id = CAST(scan_owed_work_items.source AS INTEGER)))',
+            [':ended' => [OwedWorkLedger::MEDIA_SERVER_UNANSWERED, SQLITE3_TEXT]],
+            'forgetSettledUnanswered',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Every row that waits on a library scan, by connection and library, with its file's mtime.
      * The connections come in the order of their IDs as text, which the ledger's index of the
      * library waits holds, so the read needs no sort of its own.

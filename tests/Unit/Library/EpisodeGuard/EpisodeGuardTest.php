@@ -14,6 +14,7 @@ use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\MediaServer\RenamedSeriesReadsFactory;
 
 /**
  * The guard against the real schema: which rows it marks, when a mark goes, and what hiding and
@@ -24,6 +25,9 @@ use Tests\Support\LibraryMutationDatabaseTest;
 final class EpisodeGuardTest extends LibraryMutationDatabaseTest
 {
     private const string NOW = '2026-11-24 12:00:00';
+
+    /** @var list<int> The servers a timed read can confirm a change on. */
+    private array $confirming = [2];
 
     protected function setUp(): void
     {
@@ -562,6 +566,15 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame(1, $this->check());
         self::assertSame([101 => null, 102 => 'another', 103 => null], $this->marks(), 'A mark set since the rename from the old read goes.');
 
+        // The person turned the server's library scans off after the rename and it does not watch its folders, so no
+        // read is planned for it and its cell counts, and the list and the notifications follow the cell.
+        $this->confirming = [];
+        self::assertSame(2, $this->check(), 'A server Tabularr waits for no more is judged by what it showed last.');
+        self::assertSame([101 => 'another', 102 => 'another', 103 => 'unmatched'], $this->marks());
+        $this->confirming = [2];
+        $this->exec("UPDATE mediaserver_entries SET shown_episode = NULL, shown_episode_since = NULL WHERE media_entry_id IN (101, 103)");
+        self::assertSame(0, $this->check(), 'It is awaited again.');
+
         $this->exec('DELETE FROM scan_owed_work_items');
         self::assertSame(2, $this->check(), 'Once no read is owed, a file Plex still shows wrong is said to be wrong.');
         self::assertSame([101 => 'another', 102 => 'another', 103 => 'unmatched'], $this->marks());
@@ -580,7 +593,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
     {
         $config = self::createStub(Config::class);
         $config->method('settingBool')->willReturnCallback(static fn(string $key): bool => $key === EpisodeGuard::SPECIALS_SETTING && $specials);
-        $checked = (new EpisodeGuard($this->repository(), $config, new \App\Library\Owed\RenamedFileReads($this->main, $this->logger, $this->factory)))->check([1]);
+        $checked = (new EpisodeGuard($this->repository(), $config, RenamedSeriesReadsFactory::confirmingOn($this->main, $this->logger, $this->factory, $this->confirming)))->check([1]);
         self::assertTrue($checked->isSuccess(), $checked->getMessage());
 
         return $checked->getValue();

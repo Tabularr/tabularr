@@ -99,6 +99,9 @@ final class SyncTitleFolderNameTest extends TestCase
     /** @var list<string> What the run wrote down of each move, and the request between, in order. */
     private array $written = [];
 
+    /** Whether the database takes the new path of a folder. */
+    private bool $libraryIsWritten = true;
+
     /** @var list<FileUseProbe> The checks Check File Use asks, none unless a test adds one. */
     private array $fileUseProbes = [];
 
@@ -206,11 +209,12 @@ final class SyncTitleFolderNameTest extends TestCase
         self::assertSame(['library Show (2020) > New Folder', 'server'], $this->asked);
     }
 
-    /** @return iterable<string, array{Result<null>, bool, list<string>}> How a move ends, and what becomes of the note of it. */
+    /** @return iterable<string, array{0: Result<null>, 1: bool, 2: list<string>, 3?: bool}> How a move ends, and what becomes of the note of it. */
     public static function endsOfAMove(): iterable
     {
         yield 'the library follows the folder' => [Result::success(), true, ['write Show (2020) > New Folder', 'request', 'done']];
         yield 'Sonarr did not finish in time' => [Result::runtimeFailure('Main command 9 (MoveSeries) was still started after 600 seconds.'), false, ['write Show (2020) > New Folder', 'request', 'left']];
+        yield 'the database did not take the new path' => [Result::success(), true, ['write Show (2020) > New Folder', 'request', 'left'], false];
         yield 'this host sees the folder at neither path' => [Result::success(), false, ['write Show (2020) > New Folder', 'request', 'left']];
     }
 
@@ -222,8 +226,9 @@ final class SyncTitleFolderNameTest extends TestCase
      * @param list<string> $written
      */
     #[DataProvider('endsOfAMove')]
-    public function testTheMoveIsWrittenDownBeforeItIsAskedFor(Result $finished, bool $isSeen, array $written): void
+    public function testTheMoveIsWrittenDownBeforeItIsAskedFor(Result $finished, bool $isSeen, array $written, bool $libraryIsWritten = true): void
     {
+        $this->libraryIsWritten = $libraryIsWritten;
         $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Show (2020)');
         $this->servarrProcessor->method('renameTitleDirectory')->willReturnCallback(function (string $titlePath, ?array $files, ?\Closure $beforeRequest): Result {
             self::assertNotNull($beforeRequest);
@@ -254,6 +259,24 @@ final class SyncTitleFolderNameTest extends TestCase
         $this->processor(options: ['replace_special_characters' => true])->processBatch(new BatchContext([new TaskRunFile($titlePath . '/S01/e01.mkv')]));
 
         self::assertSame(['write Old > Café _ A Title (2002) {tvdb-1}', 'left'], $this->written, 'Sonarr may have taken a request it gave no answer to');
+    }
+
+    /** The note of a folder an option names stays too while the database does not take the new path. */
+    public function testTheNoteOfAnOptionsNameStaysWhileTheLibraryHasTheOldFolder(): void
+    {
+        $this->libraryIsWritten = false;
+        $titlePath = $this->suggestsFor('/media/Series/Old', 'Café ★ A Title (2002) {tvdb-1}');
+        $this->servarrProcessor->method('moveTitleDirectory')->willReturnCallback(static function (string $titlePath, string $name, ?\Closure $beforeRequest): Result {
+            self::assertNotNull($beforeRequest);
+            $beforeRequest(dirname($titlePath) . '/' . $name);
+
+            return Result::successWithObject(new MediaManagerFolderRename($name, MediaManagerFolderRenameState::Requested, newTitlePath: dirname($titlePath) . '/' . $name, itemId: 42));
+        });
+        $this->remoteRenameWait->method('untilSeen')->willReturn(true);
+
+        $this->processor(options: ['replace_special_characters' => true])->processBatch(new BatchContext([new TaskRunFile($titlePath . '/S01/e01.mkv')]));
+
+        self::assertSame(['write Old > Café _ A Title (2002) {tvdb-1}', 'left'], $this->written);
     }
 
     /**
@@ -1199,7 +1222,7 @@ final class SyncTitleFolderNameTest extends TestCase
             return Result::successWithArray([]);
         });
         $writes = self::createStub(MediaWriteTransaction::class);
-        $writes->method('run')->willReturnCallback(static fn(callable $operation): mixed => $operation());
+        $writes->method('run')->willReturnCallback(fn(callable $operation): mixed => $this->libraryIsWritten ? $operation() : null);
 
         // What a test says itself comes first, so these answer only where it says nothing.
         $this->servarrProcessor->method('awaitTitleFolderMove')->willReturn(Result::success());

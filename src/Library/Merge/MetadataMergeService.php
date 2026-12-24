@@ -942,9 +942,10 @@ class MetadataMergeService
      * @param (callable(int, int, int, int): void)|null $onChunk Called after each chunk with
      *        (chunks done, chunks total, titles done, titles total).
      * @param ChangedRows|null $changes Takes every row the merge changed.
-     * @param bool $judgeServers False after Tabularr gave files other episode numbers, because no media
-     *        server has read them since, so what it showed before says nothing of them and each series
-     *        keeps its wrong episode marks. The read the rename owes each server judges them.
+     * @param bool $judgeServers False while renamed files wait to be recorded as awaited on the media
+     *        servers, because no server has read them since, so what it showed before says nothing of them
+     *        and each series keeps its wrong episode marks. The read the rename owes each server, or the
+     *        final merge of the scan that found it, judges them.
      * @return Result<int> number of titles whose canonical row changed
      */
     public function mergeTitles(array $titleIds, ?callable $onChunk = null, ?ChangedRows $changes = null, bool $judgeServers = true): Result

@@ -76,6 +76,8 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
     /** @var list<bool> Whether each merge of the run judged what the media servers show. */
     private array $judged = [];
 
+    private bool $asksToRescan = true;
+
     private ?FileTransfer $transfer = null;
 
     /** The queue a run claims its files through, when a test watches the claims. */
@@ -330,6 +332,19 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         ]]], $this->told);
         self::assertSame(['episodes' => 2, 'dry_run' => false, 'asked' => true], $this->groups[SeriesRenameGroup::SERVER_KEY]);
         self::assertSame([false], $this->judged, 'The servers have not read the files under their new numbers, so the series keeps its wrong episode marks.');
+    }
+
+    /** A run that asks no connection to rescan has no server read again, so its own merge judges what each showed before. */
+    public function testARunThatAsksNoServerJudgesTheServersInItsMerge(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->onPlex();
+        $this->asksToRescan = false;
+
+        $this->runTask([]);
+
+        self::assertSame([true], $this->judged);
+        self::assertSame([false], array_column($this->told, 1));
     }
 
     public function testASeriesThatStaysIsNotSaved(): void
@@ -998,7 +1013,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         $runOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($runOptions);
         $runOptions->method('isDryRun')->willReturn($dryRun);
-        $runOptions->method('isAskConnectionsToRescan')->willReturn(true);
+        $runOptions->method('isAskConnectionsToRescan')->willReturn($this->asksToRescan);
         $taskOptions = new TaskRunOptions();
         $taskOptions->initialize($options);
         $broadcaster = self::createStub(LibraryChangeBroadcaster::class);

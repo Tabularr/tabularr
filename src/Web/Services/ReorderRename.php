@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
 use App\MetadataProvider\EpisodeRename\OwedReorder;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -20,10 +22,28 @@ class ReorderRename
 {
     public function __construct(
         private readonly EpisodeOrderReview $orders,
+        private readonly EpisodeRenameRepository $titles,
         private readonly TaskHandler $taskHandler,
         private readonly TaskRegistry $taskRegistry,
         private readonly ResultHandler $resultHandler,
     ) {}
+
+    /**
+     * The request for the folder the series is in now, because the folder may have been renamed or moved
+     * since the person asked, or null when the library no longer has the series.
+     *
+     * @return Result<OwedReorder|null>
+     */
+    public function inItsFolderNow(OwedReorder $reorder): Result
+    {
+        $title = $this->titles->title($reorder->titleId);
+        if ($title->isFailure()) {
+            return $title;
+        }
+        $folder = $title->getValue()['titlePath'] ?? '';
+
+        return $folder === '' ? Result::success('The library no longer has the series.', LogLevel::Debug) : Result::successWithObject($reorder->inFolder($folder), 'The series is read.', LogLevel::Debug);
+    }
 
     /** @return Result<mixed> The launch's answer, or why nothing was queued, with the choices taken back. */
     public function carryOut(OwedReorder $reorder): Result

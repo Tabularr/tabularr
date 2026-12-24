@@ -11,6 +11,7 @@ use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Health\StoppedRenamesHealthCheck;
+use App\Library\Rename\OwedTitleFolderMove;
 use App\Library\Rename\NameTradeAside;
 use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\SidecarMove;
@@ -138,6 +139,20 @@ final class StoppedRenamesHealthCheckTest extends TestCase
             'A task was stopped while the title folder Show was renamed to Show (2020), and the library still lists it by its old folder name, because the folder /m/TV is not there now. Connect the disk or the network share that holds the library folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.',
             $issues[0]->message,
         );
+    }
+
+    /** A disk is not what is missing while the database is busy or the folder is still on its way, so neither says to connect one. */
+    public function testATitleFolderThatWaitsForAnotherReasonSaysNothingOfADisk(): void
+    {
+        $id = $this->runs->titleFolderMoves->write('/m/TV/Show', '/m/TV/Show (2020)', new ProcessIdentity(0, ''), 1)->getValue();
+        $lead = 'A task was stopped while the title folder Show was renamed to Show (2020), and the library still lists it by its old folder name, because ';
+        foreach ([
+            OwedTitleFolderMove::WHY_DATABASE   => 'the database did not answer. Tabularr tries again by itself, at most 15 minutes after the last attempt.',
+            OwedTitleFolderMove::WHY_BOTH_THERE => 'both the old folder and the new one are there. If Sonarr or Radarr no longer moves the files of this title, run a library scan. Tabularr tries again by itself, at most 15 minutes after the last attempt.',
+        ] as $why => $rest) {
+            $this->waits($this->runs->titleFolderMoves->rows, $id, $why);
+            self::assertSame([$lead . $rest], array_map(static fn(HealthIssue $issue): string => $issue->message, $this->issues()));
+        }
     }
 
     public function testThePageNamesSomeAndCountsTheRest(): void

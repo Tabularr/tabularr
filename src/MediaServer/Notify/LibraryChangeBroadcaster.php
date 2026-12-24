@@ -94,6 +94,12 @@ class LibraryChangeBroadcaster
         $this->mediaServerNotifier->runAsksConnections($asks);
     }
 
+    /** Whether what changes now has the media servers read again: always outside a run, and in one as {@see runAsksConnections()} said. */
+    public function asksConnections(): bool
+    {
+        return $this->mediaServerNotifier->asksConnections();
+    }
+
     /**
      * Writes down that the open run changed a file of the title at `$path` in place, so a run stopped before it
      * asks about the title still has the title asked about, see {@see MediaServerNotifier::changingInPlace()}.
