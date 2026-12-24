@@ -26,6 +26,7 @@ final readonly class SplitSource
      * @param bool $hidesFirstFrames whether the file's edit list hides the frames before its first picture
      * @param string $disposition the flags of the first stream that is copied, as FFmpeg names them
      * @param float $videoStart how far after the start of the file its video starts, in seconds, which a cut counts from
+     * @param string|null $exactTag the tag of an H.265 video, which an exact part in an MP4 is given back as {@see ExactCutter::partCommand()} says, or null for a file without one
      */
     public function __construct(
         public string $path,
@@ -38,6 +39,7 @@ final readonly class SplitSource
         public bool $isMp4,
         public bool $hidesFirstFrames = false,
         public float $videoStart = 0.0,
+        public ?string $exactTag = null,
     ) {}
 
     /** Whether each part is written a second time, because the segment muxer cannot give it all. */
