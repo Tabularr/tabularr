@@ -227,7 +227,8 @@ export function notificationFor(payload) {
     const message = plainText(String(payload.message || "")).trim();
 
     return {
-        title: task + " " + verdict(status),
+        // A run that handed its work to another program, as Install Update hands it to Setup, has not finished it.
+        title: String(payload.notice_title || "") || task + " " + verdict(status),
         body: message === "" ? APP_NAME : shownSentence(message),
     };
 }

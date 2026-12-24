@@ -81,6 +81,7 @@ mod timeline;
 mod title_bar;
 mod tray;
 mod user_agent;
+mod window_place;
 #[cfg(windows)]
 mod window_scale;
 
@@ -413,13 +414,28 @@ fn main() {
         // close, asks the page, and closes for real seconds later, or not at all. The plugin
         // snapshots on `CloseRequested`, so it sees the geometry as it was at the click, and
         // keeps a live cache from every Moved and Resized, so a canceled close followed by a
-        // resize records the later size. Nothing reaches disk until `RunEvent::Exit`, which
-        // happens once the window has gone.
+        // resize records the later size. The plugin itself writes at `RunEvent::Exit`, which happens
+        // once the window has gone, and a process that Setup ends never gets there. So
+        // window_place.rs has it write whenever the windows have stood still for a moment. A write
+        // between the click and the answer holds the place at the click, and the resize after a
+        // canceled close is written like any other.
         //
         // The state file is `.window-state.json` in Tauri's app config directory, keyed by the
         // bundle identifier. It is not under the app's data root, which belongs to the server
         // and travels with a backup, and where a window sat on this monitor is not something
         // to restore onto another machine. See docs/DATA_DIRECTORY.md.
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("window-place")
+                .setup(|app, _| {
+                    // Before the plugin below reads its file.
+                    if let Ok(folder) = app.path().app_config_dir() {
+                        window_place::mend(&folder);
+                    }
+
+                    Ok(())
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_window_state::Builder::default().build())
         // Windows says that a long conversion finished, because the app is behind something
         // else and cannot say it itself. The page decides when, in desktop-notify.js, which
@@ -582,6 +598,8 @@ fn main() {
 
             // A cut still on the clipboard dies with this process unless it is flushed first.
             if let tauri::RunEvent::Exit = event {
+                // The plugin has written the last places by now, because Tauri asks the plugins first.
+                window_place::written(app);
                 paste_witness::flush_on_exit();
             }
         });
@@ -2924,6 +2942,12 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     #[cfg(windows)]
     if window_scale::keeps_a_size(event) {
         window_scale::remember(window);
+    }
+
+    if window_place::changes_a_place(event) {
+        window_place::settle(window.app_handle());
+
+        return;
     }
 
     let tauri::WindowEvent::CloseRequested { api, .. } = event else {

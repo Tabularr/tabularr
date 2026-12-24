@@ -42,6 +42,9 @@ final readonly class SystemTaskOutcome implements TaskOutcome
      * @param bool $stoppedAtTimeLimit true for a run that its Time Limit Per Run ended and whose
      *        next run goes on from the place it reached, which ends as Canceled rather than as
      *        Failed, because nothing it did is lost and nothing is wrong.
+     * @param string $goesOnAs What goes on after the run, such as "Tabularr is updating", for a run that ends once
+     *        it has handed its work to another program, '' for every other. Nothing then calls that work finished: the
+     *        notification of the desktop window has this title, and the Events page lists the run as started.
      */
     public function __construct(
         public string $message,
@@ -51,6 +54,7 @@ final readonly class SystemTaskOutcome implements TaskOutcome
         public ?SystemTaskCount $count = null,
         public ?OnlyConnectionOutages $onlyOutages = null,
         public bool $stoppedAtTimeLimit = false,
+        public string $goesOnAs = '',
     ) {}
 
     /** @inheritDoc */
