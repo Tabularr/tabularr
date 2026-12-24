@@ -391,12 +391,16 @@ final class ProviderMatchController
         ]));
     }
 
-    /** GET /ui/provider-match/poster, a candidate's poster served from this origin. */
+    /**
+     * GET /ui/provider-match/poster, a candidate's poster served from this origin. A browser keeps that
+     * the provider has none, and never that the provider did not answer, so the next look asks again.
+     */
     public function poster(Request $request): Response
     {
-        $image = $this->review->poster($request->getStringQuery('service'), $request->getStringQuery('path'));
+        $entry = $this->review->poster($request->getStringQuery('service'), $request->getStringQuery('path'));
+        $image = $entry?->image;
         if ($image === null) {
-            return new Response('Poster not found.', 404, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'private, max-age=3600']);
+            return new Response('Poster not found.', 404, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => $entry === null ? 'no-store' : 'private, max-age=3600']);
         }
 
         return new Response($image->body, 200, ['Content-Type' => $image->contentType, 'Cache-Control' => 'private, max-age=86400']);

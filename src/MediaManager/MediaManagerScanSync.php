@@ -124,6 +124,8 @@ interface MediaManagerScanSync extends ConnectionPort
      * @param array<int, string> $directoryPrefixes
      * @param list<int> $skipTitleIds Titles a later pass syncs instead.
      * @param DeferredMerge|null $deferredMerge See {@see syncChangedTitles()}.
+     * @param HeldBackAlbums|null $heldBack The albums an earlier pass held back, when this is the
+     *        pass that reads them, and null for any other pass.
      */
     public function syncForceForDirectories(
         string                $type,
@@ -132,6 +134,7 @@ interface MediaManagerScanSync extends ConnectionPort
         ?WorkProgressListener $progress = null,
         array                 $skipTitleIds = [],
         ?DeferredMerge        $deferredMerge = null,
+        ?HeldBackAlbums       $heldBack = null,
     ): MediaManagerSyncStats;
 
     /**
@@ -142,6 +145,7 @@ interface MediaManagerScanSync extends ConnectionPort
      * @param string $type See {@see syncQuick()}.
      * @param list<int> $skipTitleIds Titles a later pass syncs instead.
      * @param DeferredMerge|null $deferredMerge See {@see syncChangedTitles()}.
+     * @param HeldBackAlbums|null $heldBack See {@see syncForceForDirectories()}.
      */
     public function syncForceForScan(
         string                $type,
@@ -150,5 +154,6 @@ interface MediaManagerScanSync extends ConnectionPort
         ?WorkProgressListener $progress = null,
         array                 $skipTitleIds = [],
         ?DeferredMerge        $deferredMerge = null,
+        ?HeldBackAlbums       $heldBack = null,
     ): MediaManagerSyncStats;
 }

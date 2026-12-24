@@ -13,15 +13,15 @@ use App\MediaServer\Repositories\MediaServerLeftFolderRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 
-/** The background runner asks about one left folder a pass, and about none while no read saw a file there. */
+/** The background runner asks about the left folders that are due until it sent one library scan, and about none while none is due. */
 final class LeftFolderDutyTest extends TestCase
 {
-    public function testAPassAsksAboutTheFirstFolderAReadSaw(): void
+    public function testAPassEndsWithTheFirstLibraryScanItSent(): void
     {
         $clock = new SettableMonotonicClock();
         $listed = [];
         $left = self::createStub(MediaServerLeftFolderRepository::class);
-        $left->method('listed')->willReturnCallback(static function () use (&$listed): Result {
+        $left->method('due')->willReturnCallback(static function () use (&$listed): Result {
             return Result::successWithArray($listed);
         });
         $asked = [];
@@ -43,5 +43,25 @@ final class LeftFolderDutyTest extends TestCase
         self::assertTrue($duty->tick()->isSuccess());
         self::assertSame([['plex', '/tv/Old', '/tv/New']], $asked);
         $duty->shutdown();
+    }
+
+    /** A folder that needs no library scan leaves room for the next one, for at most a second of asking. */
+    public function testAPassGoesOnWhileNoLibraryScanIsSentAndASecondHasNotGoneBy(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $left = self::createStub(MediaServerLeftFolderRepository::class);
+        $left->method('due')->willReturn(Result::successWithArray(array_map(static fn(int $n): array => ['connection' => 'plex', 'from' => '/tv/Old ' . $n, 'to' => '/tv/New ' . $n], range(1, 9))));
+        $asked = 0;
+        $notifier = self::createStub(MediaServerNotifier::class);
+        $notifier->method('dropLeftFolder')->willReturnCallback(static function () use (&$asked, $clock): bool {
+            $asked++;
+            $clock->advance(0.25);
+
+            return false;
+        });
+        $duty = new LeftFolderDuty($left, $notifier, $clock, new ResultHandler(self::createStub(LoggerInterface::class)));
+
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertSame(4, $asked);
     }
 }

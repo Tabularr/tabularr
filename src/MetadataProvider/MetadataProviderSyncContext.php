@@ -46,6 +46,17 @@ final class MetadataProviderSyncContext
     public bool $recheck = false;
 
     /**
+     * The title an earlier recheck that ended early was answered for last, as the connection keeps it,
+     * or null when none did. This recheck starts with the title after it in the order of the IDs and
+     * goes round to the first one, so a provider that ends each pass early still answers for every
+     * title in turn.
+     */
+    public ?int $recheckStartsAfter = null;
+
+    /** The title this recheck was answered for last, which the connection keeps if the pass ends early. */
+    public ?int $recheckReached = null;
+
+    /**
      * The titles inside the fence of a scan over selected paths, as a set of ids, or null for a
      * pass that is not fenced. The owed list and the episode order retries of a fenced pass keep
      * only these titles, and every other owed title stays owed as it was, as
@@ -145,6 +156,8 @@ final class MetadataProviderSyncContext
             'startedAt' => $this->startedAt,
             'coversEveryTitle' => $this->coversEveryTitle,
             'recheck' => $this->recheck,
+            'recheckStartsAfter' => $this->recheckStartsAfter,
+            'recheckReached' => $this->recheckReached,
             'insideFence' => $this->insideFence === null ? null : array_keys($this->insideFence),
             'reanchorSince' => $this->reanchorSince,
             'conversions' => $this->conversions,
@@ -185,6 +198,8 @@ final class MetadataProviderSyncContext
         );
         $context->coversEveryTitle = ($saved['coversEveryTitle'] ?? false) === true;
         $context->recheck = ($saved['recheck'] ?? false) === true;
+        $context->recheckStartsAfter = Cast::toInt($saved['recheckStartsAfter'] ?? 0) ?: null;
+        $context->recheckReached = Cast::toInt($saved['recheckReached'] ?? 0) ?: null;
         $insideFence = $saved['insideFence'] ?? null;
         $context->insideFence = is_array($insideFence) ? array_fill_keys(array_map(Cast::toInt(...), array_values($insideFence)), true) : null;
         $reanchorSince = $saved['reanchorSince'] ?? null;
