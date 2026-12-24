@@ -33,6 +33,7 @@ use App\Library\RecentChanges\ConnectionChangeFeed;
 use App\Library\RecentChanges\ConnectionChangeFeeds;
 use App\Library\RecentChanges\ConnectionChangePage;
 use App\Library\RecentChanges\ConnectionChangeQuery;
+use App\Library\RecentChanges\FeedConnections;
 use App\Library\RecentChanges\RecentChangesOutcome;
 use App\Library\RecentChanges\RecentChangesSync;
 use App\Library\RecentChanges\RecentChangeTargetRepository;
@@ -139,10 +140,13 @@ final class RecentChangesSyncTest extends TestCase
         $keyless = new Connection('jellyfin_main', 'Jellyfin', 'jellyfin', true, '127.0.0.1', 8096, false, '', '', '');
         $noFeed = new Connection('bazarr_main', 'Bazarr', 'bazarr', true, '127.0.0.1', 6767, false, '', '', '');
         $this->connections = [self::connection('plex_main', 'plex'), $keyless, $noFeed];
-        $sync = $this->sync();
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getEnabledConnections')->willReturn($this->connections);
+        $feed = self::createStub(ConnectionChangeFeed::class);
+        $feeds = new FeedConnections($registry, new ConnectionChangeFeeds(['sonarr' => $feed, 'plex' => $feed, 'jellyfin' => $feed]));
 
-        self::assertSame([$this->connections[0]], $sync->feedConnections());
-        self::assertSame([$keyless], $sync->keylessFeedConnections());
+        self::assertSame([$this->connections[0]], $feeds->usable());
+        self::assertSame([$keyless], $feeds->keyless());
     }
 
     /**
@@ -2824,7 +2828,8 @@ final class RecentChangesSyncTest extends TestCase
 
         return new RecentChangesSync(
             $registry,
-            new ConnectionChangeFeeds(['sonarr' => $feed, 'plex' => $feed, 'jellyfin' => $feed, 'emby' => $feed]),
+            $feeds = new ConnectionChangeFeeds(['sonarr' => $feed, 'plex' => $feed, 'jellyfin' => $feed, 'emby' => $feed]),
+            new FeedConnections($registry, $feeds),
             new class ($this, $database, $logger, new SqliteRunnerFactory()) extends ConnectionChangeCursorRepository {
                 public function __construct(private readonly RecentChangesSyncTest $test, MainDatabase $database, LoggerInterface $logger, SqliteRunnerFactory $factory)
                 {

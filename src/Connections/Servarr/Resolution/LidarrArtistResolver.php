@@ -367,11 +367,16 @@ class LidarrArtistResolver
      * Such an album is let go once two full syncs in a row find neither it nor its artist, so a list
      * that left the artist out once empties no artist. A full sync that did not read an album, as
      * wave 1 of a parallel Scan & Update does not read an album with new files, keeps its mark, so
-     * the next full sync that reads it is the second. A sync is full when `$isCovered` answers true
+     * the next full sync that reads it goes on with its count. A sync is full when `$isCovered` answers true
      * for every album the connection holds. Any other, a null `$isCovered` included, counts for
      * nothing and keeps the album, and so does a sync that cannot ask Lidarr for the album itself.
      * An artist is there when Lidarr lists it by the ID the album was held under or by its
      * MusicBrainz ID, because a Lidarr whose database was built again gives every artist a new ID.
+     *
+     * Wave 2 of a parallel Scan & Update reads the albums wave 1 held back, and after a full wave 1
+     * it counts as a full sync for them. `$countedTitleIds` names them, because wave 2 can also read
+     * an album wave 1 read, whose files changed during the scan, and one Scan & Update counts no
+     * album twice. Such an album is kept with the mark it has.
      *
      * Where the list holds the artist of no held album at all, every album is in the first group and
      * none is counted, because the caller keeps the titles of a connection whose answer lists none of
@@ -381,9 +386,11 @@ class LidarrArtistResolver
      * @param list<int> $askedTitleIds The album titles the full walk looked for.
      * @param array<int, true> $syncedTitleIds The titles the pass found.
      * @param (\Closure(int, string): bool)|null $isCovered Whether the pass asked about this held title at this folder.
-     * @return array{letGo?: list<int>, kept?: list<int>} Each group that holds an album.
+     * @param list<int>|null $countedTitleIds The albums the sync counts, or null for every one it asked about.
+     * @return array{letGo?: list<int>, kept?: list<int>, full?: bool} Each group that holds an album,
+     *         and whether the sync counted as a full one.
      */
-    public function settleAlbumsOfDeletedArtists(ServarrContext $context, \Closure $listedArtists, array $askedTitleIds, array $syncedTitleIds, ?\Closure $isCovered): array
+    public function settleAlbumsOfDeletedArtists(ServarrContext $context, \Closure $listedArtists, array $askedTitleIds, array $syncedTitleIds, ?\Closure $isCovered, ?array $countedTitleIds = null): array
     {
         $connectionId = $context->getDbId() ?? 0;
         if ($connectionId < 1) {
@@ -399,7 +406,8 @@ class LidarrArtistResolver
             return ['letGo' => $gone];
         }
 
-        $releaseGroups = array_values(array_filter(array_map(static fn(int $titleId): string => $held[$titleId]['release_group'], $gone), static fn(string $id): bool => $id !== ''));
+        $counted = $countedTitleIds === null ? $gone : array_values(array_intersect($gone, $countedTitleIds));
+        $releaseGroups = array_values(array_filter(array_map(static fn(int $titleId): string => $held[$titleId]['release_group'], $counted), static fn(string $id): bool => $id !== ''));
         $listed = $this->lidarrAlbumClient->getAlbumsByReleaseGroupIds($context, $releaseGroups);
         if (array_diff($releaseGroups, array_map(strval(...), array_keys($listed))) !== []) {
             return ['kept' => $gone];
@@ -407,7 +415,7 @@ class LidarrArtistResolver
         $marked = array_fill_keys($this->artistFolderRepository->albumsWithoutArtist($connectionId), true);
         $letGo = [];
         $awaiting = [];
-        foreach ($gone as $titleId) {
+        foreach ($counted as $titleId) {
             $folder = PathNormalizer::normalize($held[$titleId]['title_path']);
             if (($listed[$held[$titleId]['release_group']] ?? null) !== []) {
                 continue;
@@ -418,9 +426,9 @@ class LidarrArtistResolver
                 $awaiting[] = $folder;
             }
         }
-        // An album this pass did not read, as one wave 1 of a parallel scan held back for wave 2,
+        // An album this pass did not count, as one wave 1 of a parallel scan held back for wave 2,
         // keeps its mark, so its count goes on at the next full sync that reads it.
-        $asked = array_fill_keys($askedTitleIds, true);
+        $asked = array_fill_keys($countedTitleIds === null ? $askedTitleIds : array_intersect($askedTitleIds, $countedTitleIds), true);
         foreach ($held as $titleId => $album) {
             $folder = PathNormalizer::normalize($album['title_path']);
             if (!isset($asked[$titleId]) && isset($marked[$folder])) {
@@ -439,7 +447,7 @@ class LidarrArtistResolver
             ), LogCategory::forClass(self::class));
         }
 
-        return ['letGo' => $letGo, 'kept' => array_values(array_diff($gone, $letGo))];
+        return ['letGo' => $letGo, 'kept' => array_values(array_diff($gone, $letGo)), 'full' => true];
     }
 
     /**

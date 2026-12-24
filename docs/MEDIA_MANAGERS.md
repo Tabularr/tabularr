@@ -155,8 +155,13 @@ every album of it. `LidarrArtistResolver::settleAlbumsOfDeletedArtists()` keeps 
   counts it among the titles the connection does not list, so the closing line of the first sync names
   it as the second does.
 - A full sync that does not read an album keeps that album's mark. Wave 1 of a parallel Scan & Update
-  holds back an album whose new files the scan still reads, and wave 2, which reads only those albums,
-  is no full sync, so the next full sync that reads the album is its second.
+  holds back an album whose new files the scan still reads, and wave 2 reads only those albums. The two
+  waves are one full sync for the albums held back when wave 1 was full for the connection, so such an
+  album goes in the same Scan & Update as the artist's other albums. Wave 1's lane reports the
+  connections it read in full, `MediaManagerSyncStats::fullSyncs()`, and none when it failed or was
+  stopped, and wave 2 gets them with the albums as `HeldBackAlbums`. An album that both waves read,
+  because its files changed during the scan, is counted by wave 1 alone. Where wave 1 was not full,
+  wave 2 did not finish, or Lidarr did not answer, no mark is set and nothing is let go.
 - A sync of any kind that finds the album again takes its mark away.
 - A list that leaves out the artist of every album the connection holds marks none, and the guard above
   keeps them all and warns.

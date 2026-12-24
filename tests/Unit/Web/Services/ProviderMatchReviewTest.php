@@ -71,6 +71,7 @@ use App\Web\Services\WrongEpisodeReview;
 use DI\Container;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
+use Tests\Support\Artwork\TinyImages;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MetadataProvider\FakeMetadataProviderTitles;
@@ -119,6 +120,12 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
     /** The artwork authority the review asks, which the tests of the posters replace. */
     private ?\App\Web\Services\TitleArtworkUrls $artwork = null;
+
+    /** The image host the candidates' posters come from, which the tests of a candidate's poster set. */
+    private ?\App\Core\Http\HttpClient $imageHost = null;
+
+    /** The folder of the artwork cache, '' for none. */
+    private string $cacheRoot = '';
 
     /** @var array<int, string> The half of Media Server: No Match of each series a media server shows a file of wrong. */
     private array $serverHalves = [];
@@ -743,6 +750,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $config = self::createStub(Config::class);
         $config->method('settingString')->willReturnCallback(fn(string $key): string => $this->required[$key] ?? '');
         $config->method('settingBool')->willReturnCallback(fn(string $key): bool => $key === MetadataProviderMatching::SETTING && $this->matching);
+        $config->method('getDataDir')->willReturn($this->cacheRoot);
         $tmdb = new FakeMetadataProviderTitles();
         $tvdb = new FakeMetadataProviderTitles();
         $tvdb->scheme = ExternalIdScheme::Tvdb;
@@ -766,7 +774,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
             new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderTitlesRegistry([self::TMDB => $tmdb, self::TVDB => $tvdb]),
-            new MetadataProviderArtworkRegistry([]),
+            new MetadataProviderArtworkRegistry($this->imageHost === null ? [] : [self::TMDB => new \App\Connections\Tmdb\TmdbArtwork($this->imageHost)]),
             $this->availability(),
             $this->connections(),
             // Page and count queue nothing, so the scan service is reached only where a test passes one.
@@ -832,6 +840,99 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         });
 
         return $orders;
+    }
+
+    /** @return iterable<string, array{int, string, bool}> the answer's status, its body, and whether it says that there is no image */
+    public static function answersWithoutAPoster(): iterable
+    {
+        yield 'no such image' => [404, '', true];
+        yield 'refused' => [403, 'AccessDenied', true];
+        yield 'a page in place of an image' => [200, '<html>', true];
+        yield 'no answer' => [0, '', false];
+        yield 'too many requests' => [429, '', false];
+        yield 'a server error' => [503, '', false];
+    }
+
+    /**
+     * A provider that answers it has no such poster is asked again after six hours, as before. One that
+     * did not answer says nothing of the poster, so the poster comes back at the first look after a
+     * minute, and until then no look asks for it.
+     */
+    #[DataProvider('answersWithoutAPoster')]
+    public function testAPosterThatFailedForAMomentComesBackAndOneTheProviderHasNotStaysAway(int $status, string $body, bool $hasNone): void
+    {
+        $this->posterAnswers(['/a.jpg' => [$status, $body]]);
+        $review = $this->review();
+
+        self::assertSame($hasNone, $review->poster(self::TMDB, '/a.jpg')?->isMiss() ?? false);
+        $this->posterAnswers(['/a.jpg' => [200, TinyImages::jpeg()]]);
+        $review = $this->review();
+        self::assertNull($review->poster(self::TMDB, '/a.jpg')?->image);
+        self::assertSame([], $this->askedPosters, 'The next look within the minute asks for nothing.');
+
+        $this->letTimePass(61);
+        self::assertSame($hasNone ? null : TinyImages::jpeg(), $review->poster(self::TMDB, '/a.jpg')?->image?->body);
+        $this->letTimePass(6 * 3600);
+        self::assertSame(TinyImages::jpeg(), $review->poster(self::TMDB, '/a.jpg')?->image?->body);
+        self::assertSame(['/a.jpg'], $this->askedPosters);
+    }
+
+    /**
+     * One dropped request leaves the other posters of the page to come. A second one within the minute
+     * is a provider that is away, so no other poster waits for it, and a poster kept before still shows.
+     */
+    public function testAProviderThatIsAwayCostsAPageTwoWaits(): void
+    {
+        $this->posterAnswers(['/kept.jpg' => [200, TinyImages::jpeg()], '/drop.jpg' => [0, ''], '/next.jpg' => [200, TinyImages::jpeg()]]);
+        $review = $this->review();
+        foreach (['/kept.jpg', '/drop.jpg', '/next.jpg'] as $path) {
+            $review->poster(self::TMDB, $path);
+        }
+        self::assertSame(['/kept.jpg', '/drop.jpg', '/next.jpg'], $this->askedPosters);
+
+        $this->posterAnswers([]);
+        $review = $this->review();
+        foreach (range(1, 20) as $number) {
+            self::assertNull($review->poster(self::TMDB, '/away' . $number . '.jpg'));
+        }
+        self::assertSame(['/away1.jpg'], $this->askedPosters);
+        self::assertNotNull($review->poster(self::TMDB, '/kept.jpg')?->image);
+
+        $this->letTimePass(61);
+        self::assertNull($review->poster(self::TMDB, '/away2.jpg'));
+        self::assertSame(['/away1.jpg', '/away2.jpg'], $this->askedPosters);
+    }
+
+    /** @var list<string> The posters the image host was asked for since {@see posterAnswers()}. */
+    private array $askedPosters = [];
+
+    /** @param array<string, array{int, string}> $answers The status and the body of each path, and no answer for any other. */
+    private function posterAnswers(array $answers): void
+    {
+        $this->cacheRoot = $this->cacheRoot !== '' ? $this->cacheRoot : $this->createTemporaryDirectory('candidate-posters');
+        $this->askedPosters = [];
+        $http = self::createStub(\App\Core\Http\HttpClient::class);
+        $http->method('get')->willReturnCallback(function (string $url) use ($answers): array {
+            $path = '/' . basename($url);
+            $this->askedPosters[] = $path;
+            [$status, $body] = $answers[$path] ?? [0, ''];
+
+            return ['ok' => $status >= 200 && $status < 300, 'status' => $status, 'body' => $body, 'error' => $status === 0 ? 'Connection refused' : null, 'content_type' => ''];
+        });
+        $this->imageHost = $http;
+    }
+
+    /** Sets the time of every record of the artwork cache back, as if so many seconds had gone by. */
+    private function letTimePass(int $seconds): void
+    {
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->cacheRoot, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            self::assertInstanceOf(\SplFileInfo::class, $file);
+            if ($file->getExtension() === 'miss') {
+                touch($file->getPathname(), $file->getMTime() - $seconds);
+            }
+        }
+        clearstatcache();
     }
 
     /**

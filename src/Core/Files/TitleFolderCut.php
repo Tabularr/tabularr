@@ -27,6 +27,14 @@ use App\Core\Utils\MountMapResolver;
  * like a year, such as the 2049 of `Blade Runner 2049 _2017_` or of `Blade Runner 2049 2017`, stays
  * part of the title.
  *
+ * The separator a naming puts between the title and the year belongs to the title, so a cut drops it,
+ * and the replacement around the year belongs to the year. Where the separator is the replacement
+ * too, as in `Starship!__2026__{tvdb-1}` from `Starship!_(2026)_{tvdb-1}`, the text on each side of
+ * the year is one text twice, and its first half is the separator. A replacement of two equal
+ * characters whose naming has no separator reads the same, so such a year keeps half of it, unless a
+ * space beside it, the end of the name, or two tags with nothing between them says that no separator
+ * stands there.
+ *
  * A digit as the replacement, or a blank one with no space before the year, joins the year to the
  * title, as `Eighty Six2021` or `Eighty Six020210`, and a name whose naming writes no year holds a
  * number that only looks like one, as `Wonder Woman 1984 {tmdb-464052}`. The name alone cannot tell
@@ -49,15 +57,26 @@ final class TitleFolderCut
     /** A year in parentheses anywhere in a name, which makes it the name's year. */
     private const string YEAR_IN_PARENTHESES = '/\(\d{4}\)/';
 
+    /** A tag that the next tag follows with nothing between them, so the naming has no separator. */
+    private const string TAG_THEN_TAG = '/^' . self::KEPT_PART . self::KEPT_PART . '/u';
+
+    /** The third dot of a cut's three dots, which belongs to them and so opens no year. */
+    private const string NOT_THE_LAST_DOT_OF_A_CUT = '(?!(?<=[^.]\.\.)\.)';
+
+    /**
+     * The dots that a dot replacement leaves before a year that ends the name, as in ` .2024` or
+     * `_.2024`, because Windows keeps no dot at the end of a folder's name and so the year has none
+     * after it. Beside a separator that is no space, only the last dot is the year's.
+     */
+    private const string DOT_BEFORE_A_LAST_YEAR = '(?:(?<=\s)\.+|(?<=[^\p{L}\p{N}\s])' . self::NOT_THE_LAST_DOT_OF_A_CUT . '\.)';
+
     /**
      * A year written with a replacement character: four digits with the same text on both sides,
-     * such as `_2024_`, `-2024-`, or `x2024x`, a text that holds no digit and no space; dots and a
-     * year after a space, as ` .2024` at the end of a name, because Windows keeps no dot at the end
-     * of a folder's name; or a year from 1800 to 2199 that stands alone, as a space or a blank
-     * replacement writes it. A dot that the three dots of a cut stand before belongs to them, so it
-     * opens no year.
+     * such as `_2024_`, `-2024-`, or `x2024x`, a text that holds no digit and no space; a year that
+     * only {@see DOT_BEFORE_A_LAST_YEAR} stands before; or a year from 1800 to 2199 that stands
+     * alone, as a space or a blank replacement writes it.
      */
-    private const string REPLACED_YEAR = '(?:(?!(?<=[^.]\.\.)\.)([^\p{N}\s]+?)\d{4}\g{-1}|(?<=\s)\.+\d{4}(?![\p{N}.])|(?<![\p{L}\p{N}])(?:1[89]|2[01])\d{2}(?!\p{N}))';
+    private const string REPLACED_YEAR = '(?:' . self::NOT_THE_LAST_DOT_OF_A_CUT . '([^\p{N}\s]+?)\d{4}\g{-1}|' . self::DOT_BEFORE_A_LAST_YEAR . '\d{4}(?![\p{N}.])|(?<![\p{L}\p{N}])(?:1[89]|2[01])\d{2}(?!\p{N}))';
 
     /**
      * A title that ends in a year written with a replacement character, and the signs that part it
@@ -93,10 +112,12 @@ final class TitleFolderCut
         }
         $end = preg_match('/' . self::KEPT_PART . '/u', $folderName, $next, PREG_OFFSET_CAPTURE, $start) === 1 ? $next[0][1] : strlen($folderName);
         $title = rtrim(substr($folderName, $start, $end - $start));
+        $tags = substr($folderName, $start + strlen($title));
         if ($years !== [] && preg_match(self::YEAR_IN_PARENTHESES, $folderName) !== 1) {
-            $title = self::beforeKnownYear($title, $years) ?? $title;
+            $title = self::beforeKnownYear($title, $years, $tags) ?? $title;
         } elseif (self::hasReplacedYear($folderName) && preg_match(self::TITLE_WITH_REPLACED_YEAR, $title, $year) === 1 && trim($year[1]) !== '') {
-            $title = rtrim($year[1]);
+            $before = rtrim($year[1]);
+            $title = substr($title, 0, strlen($before) + self::separatorIn($year[2] ?? '', $before, substr($title, strlen($before)), $tags));
         }
 
         return [substr($folderName, 0, $start), $title, substr($folderName, $start + strlen($title))];
@@ -137,13 +158,13 @@ final class TitleFolderCut
      * the title when nothing but signs follows its four digits, or when the text that follows them
      * stands before them too, as the replacement of both parentheses does, digits and letters
      * included, as `x2021x` or `020210`, with only signs after it, as the separator before the tags
-     * such as the `_` of `_x2021x_`, which then goes with the year when it stands before it too. A
-     * number the three dots of a cut follow is where a title was cut, and no year. A title the
-     * year would leave empty is only that number, so it stays the title.
+     * such as the last `_` of `_x2021x_`. A number the three dots of a cut follow is where a title
+     * was cut, and no year. A title the year would leave empty is only that number, so it stays the
+     * title. `$tags` is what follows the title in the folder's name.
      *
      * @param list<int> $years
      */
-    private static function beforeKnownYear(string $title, array $years): ?string
+    private static function beforeKnownYear(string $title, array $years, string $tags): ?string
     {
         $best = null;
         foreach ($years as $year) {
@@ -152,7 +173,7 @@ final class TitleFolderCut
             }
             preg_match_all('/(?=' . $year . ')/', $title, $found, PREG_OFFSET_CAPTURE);
             foreach (array_reverse(array_column($found[0], 1)) as $at) {
-                $before = self::beforeYearAt($title, $at);
+                $before = self::beforeYearAt($title, $at, $tags);
                 if ($before === false) {
                     continue;
                 }
@@ -170,7 +191,7 @@ final class TitleFolderCut
      * The title before the year whose four digits stand at byte `$at`, null when the year would
      * leave nothing before it, or false when no year stands there.
      */
-    private static function beforeYearAt(string $title, int $at): string|false|null
+    private static function beforeYearAt(string $title, int $at, string $tags): string|false|null
     {
         $closing = substr($title, $at + 4);
         if (str_starts_with($closing, '...')) {
@@ -185,20 +206,39 @@ final class TitleFolderCut
                 && preg_match('/^[^\p{L}\p{N}]*$/u', $separator) === 1
                 && $at >= $length && substr($title, $at - $length, $length) === $replacement) {
                 $opening = $at - $length;
-                if ($separator !== '' && $opening >= strlen($separator) && substr($title, $opening - strlen($separator), strlen($separator)) === $separator) {
-                    $opening -= strlen($separator);
-                }
+                $opening += self::separatorIn($replacement, substr($title, 0, $opening), substr($title, $opening), $tags);
             }
         }
         if ($opening === null) {
             if (preg_match('/^[^\p{L}\p{N}]*$/u', $closing) !== 1) {
                 return false;
             }
-            $opening = $at;
+            $dots = $closing === '' && preg_match('/' . self::DOT_BEFORE_A_LAST_YEAR . '$/u', substr($title, 0, $at), $dot) === 1 ? strlen($dot[0]) : 0;
+            $opening = $at - $dots;
         }
         $before = rtrim(substr($title, 0, $opening));
 
         return trim($before) !== '' ? $before : null;
+    }
+
+    /**
+     * How many bytes of `$sides`, the text that stands on both sides of the year, are the separator
+     * that the naming puts before the year: its first half when it is one text twice, because the
+     * separator is the replacement too, and none otherwise. `$before` is the title before `$year`,
+     * the year with that text on both sides, and `$tags` is what follows the year. The naming has no
+     * such separator where a space stands before the year or after it, where the year ends the name,
+     * where more signs follow it, where two tags stand with nothing between them, or where the three
+     * dots of a cut, which dropped the separator, stand before the year.
+     */
+    private static function separatorIn(string $sides, string $before, string $year, string $tags): int
+    {
+        $half = intdiv(strlen($sides), 2);
+        if ($half === 0 || substr($sides, 0, $half) . substr($sides, 0, $half) !== $sides || !str_starts_with($year, $sides)) {
+            return 0;
+        }
+        $touchesTheTag = strlen($year) === 2 * strlen($sides) + 4 && $tags !== '' && !ctype_space($tags[0]);
+
+        return $touchesTheTag && $before !== '' && !str_ends_with($before, '...') && preg_match(self::TAG_THEN_TAG, $tags) !== 1 ? $half : 0;
     }
 
     /**

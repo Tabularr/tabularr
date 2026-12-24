@@ -107,7 +107,7 @@ final class TitleFolderCutTest extends TestCase
         self::assertSame('A Journey Through Another World... ' . $year . ' {tvdb-442839}', TitleFolderCut::cut($name, 30, 20));
         self::assertSame('A Journey Through... ' . $year, TitleFolderCut::cut('A Journey Through Another World ' . $year, 10, 5), 'a year that ends the name stays too');
         self::assertSame(['', 'A Journey Through Another World', ' ' . $year . ' {tvdb-442839}'], TitleFolderCut::parts('A Journey Through Another World ' . $year . ' {tvdb-442839}'));
-        self::assertSame(['', 'A Journey', $year . '{tvdb-1}'], TitleFolderCut::parts('A Journey' . $year . '{tvdb-1}'), 'a name without spaces keeps it too');
+        self::assertSame(['', 'A Journey', $year . '{tvdb-1}[tmdbid=5]'], TitleFolderCut::parts('A Journey' . $year . '{tvdb-1}[tmdbid=5]'), 'a name without spaces keeps it too');
     }
 
     /** Only the year in the place the naming puts it counts, so a number in the title that only looks like one is title text. */
@@ -174,10 +174,13 @@ final class TitleFolderCutTest extends TestCase
         yield 'an underscore' => ['Eighty Six_2021_ {tvdb-378609}', '_2021_ {tvdb-378609}'];
         yield 'a space' => ['Eighty Six 2021 {tvdb-378609}', ' 2021 {tvdb-378609}'];
         yield 'at the end of the name' => ['Eighty Six2021', '2021'];
-        yield 'a letter replacement and a separator' => ['Eighty Six!_A2021A_{tvdb-378609}_(tmdbid-1)', '_A2021A_{tvdb-378609}_(tmdbid-1)'];
-        yield 'a digit replacement and a separator' => ['Eighty Six!_020210_{tvdb-378609}', '_020210_{tvdb-378609}'];
+        yield 'a letter replacement and a separator' => ['Eighty Six!_A2021A_{tvdb-378609}_(tmdbid-1)', 'A2021A_{tvdb-378609}_(tmdbid-1)'];
+        yield 'a digit replacement and a separator' => ['Eighty Six!_020210_{tvdb-378609}', '020210_{tvdb-378609}'];
         yield 'a sign replacement and a separator' => ['Eighty Six!!2021!_{tvdb-378609}', '!2021!_{tvdb-378609}'];
-        yield 'a doubled replacement' => ['Eighty Six__2021__{tvdb-378609}', '__2021__{tvdb-378609}'];
+        yield 'a separator that is the replacement' => ['Eighty Six__2021__{tvdb-378609}', '_2021__{tvdb-378609}'];
+        yield 'a doubled replacement and no separator' => ['Eighty Six__2021__{tvdb-378609}[tmdbid=1]', '__2021__{tvdb-378609}[tmdbid=1]'];
+        yield 'a dot replacement at the end of the name' => ['Eighty Six .2021', ' .2021'];
+        yield 'a dot as the replacement and the separator at the end of the name' => ['Eighty Six..2021', '.2021'];
     }
 
     /**
@@ -200,6 +203,37 @@ final class TitleFolderCutTest extends TestCase
         self::assertStringEndsWith($kept, $cut, 'the year is never cut with the title');
         self::assertSame($after, TitleFolderCut::parts($cut, [], $years)[2], 'a second cut reads the same year');
         self::assertNotSame('', $title);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function separators(): iterable
+    {
+        yield 'the separator is the replacement' => ['Starship!__2026__{tvdbid=1}', 'Starship!_', '_2026__{tvdbid=1}'];
+        yield 'a dash is both' => ['Starship--2026--{tvdbid=1}-[tmdbid=5]', 'Starship-', '-2026--{tvdbid=1}-[tmdbid=5]'];
+        yield 'two dashes are both' => ['Starship----2026----{tvdbid=1}', 'Starship--', '--2026----{tvdbid=1}'];
+        yield 'a dot is both' => ['Starship..2026..{tvdbid=1}', 'Starship.', '.2026..{tvdbid=1}'];
+        yield 'a dot is both and the year ends the name' => ['Starship..2026', 'Starship.', '.2026'];
+        yield 'a separator beside a dot replacement at the end' => ['Starship_.2026', 'Starship_', '.2026'];
+        yield 'a separator that is no replacement' => ['Starship-_2026_-{tvdbid=1}', 'Starship-', '_2026_-{tvdbid=1}'];
+        yield 'a separator beside a letter replacement' => ['Starship_x2026x_{tvdbid=1}', 'Starship_', 'x2026x_{tvdbid=1}'];
+        yield 'two characters and spaces' => ['Starship __2026__ {tvdbid=1}', 'Starship', ' __2026__ {tvdbid=1}'];
+        yield 'two characters that end the name' => ['Starship__2026__', 'Starship', '__2026__'];
+        yield 'two characters and tags with nothing between them' => ['Starship__2026__{tvdbid=1}[tmdbid=5]', 'Starship', '__2026__{tvdbid=1}[tmdbid=5]'];
+        yield 'a name cut before' => ['Starship..._2026__{tvdbid=1}', 'Starship...', '_2026__{tvdbid=1}'];
+        yield 'a name with dots cut before' => ['Starship....2026..{tvdbid=1}', 'Starship...', '.2026..{tvdbid=1}'];
+        yield 'a name that ends in its year and was cut before' => ['Starship....2026', 'Starship...', '.2026'];
+    }
+
+    /**
+     * The separator before a year belongs to the title, as it does before a year in parentheses, so
+     * a cut drops it, also where it is the replacement too and the two read as one doubled text, and
+     * whether the library knows the year or not.
+     */
+    #[DataProvider('separators')]
+    public function testTheSeparatorBeforeTheYearBelongsToTheTitle(string $name, string $title, string $after): void
+    {
+        self::assertSame(['', $title, $after], TitleFolderCut::parts($name));
+        self::assertSame(['', $title, $after], TitleFolderCut::parts($name, [], [2026]), 'with the year from the library');
     }
 
     /**

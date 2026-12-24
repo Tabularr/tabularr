@@ -29,6 +29,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The background service uses less memory.** It is the part of Tabularr that runs
+  all day, and it now loads what a job needs once there is work for it rather than at its start. On
+  a Debian computer with a small library, it held 116 MB of memory after its start rather than 139
+  MB.
+- **Performance — A task keeps most of its speed after an update that works MediaInfo values out
+  again.** Tabularr then goes through every file once in the background, and a task beside that work
+  took up to twice as long. The work now rests while a task runs. On a computer with 2 cores, a move
+  of 3,000 files took 46 seconds beside it and now takes 30, where it takes 22 with nothing beside
+  it. The work itself ends later when tasks run meanwhile.
+- **Performance — Update Library Statistics and Rebuild Music Credits use less memory on a large
+  library.** On a library of more than 500,000 files, Update Library Statistics held 17 MB rather
+  than 61 MB for its counting, and Rebuild Music Credits 3 MB rather than 27 MB, in the same time as
+  before.
 - **Tasks — Removes Files says what goes and what takes its place.** The tooltip of the red label in
   Run Task said the same for every task, that nothing takes the place of a file. Each task now has a
   sentence of its own, such as "Puts a new file for each episode in place of the original video,
@@ -40,12 +53,22 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Convert to MKV says when an MP4 hides its start.** An MP4 can hold seconds at its start
   that a player leaves out, which an MKV would show, so the conversion is refused and the original
   stays. The row said only that the durations differ. It now says how many seconds the file hides.
+- **MediaInfo — On Windows, Media Tools installs MediaInfo 26.12.** It leaves out the bitrates and
+  sizes that FFmpeg copied from another file into an MKV, so such a track shows no size rather than a
+  wrong one, and Rebuild Track Size Metadata still finds the file and writes the right ones. MediaInfo
+  26.12 also names the container of an MP4 or MOV file differently and swaps the width and height of a
+  video recorded upright. Tabularr stores both as it did before, whichever version reads the file, so
+  your filters and file name templates find new files as they find the old ones.
 
 ### Fixed
 
 - **Tasks — Add Release Group Tags knows its own tag of a group with a dot in its name.** Sonarr and
   Radarr hold the group `E.N.D` as the tag `-e-n-d`, which the task did not recognize, so it tried to add
   the tag again on every run and could give the title a second group's tag.
+- **Tasks — A background job that cannot start no longer stops the others.** When a part of the
+  background service could not start, the whole service did not start, and no schedule or folder
+  watcher ran. Now the other parts go on, the Events page says which one failed and why, and
+  Tabularr tries it again every minute.
 - **Processing — A capital I that OCR read as a small L is repaired at the start of any common English
   word.** OCR reads "I want" as `lwant`, "It's" as `lt's`, and "Inspector" as `lnspector`. Repair Text
   Errors of the Fix tasks and the tasks that read image-based subtitles now write such words right, by
@@ -54,6 +77,26 @@ All notable changes to this project are documented here. The format follows
 - **Processing — The French word ici that OCR read as `lvl` is written as ici.** Repair Text Errors
   wrote it as `Ivl`, which is no word. `lvl` that is short for level, as in `lvl 20`, stays, and so do
   abbreviations such as `lcd` and `ltd`, which became `Icd` and `Itd`.
+- **Connections — Plex drops the old path of a renamed title soon after the rename.** Plex can go on
+  listing a video at its old path when the library holds an identical copy of it. Tabularr now asks
+  Plex about such a title a minute after the run, and has Plex scan the old folder when the path is
+  still there. Before, that waited for the next Scan & Update. Titles without a copy cost Plex nothing
+  more.
+- **Connections — An album with new files leaves Tabularr together with the other albums of its
+  artist.** After you delete an artist in Lidarr, an album whose new files a large Scan & Update was
+  still reading stayed for one Scan & Update longer than the artist's other albums.
+- **Tasks — Deep Scan & Update goes on where TMDB or TheTVDB stopped it.** When a provider ends the
+  check early, the next run starts with the titles that were not checked and then goes round to the
+  first one. Before, every run started from the first title, so the last titles of a large library
+  could wait for many runs.
+- **UI — A poster on Title Matching that failed to load comes back.** When TMDB or TheTVDB does not
+  answer for a moment, Tabularr asks for the poster again the next time you look, after a minute.
+  Before, the poster stayed missing for six hours.
+- **Tasks — Shorten the Title Folder keeps as many words as Shorten Long Titles does.** In a folder
+  name such as `Starship!__2026__{tvdbid=1}`, where the separator is also the replacement for the
+  parentheses, it could cut one word more than it needed to.
+- **Connections — Deep Scan & Update notices a changed rating that holds a `|`.** Two different
+  ratings of TMDB or TheTVDB could read as the same one when their text held that sign.
 - **Processing — A power cut in the middle of an edit of an MKV is undone.** Edit Tracks and the
   other tasks that change an MKV where it stands could leave it with no tracks when the power went,
   or the system ended Tabularr, in the moment of the edit. Tabularr now writes the part of the file
@@ -147,6 +190,18 @@ All notable changes to this project are documented here. The format follows
 - **Library — Names with a backslash work in two more places on Linux and a Mac.** A task limited by
   title tags found no file in a folder such as `AC\DC`, and a cue sheet that names `AC\DC.flac`
   matched no file.
+- **MediaInfo — A file MediaInfo 26.12 cannot open is still read with ffprobe.** That version reports
+  such a file as an error, where earlier versions gave an empty answer, so a read outside a library
+  scan failed instead of asking ffprobe.
+- **Deploy — Every message of the Windows uninstaller has Tabularr's name.** The last one, which says
+  what happened to your data, had the title Uninstall. Its title is now Tabularr Uninstall, as on the
+  messages before it.
+
+### Security
+
+- **Desktop — The Tabularr window uses Tauri 2.13.** On Linux it leaves behind an old version of the
+  GLib library's bindings with a known memory fault in a part the window never used, and two libraries
+  that nobody maintains any more.
 
 ## [0.3.0-beta] - 2026-12-23
 

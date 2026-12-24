@@ -30,6 +30,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Contracts\ContractFixture;
 use Tests\Support\Contracts\ContractFixtureLibrary;
 use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\MainDatabaseWrites;
 
 /**
  * What the database holds after a recorded TMDB or TheTVDB answer goes through its mapper and the
@@ -239,7 +240,58 @@ final class MetadataProviderStoredAnswerTest extends LibraryMutationDatabaseTest
         }
     }
 
-    private function save(int $titleId, int $connection, string $service, MetadataProviderTitle $title): void
+    /** @return iterable<string, array{array<string, string>, array<string, string>}> */
+    public static function ratingsThatJoinAlike(): iterable
+    {
+        $rating = static fn(string $country, string $rating, string $description): array => ['country' => $country, 'rating' => $rating, 'description' => $description];
+        yield 'the sign in the rating' => [$rating('US', 'TV-14|V', 'L'), $rating('US', 'TV-14', 'V|L')];
+        yield 'the sign at the end of the rating' => [$rating('US', 'TV-14|', 'V'), $rating('US', 'TV-14', '|V')];
+    }
+
+    /**
+     * Two ratings whose values would read alike once joined with a sign between them are two answers,
+     * so the new one takes the place of the stored one, and a title that has both keeps both and is
+     * written once.
+     *
+     * @param array{country: string, rating: string, description: string} $stored
+     * @param array{country: string, rating: string, description: string} $answered
+     */
+    #[DataProvider('ratingsThatJoinAlike')]
+    public function testAnswersAreComparedValueByValue(array $stored, array $answered): void
+    {
+        $with = static fn(MetadataProviderTitleLinks $links): MetadataProviderTitle => new MetadataProviderTitle('550', MediaKind::Movie, 'Movie', 'Movie', 1999, 'en', links: $links);
+        $both = $with(new MetadataProviderTitleLinks(ratings: [$stored, $answered]));
+        $held = "SELECT r.rating || ' and ' || r.description FROM metadataprovider_title_ratings l JOIN metadataprovider_ratings r ON r.id = l.rating_id ORDER BY r.id";
+        $this->save(1, self::TMDB, 'themoviedb', $with(new MetadataProviderTitleLinks(ratings: [$stored])));
+        $this->save(1, self::TMDB, 'themoviedb', $with(new MetadataProviderTitleLinks(ratings: [$answered])), recheck: true);
+        self::assertSame([$answered['rating'] . ' and ' . $answered['description']], $this->column($held));
+
+        $this->save(1, self::TMDB, 'themoviedb', $both);
+        self::assertCount(2, $this->column($held));
+        $writes = MainDatabaseWrites::count($this->db);
+        $this->save(1, self::TMDB, 'themoviedb', $both, recheck: true);
+        self::assertSame([], $writes->byTable(), 'The same two ratings write nothing.');
+    }
+
+    /** A recheck that gets the recorded answer of a provider again writes no row, whichever values it holds. */
+    #[DataProvider('recordedTitles')]
+    public function testARecheckOfARecordedAnswerWritesNothing(string $product, string $case, MediaKind $kind): void
+    {
+        $answer = self::answer($product, $case);
+        $tmdb = $product === 'themoviedb';
+        $connection = $tmdb ? self::TMDB : self::TVDB;
+        $title = $tmdb
+            ? TmdbTitleMapper::title($answer, $kind, 'US', true)
+            : TvdbTitleMapper::title(Cast::toStringKeyedArray($answer['data'] ?? null), $kind, 'eng', 'usa', false, true);
+        $this->save(1, $connection, $product, $title);
+
+        $writes = MainDatabaseWrites::count($this->db);
+        $this->save(1, $connection, $product, $title, recheck: true);
+
+        self::assertSame([], $writes->byTable());
+    }
+
+    private function save(int $titleId, int $connection, string $service, MetadataProviderTitle $title, bool $recheck = false): void
     {
         self::assertSucceeded($this->titles->saveMany([new MetadataProviderTitleWrite(
             $titleId,
@@ -250,6 +302,7 @@ final class MetadataProviderStoredAnswerTest extends LibraryMutationDatabaseTest
             $title,
             new MetadataProviderLocale('en-US', 'US'),
             true,
+            recheck: $recheck,
         )]));
     }
 

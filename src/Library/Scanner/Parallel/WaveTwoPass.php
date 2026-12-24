@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Scanner\Parallel;
 
 use App\Core\Utils\Cast;
+use App\MediaManager\HeldBackAlbums;
 use App\MediaServer\MusicSectionMode;
 use App\MediaServer\Sync\MediaServerFeedTitles;
 use App\MediaServer\Sync\MediaServerWalkCover;
@@ -34,6 +35,7 @@ final readonly class WaveTwoPass
      *        the owed reads and the first fills, keyed by config key.
      * @param array<string, MediaServerFeedTitles> $feedTitles The change feed's titles, keyed by config key.
      * @param array<string, MediaServerWalkCover> $walkCovers The change feed's walk covers, keyed by config key.
+     * @param HeldBackAlbums|null $heldBack The albums wave 1 held back, for a media manager's force sync that reads them.
      */
     public function __construct(
         public WaveTwoPassKind  $kind,
@@ -49,6 +51,7 @@ final readonly class WaveTwoPass
         public array            $pendingTitlePaths = [],
         public array            $feedTitles = [],
         public array            $walkCovers = [],
+        public ?HeldBackAlbums  $heldBack = null,
     ) {}
 
     /** @return array<string, mixed> The pass as plain values, which {@see fromSaved()} reads back. */
@@ -81,6 +84,7 @@ final readonly class WaveTwoPass
             'pendingTitlePaths' => $pending,
             'feedTitles' => $feed,
             'walkCovers' => $covers,
+            'heldBack' => $this->heldBack?->toSaved(),
         ];
     }
 
@@ -122,6 +126,7 @@ final readonly class WaveTwoPass
             $pending,
             $feed,
             $covers,
+            HeldBackAlbums::fromSaved($saved['heldBack'] ?? null),
         );
     }
 

@@ -240,6 +240,35 @@ processes, so the sum falls by about 353 MB. The highest sample of the whole sca
 the enrichment lanes start, before any read, and a one-second sample catches all six lanes
 alive only now and then. When it did, they held 302 MB.
 
+## What a newer MediaInfo says differently
+
+A file is read again only when it changes, so a library holds rows of older MediaInfo releases beside
+rows of the newest one, and a filter or a file name template has to treat both alike. MediaInfo 26.12
+changed the meaning of fields Tabularr stores, and `App\MediaInfo\Parsing\MediaInfoReleaseMeanings`
+gives its answer the older meaning before the parser reads it:
+
+| Field | 26.10 and earlier, and what Tabularr stores | 26.12 |
+|---|---|---|
+| Format of an MP4 or MOV file | `MPEG-4`, with `QuickTime` in the format profile of a MOV | `MP4` or `QuickTime` |
+| Width, height, and aspect ratios of a video turned by a quarter | As the file stores the picture | As a player shows it, so swapped |
+| Rotation of a picture turned counterclockwise | 270 | -90 |
+
+The stored size is the one ffprobe gives too, which stands in where MediaInfo reads nothing. The
+resolution label judges a portrait picture as a landscape one, so it is the same either way.
+
+These differences are stored as 26.12 gives them, because each one is more exact:
+
+- The tracks of an MKV that libavformat wrote with the statistics tags of another file have no
+  bitrate, stream size, or cue count, and MediaInfo keeps the copied figures in its extra fields. The
+  video's bitrate figure comes from the whole file, as it did when `StatisticsWriterReader` found the
+  copied tags, and Rebuild Track Size Metadata takes a video with no stream size as one to rebuild.
+- An H.264 video no longer says its frame rate was variable at first, in Frame Rate Mode Original,
+  only because the encoder set no fixed frame rate flag.
+- A Matroska file gives the rotation its video track holds.
+
+MediaInfo 26.12 also ends with exit code 1 on a file it cannot open. The JSON is the same empty answer
+as before, so `MediaInfoService::generateMediaInfoJson()` takes it as one.
+
 ## Values Tabularr works out
 
 `App\MediaInfo\MediaInfoDerivation` works out the values Tabularr stores from a read rather than
@@ -270,7 +299,11 @@ reads no file either: version 2 moves the common video and audio fields that a r
   same second as the duty's own leaves the time of the last write unchanged for, so it compares the
   hash of the values too, and a writer read stored over values the duty changed meanwhile is left to
   `StatisticsWriterBackfillDuty` the same way. It
-  waits while a library scan runs or waits, as `StatisticsWriterBackfillDuty` does, and it writes no
+  waits while a library scan runs or waits, as `StatisticsWriterBackfillDuty` does, and while any
+  other task is at work it rests for `MediaInfoDerivationDuty::REST_MILLISECONDS`, 100, after each batch, so the task keeps
+  most of its speed and the pass still goes on. On a guest with 2 cores, a move of 3,000 files took 22 s
+  alone, 46 s beside a pass without the rest, and 30 s with it, and a pass of 300,000 files takes about
+  50 s, or about 11 minutes when tasks run the whole time. It writes no
   MediaInfo History snapshot, because nothing was read again. Over a large library of about 134,000
   files, every file took about 40 s on a development machine, and a transaction held the database
   4 ms at the median and 56 ms at the longest. On a Linux machine with 2 cores and 2 GB of memory,

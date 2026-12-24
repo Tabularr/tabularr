@@ -36,7 +36,10 @@ use App\MediaInfo\Models\MediaInfoVideo;
  * from the stream's own headers, as for AC-3, and the file's overall bitrate stands in. MediaInfo
  * 26.10 and earlier name no program that wrote the tags, so the read stores the name ffprobe gives
  * beside each video track, and a file whose name was not read yet is taken as having kept another
- * file's tags.
+ * file's tags. MediaInfo 26.12 and later leave the tags a file written by libavformat kept out of the
+ * tracks' bitrates and stream sizes, so such a file holds no stream size and needs no name, and its
+ * overall bitrate stands in the same way. Every other file, and every file an older MediaInfo reads,
+ * still needs the name.
  */
 #[ScriptTaskApi('The bitrate Tabularr reads for a video track, which the Bitrate column shows.')]
 final class VideoBitrate

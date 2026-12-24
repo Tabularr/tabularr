@@ -8,7 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -277,7 +277,7 @@ final class ReadSpeechProfilesDutyTest extends TestCase
     {
         $asks = $this->createStub(SpeechProfileAsks::class);
         $asks->method('owedState')->willReturnCallback(fn(): Result => Result::successWithString($this->owed));
-        $checks = $this->createStub(SpeechChecks::class);
+        $checks = $this->createStub(SpeechCheckStore::class);
         $checks->method('owedState')->willReturnCallback(fn(): Result => Result::successWithString($this->checksOwed));
         $checks->method('personWaits')->willReturnCallback(fn(): Result => Result::successWithBool($this->personWaits));
         $scans = $this->createStub(ActiveLibraryScans::class);

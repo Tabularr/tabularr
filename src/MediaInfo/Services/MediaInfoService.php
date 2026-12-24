@@ -2654,6 +2654,13 @@ class MediaInfoService
             return Result::successWithString(MediaInfoReadCommand::NOTHING_READ);
         }
         if ($execResult->isFailure()) {
+            // MediaInfo 26.12 and later end with exit code 1 on a file they cannot open, and give the
+            // same answer with no media section that earlier releases gave with exit code 0, so it is
+            // the answer here too and the caller asks ffprobe about the file.
+            if ($this->execCommand->returnCode() === 1 && !$this->execCommand->timedOut() && $this->reportsNoMediaSection($this->execCommand->stdout())) {
+                return Result::successWithString($this->execCommand->stdout());
+            }
+
             return Result::invalidMetadataFailure('MediaInfo could not read ' . LogText::path($filePath))->withCause($execResult);
         }
 

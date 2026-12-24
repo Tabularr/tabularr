@@ -6,6 +6,7 @@ namespace App\MediaServer\Notify;
 
 use App\Config\Config;
 use App\Core\Background\BackgroundDuty;
+use App\Core\Background\DeferredService;
 use App\Core\Background\DutyWithBacklog;
 use App\Core\Files\DiskOps;
 use App\Core\Files\UnreachableRootGuard;
@@ -127,7 +128,11 @@ final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
     private function look(): void
     {
         $now = $this->clock->now();
-        foreach ($this->ledgers->abandoned() as $ledger) {
+        $abandoned = $this->ledgers->abandoned();
+        if ($abandoned !== []) {
+            $this->makeSenders($abandoned);
+        }
+        foreach ($abandoned as $ledger) {
             $asked = $this->unanswered[$ledger->path()] ?? null;
             if ($asked !== null && $now - $asked['last'] < self::AGAIN_SECONDS) {
                 $ledger->release();
@@ -165,6 +170,25 @@ final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
                 CountFormatter::withNoun(count($requests), 'request', 'requests'),
             ), LogCategory::forClass(self::class));
             $this->owed[] = ['ledger' => $ledger, 'requests' => $requests];
+        }
+    }
+
+    /**
+     * Makes the services that send what the ledgers owe. A failure lets every ledger go, so what it
+     * owes is not taken for sent and a later look finds it again.
+     *
+     * @param list<RemovalLedger> $ledgers
+     */
+    private function makeSenders(array $ledgers): void
+    {
+        $made = false;
+        try {
+            DeferredService::make($this->notifier, $this->mediaManagers);
+            $made = true;
+        } finally {
+            foreach ($made ? [] : $ledgers as $ledger) {
+                $ledger->release();
+            }
         }
     }
 

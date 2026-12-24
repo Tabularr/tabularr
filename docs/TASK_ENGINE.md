@@ -2874,9 +2874,16 @@ the registry when they boot, through `TaskCatalogTable::sync()`, and the same ca
 the data root's `runtime` folder. A task worker does neither. It reads the user tasks'
 definitions from that file, so it loads only the class of the run it runs, and of each run it
 takes from the queue after it, rather than every task class, which cost every run about 11 MB
-of PHP memory on a lab guest. The file names the code it was read from, the program folder, the
-version, and a hash of every user task file, so a worker whose code differs reads every class
-as before.
+of PHP memory on a lab guest. The background runner reads the file too, because it is always
+there and asks about only a few tasks, and it reads the classes and writes the file only when
+the file is missing or was written for other code.
+
+The file names the code it was read from: the program folder, the version, every user task file,
+and every file of the app that the process which wrote it had loaded once it had read the
+definitions, with a hash of the contents of each. A definition is made only from code that was
+loaded, such as the options class a schema takes its choices from or the connection types, so the
+file names all of it and nobody keeps a list. A process whose code differs in any of those files
+reads every class as before, so no run starts with an old definition.
 
 The letter in every key stops `json_decode()` and PHP array keys from turning a key such as
 `12345678` into an integer. `tools/task-keys.json` records every key ever issued and lists
