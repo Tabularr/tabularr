@@ -259,7 +259,8 @@ final class MergedTitleFolderScanTest extends TestCase
         self::assertTrue($conflicts->isSuccess(), $conflicts->getMessage());
         self::assertSame(['live_files' => 0, 'titles' => 0, 'library_paths' => 0], $conflicts->getValue());
         rename($this->root . '/' . $from, $this->root . '/' . $to);
-        $this->service(MovedTitleFolder::class)->follow($this->root . '/' . $from, $this->root . '/' . $to);
+        $followed = $this->service(MovedTitleFolder::class)->follow($this->root . '/' . $from, $this->root . '/' . $to);
+        self::assertTrue($followed->isSuccess(), $followed->getMessage());
     }
 
     private function titleAt(string $folder): int

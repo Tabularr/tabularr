@@ -200,10 +200,12 @@ All notable changes to this project are documented here. The format follows
 - **Connections — An album with new files leaves Tabularr together with the other albums of its
   artist.** After you delete an artist in Lidarr, an album whose new files a large Scan & Update was
   still reading stayed for one Scan & Update longer than the artist's other albums.
-- **Tasks — Deep Scan & Update goes on where TMDB or TheTVDB stopped it.** When a provider ends the
-  check early, the next run starts with the titles that were not checked and then goes round to the
-  first one. Before, every run started from the first title, so the last titles of a large library
-  could wait for many runs.
+- **Tasks — Deep Scan & Update and both Get Latest tasks of TMDB and TheTVDB go on where they were
+  stopped.** When a provider ends the run early, or you cancel it, the next run starts with the titles
+  that were not reached and then goes round to the first one. Before, every run started from the first
+  title, so the last titles of a large library could wait for many runs, although Get Latest from TMDB
+  and Get Latest from TheTVDB said that the next run resumes. Each task keeps a place of its own, and
+  so does a run of some folders.
 - **UI — A poster on Title Matching that failed to load comes back.** When TMDB or TheTVDB does not
   answer for a moment, Tabularr asks for the poster again the next time you look, after a minute.
   Before, the poster stayed missing for six hours.
@@ -273,10 +275,12 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A folder rename that is stopped halfway finishes by itself.** When Rename Title Folders to
   Match Media Manager was canceled or stopped right after Sonarr or Radarr moved a folder, the title
   stayed at its old folder in Tabularr until the next library scan. The title and its files now get
-  the new folder within a minute.
+  the new folder within a minute, or as soon as the database takes the change and Sonarr or Radarr has
+  moved every file.
 - **Tasks — Reorder Files always renames the files you set.** For a series no media manager manages,
   a restart in the moment after you chose the episodes kept your choices and started no rename.
-  Tabularr now queues the rename once it runs again.
+  Tabularr now queues the rename once it runs again, also when the folder of the series was renamed or
+  moved in the meantime.
 - **Tasks — A restart holds the tasks Tabularr had queued by itself for five minutes too.** A task
   that still waited when Tabularr restarted could start in the first minutes after the restart. It
   now waits as the others do, and a task you started keeps its start.
@@ -325,6 +329,20 @@ All notable changes to this project are documented here. The format follows
   library, the first jump to the end of the *Folder* view after a scan or any other change walked
   every folder before it showed a row. It now shows the rows from the folder counts the scan kept,
   and the walk runs once they are on the page.
+- **Connections — A media server that never lists the renamed files no longer says All correct.** After
+  files of a series took other episode numbers, a server that was not asked to scan its library, or
+  that had not scanned it yet, could say *All correct* on the *Episode Matching* card, although it
+  still listed the files by their old names. Its cell now counts each such file as missing, as the list
+  that opens from it does, and *Media Server Matching* and the notifications name none of them as the
+  wrong episode. The count is right again by itself once the server lists the files.
+- **Connections — An Emby or Jellyfin library that uses both TheTVDB and TMDB is read from the one it
+  puts first.** The *Episode Matching* card took every such library for one that reads TMDB, so it said
+  that TheTVDB's orders cannot be set there. An Emby library that uses neither is no longer taken for
+  one that reads TheTVDB.
+- **UI — A card in an old tab no longer says Saved for a series that was merged.** After a series was
+  merged into another title, or lost its last file, *Set in Tabularr* and *Undo* on its old card said
+  that the order was saved or undone, and nothing changed. The card now says that the series holds no
+  files any more, and keeps nothing.
 - **Connections — A media server that is off no longer shows renamed files as missing.** After files
   of a series were renamed, a server that did not answer said "1 missing" on the series' *Episode
   Matching* card, though Tabularr had not read it since. Its cell now says *Not read yet*, and its

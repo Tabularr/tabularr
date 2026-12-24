@@ -180,6 +180,70 @@ class EpisodeRenameRepository
     }
 
     /**
+     * Where a series is now: the title it is, or the one it was merged into, as a folder renamed to a
+     * name without its year or ID is found as another title and merged, with that title's folder. It is
+     * empty when no live file of the series is left.
+     *
+     * @return Result<array{titleId?: int, titlePath?: string}>
+     */
+    public function whereNow(int $titleId): Result
+    {
+        $row = $this->runner->fetchOne(
+            'WITH RECURSIVE kept(id) AS (
+                SELECT :id
+                UNION
+                SELECT t.merged_into_id FROM kept k JOIN media_titles t ON t.id = k.id WHERE t.merged_into_id IS NOT NULL)
+             SELECT mt.id, mt.title_path
+               FROM kept k JOIN media_titles mt ON mt.id = k.id
+              WHERE mt.merged_into_id IS NULL
+                AND EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id WHERE mi.media_title_id = mt.id AND mf.deleted_at IS NULL)',
+            [':id' => [$titleId, SQLITE3_INTEGER]],
+            'where a series is now',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $title = $row->getValue();
+
+        return Result::successWithArray($title === null ? [] : [
+            'titleId'   => RowCast::int($title['id'] ?? null),
+            'titlePath' => RowCast::string($title['title_path'] ?? null),
+        ], 'The place of the series is read.', LogLevel::Debug);
+    }
+
+    /**
+     * The entry of a title at the same season and number as each of these entries of another title.
+     *
+     * @param list<int> $entryIds
+     * @return Result<array<int, int>> By the entry asked about, without those the title has none for.
+     */
+    public function entriesAt(int $titleId, array $entryIds): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT was.id AS was, now.id AS now
+               FROM json_each(:entries) asked
+               CROSS JOIN media_entries was ON was.id = asked.value
+               JOIN media_volumes was_in ON was_in.id = was.media_volume_id
+               JOIN media_volumes now_in ON now_in.media_title_id = :title AND now_in.number IS was_in.number
+               JOIN media_entries now ON now.media_volume_id = now_in.id AND now.number IS was.number',
+            [':entries' => [(string) Json::encodeValue($entryIds), SQLITE3_TEXT], ':title' => [$titleId, SQLITE3_INTEGER]],
+            'entries at the same numbers',
+            LogCategory::forClass(self::class),
+        );
+
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $entries = [];
+        foreach ($rows->getValue() as $row) {
+            $entries[RowCast::int($row['was'] ?? null)] = RowCast::int($row['now'] ?? null);
+        }
+
+        return Result::successWithArray($entries, 'Entries at the same numbers read.', LogLevel::Debug);
+    }
+
+    /**
      * The video files of a series with the episodes each holds. A file without a season, such as a
      * trailer, is left out.
      *

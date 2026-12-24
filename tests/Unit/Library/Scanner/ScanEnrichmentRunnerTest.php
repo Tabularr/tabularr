@@ -120,6 +120,9 @@ final class ScanEnrichmentRunnerTest extends TestCase
     /** The media info batch being read, from 1. */
     private int $mediaInfoBatch = 0;
 
+    /** @var list<bool> Whether each merge {@see readTwoMediaInfoBatches()} records judged what the media servers show. */
+    private array $judgedServers = [];
+
     private \App\Core\Logging\TaskLogCapture $taskLog;
 
     protected function setUp(): void
@@ -1752,7 +1755,8 @@ final class ScanEnrichmentRunnerTest extends TestCase
     /**
      * Once every lane has exited and media info still has a batch to read, the titles the
      * lanes wrote are merged between two batches and announced, and the final merge covers
-     * them again. A held album waits for the final merge.
+     * them again. A held album waits for the final merge, and so does what the media servers
+     * show, because the scan records the renamed files it awaits on them only after its lanes.
      */
     public function testTheTitlesTheLanesFinishedAreMergedBeforeMediaInfoEnds(): void
     {
@@ -1775,6 +1779,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         );
 
         self::assertSame([[1, [11, 12]], [2, [11, 12, 13]]], $merges->getArrayCopy());
+        self::assertSame([false, true], $this->judgedServers, 'The final merge judges what the servers show.');
         self::assertContains([1, 111], $published);
         self::assertContains([1, 110], $published);
         $captured = $this->taskLog->flushJobLogBuffer();
@@ -1987,7 +1992,8 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $merges = new \ArrayObject();
         $this->mergeService = $this->createMock(MetadataMergeService::class);
         $this->mergeService->method('mergeTitles')
-            ->willReturnCallback(function (array $titleIds) use ($merges): Result {
+            ->willReturnCallback(function (array $titleIds, ?callable $onChunk = null, ?\App\Library\Identity\ChangedRows $changes = null, bool $judgeServers = true) use ($merges): Result {
+                $this->judgedServers[] = $judgeServers;
                 $sorted = \App\Core\Utils\Cast::toPositiveIntList($titleIds);
                 sort($sorted);
                 $merges[] = [$this->mediaInfoBatch, $sorted];

@@ -158,6 +158,7 @@ class MediaServerOwedReads
             // its library, so a scan over selected paths leaves it for a scan of every library.
             if ($fence->coversEveryLibrary()) {
                 $this->recordRelinkedTitles($leftOutIds);
+                $this->repository->forgetSettledUnanswered()->log($this->resultHandler, __METHOD__);
                 $this->absences->forgetListed($leftOutIds)->log($this->resultHandler, __METHOD__);
             }
             [$moved, $held] = $this->movedLibraryWaits($leftOutIds, $fence);

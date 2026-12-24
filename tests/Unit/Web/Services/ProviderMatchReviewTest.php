@@ -20,6 +20,7 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
+use App\ImageCache\ArtworkCacheEntry;
 use App\ImageCache\ArtworkCacheStore;
 use App\Kernel\Definitions\MediaManagerDefinitions;
 use App\Kernel\Definitions\MediaServerDefinitions;
@@ -903,6 +904,35 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(['/away1.jpg', '/away2.jpg'], $this->askedPosters);
     }
 
+    /**
+     * A page shows many posters, and a browser asks for several at once. While the provider was away a
+     * moment ago, the first of them finds out whether it is back, the others wait for none of it, and
+     * once it answers every poster comes.
+     */
+    public function testOneRequestAloneFindsOutWhetherAProviderThatWasAwayIsBack(): void
+    {
+        $this->posterAnswers([]);
+        $review = $this->review();
+        $review->poster(self::TMDB, '/away1.jpg');
+        $review->poster(self::TMDB, '/away2.jpg');
+        $this->letTimePass(61);
+
+        $this->askedPosters = [];
+        $this->whileAsked = fn(): ?ArtworkCacheEntry => $review->poster(self::TMDB, '/beside.jpg');
+        self::assertNull($review->poster(self::TMDB, '/away3.jpg'));
+        self::assertSame(['/away3.jpg'], $this->askedPosters, 'The poster beside it was not asked for.');
+
+        $this->letTimePass(61);
+        $this->posterAnswers(['/back.jpg' => [200, TinyImages::jpeg()], '/next.jpg' => [200, TinyImages::jpeg()]]);
+        $this->whileAsked = null;
+        $review = $this->review();
+        self::assertNotNull($review->poster(self::TMDB, '/back.jpg')?->image);
+        self::assertNotNull($review->poster(self::TMDB, '/next.jpg')?->image, 'The provider is back, so nothing waits.');
+    }
+
+    /** @var (\Closure(): ?ArtworkCacheEntry)|null What another request does while the image host is asked for a poster. */
+    private ?\Closure $whileAsked = null;
+
     /** @var list<string> The posters the image host was asked for since {@see posterAnswers()}. */
     private array $askedPosters = [];
 
@@ -915,6 +945,9 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $http->method('get')->willReturnCallback(function (string $url) use ($answers): array {
             $path = '/' . basename($url);
             $this->askedPosters[] = $path;
+            $beside = $this->whileAsked;
+            $this->whileAsked = null;
+            $beside?->__invoke();
             [$status, $body] = $answers[$path] ?? [0, ''];
 
             return ['ok' => $status >= 200 && $status < 300, 'status' => $status, 'body' => $body, 'error' => $status === 0 ? 'Connection refused' : null, 'content_type' => ''];

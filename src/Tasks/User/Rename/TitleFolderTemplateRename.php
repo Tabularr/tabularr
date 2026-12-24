@@ -275,7 +275,7 @@ class TitleFolderTemplateRename
                 return Result::fileSystemFailure('The title folder ' . LogText::path($titlePath) . ' was not renamed.')->withCause($renamed)->withCategory(LogCategory::forClass(self::class));
             }
             $plan->moved = true;
-            $this->movedTitleFolder->follow($titlePath, $newTitlePath);
+            $this->follow($titlePath, $newTitlePath);
         }
         foreach ($plan->seasons as $season) {
             $old = $newTitlePath . substr($season['old'], strlen($titlePath));
@@ -289,13 +289,21 @@ class TitleFolderTemplateRename
                 return Result::fileSystemFailure('The season folder ' . LogText::path($old) . ' was not renamed.')->withCause($renamed)->withCategory(LogCategory::forClass(self::class));
             }
             $plan->moved = true;
-            $this->movedTitleFolder->follow($old, $new);
+            $this->follow($old, $new);
         }
         if ($askMediaServers && $this->broadcaster->mediaServerTakesChanges($newTitlePath)) {
             $this->broadcaster->afterTitleFolderRenamed($titlePath, $newTitlePath);
         }
 
         return Result::successWithObject($plan, $plan->summary(false) . '.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** Has the library follow a folder this task renamed, at once, or later where the database did not take the new path now. */
+    private function follow(string $oldPath, string $newPath): void
+    {
+        if ($this->movedTitleFolder->follow($oldPath, $newPath)->isFailure()) {
+            $this->movedTitleFolder->followLater($oldPath, $newPath);
+        }
     }
 
     /**

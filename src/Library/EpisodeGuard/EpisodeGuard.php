@@ -11,7 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Library\Identity\ChangedRows;
-use App\Library\Owed\RenamedFileReads;
+use App\MediaServer\Sync\RenamedSeriesReads;
 
 /**
  * Marks the files a media server shows as another episode or with no match, and takes the mark off
@@ -20,7 +20,7 @@ use App\Library\Owed\RenamedFileReads;
  * What a media server shows is the last read of it, so between a rename of a series' files and the
  * next read of a server the two are of different names, and judging one by the other would call files
  * wrong that the server is only about to list again. While Tabularr owes that server a read of the
- * renamed files, {@see RenamedFileReads}, the series keeps the marks it had there before the rename
+ * renamed files, {@see RenamedSeriesReads}, the series keeps the marks it had there before the rename
  * and gets no new one, so it moves to no other view and no notification names it. The same holds
  * while the server gives no answer, for as long as its cell says Not read yet, also after Tabularr
  * stopped asking. The end of the reads, or the first read that gets an answer, judges the series
@@ -37,7 +37,7 @@ class EpisodeGuard
     public function __construct(
         private readonly ShownEpisodeRepository $repository,
         private readonly Config $config,
-        private readonly RenamedFileReads $renamedReads,
+        private readonly RenamedSeriesReads $renamedReads,
     ) {}
 
     /**
@@ -84,9 +84,9 @@ class EpisodeGuard
 
     /**
      * Since when each media server is awaited to list renamed files of a series, one that gave no
-     * answer included, by series and connection. It is asked only of a series with a mark or a file that would get one, so a merge
-     * of series every server shows right pays nothing. A failed read is no reason to mark a file, so the caller judges as it always did and
-     * the next check puts a mark right.
+     * answer included, by series and connection, as the cards of the series say it, see
+     * {@see RenamedSeriesReads::heldSince()}. It is asked only of a series with a mark or a file that
+     * would get one, so a merge of series every server shows right pays nothing.
      *
      * @param list<ShownEpisode> $shown
      * @return array<int, array<int, string>>
@@ -99,14 +99,7 @@ class EpisodeGuard
                 $titleIds[$episode->titleId] = true;
             }
         }
-        $since = [];
-        foreach ([$this->renamedReads->awaited(array_keys($titleIds)), $this->renamedReads->unanswered(array_keys($titleIds))] as $read) {
-            foreach ($read->isSuccess() ? $read->getValue() : [] as $row) {
-                $known = $since[$row['titleId']][$row['connectionId']] ?? $row['since'];
-                $since[$row['titleId']][$row['connectionId']] = min($known, $row['since']);
-            }
-        }
 
-        return $since;
+        return $titleIds === [] ? [] : $this->renamedReads->heldSince(array_keys($titleIds));
     }
 }

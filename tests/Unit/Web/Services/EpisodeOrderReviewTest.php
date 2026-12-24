@@ -1197,8 +1197,11 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame([1, 'Jellyfin shows this series in the aired order, its default, because the series sets no display order of its own, and Jellyfin reads its episodes from TMDB.'], array_slice($users()[2], 1));
         $this->exec("UPDATE mediaserver_libraries SET episode_order = 'tvdb' WHERE connection_id = 5");
         self::assertSame([2], array_slice($users()[2], 1, 1), 'A library that reads TVDB first is as it was.');
+        // With both sources on, the episodes hold the IDs of both, and the one the library puts first is the one it follows.
         $this->exec("UPDATE mediaserver_entries SET tmdb_id = 9 WHERE connection_id = 5");
-        self::assertSame([1, 'Jellyfin shows this series in the aired order, its default, because the series sets no display order of its own, and Jellyfin reads its episodes from TMDB.'], array_slice($users()[2], 1));
+        self::assertSame([2, 'Jellyfin shows this series in the aired order, its default, because the series sets no display order of its own, and Jellyfin reads its episodes from TVDB.'], array_slice($users()[2], 1));
+        $this->exec("UPDATE mediaserver_libraries SET episode_order = NULL WHERE connection_id = 5");
+        self::assertSame([1, 'Jellyfin shows this series in the aired order, its default, because the series sets no display order of its own, and Jellyfin reads its episodes from TMDB.'], array_slice($users()[2], 1), 'No listing has said it.');
         $this->exec("DELETE FROM mediaserver_entries WHERE connection_id = 5");
 
         $this->exec("UPDATE mediaserver_titles SET remote_episode_order = 'tmdbGroup-g1', episode_order_group = 'g1' WHERE connection_id = 2");

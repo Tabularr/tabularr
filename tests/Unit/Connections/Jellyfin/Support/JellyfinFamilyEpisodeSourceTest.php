@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 final class JellyfinFamilyEpisodeSourceTest extends TestCase
 {
     private const array JELLYFIN = ['TheMovieDb' => true, 'The Open Movie Database' => true];
-    private const array EMBY = ['TheTVDB' => true, 'TheMovieDb' => false, 'The Open Movie Database' => false];
+    private const array EMBY = ['TheTVDB' => false, 'TheMovieDb' => false, 'The Open Movie Database' => false];
 
     /**
      * @param array<string, bool> $installed
@@ -30,7 +30,8 @@ final class JellyfinFamilyEpisodeSourceTest extends TestCase
     {
         $chosen = static fn(array $uses, ?array $order = null): array => ['LibraryOptions' => ['TypeOptions' => [['Type' => 'Series', 'MetadataFetchers' => ['TheTVDB']], ['Type' => 'Episode', 'MetadataFetchers' => $uses, 'MetadataFetcherOrder' => $order ?? $uses]]]];
         yield 'Jellyfin as it is installed' => [['LibraryOptions' => ['TypeOptions' => []]], self::JELLYFIN, ExternalIdScheme::Tmdb];
-        yield 'Emby as it is installed' => [['LibraryOptions' => ['TypeOptions' => []]], self::EMBY, ExternalIdScheme::Tvdb];
+        yield 'Emby with TheTVDB put first' => [$chosen(['TheTVDB', 'TheMovieDb']), self::EMBY, ExternalIdScheme::Tvdb];
+        yield 'an Emby library that chooses no source' => [['LibraryOptions' => ['TypeOptions' => []]], self::EMBY, null];
         yield 'a source the library names and the server lacks' => [$chosen(['TheTVDB', 'TheMovieDb']), self::JELLYFIN, ExternalIdScheme::Tmdb];
         yield 'Jellyfin with the TheTVDB plugin first' => [$chosen(['TheMovieDb', 'TheTVDB'], ['TheTVDB', 'TheMovieDb']), ['TheTVDB' => true, ...self::JELLYFIN], ExternalIdScheme::Tvdb];
         yield 'Emby with TMDB put first' => [$chosen(['TheMovieDb', 'TheTVDB']), self::EMBY, ExternalIdScheme::Tmdb];

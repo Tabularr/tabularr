@@ -409,6 +409,23 @@ final class MediaServerOwedReadsTest extends TestCase
         self::assertSame(0, (int) $this->connection->querySingle('SELECT COUNT(*) FROM scan_owed_work_items'));
     }
 
+    /**
+     * A file renamed again after its wait ended, or one whose title was purged, leaves its old row behind,
+     * which no read is planned for. The next scan of every library takes it away, and the row of the file
+     * that is still there, and still says Not read yet, stays.
+     */
+    public function testTheNextScanTakesAwayTheEndedWaitOfAFileThatIsGone(): void
+    {
+        $service = $this->renamedAndSilentFor(days: 15);
+        $service->due(libraryScans: true);
+        self::assertSame('Not read yet', $this->saysNow(), 'The file is still there.');
+
+        $service->recordMisses([$this->rename('New.mkv', 'Newer.mkv')], [MediaServerService::from('plex')], true);
+        self::assertSame(['Updating', 2], [$this->saysNow(), (int) $this->connection->querySingle('SELECT COUNT(*) FROM scan_owed_work_items')]);
+        $service->due(libraryScans: true);
+        self::assertSame(['Updating', 1], [$this->saysNow(), (int) $this->connection->querySingle('SELECT COUNT(*) FROM scan_owed_work_items')], 'The row of the name in between went.');
+    }
+
     /** A pass that reads the series while its timed reads still run ends Not read yet, and the file it did not list waits as one a server that answers has not listed. */
     public function testAPassDuringTheWaitCountsAsTheAnswer(): void
     {

@@ -15,6 +15,12 @@ use App\Core\Utils\RowCast;
  */
 final readonly class OwedTitleFolderMove
 {
+    /** Why the row waits, as it reads after "because": the library could not be written. */
+    public const string WHY_DATABASE = 'the database did not answer';
+
+    /** Why the row waits: the folder is at both paths, as while Sonarr or Radarr copies its files. */
+    public const string WHY_BOTH_THERE = 'both the old folder and the new one are there';
+
     public function __construct(
         public int $id,
         public string $oldPath,

@@ -415,10 +415,12 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
     /**
      * The sources of episode metadata the server has installed, which say with a library's own options
      * which provider it reads its episodes from. They cost one request a listing, and none where no
-     * library holds series. A request that fails leaves what an earlier listing stored.
+     * library holds series. A request that fails leaves what an earlier listing stored. An Emby library
+     * that chooses no source, as one made through the API can be, asks none (Emby 4.9.5), so none
+     * is on there by default, whatever Emby's list calls enabled for a new library's dialog.
      *
      * @param list<array<array-key, mixed>> $libraries
-     * @return array<string, bool>
+     * @return array<string, bool> Whether a library that chooses no source uses each one.
      */
     private function episodeSources(MediaServerSyncRun $run, array $libraries): array
     {
@@ -432,7 +434,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             return [];
         }
 
-        return $sources->getValue();
+        return $run->service->value === 'emby' ? array_fill_keys(array_keys($sources->getValue()), false) : $sources->getValue();
     }
 
     /**

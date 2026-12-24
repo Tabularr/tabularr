@@ -187,9 +187,11 @@ class MetadataProviderTitleSync
         $context->coversEveryTitle = $coversEveryTitle;
         $context->boundsOwed = $boundsOwed;
         $context->recheck = $recheck;
-        if ($recheck) {
-            $stoppedAfter = $this->rows->recheckStoppedAfter($context->connectionId)->log($this->resultHandler, __METHOD__);
-            $context->recheckStartsAfter = $stoppedAfter->isSuccess() ? $stoppedAfter->getValue() : null;
+        // A pass that takes the whole owed list asks about each title of its scope again, as Get Latest does.
+        $context->placeKey = $recheck || !$boundsOwed ? MetadataProviderTitleRepository::placeKey($recheck, $coversEveryTitle) : null;
+        if ($context->placeKey !== null) {
+            $stoppedAfter = $this->rows->stoppedAfter($context->connectionId, $context->placeKey)->log($this->resultHandler, __METHOD__);
+            $context->startsAfter = $stoppedAfter->isSuccess() ? $stoppedAfter->getValue() : null;
         }
         $context->insideFence = $insideFence === null ? null : array_fill_keys($insideFence, true);
         $context->reanchorSince = $context->startedAt;
@@ -284,8 +286,14 @@ class MetadataProviderTitleSync
         if ($forceFetch && !$context->recheck && $context->coversEveryTitle && $context->stats->endedBy === null && !$context->pass->isStopped()) {
             $this->markFeedCovered($context, $context->startedAt, forgetsAsks: true);
         }
-        if ($context->recheck) {
-            $this->keepRecheckPlace($context);
+        if ($context->placeKey !== null) {
+            // A pass over every title that ran to its end leaves nothing to go on with. One over some titles
+            // that ran to its end leaves the place it began from, which only says what the next one asks first.
+            $this->keepPlace($context, match (true) {
+                $context->pass->isOver()   => $context->reached ?? $context->startsAfter,
+                $context->coversEveryTitle => null,
+                default                    => $context->startsAfter,
+            });
         }
         // A title of the owed list that a bounded pass worked and left owed, as one no source names
         // is left while no pass searches, goes to the back of the list, so the next scan's share
@@ -536,26 +544,21 @@ class MetadataProviderTitleSync
     }
 
     /**
-     * Keeps on the connection the title a recheck that ended early was answered for last, so the next
-     * one goes on after it. A recheck of every title that ran to its end keeps none. One of some
-     * titles that ran to its end leaves the place where it was, because the titles outside it may be
-     * the ones that wait.
+     * Keeps on the connection the title this pass was answered for last, so the next one of its kind
+     * goes on after it, or no title once a pass reached them all. It is kept after each chunk that another
+     * follows too, because a run that a person stops, or that a restart ends, may never reach its own end. A place that is
+     * stored already writes nothing.
      */
-    private function keepRecheckPlace(MetadataProviderSyncContext $context): void
+    private function keepPlace(MetadataProviderSyncContext $context, ?int $titleId): void
     {
-        $place = match (true) {
-            $context->pass->isOver()    => $context->recheckReached ?? $context->recheckStartsAfter,
-            $context->coversEveryTitle  => null,
-            default                     => $context->recheckStartsAfter,
-        };
-        if ($place !== $context->recheckStartsAfter) {
-            $this->connectionRepository->mergeProperties($context->connectionId, [MetadataProviderTitleRepository::RECHECK_STOPPED_AFTER => $place])->log($this->resultHandler, __METHOD__);
+        if ($context->placeKey !== null) {
+            $this->connectionRepository->mergeProperties($context->connectionId, [$context->placeKey => $titleId])->log($this->resultHandler, __METHOD__);
         }
     }
 
     /**
-     * The chunks a pass works its titles in. A recheck works them in the order of their IDs from the
-     * title after {@see MetadataProviderSyncContext::$recheckStartsAfter} on and round to the first,
+     * The chunks a pass works its titles in. One that keeps a place works them in the order of their IDs
+     * from the title after {@see MetadataProviderSyncContext::$startsAfter} on and round to the first,
      * and no chunk holds titles of both ends, so the titles of each chunk are asked in that order.
      *
      * @param array<int, bool> $force
@@ -563,11 +566,11 @@ class MetadataProviderTitleSync
      */
     private static function chunks(MetadataProviderSyncContext $context, array $force): array
     {
-        if (!$context->recheck) {
+        if ($context->placeKey === null) {
             return array_chunk($force, SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, true);
         }
         ksort($force);
-        $isAhead = static fn(int $titleId): bool => $titleId > ($context->recheckStartsAfter ?? 0);
+        $isAhead = static fn(int $titleId): bool => $titleId > ($context->startsAfter ?? 0);
         $ahead = array_filter($force, $isAhead, ARRAY_FILTER_USE_KEY);
 
         return [
@@ -587,11 +590,15 @@ class MetadataProviderTitleSync
         $this->readConversionAbsences($context);
         $total = $worked + count($force);
         $done = $worked;
-        foreach (self::chunks($context, $force) as $chunk) {
+        $chunks = self::chunks($context, $force);
+        foreach ($chunks as $index => $chunk) {
             if ($context->pass->isOver()) {
                 break;
             }
             $this->workChunk($context, $titles, $chunk);
+            if ($context->reached !== null && isset($chunks[$index + 1])) {
+                $this->keepPlace($context, $context->reached);
+            }
             $done += count($chunk);
             $progress->advance($done, $total);
             if ($progress instanceof ChangeCountListener) {
@@ -756,8 +763,8 @@ class MetadataProviderTitleSync
         $sourced = [];
         /** @var array<string, Due> $due */
         $due = [];
-        if ($context->recheck) {
-            // The titles are asked in the order of their IDs, so the last one answered says how far the recheck came.
+        if ($context->placeKey !== null) {
+            // The titles are asked in the order of their IDs, so the last one answered says how far the pass came.
             ksort($anchored);
         }
         foreach ($anchored as $titleId => $resolved) {
@@ -900,7 +907,7 @@ class MetadataProviderTitleSync
             }
         }
         $this->owed->owe([$context->connectionId], $stillOwed)->log($this->resultHandler, __METHOD__);
-        $context->recheckReached = $reached > 0 ? $reached : $context->recheckReached;
+        $context->reached = $reached > 0 ? $reached : $context->reached;
 
         $saved = $this->rows->saveMany($writes)->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {

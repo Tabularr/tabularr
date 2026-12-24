@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Process\ProcessIdentity;
+use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\OwedTitleFolderMove;
 use App\Library\Rename\OwedTitleFolderMoveRepository;
@@ -22,9 +24,12 @@ use App\Tasks\User\Rename\RenameMoveList;
  * The run writes each move down before it asks for it, see {@see begin()}, and deletes the row once the
  * title has its new folder in the library, see {@see end()}. A row whose process is gone is finished by
  * what the disk shows: a folder that moved gives the title, its files, and their history the new path,
- * as {@see MovedTitleFolder::follow()} does in the run itself, and the row of one that did not move is
- * deleted. Sonarr, Radarr, and the media servers are asked nothing. The row waits while the library
- * folder does not answer or is not there.
+ * as {@see MovedTitleFolder::follow()} does in the run itself, and the row of one that has not moved after
+ * {@see SettingsRegistry::STOPPED_FOLDER_MOVE_LOOKS} looks is deleted. Sonarr, Radarr, and the media servers are asked nothing. The row waits while the library
+ * folder does not answer or is not there, while the database does not take the new path, and while
+ * both folders are there and the library holds no title at the new one, as when Sonarr or Radarr copies
+ * the folder file by file. A folder at neither path was moved again or deleted, which is for the next
+ * library scan to find, so its row goes.
  */
 class StoppedTitleFolderMoves
 {
@@ -46,7 +51,8 @@ class StoppedTitleFolderMoves
 
     /**
      * Ends the row {@see begin()} wrote: it goes once the library has followed the folder. A move the run
-     * did not see through, because Sonarr or Radarr had not finished it or the run threw, is handed on with
+     * did not see through, because Sonarr or Radarr had not finished it, the database did not take the new
+     * path, or the run threw, is handed on with
      * no process, because the worker may go on to other runs for a long time.
      */
     public function end(int $id, bool $isFollowed): void
@@ -79,8 +85,23 @@ class StoppedTitleFolderMoves
                 $this->wait($pass, $move, $away, $self);
                 continue;
             }
-            if (RenameMoveList::folderMoveOnDisk(['old_path' => $move->oldPath, 'new_path' => $move->newPath]) === true
-                && $this->titleFolders->follow($move->oldPath, $move->newPath)) {
+            $made = RenameMoveList::folderMoveOnDisk(['old_path' => $move->oldPath, 'new_path' => $move->newPath]);
+            if ($made === null && is_dir(WindowsLongPath::forPhp($move->oldPath)) && is_dir(WindowsLongPath::forPhp($move->newPath)) && $this->titleFolders->isHeldAt($move->newPath) !== true) {
+                $this->wait($pass, $move, OwedTitleFolderMove::WHY_BOTH_THERE, $self);
+                continue;
+            }
+            if ($made === false && $move->note->tries + 1 < SettingsRegistry::STOPPED_FOLDER_MOVE_LOOKS) {
+                // Nothing is wrong yet, so nobody is told, and the next look comes later than this one.
+                $this->moves->rows->waits($move->id, $move->note, '', $pass->now)->log($this->resultHandler, __METHOD__);
+                $this->moves->rows->takeOver($move->id, $self, $move->writer)->log($this->resultHandler, __METHOD__);
+                continue;
+            }
+            $followed = $made === true ? $this->titleFolders->follow($move->oldPath, $move->newPath) : null;
+            if ($followed?->isFailure() === true) {
+                $this->wait($pass, $move, OwedTitleFolderMove::WHY_DATABASE, $self);
+                continue;
+            }
+            if ($followed?->getValue() === true) {
                 $pass->renames[] = new StoppedRename($move->note->jobId, [], 0, null, true, false, [], true, [$move->oldPath => $move->newPath]);
                 $this->logger->info(sprintf(
                     'Run #%d was stopped before the library had the new path of the title folder %s, so the library has it now: %s.',

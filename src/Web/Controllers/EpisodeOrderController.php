@@ -190,7 +190,7 @@ final class EpisodeOrderController
     /**
      * POST /ui/title/{id}/episode-orders/use, Set in Tabularr in the Tabularr panel of a card on
      * Metadata Matches. The card draws itself again with what it did and its Undo, so Set in Plex
-     * stays in reach.
+     * stays in reach. A series that holds no files any more keeps no choice, and the card says so.
      */
     public function useOrder(Request $request): Response
     {
@@ -199,7 +199,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine('Invalid title ID.'), 400);
         }
 
-        return $this->useOnCard($request, $titleId);
+        return $this->cards->withoutFiles($titleId, 'changed') ?? $this->useOnCard($request, $titleId);
     }
 
     /**
@@ -216,13 +216,19 @@ final class EpisodeOrderController
         if ($titleId === null) {
             return Response::html(self::errorLine('Invalid title ID.'), 400);
         }
+        // A row of Set by You leaves that list with its Undo, files or not.
+        $withoutFiles = $request->getStringInput('refill') === '1' ? null : $this->cards->withoutFiles($titleId, 'undone');
+        if ($withoutFiles !== null) {
+            return $withoutFiles;
+        }
         // A card in an old tab undoes only the Set it shows, never an order chosen since, so the choice that Set saved comes with the press.
         $set = $request->getStringInputIfSent('chosen');
         $now = $set === null ? null : $this->choices->chosenValue($titleId)->log($this->resultHandler, __METHOD__);
-        if ($now !== null && $now->isSuccess() && $now->getValue() !== $set) {
+        if ($now !== null && ($now->isFailure() || $now->getValue() !== $set)) {
             $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
+            $notice = $now->isFailure() ? EpisodeOrderCards::CHOICE_NOT_READ : EpisodeOrderCards::CHANGED_SINCE_SET;
 
-            return $this->cards->answerOutdated($titleId, $row->isSuccess() ? $row->getValue() : null, $request->getStringInput('card_order'), $request->getStringInput('view_group'), EpisodeOrderCards::CHANGED_SINCE_SET);
+            return $this->cards->answerOutdated($titleId, $row->isSuccess() ? $row->getValue() : null, $request->getStringInput('card_order'), $request->getStringInput('view_group'), $notice);
         }
         // An empty first source is the default that Use moved, which the Undo puts back, and only
         // a first source left out means that Use moved none.
@@ -309,12 +315,7 @@ final class EpisodeOrderController
     {
         $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
         if ($row->isFailure() || $row->getValue() === null) {
-            return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-done.php', [
-                'notice' => $notice,
-                'failed' => $failed,
-                'titleId' => $titleId,
-                'undo' => null,
-            ])));
+            return $this->matchesChanged->answer(Response::html($this->cards->line($titleId, $notice, $failed)));
         }
 
         return $this->matchesChanged->answer(Response::html($this->cards->html($row->getValue(), $cardOrder, $viewGroup, ['notice' => $notice, 'failed' => $failed, 'undo' => $undo, 'at' => $at, 'usedService' => $usedService, 'used' => $usedOrder])));

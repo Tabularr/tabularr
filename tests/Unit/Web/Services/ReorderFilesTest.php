@@ -573,7 +573,7 @@ final class ReorderFilesTest extends TestCase
             $this->joins(),
             $this->holds,
             $this->owed(),
-            new ReorderRename($orders, $handler, new TaskRegistry(), new ResultHandler(new SpyLogger())),
+            new ReorderRename($orders, $renames, $handler, new TaskRegistry(), new ResultHandler(new SpyLogger())),
         );
     }
 

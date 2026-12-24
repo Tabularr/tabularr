@@ -335,6 +335,15 @@ final class ArtworkCacheStore
         }
     }
 
+    /** Drops the record that a key has no image, so the next look asks its source. */
+    public function forgetMiss(string $key): void
+    {
+        $path = $this->pathFor($key, 'miss');
+        if ($path !== '' && is_file($path)) {
+            @unlink($path);
+        }
+    }
+
     /**
      * How long a key's image is served before its source is asked again. A provider's image is
      * dropped a browser's day before the providers' limit, so no browser serves it past it. An

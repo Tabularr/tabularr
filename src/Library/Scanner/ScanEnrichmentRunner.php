@@ -2221,8 +2221,10 @@ class ScanEnrichmentRunner
      * Merges the titles the connection lanes wrote once every lane has exited, while media info
      * still has files to read. Nothing writes a satellite meanwhile, because the lanes have
      * exited and media info waits between two of its chunks in this process. The held albums
-     * wait for the final merge, and no debt is settled here. See docs/LIBRARY_SCAN_CONTRACT.md
-     * "A merge when the connection lanes finish".
+     * wait for the final merge, and no debt is settled here. What the media servers show waits for it
+     * too, because this run has not recorded yet which renamed files it awaits on them, and the final
+     * merge covers every title of this one. See docs/LIBRARY_SCAN_CONTRACT.md "A merge when the
+     * connection lanes finish".
      */
     private function mergeWhatTheLanesFinished(): void
     {
@@ -2260,7 +2262,7 @@ class ScanEnrichmentRunner
         }
 
         $startedAt = $this->monotonicClock->now();
-        $merged = MergeProgress::mergeTitles($this->metadataMergeService, $titleIds, $this->progress, 'merging the titles the connections finished', $changedRows)
+        $merged = MergeProgress::mergeTitles($this->metadataMergeService, $titleIds, $this->progress, 'merging the titles the connections finished', $changedRows, judgeServers: false)
             ->log($this->resultHandler, __METHOD__);
         if ($merged->isFailure()) {
             return;

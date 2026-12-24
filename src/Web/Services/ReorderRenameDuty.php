@@ -12,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
+use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\NameMark;
@@ -31,8 +32,9 @@ use Override;
  *
  * {@see ReorderFiles} writes down what the person chose before it keeps the first choice, so a row whose
  * process is gone names a request that did not end. The choices are kept again, because the process may
- * have kept only some of them, and the rename is queued once: a run of it on the series since then says
- * that the process was killed after it queued the run and before it deleted the row.
+ * have kept only some of them, and the rename is queued once: a run of it on the series since then with
+ * the same parts says that the process was killed after it queued the run and before it deleted the row.
+ * The rename works on the folder the series is in now, and a series the library no longer has needs none.
  */
 final class ReorderRenameDuty implements BackgroundDuty
 {
@@ -109,9 +111,19 @@ final class ReorderRenameDuty implements BackgroundDuty
         if ($runs->isFailure()) {
             return;
         }
-        $isQueued = array_any($runs->getValue(), static fn(TaskJob $run): bool => array_any($run->targetPaths, static fn(string $path): bool => PathNormalizer::normalize($path) === PathNormalizer::normalize($reorder->titlePath)));
-        if (!$isQueued) {
-            $queued = ($this->rename)()->carryOut($reorder);
+        $rename = ($this->rename)();
+        $now = $rename->inItsFolderNow($reorder)->log($this->resultHandler, __METHOD__);
+        if ($now->isFailure()) {
+            return;
+        }
+        $asked = $now->getValue();
+        $folders = array_map(PathNormalizer::normalize(...), [$reorder->titlePath, $asked->titlePath ?? $reorder->titlePath]);
+        $isQueued = array_any($runs->getValue(), static fn(TaskJob $run): bool => Cast::toString($run->options[RenameToEpisodeOrder::CHOSEN_PARTS] ?? '') === $reorder->chosenParts
+            && array_any($run->targetPaths, static fn(string $path): bool => in_array(PathNormalizer::normalize($path), $folders, true)));
+        if ($asked === null) {
+            $this->logger->info(NameMark::fromStars('Tabularr was stopped before *Reorder Files* queued its rename, and the library no longer has the series that was in ') . LogText::path($reorder->titlePath) . ', so nothing is renamed.', $category);
+        } elseif (!$isQueued) {
+            $queued = $rename->carryOut($asked);
             // A database that is busy now is free again at a later pass.
             if ($queued->isDatabaseFailure()) {
                 $queued->log($this->resultHandler, __METHOD__);
@@ -119,9 +131,9 @@ final class ReorderRenameDuty implements BackgroundDuty
                 return;
             }
             if ($queued->isSuccess()) {
-                $this->logger->info(NameMark::fromStars('Tabularr was stopped before *Reorder Files* queued its rename, so *Rename Files to Episode Order* is queued now for ') . LogText::path($reorder->titlePath) . '.', $category);
+                $this->logger->info(NameMark::fromStars('Tabularr was stopped before *Reorder Files* queued its rename, so *Rename Files to Episode Order* is queued now for ') . LogText::path($asked->titlePath) . '.', $category);
             } else {
-                $this->logger->warning(NameMark::fromStars('Tabularr was stopped before *Reorder Files* queued its rename for ') . LogText::path($reorder->titlePath) . NameMark::fromStars(', and *Rename Files to Episode Order* could not be queued now: ') . rtrim(ReaderMessage::of($queued), '.') . NameMark::fromStars('. Open *Reorder Files* again on the series.'), $category);
+                $this->logger->warning(NameMark::fromStars('Tabularr was stopped before *Reorder Files* queued its rename for ') . LogText::path($asked->titlePath) . NameMark::fromStars(', and *Rename Files to Episode Order* could not be queued now: ') . rtrim(ReaderMessage::of($queued), '.') . NameMark::fromStars('. Open *Reorder Files* again on the series.'), $category);
             }
         }
         $this->owed->delete($reorder->id)->log($this->resultHandler, __METHOD__);

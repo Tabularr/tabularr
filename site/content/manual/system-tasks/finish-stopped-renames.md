@@ -29,7 +29,7 @@ A rename takes more than one step. A video gets its new name first, and its subt
 2. It reads from the disk how far the rename came. When no file of a trade had its new name yet, each gets its old name back. Otherwise every file gets its new name. A file whose new name differs only in letter case, on a disk or share that tells no letter case apart, passes through a temporary name ending in `.case-rename-in-progress`, and a file the stopped task left under that name gets its new name too.
 3. The subtitles and other files beside a video that has its new name get that name too.
 4. It changes the names in Tabularr's library, and the name of a title folder that the stopped task renamed, so each file keeps its media information, its matches, and its checked subtitles, and the next library scan has nothing to correct.
-5. When {task:79c42c09} was stopped right after Sonarr or Radarr moved a folder, the title and its files get the new folder in Tabularr's library. When the folder did not move, nothing changes. No other app is asked anything for this.
+5. When {task:79c42c09} was stopped right after Sonarr or Radarr moved a folder, the title and its files get the new folder in Tabularr's library. Sonarr or Radarr can still move the folder some minutes later, so this task looks for it again for about 45 minutes. When the folder did not move by then, nothing changes. No other app is asked anything for this.
 6. When the stopped task had *Ask Connections to Rescan* on, Sonarr or Radarr and the media servers are asked for a library scan of the title, as after a finished rename.
 7. It gives Sonarr, Radarr, or Lidarr the details of each renamed file again, such as its quality, languages, and release group, when the stopped task could not.
 

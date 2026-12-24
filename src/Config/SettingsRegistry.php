@@ -2830,6 +2830,12 @@ final class SettingsRegistry
     public const int STOPPED_RENAME_FIRST_RETRY_SECONDS = 30;
     /** The longest time between two such attempts, so a disk that is back or a file that was closed is noticed soon. */
     public const int STOPPED_RENAME_LONGEST_RETRY_SECONDS = 900;
+    /**
+     * How often Finish Stopped Renames looks for a title folder a stopped run asked Sonarr or Radarr to move and
+     * that is still at its old path, because the request can wait behind their other work. With the waits
+     * above that is about 45 minutes, and then the folder counts as one that was not moved.
+     */
+    public const int STOPPED_FOLDER_MOVE_LOOKS = 8;
     /** A file that takes its name in a folder on another disk is copied, however long that takes, so Finish Stopped Renames has no limit. */
     public const int STOPPED_RENAME_RUN_TIME_LIMIT_SECONDS = 0;
     /** How many unfinished renames of stopped runs the Status page names before it counts the rest. */
@@ -4355,6 +4361,13 @@ final class SettingsRegistry
      * posters for as long, so a provider that is down costs a page two waits rather than one for each.
      */
     public const int METADATA_PROVIDER_IMAGE_PAUSE_SECONDS = 60;
+    /**
+     * How long after such a pause a single request finds out whether the provider answers again, while
+     * every other poster goes on waiting. A page shows many posters and a browser asks for several at
+     * once, so without it each page a person opens while the provider is down holds as many of the web
+     * server's threads until each request gives up.
+     */
+    public const int METADATA_PROVIDER_IMAGE_AWAY_SECONDS = 900;
     /** Maximum response bytes for a metadata provider's image. A `w1280` backdrop is about 300 KB. */
     public const int METADATA_PROVIDER_IMAGE_MAX_BYTES = 5242880;
     /** Metadata provider credits one expiry or connection purge deletes per transaction. */

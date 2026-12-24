@@ -193,7 +193,7 @@ the rule that no session outlives the dialog.
   stayed unmatched. The Episode Matching area of Metadata Matches names it as the Set
   Episode Order in Media Servers dialog does, with `ShowOrder::libraryOrderName()`, which takes the name from
   the show's own list, else Tabularr's name, so `tmdbAiring` reads as "The Movie Database (Aired)". It is NULL until a reading fills it,
-  and the card then says only that the show follows its library's default. For a library of series in
+  and the card then says only that the show follows its library's default. For a library of series, or of series and movies together, in
   Jellyfin or Emby the same column holds the provider the library reads its episodes from, `tmdb` or
   `tvdb`, because those servers set the provider on the library and Jellyfin gives an episode it read
   from TMDB no TMDB ID. `JellyfinFamilyEpisodeSource` works it out from the library's own list of
@@ -1858,7 +1858,7 @@ for Jellyfin and Emby, whose differences [Jellyfin and Emby display orders](#jel
 
 | Class | Does |
 |---|---|
-| `OrderTargetRepository` | Names the server's items of the app's series, the provider the server reads each from (`providerOf()`, by the TMDB or TVDB IDs on the episodes it shows and the source its library reads episodes from, `LibraryEpisodeProvider`), and the order the dialog's best fit sets on each, which is that provider's stored order with the most files at their own episode numbers, or its Aired order where its episodes fit and no other is stored. A series whose episodes hold neither ID is counted by TMDB's orders, because every server offers TMDB's Aired order. `EpisodeOrderPlanner::bestOf()` turns the order into the server's ID for it, and a refusal names the provider and the server. |
+| `OrderTargetRepository` | Names the server's items of the app's series, the provider the server reads each from (`providerOf()`, by the source its library reads episodes from and the TMDB or TVDB IDs on the episodes it shows, `LibraryEpisodeProvider::sql()`), and the order the dialog's best fit sets on each, which is that provider's stored order with the most files at their own episode numbers, or its Aired order where its episodes fit and no other is stored. A series whose episodes hold neither ID is counted by TMDB's orders, because every server offers TMDB's Aired order. `EpisodeOrderPlanner::bestOf()` turns the order into the server's ID for it, and a refusal names the provider and the server. |
 | `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. A plan with `fresh`, which the dialog's read of the server and the run ask for, fetches the provider's orders of a Jellyfin or Emby series first through `EpisodeOrderFetch::fetch()` with the provider the server reads it from, so the plan counts from the order as the provider lists it now, and a plan drawn from a kept read asks no provider. |
 | `WatchMarkMoves` | Says where the watch marks go in a change. |
 | `EpisodeOrderRunner` | Saves, sets, reads the series once, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. Each series' line goes to the run's log through the `ResultHandler` as well as to the progress line, and names every file `OrderShown` counts, because the closing line names only the first series of each kind and says that the log names the rest. |

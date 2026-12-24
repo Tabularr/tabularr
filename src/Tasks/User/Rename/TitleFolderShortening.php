@@ -165,6 +165,9 @@ class TitleFolderShortening
         if ($result->moved) {
             $plan->state = TitleFolderPlan::MOVED;
             $this->moved[$plan->titlePath] = $plan->newTitlePath;
+            if (!$result->isFollowed) {
+                $this->folderMove->followLater($plan->titlePath, $plan->newTitlePath);
+            }
         }
 
         return $plan;

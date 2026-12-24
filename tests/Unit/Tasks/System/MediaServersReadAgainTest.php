@@ -101,7 +101,7 @@ final class MediaServersReadAgainTest extends LibraryMutationDatabaseTest
         (new MediaServersReadAgain(
             $this->repository(),
             new MediaServerLibraryFillRepository($this->main, $this->factory, $this->logger),
-            new EpisodeGuard($this->repository(), self::createStub(Config::class), new \App\Library\Owed\RenamedFileReads($this->main, $this->logger, $this->factory)),
+            new EpisodeGuard($this->repository(), self::createStub(Config::class), \Tests\Support\MediaServer\RenamedSeriesReadsFactory::confirmingOn($this->main, $this->logger, $this->factory)),
             new ResultHandler($this->logger),
         ))->judge($readWhole, $startedAt);
     }

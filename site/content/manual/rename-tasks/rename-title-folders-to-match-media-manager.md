@@ -108,7 +108,7 @@ When the move takes longer than 10 minutes, the title fails and its result says 
 
 ### A run that stops after the move
 
-A run that stops after Sonarr or Radarr moved a title folder, and before Tabularr's library has its new name, leaves the library listing the title and its files in the old folder. {task:c5a94e17} has the library list them in the new folder within a minute.
+A run that stops after Sonarr or Radarr moved a title folder, and before Tabularr's library has its new name, leaves the library listing the title and its files in the old folder. {task:c5a94e17} has the library list them in the new folder within a minute, or, when Sonarr or Radarr still moves the files then, soon after they are all moved.
 
 ### Subtitles do not play in Plex after the move
 
