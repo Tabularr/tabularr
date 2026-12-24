@@ -58,6 +58,25 @@ final class MediaManagerRescanHoldRepositoryTest extends TestCase
         self::assertSame([], $waiting(), 'A rescan sent at the limit answers every run that waited.');
     }
 
+    /**
+     * What Tabularr asks by itself joins a person's waiting run, and a person's request never joins a run of
+     * Tabularr's, because that one has Lidarr add no artist. A person's rescan answers both.
+     */
+    public function testAPersonsRequestNeverJoinsARunTabularrStarted(): void
+    {
+        $this->holds->job(4, 'queued');
+        $this->holds->job(5, 'queued');
+        $this->holds->hold('/m/own', self::NOW, 4, RescanAsks::MediaManagersByTabularr);
+        $this->holds->hold('/m/person', self::NOW, 5, RescanAsks::MediaManagers);
+        $waiting = fn(RescanAsks $asks): array => self::assertSucceeded($this->holds->repository->waitingRuns(['/m/own', '/m/person'], $asks));
+
+        self::assertSame(['/m/own' => 4, '/m/person' => 5], $waiting(RescanAsks::MediaManagersByTabularr));
+        self::assertSame(['/m/person' => 5], $waiting(RescanAsks::MediaManagers));
+
+        $this->sent('/m/own', RescanAsks::MediaManagers);
+        self::assertSame(['/m/person' => 5], $waiting(RescanAsks::MediaManagersByTabularr));
+    }
+
     /** The run that held the title queues another, which holds it again hours later. */
     public function testARequeueKeepsWhenTheTitleWasFirstHeld(): void
     {

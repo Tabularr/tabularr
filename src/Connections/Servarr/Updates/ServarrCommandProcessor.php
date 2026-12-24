@@ -29,6 +29,13 @@ use App\Core\Utils\ResultHandler;
  */
 class ServarrCommandProcessor
 {
+    /**
+     * Has Lidarr's folder rescan leave out an artist it does not hold. Lidarr adds one whose files it finds
+     * unless the command says otherwise, so a rescan Tabularr sends by itself would bring back an artist a
+     * person deleted there with the files kept.
+     */
+    private const array ADDS_NO_ARTIST = ['addNewArtists' => false];
+
     public function __construct(
         private readonly LoggerInterface            $logger,
         private readonly HttpClient                 $httpClient,
@@ -167,13 +174,15 @@ class ServarrCommandProcessor
      * Rescans Lidarr folders and waits for the rescan to finish.
      *
      * @param non-empty-list<string> $folders Paths in Lidarr's server-side vocabulary.
+     * @param bool $mayAddArtists Whether Lidarr adds an artist it does not hold whose files it finds, as it does by itself.
      * @return Result<ServarrCommandStatus>
      */
-    public function rescanFoldersAndWait(ServarrContext $context, array $folders): Result
+    public function rescanFoldersAndWait(ServarrContext $context, array $folders, bool $mayAddArtists): Result
     {
         $sent = $this->commandClient->send($context, [
             'name'    => $context->getRescanCommand(),
             'folders' => array_values($folders),
+            ...($mayAddArtists ? [] : self::ADDS_NO_ARTIST),
         ])->log($this->resultHandler, __METHOD__);
         if ($sent->isFailure()) {
             return $sent;
@@ -219,7 +228,8 @@ class ServarrCommandProcessor
     }
 
     /**
-     * Sends Lidarr's verified folder-scoped rescan command.
+     * Sends Lidarr's verified folder-scoped rescan command, which Tabularr sends after a change of its own, so
+     * it adds no artist, see {@see ADDS_NO_ARTIST}.
      *
      * @param non-empty-list<string> $folders Paths in Lidarr's server-side vocabulary.
      */
@@ -238,6 +248,7 @@ class ServarrCommandProcessor
             [
                 'name'    => $context->getRescanCommand(),
                 'folders' => array_values($folders),
+                ...self::ADDS_NO_ARTIST,
             ],
             ['log_failure' => false],
         );

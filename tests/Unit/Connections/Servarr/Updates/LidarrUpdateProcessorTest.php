@@ -281,7 +281,7 @@ final class LidarrUpdateProcessorTest extends TestCase
         $result = $this->processor($fixture)->rescanPath($this->context, '/music/Artist/Album/track.flac');
 
         self::assertSame(
-            [false, 'post', 'http://lidarr/api/v1/command', ['name' => 'RescanFolders', 'folders' => ['/music/Artist/Album']]],
+            [false, 'post', 'http://lidarr/api/v1/command', ['name' => 'RescanFolders', 'folders' => ['/music/Artist/Album'], 'addNewArtists' => false]],
             [$result, $fixture->requests[0][0], $fixture->requests[0][1], $fixture->requests[0][3]],
         );
     }
@@ -390,6 +390,15 @@ final class LidarrUpdateProcessorTest extends TestCase
 
         $processor->rescanPath($this->context, '/music/four.flac');
         self::assertSame([['/music/Artist/Album'], ['/music'], ['/music']], $sent, 'Outside a run it is sent at once.');
+    }
+
+    /** The rescan a run waits for after its own change is Tabularr's, so Lidarr adds no artist by it. */
+    public function testTheRescanAfterAChangeAddsNoArtist(): void
+    {
+        $this->commands->expects(self::once())->method('rescanFoldersAndWait')
+            ->with($this->context, ['/music/Artist'], false)->willReturn(Result::success());
+
+        self::assertTrue($this->processor()->rescanAndWait($this->context, '/music/Artist'));
     }
 
     /** A directory with a dot retains its own rescan scope. */

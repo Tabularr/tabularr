@@ -122,7 +122,8 @@ again, and shows the run's result once the files settle. A scan's new ask for a 
 waits for joins that run: `MediaManagerRescanLauncher::queueRescan()` and `queueHeld()` leave out
 every title `MediaManagerRescanHoldRepository::waitingRuns()` finds an unfinished run waiting for
 with the same connections to ask, and a run that finds a title another run waits for skips it with
-"Task run N already waits for the title". A run that also asked about other titles cannot wait,
+"Task run N already waits for the title". What Tabularr asks by itself joins a person's waiting run too,
+and a person's title never joins a run Tabularr started, because that one has Lidarr add no artist. A run that also asked about other titles cannot wait,
 because its rescans are sent, so it hands its held titles to `queueHeld()`, which queues one run for
 them once they settle. Titles held by a write and titles held for another use are queued in
 separate runs, so a title whose copy settles in two minutes never waits half an hour behind one

@@ -58,7 +58,7 @@ final readonly class LidarrFolderRescan implements MediaManagerTitleRescan
         return Result::successWithObject(new ServarrFolderRef($context, $titlePath));
     }
 
-    public function rescanAndWait(MediaManagerTitle $title): Result
+    public function rescanAndWait(MediaManagerTitle $title, bool $mayAddTitles): Result
     {
         if (!$title instanceof ServarrFolderRef) {
             return self::notResolvedHere($title);
@@ -73,7 +73,7 @@ final readonly class LidarrFolderRescan implements MediaManagerTitleRescan
             return Result::invalidArgumentFailure('No remote folder maps to "' . LogText::path($title->titlePath) . '".', LogLevel::Error);
         }
 
-        return $this->commandProcessor->rescanFoldersAndWait($title->context, $folders);
+        return $this->commandProcessor->rescanFoldersAndWait($title->context, $folders, $mayAddTitles);
     }
 
     /** @return Result<never> */

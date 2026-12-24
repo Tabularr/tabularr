@@ -46,7 +46,7 @@ final class FakeManager implements MediaManagerPathContexts, MediaManagerTitleRe
         return Result::successWithObject(new FakeManagerTitle($titlePath));
     }
 
-    public function rescanAndWait(MediaManagerTitle $title): Result
+    public function rescanAndWait(MediaManagerTitle $title, bool $mayAddTitles): Result
     {
         if (!$title instanceof FakeManagerTitle) {
             return Result::invalidArgumentFailure('Fake Manager did not resolve this title.');

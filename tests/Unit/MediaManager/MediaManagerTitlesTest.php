@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\MediaManager\MediaManagerTitleRescans;
 use App\MediaManager\MediaManagerTitles;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaManager\FakeManagerTitle;
@@ -66,11 +67,16 @@ final class MediaManagerTitlesTest extends TestCase
         self::assertTrue($resolved->isSuccess());
         self::assertSame('radarr', $resolved->getValue()->type());
         self::assertSame('Movies', $resolved->getValue()->connectionName());
-        self::assertTrue($titles->rescanAndWait($resolved->getValue())->isSuccess());
+        self::assertTrue($titles->rescanAndWait($resolved->getValue(), mayAddTitles: true)->isSuccess());
     }
 
-    /** Lidarr has no per-title item id, so its title folder is resolved and rescanned by path instead. */
-    public function testALidarrTitleIsResolvedAndRescannedByItsFolder(): void
+    /**
+     * Lidarr has no per-title item id, so its title folder is resolved and rescanned by path instead, and it may
+     * add the artist of the folder's files only where a person asked for the rescan.
+     */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testALidarrTitleIsResolvedAndRescannedByItsFolder(bool $mayAddTitles): void
     {
         $meta = ServarrTypeMeta::forType('lidarr');
         self::assertNotNull($meta);
@@ -79,7 +85,7 @@ final class MediaManagerTitlesTest extends TestCase
         $contextProcessor->method('create')->willReturn($context);
         $commandProcessor = $this->createMock(ServarrCommandProcessor::class);
         $commandProcessor->expects(self::once())->method('rescanFoldersAndWait')
-            ->with($context, [PathNormalizer::normalize(self::TITLE)])
+            ->with($context, [PathNormalizer::normalize(self::TITLE)], $mayAddTitles)
             ->willReturn(Result::success('Done.'));
 
         $rescan = new LidarrFolderRescan($contextProcessor, $commandProcessor);
@@ -93,12 +99,12 @@ final class MediaManagerTitlesTest extends TestCase
         self::assertTrue($resolved->isSuccess());
         self::assertSame('lidarr', $resolved->getValue()->type());
         self::assertSame('Music', $resolved->getValue()->connectionName());
-        self::assertTrue($titles->rescanAndWait($resolved->getValue())->isSuccess());
+        self::assertTrue($titles->rescanAndWait($resolved->getValue(), $mayAddTitles)->isSuccess());
     }
 
     public function testATitleOfATypeWithNoRescanServiceIsNotRescanned(): void
     {
-        $rescanned = $this->titles(self::createStub(ServarrProcessor::class), 'sonarr')->rescanAndWait(new FakeManagerTitle('/fake/Show'));
+        $rescanned = $this->titles(self::createStub(ServarrProcessor::class), 'sonarr')->rescanAndWait(new FakeManagerTitle('/fake/Show'), mayAddTitles: true);
 
         self::assertTrue($rescanned->isFailure());
     }

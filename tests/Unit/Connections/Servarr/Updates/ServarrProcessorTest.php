@@ -1023,7 +1023,7 @@ final class ServarrProcessorTest extends TestCase
             $commands,
             self::createStub(\App\Connections\Servarr\Updates\ServarrFileRenameProcessor::class),
         );
-        self::assertTrue($rescans->rescanAndWait(new \App\Connections\Servarr\Models\ServarrTitleRef($context, 55))->isSuccess());
+        self::assertTrue($rescans->rescanAndWait(new \App\Connections\Servarr\Models\ServarrTitleRef($context, 55), mayAddTitles: true)->isSuccess());
     }
 
     // rescan

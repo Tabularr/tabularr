@@ -193,7 +193,7 @@ the rule that no session outlives the dialog.
   stayed unmatched. The Episode Matching area of Metadata Matches names it as the Set
   Episode Order in Media Servers dialog does, with `ShowOrder::libraryOrderName()`, which takes the name from
   the show's own list, else Tabularr's name, so `tmdbAiring` reads as "The Movie Database (Aired)". It is NULL until a reading fills it,
-  and the card then says only that the show follows its library's default. For a library of series, or of series and movies together, in
+  and the card then says only that the show follows its library's default. For a library of series in
   Jellyfin or Emby the same column holds the provider the library reads its episodes from, `tmdb` or
   `tvdb`, because those servers set the provider on the library and Jellyfin gives an episode it read
   from TMDB no TMDB ID. `JellyfinFamilyEpisodeSource` works it out from the library's own list of

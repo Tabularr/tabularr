@@ -68,7 +68,7 @@ final class MediaManagerRescanLauncherTest extends TestCase
             'task_key' => TaskKeys::of(AskConnectionsToRescan::class),
             'target_paths' => ['C:/library/One 100%!', 'C:/library/Two'],
             'trigger_source' => 'auto',
-            'options' => ['ask_media_servers' => false] + ($checkFileUse ? ['check_file_use' => true] : []),
+            'options' => ['ask_media_servers' => false, 'asked_by_tabularr' => true] + ($checkFileUse ? ['check_file_use' => true] : []),
         ];
         $handler = $this->createMock(TaskHandler::class);
         $handler->expects(self::never())->method('launchDelayed');
@@ -91,7 +91,7 @@ final class MediaManagerRescanLauncherTest extends TestCase
             'task_key' => TaskKeys::of(AskConnectionsToRescan::class),
             'target_paths' => ['/m/Copying (2004)', '/m/Settled (2009)'],
             'trigger_source' => 'auto',
-            'options' => ['ask_media_servers' => false, 'check_file_use' => true],
+            'options' => ['ask_media_servers' => false, 'asked_by_tabularr' => true, 'check_file_use' => true],
         ], SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS - 20 + 2)->willReturn(Result::successWithInt(5));
 
         $result = $this->launcher($handler)->queueHeld([
@@ -192,14 +192,14 @@ final class MediaManagerRescanLauncherTest extends TestCase
     {
         $launcher = $this->launcher($this->createStub(TaskHandler::class));
 
-        self::assertNull($launcher->hold('/m/busy', RescanAsks::MediaManagers, self::NOW)->pastLimit);
-        self::assertNull($launcher->hold('/m/Moving', RescanAsks::MediaManagers, self::NOW + 3600)->pastLimit);
-        self::assertNull($launcher->hold('/m/busy', RescanAsks::MediaManagers, self::NOW + 43_199)->pastLimit);
-        self::assertSame(43_200, $launcher->hold('/m/busy', RescanAsks::MediaManagers, self::NOW + 43_200)->pastLimit);
-        self::assertNull($launcher->hold('/m/Moving', RescanAsks::MediaManagers, self::NOW + 43_200)->pastLimit);
+        self::assertNull($launcher->hold('/m/busy', RescanAsks::MediaManagersByTabularr, self::NOW)->pastLimit);
+        self::assertNull($launcher->hold('/m/Moving', RescanAsks::MediaManagersByTabularr, self::NOW + 3600)->pastLimit);
+        self::assertNull($launcher->hold('/m/busy', RescanAsks::MediaManagersByTabularr, self::NOW + 43_199)->pastLimit);
+        self::assertSame(43_200, $launcher->hold('/m/busy', RescanAsks::MediaManagersByTabularr, self::NOW + 43_200)->pastLimit);
+        self::assertNull($launcher->hold('/m/Moving', RescanAsks::MediaManagersByTabularr, self::NOW + 43_200)->pastLimit);
 
         $launcher->endHold('/m/busy');
-        self::assertNull($launcher->hold('/m/busy', RescanAsks::MediaManagers, self::NOW + 43_260)->pastLimit);
+        self::assertNull($launcher->hold('/m/busy', RescanAsks::MediaManagersByTabularr, self::NOW + 43_260)->pastLimit);
     }
 
     /**
@@ -210,7 +210,7 @@ final class MediaManagerRescanLauncherTest extends TestCase
     {
         $titles = [];
         foreach (['/m/fresh' => 3600, '/m/near' => 43_200 - 600, '/m/nearer' => 43_200 - 400, '/m/nearest' => 43_200 - 3] as $title => $heldFor) {
-            $this->holds->hold($title, self::NOW - $heldFor);
+            $this->holds->hold($title, self::NOW - $heldFor, asks: RescanAsks::MediaManagersByTabularr);
             $titles[$title] = [$this->file(basename($title) . '.mkv', self::NOW - 4000)];
             $this->verdicts[$titles[$title][0]] = FileUseVerdict::inUse('playback', 'playing in Plex', FileUseCause::Playback, 'plex');
         }
@@ -236,7 +236,7 @@ final class MediaManagerRescanLauncherTest extends TestCase
     /** The limit never queues a run sooner than the floor. */
     public function testATitleSecondsFromItsLimitStillWaitsTheFloor(): void
     {
-        $this->holds->hold('/m/nearest', self::NOW - 43_197);
+        $this->holds->hold('/m/nearest', self::NOW - 43_197, asks: RescanAsks::MediaManagersByTabularr);
         $copying = $this->file('Nearest.mkv', self::NOW - 1);
         $this->verdicts[$copying] = FileUseVerdict::inUse('mtime', 'modified 1 s ago', FileUseCause::RecentModification);
         $handler = $this->createMock(TaskHandler::class);
@@ -254,7 +254,7 @@ final class MediaManagerRescanLauncherTest extends TestCase
     public function testAScansAskForATitleARunWaitsForJoinsThatRun(): void
     {
         $this->holds->job(3, 'queued');
-        $this->holds->hold('/m/busy', self::NOW, 3);
+        $this->holds->hold('/m/busy', self::NOW, 3, asks: RescanAsks::MediaManagersByTabularr);
         $handler = $this->createMock(TaskHandler::class);
         $handler->expects(self::once())->method('launch')
             ->with(self::callback(static fn(array $input): bool => $input['target_paths'] === ['/m/settled']))
@@ -270,7 +270,7 @@ final class MediaManagerRescanLauncherTest extends TestCase
     public function testAnAskWhoseEveryTitleWaitsLaunchesNothing(): void
     {
         $this->holds->job(3, 'running');
-        $this->holds->hold('/m/busy', self::NOW, 3);
+        $this->holds->hold('/m/busy', self::NOW, 3, asks: RescanAsks::MediaManagersByTabularr);
         $handler = $this->createMock(TaskHandler::class);
         $handler->expects(self::never())->method('launch');
 
@@ -285,7 +285,7 @@ final class MediaManagerRescanLauncherTest extends TestCase
     {
         $this->holds->job(3, 'completed');
         $this->holds->job(12, 'queued');
-        $this->holds->hold('/m/busy', self::NOW, 3);
+        $this->holds->hold('/m/busy', self::NOW, 3, asks: RescanAsks::MediaManagersByTabularr);
         $handler = $this->createStub(TaskHandler::class);
         $handler->method('launch')->willReturn(Result::successWithArray(['job_id' => 12]));
 
@@ -302,25 +302,26 @@ final class MediaManagerRescanLauncherTest extends TestCase
     public function testTheWaitAndTheQueuedRunAreThoseOfTheConnectionsAsked(): void
     {
         $this->holds->job(3, 'running');
-        $this->holds->hold('/m/near', self::NOW - 43_100, 3);
+        $this->holds->hold('/m/near', self::NOW - 43_100, 3, asks: RescanAsks::MediaManagersByTabularr);
         $this->holds->hold('/m/near', self::NOW - 43_160, 3, RescanAsks::Both);
         $copying = $this->file('Near.mkv', self::NOW - 1);
         $this->verdicts[$copying] = FileUseVerdict::inUse('mtime', 'modified 1 s ago', FileUseCause::RecentModification);
         $handler = $this->createMock(TaskHandler::class);
-        $handler->expects(self::once())->method('launchDelayed')->with(self::anything(), 40)->willReturn(Result::successWithArray(['job_id' => 12]));
+        $handler->expects(self::once())->method('launchDelayed')->with(self::callback(static fn(array $input): bool => is_array($input['options'] ?? null) && ($input['options']['asked_by_tabularr'] ?? null) === false), 40)->willReturn(Result::successWithArray(['job_id' => 12]));
 
         putenv('TASK_JOB_ID=3');
         try {
             $queued = $this->launcher($handler)->queueHeld(['/m/near' => [$copying]], self::NOW, [
                 AskConnectionsToRescan::ASK_MEDIA_MANAGERS => true,
                 AskConnectionsToRescan::ASK_MEDIA_SERVERS  => true,
+                AskConnectionsToRescan::ASKED_BY_TABULARR  => false,
             ]);
         } finally {
             putenv('TASK_JOB_ID');
         }
         self::assertTrue($queued->isSuccess());
 
-        self::assertSame('both:3|both:12|media_managers:3', $this->holds->db->querySingle(
+        self::assertSame('both:3|both:12|media_managers_by_tabularr:3', $this->holds->db->querySingle(
             "SELECT group_concat(asks || ':' || job_id, '|') FROM (SELECT asks, job_id FROM runtime.mediamanager_rescan_hold_runs ORDER BY asks, job_id)",
         ));
     }
@@ -328,7 +329,7 @@ final class MediaManagerRescanLauncherTest extends TestCase
     /** A title past its limit whose media manager did not take the rescan is tried again at the longer step. */
     public function testATitlePastItsLimitWaitsTheLongerStep(): void
     {
-        $this->holds->hold('/m/unreached', self::NOW - 43_300);
+        $this->holds->hold('/m/unreached', self::NOW - 43_300, asks: RescanAsks::MediaManagersByTabularr);
         $copying = $this->file('Unreached.mkv', self::NOW - 1);
         $this->verdicts[$copying] = FileUseVerdict::inUse('mtime', 'modified 1 s ago', FileUseCause::RecentModification);
         $handler = $this->createMock(TaskHandler::class);

@@ -116,7 +116,7 @@ class LidarrUpdateProcessor
         $mapper = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
         $folders = array_values(array_unique(array_map(PathNormalizer::normalize(...), $mapper->toRemoteCandidates($folder))));
 
-        return $this->commandProcessor->rescanFoldersAndWait($context, $folders)->log($this->resultHandler, __METHOD__)->isSuccess();
+        return $this->commandProcessor->rescanFoldersAndWait($context, $folders, mayAddArtists: false)->log($this->resultHandler, __METHOD__)->isSuccess();
     }
 
     /** Whether the folder is a library folder a Lidarr connection covers, which Lidarr rescans whole. */

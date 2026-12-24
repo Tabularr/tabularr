@@ -164,6 +164,34 @@ final class AskConnectionsToRescanTest extends TestCase
         self::assertFalse($attribute->writesFiles);
     }
 
+    /**
+     * A person who asks for a rescan asks for what the media manager does itself, so Lidarr may add an artist by
+     * it, and a run Tabularr started by itself has it add none. What the run is follows from its option alone,
+     * because a title a person's run hands on to wait is queued as `auto` too.
+     *
+     * @param array<string, bool> $options
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('whoAsked')]
+    public function testOnlyARunAPersonAskedForMayAddATitle(array $options, bool $mayAddTitles): void
+    {
+        $this->options = $options;
+        $rescan = $this->createMock(\App\MediaManager\MediaManagerTitleRescan::class);
+        $rescan->method('types')->willReturn(['sonarr']);
+        $rescan->method('resolveTitle')->willReturn(Result::successWithObject(new \App\Connections\Servarr\Models\ServarrTitleRef($this->context, 34)));
+        $rescan->expects(self::once())->method('rescanAndWait')->with(self::anything(), $mayAddTitles)->willReturn(Result::success());
+
+        $file = new TaskRunFile(self::TITLE . '/E01.mkv');
+        self::assertTrue(self::outcome($this->runBatch($this->task(rescan: $rescan), [$file]), $file)->isEvaluated());
+    }
+
+    /** @return iterable<string, array{array<string, bool>, bool}> */
+    public static function whoAsked(): iterable
+    {
+        yield 'a person, a schedule, or the API' => [[], true];
+        yield 'a title a person\'s run handed on' => [['ask_media_managers' => true, 'ask_media_servers' => false, 'asked_by_tabularr' => false], true];
+        yield 'Tabularr by itself' => [['ask_media_servers' => false, 'asked_by_tabularr' => true], false];
+    }
+
     public function testOneRescanPerTitleAndEveryFileSharesItsOutcome(): void
     {
         $files = [new TaskRunFile(self::TITLE . '/E01.mkv'), new TaskRunFile(self::TITLE . '/E02.mkv')];
@@ -404,7 +432,7 @@ final class AskConnectionsToRescanTest extends TestCase
         $this->owedReads->expects(self::once())->method('markRescanned')->with([$busy]);
         $this->taskHandler->method('launch')->willReturn(Result::success());
         $this->heldHandler->expects(self::once())->method('launchDelayed')
-            ->with(self::callback(static fn(array $input): bool => $input['target_paths'] === [$moving]), self::lessThanOrEqual(200))
+            ->with(self::callback(static fn(array $input): bool => $input['target_paths'] === [$moving] && is_array($input['options'] ?? null) && ($input['options']['asked_by_tabularr'] ?? null) === false), self::lessThanOrEqual(200))
             ->willReturn(Result::successWithArray(['job_id' => 12]));
 
         $task = $this->task(titles: self::parentTitles(), checkUse: true);
@@ -735,7 +763,7 @@ final class AskConnectionsToRescanTest extends TestCase
             'task_key'       => TaskKeys::of(AskConnectionsToRescan::class),
             'target_paths'   => [$title],
             'trigger_source' => 'auto',
-            'options'        => ['ask_media_servers' => true, 'check_file_use' => true, 'ask_media_managers' => true],
+            'options'        => ['ask_media_servers' => true, 'check_file_use' => true, 'ask_media_managers' => true, 'asked_by_tabularr' => false],
         ], self::greaterThan(0))->willReturn(Result::successWithInt(9));
         $this->taskHandler->expects(self::once())->method('launch')->with(self::callback(
             static fn(array $input): bool => $input['target_paths'] === [$other],
@@ -996,7 +1024,7 @@ final class AskConnectionsToRescanTest extends TestCase
         return $outcome;
     }
 
-    private function task(bool $dryRun = false, ?TitlePathResolver $titles = null, bool $checkUse = false, ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null): AskConnectionsToRescan
+    private function task(bool $dryRun = false, ?TitlePathResolver $titles = null, bool $checkUse = false, ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null, ?\App\MediaManager\MediaManagerTitleRescan $rescan = null): AskConnectionsToRescan
     {
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun, 'check_file_use' => $checkUse, ...$this->master]));
@@ -1011,7 +1039,7 @@ final class AskConnectionsToRescanTest extends TestCase
             $logger,
             new ResultHandler($logger),
             $titles,
-            MediaManagerPorts::servarrTitles(
+            $rescan !== null ? new \App\MediaManager\MediaManagerTitles(MediaManagerPorts::pathContexts('sonarr'), new \App\MediaManager\MediaManagerTitleRescans(MediaManagerPorts::keyed($rescan)), $logger) : MediaManagerPorts::servarrTitles(
                 MediaManagerPorts::servarrCommands($this->servarrProcessor, $this->commands, self::createStub(ServarrFileRenameProcessor::class)),
                 $logger,
             ),

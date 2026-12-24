@@ -736,6 +736,15 @@ a Lidarr root folder has no album folder of its own, and Lidarr's rescan of its 
 root folder, so `LidarrUpdateProcessor` holds that rescan to the end of the run and sends it once
 however many loose tracks the run changed. A call made outside a run is a run of its own.
 
+Lidarr's `RescanFolders` command adds an artist it does not hold whose files it finds, unless the command
+says `addNewArtists` false. Every rescan Tabularr sends Lidarr by itself says so, because it would bring back
+an artist a person deleted there with the files kept: the one after a change of a run, the one of a
+root folder at the run's end, and each run of Ask Connections to Rescan that
+`MediaManagerRescanLauncher` or a trigger's report of a missing file queues, which carries the hidden option
+`asked_by_tabularr`. A rescan a person, a person's schedule, or the API asks for leaves the setting to
+Lidarr, and a title such a run hands on to wait keeps that. A title Tabularr asks about joins a person's
+waiting run, and a person's never joins one of Tabularr's, as `RescanAsks::joins()` says.
+
 A run a scan queues for a file the manager has not listed has Skip Files in Use on, as
 `tasks.default_check_file_use` says, and so does the run a trigger queues for a file the manager
 reported missing while it is on disk. A run with it on rescans no title whose files or folders on
