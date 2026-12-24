@@ -167,7 +167,8 @@ class TaskRunEventRecorder
         $type = match ($terminalStatus) {
             JobLifecycle::Failed->value, JobLifecycle::CompletedWithErrors->value => EventType::TaskFailed,
             JobLifecycle::Canceled->value => EventType::TaskCanceled,
-            default => EventType::TaskFinished,
+            // Install Update ends once Setup runs, and what it started goes on without it.
+            default => $outcome instanceof SystemTaskOutcome && $outcome->goesOnAs !== '' ? EventType::TaskStarted : EventType::TaskFinished,
         };
 
         $sentence = match (true) {

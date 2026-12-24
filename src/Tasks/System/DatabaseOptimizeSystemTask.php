@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Config\SettingsRegistry;
+use App\Core\Database\CompactedDatabase;
 use App\Core\Database\DatabaseCompaction;
 use App\Core\Database\DatabaseDamageHealthCheck;
 use App\Core\Database\DatabaseDamageMarker;
@@ -254,7 +255,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         }
 
         $this->logger->verbose('Compacting search indexes...', LogCategory::forClass(self::class));
-        $compactResult = $this->searchIndexCompactor->compact();
+        $compactResult = $this->compaction->locking(CompactedDatabase::Main, fn(): Result => $this->searchIndexCompactor->compact());
         $this->resultHandler->log($compactResult, __METHOD__);
         if ($compactResult->isFailure()) {
             // A disk that ran out of room gets back what the rebuild wrote.
@@ -282,10 +283,10 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
     {
         $main = $this->mainDatabase->getDb();
 
-        /** @var array<int, array{label: string, name: string, schema: string, run: callable(): Result<null>}> $vacuums */
+        /** @var array<int, array{label: string, name: string, schema: string, database: CompactedDatabase, run: \Closure(): Result<null>}> $vacuums */
         $vacuums = [
-            ['label' => 'Main library database', 'name' => 'The main database', 'schema' => SqliteFreeSpace::MAIN_SCHEMA, 'run' => fn(): Result => $this->mainDatabase->vacuum()],
-            ['label' => 'Runtime database (runtime.db)', 'name' => 'The runtime database', 'schema' => RuntimeDatabase::SCHEMA_ALIAS, 'run' => fn(): Result => $this->runtimeDatabase->vacuum($main)],
+            ['label' => 'Main library database', 'name' => 'The main database', 'schema' => SqliteFreeSpace::MAIN_SCHEMA, 'database' => CompactedDatabase::Main, 'run' => fn(): Result => $this->mainDatabase->vacuum()],
+            ['label' => 'Runtime database (runtime.db)', 'name' => 'The runtime database', 'schema' => RuntimeDatabase::SCHEMA_ALIAS, 'database' => CompactedDatabase::Runtime, 'run' => fn(): Result => $this->runtimeDatabase->vacuum($main)],
         ];
 
         foreach ($vacuums as $vacuum) {
@@ -303,7 +304,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
                 $steps->leftOut($why);
             } else {
                 $this->logger->verbose('Vacuuming ' . $vacuum['label'] . '...', LogCategory::forClass(self::class));
-                $vacuumResult = ($vacuum['run'])();
+                $vacuumResult = $this->compaction->locking($vacuum['database'], $vacuum['run']);
                 $this->resultHandler->log($vacuumResult, __METHOD__);
                 if ($vacuumResult->isFailure()) {
                     $failures[] = $vacuum['label'];

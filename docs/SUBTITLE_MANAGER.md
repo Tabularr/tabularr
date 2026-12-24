@@ -552,12 +552,14 @@ different files, and a task's name and its processed-file record say which one i
   opens the step. The yes goes along as the option `convert_to_mkv`. Embed sends
   `convert_only_needed` too, and the router then marks each video that takes its files as it is with
   `keeps_container` in the plan, so an MP4 beside an AVI stays an MP4.
-- Embed Subtitles stages nothing, so a conversion whose MKV would hold fewer tracks than the video
-  fails, and nothing changes. `SubtitleEmbedderUsingMkvMerge::addedTrackCount()` counts
+- A conversion of Embed Subtitles whose MKV would hold fewer tracks than the video fails, and nothing
+  changes, whatever Finished Output says. `SubtitleEmbedderUsingMkvMerge::addedTrackCount()` counts
   what the run adds: one track for each language it takes from a VobSub index, and what mkvmerge lists
   for any other file. A count that cannot be read fails the conversion too.
   A conversion whose MKV would lack frames of the video fails the same way, as TASK_ENGINE.md
   "Unreadable sources" describes.
+  The frames an H.265 MP4 holds before its first keyframe are no such loss, because no player shows
+  them, and `Mp4VideoEnd::leadNote()` gives the row its sentence about them, as Convert to MKV has it.
 - Embed Subtitles takes each language of a VobSub index as a subtitle of its own, with the track IDs
   mkvmerge lists. An index with one language goes by the language of its name, as every file does, and
   by its own when the name has none. An index with several goes by its own languages, because a name

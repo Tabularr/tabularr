@@ -87,6 +87,35 @@ final readonly class LiveFileFinder
     }
 
     /**
+     * Where the file that stood at `$path` is by what the library recorded: its copy in the trash, or the live file
+     * in its place. An empty text when it is still listed there, or when the library never had it or lost it.
+     *
+     * @return Result<string>
+     */
+    public function placeOf(string $path): Result
+    {
+        $listed = $this->files->findMediaFileIdentityByPath($path);
+        if ($listed->isFailure()) {
+            return $listed;
+        }
+        $id = $listed->getValue()['id'] ?? 0;
+        $read = $this->files->findFileById($id);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $file = $read->getValue();
+        if ($file === null || $file->deletedAt === null) {
+            return Result::successWithString('', '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        if (($file->trashedPath ?? '') !== '') {
+            return Result::successWithString($file->trashedPath, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $line = $this->currentOf($id);
+
+        return $line->isFailure() ? $line : Result::successWithString(array_last($line->getValue())->filePath ?? '', '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The live file that the recorded events put in this version's place, or null.
      *
      * It walks `media_file_events` forward one replacement at a time until it reaches a row that is

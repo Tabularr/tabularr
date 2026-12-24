@@ -163,13 +163,18 @@ async function reconcileWithServer() {
 
 /** @param {boolean} success @param {string} message */
 function finishRun(success, message) {
+    endRun(success ? "success" : "error", message);
+}
+
+/** @param {"running" | "success" | "error"} state @param {string} message */
+function endRun(state, message) {
     if (!activeRun) {
         return;
     }
     activeRun = null;
     stopWatchdog();
     setButtonsBusy(false);
-    renderStatus(success ? "success" : "error", message);
+    renderStatus(state, message);
 
     // Read what the check recorded again. It is scoped to the card, because the About section
     // around it carries the version and schema rows and swapping those changes nothing.
@@ -224,6 +229,11 @@ export function handleUpdateProgressEvent(event) {
         // makes a 45 MB transfer read as progress rather than as a hang, which matters most
         // here, because the button that was pressed is the one that restarts the server.
         renderStatus("running", message || "Working…");
+        return;
+    }
+    if (status === "completed" && String(payload.notice_title || "") !== "") {
+        // The update installs now and is not in place yet, so nothing here says that it succeeded.
+        endRun("running", message);
         return;
     }
 

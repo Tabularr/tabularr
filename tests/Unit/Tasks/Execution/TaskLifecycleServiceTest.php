@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution;
 
+use App\Core\Background\WorkPause;
+use App\Core\Background\WorkPauseReason;
+use App\Core\Database\CompactedDatabase;
+use App\Core\Database\DatabaseCompaction;
 use App\Core\Events\EventRepository;
 use App\Core\Events\EventType;
 use App\Core\Files\EndedOutputTemps;
@@ -11,7 +15,9 @@ use App\Core\Files\RemovedOutputs;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Process\ProcessIdentity;
 use App\Core\Process\SessionMembers;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Scanner\Parallel\ProviderLaneStateRepository;
 use App\Realtime\Mercure\Events\TaskJobsMutatedEvent;
@@ -34,10 +40,12 @@ use App\Tasks\User\Check\CheckVideoIntegrity;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\ConvertToMp4;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Background\HeldWorkPause;
 use Tests\Support\Tasks\BuildsStoppedRunLogs;
 use Tests\Support\Tasks\RecordingTaskLogRepository;
 use Tests\Support\Tasks\TaskKeys;
@@ -165,6 +173,7 @@ final class TaskLifecycleServiceTest extends TestCase
         ?ProviderLaneStateRepository $laneStates = null,
         ?EndedOutputTemps $endedOutputs = null,
         ?LoggerInterface $logger = null,
+        ?WorkPause $pause = null,
         ?RepeatedRunOptions $repeatedOptions = null,
     ): TaskLifecycleService {
         return new TaskLifecycleService(
@@ -187,6 +196,7 @@ final class TaskLifecycleServiceTest extends TestCase
             ),
             $laneStates ?? self::noProviderLaneStates(),
             endedOutputs: $endedOutputs,
+            pause: $pause ?? new WorkPause(new DatabaseCompaction(__FILE__ . '/none.lock')),
             repeatedOptions: $repeatedOptions,
         );
     }
@@ -251,6 +261,7 @@ final class TaskLifecycleServiceTest extends TestCase
         ?string $finishedAt = null,
         string $createdAt = 'now',
         string $updatedAt = 'now',
+        string $workerStart = '',
     ): TaskJob {
         $taskKey ??= TaskKeys::of(ConvertToMkv::class);
         return new TaskJob(
@@ -277,6 +288,7 @@ final class TaskLifecycleServiceTest extends TestCase
             $finishedAt,
             $createdAt,
             $updatedAt,
+            workerStartMark: $workerStart,
         );
     }
 
@@ -295,6 +307,71 @@ final class TaskLifecycleServiceTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertSame('completed_with_errors', $result->getValue()['status']);
         self::assertTrue($result->getValue()['already_terminal']);
+    }
+
+    /** Nothing can store the cancel while the database is compacted, and the run goes on, so the answer says so at once. */
+    #[DataProvider('databasesThatAreHeld')]
+    public function testACancelDuringACompactionSaysWhyItCannotBeMade(string $database): void
+    {
+        [$pause, $holder] = HeldWorkPause::compacting($this->createTemporaryDirectory('cancel-while-compacting'), sinceSeconds: 60, database: $database, pid: 99);
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'running', workerPid: self::DEAD_PID)));
+        $this->lifecycleRepo->expects(self::never())->method('requestCancel');
+        $this->lifecycleRepo->expects(self::never())->method('forceCancelFinalize');
+
+        $result = $this->service(pause: $pause)->cancel(7);
+        $holder->end();
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(WorkPauseReason::DatabaseCompaction, $result->getFailureReason());
+        self::assertSame(NameMark::fromStars('Tabularr is compacting its database, so it cannot cancel this task until that has finished. The task goes on. Press *Cancel Task* again in a few minutes.'), $result->getMessage());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function databasesThatAreHeld(): iterable
+    {
+        yield 'the main database, which holds the run' => ['main'];
+        yield 'runtime.db, which holds the line on the Events page' => ['runtime'];
+    }
+
+    /** Between two steps of the compaction neither database is held, so the cancel is made then. */
+    public function testACancelIsMadeBetweenTwoStepsOfTheCompaction(): void
+    {
+        [$pause, $holder] = HeldWorkPause::compacting($this->createTemporaryDirectory('cancel-while-compacting'), sinceSeconds: 60, database: '', pid: 99);
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'queued')));
+        $this->lifecycleRepo->expects(self::once())->method('requestCancel')->willReturn(Result::successWithInt(1));
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(0));
+
+        self::assertTrue($this->service(pause: $pause)->cancel(7)->isSuccess());
+        $holder->end();
+    }
+
+    /** SQLite takes a compaction back when its process ends, so the run of Optimize Databases is ended before its cancel is stored. */
+    public function testACancelOfTheCompactionEndsItBeforeTheCancelIsStored(): void
+    {
+        $folder = $this->createTemporaryDirectory('cancel-the-compaction');
+        $compaction = new DatabaseCompaction($folder . '/compaction.lock');
+        file_put_contents($folder . '/compact.php', '<?php require $argv[1] . "/vendor/autoload.php";
+            $compaction = new App\Core\Database\DatabaseCompaction($argv[2]);
+            $compaction->run(fn() => $compaction->locking(App\Core\Database\CompactedDatabase::Main, static function (): void { echo "held\n"; sleep(60); }));');
+        $process = proc_open([PHP_BINARY, $folder . '/compact.php', dirname(__DIR__, 4), $folder . '/compaction.lock'], [1 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        self::assertSame("held\n", fgets($pipes[1]));
+        touch($folder . '/compaction.lock', time() - 60);
+        $worker = ProcessIdentity::of(proc_get_status($process)['pid']);
+        self::assertSame(CompactedDatabase::Main, $compaction->lockedDatabase());
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'running', workerPid: $worker->pid, workerStart: $worker->startMark)));
+        $this->lifecycleRepo->expects(self::once())->method('requestCancel')->willReturnCallback(static function () use ($compaction): Result {
+            self::assertFalse($compaction->isUnderWay(), 'The cancel would wait for the compaction it is to stop.');
+
+            return Result::successWithInt(1);
+        });
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+
+        $result = $this->service(pause: new WorkPause($compaction, sapi: 'frankenphp'))->cancel(7);
+        proc_close($process);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('canceled', $result->getValue()['status']);
     }
 
     // retry

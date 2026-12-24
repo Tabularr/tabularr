@@ -232,6 +232,7 @@ at_the_end() {
         [ -n "$SAID_HOW_TO_FINISH" ] || (not_set_up) || true
         sh "$APP_DIR/deploy/restart-after-failed-setup.sh" deb || true
     fi
+    rm -f /run/tabularr-was-stopped
     rm -f /run/tabularr-replacing
     exit "$STATUS"
 }
@@ -399,6 +400,9 @@ if [ -d /run/systemd/system ]; then
         fi
         log "restarting the service"
         service_action try-restart || true
+    elif [ "$SHOULD_RUN" = 1 ] && [ -f /run/tabularr-was-stopped ]; then
+        # See deploy/debian/preinst.
+        log "the service was stopped before the update, so it was left stopped"
     elif [ "$SHOULD_RUN" = 1 ]; then
         # The port pre-flight runs only on the cold-start branch, for the reason above. A
         # bind clash is among the least legible failures this deployment has. frankenphp

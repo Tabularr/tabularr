@@ -42,6 +42,25 @@ function Get-TabularrAccountsInList {
     return $accounts.ToArray()
 }
 
+# Whether the account signed out since the sweep wrote its list. Windows runs no task of a person who is not
+# signed in, so waiting for one would hold up everybody after it. No session the list gives the account
+# runs a program any more then, and no desktop of the account runs in another one. Uses
+# Get-TabularrProcessSid of stop-install-processes.ps1, which both callers dot-source.
+function Test-TabularrSignedOut {
+    param([string] $List, [string] $Sid)
+
+    $running = @(Get-Process | ForEach-Object { [string] $_.SessionId } | Sort-Object -Unique)
+    foreach ($line in [System.IO.File]::ReadAllLines($List)) {
+        $session, $account = $line -split "`t", 2
+        if ($account -eq $Sid -and $running -contains $session) {
+            return $false
+        }
+    }
+    $desktops = @(Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { (Get-TabularrProcessSid -Process $_) -eq $Sid })
+    return $desktops.Count -eq 0
+}
+
 # The account's name, such as WIN11-LAB\pat, which Task Scheduler shows, or the security identifier
 # when Windows cannot name it.
 function Get-TabularrAccountName {
@@ -86,7 +105,7 @@ function Invoke-TabularrPersonTask {
     }
 
     # A task that ran has a last run time and is no longer running. 267011 is Task Scheduler's "has not
-    # run yet", which stays when the person signed out since the sweep.
+    # run yet", which stays when the person signed out after Test-TabularrSignedOut looked.
     $deadline = (Get-Date).AddSeconds($Seconds)
     $ran = $false
     while ((Get-Date) -lt $deadline) {

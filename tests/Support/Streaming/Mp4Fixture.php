@@ -64,14 +64,17 @@ final class Mp4Fixture
      * An MP4 of these video tracks, each with the frames its own table lists, those each fragment
      * lists, and the start of each entry of its edit list, in ticks. Tracks are numbered from 1. A track can name
      * its codec, the numbers of its keyframes, counted from 1, and how many ticks after its place each frame is shown.
+     * `keys` is the place of the one keyframe of each fragment, counted from 0, or null for a fragment without one,
+     * told as FFmpeg tells it: in the flags of the first frame, or of each frame, with a default of the whole file.
      *
-     * @param list<array{frames: int, fragments?: list<int>, edits?: list<int>, long?: bool, codec?: string, sync?: list<int>, offset?: int}> $videos
+     * @param list<array{frames: int, fragments?: list<int>, keys?: list<int|null>, edits?: list<int>, long?: bool, codec?: string, sync?: list<int>, offset?: int}> $videos
      */
     public static function videos(array $videos): string
     {
         $tracks = '';
-        $fragments = '';
+        $fragments = $extends = '';
         foreach ($videos as $index => $video) {
+            $extends .= isset($video['keys']) ? self::box('trex', pack('NNNNNN', 0, $index + 1, 1, 0, 0, 0x01010000)) : '';
             $long = $video['long'] ?? false;
             $head = self::box('tkhd', $long ? "\x01\0\0\0" . pack('JJN', 1, 1, $index + 1) . str_repeat("\0", 72) : pack('NNNN', 0, 1, 1, $index + 1) . str_repeat("\0", 68));
             $edits = $video['edits'] ?? null;
@@ -82,12 +85,18 @@ final class Mp4Fixture
                 . (isset($video['sync']) ? self::box('stss', pack('NN', 0, count($video['sync'])) . implode('', array_map(static fn(int $number): string => pack('N', $number), $video['sync']))) : '')
                 . self::box('stsz', pack('NNN', 0, 100, $video['frames'])));
             $tracks .= self::box('trak', $head . $edts . self::box('mdia', self::header('mdhd', self::TIMESCALE, $long) . self::box('hdlr', pack('NN', 0, 0) . 'vide' . str_repeat("\0", 13)) . self::box('minf', $table)));
-            foreach ($video['fragments'] ?? [] as $frames) {
-                $fragments .= self::box('moof', self::box('traf', self::box('tfhd', pack('NN', 0, $index + 1)) . self::box('trun', pack('NN', 0, $frames)))) . self::box('mdat', 'media');
+            foreach ($video['fragments'] ?? [] as $place => $frames) {
+                $key = $video['keys'][$place] ?? null;
+                $run = match ($key) {
+                    null    => pack('NN', 0, $frames),
+                    0       => pack('NNNN', 0x5, $frames, 100, 0x02000000),
+                    default => pack('NN', 0x600, $frames) . implode('', array_map(static fn(int $frame): string => pack('NN', 100, $frame === $key ? 0x02000000 : 0x01010000), range(0, $frames - 1))),
+                };
+                $fragments .= self::box('moof', self::box('traf', self::box('tfhd', pack('NN', 0, $index + 1)) . self::box('trun', $run))) . self::box('mdat', 'media');
             }
         }
 
-        return self::box('ftyp', 'isom' . pack('N', 512) . 'isom') . self::box('moov', self::header('mvhd', 1000, false) . $tracks) . self::box('mdat', 'media') . $fragments;
+        return self::box('ftyp', 'isom' . pack('N', 512) . 'isom') . self::box('moov', self::header('mvhd', 1000, false) . $tracks . ($extends === '' ? '' : self::box('mvex', $extends))) . self::box('mdat', 'media') . $fragments;
     }
 
     /** A box whose size takes eight bytes when $wide, which is how a box past 4 GB is written. */

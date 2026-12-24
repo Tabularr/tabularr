@@ -2804,6 +2804,8 @@ final class SettingsRegistry
     public const int STOPPED_MKV_EDIT_LOOK_SECONDS = 60;
     /** How long neither the video nor its kept header was written before it is put back, because mkvpropedit outlives a worker that was killed. */
     public const int STOPPED_MKV_EDIT_QUIET_SECONDS = 60;
+    /** How far apart the kept header and the last write of its own edit into the video are at most. */
+    public const int STOPPED_MKV_EDIT_WRITE_SECONDS = 10;
     /** The longest time between two such tries, each of which waits twice as long as the one before. */
     public const int STOPPED_MKV_EDIT_MOST_RETRY_SECONDS = 3600;
     /** How long the background runner goes on looking for an MKV that is not where it was edited, before it forgets it. */
@@ -4132,8 +4134,8 @@ final class SettingsRegistry
     /**
      * The longest the watcher spends counting the directories it is about to watch, in
      * seconds. A count stopped by it is a lower bound. It keeps the background runner's pass
-     * well inside {@see self::BACKGROUND_STALE_SECONDS}. About 15 s for 91,500 directories
-     * on the live library on 2026-08-22.
+     * well inside {@see self::BACKGROUND_STALE_SECONDS}. A large library was counted in about
+     * 15 s on 2026-08-22.
      */
     public const float WATCH_SCOPE_COUNT_BUDGET_SECONDS = 20.0;
 

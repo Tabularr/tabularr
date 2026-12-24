@@ -1061,7 +1061,7 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         // only on a button with the id it was written under.
         $setup = substr($main, (int) strpos($main, '.setup(move |app| {'));
         $takes = strpos($setup, 'jump_list::take_the_app_id(&app_id);');
-        $first = strpos($setup, 'build_window(app.handle(), FIRST_WINDOW, selftest)');
+        $first = strpos($setup, 'build_window(app.handle(), FIRST_WINDOW, selftest, ');
         self::assertIsInt($takes, 'The window process takes no taskbar id of its own.');
         self::assertIsInt($first);
         self::assertLessThan($first, $takes, 'The first window opens before the process takes the taskbar id, so its button lacks the menu.');
@@ -1391,7 +1391,7 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         $main = $this->read('desktop/src/main.rs');
 
         self::assertMatchesRegularExpression(
-            '/let window = build_window\(app\.handle\(\), FIRST_WINDOW, selftest\)\?;.*?#\[cfg\(target_os = "macos"\)\]\s+appkit::ask_to_notify\(\);\s+Ok\(\(\)\)/s',
+            '/let window = build_window\(app\.handle\(\), FIRST_WINDOW, selftest, [^;]+\)\?;.*?#\[cfg\(target_os = "macos"\)\]\s+appkit::ask_to_notify\(\);\s+Ok\(\(\)\)/s',
             $main,
         );
         self::assertStringContainsString(

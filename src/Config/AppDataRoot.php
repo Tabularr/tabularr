@@ -147,6 +147,9 @@ final class AppDataRoot
     public const string DATABASE_OPENED = 'database-opened';
     public const string DATABASE_RECOVERY_LOCK = 'database-recovery.lock';
     public const string DATABASE_COMPACTION_LOCK = 'database-compaction.lock';
+
+    /** Which database the holder of {@see DATABASE_COMPACTION_LOCK} compacts now, beside it because Windows lets nobody read a locked file. */
+    public const string DATABASE_COMPACTION_STATE = 'database-compaction.json';
     public const string IN_PLACE_EDIT_LOCK = 'in-place-edit.lock';
     public const string DATABASE_RECOVERY_FORM = 'database-recovery-form';
     public const string DATABASE_RECOVERY_CODE = 'database-recovery-code';
@@ -388,7 +391,7 @@ final class AppDataRoot
                 // Written by an earlier version, and deleted at a start.
                 'admin-port.json',
                 self::ADMIN_SOCKET, self::CADDYFILE, self::POWER_INTENT, self::STOP_RECORD, self::BOOT_BANNER_PID, self::BOOT_ERROR_LOG,
-                self::DATABASE_DAMAGE, self::DATABASE_EPOCH, self::DATABASE_OPENED, self::DATABASE_RECOVERY_LOCK, self::DATABASE_COMPACTION_LOCK, self::IN_PLACE_EDIT_LOCK, self::DATABASE_RECOVERY_FORM,
+                self::DATABASE_DAMAGE, self::DATABASE_EPOCH, self::DATABASE_OPENED, self::DATABASE_RECOVERY_LOCK, self::DATABASE_COMPACTION_LOCK, self::DATABASE_COMPACTION_STATE, self::IN_PLACE_EDIT_LOCK, self::DATABASE_RECOVERY_FORM,
                 self::DATABASE_RECOVERY_CODE, self::DATABASE_RECOVERY_ATTEMPTS, self::DATABASE_RECOVERY_ACCOUNT, self::NEW_DATABASE_CONSENT,
                 self::DIRECTORY_SIZES, self::KNOWN_BROWSER_KEY, self::LOGIN_FORM_KEY, self::API_TOKEN_FINGERPRINT_KEY, self::ADDRESS_CHECK_KEY,
                 self::DOWNLOAD_TICKET_KEY, self::PRESET_SOURCE_KEY, self::PLEX_PROVIDER_KEY, self::PLEX_PROVIDER_ACTIVITY, self::PLEX_PROVIDER_HOSTS,

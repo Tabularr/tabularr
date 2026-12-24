@@ -122,7 +122,7 @@ An MP4 or an M4V that keeps its container cannot hold PGS or VobSub, so those fi
 
 mkvmerge cannot read a few kinds of track, such as the QuickTime text subtitles of some MOV files. With *Convert Video to MKV* on, a video whose MKV would hold fewer tracks than it had fails with "The MKV would hold fewer tracks than the video, so nothing was changed", and the video and its subtitle files stay as they were. This holds for every run of the task, whether you start it or a schedule does. Run {task:4c0462e8} on the video instead. Its MKV without that track waits in *Staged Files*, and once you accept it, the subtitles can be embedded into it.
 
-The same holds for an MP4, M4V, or MOV whose MKV would not hold the whole video, as step 5 of [Convert to MKV](/manual/convert-tasks/convert-to-mkv#how-it-works) describes. The video's row then says how many frames are missing.
+The same holds for an MP4, M4V, or MOV whose MKV would not hold the whole video, as step 5 of [Convert to MKV](/manual/convert-tasks/convert-to-mkv#how-it-works) describes. The video's row then says how many frames are missing. An H.265 MP4 can also hold frames before its first keyframe, which no player can show. The MKV leaves those out, and the row says how many.
 
 ### The whole video is written again
 

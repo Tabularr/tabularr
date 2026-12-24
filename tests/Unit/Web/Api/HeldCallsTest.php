@@ -101,6 +101,17 @@ final class HeldCallsTest extends TestCase
             Json::decodeObjectOrEmpty($answer->getBody())['detail'] ?? null,
         );
         self::assertNull($this->gate($pause)->answer(new Request('POST', '/api/v1/files/search')));
+        self::assertNull($this->gate($pause)->answer(new Request('POST', '/api/v1/jobs/7/cancel')), 'A stop says for itself why it cannot be made.');
+        $holder->end();
+    }
+
+    /** Starting a task writes the main database alone, and a trigger both. */
+    public function testAChangeThroughTheApiGoesOnWhileItsDatabaseTakesWrites(): void
+    {
+        [$pause, $holder] = HeldWorkPause::compacting($this->folder, sinceSeconds: 60, database: 'runtime');
+
+        self::assertNull($this->gate($pause)->answer(new Request('POST', '/api/v1/jobs')));
+        self::assertSame(503, $this->gate($pause)->answer(new Request('PATCH', '/api/v1/triggers/abc'))?->getStatusCode());
         $holder->end();
     }
 

@@ -333,7 +333,7 @@ scans behind it waited. A conflicting job that is starting or running holds the 
 queue, and its card names the job it waits for, and the worker that finishes it drains
 the waiting job. A conflicting job that is only queued does not block, so two queued jobs
 never wait on each other. An optimize can therefore start late, after a long scan. While it
-vacuums, no run can even be queued, so
+vacuums the main database, no run can even be queued, so
 [DATABASE.md "While a database is compacted"](DATABASE.md#while-a-database-is-compacted) says what
 the runner, the schedules, a launch, and the calls of other apps do meanwhile.
 

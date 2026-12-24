@@ -212,8 +212,9 @@ namespace Tabularr.Tray
                 return false;
             }
 
+            // /SILENT shows Setup's progress in this person's session and asks nothing, and /NOCANCEL leaves no way to stop it halfway.
             ProcessStartInfo info = new ProcessStartInfo(setup,
-                "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"" + Path.Combine(updates, "setup.log") + "\" /UPDATEOUTCOME=\"" + Path.Combine(updates, request[5]) + "\"");
+                "/SILENT /NOCANCEL /SUPPRESSMSGBOXES /NORESTART /LOG=\"" + Path.Combine(updates, "setup.log") + "\" /UPDATEOUTCOME=\"" + Path.Combine(updates, request[5]) + "\"");
             info.Verb = "runas";
             info.UseShellExecute = true;
             info.WorkingDirectory = updates;

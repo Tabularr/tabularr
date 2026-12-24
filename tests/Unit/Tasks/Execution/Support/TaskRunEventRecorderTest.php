@@ -176,6 +176,7 @@ final class TaskRunEventRecorderTest extends TestCase
         yield 'count alone from a schedule' => ['schedule', 'completed', '7 data folders measured.', new SystemTaskOutcome('', count: $measured), LogLevel::Error, EventType::TaskFinished, "'Inspect files' finished: 7 data folders measured. A schedule started this run."];
         yield 'count after a line' => ['manual', 'completed', 'Plex did not answer. 7 data folders measured.', new SystemTaskOutcome('Plex did not answer.', count: $measured), LogLevel::Error, EventType::TaskFinished, 'Plex did not answer. 7 data folders measured.'];
         yield 'count alone with errors' => ['manual', 'completed_with_errors', '8 posters failed.', new SystemTaskOutcome('', withErrors: true, count: SystemTaskCount::all(0, 'poster', 'posters', 'saved', 8)), LogLevel::Error, EventType::TaskFailed, "'Inspect files' finished with errors. 8 posters failed."];
+        yield 'an update that installs once the run has ended' => ['manual', 'completed', 'Tabularr 9.9 is being installed.', new SystemTaskOutcome('Tabularr 9.9 is being installed.', goesOnAs: 'Tabularr is updating'), LogLevel::Error, EventType::TaskStarted, 'Tabularr 9.9 is being installed.'];
         yield 'unknown trigger' => ['other', 'completed', 'Done.', new SystemTaskOutcome('Done.'), LogLevel::Error, EventType::TaskFinished, 'Done.'];
     }
 

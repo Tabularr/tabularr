@@ -14,6 +14,9 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\LiveFileFinder;
 use App\MediaProcessing\Pipeline\Models\StoppedMkvEdit;
 use Override;
 
@@ -27,6 +30,9 @@ use Override;
  * A worker that is killed leaves the mkvpropedit it started running, which could write into the video after it was
  * put back. So a video waits until neither it nor its kept header was written for
  * {@see SettingsRegistry::STOPPED_MKV_EDIT_QUIET_SECONDS}.
+ *
+ * Sonarr or a person can rename the video before that, and Tabularr can move it to the trash. So a video that is
+ * no longer where it was edited is looked for where the library has it now, see {@see LiveFileFinder::placeOf()}.
  *
  * A file is left behind too by a failed edit on a full disk that refused to cut off the last bytes the edit had written, as btrfs
  * does. They are cut off the same way once the disk has room, and the Events page says nothing of it, because
@@ -55,6 +61,8 @@ final class StoppedMkvEditsDuty implements BackgroundDuty
         private readonly WritePolicy $writePolicy,
         private readonly MonotonicClock $clock,
         private readonly LoggerInterface $logger,
+        private readonly LiveFileFinder $finder,
+        private readonly ResultHandler $resultHandler,
     ) {}
 
     #[Override]
@@ -108,6 +116,13 @@ final class StoppedMkvEditsDuty implements BackgroundDuty
             return $this->keeper->settle($file);
         }
         $isThere = $this->guard->fileExists($video);
+        if ($isThere === false) {
+            $place = $this->finder->placeOf(PathNormalizer::normalize($video))->log($this->resultHandler, __METHOD__);
+            if ($place->isSuccess() && $place->getValue() !== '') {
+                $video = $place->getValue();
+                $isThere = $this->guard->fileExists($video);
+            }
+        }
         if ($isThere === false && $file->writtenAt() < time() - SettingsRegistry::STOPPED_MKV_EDIT_FORGET_SECONDS) {
             $this->logger->info('The edit of ' . LogText::path($video) . ' was stopped, and the file has not been there since, so nothing is put back into it.', LogCategory::forClass(self::class));
             $file->delete();
@@ -115,7 +130,7 @@ final class StoppedMkvEditsDuty implements BackgroundDuty
             return StoppedMkvEdit::NothingOwed;
         }
 
-        return $isThere !== true || $this->mayStillBeWritten($file, $video) || $this->writePolicy->verdictFor($video)->isRefused() ? StoppedMkvEdit::Later : $this->keeper->settle($file);
+        return $isThere !== true || $this->mayStillBeWritten($file, $video) || $this->writePolicy->verdictFor($video)->isRefused() ? StoppedMkvEdit::Later : $this->keeper->settle($file, $video);
     }
 
     /**

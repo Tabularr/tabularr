@@ -87,6 +87,10 @@ if ($List -ne '') {
         $lines += "The tray icon's Startup shortcut $Shortcut is gone, so no tray icon was started again."
     } else {
         foreach ($sid in $accounts) {
+            if (Test-TabularrSignedOut -List $List -Sid $sid) {
+                $lines += (Get-TabularrAccountName -Sid $sid) + ' signed out after Setup closed the tray icon, so it was not started again.'
+                continue
+            }
             $lines += Start-TabularrTrayAgain -Sid $sid -Shortcut $Shortcut -Seconds $Seconds
         }
     }

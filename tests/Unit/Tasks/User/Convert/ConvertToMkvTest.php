@@ -410,6 +410,23 @@ final class ConvertToMkvTest extends TestCase
         self::assertFileExists($path);
     }
 
+    /** mkvmerge leaves out what no player shows, and the MKV takes the original's place, so the row says what is not in it. */
+    public function testFramesBeforeTheFirstKeyframeAreNamedOnTheRow(): void
+    {
+        $path = $this->createTemporaryDirectory('no-keyframe') . '/Movie.mp4';
+        file_put_contents($path, \Tests\Support\Streaming\Mp4Fixture::videos([['frames' => 2400, 'codec' => 'hvc1', 'sync' => [207, 457]]]));
+        $this->primeDurations(100.0, 100.0);
+        $this->mkvMerge->method('remux')->willReturn(Result::success());
+        $this->mkvMerge->method('finalize')->willReturn(Result::success());
+
+        $outcome = $this->task()->processItem(new TaskRunFile($path))->getValue();
+
+        self::assertInstanceOf(\App\Tasks\Batch\Results\ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->changed);
+        self::assertNull($outcome->reviewReason);
+        self::assertContains('The original does not start on a keyframe, so the MKV leaves out its first 206 frames, which no player can show.', array_column($outcome->report->details ?? [], 'text'));
+    }
+
     /** @return array<string, array{float, string}> */
     public static function outputsOfAFileThatHidesItsStart(): array
     {

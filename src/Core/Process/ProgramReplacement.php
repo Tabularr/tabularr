@@ -37,6 +37,11 @@ use App\Core\Utils\ProcessUtils;
  * - over {@see SettingsRegistry::PROGRAM_REPLACEMENT_LIMIT_SECONDS} after it was written, and
  * - gone after a restart of the machine, because `/run` is empty then.
  *
+ * One state outlasts the process and the time. pacman removes the old files before it writes the new ones, so
+ * a pacman that was killed in between leaves a server without a program, which can run nothing until the package
+ * is installed again. The sign stands while {@see PROGRAM_FILE} is missing, so a webhook of that time is kept
+ * for the server that comes then rather than answered with an error.
+ *
  * `/run` belongs to root, so the service account can neither write the sign nor put a link in its
  * place. The sign holds the time it was written, in seconds, and the package manager's process ID,
  * or 0 where that process does not stay until the end.
@@ -57,6 +62,9 @@ final readonly class ProgramReplacement
     /** A folder of every version, which holds the script that starts the server. */
     private const string FOLDER_IN_EACH_VERSION = '/deploy';
 
+    /** A file of the program that pacman writes among the last, because it writes them in the order of their names. */
+    private const string PROGRAM_FILE = '/web/index.php';
+
     /** @var \Closure(int): ?bool */
     private \Closure $processIsAlive;
 
@@ -64,11 +72,13 @@ final readonly class ProgramReplacement
      * @param string $sign The file, {@see SIGN} outside a test.
      * @param ?\Closure(int): ?bool $processIsAlive {@see ProcessUtils::isAliveWithoutSpawning()} by default.
      * @param ?bool $onLinux Whether this is Linux, which a test names.
+     * @param ?string $program The folder of the program, this one outside a test.
      */
     public function __construct(
         private string $sign = self::SIGN,
         ?\Closure $processIsAlive = null,
         private ?bool $onLinux = null,
+        private ?string $program = null,
     ) {
         $this->processIsAlive = $processIsAlive ?? ProcessUtils::isAliveWithoutSpawning(...);
     }
@@ -109,6 +119,10 @@ final readonly class ProgramReplacement
         }
         if (trim((string) getenv(self::SEEN_ENV)) === trim($sign)) {
             return false;
+        }
+        clearstatcache();
+        if (@lstat(($this->program ?? dirname(__DIR__, 3)) . self::PROGRAM_FILE) === false) {
+            return true;
         }
         // A sign from ahead of the clock was written before the clock was set back.
         $age = time() - (int) $parts[1];

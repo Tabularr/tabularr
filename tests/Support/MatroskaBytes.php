@@ -14,6 +14,7 @@ final class MatroskaBytes
     public const string TRACKS = "\x16\x54\xAE\x6B";
     public const string TAGS = "\x12\x54\xC3\x67";
     public const string ATTACHMENTS = "\x19\x41\xA4\x69";
+    public const string CHAPTERS = "\x10\x43\xA7\x70";
     public const string CLUSTER = "\x1F\x43\xB6\x75";
     public const string CUES = "\x1C\x53\xBB\x6B";
     public const string VOID = "\xEC";
@@ -40,6 +41,27 @@ final class MatroskaBytes
     public static function cluster(int $milliseconds, string $blocks): string
     {
         return self::element(self::CLUSTER, self::element(self::CRC, 'abcd') . self::element("\xE7", pack('N', $milliseconds)) . self::element("\xA3", $blocks));
+    }
+
+    /**
+     * A SeekHead of the same length whatever it names.
+     *
+     * @param array<string, int> $places the place of each element, counted from the first one of the Segment, by its ID's bytes
+     */
+    public static function seekHead(array $places, int $bytes = 180): string
+    {
+        $entries = '';
+        foreach ($places as $id => $place) {
+            $entries .= self::element("\x4D\xBB", self::element("\x53\xAB", (string) $id) . self::element("\x53\xAC", pack('N', $place)));
+        }
+
+        return self::element(self::SEEK_HEAD, $entries) . self::empty($bytes - strlen($entries) - 8);
+    }
+
+    /** Empty space of this many bytes, of which it takes five itself. */
+    public static function empty(int $bytes): string
+    {
+        return self::element(self::VOID, str_repeat("\0", $bytes - 5));
     }
 
     public static function file(string ...$elements): string

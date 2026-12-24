@@ -802,6 +802,18 @@ final class EditTracksTest extends TestCase
         self::assertSame('Converted AVI to MKV and edited the tracks', $outcome->report?->summary);
     }
 
+    /** What the MKV is told without, though nothing a player shows is missing, stands on the row, and nothing waits for a look. */
+    public function testWhatAConversionSaysOfAWholeVideoStandsOnTheRow(): void
+    {
+        $this->taskRunOptions->initialize([TrackEditConversion::OPTION => true]);
+
+        $outcome = $this->task(null, $this->converter(Result::successWithObject(new MkvConverted('out.mkv', 1, 1, '', 'A note of the video.')), 1))->processItem($this->aviEdit())->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertNull($outcome->reviewReason);
+        self::assertContains('A note of the video.', array_column($outcome->report->details ?? [], 'text'));
+    }
+
     /** A conversion that had to leave a track out is held for a look, with what it left out. */
     public function testAConversionThatLeftATrackOutNeedsALook(): void
     {

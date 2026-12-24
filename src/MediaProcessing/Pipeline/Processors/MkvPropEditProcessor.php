@@ -17,6 +17,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Pipeline\Services\MatroskaHeaderKeeper;
+use App\Streaming\MatroskaSegment;
 
 /**
  * Edits the header of an MKV where it stands with mkvpropedit, which copies nothing.
@@ -279,6 +280,7 @@ class MkvPropEditProcessor
         $this->logger->verbose('Applying track properties...');
 
         $commands = $this->commands($taskRunFile->getRealPath());
+        $writes = [...($this->containerArguments === [] ? [] : [MatroskaSegment::ID_INFO]), ...($this->trackArguments === [] ? [] : [MatroskaSegment::ID_TRACKS])];
 
         // The arguments have been spent on this file, so they are cleared before the commands
         // run, on every exit rather than one of them. This object is a container singleton, so
@@ -287,7 +289,7 @@ class MkvPropEditProcessor
         // are two such paths.
         $this->clearTrackArguments();
 
-        $edited = $this->runOn($taskRunFile->getRealPath(), $commands, 'Applying track properties failed: ');
+        $edited = $this->runOn($taskRunFile->getRealPath(), $commands, $writes, 'Applying track properties failed: ');
         if ($edited->isFailure()) {
             return $edited;
         }
@@ -309,9 +311,10 @@ class MkvPropEditProcessor
      * Runs the commands on the file one after another until one fails.
      *
      * @param list<CommandLine> $commands
+     * @param list<int> $writes The IDs of the parts of the file they write.
      * @return Result<null>
      */
-    private function runOn(string $path, array $commands, string $failed): Result
+    private function runOn(string $path, array $commands, array $writes, string $failed): Result
     {
         return $this->headerKeeper->edit($path, function () use ($commands, $failed): Result {
             foreach ($commands as $command) {
@@ -323,7 +326,7 @@ class MkvPropEditProcessor
             }
 
             return Result::success('', LogLevel::Debug);
-        });
+        }, $writes);
     }
 
     /** @return Result<null> */
@@ -352,7 +355,7 @@ class MkvPropEditProcessor
         $command = $this->toolPaths->commandLine(ExternalTool::MkvPropEdit)
             ->with('--add-track-statistics-tags', $taskRunFile->getRealPath());
 
-        $edited = $this->runOn($taskRunFile->getRealPath(), [$command], 'Adding track statistics failed: ');
+        $edited = $this->runOn($taskRunFile->getRealPath(), [$command], [MatroskaSegment::ID_TAGS], 'Adding track statistics failed: ');
         if ($edited->isFailure()) {
             return $edited;
         }

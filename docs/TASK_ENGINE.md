@@ -1159,6 +1159,11 @@ a file back leaves the file damaged. A Ctrl+C on `bin/run.php` reaches `BatchPro
 started on the command line, whose default action would end the process before it wrote what it
 holds.
 
+While Optimize Databases holds a database, no cancel can be stored. A cancel of Optimize Databases itself ends its
+process first and stores the cancel afterwards, because SQLite takes a compaction back when its process ends. A
+cancel of another run ends nothing and answers that the task goes on, see
+[DATABASE.md](DATABASE.md#while-a-database-is-compacted).
+
 Windows has no signals, so `WindowsConsoleStop` takes their place with the console's Ctrl+C and
 Ctrl+Break, which PHP's command line hands to a handler through `sapi_windows_set_ctrl_handler()`. A
 task worker runs in a hidden console of its own, which the `cmd.exe` of `NonInheritingSpawn` opens,

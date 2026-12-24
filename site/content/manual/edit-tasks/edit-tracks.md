@@ -94,7 +94,7 @@ An in-place edit of an MKV keeps no copy of the file. It changes the file at onc
 
 An in-place edit that does not finish, such as on a full disk, at a time limit, or when you cancel the run, leaves the file as it was. Tabularr keeps the part of the file an edit changes until the edit is done, puts it back, and says so on the file's row. When it cannot put it back, such as on a share that drops during the edit and does not come back within seconds, the row says that the file is damaged, and Tabularr puts the file back once it can be read and written again.
 
-A power cut in the middle of an edit is undone too. When Tabularr starts again, it puts a file whose edit had not finished back as it was before the edit, and {page:Settings.Events} names the file. A file whose edit had finished keeps it. A file on a drive or a share that is not there yet is put back once it is.
+A power cut in the middle of an edit is undone too. When Tabularr starts again, it puts a file whose edit had not finished back as it was before the edit, and {page:Settings.Events} names the file. A file whose edit had finished keeps it. A file on a drive or a share that is not there yet is put back once it is. A file that another program changed in the meantime is left as that program wrote it, and when the edit had damaged it, {page:Settings.Events} says so.
 
 *Restore* refuses, and its tooltip says why, when:
 
