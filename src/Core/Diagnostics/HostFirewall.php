@@ -34,7 +34,9 @@ use App\Core\Utils\SystemMonotonicClock;
  * A server often lets a VPN's computers in on an interface the report prints no address for, or
  * denies its own network alone. So a gap says that every computer is turned away only when no
  * rule lets one in on any interface. Otherwise it names the networks whose computers are turned
- * away, the source network of the rule or the network of the printed address. A bridge of
+ * away, the source network of the rule or the network of the printed address. A printed address the
+ * rules let computers in at, such as a VPN's, is one of those ways in, and takes nothing from what is
+ * said of the others. A bridge of
  * containers or virtual machines on this host carries no other computer.
  *
  * Rules outside the firewall's own accept the port only where they share its chain. firewalld's
@@ -176,7 +178,7 @@ final class HostFirewall
             $judging[] = self::zoneOfInterface($zones, $interface) ?? $defaultZone;
         }
 
-        // Computers on an interface whose zone allows the port get in, so every zone must close it.
+        // Computers on an interface whose zone allows the port get in, and the others are named by their network.
         $closed = [];
         $policies = self::parseListing($policyListing);
         foreach (array_values(array_unique($judging)) as $zone) {
@@ -184,13 +186,18 @@ final class HostFirewall
                 return null;
             }
             if ($this->blockAllows($zones[$zone], $port) || $this->policyAllows($policies, $zone, $port)) {
-                return null;
+                continue;
             }
             // An added port comes after a rule that rejects or forwards it, and would not open it.
             if ($this->blockTurnsAway($zones[$zone], $port) || $this->policyTurnsAway($policies, $zone, $port)) {
                 return null;
             }
             $closed[] = $zone;
+        }
+        $shut = array_filter($addresses, static fn(array $info): bool => in_array(self::zoneOfInterface($zones, $info['interface']) ?? $defaultZone, $closed, true));
+        $shut = self::withoutNetworksOf(array_diff_key($addresses, $shut), $shut);
+        if ($shut === []) {
+            return null;
         }
 
         // The runtime command opens the port now, and the permanent one keeps it open after a
@@ -208,12 +215,15 @@ final class HostFirewall
             $carriesComputers = array_filter($zone['interfaces'], self::carriesOtherComputers(...)) !== [];
             if ($carriesComputers && !in_array($name, $closed, true)
                 && ($this->blockAllows($zone, $port) || $this->policyAllows($policies, $name, $port))) {
-                $networks = self::networksOf($addresses);
-                if ($networks === null) {
-                    return null;
-                }
+                $networks = self::networksOf($shut);
                 break;
             }
+        }
+        if (count($closed) < count(array_unique($judging))) {
+            $networks = self::networksOf($shut);
+        }
+        if ($networks === null) {
+            return null;
         }
 
         return new FirewallGap(
@@ -247,6 +257,21 @@ final class HostFirewall
         }
 
         return array_values(array_unique($networks));
+    }
+
+    /**
+     * The addresses of `$closed` whose network no address of `$open` is in, because the computers of one that is get
+     * in there.
+     *
+     * @param array<string, Address> $open
+     * @param array<string, Address> $closed
+     * @return array<string, Address>
+     */
+    private static function withoutNetworksOf(array $open, array $closed): array
+    {
+        $reached = self::networksOf(array_filter($open, static fn(array $info): bool => $info['prefix'] > 0 && $info['prefix'] < 32)) ?? [];
+
+        return array_filter($closed, static fn(array $info, string $address): bool => array_intersect(self::networksOf([$address => $info]) ?? [], $reached) === [], ARRAY_FILTER_USE_BOTH);
     }
 
     /** Whether other computers can arrive on an interface, a VPN's included. See {@see HOST_ONLY_INTERFACES}. */
@@ -559,26 +584,31 @@ final class HostFirewall
         if ($status === null) {
             return [];
         }
+        $verdicts = [];
+        foreach ($addresses as $address => $info) {
+            $verdicts[$address] = $this->ufwVerdict($status, $port, (string) $address, $info);
+        }
+        $open = array_filter($addresses, static fn(string $address): bool => $verdicts[$address][0] === self::UFW_OPEN, ARRAY_FILTER_USE_KEY);
+        $closed = self::withoutNetworksOf($open, array_diff_key($addresses, $open));
         $byPolicy = [];
         $refusing = [];
-        foreach ($addresses as $address => $info) {
-            [$verdict, $rule, $source] = $this->ufwVerdict($status, $port, (string) $address, $info);
-            if ($verdict === self::UFW_OPEN) {
-                return [];
-            }
+        foreach ($closed as $address => $info) {
+            [$verdict, $rule, $source] = $verdicts[$address];
             if ($verdict === self::UFW_CLOSED_BY_POLICY) {
                 $byPolicy[$address] = $info;
-            } else {
-                // A rule for every computer still names only those that arrive at this address.
-                $refusing[$rule] = array_merge($refusing[$rule] ?? [], $source === 'Anywhere' ? self::networksOf([$address => $info]) ?? [] : [$source]);
+                continue;
             }
+            // A rule for every computer, or for a network that holds one whose computers get in, still names only
+            // those that arrive at this address.
+            $holdsAnOpenOne = array_any($open, static fn(array $openInfo, string $openAddress): bool => self::ipv4Holds($source, $openAddress, $openInfo['prefix']));
+            $refusing[$rule] = array_merge($refusing[$rule] ?? [], $source === 'Anywhere' || $holdsAnOpenOne ? self::networksOf([$address => $info]) ?? [] : [$source]);
         }
-        $chains = $this->iptablesChains();
-        $interfaces = array_values(array_unique(array_column($addresses, 'interface')));
+        $chains = $closed === [] ? null : $this->iptablesChains();
+        $interfaces = array_values(array_unique(array_column($closed, 'interface')));
         if ($chains === null || $this->chainMayAccept('INPUT', $chains, $port, $interfaces, [])) {
             return [];
         }
-        $othersMayGetIn = $this->ufwLetsSomeoneIn($status, $port) || $this->chainMayAccept('INPUT', $chains, $port, null, []);
+        $othersMayGetIn = $open !== [] || $this->ufwLetsSomeoneIn($status, $port) || $this->chainMayAccept('INPUT', $chains, $port, null, []);
 
         $gaps = [];
         foreach ($refusing as $rule => $networks) {
