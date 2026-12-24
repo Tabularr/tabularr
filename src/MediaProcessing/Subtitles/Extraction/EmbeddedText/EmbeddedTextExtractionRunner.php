@@ -14,13 +14,15 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
+use App\MediaProcessing\Subtitles\Ocr\CueImageMap;
 use App\Realtime\Mercure\Events\EmbeddedTextExtractedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 
 /**
  * Runs one extraction for `bin/embedded-text-extract.php`: takes the entry's lock, reads the
- * video, writes the manifest, publishes the outcome and prunes the cache.
+ * video, writes the manifest, publishes the outcome and prunes the cache. An entry of an image-based track
+ * gets the copy of that track and the map of its images in place of the text of every track.
  *
  * The video is stat'ed before and after the read. A video that changed in between yields a
  * failure rather than a manifest, because the tracks would describe neither version, and
@@ -42,6 +44,7 @@ final class EmbeddedTextExtractionRunner
         private readonly LoggerInterface         $logger,
         private readonly EmbeddedSubtitleAnalysisService $analysisResults,
         private readonly SubtitleComparisonRepository $comparisons,
+        private readonly ImageTrackCopier        $imageTracks,
     ) {}
 
     /** Returns the process exit code. Another process holding the entry's lock is a success. */
@@ -70,11 +73,12 @@ final class EmbeddedTextExtractionRunner
 
     private function extractUnderLock(EmbeddedTextKey $key): int
     {
-        $manifest = $this->store->readManifest($key, $problem);
+        $problem = null;
+        $done = $key->imageTrack === null ? $this->store->readManifest($key, $problem) : $this->store->readImages($key);
         if ($problem !== null) {
             $this->logger->debug($problem, LogCategory::forClass(self::class));
         }
-        if ($manifest !== null) {
+        if ($done !== null) {
             return self::EXIT_OK;
         }
 
@@ -97,12 +101,14 @@ final class EmbeddedTextExtractionRunner
         if ($before === null) {
             return $this->fail($key, 'The video cannot be read.');
         }
-        if (!$before->equals($key)) {
+        if (!$before->isOfSameFile($key)) {
             return $this->fail($key, 'The video changed before its subtitles were read.');
         }
 
         $started = $this->monotonicClock->now();
-        $extracted = $this->extractor->extract($videoPath, $this->store->entryDirectory($key))->log($this->resultHandler, __METHOD__);
+        $extracted = ($key->imageTrack === null
+            ? $this->extractor->extract($videoPath, $this->store->entryDirectory($key))
+            : $this->imageTracks->copy($videoPath, $key->imageTrack, $this->store->entryDirectory($key)))->log($this->resultHandler, __METHOD__);
         if ($extracted->isFailure()) {
             if ($extracted->getFailureReason() === PageReadEnd::FileMoves) {
                 return $this->fail($key, 'A task moved or replaced the video while Tabularr read its subtitles.');
@@ -114,12 +120,20 @@ final class EmbeddedTextExtractionRunner
 
             // Only a video that is still there unchanged is at fault, and not one whose drive went
             // away while it was read or that a missing tool never read.
-            return $this->fail($key, 'The subtitles could not be read from the video.', $now->equals($key) && !$extracted->getFailureReason() instanceof ExternalTool ? $attempts + 1 : 0);
+            return $this->fail($key, 'The subtitles could not be read from the video.', $now->isOfSameFile($key) && !$extracted->getFailureReason() instanceof ExternalTool ? $attempts + 1 : 0);
         }
 
         $after = EmbeddedTextKey::forFile($key->mediaFileId, $videoPath);
-        if ($after === null || !$after->equals($key)) {
+        if ($after === null || !$after->isOfSameFile($key)) {
             return $this->fail($key, 'The video changed while its subtitles were read.');
+        }
+        if ($key->imageTrack !== null) {
+            /** @var CueImageMap $map */
+            $map = $extracted->getValue();
+
+            return $this->store->writeImages($key, $map)->log($this->resultHandler, __METHOD__)->isFailure()
+                ? $this->fail($key, 'The subtitle cache cannot be written.')
+                : $this->finish($key, 'the images of ' . CountFormatter::withNoun(count($map->cues), 'cue', 'cues'), $started);
         }
 
         /** @var list<EmbeddedTextTrack> $tracks */
@@ -135,9 +149,16 @@ final class EmbeddedTextExtractionRunner
             $this->comparisons->deleteOfVideo($key->mediaFileId)->log($this->resultHandler, __METHOD__);
         }
 
+
+        return $this->finish($key, CountFormatter::withNoun(count($tracks), 'subtitle track', 'subtitle tracks'), $started);
+    }
+
+    /** Publishes that the entry is ready and prunes the cache around it. */
+    private function finish(EmbeddedTextKey $key, string $what, float $started): int
+    {
         $this->logger->verbose(sprintf(
             'Extracted %s of media_file_id=%d in %.1f s.',
-            CountFormatter::withNoun(count($tracks), 'subtitle track', 'subtitle tracks'),
+            $what,
             $key->mediaFileId,
             $this->monotonicClock->now() - $started,
         ), LogCategory::forClass(self::class));

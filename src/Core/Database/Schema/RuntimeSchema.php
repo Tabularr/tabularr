@@ -540,6 +540,10 @@ final class RuntimeSchema
             /* sql-identifier: waveformStatements() returns only literal DDL */
             $main->exec($sql);
         }
+        foreach (self::ocrReadingStatements() as $sql) {
+            /* sql-identifier: ocrReadingStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
 
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
@@ -2034,6 +2038,41 @@ final class RuntimeSchema
                 used_at       TEXT    NOT NULL
             )',
             'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_waveforms_used_at" ON "cache_waveforms" (used_at)',
+        ];
+    }
+
+    /**
+     * `runtime.cache_ocr_readings`, what Tesseract read of each image-based subtitle track, and
+     * `runtime.cache_ocr_reading_starts`, the few cue starts of each that a subtitle finds its reading by.
+     *
+     * `track_key` names the track by its pictures and its language, never by a file, `cues` is the
+     * compressed JSON {@see \App\MediaProcessing\Subtitles\Ocr\OcrReading} writes and reads, and
+     * `bytes` its length, which the index holds too, so the space all of them take is added up without
+     * reading one. Tabularr can lose every row, because a subtitle without its reading only has no
+     * confidence for its words.
+     *
+     * @return list<string>
+     */
+    public static function ocrReadingStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_ocr_readings" (
+                id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                track_key TEXT    NOT NULL UNIQUE,
+                language  TEXT    NOT NULL,
+                cue_count INTEGER NOT NULL,
+                cues      BLOB    NOT NULL,
+                bytes     INTEGER NOT NULL,
+                read_at   TEXT    NOT NULL,
+                used_at   TEXT    NOT NULL
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_ocr_readings_used_at" ON "cache_ocr_readings" (used_at, bytes)',
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_ocr_reading_starts" (
+                start_ms   INTEGER NOT NULL,
+                reading_id INTEGER NOT NULL,
+                PRIMARY KEY (start_ms, reading_id)
+            ) WITHOUT ROWID',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_ocr_reading_starts_reading" ON "cache_ocr_reading_starts" (reading_id)',
         ];
     }
 

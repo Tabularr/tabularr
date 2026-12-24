@@ -40,10 +40,12 @@ final class VobSubReader
      *
      * @param string $idx The `.idx` file's text.
      * @param string $sub The `.sub` file's bytes.
+     * @param null|CuePictures $pictures What each cue keeps of its picture, the gray one when it is null.
      * @return list<PictureCue>|string
      */
-    public function read(string $idx, string $sub): array|string
+    public function read(string $idx, string $sub, ?CuePictures $pictures = null): array|string
     {
+        $pictures ??= CuePictures::gray();
         $palette = self::palette($idx);
         if ($palette === null) {
             return 'its index file names no palette';
@@ -60,9 +62,9 @@ final class VobSubReader
             if ($unit === null) {
                 continue;
             }
-            $cue = self::draw($unit, $time, $palette, $frame);
+            $cue = self::draw($unit, $time, $palette, $frame, $pictures->colors);
             if ($cue !== null) {
-                $drawn[] = $cue;
+                $drawn[] = [$cue[0], $cue[1], $pictures->keep($cue[2]->drawnFrom($filePos, $filePos))];
             }
         }
         $cues = [];
@@ -83,10 +85,24 @@ final class VobSubReader
     }
 
     /**
+     * The index with the lines of these cues alone, each named by the byte its picture starts at, so a page
+     * that shows a few cues draws only those.
+     *
+     * @param array<int, true> $places
+     */
+    public static function indexOf(string $idx, array $places): string
+    {
+        return implode("\n", array_filter(
+            preg_split('/\r?\n/', $idx) ?: [],
+            static fn(string $line): bool => preg_match('/^timestamp:.*filepos:\s*([0-9a-f]{1,12})\b/i', $line, $match) !== 1 || isset($places[(int) hexdec($match[1])]),
+        ));
+    }
+
+    /**
      * The 16 colors as gray, from the `palette:` line, or from `custom colors:` when it is on, which
      * gives the four pixel values their colors directly.
      *
-     * @return array{colors: list<int>, custom: ?list<int>}|null
+     * @return array{colors: list<array{0: int, 1: int, 2: int, 3: int}>, custom: ?list<array{0: int, 1: int, 2: int, 3: int}>}|null
      */
     private static function palette(string $idx): ?array
     {
@@ -122,9 +138,9 @@ final class VobSubReader
     }
 
     /**
-     * Each RGB color of a comma-separated list as Leptonica's luminance.
+     * Each RGB color of a comma-separated list as Leptonica's luminance, with its red, green, and blue.
      *
-     * @return list<int>
+     * @return list<array{0: int, 1: int, 2: int, 3: int}>
      */
     private static function grays(string $list): array
     {
@@ -135,7 +151,7 @@ final class VobSubReader
                 break;
             }
             $rgb = (int) hexdec($hex);
-            $grays[] = (int) round(0.3 * ($rgb >> 16) + 0.5 * (($rgb >> 8) & 0xFF) + 0.2 * ($rgb & 0xFF));
+            $grays[] = [(int) round(0.3 * ($rgb >> 16) + 0.5 * (($rgb >> 8) & 0xFF) + 0.2 * ($rgb & 0xFF)), $rgb >> 16, ($rgb >> 8) & 0xFF, $rgb & 0xFF];
         }
 
         return $grays;
@@ -216,11 +232,11 @@ final class VobSubReader
      * its stop when the unit sets one, and its picture cropped to what shows, or null when it shows
      * nothing.
      *
-     * @param array{colors: list<int>, custom: ?list<int>} $palette
+     * @param array{colors: list<array{0: int, 1: int, 2: int, 3: int}>, custom: ?list<array{0: int, 1: int, 2: int, 3: int}>} $palette
      * @param array{0: int, 1: int} $frame The video frame's width and height, which the unit's area must fit in.
      * @return array{0: int, 1: ?int, 2: PictureCue}|null
      */
-    private static function draw(string $unit, int $time, array $palette, array $frame): ?array
+    private static function draw(string $unit, int $time, array $palette, array $frame, bool $keepsColors): ?array
     {
         $size = strlen($unit);
         $at = (ord($unit[2]) << 8) | ord($unit[3]);
@@ -286,14 +302,13 @@ final class VobSubReader
         for ($row = 0; $row < $height; $row++) {
             $indexes .= $row % 2 === 0 ? $even[intdiv($row, 2)] : $odd[intdiv($row, 2)];
         }
-        $grayMap = '';
-        $opaqueMap = '';
+        $shown = [];
         for ($value = 0; $value < 4; $value++) {
-            $gray = $palette['custom'][$value] ?? $palette['colors'][$colors[$value]] ?? 0;
-            $grayMap .= chr(max(0, min(255, (int) round($gray * $alphas[$value] / 15))));
-            $opaqueMap .= $alphas[$value] > 0 ? "\x01" : "\0";
+            [$gray, $red, $green, $blue] = $palette['custom'][$value] ?? $palette['colors'][$colors[$value]] ?? [0, 0, 0, 0];
+            $shown[$value] = [(int) round($gray * $alphas[$value] / 15), $alphas[$value] * 17, $red, $green, $blue];
         }
-        $picture = self::crop(strtr($indexes, "\0\1\2\3", $grayMap), strtr($indexes, "\0\1\2\3", $opaqueMap), $width, $height, $time + ($start ?? 0), $y1);
+        [$all, $grayMap, $opaqueMap] = PictureCanvas::maps($shown);
+        $picture = PictureCanvas::cue($time + ($start ?? 0), $time + ($start ?? 0), [[0, $y1, $width, $height, strtr($indexes, $all, $grayMap), strtr($indexes, $all, $opaqueMap)]], $keepsColors ? [[$indexes, $shown]] : null);
         if ($picture === null) {
             return null;
         }
@@ -351,34 +366,5 @@ final class VobSubReader
         }
 
         return $rows;
-    }
-
-    /** The picture cropped to the pixels that show, as an outline counts though it is black, or null when none show. */
-    private static function crop(string $gray, string $opaque, int $width, int $height, int $time, int $top): ?PictureCue
-    {
-        $first = null;
-        $last = null;
-        $minX = $width;
-        $maxX = 0;
-        for ($row = 0; $row < $height; $row++) {
-            $mask = substr($opaque, $row * $width, $width);
-            $start = strspn($mask, "\0");
-            if ($start === $width) {
-                continue;
-            }
-            $first ??= $row;
-            $last = $row;
-            $minX = min($minX, $start);
-            $maxX = max($maxX, strlen(rtrim($mask, "\0")));
-        }
-        if ($first === null || $last === null) {
-            return null;
-        }
-        $out = '';
-        for ($row = $first; $row <= $last; $row++) {
-            $out .= substr($gray, $row * $width + $minX, $maxX - $minX);
-        }
-
-        return new PictureCue($time, $time, $maxX - $minX, $last - $first + 1, $out, $top + $first);
     }
 }

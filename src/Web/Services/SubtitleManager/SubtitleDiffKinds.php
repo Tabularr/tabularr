@@ -26,8 +26,6 @@ final class SubtitleDiffKinds
 
     private const string PENCIL = '<i class="fa-solid fa-pencil" aria-hidden="true"></i>';
 
-    private const string SPELL_CHECK = '<i class="fa-solid fa-spell-check" aria-hidden="true"></i>';
-
     /** @return list<DiffKind> */
     public static function clean(): array
     {
@@ -37,7 +35,7 @@ final class SubtitleDiffKinds
             new DiffKind('warning', 'Warning', DiffTone::Warning, Icon::SubtitleDiffWarning->html(), 'Scored as a likely ad below the purge threshold, and kept', showTooltip: 'Shows or hides the cues kept with a warning.'),
             new DiffKind('always_warn', 'Always warn', DiffTone::Warning, Icon::SubtitleDiffWarning->html(), 'Matches a pattern that is always flagged, and kept', dashed: true, showTooltip: 'Shows or hides the cues that are always flagged and kept.'),
             new DiffKind('protected', 'Protected', DiffTone::Info, Icon::Security->html(), 'Matches the keep list or was kept by choice, so it is never removed', showTooltip: 'Shows or hides the protected cues, which are never removed.'),
-            new DiffKind('corrected', 'Corrected', DiffTone::Info, self::SPELL_CHECK, 'Text repaired by the text corrections, and kept', showTooltip: self::shows('the corrected cues')),
+            new DiffKind('corrected', 'Corrected', DiffTone::Info, Icon::SubtitleCorrected->html(), 'Text repaired by the text corrections, and kept', showTooltip: self::shows('the corrected cues')),
             self::edited(),
         ];
     }
@@ -51,7 +49,7 @@ final class SubtitleDiffKinds
             new DiffKind('effects_dropped', 'Effects dropped', DiffTone::Warning, '<i class="fa-solid fa-eraser" aria-hidden="true"></i>', 'Fonts, colors, karaoke timing, and free positions the target format cannot hold'),
             new DiffKind('dropped', 'Dropped', DiffTone::Warning, Icon::SubtitleCueDropped->html(), 'Comments, drawings, empty cues, and repeats joined to the cue before', dashed: true),
             new DiffKind('removed', 'Removed', DiffTone::Danger, Icon::DeleteItem->html(), 'Removed by the clean the task runs after converting'),
-            new DiffKind('corrected', 'Corrected', DiffTone::Info, self::SPELL_CHECK, 'Text repaired by the text corrections a conversion makes'),
+            new DiffKind('corrected', 'Corrected', DiffTone::Info, Icon::SubtitleCorrected->html(), 'Text repaired by the text corrections a conversion makes'),
         ];
     }
 

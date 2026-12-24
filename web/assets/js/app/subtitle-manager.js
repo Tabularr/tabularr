@@ -42,7 +42,10 @@ import {
     applySources,
     beginUploadStep,
     beginStep,
+    changesAsText,
+    editsCues,
     endStep,
+    forgetCueLists,
     keepEdits,
     leaveStepAsking,
     leaveTextBoxesOnEscape,
@@ -60,6 +63,7 @@ import {
     stepAction,
     stepOptions,
     stepRequest,
+    switchStep,
     unsavedKeys,
 } from "app/subtitle-step-table";
 import {
@@ -95,6 +99,13 @@ let speechModule = null;
  * @type {typeof import("app/subtitle-step-edit") | null}
  */
 let editModule = null;
+
+/**
+ * The Spelling module once its step has opened, or null before, loaded as the Edit module is.
+ *
+ * @type {typeof import("app/subtitle-step-spelling") | null}
+ */
+let spellingModule = null;
 
 /**
  * What a few steps alone need, or null until one of them has opened, as Sync to Audio does.
@@ -391,11 +402,12 @@ function openStep(action, options = {}, rows = {}) {
     resetOptions();
     parts.convert?.resetConvert();
     resetCover();
-    editModule?.resetEdit();
+    editModule?.startEdit();
+    spellingModule?.resetSpelling();
     resetSync();
     speechModule?.resetSpeech();
     resetLayout();
-    if (action === "edit" && restoreEdits() > 0) {
+    if (editsCues() && restoreEdits() > 0) {
         toast.info("The edits that were not saved are back.");
     }
     Object.entries(options).forEach(([key, value]) => setOption(key, value));
@@ -534,7 +546,7 @@ function showStep(root, on) {
     // The Edit step saves with Ctrl+S, the key of a builder's Save, which app/builder-keys sends to the
     // step's Save. The mark is on the dialog, because the box a person types in is the top layer then,
     // so Escape leaves the box, and the key looks for the mark from there.
-    root.toggleAttribute("data-builder-keys", on && stepAction() === "edit");
+    root.toggleAttribute("data-builder-keys", on && editsCues());
 }
 
 /**
@@ -699,7 +711,7 @@ function placeStep(root, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
     goOnUnderNewKeys(root, template.content);
-    parts.lost?.setLostEditsAside(template.content, editModule?.changesAsText ?? null);
+    parts.lost?.setLostEditsAside(template.content, changesAsText);
     // The switches arrive chosen, because a choice marked once they are in the page leaves a
     // frame in which neither switch shows one. The frame arrives at its size, with the list on the left
     // folded and the options open as they were, because a list that scrolls to a row as it is drawn needs
@@ -764,6 +776,12 @@ function placeStep(root, html) {
         void import("app/subtitle-step-edit").then((module) => {
             editModule = module;
             module.paintEdit(root, cuesAt);
+        });
+    }
+    if (root.querySelector("[data-spelling-list]") !== null) {
+        void import("app/subtitle-step-spelling").then((module) => {
+            spellingModule = module;
+            module.paintSpelling(root, cuesAt);
         });
     }
     paintSync(root);
@@ -865,6 +883,7 @@ async function applyStep(button) {
     button.disabled = true;
     // What was typed in a cue's boxes, which Ctrl+S saves without leaving the box, is taken first.
     editModule?.takeTypedBeforeSave(root);
+    spellingModule?.finishSpelling(root);
     /** @type {any} */
     let payload = null;
     let ok = false;
@@ -877,7 +896,8 @@ async function applyStep(button) {
         ok = false;
     }
     if (request !== null) {
-        const response = await requestJson(`/ui/subtitles/apply/${encodeURIComponent(action)}`, {json: request});
+        // Edit and Spelling change one list of cues, which Edit's tasks save.
+        const response = await requestJson(`/ui/subtitles/apply/${encodeURIComponent(editsCues() ? "edit" : action)}`, {json: request});
         payload = response.data;
         ok = response.ok && payload?.ok === true;
     }
@@ -910,11 +930,13 @@ async function applyStep(button) {
     if (action === "trash") {
         started.filter((route) => route.kind !== "embedded").forEach((route) => trashJobs.add(String(route.job?.job_id ?? "")));
     }
-    if (READ_COMPARED_ACTIONS.includes(action)) {
+    if (editsCues() || READ_COMPARED_ACTIONS.includes(action)) {
         started.forEach((route) => comparedJobs.add(String(route.job?.job_id ?? "")));
     }
     renameSources(payload?.data?.renamed);
-    const unsaved = keepEdits(routes, editModule?.changesAsText ?? null);
+    const unsaved = keepEdits(routes, changesAsText);
+    // The file gets another text now, which the changes before the save do not fit.
+    forgetCueLists();
     closeStep();
     const failed = routes.filter((route) => !route?.job);
     const refused = Array.isArray(payload?.data?.refused) ? payload.data.refused.length : 0;
@@ -1320,6 +1342,7 @@ document.addEventListener("drop", (event) => {
  */
 function mount(root) {
     forgetAudioPicks();
+    forgetCueLists();
     foldedBeside = root.querySelector("[data-subtitle-body]")?.classList.contains("is-preview-collapsed") === true;
     fitPreviewToWidth();
     resetTree();
@@ -1444,6 +1467,13 @@ registerActions({
         void openStepAsking(String(element.dataset.subtitleAction || ""));
     },
     "subtitles.review-upload": () => openUploadStep(),
+    "subtitles.switch-step": (element) => {
+        const to = element.dataset.step === "spelling" ? "spelling" : "edit";
+        const key = String(managerRoot()?.querySelector("[data-step-slot] [data-edit-cues]")?.getAttribute("data-key") ?? "");
+        const index = to === "spelling" ? editModule?.currentEditCue(key) : spellingModule?.currentSpellingCue(key);
+        switchStep(to, index === null || index === undefined ? null : {key, index});
+        void renderStep();
+    },
     "subtitles.back": () => void leaveStepAsking(closeStep),
     "subtitles.apply": (element) => void applyStep(element),
     "subtitles.refresh": () => refreshTree(),

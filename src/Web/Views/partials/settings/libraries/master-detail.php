@@ -243,7 +243,7 @@ $menuOptions = static function (array $deleteOption, array $serverTypes, bool $r
             ['value' => 'force-servarr', 'label' => 'Media Managers'],
             ...$mediaServerOptions,
             ['value' => 'force-nfo', 'label' => 'NFO Files', 'icon' => Icon::NfoFiles->classes()],
-            ['value' => 'reread-names', 'label' => 'Re-read Names', 'icon' => 'fa-solid fa-spell-check'],
+            ['value' => 'reread-names', 'label' => 'Re-read Names', 'icon' => Icon::RereadNames->classes()],
             ['value' => 'force-mediainfo', 'label' => 'Re-read MediaInfo', 'icon' => Icon::RereadMediaInfo->classes()],
             ['value' => 'change-location', 'label' => 'Change Location…', 'icon' => Icon::MediaLocation->classes()],
             ['value' => 'purge', 'label' => 'Purge Scanned Data', 'optClass' => 'menu-item--danger', 'icon' => 'fa-solid fa-eraser'],

@@ -87,6 +87,39 @@ describe('warnings', () => {
     });
 });
 
+describe('replacing whole words alone', () => {
+    const whole = (text, find, replace) => {
+        const made = replaceAll([cue(0, 1000, text)], find, replace, true);
+        return [made.cues[0].text, made.count];
+    };
+
+    it('replaces the text inside longer words too while it is off', () => {
+        expect(replaceAll([cue(0, 1000, 'An art in the cart')], 'art', 'ART').cues[0].text).toBe('An ART in the cART');
+    });
+
+    it.each([
+        ['a longer word, an apostrophe, and a hyphen', 'can, cannot, can\u2019t, can\'t, tin-can', 'can', 'may', 'may, cannot, can\u2019t, can\'t, tin-may', 2],
+        ['a word in quotes', '\'Ann\' said Anna to \u201cAnn\u201d', 'Ann', 'Eve', '\'Eve\' said Anna to \u201cEve\u201d', 2],
+        ['letters with accents', 'été étés Ete \u00e9te\u0301', 'été', 'hiver', 'hiver étés Ete \u00e9te\u0301', 1],
+        ['a letter whose accent is a sign of its own', 'cafe\u0301 cafe', 'cafe', 'bar', 'cafe\u0301 bar', 1],
+        ['Greek, Cyrillic, and Korean', 'και και\u03ac да дада 나 나는', 'да', 'нет', 'και και\u03ac нет дада 나 나는', 1],
+        ['a word beside a tag', '<i>it</i> is it<b>em</b> {\\i1}it{\\i0}\\Nit', 'it', 'IT', '<i>IT</i> is it<b>em</b> {\\i1}IT{\\i0}\\NIT', 3],
+        ['the name of a tag', '<i>I said i.</i>', 'i', 'x', '<i>I said x.</i>', 1],
+        ['numbers', '1 11 1st 1.', '1', 'one', 'one 11 1st one.', 2],
+        ['words that touch', 'no no no', 'no no', 'yes', 'yes no', 1],
+        ['a text that ends in a mark', 'Mr. Mr.X', 'Mr.', 'Mister', 'Mister MisterX', 2],
+    ])('minds %s', (_name, text, find, replace, made, count) => {
+        expect(whole(text, find, replace)).toEqual([made, count]);
+    });
+
+    it('counts and replaces nothing for a text that stands only inside words', () => {
+        const cues = [cue(0, 1000, 'cart'), cue(2000, 3000, 'party')];
+        const made = replaceAll(cues, 'art', 'x', true);
+        expect([made.count, made.changed]).toEqual([0, 0]);
+        expect(made.cues[0]).toBe(cues[0]);
+    });
+});
+
 describe('a video that shows one cue at a time', () => {
     const cues = [cue(1000, 6000, 'Long'), cue(3000, 4000, 'Inner'), cue(8000, 9000, 'One'), cue(8000, 11000, 'Two'), cue(10000, 12000, 'Next'), cue(11000, 13000, '')];
 

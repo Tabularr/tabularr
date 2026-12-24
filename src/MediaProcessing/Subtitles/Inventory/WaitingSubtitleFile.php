@@ -13,7 +13,7 @@ use App\Core\Utils\NameMark;
 final readonly class WaitingSubtitleFile
 {
     /** Why a step other than Edit leaves a waiting file, which Edit Subtitles shows on the step and Apply refuses with. */
-    public const string ONLY_EDIT = 'This SRT file waits in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ', so only the ' . NameMark::OPEN . 'Edit' . NameMark::CLOSE . ' step changes it before you accept it.';
+    public const string ONLY_EDIT = 'This SRT file waits in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ', so only the ' . NameMark::OPEN . 'Edit' . NameMark::CLOSE . ' and ' . NameMark::OPEN . 'Spelling' . NameMark::CLOSE . ' steps change it before you accept it.';
 
     public function __construct(
         public int $stagedId,

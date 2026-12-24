@@ -39,7 +39,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  *
  * @phpstan-type EditCue array{key: string, start: int, end: int, text: string}
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int, text?: string}|null}
- * @phpstan-type EditPanel array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cuesHeld: bool, cues: list<EditCue>}
+ * @phpstan-type EditPanel array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cuesHeld: bool, spellingRefusal: string, cues: list<EditCue>}
  */
 final readonly class SubtitleEditStep
 {
@@ -115,6 +115,8 @@ final readonly class SubtitleEditStep
             // A waveform read the strip waits for says how far it got, and when it ended, here.
             'mercureUrl' => $video === null ? '' : $this->mercureSettings->subscribeUrl([MercureTopics::waveforms($video->videoId)]),
             'cuesHeld' => false,
+            // Why the same cues cannot be shown beside their images, which the button to Spelling says.
+            'spellingRefusal' => $source === null ? '' : SubtitleActionRules::spelling($source, $video),
             'cues' => [],
         ];
         if ($source === null || $video === null) {

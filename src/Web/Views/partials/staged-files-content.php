@@ -193,7 +193,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
             <div class="sf-item<?= $lead ? ' sf-item--lead' : '' ?><?= $row['accepting'] ? ' is-accepting' : '' ?>" id="staged-row-<?= ViewEscape::escape(Cast::toInt($row['id'])) ?>" data-morph-same="sf-item--lead is-accepting"></div>
             <?php continue;
         endif;
-        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, cues: string, cuesNote: string, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int, cues: string, cuesNote: string}>, hasCues: bool, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, reasonOnChip: bool, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
+        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, checkSpelling: bool, cues: string, cuesNote: string, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int, checkSpelling: bool, cues: string, cuesNote: string}>, hasCues: bool, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, reasonOnChip: bool, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
@@ -348,6 +348,11 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                                     <button type="button" class="btn btn--sm" data-action="staged.adjust" data-id="<?= ViewEscape::escape($id) ?>" data-kind="open-editor" data-editor="edit-subtitles" data-file="<?= ViewEscape::escape($output['index']) ?>"
                                             data-tooltip="<?= ViewEscape::escape($editTip) ?>" aria-label="<?= ViewEscape::escape($editTip) ?>"><i class="<?= Icon::StagedAdjust->classes() ?>" aria-hidden="true"></i> Edit Cues</button>
                                 <?php endif; ?>
+                                <?php if ($output['checkSpelling']): ?>
+                                    <?php $spellingTip = 'Read the text of ' . $output['name'] . ' under the images it was read from'; ?>
+                                    <button type="button" class="btn btn--sm" data-action="staged.adjust" data-id="<?= ViewEscape::escape($id) ?>" data-kind="open-editor" data-editor="edit-subtitles" data-step="spelling" data-file="<?= ViewEscape::escape($output['index']) ?>"
+                                            data-tooltip="<?= ViewEscape::escape($spellingTip) ?>" aria-label="<?= ViewEscape::escape($spellingTip) ?>"><?= Icon::SubtitleSpelling->html() ?> Check Spelling</button>
+                                <?php endif; ?>
                                 <?php if ($playable && $output['isPart'] && $partNumber === 0): ?>
                                     <?= $play(0.0, $part, Icon::StagedPlay, 'Play ' . strtolower($part)) ?>
                                     <?php // Ten seconds show whether the part ends well at its cut, and fewer often fall inside the silence after the last line.?>
@@ -400,6 +405,11 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                                         data-tooltip="<?= ViewEscape::escape($editTip) ?>" aria-label="<?= ViewEscape::escape($editTip) ?>">
                                     <i class="<?= Icon::EditSubtitles->classes() ?>" aria-hidden="true"></i> Edit
                                 </button>
+                                <?php if ($control['checkSpelling']): ?>
+                                    <?php $spellingTip = 'Read the text of ' . $control['name'] . ' under the images it was read from'; ?>
+                                    <button type="button" class="btn btn--sm" data-action="subtitle-output.edit" data-step="spelling" data-staged-id="<?= (int) $control['editStagedId'] ?>" data-track="<?= (int) $control['editTrack'] ?>"
+                                            data-tooltip="<?= ViewEscape::escape($spellingTip) ?>" aria-label="<?= ViewEscape::escape($spellingTip) ?>"><?= Icon::SubtitleSpelling->html() ?> Check Spelling</button>
+                                <?php endif; ?>
                             </span>
                         </div>
                         <?php if ($control['cuesNote'] !== ''): ?>

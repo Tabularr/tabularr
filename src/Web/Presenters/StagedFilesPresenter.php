@@ -21,6 +21,7 @@ use App\Tasks\Batch\Results\OutputCues;
 use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
+use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Execution\EditorAdjustment;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
@@ -52,8 +53,8 @@ use App\Web\Config\Icon;
  * {@see StagedChangesPresenter}.
  *
  * @phpstan-type StagedSubtitleView array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}
- * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, cues: string, cuesNote: string, subtitles: list<StagedSubtitleView>}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int, cues: string, cuesNote: string}>, hasCues: bool, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, reasonOnChip: bool, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
+ * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, checkSpelling: bool, cues: string, cuesNote: string, subtitles: list<StagedSubtitleView>}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int, checkSpelling: bool, cues: string, cuesNote: string}>, hasCues: bool, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, reasonOnChip: bool, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
  * @phpstan-type StagedStandInView array{id: int, standIn: true, accepting: bool}
  * @phpstan-type StagedPageView array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
@@ -325,6 +326,8 @@ final class StagedFilesPresenter
             }
         }
         $adjustments = $accepting || $installing ? [] : $this->adjustments($row);
+        // Tesseract read the text of these tasks from images, which Check Spelling shows over it.
+        $readsImages = in_array(TaskModel::TesseractEnglish, $this->taskRegistry->get($row->taskKey)?->getModels() ?? [], true);
         // A new subtitle file that Edit Subtitles opens itself, in place of the original, is one
         // output, so its Edit Cues button sits in that file's row rather than in the header,
         // which holds what acts on the whole row.
@@ -334,6 +337,7 @@ final class StagedFilesPresenter
                 unset($adjustments[$at]);
                 foreach ($outputs as $position => $output) {
                     $outputs[$position]['editCues'] = isset($ownFiles[$output['index']]) && !$output['missing'];
+                    $outputs[$position]['checkSpelling'] = $outputs[$position]['editCues'] && $output['extension'] === 'srt' && $readsImages;
                 }
             }
         }
@@ -341,7 +345,7 @@ final class StagedFilesPresenter
         $subtitleOutputs = [];
         foreach ($accepting || $installing || $videoIndex < 0 ? [] : SubtitleOutputControls::for($row->report->subtitleOutputs ?? [], $row->id, $videoIndex, 0, $row->mediaFileId) as $position => $control) {
             $cues = $row->report?->cuesOf(OutputCues::track($position));
-            $subtitleOutputs[] = $control + ['cues' => $cues === null ? '' : number_format($cues->cues), 'cuesNote' => $cues->note ?? ''];
+            $subtitleOutputs[] = $control + ['checkSpelling' => $control['editStagedId'] > 0 && $control['format'] === 'srt' && $readsImages, 'cues' => $cues === null ? '' : number_format($cues->cues), 'cuesNote' => $cues->note ?? ''];
         }
 
         $replaced = $row->replacedBytes();
@@ -598,6 +602,7 @@ final class StagedFilesPresenter
             'answered'     => $answered,
             'placed'       => $placed,
             'editCues'     => false,
+            'checkSpelling' => false,
             'cues'         => '',
             'cuesNote'     => '',
             'subtitles'    => [],

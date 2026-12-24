@@ -109,7 +109,6 @@ return [
     ['name' => 'Get Recent Changes from Managers and Servers', 'sentence' => 'Started automatically by Get Recent Changes from Managers and Servers', 'why' => 'It is the label of how a run started, which the Task Monitor and Staged Files draw plain.'],
     ['name' => 'Trusted Proxies', 'sentence' => 'A proxy is not in Trusted Proxies', 'why' => 'It is the title of a health issue, which the standard writes plain.'],
     ['name' => 'Local Network Only', 'sentence' => 'Local Network Only refuses no visitor here', 'why' => 'It is the title of a health issue, which the standard writes plain.'],
-    ['name' => ['Edit', 'Staged Files'], 'sentence' => 'Correct it in the Edit step, then accept it on the Staged Files page', 'why' => 'It is the tooltip of a status of New Subtitles, and a tooltip shows no mark.'],
     ['name' => 'Custom Executable Paths', 'sentence' => ', under Custom Executable Paths.', 'why' => 'A terminal prints the report of the packages a Linux install needs, and a terminal shows no mark.'],
 
     // Descriptions of the options of a task that a script copies, which Run Task marks itself.

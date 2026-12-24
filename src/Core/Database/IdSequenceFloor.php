@@ -132,6 +132,7 @@ final class IdSequenceFloor
      * @var array<string, string>
      */
     public const array NOT_MAIN_IDS = [
+        'cache_ocr_reading_starts.reading_id'        => 'A row of runtime cache_ocr_readings.',
         'job_listed_files.reason_id'                 => 'Numbers the reasons within one run, beside its job_id.',
         'job_file_reasons.reason_id'                 => 'Numbers the reasons within one run, beside its job_id.',
         'job_listed_files.job_file_id'               => 'A row of runtime job_files.',

@@ -22,7 +22,8 @@
  * the video's subtitles are drawn here in the page, and step 2 is drawn again by the server only
  * when a file turns edited or unedited, so the list on the left and the Apply button count it.
  *
- * Each change goes on the subtitle's undo list, which lasts while step 2 is open. The text a person
+ * Each change goes on the subtitle's undo list, which Spelling shares and which lasts while the dialog is
+ * open. The text a person
  * types in a cue is in the list at once, so Save and its count are ready while the box keeps the focus,
  * but the letters typed in one visit to the box are one change, which ends when the box loses the focus
  * or the step saves. A time is taken as one change when its box loses the focus or Enter is pressed,
@@ -48,7 +49,7 @@ import {toast} from "app/toast";
 import {calloutHtml} from "app/callout";
 import {iconHtml} from "app/icons";
 import {countNoun, countText, formatCount} from "app/count-formatter";
-import {clickSelection, cuesOf, focusKey, renameKeysOf, requestStepRender, setCues, setHeld, whenRenamed} from "app/subtitle-step-table";
+import {changesAsText, clickSelection, cueListOf, cuesOf, endTyping, focusKey, formatTime, forgetCueLists, listOf, readCueList, readySave, renameKeysOf, requestStepRender, sameAsFile, sortCues, stepBack, takeArrival, takeCues, typeInCue, whenRenamed} from "app/subtitle-step-table";
 import {stepPlayer, useEditedAss, useSubtitles} from "app/subtitle-step-player";
 import {autoScroll, VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
 import {glideList, glideToRow, showRow} from "app/subtitle-step-cue-list";
@@ -56,32 +57,29 @@ import {followVideo, isFollowing, movedByPerson, onFollow, videoMs} from "app/su
 import {afterHold, drawCues, reachRow, settleRows, tableGap, WHOLE} from "app/subtitle-step-rows";
 import {cueDirection} from "app/subtitle-diff";
 import {withMovedTimes, writtenText} from "app/subtitle-cue-text";
+import {replacedAt, wordPlaces} from "app/subtitle-word-places";
 import {editedEventFile, plainText, readEventFile, withoutAttachments} from "app/subtitle-ass-file";
 import {parseVttCues} from "app/player-mount";
 import {dragged, isDraggingBox, keepDraggedCue, moveWave, onStrip, paintWave, paintWavePlaying, paintWaveSelection, showCue} from "app/subtitle-step-waveform";
 import {addsToSelection, opensTheMenu} from "app/key-caps";
 
+export {changesAsText, formatTime, sameAsFile, sortCues};
+
 /**
- * A cue of the file as the server reads it, with the key the task that writes it finds it by.
+ * What the step knows of a subtitle beside its list, which `list` is and which Spelling shares.
  *
  * `checked` is the selection, which the rows' checkboxes show, `anchor` the row a Shift-click
  * selects from, and `current` the cue a person is in, by a click on its row or the focus in one
- * of its boxes, which Split, Merge, and Insert act on. `shown` is the list the table draws. `format`
- * is the subtitle's format, as `vtt`, and `single` whether its video shows one cue at a time. `keys`
- * holds the file's cues in the file's own order, which an ASS or SSA file need not keep by start,
- * `file` the file's own text once the video read it, and `blank` the cues of the file that had no text.
+ * of its boxes, which Split, Merge, and Insert act on. `shown` is the list the table draws. `file`
+ * is the file's own text once the video read it, and `blank` the cues of the file that had no text.
  * `warnings` are those of each cue shown, `at` is where the list is scrolled, `drag` the times a held box
  * of the waveform shows in its cue's row, `onVideo` each cue as the video shows it, and `own` the text
  * each cue has in a WebVTT file. `moved` tells where each row in the page belongs while a change waits to be
- * drawn, by the number the row still has. `typing` is the box a person types in, whose letters the list
- * takes as they come and the undo list keeps as one change.
+ * drawn, by the number the row still has.
  *
- * @typedef {{key: string, start: number, end: number, text: string}} FileCue
  * @typedef {import("app/subtitle-step-table").EditedCue} EditedCue
  * @typedef {import("app/subtitle-ass-file").EventFile} EventFile
- * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], format: string, single: boolean, keys: FileCue[], file: ReadFile | null, blank: Set<string>, warnings: string[][], at: import("app/subtitle-step-rows").Place | null, drag: {index: number, start: number, end: number} | null, onVideo: WeakMap<EditedCue, {start: number, end: number, text: string}[]>, own: Map<string, string> | null, moved: Map<number, number> | null, typing: Typing | null}} Model
- * @typedef {{box: HTMLElement, before: EditedCue[], redo: EditedCue[][]}} Typing the box a person types in, with the list and
- *   the redo list from before its first letter
+ * @typedef {{list: import("app/subtitle-step-table").CueList, checked: Set<number>, anchor: number, current: number, shown: EditedCue[], file: ReadFile | null, blank: Set<string>, warnings: string[][], at: import("app/subtitle-step-rows").Place | null, drag: {index: number, start: number, end: number} | null, onVideo: WeakMap<EditedCue, {start: number, end: number, text: string}[]>, own: Map<string, string> | null, moved: Map<number, number> | null}} Model
  * @typedef {{source: string, whole: EventFile, lean: EventFile, order: Map<string, number>} | {source: string, whole: null}} ReadFile
  * @typedef {{duration: string, gap: string, cps: string}} Tints the reason each measure is tinted, or ""
  * @typedef {{duration: number, gap: number | null, cps: number | null, tints: Tints}} Measures
@@ -124,7 +122,7 @@ const TINT_FAST = "Asks the viewer to read more than 20 characters a second, the
 /** The units of a time box from the left, in milliseconds. */
 const TIME_UNITS = [3600000, 60000, 1000, 1];
 
-/** @type {Map<string, Model>} each subtitle's list and its undo history, by the subtitle's key */
+/** @type {Map<string, Model>} by the subtitle's key */
 const models = new Map();
 whenRenamed((renamed) => renameKeysOf(models, renamed));
 
@@ -134,29 +132,20 @@ let focusAfterPaint = null;
 /** @type {{root: HTMLElement, key: string, turned: boolean, timer: ReturnType<typeof setTimeout>} | null} the change of a box that is drawn once the focus has moved */
 let waiting = null;
 
-/** Forgets every subtitle's history, when step 2 opens. */
+/** Forgets every subtitle's list and its history, when the dialog opens. */
 export function resetEdit() {
+    forgetCueLists();
+    startEdit();
+}
+
+/** Forgets the selection and the place of every subtitle, when step 2 opens. */
+export function startEdit() {
     models.clear();
     focusAfterPaint = null;
     if (waiting !== null) {
         clearTimeout(waiting.timer);
         waiting = null;
     }
-}
-
-/**
- * Writes milliseconds as a time a person reads and types, such as `0:01:02.500`.
- *
- * @param {number} ms
- * @returns {string}
- */
-export function formatTime(ms) {
-    const total = Math.max(0, Math.round(ms));
-    const hours = Math.floor(total / 3600000);
-    const minutes = Math.floor(total / 60000) % 60;
-    const seconds = Math.floor(total / 1000) % 60;
-    const millis = total % 1000;
-    return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
 }
 
 /**
@@ -414,17 +403,6 @@ export function playingAt(cues, ms) {
 }
 
 /**
- * Sorts the cues by their starts, keeping the order of cues that start together.
- *
- * @param {EditedCue[]} cues
- * @returns {{cues: EditedCue[], order: number[]}} the sorted cues, and the index each had before
- */
-export function sortCues(cues) {
-    const order = cues.map((_, index) => index).sort((a, b) => cues[a].start - cues[b].start || a - b);
-    return {cues: order.map((index) => cues[index]), order};
-}
-
-/**
  * Splits a cue in two at a place in its text. The second cue starts at `atMs` when that lies
  * inside the cue, and otherwise where the cut falls in the cue's time by the share of the text
  * before it. Both cues keep the cue of the file they came from.
@@ -502,18 +480,20 @@ export function shiftCues(cues, indexes, ms, vtt = false) {
  * @param {EditedCue[]} cues
  * @param {string} find
  * @param {string} replace
+ * @param {boolean} [whole] whether the text is left alone where it is part of a longer word
  * @returns {{cues: EditedCue[], count: number, changed: number}} the count of matches and of cues they were in
  */
-export function replaceAll(cues, find, replace) {
+export function replaceAll(cues, find, replace, whole = false) {
     let count = 0;
     let changed = 0;
     const next = cues.map((cue) => {
-        if (find === "" || !cue.text.includes(find)) {
+        const places = wordPlaces(cue.text, find, whole);
+        if (places.length === 0) {
             return cue;
         }
-        count += cue.text.split(find).length - 1;
+        count += places.length;
         changed++;
-        return {...cue, text: cue.text.split(find).join(replace)};
+        return {...cue, text: replacedAt(cue.text, places, find.length, replace)};
     });
     return {cues: next, count, changed};
 }
@@ -544,12 +524,12 @@ export function srtOf(cues) {
  * @returns {{start: number, end: number, text: string}[]} in seconds
  */
 function shownOnVideo(cues, model) {
-    const isVtt = model.format === "vtt";
-    if (model.single && !isVtt && !isEventFormat(model)) {
+    const isVtt = model.list.format === "vtt";
+    if (model.list.single && !isVtt && !isEventFormat(model)) {
         return oneCueAtATime(cues).flatMap(shownCue);
     }
     if (isVtt) {
-        model.own ??= new Map(model.original.map((cue) => [cue.from, cue.text]));
+        model.own ??= new Map(model.list.original.map((cue) => [cue.from, cue.text]));
     }
     return cues.flatMap((cue) => {
         const known = model.onVideo.get(cue);
@@ -583,7 +563,7 @@ function shownCue(cue) {
 
 /** @param {Model} model @returns {boolean} whether the subtitle is an ASS or SSA one, which the video draws with its styles */
 function isEventFormat(model) {
-    return model.format === "ass" || model.format === "ssa";
+    return model.list.format === "ass" || model.list.format === "ssa";
 }
 
 /**
@@ -598,9 +578,9 @@ function isEventFormat(model) {
 function editedAss(model, cues, source) {
     if (model.file?.source !== source) {
         const whole = readEventFile(source);
-        const isSame = whole.places.length === model.keys.length && whole.places.every((place, index) => {
+        const isSame = whole.places.length === model.list.keys.length && whole.places.every((place, index) => {
             const event = whole.pieces[place].event;
-            const cue = model.keys[index];
+            const cue = model.list.keys[index];
             return event !== null && event.start === cue.start && event.end === cue.end && event.text === cue.text;
         });
         const pieces = whole.pieces.map((piece) => piece.event === null ? {...piece, text: withoutAttachments(piece.text)} : piece);
@@ -608,7 +588,7 @@ function editedAss(model, cues, source) {
             source,
             whole,
             lean: pieces.some((piece, index) => piece.text !== whole.pieces[index].text) ? {...whole, pieces} : whole,
-            order: new Map(model.keys.map((cue, index) => [cue.key, index])),
+            order: new Map(model.list.keys.map((cue, index) => [cue.key, index])),
         } : {source, whole: null};
     }
     const {file} = model;
@@ -620,45 +600,6 @@ function editedAss(model, cues, source) {
 }
 
 /**
- * Whether the list is the file's own, so nothing would be saved.
- *
- * @param {EditedCue[]} cues
- * @param {EditedCue[]} original
- * @returns {boolean}
- */
-export function sameAsFile(cues, original) {
-    return cues.length === original.length && cues.every((cue, index) => {
-        const own = original[index];
-        return cue === own || (cue.from === own.from && cue.start === own.start && cue.end === own.end && cue.text === own.text);
-    });
-}
-
-/**
- * What a person changed in a subtitle's list, as text to copy: each cue they wrote or moved, with its
- * times, and each one they deleted.
- *
- * @param {string} key
- * @returns {string} empty when the page never read the subtitle's own cues
- */
-export function changesAsText(key) {
-    const model = models.get(key);
-    const cues = cuesOf(key);
-    if (!model || !cues) {
-        return "";
-    }
-    const own = new Map(model.original.map((cue) => [cue.from, cue]));
-    const kept = new Set();
-    const changed = cues.filter((cue) => {
-        const was = kept.has(cue.from) ? undefined : own.get(cue.from);
-        kept.add(cue.from);
-        return !was || was.start !== cue.start || was.end !== cue.end || was.text !== cue.text;
-    }).map((cue) => ({start: cue.start, end: cue.end, text: cue.text}));
-    const deleted = model.original.filter((cue) => !kept.has(cue.from)).map((cue) => ({start: cue.start, end: cue.end, text: `(Deleted) ${cue.text}`}));
-    return [...changed, ...deleted].sort((left, right) => left.start - right.start)
-        .map((cue) => `${formatTime(cue.start)} --> ${formatTime(cue.end)}\n${cue.text}`).join("\n\n");
-}
-
-/**
  * Draws the Edit panel: the person's list where the page holds one, else the file's own.
  *
  * @param {HTMLElement} root the modal
@@ -666,39 +607,26 @@ export function changesAsText(key) {
  *   empty list cannot be told before its rows are in it
  */
 export function paintEdit(root, scrolled = 0) {
-    const script = root.querySelector("[data-edit-cues]");
-    if (!(script instanceof HTMLElement)) {
+    const read = readCueList(root);
+    if (read === null) {
         return;
     }
-    const key = String(script.dataset.key || "");
-    if (script.dataset.editHeld !== undefined && models.has(key)) {
-        // The file is still the one the page read, so the server left its cues out.
-        paintTable(root, key, scrolled);
-        return;
+    const {key, list} = read;
+    if (models.get(key)?.list !== list) {
+        models.set(key, {list, checked: new Set(), anchor: -1, current: 0, shown: [], file: null, blank: new Set(list.keys.filter((cue) => cue.text.trim() === "").map((cue) => cue.key)), warnings: [], at: null, drag: null, onVideo: new WeakMap(), own: null, moved: null});
     }
-    /** @type {FileCue[]} */
-    let fileCues;
-    try {
-        fileCues = JSON.parse(script.textContent || "[]");
-    } catch {
-        return;
+    const arrived = takeArrival(key);
+    const model = /** @type {Model} */ (models.get(key));
+    if (arrived !== null) {
+        model.current = arrived;
+        focusAfterPaint = {index: arrived, field: "play", show: true};
     }
-    // The table keeps its cues in the order they start, which an ASS or SSA file need not do.
-    const {cues: original} = sortCues(fileCues.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key})));
-    const known = models.get(key);
-    if (!known || !sameAsFile(known.original, original)) {
-        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, keys: fileCues, file: null, blank: new Set(fileCues.filter((cue) => cue.text.trim() === "").map((cue) => cue.key)), warnings: [], at: null, drag: null, onVideo: new WeakMap(), own: null, moved: null, typing: null});
-    }
-    setHeld(key);
     paintTable(root, key, scrolled);
 }
 
-/**
- * @param {string} key
- * @returns {EditedCue[]} the subtitle's list as the person left it
- */
-function listOf(key) {
-    return cuesOf(key) ?? [...models.get(key)?.original ?? []];
+/** @param {string} key @returns {number | null} the cue the person is in */
+export function currentEditCue(key) {
+    return models.get(key)?.current ?? null;
 }
 
 /** The heads of the table, after the checkbox's, with what each column holds. */
@@ -753,7 +681,7 @@ function paintTable(root, key, scrolled = 0) {
     const cues = listOf(key);
     model.shown = cues;
     model.moved = null;
-    model.warnings = cueWarnings(cues, model.single, model.blank, !key.startsWith("external:"));
+    model.warnings = cueWarnings(cues, model.list.single, model.blank, !key.startsWith("external:"));
     const drawn = host.querySelector(":scope > table.sm-edit-table");
     const isDrawn = drawn instanceof HTMLTableElement && drawn.dataset.editKey === key;
     const table = isDrawn ? drawn : tableOf(key);
@@ -1456,10 +1384,10 @@ function paintHistory(root, model) {
     const undo = root.querySelector('[data-action="subtitles.edit-undo"]');
     const redo = root.querySelector('[data-action="subtitles.edit-redo"]');
     if (undo instanceof HTMLButtonElement) {
-        undo.disabled = model.undo.length === 0;
+        undo.disabled = model.list.undo.length === 0;
     }
     if (redo instanceof HTMLButtonElement) {
-        redo.disabled = model.redo.length === 0;
+        redo.disabled = model.list.redo.length === 0;
     }
 }
 
@@ -1495,10 +1423,6 @@ function commit(root, next, focus, {history = true, later = false} = {}) {
         model.drag = null;
     }
     const sameCues = history && next.length === before.length;
-    if (history) {
-        model.undo.push(before);
-        model.redo = [];
-    }
     const {cues, order} = sortCues(next);
     const moved = new Map(order.map((old, index) => [old, index]));
     model.checked = new Set(Array.from(model.checked).map((old) => moved.get(old)).filter((index) => index !== undefined));
@@ -1508,16 +1432,13 @@ function commit(root, next, focus, {history = true, later = false} = {}) {
     const current = sameCues ? moved.get(model.current) : sameCue(before[model.current], cues);
     model.current = Math.max(0, Math.min(current ?? model.current, cues.length - 1));
     keepDraggedCue(root, cues, sameCues ? moved : null);
-    const wasOwn = sameAsFile(before, model.original);
-    const isOwn = sameAsFile(cues, model.original);
-    setCues(key, isOwn ? null : cues);
+    // The list on the left and the Apply button count the files a person changed, which the server
+    // draws, so step 2 is drawn again when this file turns edited or unedited.
+    const {turned, isOwn} = takeCues(key, cues, history);
     if (later) {
         const until = model.moved;
         model.moved = until === null ? moved : new Map(Array.from(until, ([row, index]) => [row, moved.get(index) ?? index]));
     }
-    // The list on the left and the Apply button count the files a person changed, which the server
-    // draws, so step 2 is drawn again when this file turns edited or unedited.
-    const turned = wasOwn !== isOwn;
     if (turned) {
         readySave(root, isOwn);
     }
@@ -1606,36 +1527,14 @@ function takeLetters(box) {
     if (field !== "text" || box.value === cue.text) {
         return;
     }
-    if (model.typing?.box !== box) {
+    if (model.list.typing?.box !== box) {
         finishTyping(at.root);
-        const before = listOf(key);
-        model.typing = {box, before, redo: model.redo};
-        model.undo.push(before);
-        model.redo = [];
     }
-    const wasOwn = cuesOf(key) === null;
-    cues[index] = {...cue, text: box.value};
-    const isOwn = sameAsFile(cues, model.original);
-    setCues(key, isOwn ? null : cues);
+    const taken = typeInCue(key, box, index, box.value);
     paintHistory(at.root, model);
-    if (wasOwn !== isOwn) {
-        readySave(at.root, isOwn);
+    if (taken?.turned) {
+        readySave(at.root, taken.isOwn);
         requestStepRender();
-    }
-}
-
-/**
- * Makes Save ready for the click that follows at once, when a file turns edited, because the server
- * draws its count a moment later. A press on Save takes the time in the box it leaves, so this readies
- * Save before the press ends in a click.
- *
- * @param {HTMLElement} root
- * @param {boolean} isOwn whether the list is the file's own again
- */
-function readySave(root, isOwn) {
-    const save = root.querySelector('[data-action="subtitles.apply"]');
-    if (!isOwn && save instanceof HTMLButtonElement) {
-        save.disabled = false;
     }
 }
 
@@ -1663,19 +1562,15 @@ export function takeTypedBeforeSave(root) {
 function finishTyping(root) {
     const key = currentKey(root);
     const model = models.get(key);
-    const run = model?.typing;
-    if (!model || !run) {
+    const changed = model ? endTyping(key) : null;
+    if (!model || changed === null) {
         return;
     }
-    model.typing = null;
-    const now = listOf(key);
-    if (now.length === run.before.length && sameAsFile(now, run.before)) {
-        model.undo.pop();
-        model.redo = run.redo;
+    if (!changed) {
         paintHistory(root, model);
         return;
     }
-    commit(root, now, null, {history: false, later: true});
+    commit(root, listOf(key), null, {history: false, later: true});
 }
 
 /**
@@ -1807,13 +1702,10 @@ function step(element, redo) {
     if (!at) {
         return;
     }
-    const from = redo ? at.model.redo : at.model.undo;
-    const to = redo ? at.model.undo : at.model.redo;
-    const list = from.pop();
+    const list = stepBack(at.key, redo);
     if (!list) {
         return;
     }
-    to.push(at.cues);
     at.model.checked.clear();
     at.model.anchor = -1;
     commit(at.root, list, null, {history: false});
@@ -1840,13 +1732,28 @@ function setEdge(element, edge) {
     commit(at.root, at.cues, null);
 }
 
+/** @param {HTMLElement} root @returns {boolean} whether Find Next and Replace All take whole words alone */
+function wholeWords(root) {
+    const box = root.querySelector("[data-edit-whole]");
+    return box instanceof HTMLInputElement && box.checked;
+}
+
+/**
+ * @param {string} text
+ * @param {boolean} whole
+ * @returns {string} what a toast says of a text no cue holds
+ */
+function notFound(text, whole) {
+    return whole ? `No cue holds “${text}” as a whole word.` : `No cue holds “${text}”.`;
+}
+
 registerActions({
     "subtitles.edit-field": (element) => {
         const at = context(element, false);
         if (!at || !(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
             return;
         }
-        if (at.model.typing?.box === element) {
+        if (at.model.list.typing?.box === element) {
             // Enter or the box's own change ends what was typed in it, which the list already holds.
             finishTyping(at.root);
             at.cues = listOf(at.key);
@@ -1974,7 +1881,7 @@ registerActions({
             toast.info("Check the cues to shift first.");
             return;
         }
-        commit(at.root, shiftCues(at.cues, at.model.checked, ms, at.model.format === "vtt"), null);
+        commit(at.root, shiftCues(at.cues, at.model.checked, ms, at.model.list.format === "vtt"), null);
     },
     "subtitles.edit-find": (element) => {
         const at = context(element);
@@ -1983,9 +1890,10 @@ registerActions({
             return;
         }
         const count = at.cues.length;
+        const whole = wholeWords(at.root);
         for (let offset = 1; offset <= count; offset++) {
             const index = (at.model.current + offset) % count;
-            if (at.cues[index].text.includes(box.value)) {
+            if (wordPlaces(at.cues[index].text, box.value, whole).length > 0) {
                 at.model.current = index;
                 const list = at.root.querySelector("[data-edit-table]");
                 const row = reach(at.root, index);
@@ -1993,13 +1901,13 @@ registerActions({
                 if (text instanceof HTMLTextAreaElement && list instanceof HTMLElement && row) {
                     text.focus({preventScroll: true});
                     revealRow(at.root, list, row);
-                    const found = text.value.indexOf(box.value);
+                    const found = wordPlaces(text.value, box.value, whole)[0] ?? 0;
                     text.setSelectionRange(found, found + box.value.length);
                 }
                 return;
             }
         }
-        toast.info(`No cue holds “${box.value}”.`);
+        toast.info(notFound(box.value, whole));
     },
     "subtitles.edit-replace": (element) => {
         const at = context(element);
@@ -2008,9 +1916,10 @@ registerActions({
         if (!at || !(find instanceof HTMLInputElement) || !(replace instanceof HTMLInputElement) || find.value === "") {
             return;
         }
-        const replaced = replaceAll(at.cues, find.value, replace.value);
+        const whole = wholeWords(at.root);
+        const replaced = replaceAll(at.cues, find.value, replace.value, whole);
         if (replaced.count === 0) {
-            toast.info(`No cue holds “${find.value}”.`);
+            toast.info(notFound(find.value, whole));
             return;
         }
         commit(at.root, replaced.cues, null);
@@ -2106,7 +2015,7 @@ onStrip({
         if (!at || !cue || (cue.start === start && cue.end === end)) {
             return;
         }
-        at.cues[index] = cueAt(cue, {start, end}, at.model.format === "vtt");
+        at.cues[index] = cueAt(cue, {start, end}, at.model.list.format === "vtt");
         commit(root, at.cues, null);
     },
     nudge(root, edge, by, total) {
@@ -2123,7 +2032,7 @@ onStrip({
         if (cue.start === times.start && cue.end === times.end) {
             return;
         }
-        at.cues[index] = cueAt(cue, times, at.model.format === "vtt");
+        at.cues[index] = cueAt(cue, times, at.model.list.format === "vtt");
         commit(root, at.cues, null);
     },
     seek(root, ms) {
@@ -2242,7 +2151,7 @@ document.addEventListener("focusout", (event) => {
         box.dispatchEvent(new Event("change", {bubbles: true}));
     }
     const root = box instanceof HTMLElement ? box.closest("#subtitle-manager") : null;
-    if (root instanceof HTMLElement && models.get(currentKey(root))?.typing?.box === box) {
+    if (root instanceof HTMLElement && cueListOf(currentKey(root))?.typing?.box === box) {
         finishTyping(root);
     }
 });

@@ -32,6 +32,7 @@ const PAGE_WIDE_LISTENERS = {
     "subtitle-step-cue-list.js": "When a person last pressed a key that scrolls, so the Edit step's cue list stops following the video. It runs no command and stops no key.",
     "subtitle-step-edit.js": "Enter in the Edit step's own find and shift fields, and Ctrl+Z and Ctrl+Y outside a text box while the Edit step is open.",
     "subtitle-step-options.js": "Enter in a step's own preset name field.",
+    "subtitle-step-spelling.js": "Enter in the text of a cue in the Spelling step, and Ctrl+Z and Ctrl+Y while that step is open.",
     "subtitle-step-speech.js": "Arrow keys, Home, End, Enter, and Space on a Sync to Audio strip row that has the focus.",
     "subtitle-tree.js": "Keys in the subtitle tree's row menu while it is open.",
     "title-tag-panel.js": "Enter and Space on a title tag chip.",

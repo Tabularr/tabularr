@@ -66,21 +66,22 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(['sonarr', 'radarr'], $types);
         self::assertSame([
             ['running', 5, NameMark::fromStars('Starting *Prune History and Logs*.')],
-            ['running', 5, 'Task history (runtime database): history done'],
-            ['running', 10, 'Event history (runtime database): ok.'],
-            ['running', 15, 'Requests Plex made of the metadata provider (runtime database): ok.'],
-            ['running', 20, 'Subtitle timing comparisons (runtime database): ok.'],
-            ['running', 25, 'Speech profiles and waveforms no longer kept (runtime database): Dropped 0 speech profiles and waveforms.'],
-            ['running', 30, 'Checks against the audio no longer kept (runtime database): ok.'],
-            ['running', 35, 'Stored counts nothing counted again (runtime database): ok.'],
-            ['running', 40, 'Task metadata (main database): jobs done'],
-            ['running', 45, 'Log files: logs done'],
-            ['running', 50, 'Login attempts: Pruned 0 login attempts.'],
-            ['running', 55, NameMark::fromStars('*MediaInfo History* (main database): ok.')],
-            ['running', 60, 'Metadata provider data (main database): ok.'],
-            ['running', 65, 'Metadata provider images and credits: ok.'],
-            ['running', 70, 'People with no credit (main database): ok.'],
-            ['running', 75, 'NFO files not read any more (main database): ok.'],
+            ['running', 4, 'Task history (runtime database): history done'],
+            ['running', 9, 'Event history (runtime database): ok.'],
+            ['running', 14, 'Requests Plex made of the metadata provider (runtime database): ok.'],
+            ['running', 19, 'Subtitle timing comparisons (runtime database): ok.'],
+            ['running', 23, 'Speech profiles and waveforms no longer kept (runtime database): Dropped 0 speech profiles and waveforms.'],
+            ['running', 28, 'Checks against the audio no longer kept (runtime database): ok.'],
+            ['running', 33, 'What Tesseract read of image-based subtitles, not opened for a while (runtime database): ok.'],
+            ['running', 38, 'Stored counts nothing counted again (runtime database): ok.'],
+            ['running', 42, 'Task metadata (main database): jobs done'],
+            ['running', 47, 'Log files: logs done'],
+            ['running', 52, 'Login attempts: Pruned 0 login attempts.'],
+            ['running', 57, NameMark::fromStars('*MediaInfo History* (main database): ok.')],
+            ['running', 61, 'Metadata provider data (main database): ok.'],
+            ['running', 66, 'Metadata provider images and credits: ok.'],
+            ['running', 71, 'People with no credit (main database): ok.'],
+            ['running', 76, 'NFO files not read any more (main database): ok.'],
             ['running', 80, 'Unused shared strings (main database): ok.'],
             ['running', 85, NameMark::fromStars('Naming Formats: Refreshed the *Automatic* formats from 2 media managers.')],
             ['running', 90, 'Series types: Read the type of 0 series.'],
@@ -98,19 +99,20 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ->execute($this->context(), $rows->reporter());
         self::assertTrue($result->isFailure());
 
-        self::assertCount(19, $rows->rows());
+        self::assertCount(20, $rows->rows());
         self::assertSame(['Task history (runtime database)', 'done', '1 cleaned up'], $rows->rows()[0]);
         self::assertSame(['Subtitle timing comparisons (runtime database)', 'skipped', ''], $rows->rows()[3]);
         self::assertSame(['Speech profiles and waveforms no longer kept (runtime database)', 'skipped', ''], $rows->rows()[4]);
         self::assertSame(['Checks against the audio no longer kept (runtime database)', 'skipped', ''], $rows->rows()[5]);
-        self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[6]);
+        self::assertSame(['What Tesseract read of image-based subtitles, not opened for a while (runtime database)', 'skipped', ''], $rows->rows()[6]);
+        self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[7]);
         // A step whose work failed says failed, never that it had nothing to do.
-        self::assertSame(['Task metadata (main database)', 'failed'], array_slice($rows->rows()[7], 0, 2));
-        self::assertStringEndsWith('.', $rows->rows()[7][2]);
-        self::assertStringNotContainsString('Failed: ', $rows->rows()[7][2]);
-        self::assertSame(['Log files', 'skipped', ''], $rows->rows()[8], 'A step with nothing to clean up says so.');
-        self::assertSame(['Series types', 'done', ''], $rows->rows()[17]);
-        self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[18]);
+        self::assertSame(['Task metadata (main database)', 'failed'], array_slice($rows->rows()[8], 0, 2));
+        self::assertStringEndsWith('.', $rows->rows()[8][2]);
+        self::assertStringNotContainsString('Failed: ', $rows->rows()[8][2]);
+        self::assertSame(['Log files', 'skipped', ''], $rows->rows()[9], 'A step with nothing to clean up says so.');
+        self::assertSame(['Series types', 'done', ''], $rows->rows()[18]);
+        self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[19]);
     }
 
     public function testFailureProgressNamesTheStepAndAReasonForTheReader(): void
@@ -124,7 +126,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ->execute($this->context(), $reporter);
 
         self::assertTrue($result->isRuntimeFailure());
-        self::assertSame(['running', 5, 'Task history (runtime database) failed: ' . ReaderMessage::DATABASE_ERROR, null, 'error'], $events[1]);
+        self::assertSame(['running', 4, 'Task history (runtime database) failed: ' . ReaderMessage::DATABASE_ERROR, null, 'error'], $events[1]);
         self::assertSame('Task history (runtime database) failed: ' . ReaderMessage::DATABASE_ERROR, $result->getMessage());
         self::assertSame(['failed', 100, $result->getMessage(), null, 'error'], end($events));
     }
@@ -204,6 +206,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechChecks::class, 'prune'),
             $this->pruner(\App\MediaProcessing\Subtitles\Waveform\WaveformStore::class, 'prune'),
             $this->pruner(\App\MediaProcessing\Subtitles\Speech\AudioReadingSpace::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Ocr\OcrReadingStore::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
@@ -293,6 +296,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechChecks::class, 'prune'),
             $this->pruner(\App\MediaProcessing\Subtitles\Waveform\WaveformStore::class, 'prune'),
             $this->pruner(\App\MediaProcessing\Subtitles\Speech\AudioReadingSpace::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Ocr\OcrReadingStore::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
@@ -504,6 +508,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->speechChecks($speechChecks),
             $this->pruner(\App\MediaProcessing\Subtitles\Waveform\WaveformStore::class, 'prune'),
             $this->pruner(\App\MediaProcessing\Subtitles\Speech\AudioReadingSpace::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Ocr\OcrReadingStore::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),

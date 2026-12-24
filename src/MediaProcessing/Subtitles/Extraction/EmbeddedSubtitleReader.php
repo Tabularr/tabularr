@@ -77,9 +77,11 @@ class EmbeddedSubtitleReader
      *     read, and runs it with this reader's runner when null
      * @param int $maxBytes the most bytes the tracks may hold, past which the index way leaves the
      *     read to mkvextract, whose run the caller stops at that size
+     * @param bool $onlyByIndex whether tracks the index does not hold are left unread, for a page that waits
+     *     for the answer and has another process read the whole file. The failure is a notice.
      * @return Result<null>
      */
-    public function extractMatroskaTracks(string $mkvPath, array $files, ?\Closure $run = null, int $maxBytes = PHP_INT_MAX): Result
+    public function extractMatroskaTracks(string $mkvPath, array $files, ?\Closure $run = null, int $maxBytes = PHP_INT_MAX, bool $onlyByIndex = false): Result
     {
         $started = $this->clock->now();
         $written = new IndexedFiles($files);
@@ -120,6 +122,10 @@ class EmbeddedSubtitleReader
             return Result::success();
         }
         $written->delete();
+        if ($onlyByIndex) {
+            return Result::commandFailure('The index of the video does not hold every block of the track, because ' . ($written->notByTheIndex ?? $read->reason) . '.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
         $this->logger->info('Reading ' . $tracks . ' of ' . LogText::path($mkvPath) . ' with mkvextract over the whole file, because '
             . ($written->notByTheIndex ?? $read->reason) . '.', LogCategory::forClass(self::class));
         $command = $this->toolPaths->commandLine(ExternalTool::MkvExtract)->with('tracks', $mkvPath);
