@@ -185,7 +185,6 @@ final class RebuildEpisodeMatchesDutyTest extends TestCase
 
         return new RebuildEpisodeMatchesDuty(
             $maps,
-            new EpisodeMapBuilder($maps),
             $scans,
             $this->room,
             $this->afterStartupLauncher($handler),

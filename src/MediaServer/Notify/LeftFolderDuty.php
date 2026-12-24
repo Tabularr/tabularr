@@ -13,15 +13,19 @@ use Override;
 
 /**
  * Has a media server drop the old path of a title that Tabularr moved whole, once a read of the server saw
- * that it still lists a file there.
+ * that it still lists a file there, or soon after the run for a title one of whose videos has an identical
+ * copy, because only of such a video does a server keep the old path.
  *
  * {@see MediaServerNotifier::dropLeftFolder()} holds every condition and sends at most one library scan of
- * the old folder, never a metadata refresh. A pass looks at one folder, so it blocks for one read of one
- * title and one request.
+ * the old folder, never a metadata refresh. A pass goes on to the next folder until it sent one library
+ * scan or a second has gone by, so it blocks for that second, one read of one title, and one request.
  */
 final class LeftFolderDuty implements BackgroundDuty
 {
     private const int TICK_SECONDS = 60;
+
+    /** How long a pass goes on asking about folders the server needs no library scan of. */
+    private const float ASKING_SECONDS = 1.0;
 
     private ?float $lastLook = null;
 
@@ -53,12 +57,16 @@ final class LeftFolderDuty implements BackgroundDuty
             return Result::noOp();
         }
         $this->lastLook = $this->clock->now();
-        $listed = $this->leftFolders->listed()->log($this->resultHandler, __METHOD__);
-        $first = $listed->isSuccess() ? $listed->getValue()[0] ?? null : null;
-        if ($first === null) {
+        $due = $this->leftFolders->due()->log($this->resultHandler, __METHOD__);
+        if (!$due->isSuccess() || $due->getValue() === []) {
             return Result::noOp();
         }
-        $this->notifier->dropLeftFolder($first['connection'], $first['from'], $first['to']);
+        foreach ($due->getValue() as $folder) {
+            if ($this->notifier->dropLeftFolder($folder['connection'], $folder['from'], $folder['to'])
+                || $this->clock->now() - $this->lastLook >= self::ASKING_SECONDS) {
+                break;
+            }
+        }
 
         return Result::success();
     }

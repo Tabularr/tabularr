@@ -4189,6 +4189,11 @@ final class SettingsRegistry
      */
     public const int BACKGROUND_STALE_SECONDS = 90;
     /**
+     * How long a duty of the background runner that could not be made waits before it is made
+     * again, see {@see \App\Core\Background\DeferredDuty}.
+     */
+    public const int BACKGROUND_DUTY_RETRY_SECONDS = 60;
+    /**
      * How long a runner that still runs on this host may go without checking in before a new
      * runner replaces it. A runner cannot renew its lease while Optimize Databases vacuums the
      * database, which took six minutes on a library of more than 500,000 files, so a late
@@ -4328,6 +4333,12 @@ final class SettingsRegistry
     /** Connect and fetch timeouts in seconds for a metadata provider's images. */
     public const int METADATA_PROVIDER_IMAGE_CONNECT_TIMEOUT_SECONDS = 3;
     public const int METADATA_PROVIDER_IMAGE_FETCH_TIMEOUT_SECONDS = 8;
+    /**
+     * How long a candidate's poster is not asked for again after its provider did not answer. A
+     * second request without any answer in that time holds back the provider's other candidates'
+     * posters for as long, so a provider that is down costs a page two waits rather than one for each.
+     */
+    public const int METADATA_PROVIDER_IMAGE_PAUSE_SECONDS = 60;
     /** Maximum response bytes for a metadata provider's image. A `w1280` backdrop is about 300 KB. */
     public const int METADATA_PROVIDER_IMAGE_MAX_BYTES = 5242880;
     /** Metadata provider credits one expiry or connection purge deletes per transaction. */
@@ -4791,6 +4802,19 @@ final class SettingsRegistry
      * longer than a month, so Deep Scan & Update on its seeded schedule comes within it.
      */
     public const int MEDIASERVER_LEFT_FOLDER_DAYS = 45;
+
+    /**
+     * How many seconds after a run Plex is first asked whether it still lists a file at the folder a
+     * title left, where a video of the title has an identical copy in the library. Plex answers right
+     * only once it has read the new folder, so while it has not, the wait doubles each time.
+     */
+    public const int MEDIASERVER_LEFT_FOLDER_ASK_SECONDS = 60;
+
+    /**
+     * How many times that is asked, which reaches about an hour after the run. After the last, the
+     * folder waits for the next read of the server that sees a file there, as every other one does.
+     */
+    public const int MEDIASERVER_LEFT_FOLDER_ASKS = 6;
 
     /**
      * How much older than a server's last scan of a library a file's mtime may be and still

@@ -41,7 +41,7 @@ final class ConnectionDataClearsTest extends TestCase
         $this->runner = (new SqliteRunnerFactory())->createStatementRunner($this->db, $this->logger);
         $this->write("INSERT INTO connections (id, config_key, name, type, properties_json) VALUES
             (1, 'plex_a', 'Plex A', 'plex', '{\"plex.machine_identifier\":\"a\",\"watches_folders\":\"no\"}'),
-            (2, 'plex_b', 'Plex B', 'plex', '{}'), (3, 'sonarr', 'Sonarr', 'sonarr', '{}'), (4, 'tmdb', 'TMDB', 'themoviedb', '{\"change_feed_through\":\"x\",\"change_feed_asked\":{\"series\":{\"last_title\":5,\"through\":\"y\"}}}')");
+            (2, 'plex_b', 'Plex B', 'plex', '{}'), (3, 'sonarr', 'Sonarr', 'sonarr', '{}'), (4, 'tmdb', 'TMDB', 'themoviedb', '{\"change_feed_through\":\"x\",\"change_feed_asked\":{\"series\":{\"last_title\":5,\"through\":\"y\"}},\"recheck_stopped_after\":7}')");
         foreach ([10, 11, 12] as $title) {
             $this->write("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES ({$title}, '/tv/{$title}', 'series', :now, :now)");
         }

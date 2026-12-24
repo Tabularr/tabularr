@@ -55,6 +55,7 @@ class RecentChangesSync
     public function __construct(
         private readonly ConnectionRegistry $connectionRegistry,
         private readonly ConnectionChangeFeeds $feeds,
+        private readonly FeedConnections $feedConnections,
         private readonly ConnectionChangeCursorRepository $cursors,
         private readonly RecentChangeTargetRepository $targets,
         private readonly TitlePathResolver $titlePaths,
@@ -79,33 +80,13 @@ class RecentChangesSync
     ) {}
 
     /**
-     * The usable media manager and media server connections whose type has a change feed.
+     * The connections a run can read, which a scan asks for before it reads their feeds.
      *
      * @return list<Connection>
      */
     public function feedConnections(): array
     {
-        return array_values(array_filter($this->enabledWithFeed(), static fn(Connection $connection): bool => $connection->isUsable()));
-    }
-
-    /**
-     * The enabled connections of those types that hold no API key, which a run leaves out.
-     *
-     * @return list<Connection>
-     */
-    public function keylessFeedConnections(): array
-    {
-        return array_values(array_filter($this->enabledWithFeed(), static fn(Connection $connection): bool => $connection->lacksApiKey()));
-    }
-
-    /** @return list<Connection> */
-    private function enabledWithFeed(): array
-    {
-        return array_values(array_filter(
-            $this->connectionRegistry->getEnabledConnections(),
-            fn(Connection $connection): bool => in_array(ConnectionRole::forType($connection->type), [ConnectionRole::MediaManager, ConnectionRole::MediaServer], true)
-                && $this->feeds->forType($connection->type) !== null,
-        ));
+        return $this->feedConnections->usable();
     }
 
     /**

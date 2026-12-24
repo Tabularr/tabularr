@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\Notify;
 
 use App\Config\Config;
+use App\Core\Background\DeferredService;
+use App\Core\Background\DutyServiceNotMade;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Models\LogLevel;
 use App\MediaManager\MediaManagerChangeSink;
+use App\MediaManager\MediaManagerChangeSinks;
 use App\MediaServer\Notify\MediaServerNotifier;
 use App\MediaServer\Notify\OwedRequest;
 use App\MediaServer\Notify\OwedRequests;
@@ -182,6 +185,40 @@ final class OwedScanDutyTest extends TestCase
 
         self::assertSame([], $this->files());
         self::assertSame(['What a stopped run owed a media server was not sent: unreadable'], $this->logger->messagesAt(LogLevel::Error));
+    }
+
+    /**
+     * What sends the requests is made when a ledger first waits. When it cannot be made, the ledger
+     * is let go with what it owes, and the duty made after it sends that.
+     */
+    public function testALedgerWaitsWhileWhatSendsItsRequestsCannotBeMade(): void
+    {
+        $this->stoppedRun('section 7');
+        $attempts = 0;
+        $sinks = $this->mediaManagers;
+        $this->mediaManagers = DeferredService::of(MediaManagerChangeSinks::class, static function () use (&$attempts, $sinks): MediaManagerChangeSinks {
+            if (++$attempts === 1) {
+                (new ThrowingOperation())();
+            }
+
+            return new MediaManagerChangeSinks($sinks);
+        });
+
+        $heard = null;
+        try {
+            self::pass($this->duty());
+            // @phpstan-ignore catch.swallowedException (the test reads the failure it caught)
+        } catch (DutyServiceNotMade $failure) {
+            $heard = $failure;
+        }
+        self::assertSame('offline', $heard?->getMessage(), 'The runner hears that the duty could not be made.');
+        self::assertCount(1, $this->files());
+        self::assertSame([], $this->sent);
+
+        self::pass($this->duty());
+
+        self::assertSame(['section 7'], $this->sent);
+        self::assertSame([], $this->files());
     }
 
     /** A run stopped with the whole machine is looked at before the media server is up again. */

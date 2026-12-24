@@ -11,7 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
-use App\Library\RecentChanges\RecentChangesSync;
+use App\Library\RecentChanges\FeedConnections;
 use App\Scheduling\Models\Schedule;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -29,7 +29,7 @@ final class RecentChangesScheduleSkips
         private readonly TaskJobRepository $jobs,
         private readonly TaskRegistry $taskRegistry,
         private readonly LibraryRegistry $libraryRegistry,
-        private readonly RecentChangesSync $sync,
+        private readonly FeedConnections $feedConnections,
     ) {}
 
     /** @return Result<string> */
@@ -38,8 +38,8 @@ final class RecentChangesScheduleSkips
         if (!$schedule->isSystem() || $schedule->systemKey !== ScheduleSeeder::RECENT_CHANGES) {
             return Result::successWithString('', '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
-        if ($this->sync->feedConnections() === []) {
-            $keyless = MissingApiKeyText::clause($this->sync->keylessFeedConnections());
+        if ($this->feedConnections->usable() === []) {
+            $keyless = MissingApiKeyText::clause($this->feedConnections->keyless());
 
             return Result::successWithString('Skipped because ' . ($keyless !== '' ? $keyless : 'no media manager or media server connection is enabled') . '.');
         }

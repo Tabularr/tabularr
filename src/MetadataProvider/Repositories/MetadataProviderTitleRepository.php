@@ -55,6 +55,9 @@ use App\MetadataProvider\Support\UsualEpisodeLength;
  */
 class MetadataProviderTitleRepository
 {
+    /** The property of a connection that holds the title a recheck that ended early was answered for last. */
+    public const string RECHECK_STOPPED_AFTER = 'recheck_stopped_after';
+
     /** The property of a connection that holds its {@see ChangeFeedAsks}, by media kind. */
     public const string CHANGE_FEED_ASKED = 'change_feed_asked';
 
@@ -1041,6 +1044,29 @@ class MetadataProviderTitleRepository
         $found = $row->getValue();
 
         return Result::successWithString(RowCast::string(is_array($found) ? ($found['covered'] ?? null) : null), 'Change feed coverage read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The title a recheck that ended early was answered for last, or null when the last recheck
+     * reached every title.
+     *
+     * @return Result<int|null>
+     */
+    public function recheckStoppedAfter(int $connectionId): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT json_extract(properties_json, :path) AS title FROM connections WHERE id = :id',
+            [':id' => [$connectionId, SQLITE3_INTEGER], ':path' => ['$.' . self::RECHECK_STOPPED_AFTER, SQLITE3_TEXT]],
+            'where a recheck stopped',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $titleId = RowCast::int($row->getValue()['title'] ?? null);
+
+        return Result::successWithNullableInt($titleId > 0 ? $titleId : null, 'Read where a recheck stopped.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
